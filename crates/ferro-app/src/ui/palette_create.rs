@@ -22,8 +22,60 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
+    CreateEntry {
+        label: "Text note",
+        build: text_note,
+    },
+    CreateEntry {
+        label: "Dimension",
+        build: dimension,
+    },
+    CreateEntry {
+        label: "Annotation tag",
+        build: annotation_tag,
+    },
     // wave1 WP8 kernel and model curves
 ];
+
+/// Elevation of the active level (0 without one), mm.
+fn level_z(doc: &Document, level: Option<ElementId>) -> f64 {
+    level
+        .and_then(|l| doc.get(l))
+        .and_then(|l| l.as_level())
+        .map_or(0.0, |l| l.elevation.mm())
+}
+
+/// A model text note "Text" at the origin of the active level.
+fn text_note(doc: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+    let z = level_z(doc, level);
+    AnyCommand::from_tool(
+        "create_text_note",
+        &serde_json::json!({"content": "Text", "scope": "model", "origin": {"x": 0.0, "y": 0.0, "z": z}}),
+    )
+    .ok()
+}
+
+/// A 5 m model dimension along X on the active level.
+fn dimension(doc: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+    let z = level_z(doc, level);
+    AnyCommand::from_tool(
+        "create_dimension",
+        &serde_json::json!({"start": {"x": 0.0, "y": -1000.0, "z": z}, "end": {"x": 5000.0, "y": -1000.0, "z": z}, "offset": -500}),
+    )
+    .ok()
+}
+
+/// A model tag on the first taggable element with geometry.
+fn annotation_tag(doc: &Document, _level: Option<ElementId>) -> Option<AnyCommand> {
+    let e = doc
+        .elements()
+        .find(|e| ferro_core::model::annotation_tag::is_taggable(e) && e.geometry().is_some())?;
+    AnyCommand::from_tool(
+        "create_annotation_tag",
+        &serde_json::json!({"tagged": e.id, "scope": "model"}),
+    )
+    .ok()
+}
 
 /// Label of entry `i`; empty when there is no such entry.
 pub(crate) fn label(i: u16) -> &'static str {

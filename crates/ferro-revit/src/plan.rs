@@ -753,6 +753,13 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
+            // Annotation has no Revit operation yet (ADR 0016 §7).
+            ElementBody::TextNote(_)
+            | ElementBody::TextNoteType(_)
+            | ElementBody::Dimension(_)
+            | ElementBody::DimensionType(_)
+            | ElementBody::AnnotationTag(_)
+            | ElementBody::AnnotationTagType(_) => continue,
             // wave1 WP8 kernel and model curves
             // A void (a Form that only cuts, M5-5.3) is not an element in
             // Revit: its cuts are already in the cut elements' bodies.

@@ -65,6 +65,7 @@ impl FerroApp {
             }
         }
         let fc = self.frame_camera(rect);
+        self.annotation_overlay(ui, rect);
         // Edit handles first: when one takes the pointer, tools and
         // picking ignore this frame's clicks and drags.
         let handles_busy = super::handles::edit_handles(self, ui, rect);

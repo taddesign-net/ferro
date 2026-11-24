@@ -300,6 +300,15 @@ impl FerroApp {
                     // wave1 WP5 envelope
                     // wave1 WP6 circulation and rooms
                     // wave1 WP7 annotation
+                    ElementBody::TextNote(_)
+                    | ElementBody::TextNoteType(_)
+                    | ElementBody::Dimension(_)
+                    | ElementBody::DimensionType(_)
+                    | ElementBody::AnnotationTag(_)
+                    | ElementBody::AnnotationTagType(_) => {
+                        let doc = self.doc().clone();
+                        crate::ui::annotation_overlay::property_rows(ui, &doc, &e);
+                    }
                     // wave1 WP8 kernel and model curves
                 }
                 if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
