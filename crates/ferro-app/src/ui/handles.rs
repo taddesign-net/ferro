@@ -332,7 +332,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
         if hot { accent } else { visuals.window_fill },
     );
     painter.circle_stroke(center, BUTTON_R, Stroke::new(1.5, accent));
-    icons::paint(
+    icons::paint_mono(
         &painter,
         Rect::from_center_size(center, Vec2::splat(BUTTON_R * 1.5)),
         Icon::Move,
@@ -400,19 +400,19 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
                     .gamma_multiply(ease),
             ),
         );
-        let fg = if !item.enabled {
-            visuals.weak_text_color()
-        } else if hovered {
-            Color32::WHITE
+        let icon_rect = Rect::from_center_size(c, Vec2::splat(ITEM_R * 1.25));
+        if !item.enabled || hovered {
+            let fg = if hovered {
+                Color32::WHITE
+            } else {
+                visuals.weak_text_color()
+            };
+            icons::paint_mono(&painter, icon_rect, item.icon, fg.gamma_multiply(ease));
         } else {
-            visuals.text_color()
-        };
-        icons::paint(
-            &painter,
-            Rect::from_center_size(c, Vec2::splat(ITEM_R * 1.25)),
-            item.icon,
-            fg.gamma_multiply(ease),
-        );
+            let mut faded = painter.clone();
+            faded.multiply_opacity(ease);
+            icons::paint(&faded, icon_rect, item.icon, visuals.text_color());
+        }
         if r.hovered() {
             ctx.set_cursor_icon(if item.enabled {
                 CursorIcon::PointingHand
@@ -1063,7 +1063,7 @@ fn paint_grip(
             let r = 9.0 + grow;
             painter.circle_filled(c, r, fill);
             painter.circle_stroke(c, r, outline);
-            icons::paint(
+            icons::paint_mono(
                 painter,
                 Rect::from_center_size(c, Vec2::splat(r * 1.5)),
                 Icon::Move,

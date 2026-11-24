@@ -513,7 +513,11 @@ fn side_button(
         Pos2::new(rect.min.x + 20.0, rect.center().y),
         Vec2::splat(20.0),
     );
-    icons::paint(p, ir, icon, fg);
+    if primary {
+        icons::paint_mono(p, ir, icon, fg);
+    } else {
+        icons::paint(p, ir, icon, fg);
+    }
     p.text(
         Pos2::new(rect.min.x + 40.0, rect.center().y),
         Align2::LEFT_CENTER,

@@ -81,5 +81,5 @@ Same rules as the logo, on a 24 × 24 grid:
 | `new` (created geometry, snap) | `#3F5E57` | `#8FB3A8` |
 | `modify` (the action) | `#B84E24` | `#E9774A` |
 
-The `icon` section is not mirrored in `theme/mod.rs` yet: the icon work adds
-an `IconInks` constant there (and to the token test) when it uses them.
+The `icon` section is mirrored as `IconInks` (`ICON_LIGHT`, `ICON_DARK`) in
+`theme/mod.rs`; the token test keeps them equal.
