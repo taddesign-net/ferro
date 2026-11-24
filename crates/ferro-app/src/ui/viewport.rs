@@ -51,26 +51,9 @@ impl FerroApp {
         let ppp = ctx.pixels_per_point();
         let origin = self.view_origin();
 
-        // Navigation (OrbitStyle): SketchUp = middle / right drag orbits,
-        // Shift pans; Revit = middle / right drag pans, Shift orbits.
-        // Scroll / pinch zoom towards the point under the cursor.
-        let revit = self.settings.orbit_style == crate::app_settings::OrbitStyle::Revit;
-        for b in [PointerButton::Middle, PointerButton::Secondary] {
-            if resp.dragged_by(b) {
-                let d = resp.drag_delta();
-                let shift = ctx.input(|i| i.modifiers.shift);
-                if shift != revit {
-                    self.camera
-                        .pan(d.x as f64, d.y as f64, rect.height() as f64);
-                } else {
-                    self.camera.orbit(d.x as f64, d.y as f64);
-                }
-            }
-        }
-        if resp.dragged_by(PointerButton::Primary) && ctx.input(|i| i.modifiers.alt) {
-            let d = resp.drag_delta();
-            self.camera.orbit(d.x as f64, d.y as f64);
-        }
+        // Navigation per OrbitStyle (View Cube module); scroll / pinch
+        // zoom towards the point under the cursor.
+        super::view_cube::navigate(self, &ctx, &resp, rect);
         if resp.hovered() {
             let (scroll, zoom) = ctx.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
             let focus = self.last_snap.map(|s| s.point);

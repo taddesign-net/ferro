@@ -318,9 +318,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] **M7-2 Logo and Start screen**
   - [ ] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
   - [ ] M7-2.2 Start screen: project templates, Open, recent projects; File → Home
-- [ ] **M7-3 View Cube and orbit style**
-  - [ ] M7-3.1 Clickable faces / edges / corners with animation, home
-  - [ ] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
+- [x] **M7-3 View Cube and orbit style**
+  - [x] M7-3.1 Clickable faces / edges / corners with animation, home
+  - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
 - [ ] **M7-4 Edit handles** (ArchiCAD pet palette)
   - [ ] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
   - [ ] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
