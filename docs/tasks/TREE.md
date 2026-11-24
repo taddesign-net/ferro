@@ -323,13 +323,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-2.3 Theme (ADR 0011): `brand/tokens.json`, `ferro-app/src/theme`, egui visuals for light and dark, accent in ribbon / Tool Strip / icons; light mode by default @lead
     - accept: `cargo test -p ferro-app theme` passes (tokens equal, contrast ≥ 4.5); with macOS in dark mode the app still opens light
 - [x] **M7-3 View Cube and orbit style** @agent-workspace-ui · branch `m7/workspace-ui`
-  - [x] M7-3.1 Clickable faces / edges / corners with animation, home
-  - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
+  - [x] M7-3.1 Clickable faces / edges / corners with animation, home @agent-workspace-ui
+  - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved @agent-workspace-ui
     - note: orbit style and Home are saved; Perspective / Parallel is camera state, not saved
 - [x] **M7-4 Edit handles** (ArchiCAD pet palette) @agent-workspace-ui · branch `m7/workspace-ui`
-  - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
+  - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands @agent-workspace-ui
     - note: Mirror is shown disabled until M7-7.1; text bold / italic / case wait for a text element
-  - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
+  - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release @agent-workspace-ui
 - [x] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: Apply layers re-creates the type (new uid) until core has `set_wall_type` / `set_floor_type`; door / window types need an opening-types ADR
 - [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`

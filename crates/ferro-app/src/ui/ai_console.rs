@@ -616,7 +616,7 @@ fn icon_button(ui: &mut egui::Ui, icon: Icon) -> egui::Response {
         ui.painter()
             .rect_filled(rect, 3.0, Color32::from_white_alpha(18));
     }
-    icons::paint(ui.painter(), rect.shrink(3.0), icon, fg);
+    icons::paint_mono(ui.painter(), rect.shrink(3.0), icon, fg);
     resp
 }
 
@@ -744,7 +744,7 @@ fn tool_line(ui: &mut egui::Ui, i: usize, name: &str, ok: bool, args: &Value, re
         ui.label(text(if open { "▾" } else { "▸" }, DIM));
         let h = glyph_size(ui);
         let (r, _) = ui.allocate_exact_size(egui::vec2(h, h), egui::Sense::hover());
-        icons::paint(ui.painter(), r.shrink(1.0), Icon::Settings, TOOL);
+        icons::paint_mono(ui.painter(), r.shrink(1.0), Icon::Settings, TOOL);
         mark(ui, ok);
         ui.add(
             egui::Label::new(text(tool_call_summary(name, args, SUMMARY_CHARS), TOOL))

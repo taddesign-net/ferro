@@ -115,6 +115,53 @@ pub const LOGO_APP: LogoInks = LogoInks {
 /// Fill of the app icon tile (TaD Sage, the same in both modes).
 pub const APP_TILE: Color32 = Color32::from_rgb(0x3F, 0x5E, 0x57);
 
+/// The colours of Ribbon and Tool Strip icons on one ground (see
+/// `crate::ui::icons`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IconInks {
+    /// Outlines and thin or tiny parts (grey-black).
+    pub line: Color32,
+    /// Top face of a block (light).
+    pub top: Color32,
+    /// Left face of a block (mid).
+    pub left: Color32,
+    /// Right face of a block (dark).
+    pub right: Color32,
+    /// Created geometry or a snap point (second highlight).
+    pub new: Color32,
+    /// The modify action (the accent).
+    pub modify: Color32,
+}
+
+/// Icons on a light ground.
+pub const ICON_LIGHT: IconInks = IconInks {
+    line: Color32::from_rgb(0x2B, 0x33, 0x30),
+    top: Color32::from_rgb(0xDC, 0xE6, 0xE2),
+    left: Color32::from_rgb(0x8F, 0xAA, 0xA2),
+    right: Color32::from_rgb(0x5E, 0x7C, 0x74),
+    new: Color32::from_rgb(0x3F, 0x5E, 0x57),
+    modify: Color32::from_rgb(0xB8, 0x4E, 0x24),
+};
+
+/// Icons on a dark ground.
+pub const ICON_DARK: IconInks = IconInks {
+    line: Color32::from_rgb(0xC9, 0xD2, 0xCE),
+    top: Color32::from_rgb(0x5E, 0x7C, 0x74),
+    left: Color32::from_rgb(0x3F, 0x5E, 0x57),
+    right: Color32::from_rgb(0x2C, 0x45, 0x40),
+    new: Color32::from_rgb(0x8F, 0xB3, 0xA8),
+    modify: Color32::from_rgb(0xE9, 0x77, 0x4A),
+};
+
+/// The icon inks for `dark_mode`.
+pub fn icon_inks(dark_mode: bool) -> &'static IconInks {
+    if dark_mode {
+        &ICON_DARK
+    } else {
+        &ICON_LIGHT
+    }
+}
+
 /// The theme for `dark_mode`.
 pub fn for_mode(dark_mode: bool) -> &'static Theme {
     if dark_mode {
@@ -179,6 +226,17 @@ mod tests {
         ]
     }
 
+    fn icon_fields(i: &IconInks) -> Vec<(&'static str, Color32)> {
+        vec![
+            ("line", i.line),
+            ("top", i.top),
+            ("left", i.left),
+            ("right", i.right),
+            ("new", i.new),
+            ("modify", i.modify),
+        ]
+    }
+
     fn check(section: &Value, fields: Vec<(&'static str, Color32)>) {
         let obj = section.as_object().expect("token section");
         let keys: Vec<&str> = fields.iter().map(|(k, _)| *k).collect();
@@ -201,6 +259,8 @@ mod tests {
         check(&v["logo"]["light"], logo_fields(&LOGO_LIGHT));
         check(&v["logo"]["dark"], logo_fields(&LOGO_DARK));
         check(&v["logo"]["app"], logo_fields(&LOGO_APP));
+        check(&v["icon"]["light"], icon_fields(&ICON_LIGHT));
+        check(&v["icon"]["dark"], icon_fields(&ICON_DARK));
         assert_eq!(
             v["logo"]["app"]["tile"].as_str(),
             Some(hex(APP_TILE).as_str())

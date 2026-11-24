@@ -1,16 +1,35 @@
 //! Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes
 //! (no image files, no font glyphs that may be missing).
 //!
-//! Every icon is drawn on a 24 × 24 grid scaled into the given rect, with
-//! the stroke colour `fg` and the theme accent (rust) for the "active" part.
+//! Every icon is drawn on a 24 × 24 grid scaled into the given rect and
+//! follows the brand icon rules (`brand/README.md`, ADR 0011 §5): commands
+//! that make or edit an element show a small 30° isometric block with
+//! `top` / `left` / `right` faces, thin parts use `line`, the modify action
+//! is the one `modify` (accent) part, and `new` marks created geometry or
+//! snap points. Delete and demolish stay semantic red.
 
+use crate::theme::{self, IconInks};
 use crate::tools::ToolKind;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// Warm accent (doors, paint, delete).
 pub const WARM: Color32 = Color32::from_rgb(222, 120, 48);
 /// Red accent (delete, demolish).
 pub const RED: Color32 = Color32::from_rgb(214, 64, 56);
+/// Success green of the Accept tick.
+const OK: Color32 = Color32::from_rgb(60, 170, 90);
+/// Door leaf (wood).
+const WOOD: Color32 = Color32::from_rgb(196, 140, 84);
+/// Faces of an existing (grey) element.
+const GREY: [Color32; 3] = [
+    Color32::from_rgb(0xD4, 0xD6, 0xD5),
+    Color32::from_rgb(0xA4, 0xA8, 0xA6),
+    Color32::from_rgb(0x7C, 0x81, 0x7F),
+];
+
+/// cos 30°: the x step of one isometric unit.
+const C: f32 = 0.866_025_4;
 
 /// An icon of the Ribbon or the Tool Strip (some are there for the M7
 /// feature modules: Start screen, edit handles).
@@ -121,654 +140,855 @@ impl Icon {
     }
 }
 
-/// Maps the 24-unit icon grid into a rect.
+type P2 = (f32, f32);
+type P3 = [f32; 3];
+
+/// Maps the 24-unit icon grid into a rect and holds the inks.
 struct Pen<'a> {
     painter: &'a egui::Painter,
     min: Pos2,
     k: f32,
-    fg: Color32,
+    ink: IconInks,
+    /// One colour for everything (semantic colours included).
+    mono: bool,
 }
 
 impl Pen<'_> {
-    fn p(&self, x: f32, y: f32) -> Pos2 {
+    fn p(&self, (x, y): P2) -> Pos2 {
         Pos2::new(self.min.x + x * self.k, self.min.y + y * self.k)
     }
-    fn w(&self) -> f32 {
-        (1.6 * self.k).max(1.0)
+    /// A semantic colour, or the mono colour.
+    fn sem(&self, c: Color32) -> Color32 {
+        if self.mono {
+            self.ink.line
+        } else {
+            c
+        }
     }
-    fn stroke(&self) -> Stroke {
-        Stroke::new(self.w(), self.fg)
+    fn faces(&self) -> [Color32; 3] {
+        [self.ink.top, self.ink.left, self.ink.right]
     }
-    fn line(&self, pts: &[(f32, f32)]) {
-        self.line_c(pts, self.fg);
+    /// Width in grid units, kept at least 0.8 px.
+    fn w(&self, units: f32) -> f32 {
+        (units * self.k).max(0.8)
     }
-    fn line_c(&self, pts: &[(f32, f32)], c: Color32) {
-        let v: Vec<Pos2> = pts.iter().map(|(x, y)| self.p(*x, *y)).collect();
-        self.painter.add(Shape::line(v, Stroke::new(self.w(), c)));
+
+    fn line(&self, pts: &[P2], w: f32, c: Color32) {
+        let v: Vec<Pos2> = pts.iter().map(|q| self.p(*q)).collect();
+        self.painter.add(Shape::line(v, Stroke::new(self.w(w), c)));
     }
-    fn closed(&self, pts: &[(f32, f32)]) {
-        let v: Vec<Pos2> = pts.iter().map(|(x, y)| self.p(*x, *y)).collect();
-        self.painter.add(Shape::closed_line(v, self.stroke()));
+    fn closed(&self, pts: &[P2], w: f32, c: Color32) {
+        let v: Vec<Pos2> = pts.iter().map(|q| self.p(*q)).collect();
+        self.painter
+            .add(Shape::closed_line(v, Stroke::new(self.w(w), c)));
     }
-    fn fill(&self, pts: &[(f32, f32)], c: Color32) {
-        let v: Vec<Pos2> = pts.iter().map(|(x, y)| self.p(*x, *y)).collect();
+    fn fill(&self, pts: &[P2], c: Color32) {
+        let v: Vec<Pos2> = pts.iter().map(|q| self.p(*q)).collect();
         self.painter.add(Shape::convex_polygon(v, c, Stroke::NONE));
     }
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32) {
-        self.closed(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
-    }
     fn rect_fill(&self, x0: f32, y0: f32, x1: f32, y1: f32, c: Color32) {
+        self.fill(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], c);
+    }
+    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, c: Color32) {
+        self.closed(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], w, c);
+    }
+    fn circle(&self, c: P2, r: f32, w: f32, col: Color32) {
         self.painter
-            .rect_filled(Rect::from_min_max(self.p(x0, y0), self.p(x1, y1)), 0.0, c);
+            .circle_stroke(self.p(c), r * self.k, Stroke::new(self.w(w), col));
     }
-    fn circle(&self, x: f32, y: f32, r: f32) {
-        self.painter
-            .circle_stroke(self.p(x, y), r * self.k, self.stroke());
+    fn dot(&self, c: P2, r: f32, col: Color32) {
+        self.painter.circle_filled(self.p(c), r * self.k, col);
     }
-    fn circle_c(&self, x: f32, y: f32, r: f32, c: Color32) {
-        self.painter
-            .circle_stroke(self.p(x, y), r * self.k, Stroke::new(self.w(), c));
-    }
-    fn dot(&self, x: f32, y: f32, r: f32, c: Color32) {
-        self.painter.circle_filled(self.p(x, y), r * self.k, c);
-    }
-    /// Arc from angle `a0` to `a1` (radians, y down), centre (x, y).
-    fn arc(&self, x: f32, y: f32, r: f32, a0: f32, a1: f32, c: Color32) {
-        let n = 20;
-        let pts: Vec<(f32, f32)> = (0..=n)
+    fn arc_pts(c: P2, rx: f32, ry: f32, a0: f32, a1: f32) -> Vec<P2> {
+        let n = 24;
+        (0..=n)
             .map(|i| {
                 let a = a0 + (a1 - a0) * i as f32 / n as f32;
-                (x + r * a.cos(), y + r * a.sin())
+                (c.0 + rx * a.cos(), c.1 + ry * a.sin())
             })
-            .collect();
-        self.line_c(&pts, c);
+            .collect()
     }
-    /// Arrow head at (x, y) pointing along (dx, dy).
-    fn head(&self, x: f32, y: f32, dx: f32, dy: f32, c: Color32) {
-        let l = (dx * dx + dy * dy).sqrt().max(1e-3);
-        let (ux, uy) = (dx / l, dy / l);
+    /// Arc from angle `a0` to `a1` (radians, y down) around `c`.
+    fn arc(&self, c: P2, r: f32, a0: f32, a1: f32, w: f32, col: Color32) {
+        self.line(&Self::arc_pts(c, r, r, a0, a1), w, col);
+    }
+    /// Filled arrow head with its tip at `tip`, pointing along `d`.
+    fn head(&self, tip: P2, d: P2, s: f32, c: Color32) {
+        let l = (d.0 * d.0 + d.1 * d.1).sqrt().max(1e-3);
+        let (ux, uy) = (d.0 / l, d.1 / l);
         let (px, py) = (-uy, ux);
-        let s = 3.2;
+        let b = (tip.0 - ux * s * 1.3, tip.1 - uy * s * 1.3);
         self.fill(
             &[
-                (x + ux * s, y + uy * s),
-                (x - ux * s + px * s, y - uy * s + py * s),
-                (x - ux * s - px * s, y - uy * s - py * s),
+                tip,
+                (b.0 + px * s * 0.85, b.1 + py * s * 0.85),
+                (b.0 - px * s * 0.85, b.1 - py * s * 0.85),
             ],
             c,
         );
     }
-    fn dashed(&self, a: (f32, f32), b: (f32, f32), c: Color32) {
-        let v = [self.p(a.0, a.1), self.p(b.0, b.1)];
+    /// Shaft and head from `a` to `b`.
+    fn arrow(&self, a: P2, b: P2, w: f32, s: f32, c: Color32) {
+        let d = (b.0 - a.0, b.1 - a.1);
+        let l = (d.0 * d.0 + d.1 * d.1).sqrt().max(1e-3);
+        let e = (b.0 - d.0 / l * s, b.1 - d.1 / l * s);
+        self.line(&[a, e], w, c);
+        self.head(b, d, s, c);
+    }
+    fn dashed(&self, pts: &[P2], w: f32, c: Color32) {
+        let v: Vec<Pos2> = pts.iter().map(|q| self.p(*q)).collect();
         self.painter.extend(Shape::dashed_line(
             &v,
-            Stroke::new(self.w() * 0.8, c),
-            2.5 * self.k,
+            Stroke::new(self.w(w), c),
             2.0 * self.k,
+            1.6 * self.k,
         ));
+    }
+
+    // Isometric drawing: `o` is where the 3D origin lands on the grid,
+    // x runs to the lower right, y to the lower left, z up.
+
+    fn iso(o: P2, q: P3) -> P2 {
+        (o.0 + (q[0] - q[1]) * C, o.1 + (q[0] + q[1]) * 0.5 - q[2])
+    }
+    fn isos(o: P2, qs: &[P3]) -> Vec<P2> {
+        qs.iter().map(|q| Self::iso(o, *q)).collect()
+    }
+    /// The origin that centres an `a × b × h` box on `c`.
+    fn fit(c: P2, a: f32, b: f32, h: f32) -> P2 {
+        (c.0 - (a - b) * C / 2.0, c.1 - ((a + b) / 2.0 - h) / 2.0)
+    }
+    fn face(&self, o: P2, qs: &[P3], c: Color32) {
+        self.fill(&Self::isos(o, qs), c);
+    }
+    fn edges(&self, o: P2, qs: &[P3], w: f32, c: Color32) {
+        self.line(&Self::isos(o, qs), w, c);
+    }
+    /// A box from `lo` to `hi` with the given face colours (top, left,
+    /// right) and a `line` outline.
+    fn block_with(&self, o: P2, lo: P3, hi: P3, f: [Color32; 3]) {
+        let [x0, y0, z0] = lo;
+        let [x1, y1, z1] = hi;
+        self.face(
+            o,
+            &[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+            f[0],
+        );
+        self.face(
+            o,
+            &[[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
+            f[1],
+        );
+        self.face(
+            o,
+            &[[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]],
+            f[2],
+        );
+        self.box_lines(o, lo, hi, 1.0, self.ink.line);
+    }
+    fn block(&self, o: P2, lo: P3, hi: P3) {
+        self.block_with(o, lo, hi, self.faces());
+    }
+    /// The visible edges of a box (silhouette and the three front edges).
+    fn box_lines(&self, o: P2, lo: P3, hi: P3, w: f32, c: Color32) {
+        let [x0, y0, z0] = lo;
+        let [x1, y1, z1] = hi;
+        let sil = Self::isos(
+            o,
+            &[
+                [x0, y0, z1],
+                [x1, y0, z1],
+                [x1, y0, z0],
+                [x1, y1, z0],
+                [x0, y1, z0],
+                [x0, y1, z1],
+            ],
+        );
+        self.closed(&sil, w, c);
+        self.edges(o, &[[x0, y1, z1], [x1, y1, z1], [x1, y0, z1]], w, c);
+        self.edges(o, &[[x1, y1, z1], [x1, y1, z0]], w, c);
+    }
+    /// A centred `a × b × h` block; returns its origin.
+    fn cube(&self, c: P2, a: f32, b: f32, h: f32) -> P2 {
+        let o = Self::fit(c, a, b, h);
+        self.block(o, [0.0; 3], [a, b, h]);
+        o
     }
 }
 
-/// Draw `icon` into `rect` (square-fitted) with stroke colour `fg`.
+/// Inks that draw everything in shades of one colour.
+fn mono_inks(c: Color32) -> IconInks {
+    IconInks {
+        line: c,
+        top: c.gamma_multiply(0.15),
+        left: c.gamma_multiply(0.4),
+        right: c.gamma_multiply(0.7),
+        new: c,
+        modify: c,
+    }
+}
+
+/// Draw `icon` into `rect` (square-fitted) in the brand icon colours of the
+/// painter's theme. A translucent `fg` marks a disabled icon: it is then
+/// drawn in shades of `fg` only.
 pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, fg: Color32) {
+    if fg.a() < 255 {
+        paint_mono(painter, rect, icon, fg);
+    } else {
+        let dark = painter.ctx().global_style().visuals.dark_mode;
+        draw(painter, rect, icon, *theme::icon_inks(dark), false);
+    }
+}
+
+/// Draw `icon` into `rect` in shades of `color` only (icons on an accent
+/// fill or a custom-coloured panel).
+pub fn paint_mono(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
+    draw(painter, rect, icon, mono_inks(color), true);
+}
+
+fn draw(painter: &egui::Painter, rect: Rect, icon: Icon, ink: IconInks, mono: bool) {
     let s = rect.width().min(rect.height());
     let r = Rect::from_center_size(rect.center(), Vec2::splat(s));
     let pen = Pen {
         painter,
         min: r.min,
         k: s / 24.0,
-        fg,
+        ink,
+        mono,
     };
-    let a = crate::theme::of_painter(painter).accent;
-    let faint = fg.gamma_multiply(0.35);
+    shapes(&pen, icon);
+}
+
+fn shapes(pen: &Pen<'_>, icon: Icon) {
+    let IconInks {
+        line: ln,
+        top,
+        left,
+        right,
+        new,
+        modify: md,
+    } = pen.ink;
+    let red = pen.sem(RED);
+    let iso = Pen::iso;
     match icon {
         Icon::Select => {
-            pen.fill(&[(6.0, 3.0), (6.0, 19.0), (10.0, 15.0)], fg);
-            pen.fill(&[(6.0, 3.0), (10.0, 15.0), (17.5, 14.0)], fg);
-            pen.line(&[(11.0, 15.0), (14.5, 21.0)]);
+            let pts = [
+                (6.0, 3.0),
+                (6.0, 19.0),
+                (10.0, 15.5),
+                (13.0, 21.5),
+                (15.5, 20.3),
+                (12.6, 14.4),
+                (17.5, 14.0),
+            ];
+            pen.fill(&[pts[0], pts[1], pts[2], pts[5], pts[6]], top);
+            pen.fill(&[pts[2], pts[3], pts[4], pts[5]], top);
+            pen.closed(&pts, 1.4, ln);
         }
         Icon::Line => {
-            pen.line(&[(4.0, 20.0), (20.0, 4.0)]);
-            pen.dot(4.0, 20.0, 2.0, a);
-            pen.dot(20.0, 4.0, 2.0, a);
+            pen.line(&[(4.5, 19.5), (19.5, 4.5)], 1.6, ln);
+            pen.dot((4.5, 19.5), 2.4, new);
+            pen.dot((19.5, 4.5), 2.4, new);
         }
         Icon::Rectangle => {
-            pen.rect(4.0, 6.0, 20.0, 18.0);
-            pen.dot(4.0, 6.0, 1.8, a);
-            pen.dot(20.0, 18.0, 1.8, a);
+            let o = (12.0, 5.5);
+            let q = Pen::isos(
+                o,
+                &[
+                    [0.0, 0.0, 0.0],
+                    [12.0, 0.0, 0.0],
+                    [12.0, 12.0, 0.0],
+                    [0.0, 12.0, 0.0],
+                ],
+            );
+            pen.fill(&q, top);
+            pen.closed(&q, 1.4, ln);
+            pen.dot(q[0], 2.2, new);
+            pen.dot(q[2], 2.2, new);
         }
         Icon::Circle => {
-            pen.circle(12.0, 12.0, 8.0);
-            pen.dot(12.0, 12.0, 1.6, a);
-            pen.line_c(&[(12.0, 12.0), (20.0, 12.0)], a);
+            let c = (12.0, 13.0);
+            let e = Pen::arc_pts(c, 9.5, 5.5, 0.0, TAU);
+            pen.fill(&e, top);
+            pen.closed(&e, 1.4, ln);
+            pen.line(&[c, (21.5, 13.0)], 1.4, new);
+            pen.dot(c, 2.0, new);
         }
         Icon::Arc => {
-            pen.arc(
-                12.0,
-                16.0,
-                9.0,
-                std::f32::consts::PI,
-                2.0 * std::f32::consts::PI,
-                fg,
-            );
-            pen.dot(3.0, 16.0, 1.8, a);
-            pen.dot(21.0, 16.0, 1.8, a);
-            pen.dot(12.0, 7.0, 1.8, a);
+            pen.arc((12.0, 17.0), 9.0, PI, TAU, 1.6, ln);
+            pen.dot((3.0, 17.0), 2.2, new);
+            pen.dot((21.0, 17.0), 2.2, new);
+            pen.dot((12.0, 8.0), 2.2, new);
         }
         Icon::Polygon => {
-            let pts: Vec<(f32, f32)> = (0..6)
+            let pts: Vec<P2> = (0..6)
                 .map(|i| {
-                    let t = std::f32::consts::PI / 3.0 * i as f32 - std::f32::consts::FRAC_PI_2;
-                    (12.0 + 8.5 * t.cos(), 12.0 + 8.5 * t.sin())
+                    let t = PI / 3.0 * i as f32;
+                    (12.0 + 9.5 * t.cos(), 13.0 + 5.5 * t.sin())
                 })
                 .collect();
-            pen.closed(&pts);
-            pen.dot(12.0, 12.0, 1.6, a);
+            pen.fill(&pts, top);
+            pen.closed(&pts, 1.4, ln);
+            pen.dot((12.0, 13.0), 2.0, new);
         }
         Icon::PushPull => {
-            // A box with its top face pulled up.
-            pen.closed(&[(4.0, 15.0), (12.0, 19.0), (20.0, 15.0), (12.0, 11.0)]);
-            pen.line(&[
-                (4.0, 15.0),
-                (4.0, 19.0),
-                (12.0, 23.0),
-                (20.0, 19.0),
-                (20.0, 15.0),
-            ]);
-            pen.line(&[(12.0, 19.0), (12.0, 23.0)]);
-            pen.line_c(&[(12.0, 14.0), (12.0, 4.0)], a);
-            pen.head(12.0, 3.5, 0.0, -1.0, a);
+            let o = Pen::fit((12.0, 17.0), 12.0, 12.0, 4.0);
+            pen.block(o, [0.0; 3], [12.0, 12.0, 4.0]);
+            let t = iso(o, [6.0, 6.0, 4.0]);
+            pen.arrow(t, (t.0, 2.0), 2.2, 3.2, md);
         }
         Icon::Offset => {
-            pen.rect(3.0, 3.0, 21.0, 21.0);
-            pen.painter.rect_stroke(
-                Rect::from_min_max(pen.p(8.0, 8.0), pen.p(16.0, 16.0)),
-                0.0,
-                Stroke::new(pen.w(), a),
-                egui::StrokeKind::Middle,
+            let o = Pen::fit((12.0, 12.5), 14.0, 14.0, 3.0);
+            pen.block(o, [0.0; 3], [14.0, 14.0, 3.0]);
+            let q = Pen::isos(
+                o,
+                &[
+                    [3.5, 3.5, 3.0],
+                    [10.5, 3.5, 3.0],
+                    [10.5, 10.5, 3.0],
+                    [3.5, 10.5, 3.0],
+                ],
             );
+            pen.closed(&q, 1.8, md);
         }
         Icon::Move => {
-            pen.line(&[(12.0, 3.0), (12.0, 21.0)]);
-            pen.line(&[(3.0, 12.0), (21.0, 12.0)]);
-            pen.head(12.0, 3.0, 0.0, -1.0, a);
-            pen.head(12.0, 21.0, 0.0, 1.0, a);
-            pen.head(3.0, 12.0, -1.0, 0.0, a);
-            pen.head(21.0, 12.0, 1.0, 0.0, a);
+            let o = Pen::fit((8.0, 15.0), 8.0, 8.0, 8.0);
+            pen.block(o, [0.0; 3], [8.0, 8.0, 8.0]);
+            pen.arrow((12.0, 10.5), (22.0, 4.7), 2.4, 3.4, md);
         }
         Icon::Copy => {
-            pen.rect(3.0, 3.0, 15.0, 15.0);
-            pen.rect_fill(9.0, 9.0, 21.0, 21.0, a.gamma_multiply(0.35));
-            pen.rect(9.0, 9.0, 21.0, 21.0);
+            let o2 = Pen::fit((16.5, 9.0), 6.0, 6.0, 6.0);
+            pen.box_lines(o2, [0.0; 3], [6.0, 6.0, 6.0], 1.4, new);
+            let o = Pen::fit((7.0, 16.0), 6.0, 6.0, 6.0);
+            pen.block(o, [0.0; 3], [6.0, 6.0, 6.0]);
+            pen.line(&[(17.0, 19.5), (23.0, 19.5)], 2.0, md);
+            pen.line(&[(20.0, 16.5), (20.0, 22.5)], 2.0, md);
         }
         Icon::Rotate => {
-            pen.arc(12.0, 12.0, 8.0, -2.6, 2.2, fg);
-            let (x, y) = (12.0 + 8.0 * 2.2f32.cos(), 12.0 + 8.0 * 2.2f32.sin());
-            pen.head(x, y, -0.9, -0.5, a);
-            pen.dot(12.0, 12.0, 1.6, a);
+            let o = Pen::fit((12.0, 13.0), 7.0, 7.0, 7.0);
+            pen.block(o, [0.0; 3], [7.0, 7.0, 7.0]);
+            let c = (12.0, 15.0);
+            let a = Pen::arc_pts(c, 10.5, 6.5, 0.15, PI - 0.15);
+            pen.line(&a, 2.0, md);
+            let n = a.len();
+            let d = (a[n - 1].0 - a[n - 3].0, a[n - 1].1 - a[n - 3].1);
+            pen.head((a[n - 1].0 - 0.5, a[n - 1].1 - 1.2), d, 3.0, md);
         }
         Icon::Scale => {
-            pen.rect(3.0, 9.0, 15.0, 21.0);
-            pen.dashed((3.0, 3.0), (21.0, 3.0), faint);
-            pen.dashed((21.0, 3.0), (21.0, 21.0), faint);
-            pen.line_c(&[(11.0, 13.0), (19.0, 5.0)], a);
-            pen.head(19.5, 4.5, 1.0, -1.0, a);
+            let o = Pen::fit((9.0, 15.0), 7.0, 7.0, 7.0);
+            pen.block(o, [0.0; 3], [7.0, 7.0, 7.0]);
+            let big = Pen::fit((12.0, 11.5), 12.0, 12.0, 12.0);
+            let q = Pen::isos(
+                big,
+                &[[0.0, 0.0, 12.0], [12.0, 0.0, 12.0], [12.0, 0.0, 0.0]],
+            );
+            pen.dashed(&q, 1.1, ln);
+            pen.arrow(iso(o, [7.0, 0.0, 7.0]), q[1], 2.0, 3.0, md);
         }
         Icon::Mirror => {
-            pen.dashed((12.0, 2.0), (12.0, 22.0), a);
-            pen.closed(&[(9.0, 6.0), (9.0, 18.0), (3.0, 18.0)]);
-            pen.fill(
-                &[(15.0, 6.0), (21.0, 18.0), (15.0, 18.0)],
-                fg.gamma_multiply(0.5),
-            );
+            let o = Pen::fit((6.5, 13.0), 5.0, 3.0, 9.0);
+            pen.block(o, [0.0; 3], [5.0, 3.0, 9.0]);
+            let o2 = Pen::fit((17.5, 13.0), 3.0, 5.0, 9.0);
+            pen.box_lines(o2, [0.0; 3], [3.0, 5.0, 9.0], 1.4, new);
+            pen.line(&[(12.0, 2.0), (12.0, 22.0)], 2.0, md);
         }
         Icon::Align => {
-            pen.line_c(&[(4.0, 3.0), (4.0, 21.0)], a);
-            pen.rect(8.0, 5.0, 20.0, 10.0);
-            pen.rect(8.0, 14.0, 16.0, 19.0);
-            pen.head(6.5, 7.5, -1.0, 0.0, fg);
+            pen.rect_fill(7.0, 5.0, 20.0, 10.0, left);
+            pen.rect(7.0, 5.0, 20.0, 10.0, 1.2, ln);
+            pen.rect_fill(7.0, 14.0, 15.0, 19.0, left);
+            pen.rect(7.0, 14.0, 15.0, 19.0, 1.2, ln);
+            pen.line(&[(4.0, 2.5), (4.0, 21.5)], 2.2, md);
         }
         Icon::Eraser => {
-            pen.fill(
-                &[(10.0, 6.0), (18.0, 14.0), (13.0, 19.0), (5.0, 11.0)],
-                WARM,
-            );
-            pen.closed(&[(10.0, 6.0), (14.0, 2.0), (22.0, 10.0), (18.0, 14.0)]);
-            pen.closed(&[(10.0, 6.0), (18.0, 14.0), (13.0, 19.0), (5.0, 11.0)]);
-            pen.line(&[(4.0, 21.0), (20.0, 21.0)]);
+            let body = [(10.0, 5.0), (19.0, 14.0), (14.0, 19.0), (5.0, 10.0)];
+            pen.fill(&body, top);
+            pen.fill(&[(10.0, 5.0), (15.0, 0.0), (24.0, 9.0), (19.0, 14.0)], top);
+            pen.fill(&[(5.0, 10.0), (10.0, 5.0), (14.5, 9.5), (9.5, 14.5)], red);
+            pen.closed(&body, 1.3, ln);
+            pen.line(&[(4.0, 21.5), (20.0, 21.5)], 1.3, ln);
         }
         Icon::Paint => {
-            pen.closed(&[(5.0, 10.0), (12.0, 3.0), (19.0, 10.0), (12.0, 17.0)]);
-            pen.fill(&[(5.0, 10.0), (19.0, 10.0), (12.0, 17.0)], WARM);
-            pen.dot(20.0, 17.0, 2.2, WARM);
-            pen.line(&[(20.0, 12.0), (20.0, 15.0)]);
+            let body = [(4.0, 10.0), (15.0, 10.0), (14.0, 21.0), (5.0, 21.0)];
+            pen.fill(&body, left);
+            pen.closed(&body, 1.2, ln);
+            let rim = Pen::arc_pts((9.5, 10.0), 5.5, 2.0, 0.0, TAU);
+            pen.fill(&rim, top);
+            pen.closed(&rim, 1.2, ln);
+            pen.arc((9.5, 10.0), 5.0, PI + 0.3, TAU - 0.3, 1.2, ln);
+            pen.line(&[(13.5, 9.0), (18.0, 11.0), (19.0, 15.0)], 2.2, md);
+            pen.dot((19.0, 17.0), 2.4, md);
         }
         Icon::Tape => {
-            pen.closed(&[(2.0, 15.0), (15.0, 2.0), (22.0, 9.0), (9.0, 22.0)]);
-            for i in 0..5 {
-                let t = 4.0 + i as f32 * 2.6;
-                let l = if i % 2 == 0 { 3.5 } else { 2.0 };
-                pen.line_c(&[(t, 15.0 - (t - 2.0)), (t + l, 15.0 - (t - 2.0) + l)], a);
+            pen.dot((8.5, 12.5), 6.5, left);
+            pen.circle((8.5, 12.5), 6.5, 1.3, ln);
+            pen.dot((8.5, 12.5), 2.3, top);
+            pen.circle((8.5, 12.5), 2.3, 1.0, ln);
+            pen.rect_fill(9.0, 16.0, 22.0, 19.0, top);
+            pen.rect(9.0, 16.0, 22.0, 19.0, 1.0, ln);
+            for i in 0..4 {
+                let x = 12.0 + i as f32 * 2.6;
+                pen.line(
+                    &[(x, 16.0), (x, if i % 2 == 0 { 17.8 } else { 17.0 })],
+                    0.9,
+                    ln,
+                );
             }
+            pen.line(&[(22.0, 15.0), (22.0, 20.0)], 1.6, new);
         }
         Icon::Section => {
-            pen.closed(&[(4.0, 8.0), (14.0, 4.0), (20.0, 14.0), (10.0, 18.0)]);
-            pen.line_c(&[(2.0, 20.0), (22.0, 12.0)], RED);
-            pen.head(7.0, 18.0, 0.4, 1.0, RED);
-            pen.head(17.0, 14.0, 0.4, 1.0, RED);
+            let o = Pen::fit((12.0, 13.0), 12.0, 12.0, 8.0);
+            pen.block(o, [0.0; 3], [6.0, 12.0, 8.0]);
+            let q = Pen::isos(
+                o,
+                &[
+                    [6.0, -1.5, 10.0],
+                    [6.0, 13.5, 10.0],
+                    [6.0, 13.5, -1.0],
+                    [6.0, -1.5, -1.0],
+                ],
+            );
+            pen.closed(&q, 1.4, md);
         }
         Icon::Wall => {
-            // Brick wall in a slight perspective.
-            pen.rect_fill(3.0, 7.0, 21.0, 19.0, WARM.gamma_multiply(0.30));
-            pen.rect(3.0, 7.0, 21.0, 19.0);
-            pen.line(&[(3.0, 11.0), (21.0, 11.0)]);
-            pen.line(&[(3.0, 15.0), (21.0, 15.0)]);
-            for (x, y0, y1) in [
-                (9.0, 7.0, 11.0),
-                (15.0, 7.0, 11.0),
-                (6.0, 11.0, 15.0),
-                (12.0, 11.0, 15.0),
-                (18.0, 11.0, 15.0),
-                (9.0, 15.0, 19.0),
-                (15.0, 15.0, 19.0),
-            ] {
-                pen.line(&[(x, y0), (x, y1)]);
-            }
+            pen.cube((12.0, 12.0), 15.0, 3.5, 9.0);
         }
         Icon::Floor => {
-            pen.fill(
-                &[(2.0, 14.0), (12.0, 9.0), (22.0, 14.0), (12.0, 19.0)],
-                a.gamma_multiply(0.35),
-            );
-            pen.closed(&[(2.0, 14.0), (12.0, 9.0), (22.0, 14.0), (12.0, 19.0)]);
-            pen.line(&[
-                (2.0, 14.0),
-                (2.0, 16.0),
-                (12.0, 21.0),
-                (22.0, 16.0),
-                (22.0, 14.0),
-            ]);
+            pen.cube((12.0, 12.0), 14.0, 12.0, 2.5);
         }
         Icon::Door => {
-            pen.line(&[(3.0, 21.0), (21.0, 21.0)]);
-            pen.rect(5.0, 3.0, 15.0, 21.0);
-            pen.fill(
-                &[(5.0, 3.0), (11.0, 5.0), (11.0, 23.0), (5.0, 21.0)],
-                WARM.gamma_multiply(0.6),
-            );
-            pen.dot(9.5, 13.0, 1.0, fg);
+            let o = Pen::fit((12.0, 12.0), 14.0, 3.0, 12.0);
+            pen.block(o, [0.0; 3], [14.0, 3.0, 12.0]);
+            let leaf = [
+                [4.0, 3.0, 0.0],
+                [9.5, 3.0, 0.0],
+                [9.5, 3.0, 9.5],
+                [4.0, 3.0, 9.5],
+            ];
+            pen.face(o, &leaf, pen.sem(WOOD));
+            pen.edges(o, &[leaf[0], leaf[3], leaf[2], leaf[1]], 1.0, ln);
+            pen.dot(iso(o, [8.5, 3.0, 4.8]), 0.9, ln);
         }
         Icon::Window => {
-            pen.rect_fill(4.0, 4.0, 20.0, 20.0, a.gamma_multiply(0.25));
-            pen.rect(4.0, 4.0, 20.0, 20.0);
-            pen.line(&[(12.0, 4.0), (12.0, 20.0)]);
-            pen.line(&[(4.0, 12.0), (20.0, 12.0)]);
+            let o = Pen::fit((12.0, 12.0), 14.0, 3.0, 12.0);
+            pen.block(o, [0.0; 3], [14.0, 3.0, 12.0]);
+            let g = [
+                [3.5, 3.0, 3.5],
+                [10.5, 3.0, 3.5],
+                [10.5, 3.0, 9.5],
+                [3.5, 3.0, 9.5],
+            ];
+            pen.face(o, &g, top);
+            pen.edges(o, &[g[0], g[1], g[2], g[3], g[0]], 1.0, ln);
+            pen.edges(o, &[[7.0, 3.0, 3.5], [7.0, 3.0, 9.5]], 0.9, ln);
+            pen.edges(o, &[[3.5, 3.0, 6.5], [10.5, 3.0, 6.5]], 0.9, ln);
         }
         Icon::Roof => {
-            pen.closed(&[(2.0, 13.0), (12.0, 4.0), (22.0, 13.0)]);
-            pen.rect(5.0, 13.0, 19.0, 21.0);
+            let (a, b, hw, hr) = (11.0, 10.0, 4.0, 6.0);
+            let o = Pen::fit((12.0, 12.0), a, b, hw + hr);
+            let o = (o.0, o.1);
+            pen.block(o, [0.0; 3], [a, b, hw]);
+            let r0 = [0.0, b / 2.0, hw + hr];
+            let r1 = [a, b / 2.0, hw + hr];
+            pen.face(o, &[[a, 0.0, hw], [a, b, hw], r1], right);
+            pen.face(o, &[[0.0, b, hw], [a, b, hw], r1, r0], top);
+            pen.edges(o, &[[0.0, b, hw], r0, r1, [a, 0.0, hw]], 1.0, ln);
+            pen.edges(o, &[[a, b, hw], r1], 1.0, ln);
+            pen.edges(o, &[r0, [-0.6, b / 2.0 - 0.3, hw + hr - 0.6]], 1.0, ln);
         }
         Icon::Column => {
-            pen.rect(9.0, 5.0, 15.0, 19.0);
-            pen.line(&[(6.0, 3.0), (18.0, 3.0), (18.0, 5.0), (6.0, 5.0), (6.0, 3.0)]);
-            pen.line(&[
-                (6.0, 19.0),
-                (18.0, 19.0),
-                (18.0, 21.0),
-                (6.0, 21.0),
-                (6.0, 19.0),
-            ]);
+            pen.cube((12.0, 12.0), 5.0, 5.0, 15.0);
         }
         Icon::Stair => {
-            pen.line(&[
-                (3.0, 21.0),
-                (3.0, 17.0),
-                (8.0, 17.0),
-                (8.0, 12.0),
-                (13.0, 12.0),
-                (13.0, 7.0),
-                (18.0, 7.0),
-                (18.0, 3.0),
-                (21.0, 3.0),
-            ]);
+            let o = Pen::fit((12.0, 12.0), 9.0, 12.0, 12.0);
+            let o = (o.0, o.1 + 6.0);
+            for i in (0..3).rev() {
+                let y0 = -4.0 * (i as f32 + 1.0);
+                pen.block(
+                    o,
+                    [0.0, y0 + 6.0, 0.0],
+                    [9.0, y0 + 10.0, 4.0 * (i as f32 + 1.0)],
+                );
+            }
         }
         Icon::Level => {
-            pen.line_c(&[(2.0, 12.0), (16.0, 12.0)], a);
-            pen.fill(&[(16.0, 12.0), (20.0, 8.0), (20.0, 16.0)], a);
-            pen.dashed((2.0, 19.0), (22.0, 19.0), faint);
-            pen.dashed((2.0, 5.0), (22.0, 5.0), faint);
+            pen.dashed(&[(2.0, 19.0), (22.0, 19.0)], 1.0, ln);
+            pen.line(&[(2.0, 11.0), (15.0, 11.0)], 1.6, ln);
+            pen.fill(&[(15.0, 11.0), (21.0, 5.5), (21.0, 16.5)], new);
+            pen.closed(&[(15.0, 11.0), (21.0, 5.5), (21.0, 16.5)], 1.0, ln);
         }
-        Icon::Subtract => {
-            pen.rect(3.0, 3.0, 15.0, 15.0);
-            pen.circle_c(15.0, 15.0, 6.0, a);
-            pen.line_c(&[(9.0, 20.0), (21.0, 20.0)], RED);
-        }
-        Icon::Unite => {
-            pen.rect_fill(3.0, 3.0, 15.0, 15.0, a.gamma_multiply(0.35));
-            pen.painter
-                .circle_filled(pen.p(15.0, 15.0), 6.0 * pen.k, a.gamma_multiply(0.35));
-            pen.rect(3.0, 3.0, 15.0, 15.0);
-            pen.circle(15.0, 15.0, 6.0);
-        }
-        Icon::Intersect => {
-            pen.rect(3.0, 3.0, 15.0, 15.0);
-            pen.circle(15.0, 15.0, 6.0);
-            pen.rect_fill(10.0, 10.0, 15.0, 15.0, a);
+        Icon::Subtract | Icon::Unite | Icon::Intersect => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 10.0);
+            let (slab, h) = (12.0, 4.0);
+            let (t0, t1, th) = (3.5, 8.5, 10.0);
+            match icon {
+                Icon::Unite => {
+                    pen.block(o, [0.0; 3], [slab, slab, h]);
+                    pen.block(o, [t0, t0, h], [t1, t1, th]);
+                    pen.line(&[(17.5, 4.5), (22.5, 4.5)], 2.0, md);
+                    pen.line(&[(20.0, 2.0), (20.0, 7.0)], 2.0, md);
+                }
+                Icon::Intersect => {
+                    let ghost = ln.gamma_multiply(0.5);
+                    pen.box_lines(o, [0.0; 3], [slab, slab, h], 1.0, ghost);
+                    pen.box_lines(o, [t0, t0, 0.0], [t1, t1, th], 1.0, ghost);
+                    pen.block(o, [t0, t0, 0.0], [t1, t1, h]);
+                }
+                _ => {
+                    pen.block(o, [0.0; 3], [slab, slab, h]);
+                    let hole = [[t0, t0, h], [t1, t0, h], [t1, t1, h], [t0, t1, h]];
+                    pen.face(o, &hole, right);
+                    pen.edges(o, &[hole[0], hole[1], hole[2], hole[3], hole[0]], 1.0, ln);
+                    pen.box_lines(o, [t0, t0, h + 1.5], [t1, t1, th + 1.5], 1.4, md);
+                }
+            }
         }
         Icon::Cut => {
-            pen.rect(3.0, 8.0, 21.0, 20.0);
-            pen.rect_fill(9.0, 4.0, 15.0, 14.0, a.gamma_multiply(0.45));
-            pen.painter.rect_stroke(
-                Rect::from_min_max(pen.p(9.0, 4.0), pen.p(15.0, 14.0)),
-                0.0,
-                Stroke::new(pen.w(), a),
-                egui::StrokeKind::Middle,
-            );
+            let o = Pen::fit((12.0, 12.0), 14.0, 7.0, 10.0);
+            pen.block(o, [0.0, 0.0, 0.0], [14.0, 3.0, 10.0]);
+            let hole = [
+                [5.0, 3.0, 3.0],
+                [10.0, 3.0, 3.0],
+                [10.0, 3.0, 8.0],
+                [5.0, 3.0, 8.0],
+            ];
+            pen.face(o, &hole, pen.ink.top);
+            pen.box_lines(o, [5.0, 3.0, 3.0], [10.0, 7.0, 8.0], 1.4, md);
         }
-        Icon::Join => {
-            pen.rect(3.0, 6.0, 13.0, 18.0);
-            pen.rect(11.0, 6.0, 21.0, 18.0);
-            pen.rect_fill(11.0, 6.0, 13.0, 18.0, a);
-        }
-        Icon::Unjoin => {
-            pen.rect(2.0, 6.0, 10.0, 18.0);
-            pen.rect(14.0, 6.0, 22.0, 18.0);
-            pen.dashed((12.0, 3.0), (12.0, 21.0), RED);
-        }
-        Icon::SwitchJoin => {
-            pen.rect(3.0, 6.0, 13.0, 18.0);
-            pen.rect(11.0, 6.0, 21.0, 18.0);
-            pen.arc(
-                12.0,
-                6.0,
-                4.0,
-                std::f32::consts::PI,
-                2.0 * std::f32::consts::PI,
-                a,
-            );
-            pen.head(16.0, 6.5, 0.0, 1.0, a);
+        Icon::Join | Icon::Unjoin | Icon::SwitchJoin => {
+            let o = Pen::fit((12.0, 12.0), 13.0, 13.0, 8.0);
+            let gap = if icon == Icon::Unjoin { 3.0 } else { 0.0 };
+            pen.block(o, [0.0, 0.0, 0.0], [13.0, 3.0, 8.0]);
+            pen.block(o, [10.0, 3.0 + gap, 0.0], [13.0, 13.0, 8.0]);
+            match icon {
+                Icon::Join => {
+                    pen.edges(
+                        o,
+                        &[[10.0, 3.0, 8.0], [13.0, 3.0, 8.0], [13.0, 3.0, 0.0]],
+                        2.0,
+                        md,
+                    );
+                }
+                Icon::Unjoin => {
+                    let a = iso(o, [7.0, 4.25, 8.0]);
+                    let b = iso(o, [17.0, 4.25, 8.0]);
+                    pen.dashed(&[a, b], 2.0, md);
+                }
+                _ => {
+                    let c = iso(o, [11.5, 1.5, 8.0]);
+                    let pts = Pen::arc_pts((c.0, c.1 - 3.0), 5.5, 3.5, PI, TAU);
+                    pen.line(&pts, 1.8, md);
+                    let n = pts.len();
+                    pen.head(
+                        (pts[n - 1].0 + 0.2, pts[n - 1].1 + 1.8),
+                        (0.0, 1.0),
+                        2.6,
+                        md,
+                    );
+                }
+            }
         }
         Icon::Delete => {
-            pen.line_c(&[(5.0, 5.0), (19.0, 19.0)], RED);
-            pen.line_c(&[(19.0, 5.0), (5.0, 19.0)], RED);
+            pen.line(&[(5.0, 5.0), (19.0, 19.0)], 2.4, red);
+            pen.line(&[(19.0, 5.0), (5.0, 19.0)], 2.4, red);
         }
-        Icon::Pin => {
-            pen.fill(&[(8.0, 3.0), (16.0, 3.0), (15.0, 11.0), (9.0, 11.0)], a);
-            pen.fill(&[(5.0, 11.0), (19.0, 11.0), (19.0, 13.0), (5.0, 13.0)], fg);
-            pen.line(&[(12.0, 13.0), (12.0, 22.0)]);
-        }
-        Icon::Unpin => {
-            pen.closed(&[(8.0, 3.0), (16.0, 3.0), (15.0, 11.0), (9.0, 11.0)]);
-            pen.line(&[(5.0, 12.0), (19.0, 12.0)]);
-            pen.line(&[(12.0, 13.0), (12.0, 22.0)]);
-            pen.line_c(&[(3.0, 21.0), (21.0, 3.0)], RED);
+        Icon::Pin | Icon::Unpin => {
+            let head = [(8.0, 3.0), (16.0, 3.0), (15.0, 10.0), (9.0, 10.0)];
+            if icon == Icon::Pin {
+                pen.fill(&head, left);
+                pen.rect_fill(5.0, 10.0, 19.0, 13.0, right);
+            }
+            pen.closed(&head, 1.2, ln);
+            pen.rect(5.0, 10.0, 19.0, 13.0, 1.2, ln);
+            pen.line(&[(12.0, 13.0), (12.0, 22.0)], 1.6, ln);
+            if icon == Icon::Unpin {
+                pen.line(&[(3.5, 20.5), (20.5, 3.5)], 2.0, red);
+            }
         }
         Icon::Hide | Icon::Unhide => {
-            pen.arc(12.0, 18.0, 11.0, -2.6, -0.54, fg);
-            pen.arc(12.0, 6.0, 11.0, 0.54, 2.6, fg);
-            pen.circle_c(12.0, 12.0, 3.0, a);
+            let up = Pen::arc_pts((12.0, 19.0), 12.0, 12.0, -PI + 0.6, -0.6);
+            let dn = Pen::arc_pts((12.0, 5.0), 12.0, 12.0, 0.6, PI - 0.6);
+            let mut eye = up.clone();
+            eye.extend(dn.iter().skip(1));
+            pen.fill(&eye, top);
+            pen.closed(&eye, 1.4, ln);
+            pen.dot((12.0, 12.0), 3.4, new);
             if icon == Icon::Hide {
-                pen.line_c(&[(4.0, 20.0), (20.0, 4.0)], RED);
+                pen.line(&[(4.0, 20.0), (20.0, 4.0)], 2.0, ln);
             }
         }
         Icon::Undo | Icon::Redo => {
             let flip = icon == Icon::Redo;
             let x = |v: f32| if flip { 24.0 - v } else { v };
-            pen.arc(
-                x(12.0),
-                13.0,
-                7.0,
-                if flip {
-                    -0.2
-                } else {
-                    std::f32::consts::PI + 0.2
-                },
-                if flip {
-                    -std::f32::consts::PI * 0.9
-                } else {
-                    std::f32::consts::PI * 1.9
-                },
-                fg,
-            );
-            pen.line(&[(x(5.0), 13.0), (x(5.0), 19.0)]);
-            pen.head(x(5.0), 7.5, 0.0, -1.0, a);
+            let pts: Vec<P2> = Pen::arc_pts((12.0, 13.5), 7.0, 6.5, -FRAC_PI_2, FRAC_PI_2)
+                .into_iter()
+                .map(|(px, py)| (x(px), py))
+                .collect();
+            let mut all = vec![(x(8.0), 7.0)];
+            all.extend(pts);
+            all.push((x(7.0), 20.0));
+            pen.line(&all, 1.8, ln);
+            pen.head((x(3.5), 7.0), (if flip { 1.0 } else { -1.0 }, 0.0), 3.2, ln);
         }
         Icon::Save => {
-            pen.closed(&[
-                (4.0, 4.0),
-                (17.0, 4.0),
-                (20.0, 7.0),
-                (20.0, 20.0),
-                (4.0, 20.0),
-            ]);
-            pen.rect_fill(7.0, 4.0, 15.0, 9.0, a);
-            pen.rect(7.0, 13.0, 17.0, 20.0);
+            pen.closed(
+                &[
+                    (4.0, 4.0),
+                    (17.0, 4.0),
+                    (20.0, 7.0),
+                    (20.0, 20.0),
+                    (4.0, 20.0),
+                ],
+                1.4,
+                ln,
+            );
+            pen.rect_fill(7.0, 12.0, 17.0, 20.0, left);
+            pen.rect(7.0, 12.0, 17.0, 20.0, 1.2, ln);
+            pen.rect(8.0, 4.0, 15.0, 8.5, 1.2, ln);
         }
         Icon::Open => {
-            pen.closed(&[
-                (3.0, 6.0),
-                (9.0, 6.0),
-                (11.0, 8.0),
-                (20.0, 8.0),
-                (20.0, 19.0),
-                (3.0, 19.0),
-            ]);
-            pen.fill(
-                &[(5.0, 11.0), (22.0, 11.0), (20.0, 19.0), (3.0, 19.0)],
-                WARM.gamma_multiply(0.7),
+            pen.closed(
+                &[
+                    (3.0, 5.0),
+                    (9.0, 5.0),
+                    (11.0, 7.5),
+                    (19.0, 7.5),
+                    (19.0, 19.0),
+                    (3.0, 19.0),
+                ],
+                1.4,
+                ln,
             );
+            let flap = [(6.0, 11.0), (22.0, 11.0), (19.0, 19.0), (3.0, 19.0)];
+            pen.fill(&flap, left);
+            pen.closed(&flap, 1.2, ln);
         }
         Icon::New => {
-            pen.closed(&[
-                (5.0, 3.0),
-                (14.0, 3.0),
-                (19.0, 8.0),
-                (19.0, 21.0),
-                (5.0, 21.0),
-            ]);
-            pen.line(&[(14.0, 3.0), (14.0, 8.0), (19.0, 8.0)]);
-            pen.line_c(&[(12.0, 11.0), (12.0, 18.0)], a);
-            pen.line_c(&[(8.5, 14.5), (15.5, 14.5)], a);
+            pen.closed(
+                &[
+                    (5.0, 3.0),
+                    (14.0, 3.0),
+                    (19.0, 8.0),
+                    (19.0, 21.0),
+                    (5.0, 21.0),
+                ],
+                1.4,
+                ln,
+            );
+            pen.line(&[(14.0, 3.0), (14.0, 8.0), (19.0, 8.0)], 1.2, ln);
+            pen.line(&[(12.0, 11.0), (12.0, 18.0)], 2.0, new);
+            pen.line(&[(8.5, 14.5), (15.5, 14.5)], 2.0, new);
         }
         Icon::Paste => {
-            pen.rect(5.0, 5.0, 19.0, 21.0);
-            pen.rect_fill(9.0, 3.0, 15.0, 7.0, a);
-            pen.line(&[(8.0, 11.0), (16.0, 11.0)]);
-            pen.line(&[(8.0, 15.0), (16.0, 15.0)]);
+            pen.rect(5.0, 5.0, 19.0, 21.0, 1.4, ln);
+            pen.rect_fill(8.5, 3.0, 15.5, 7.0, left);
+            pen.rect(8.5, 3.0, 15.5, 7.0, 1.2, ln);
+            pen.line(&[(8.0, 11.5), (16.0, 11.5)], 1.2, ln);
+            pen.line(&[(8.0, 15.0), (16.0, 15.0)], 1.2, ln);
+            pen.line(&[(8.0, 18.0), (13.0, 18.0)], 1.2, ln);
         }
         Icon::ZoomExtents => {
             for (x, y, dx, dy) in [
-                (3.0, 3.0, 1.0, 0.0),
-                (21.0, 3.0, 0.0, 1.0),
-                (21.0, 21.0, -1.0, 0.0),
-                (3.0, 21.0, 0.0, -1.0),
+                (2.5, 2.5, 1.0, 1.0),
+                (21.5, 2.5, -1.0, 1.0),
+                (21.5, 21.5, -1.0, -1.0),
+                (2.5, 21.5, 1.0, -1.0),
             ] {
-                pen.line_c(&[(x, y), (x + dx * 5.0, y + dy * 5.0)], a);
+                pen.line(&[(x + dx * 5.0, y), (x, y), (x, y + dy * 5.0)], 1.6, ln);
             }
-            pen.line_c(&[(3.0, 3.0), (3.0, 8.0)], a);
-            pen.line_c(&[(21.0, 3.0), (16.0, 3.0)], a);
-            pen.line_c(&[(21.0, 21.0), (21.0, 16.0)], a);
-            pen.line_c(&[(3.0, 21.0), (8.0, 21.0)], a);
-            pen.circle(11.0, 11.0, 4.5);
-            pen.line(&[(14.5, 14.5), (18.0, 18.0)]);
+            pen.cube((12.0, 12.0), 7.0, 7.0, 7.0);
         }
-        Icon::ViewIso => {
-            pen.closed(&[(12.0, 3.0), (20.0, 7.5), (12.0, 12.0), (4.0, 7.5)]);
-            pen.line(&[
-                (4.0, 7.5),
-                (4.0, 16.5),
-                (12.0, 21.0),
-                (20.0, 16.5),
-                (20.0, 7.5),
-            ]);
-            pen.line(&[(12.0, 12.0), (12.0, 21.0)]);
-            pen.fill(
-                &[(12.0, 3.0), (20.0, 7.5), (12.0, 12.0), (4.0, 7.5)],
-                a.gamma_multiply(0.4),
-            );
-        }
-        Icon::ViewTop => {
-            pen.rect_fill(5.0, 5.0, 19.0, 19.0, a.gamma_multiply(0.4));
-            pen.rect(5.0, 5.0, 19.0, 19.0);
-            pen.dot(12.0, 12.0, 1.5, fg);
-        }
-        Icon::ViewFront => {
-            pen.rect(5.0, 7.0, 19.0, 19.0);
-            pen.rect_fill(5.0, 7.0, 19.0, 19.0, a.gamma_multiply(0.4));
-            pen.line(&[(5.0, 7.0), (9.0, 3.0), (23.0, 3.0), (19.0, 7.0)]);
+        Icon::ViewIso | Icon::ViewTop | Icon::ViewFront => {
+            let f = match icon {
+                Icon::ViewIso => pen.faces(),
+                Icon::ViewTop => [left, Color32::TRANSPARENT, Color32::TRANSPARENT],
+                _ => [Color32::TRANSPARENT, left, Color32::TRANSPARENT],
+            };
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 11.0);
+            pen.block_with(o, [0.0; 3], [11.0, 11.0, 11.0], f);
         }
         Icon::Parallel => {
-            pen.line(&[(4.0, 6.0), (20.0, 6.0)]);
-            pen.line(&[(4.0, 12.0), (20.0, 12.0)]);
-            pen.line(&[(4.0, 18.0), (20.0, 18.0)]);
-            pen.head(20.0, 12.0, 1.0, 0.0, a);
+            let o = Pen::fit((15.0, 13.0), 7.0, 7.0, 7.0);
+            pen.block(o, [0.0; 3], [7.0, 7.0, 7.0]);
+            for y in [6.0, 12.0, 18.0] {
+                pen.line(&[(1.5, y), (8.0, y)], 1.3, ln);
+            }
         }
         Icon::Panels => {
-            pen.rect(3.0, 4.0, 21.0, 20.0);
-            pen.line(&[(15.0, 4.0), (15.0, 20.0)]);
-            pen.line(&[(15.0, 12.0), (21.0, 12.0)]);
-            pen.rect_fill(15.0, 4.0, 21.0, 12.0, a.gamma_multiply(0.5));
+            pen.rect_fill(15.0, 4.0, 21.0, 20.0, left);
+            pen.rect(3.0, 4.0, 21.0, 20.0, 1.4, ln);
+            pen.line(&[(15.0, 4.0), (15.0, 20.0)], 1.2, ln);
+            pen.line(&[(15.0, 12.0), (21.0, 12.0)], 1.2, ln);
         }
         Icon::ResetLayout => {
-            pen.rect(3.0, 4.0, 21.0, 20.0);
-            pen.line(&[(15.0, 4.0), (15.0, 20.0)]);
-            pen.arc(9.0, 12.0, 3.5, -2.5, 2.5, a);
-            pen.head(6.0, 10.0, 0.3, -1.0, a);
+            pen.rect_fill(15.0, 4.0, 21.0, 20.0, left);
+            pen.rect(3.0, 4.0, 21.0, 20.0, 1.4, ln);
+            pen.line(&[(15.0, 4.0), (15.0, 20.0)], 1.2, ln);
+            pen.arc((9.0, 12.0), 3.8, -2.2, 2.6, 1.6, new);
+            let a = -2.2f32;
+            pen.head(
+                (9.0 + 3.8 * a.cos() + 0.6, 12.0 + 3.8 * a.sin() - 0.6),
+                (1.0, -0.6),
+                2.2,
+                new,
+            );
         }
         Icon::Settings => {
-            pen.circle(12.0, 12.0, 3.0);
-            for i in 0..8 {
-                let t = std::f32::consts::FRAC_PI_4 * i as f32;
-                pen.line(&[
-                    (12.0 + 6.0 * t.cos(), 12.0 + 6.0 * t.sin()),
-                    (12.0 + 9.0 * t.cos(), 12.0 + 9.0 * t.sin()),
-                ]);
-            }
-            pen.circle(12.0, 12.0, 6.0);
-        }
-        Icon::Materials => {
-            pen.painter
-                .circle_filled(pen.p(9.0, 9.0), 5.0 * pen.k, WARM);
-            pen.painter.circle_filled(pen.p(15.0, 9.0), 5.0 * pen.k, a);
-            pen.painter.circle_filled(
-                pen.p(12.0, 15.0),
-                5.0 * pen.k,
-                Color32::from_rgb(90, 170, 90),
-            );
-        }
-        Icon::Phases => {
-            pen.line(&[(3.0, 12.0), (21.0, 12.0)]);
-            pen.dot(5.0, 12.0, 2.2, faint);
-            pen.dot(12.0, 12.0, 2.2, a);
-            pen.dot(19.0, 12.0, 2.2, WARM);
-        }
-        Icon::Options => {
-            pen.line(&[(4.0, 12.0), (10.0, 12.0)]);
-            pen.line(&[(10.0, 12.0), (18.0, 5.0)]);
-            pen.line(&[(10.0, 12.0), (18.0, 19.0)]);
-            pen.dot(18.0, 5.0, 2.2, a);
-            pen.dot(18.0, 19.0, 2.2, WARM);
-        }
-        Icon::Keyboard => {
-            pen.rect(2.0, 6.0, 22.0, 18.0);
-            for y in [9.5, 12.5] {
-                for i in 0..6 {
-                    pen.dot(5.0 + i as f32 * 2.8, y, 0.8, fg);
+            let n = 8;
+            let mut pts = Vec::new();
+            for i in 0..n {
+                let t = TAU * i as f32 / n as f32;
+                for (dt, r) in [(-0.22, 6.5), (-0.14, 9.0), (0.14, 9.0), (0.22, 6.5)] {
+                    pts.push((12.0 + r * (t + dt).cos(), 12.0 + r * (t + dt).sin()));
                 }
             }
-            pen.line_c(&[(7.0, 15.5), (17.0, 15.5)], a);
+            pen.closed(&pts, 1.3, ln);
+            pen.dot((12.0, 12.0), 3.0, left);
+            pen.circle((12.0, 12.0), 3.0, 1.2, ln);
+        }
+        Icon::Materials => {
+            pen.dot((8.5, 9.0), 5.0, pen.sem(WOOD));
+            pen.dot((15.5, 9.0), 5.0, left);
+            pen.dot((12.0, 15.5), 5.0, pen.sem(GREY[1]));
+            for c in [(8.5, 9.0), (15.5, 9.0), (12.0, 15.5)] {
+                pen.circle(c, 5.0, 1.0, ln);
+            }
+        }
+        Icon::Phases => {
+            pen.line(&[(3.0, 12.0), (21.0, 12.0)], 1.3, ln);
+            pen.dot((5.0, 12.0), 2.4, pen.sem(GREY[1]));
+            pen.dot((12.0, 12.0), 2.8, new);
+            pen.dot((19.0, 12.0), 2.4, top);
+            pen.circle((19.0, 12.0), 2.4, 1.0, ln);
+        }
+        Icon::Options => {
+            pen.line(&[(4.0, 12.0), (10.0, 12.0)], 1.4, ln);
+            pen.line(&[(10.0, 12.0), (17.0, 5.0)], 1.4, ln);
+            pen.line(&[(10.0, 12.0), (17.0, 19.0)], 1.4, ln);
+            pen.dot((4.0, 12.0), 1.8, ln);
+            pen.dot((18.0, 5.0), 2.6, new);
+            pen.dot((18.0, 19.0), 2.6, top);
+            pen.circle((18.0, 19.0), 2.6, 1.0, ln);
+        }
+        Icon::Keyboard => {
+            pen.rect(2.0, 6.0, 22.0, 18.0, 1.4, ln);
+            for y in [9.5, 12.5] {
+                for i in 0..6 {
+                    pen.dot((5.0 + i as f32 * 2.8, y), 0.9, ln);
+                }
+            }
+            pen.line(&[(7.0, 15.5), (17.0, 15.5)], 1.6, new);
         }
         Icon::Palette => {
-            pen.rect(3.0, 5.0, 21.0, 19.0);
-            pen.line_c(&[(6.0, 9.0), (9.0, 12.0), (6.0, 15.0)], a);
-            pen.line(&[(11.0, 15.0), (17.0, 15.0)]);
+            pen.rect(3.0, 5.0, 21.0, 19.0, 1.4, ln);
+            pen.line(&[(6.5, 9.0), (9.5, 12.0), (6.5, 15.0)], 1.8, new);
+            pen.line(&[(11.5, 15.0), (17.5, 15.0)], 1.4, ln);
         }
         Icon::Ai => {
-            // A spark: four-point star with a small one.
-            pen.fill(&[(12.0, 2.0), (14.0, 10.0), (12.0, 12.0), (10.0, 10.0)], a);
-            pen.fill(&[(22.0, 12.0), (14.0, 14.0), (12.0, 12.0), (14.0, 10.0)], a);
-            pen.fill(&[(12.0, 22.0), (10.0, 14.0), (12.0, 12.0), (14.0, 14.0)], a);
-            pen.fill(&[(2.0, 12.0), (10.0, 10.0), (12.0, 12.0), (10.0, 14.0)], a);
-            pen.dot(19.0, 5.0, 1.6, WARM);
+            let star = |c: P2, r: f32, col: Color32| {
+                let q = r * 0.28;
+                pen.fill(
+                    &[(c.0, c.1 - r), (c.0 + q, c.1 - q), c, (c.0 - q, c.1 - q)],
+                    col,
+                );
+                pen.fill(
+                    &[(c.0 + r, c.1), (c.0 + q, c.1 + q), c, (c.0 + q, c.1 - q)],
+                    col,
+                );
+                pen.fill(
+                    &[(c.0, c.1 + r), (c.0 - q, c.1 + q), c, (c.0 + q, c.1 + q)],
+                    col,
+                );
+                pen.fill(
+                    &[(c.0 - r, c.1), (c.0 - q, c.1 - q), c, (c.0 - q, c.1 + q)],
+                    col,
+                );
+            };
+            star((10.5, 13.0), 9.0, new);
+            star((19.0, 5.0), 3.5, md);
         }
         Icon::Agent => {
-            pen.rect(4.0, 7.0, 20.0, 19.0);
-            pen.dot(9.0, 13.0, 1.6, a);
-            pen.dot(15.0, 13.0, 1.6, a);
-            pen.line(&[(12.0, 7.0), (12.0, 3.0)]);
-            pen.dot(12.0, 3.0, 1.4, WARM);
+            pen.rect_fill(4.0, 7.0, 20.0, 19.0, top);
+            pen.rect(4.0, 7.0, 20.0, 19.0, 1.4, ln);
+            pen.dot((9.0, 13.0), 1.8, new);
+            pen.dot((15.0, 13.0), 1.8, new);
+            pen.line(&[(12.0, 7.0), (12.0, 3.5)], 1.3, ln);
+            pen.dot((12.0, 3.0), 1.6, md);
         }
         Icon::Accept => {
-            pen.line_c(
-                &[(4.0, 13.0), (10.0, 19.0), (20.0, 6.0)],
-                Color32::from_rgb(60, 170, 90),
-            );
+            pen.line(&[(4.0, 13.0), (10.0, 19.0), (20.0, 6.0)], 2.4, pen.sem(OK));
         }
         Icon::Reject => {
-            pen.line_c(&[(6.0, 6.0), (18.0, 18.0)], RED);
-            pen.line_c(&[(18.0, 6.0), (6.0, 18.0)], RED);
+            pen.line(&[(6.0, 6.0), (18.0, 18.0)], 2.4, red);
+            pen.line(&[(18.0, 6.0), (6.0, 18.0)], 2.4, red);
         }
         Icon::Plugin => {
-            pen.closed(&[
-                (4.0, 8.0),
-                (9.0, 8.0),
-                (9.0, 5.0),
-                (13.0, 5.0),
-                (13.0, 8.0),
-                (18.0, 8.0),
-                (18.0, 12.0),
-                (21.0, 12.0),
-                (21.0, 16.0),
-                (18.0, 16.0),
-                (18.0, 20.0),
-                (4.0, 20.0),
-            ]);
-            pen.rect_fill(6.0, 10.0, 16.0, 18.0, a.gamma_multiply(0.4));
+            let mut path = vec![(4.0, 8.0)];
+            path.extend(Pen::arc_pts((11.0, 7.0), 2.6, 2.6, PI - 0.395, TAU + 0.395));
+            path.push((18.0, 8.0));
+            path.extend(Pen::arc_pts((19.0, 14.0), 2.6, 2.6, -1.966, 1.966));
+            path.extend([(18.0, 20.0), (4.0, 20.0)]);
+            pen.rect_fill(4.0, 8.0, 18.0, 20.0, left);
+            pen.dot((11.0, 7.0), 2.6, left);
+            pen.dot((19.0, 14.0), 2.6, left);
+            pen.closed(&path, 1.3, ln);
         }
         Icon::Reload => {
-            pen.arc(12.0, 12.0, 7.5, -1.2, 4.3, fg);
+            pen.arc((12.0, 12.0), 7.5, -1.0, 4.4, 1.8, ln);
+            let a = -1.0f32;
             pen.head(
-                12.0 + 7.5 * (-1.2f32).cos(),
-                12.0 + 7.5 * (-1.2f32).sin(),
-                1.0,
-                0.3,
-                a,
+                (12.0 + 7.5 * a.cos() + 1.6, 12.0 + 7.5 * a.sin() + 0.8),
+                (0.6, 1.0),
+                3.0,
+                new,
             );
         }
         Icon::Existing => {
-            pen.rect_fill(4.0, 6.0, 20.0, 18.0, Color32::from_gray(150));
-            pen.rect(4.0, 6.0, 20.0, 18.0);
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 7.0);
+            pen.block_with(o, [0.0; 3], [11.0, 11.0, 7.0], GREY.map(|c| pen.sem(c)));
         }
         Icon::Demolish => {
-            pen.dashed((4.0, 6.0), (20.0, 6.0), RED);
-            pen.dashed((20.0, 6.0), (20.0, 18.0), RED);
-            pen.dashed((20.0, 18.0), (4.0, 18.0), RED);
-            pen.dashed((4.0, 18.0), (4.0, 6.0), RED);
-            pen.line_c(&[(7.0, 9.0), (17.0, 15.0)], RED);
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 7.0);
+            let [x1, y1, z1] = [11.0, 11.0, 7.0];
+            let sil = Pen::isos(
+                o,
+                &[
+                    [0.0, 0.0, z1],
+                    [x1, 0.0, z1],
+                    [x1, 0.0, 0.0],
+                    [x1, y1, 0.0],
+                    [0.0, y1, 0.0],
+                    [0.0, y1, z1],
+                    [0.0, 0.0, z1],
+                ],
+            );
+            pen.dashed(&sil, 1.3, red);
+            pen.dashed(
+                &Pen::isos(o, &[[0.0, y1, z1], [x1, y1, z1], [x1, 0.0, z1]]),
+                1.3,
+                red,
+            );
+            pen.dashed(&Pen::isos(o, &[[x1, y1, z1], [x1, y1, 0.0]]), 1.3, red);
+            pen.line(&[(5.0, 5.0), (19.0, 19.0)], 2.2, red);
         }
         Icon::NewConstruction => {
-            pen.rect_fill(4.0, 6.0, 20.0, 18.0, a.gamma_multiply(0.45));
-            pen.rect(4.0, 6.0, 20.0, 18.0);
-            pen.line_c(&[(12.0, 9.0), (12.0, 15.0)], fg);
-            pen.line_c(&[(9.0, 12.0), (15.0, 12.0)], fg);
+            pen.cube((10.0, 14.0), 9.0, 9.0, 6.0);
+            pen.line(&[(19.0, 2.5), (19.0, 9.5)], 2.0, new);
+            pen.line(&[(15.5, 6.0), (22.5, 6.0)], 2.0, new);
         }
         Icon::EditType => {
-            pen.rect(3.0, 3.0, 13.0, 13.0);
-            pen.rect(7.0, 7.0, 17.0, 17.0);
-            pen.line_c(&[(13.0, 21.0), (21.0, 13.0)], a);
-            pen.fill(&[(12.0, 22.0), (13.0, 19.0), (15.0, 21.0)], a);
+            let o = Pen::fit((9.5, 11.0), 9.0, 9.0, 8.0);
+            pen.block(o, [0.0; 3], [9.0, 9.0, 8.0]);
+            pen.line(&[(13.0, 21.0), (21.5, 12.5)], 3.0, md);
+            pen.fill(&[(11.0, 23.0), (12.0, 19.8), (14.2, 22.0)], md);
         }
         Icon::Orbit => {
-            pen.circle(12.0, 12.0, 3.0);
-            pen.arc(12.0, 12.0, 9.0, 0.3, 2.8, a);
-            pen.arc(12.0, 12.0, 9.0, 3.4, 5.9, a);
-            pen.head(
-                12.0 + 9.0 * 2.8f32.cos(),
-                12.0 + 9.0 * 2.8f32.sin(),
-                -0.3,
-                -1.0,
-                a,
-            );
+            pen.cube((12.0, 12.0), 6.0, 6.0, 6.0);
+            let c = (12.0, 12.5);
+            let a = Pen::arc_pts(c, 10.5, 5.0, 0.2, PI + 0.6);
+            pen.line(&a, 1.8, new);
+            let n = a.len();
+            let d = (a[n - 1].0 - a[n - 3].0, a[n - 1].1 - a[n - 3].1);
+            pen.head(a[n - 1], d, 2.8, new);
         }
     }
 }
@@ -777,10 +997,286 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, fg: Color32) {
 mod tests {
     use super::*;
 
+    const ALL: [Icon; 68] = [
+        Icon::Select,
+        Icon::Line,
+        Icon::Rectangle,
+        Icon::Circle,
+        Icon::Arc,
+        Icon::Polygon,
+        Icon::PushPull,
+        Icon::Offset,
+        Icon::Move,
+        Icon::Copy,
+        Icon::Rotate,
+        Icon::Scale,
+        Icon::Mirror,
+        Icon::Align,
+        Icon::Eraser,
+        Icon::Paint,
+        Icon::Tape,
+        Icon::Section,
+        Icon::Wall,
+        Icon::Floor,
+        Icon::Door,
+        Icon::Window,
+        Icon::Roof,
+        Icon::Column,
+        Icon::Stair,
+        Icon::Level,
+        Icon::Subtract,
+        Icon::Unite,
+        Icon::Intersect,
+        Icon::Cut,
+        Icon::Join,
+        Icon::Unjoin,
+        Icon::SwitchJoin,
+        Icon::Delete,
+        Icon::Pin,
+        Icon::Unpin,
+        Icon::Hide,
+        Icon::Unhide,
+        Icon::Undo,
+        Icon::Redo,
+        Icon::Save,
+        Icon::Open,
+        Icon::New,
+        Icon::Paste,
+        Icon::ZoomExtents,
+        Icon::ViewIso,
+        Icon::ViewTop,
+        Icon::ViewFront,
+        Icon::Parallel,
+        Icon::Panels,
+        Icon::ResetLayout,
+        Icon::Settings,
+        Icon::Materials,
+        Icon::Phases,
+        Icon::Options,
+        Icon::Keyboard,
+        Icon::Palette,
+        Icon::Ai,
+        Icon::Agent,
+        Icon::Accept,
+        Icon::Reject,
+        Icon::Plugin,
+        Icon::Reload,
+        Icon::Existing,
+        Icon::Demolish,
+        Icon::NewConstruction,
+        Icon::EditType,
+        Icon::Orbit,
+    ];
+
     #[test]
     fn every_tool_has_an_icon() {
         for k in ToolKind::ALL {
             let _ = Icon::of_tool(k);
+        }
+    }
+
+    /// Tessellates what `draw` paints and fills the triangles into an RGBA
+    /// image of `w × h` px over `bg`.
+    fn render(w: u32, h: u32, dark: bool, bg: Color32, draw: impl Fn(&egui::Painter)) -> Vec<u8> {
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        let input = || egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                Pos2::ZERO,
+                Vec2::new(w as f32, h as f32),
+            )),
+            ..Default::default()
+        };
+        let mut tex: (usize, usize, Vec<Color32>) = (0, 0, Vec::new());
+        let mut apply = |out: &mut egui::FullOutput| {
+            let set = std::mem::take(&mut out.textures_delta.set);
+            for delta in set
+                .into_iter()
+                .filter(|(id, _)| *id == egui::TextureId::default())
+                .flat_map(|(_, d)| d)
+            {
+                let egui::ImageData::Color(im) = &delta.image;
+                match delta.pos {
+                    None => tex = (im.size[0], im.size[1], im.pixels.clone()),
+                    Some([px, py]) => {
+                        for y in 0..im.size[1] {
+                            for x in 0..im.size[0] {
+                                tex.2[(py + y) * tex.0 + px + x] = im.pixels[y * im.size[0] + x];
+                            }
+                        }
+                    }
+                }
+            }
+            out.textures_delta.free.clear();
+        };
+        let mut first = ctx.run_ui(input(), |_| {});
+        apply(&mut first);
+        let mut out = ctx.run_ui(input(), |ui| {
+            draw(&ui.ctx().layer_painter(egui::LayerId::background()))
+        });
+        apply(&mut out);
+        let prims = ctx.tessellate(std::mem::take(&mut out.shapes), 1.0);
+        let texel = |u: f32, v: f32| -> f32 {
+            if tex.0 == 0 {
+                return 1.0;
+            }
+            let x = ((u * tex.0 as f32) as usize).min(tex.0 - 1);
+            let y = ((v * tex.1 as f32) as usize).min(tex.1 - 1);
+            tex.2[y * tex.0 + x].a() as f32 / 255.0
+        };
+        let mut img: Vec<[f32; 4]> =
+            vec![[bg.r() as f32, bg.g() as f32, bg.b() as f32, 255.0]; (w * h) as usize];
+        for prim in prims {
+            let egui::epaint::Primitive::Mesh(mesh) = prim.primitive else {
+                continue;
+            };
+            for t in mesh.indices.chunks(3) {
+                let v = [0, 1, 2].map(|i| &mesh.vertices[t[i] as usize]);
+                let (a, b, c) = (v[0].pos, v[1].pos, v[2].pos);
+                let area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+                if area.abs() < 1e-6 {
+                    continue;
+                }
+                let x0 = a.x.min(b.x).min(c.x).floor().max(0.0) as u32;
+                let x1 = (a.x.max(b.x).max(c.x).ceil() as u32).min(w);
+                let y0 = a.y.min(b.y).min(c.y).floor().max(0.0) as u32;
+                let y1 = (a.y.max(b.y).max(c.y).ceil() as u32).min(h);
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                        let w0 = ((b.x - px) * (c.y - py) - (b.y - py) * (c.x - px)) / area;
+                        let w1 = ((c.x - px) * (a.y - py) - (c.y - py) * (a.x - px)) / area;
+                        let w2 = 1.0 - w0 - w1;
+                        if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 {
+                            continue;
+                        }
+                        let ch = |f: fn(&Color32) -> u8| {
+                            w0 * f(&v[0].color) as f32
+                                + w1 * f(&v[1].color) as f32
+                                + w2 * f(&v[2].color) as f32
+                        };
+                        let uv = |i: usize| w0 * v[0].uv[i] + w1 * v[1].uv[i] + w2 * v[2].uv[i];
+                        let t = texel(uv(0), uv(1));
+                        let src = [
+                            ch(Color32::r),
+                            ch(Color32::g),
+                            ch(Color32::b),
+                            ch(Color32::a),
+                        ]
+                        .map(|c| c * t);
+                        let d = &mut img[(y * w + x) as usize];
+                        let k = 1.0 - src[3] / 255.0;
+                        for i in 0..4 {
+                            d[i] = src[i] + d[i] * k;
+                        }
+                    }
+                }
+            }
+        }
+        img.iter()
+            .flat_map(|p| p.map(|c| c.clamp(0.0, 255.0) as u8))
+            .collect()
+    }
+
+    /// Shares of a rendered icon: (empty + line, green, orange).
+    fn shares(img: &[u8], ink: &IconInks, bg: Color32) -> (f32, f32, f32) {
+        let d = |p: &[u8], c: Color32| {
+            (p[0] as f32 - c.r() as f32).abs()
+                + (p[1] as f32 - c.g() as f32).abs()
+                + (p[2] as f32 - c.b() as f32).abs()
+        };
+        let mut n = [0.0f32; 3];
+        for p in img.chunks(4) {
+            let cands = [
+                (bg, 0),
+                (ink.line, 0),
+                (ink.top, 1),
+                (ink.left, 1),
+                (ink.right, 1),
+                (ink.new, 1),
+                (ink.modify, 2),
+            ];
+            let best = cands
+                .iter()
+                .min_by(|a, b| d(p, a.0).total_cmp(&d(p, b.0)))
+                .map_or(0, |c| c.1);
+            n[best] += 1.0;
+        }
+        let t = n.iter().sum::<f32>();
+        (n[0] / t, n[1] / t, n[2] / t)
+    }
+
+    /// Writes contact sheets of every icon (48, 24 and 16 px, light and
+    /// dark) to `$FERRO_ICON_DIR` (default `target/icons`).
+    #[test]
+    #[ignore]
+    fn write_icon_pngs() {
+        let dir = std::env::var_os("FERRO_ICON_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/icons")
+            });
+        std::fs::create_dir_all(&dir).expect("icon dir");
+        let (cols, rows, zoom) = (5u32, 4u32, 2u32);
+        let (cw, ch) = (112u32, 60u32);
+        for (name, dark) in [("light", false), ("dark", true)] {
+            let th = theme::for_mode(dark);
+            let (bg, fg) = (th.surface, th.text);
+            let (w, h) = (cols * cw, rows * ch);
+            for (page, icons) in ALL.chunks((cols * rows) as usize).enumerate() {
+                let img = render(w, h, dark, bg, |p| {
+                    for (i, icon) in icons.iter().enumerate() {
+                        let (cx, cy) = ((i as u32 % cols) * cw, (i as u32 / cols) * ch);
+                        let at = |x: u32, y: u32, s: f32| {
+                            Rect::from_min_size(
+                                Pos2::new((cx + x) as f32, (cy + y) as f32),
+                                Vec2::splat(s),
+                            )
+                        };
+                        paint(p, at(4, 6, 48.0), *icon, fg);
+                        paint(p, at(58, 6, 24.0), *icon, fg);
+                        paint(p, at(88, 10, 16.0), *icon, fg);
+                        paint(p, at(58, 33, 24.0), *icon, fg.gamma_multiply(0.6));
+                    }
+                });
+                let (zw, zh) = (w * zoom, h * zoom);
+                let mut big = vec![0u8; (zw * zh * 4) as usize];
+                for y in 0..zh {
+                    for x in 0..zw {
+                        let s = (((y / zoom) * w + x / zoom) * 4) as usize;
+                        let d = ((y * zw + x) * 4) as usize;
+                        big[d..d + 4].copy_from_slice(&img[s..s + 4]);
+                    }
+                }
+                std::fs::write(
+                    dir.join(format!("icons_{name}_{page}.png")),
+                    crate::logo::tests::png_wh(zw, zh, &big),
+                )
+                .expect("write png");
+            }
+            let ink = theme::icon_inks(dark);
+            for icon in ALL {
+                let one = render(48, 48, dark, bg, |p| {
+                    paint(
+                        p,
+                        Rect::from_min_size(Pos2::ZERO, Vec2::splat(48.0)),
+                        icon,
+                        fg,
+                    )
+                });
+                let (e, g, o) = shares(&one, ink, bg);
+                println!(
+                    "{name} {icon:?}: empty+line {:.0}% green {:.0}% orange {:.0}%",
+                    e * 100.0,
+                    g * 100.0,
+                    o * 100.0
+                );
+            }
         }
     }
 }
