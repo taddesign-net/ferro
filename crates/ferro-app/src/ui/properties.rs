@@ -22,7 +22,9 @@ impl FerroApp {
             }
             return;
         }
-        let id = *self.selection.iter().next().expect("one");
+        let Some(&id) = self.selection.iter().next() else {
+            return;
+        };
         let Some(e) = self.doc().get(id).cloned() else {
             self.selection.clear();
             return;
@@ -39,8 +41,10 @@ impl FerroApp {
                 let buf = match &mut self.name_edit {
                     Some((i, s)) if *i == id => s,
                     _ => {
-                        self.name_edit = Some((id, e.name.clone().unwrap_or_default()));
-                        &mut self.name_edit.as_mut().expect("set").1
+                        &mut self
+                            .name_edit
+                            .insert((id, e.name.clone().unwrap_or_default()))
+                            .1
                     }
                 };
                 let r = ui.text_edit_singleline(buf);
@@ -298,8 +302,7 @@ impl FerroApp {
                 let buf = match &mut self.comment_edit {
                     Some((i, s)) if *i == id => s,
                     _ => {
-                        self.comment_edit = Some((id, current.clone()));
-                        &mut self.comment_edit.as_mut().expect("set").1
+                        &mut self.comment_edit.insert((id, current.clone())).1
                     }
                 };
                 if ui.text_edit_singleline(buf).lost_focus() && *buf != current {

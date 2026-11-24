@@ -6,7 +6,7 @@
 //! labels only (the app font has no symbol glyphs).
 
 use super::FerroApp;
-use eframe::egui::{self, Color32, Stroke, Vec2};
+use eframe::egui::{self, Color32, Vec2};
 use ferro_core::model::bim::WallJoin;
 use ferro_core::model::generate;
 use ferro_core::ops::bim_commands::SetWall;
@@ -78,8 +78,8 @@ impl FerroApp {
         }
     }
 
-    /// Square handles on the ends of selected walls; "no join" next to a
-    /// disallowed end.
+    /// "no join" marker on the disallowed ends of selected walls (the
+    /// ends themselves are drawn as edit-handle grips).
     pub(crate) fn wall_end_handles(&self, painter: &egui::Painter, fc: &dyn Projector) {
         let doc = self.doc();
         let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
@@ -89,27 +89,18 @@ impl FerroApp {
                 continue;
             };
             for (p, state) in ends {
+                if state == WallJoin::Auto {
+                    continue;
+                }
                 let Some(q) = fc.project(p) else { continue };
                 let c = egui::pos2(q[0], q[1]);
-                let color = match state {
-                    WallJoin::Auto => Color32::from_rgb(30, 110, 200),
-                    WallJoin::Disallow => Color32::from_rgb(190, 60, 40),
-                };
-                painter.rect_stroke(
-                    egui::Rect::from_center_size(c, Vec2::splat(9.0)),
-                    0.0,
-                    Stroke::new(1.5, color),
-                    egui::StrokeKind::Middle,
+                painter.text(
+                    c + Vec2::new(10.0, 10.0),
+                    egui::Align2::LEFT_TOP,
+                    "no join",
+                    egui::FontId::proportional(12.0),
+                    Color32::from_rgb(190, 60, 40),
                 );
-                if state == WallJoin::Disallow {
-                    painter.text(
-                        c + Vec2::new(8.0, 8.0),
-                        egui::Align2::LEFT_TOP,
-                        "no join",
-                        egui::FontId::proportional(12.0),
-                        color,
-                    );
-                }
             }
         }
     }

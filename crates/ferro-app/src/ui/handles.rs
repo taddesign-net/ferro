@@ -220,11 +220,13 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
     let mut busy = false;
     let single = (ids.len() == 1).then(|| ids[0]);
 
-    // Drag grips (one element).
+    // Drag grips (one element; none on a pinned element, which cannot be
+    // moved or reshaped).
     if let Some(id) = single {
         let grips = app
             .doc()
             .get(id)
+            .filter(|e| !e.pinned)
             .map(|e| grips_of(app.doc(), e))
             .unwrap_or_default();
         let show_grips = app.handles.add_point.is_none();
