@@ -1,0 +1,61 @@
+# interop
+
+Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
+
+## Owns
+- `crates/ferro-io/**`
+- `crates/ferro-revit/**`
+- `crates/ferro-ffi/**`
+- `revit-addin/**`
+
+## Read first
+- Foundation 06 §6.1, §6.3 and §6.4.
+- D-13, D-21, D-56…D-58, D-75.
+- ADR 0002, ADR 0004 §1.5 and §1.6, ADR 0006 (exports of combinations).
+- [`revit-addin/README.md`](../../revit-addin/README.md).
+
+## Rules
+- Unit conversion happens only here. Feet and Revit names live in `ferro-revit`.
+- The C# add-in holds no geometry or mapping logic. The planner decides, and FNV-1a signatures keep the add-in stateless.
+- The IFC GlobalId is the element `Uid`.
+- Exports are deterministic: exporting twice gives the same output, and `ferro-cli check` tests this.
+- When a new saved field would be dropped or refused by an older reader:
+  - bump `FORMAT_VERSION`;
+  - add a migration step, tested on saved fixtures.
+
+  A newer file than the reader knows is refused with `ferro.io.version`.
+- File keys are never renamed.
+- An element that cannot be sent gets an explicit warning code (`ferro.revit.cut_not_sent`, `ferro.revit.join_not_sent`). Never drop it silently.
+- Generated and snapshot files use LF.
+
+## Never
+- Put a local `ElementId` or local id in any exported identifier.
+- Export voids or views to IFC.
+- Delete types on the Revit side.
+
+## Lessons
+- M5-27.4, M5-22.3: bump the format even when nothing breaks. Format 6 readers would silently drop `pinned`, so format 7 is a no-op bump. Format 5 was the same.
+- M5-15.9 (open): an unnamed element exports the IFC `Name` `"walls #<local id>"`, which changes when ids are renumbered on load. Use the uid.
+- 2d8081c, 7251a65: Windows CRLF broke snapshots and generated files. Pin LF and compare without CR.
+- M3: the add-in is compiled in CI but has never run inside Revit. Floors are recreated, not sketch-edited. Revit 2024 and older need a .NET 4.8 target.
+- M5-24.3: IFC site angles use compound degrees: −33.87° is `(-33,-52,-12,0)`. Test negative values.
+- M5-5.6: IFC and Revit exports of a design-option combination must pass the session's kernel, or the cuts vanish.
+
+## Interfaces
+- [bim-model](bim-model.md): every new field or element.
+- [families](families.md): `.ffa`, family instances.
+- [ai-agents](ai-agents.md): the Ferro Link tools `revit_plan` and `revit_import`.
+- [qa-release](qa-release.md): the CI revit-addin job.
+
+## Done
+- [ ] Round-trip test, plus a migration fixture if the format changed.
+- [ ] Two exports are byte-identical.
+- [ ] IfcOpenShell validation for IFC changes.
+- [ ] The add-in builds.
+
+## Verify
+```
+cargo test -p ferro-io --test roundtrip
+cargo test -p ferro-revit
+dotnet build revit-addin/FerroRevit.csproj -c Release
+```

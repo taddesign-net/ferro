@@ -32,6 +32,16 @@ CI runs those same checks on Windows, macOS and Linux.
 4. **Tests for kernel changes.** Geometry bugs are subtle, so add a test that would have caught yours.
 5. Small PRs beat big PRs. Open an issue first for anything large.
 
+## Comments in code
+
+- Give every public item a one-line `///` doc comment that says what it is, with units if
+  it has any. `scripts/api_tree.py` reads that first line.
+- Use `//` only for a short, non-obvious *why*. This should be rare.
+- Keep tasks, requirements, history, TODO narratives and ADR discussion out of code. They
+  belong in the team docs ([docs/teams/](docs/teams/README.md)) and the tool briefs
+  ([docs/tools/](docs/tools/)).
+- Reviewers enforce this rule; it is not an absolute ban.
+
 ## Adding a command (and its MCP tool)
 
 1. Add a struct implementing `Command` in `crates/ferro-core/src/ops/commands.rs`
