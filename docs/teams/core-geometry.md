@@ -5,6 +5,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 ## Owns
 - `crates/ferro-core/src/{math,geom,topo}/**`
 - `crates/ferro-core/src/algo/{extrude,imprint,mesh,push_pull,error,mod}.rs`
+- Curve algorithms (ADR 0014 §3): `crates/ferro-core/src/algo/{interpolate,construct,divide,intersect,split,trim,extend,merge,fillet,chamfer,blend,offset,rebuild,bounded_area}.rs` and their solidcore oracle tests in `crates/ferro-kernel/tests/curves.rs`
 - `crates/ferro-core/src/ops/{form_commands,form_tests,stress_tests,fuzz_tests}.rs`
 
 ## Read first

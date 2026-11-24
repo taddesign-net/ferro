@@ -1,5 +1,5 @@
 use super::{GeomError, Plane};
-use crate::math::{tol, Angle, Point2, Point3, UnitVec3};
+use crate::math::{tol, Angle, BoundingBox3, Point2, Point3, UnitVec3, Vec3};
 use serde::{Deserialize, Serialize};
 use std::f64::consts::TAU;
 
@@ -95,6 +95,10 @@ impl Arc {
     pub fn sweep(&self) -> Angle {
         Angle::from_rad(self.sweep)
     }
+    /// Angle of the start point from the plane X axis.
+    pub fn start_angle(&self) -> Angle {
+        Angle::from_rad(self.start_angle)
+    }
     pub fn length(&self) -> f64 {
         self.radius * self.sweep
     }
@@ -113,6 +117,59 @@ impl Arc {
     }
     pub fn end(&self) -> Point3 {
         self.point_at(1.0)
+    }
+
+    /// First and second derivatives with respect to `t` (mm per unit `t`).
+    pub fn derivatives_at(&self, t: f64) -> (Vec3, Vec3) {
+        let a = self.start_angle + self.sweep * t;
+        let (x, y) = (self.plane.x_axis().as_vec(), self.plane.y_axis().as_vec());
+        let k = self.radius * self.sweep;
+        let d1 = (y * a.cos() - x * a.sin()) * k;
+        let d2 = (x * a.cos() + y * a.sin()) * (-k * self.sweep);
+        (d1, d2)
+    }
+
+    /// Parameter of the point nearest `p`, clamped to the arc (the nearer
+    /// end when the projection falls outside the sweep).
+    pub fn closest_param(&self, p: Point3) -> f64 {
+        let q = self.plane.to_local(p);
+        if q.x.hypot(q.y) <= f64::EPSILON * self.radius {
+            return 0.0;
+        }
+        let rel = (q.y.atan2(q.x) - self.start_angle).rem_euclid(TAU);
+        if rel <= self.sweep {
+            return rel / self.sweep;
+        }
+        if self.start().distance_to(p) <= self.end().distance_to(p) {
+            0.0
+        } else {
+            1.0
+        }
+    }
+
+    /// The part between parameters `t0 < t1`. Fails with `Degenerate` when
+    /// `t0 ≥ t1` and `ShortCurve` below `SHORT_CURVE_TOL`.
+    pub fn sub_arc(&self, t0: f64, t1: f64) -> Result<Arc, GeomError> {
+        if t1 - t0 <= tol::PARAM_TOL {
+            return Err(GeomError::Degenerate);
+        }
+        Arc::from_center(
+            self.plane,
+            self.radius,
+            Angle::from_rad(self.start_angle + self.sweep * t0),
+            Angle::from_rad(self.sweep * (t1 - t0)),
+        )
+    }
+
+    /// The arc with its sweep changed to `sweep` (same start), e.g. to
+    /// extend it. Fails as [`Arc::from_center`].
+    pub fn with_sweep(&self, sweep: Angle) -> Result<Arc, GeomError> {
+        Arc::from_center(self.plane, self.radius, self.start_angle(), sweep)
+    }
+
+    /// Box of the exact NURBS control hull (contains the arc).
+    pub fn bounding_box(&self) -> BoundingBox3 {
+        super::NurbsCurve::from_arc(self).bounding_box()
     }
 
     /// Same arc traversed the other way.

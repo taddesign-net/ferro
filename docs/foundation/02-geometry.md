@@ -174,6 +174,15 @@ Naming rules are in chapter 5. Examples:
 | `algo::boolean` | `boolean_union(&Solid, &Solid) -> Result<Solid, GeomError>` |
 | `algo::triangulate` | `triangulate_face(&Solid, FaceId) -> Mesh` |
 
+Curve algorithms live in core too (ADR 0014 §3): `algo::{interpolate,
+construct, divide, intersect, split, trim, extend, merge, fillet, chamfer,
+blend, offset, rebuild}`, e.g. `intersect_curve_curve(&Curve, &Curve) ->
+Vec<CurveIntersection>` (`Crossing` / `Tangent` / `Overlap`) and
+`offset_curve(&Curve, f64, &Plane, fit_tol) -> Result<Offset, GeomError>`.
+Approximating ones take an explicit `fit_tol` and report the deviation they
+reached. `algo::bounded_area` returns the smallest area bounded by planar
+curves around a point, with its islands as holes (ADR 0012 `floor.pick_walls`).
+
 Intersections return an explicit enum, never a magic value:
 
 ```rust

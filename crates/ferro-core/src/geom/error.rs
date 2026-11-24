@@ -20,6 +20,16 @@ pub enum GeomError {
     /// A loop crosses or touches itself (e.g. a bow-tie outline), decided
     /// with exact predicates (D-53).
     SelfIntersecting,
+    /// A NURBS curve's degree, control points, weights or knots are invalid.
+    InvalidNurbs,
+    /// An approximation could not reach the requested fit tolerance.
+    FitFailed,
+    /// The curves never meet where trim, extend, fillet or chamfer needs them to.
+    NoIntersection,
+    /// A fillet radius or chamfer distance does not fit the curves.
+    FilletTooLarge,
+    /// An offset is larger than the curve's radius of curvature on that side.
+    OffsetTooLarge,
 }
 
 impl GeomError {
@@ -34,6 +44,11 @@ impl GeomError {
             GeomError::InvalidProfile => "ferro.geom.invalid_profile",
             GeomError::InvalidRadius => "ferro.geom.invalid_radius",
             GeomError::SelfIntersecting => "ferro.geom.self_intersecting_profile",
+            GeomError::InvalidNurbs => "ferro.geom.invalid_nurbs",
+            GeomError::FitFailed => "ferro.geom.fit_failed",
+            GeomError::NoIntersection => "ferro.geom.no_intersection",
+            GeomError::FilletTooLarge => "ferro.geom.fillet_too_large",
+            GeomError::OffsetTooLarge => "ferro.geom.offset_too_large",
         }
     }
 }
@@ -51,6 +66,13 @@ impl fmt::Display for GeomError {
             }
             GeomError::InvalidRadius => "radius must be positive",
             GeomError::SelfIntersecting => "outline crosses or touches itself",
+            GeomError::InvalidNurbs => {
+                "NURBS curve has an invalid degree, control points, weights or knots"
+            }
+            GeomError::FitFailed => "the curve could not be fitted within the tolerance",
+            GeomError::NoIntersection => "the curves do not meet",
+            GeomError::FilletTooLarge => "the radius or distance does not fit the curves",
+            GeomError::OffsetTooLarge => "the offset is larger than the curve's radius",
         };
         write!(f, "{msg}")
     }

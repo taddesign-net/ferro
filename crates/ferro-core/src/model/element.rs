@@ -241,6 +241,7 @@ fn curve_points(c: &crate::geom::Curve) -> Vec<Point3> {
     match c {
         crate::geom::Curve::Line(_) => vec![c.start(), c.end()],
         crate::geom::Curve::Arc(_) => vec![c.start(), c.point_at(0.5), c.end()],
+        crate::geom::Curve::Nurbs(n) => n.control_points().to_vec(),
     }
 }
 
