@@ -339,6 +339,18 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.2 `align_elements` command + MCP tool
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
 
+- [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
+  - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout
+    - accept: `cargo test -p ferro-app dock` passes; with a `settings.json` from the old default the app opens in the new layout
+  - [x] M7-8.2 Ribbon rows as Revit: Quick Access row (logo, File, Open / Save / Undo / Redo / Measure / Section, project and view name centred), tab row, ribbon panel @agent-layout
+    - accept: the app opens with the three rows; the Quick Access buttons work
+  - [x] M7-8.3 Fixed ribbon height (145 pt in all; panel 92 pt); groups that do not fit scroll horizontally @agent-layout
+    - accept: `cargo test -p ferro-app viewport_does_not_move_with_the_ribbon -- --ignored` passes (viewport rect equal with and without a selection at 1440 and 1024 wide)
+    - note: groups scroll; collapsing them into dropdowns as Revit is not done
+  - [x] M7-8.4 View tabs above the viewport: click activates the view, × closes, Project Browser adds or focuses, + creates a 3D view (`create_view`); open tabs are app state @agent-layout
+    - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
+    - note: all tabs share one camera and renderer; switching restores the view's saved camera
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

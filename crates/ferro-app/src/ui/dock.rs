@@ -99,23 +99,21 @@ pub struct DockLayout {
     saved: String,
 }
 
-/// The default layout (ADR 0010 §5): viewport in the centre; a right
-/// column (~300 px of 1440) with Properties | Type on top and Project
-/// Browser | Materials below; AI Console | Messages under the viewport.
+/// Version of [`default_layout`]; a saved layout of another version is replaced once.
+pub const LAYOUT_VERSION: u32 = 2;
+
+/// The default layout: panels column left, viewport centre, AI Console over Messages right.
 pub fn default_layout() -> DockState<DockPanel> {
     let mut state = DockState::new(vec![DockPanel::Viewport]);
     let tree = state.main_surface_mut();
-    let [centre, right] = tree.split_right(
-        NodeIndex::root(),
-        0.79,
-        vec![DockPanel::Properties, DockPanel::Type],
-    );
+    let [centre, right] = tree.split_right(NodeIndex::root(), 0.79, vec![DockPanel::AiConsole]);
+    tree.split_below(right, 0.75, vec![DockPanel::Messages]);
+    let [_, left] = tree.split_left(centre, 0.24, vec![DockPanel::Properties, DockPanel::Type]);
     tree.split_below(
-        right,
+        left,
         0.5,
         vec![DockPanel::ProjectBrowser, DockPanel::Materials],
     );
-    tree.split_below(centre, 0.8, vec![DockPanel::AiConsole, DockPanel::Messages]);
     state
 }
 
@@ -130,14 +128,17 @@ fn valid(state: &DockState<DockPanel>) -> bool {
 impl DockLayout {
     /// The saved layout from the app settings, or the default.
     pub fn from_settings(s: &AppSettings) -> DockLayout {
+        let current = s.dock_layout_version == LAYOUT_VERSION;
         let loaded = s
             .dock_layout
             .clone()
+            .filter(|_| current)
             .and_then(|v| serde_json::from_value::<DockState<DockPanel>>(v).ok())
             .filter(valid);
         let saved = s
             .dock_layout
             .as_ref()
+            .filter(|_| current)
             .map(|v| v.to_string())
             .unwrap_or_default();
         DockLayout {
@@ -183,9 +184,15 @@ impl DockLayout {
                             }
                         }
                         None => {
-                            state
-                                .main_surface_mut()
-                                .split_right(NodeIndex::root(), 0.79, vec![p]);
+                            let tree = state.main_surface_mut();
+                            match p {
+                                DockPanel::AiConsole | DockPanel::Messages => {
+                                    tree.split_right(NodeIndex::root(), 0.79, vec![p]);
+                                }
+                                _ => {
+                                    tree.split_left(NodeIndex::root(), 0.2, vec![p]);
+                                }
+                            }
                         }
                     }
                 }
@@ -232,6 +239,7 @@ pub fn save_layout(app: &mut FerroApp) {
         return;
     }
     app.settings.dock_layout = Some(v);
+    app.settings.dock_layout_version = LAYOUT_VERSION;
     if app.settings.save().is_ok() {
         app.dock.saved = text;
     }
@@ -258,6 +266,11 @@ impl TabViewer for Viewer<'_> {
         let app = &mut *self.app;
         match tab {
             DockPanel::Viewport => {
+                egui::Panel::top("view_tabs")
+                    .resizable(false)
+                    .exact_size(super::view_tabs::HEIGHT)
+                    .frame(super::view_tabs::frame(ui.style()))
+                    .show(ui, |ui| super::view_tabs::view_tabs(app, ui));
                 egui::Panel::left("tool_strip")
                     .resizable(false)
                     .exact_size(super::tool_strip::WIDTH)
@@ -358,10 +371,33 @@ mod tests {
         let v = serde_json::to_value(&s).ok();
         let settings = AppSettings {
             dock_layout: v,
+            dock_layout_version: LAYOUT_VERSION,
             ..Default::default()
         };
         let l = DockLayout::from_settings(&settings);
         assert!(DockPanel::ALL.iter().all(|p| l.is_open(*p)));
+        assert!(!l.saved.is_empty());
+    }
+
+    #[test]
+    fn a_layout_saved_from_an_older_default_is_replaced_once() {
+        let mut old = DockState::new(vec![DockPanel::Viewport]);
+        old.main_surface_mut()
+            .split_right(NodeIndex::root(), 0.8, vec![DockPanel::Properties]);
+        let settings = AppSettings {
+            dock_layout: serde_json::to_value(&old).ok(),
+            dock_layout_version: 0,
+            ..Default::default()
+        };
+        let l = DockLayout::from_settings(&settings);
+        assert!(DockPanel::ALL.iter().all(|p| l.is_open(*p)));
+        assert!(
+            l.saved.is_empty(),
+            "the new default is written on next save"
+        );
+        let s: AppSettings =
+            serde_json::from_value(serde_json::json!({"dock_layout": null})).unwrap_or_default();
+        assert_eq!(s.dock_layout_version, 0);
     }
 
     #[test]

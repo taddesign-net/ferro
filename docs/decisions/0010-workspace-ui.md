@@ -97,4 +97,39 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
 - `app.rs` is split: `ui/ribbon.rs`, `ui/tool_strip.rs`, `ui/dock.rs`,
   `ui/start.rs`, `ui/view_cube.rs`, `ui/handles.rs`, `ui/type_edit.rs`,
   `ui/ai_console.rs`, `logo.rs`.
-- App settings gain `dock_layout`, `recent_projects`, `orbit_style`.
+- App settings gain `dock_layout`, `recent_projects`, `orbit_style`
+  (and `dock_layout_version`, 2026-11-24 amendment).
+
+## 2026-11-24 amendment
+
+Owner's layout changes (M7-8 *Layout v2*). They replace the matching parts
+of §3 and §5.
+
+1. **Default dock layout.** *Properties* | *Type* over *Project Browser* |
+   *Materials* move to a column on the **left** of the viewport. The *AI
+   Console* moves from the bottom to a full-height column on the **right**,
+   with *Messages* as a small tab stack under it. App settings gain
+   `dock_layout_version`; a layout saved from another version of the
+   default is replaced by the current default once, so users are not kept
+   in the old layout.
+2. **Ribbon rows as Revit, top to bottom.** (a) A slim *Quick Access* row:
+   the logo at the far left, the File (application) button, the Quick
+   Access Toolbar (Open, Save, Undo, Redo, Measure, Section), the project /
+   file name and the active view centred, the workspace picker at the
+   right; (b) the ribbon tab row; (c) the ribbon panel of groups.
+3. **Fixed ribbon height.** The ribbon panel has a fixed height (72 pt of
+   buttons, 16 pt of captions, 92 pt with padding; the whole Ribbon is
+   145 pt). The contextual *Modify | <Category>* tab never makes it taller,
+   so the viewport does not move when the selection changes. Groups that do
+   not fit the window width scroll horizontally (mouse wheel or the scroll
+   bar); they never wrap or grow vertically. Collapsing groups into
+   dropdown buttons, as Revit does, may come later.
+4. **View tabs** (glossary). Above the viewport, inside the *Viewport* dock
+   tab, a tab bar shows one View tab per open View (3D, plan, section), as
+   Revit's document tabs. A click activates the view (camera, cut, display
+   style, phase, hidden elements); × closes the tab (the last one stays);
+   opening a view from the Project Browser adds or focuses its tab; + creates
+   a 3D view through the `create_view` command. The list of open tabs is
+   app state only, never part of the document. All View tabs share the one
+   viewport camera and renderer: leaving a view stores its camera in it as
+   before (one `set_view` step, only if the camera moved).

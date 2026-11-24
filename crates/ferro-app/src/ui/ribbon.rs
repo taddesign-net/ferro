@@ -1,7 +1,12 @@
-//! The Ribbon (glossary, ADR 0010 §3): the logo, the File (application)
-//! button, a quick-access row, and tabs of grouped buttons with their
-//! caption beneath (Revit). While the selection is non-empty a contextual
-//! *Modify | <Category>* tab is added and selected.
+//! The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row
+//! with the logo, the File (application) button, the Quick Access Toolbar
+//! and the project name centred; the tab row; and the ribbon panel of
+//! grouped buttons with their caption beneath. While the selection is
+//! non-empty a contextual *Modify | <Category>* tab is added and selected.
+//!
+//! The Ribbon has a fixed height ([`HEIGHT`]): a tab whose groups do not
+//! fit scrolls horizontally (mouse wheel or drag of the scroll bar) and
+//! never grows, so the viewport below never moves.
 //!
 //! Every former menu item and tool is reachable from here. Buttons call
 //! `FerroApp` methods; document changes go through `FerroApp::run`.
@@ -24,14 +29,22 @@ use ferro_core::ops::commands::CreateLevel;
 use ferro_core::{ElementId, Length};
 
 /// Height of a group's button area, points.
-const BODY: f32 = 66.0;
+const BODY: f32 = 72.0;
 /// Height of a group's caption, points.
-const CAPTION: f32 = 15.0;
+const CAPTION: f32 = 16.0;
 /// Height of a small (stacked) button.
-const SMALL_H: f32 = 21.0;
+const SMALL_H: f32 = 23.0;
+/// Height of the Quick Access row, points.
+pub const QUICK_ROW: f32 = 28.0;
+/// Height of the tab row, points.
+pub const TAB_ROW: f32 = 24.0;
+/// Height of the ribbon panel (groups and captions), points.
+pub const PANEL: f32 = BODY + CAPTION + 4.0;
+/// The whole Ribbon's fixed height, points.
+pub const HEIGHT: f32 = QUICK_ROW + TAB_ROW + 1.0 + PANEL;
 
 /// A tab of the Ribbon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RibbonTab {
     #[default]
     Architecture,
@@ -114,16 +127,27 @@ pub fn contextual_label(app: &FerroApp) -> String {
     }
 }
 
-/// The Ribbon's panel frame.
+/// The Ribbon's panel frame (no vertical margin: the rows have fixed
+/// heights that add up to [`HEIGHT`]).
 pub fn frame(style: &egui::Style) -> egui::Frame {
     egui::Frame::new()
         .fill(style.visuals.panel_fill)
-        .inner_margin(Margin {
-            left: 6,
-            right: 6,
-            top: 3,
-            bottom: 2,
-        })
+        .inner_margin(Margin::ZERO)
+}
+
+/// A child `Ui` over the next `h` points of `ui`, clipped to them, so its
+/// content can never make the Ribbon taller.
+fn fixed_row(
+    ui: &mut egui::Ui,
+    h: f32,
+    layout: Layout,
+    add: impl FnOnce(&mut egui::Ui, egui::Rect),
+) {
+    let w = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    add(&mut child, rect);
 }
 
 // ------------------------------------------------------------ widgets
@@ -191,12 +215,12 @@ fn large_impl(
             );
             let c = fg(ui, enabled);
             let icon_rect = egui::Rect::from_center_size(
-                egui::pos2(rect.center().x, rect.top() + 19.0),
+                egui::pos2(rect.center().x, rect.top() + 21.0),
                 Vec2::splat(28.0),
             );
             icons::paint(ui.painter(), icon_rect, icon, c);
             ui.painter().text(
-                egui::pos2(rect.center().x, rect.top() + 41.0),
+                egui::pos2(rect.center().x, rect.top() + 44.0),
                 Align2::CENTER_TOP,
                 label,
                 font,
@@ -205,7 +229,7 @@ fn large_impl(
             if dropdown {
                 caret(
                     ui.painter(),
-                    egui::pos2(rect.center().x, rect.bottom() - 7.0),
+                    egui::pos2(rect.center().x, rect.bottom() - 8.0),
                     c,
                 );
             }
@@ -241,8 +265,8 @@ fn small_impl(
             );
             let c = fg(ui, enabled);
             let icon_rect = egui::Rect::from_min_size(
-                rect.min + Vec2::new(3.0, 2.5),
-                Vec2::splat(SMALL_H - 5.0),
+                rect.min + Vec2::new(3.0, 3.0),
+                Vec2::splat(SMALL_H - 6.0),
             );
             icons::paint(ui.painter(), icon_rect, icon, c);
             ui.painter().text(
@@ -424,78 +448,136 @@ fn copy_selection(app: &mut FerroApp) {
 
 // ------------------------------------------------------------ the ribbon
 
-/// Draw the Ribbon (top panel).
+/// Draw the Ribbon (top panel, [`HEIGHT`] points high).
 pub fn ribbon(app: &mut FerroApp, ui: &mut egui::Ui) {
-    tab_row(app, ui);
-    ui.add_space(2.0);
-    let rect = ui.available_rect_before_wrap();
-    ui.painter().hline(
-        rect.x_range(),
-        rect.top(),
-        ui.visuals().widgets.noninteractive.bg_stroke,
+    ui.spacing_mut().item_spacing = Vec2::ZERO;
+    fixed_row(
+        ui,
+        QUICK_ROW,
+        Layout::left_to_right(Align::Center),
+        |ui, rect| {
+            ui.painter()
+                .rect_filled(rect, CornerRadius::ZERO, ui.visuals().faint_bg_color);
+            quick_row(app, ui, rect);
+        },
     );
-    ui.add_space(3.0);
-    egui::ScrollArea::horizontal()
-        .id_salt("ribbon_body")
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .show(ui, |ui| {
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                ui.set_min_height(BODY + CAPTION);
-                match app.ribbon.tab {
-                    RibbonTab::Architecture => architecture_tab(app, ui),
-                    RibbonTab::Massing => massing_tab(app, ui),
-                    RibbonTab::Modify => modify_tab(app, ui),
-                    RibbonTab::View => view_tab(app, ui),
-                    RibbonTab::Manage => manage_tab(app, ui),
-                    RibbonTab::Ai => ai_tab(app, ui),
-                    RibbonTab::Plugins => plugins_tab(app, ui),
-                    RibbonTab::Contextual => contextual_tab(app, ui),
-                }
+    fixed_row(
+        ui,
+        TAB_ROW,
+        Layout::left_to_right(Align::Center),
+        |ui, _| tab_row(app, ui),
+    );
+    fixed_row(ui, 1.0, Layout::left_to_right(Align::Min), |ui, rect| {
+        ui.painter().hline(
+            rect.x_range(),
+            rect.center().y,
+            ui.visuals().widgets.noninteractive.bg_stroke,
+        );
+    });
+    fixed_row(ui, PANEL, Layout::top_down(Align::Min), |ui, _| {
+        egui::ScrollArea::horizontal()
+            .id_salt(("ribbon_body", app.ribbon.tab))
+            .max_height(PANEL)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+            .show(ui, |ui| {
+                ui.add_space(2.0);
+                ui.horizontal_top(|ui| {
+                    ui.add_space(6.0);
+                    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+                    match app.ribbon.tab {
+                        RibbonTab::Architecture => architecture_tab(app, ui),
+                        RibbonTab::Massing => massing_tab(app, ui),
+                        RibbonTab::Modify => modify_tab(app, ui),
+                        RibbonTab::View => view_tab(app, ui),
+                        RibbonTab::Manage => manage_tab(app, ui),
+                        RibbonTab::Ai => ai_tab(app, ui),
+                        RibbonTab::Plugins => plugins_tab(app, ui),
+                        RibbonTab::Contextual => contextual_tab(app, ui),
+                    }
+                });
             });
-        });
+    });
 }
 
-/// Logo, File button, quick access, tabs, workspace.
-fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-        ui.set_min_height(24.0);
-        if crate::logo::paint_logo(ui, 22.0)
-            .on_hover_text("Ferro — Home")
-            .clicked()
-        {
-            app.show_start = true;
-        }
-        file_button(app, ui);
-        ui.add_space(2.0);
-        quick_access(app, ui);
+/// Logo, File button, Quick Access Toolbar; the project and view name
+/// centred; the workspace on the right.
+fn quick_row(app: &mut FerroApp, ui: &mut egui::Ui, rect: egui::Rect) {
+    ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
+    ui.add_space(6.0);
+    if crate::logo::paint_logo(ui, 20.0)
+        .on_hover_text("Ferro — Home")
+        .clicked()
+    {
+        app.show_start = true;
+    }
+    ui.add_space(3.0);
+    file_button(app, ui);
+    ui.add_space(4.0);
+    quick_access(app, ui);
+    let left_end = ui.min_rect().right();
+    let name = app
+        .path
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| app.doc().project().name.clone());
+    let dirty = if app.dirty() && app.store.is_none() {
+        " •"
+    } else {
+        ""
+    };
+    let title = format!("{name}{dirty} — {}", app.active_view_label());
+    let font = FontId::proportional(12.5);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(title.clone(), font.clone(), Color32::WHITE);
+    let mut right_start = rect.right();
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.add_space(6.0);
-        for t in RibbonTab::FIXED {
-            if tab_button(ui, t.label(), app.ribbon.tab == t, None).clicked() {
-                app.ribbon.tab = t;
-            }
-        }
-        if !app.selection.is_empty() {
-            let label = contextual_label(app);
-            let on = app.ribbon.tab == RibbonTab::Contextual;
-            if tab_button(ui, &label, on, Some(theme::of(ui).accent)).clicked() {
-                app.ribbon.tab = RibbonTab::Contextual;
-            }
-        }
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            egui::ComboBox::from_id_salt("workspace")
-                .selected_text(app.workspace.label())
-                .width(130.0)
-                .show_ui(ui, |ui| {
-                    for w in Workspace::ALL {
-                        ui.selectable_value(&mut app.workspace, w, w.label());
-                    }
-                })
-                .response
-                .on_hover_text("Workspace");
-        });
+        egui::ComboBox::from_id_salt("workspace")
+            .selected_text(app.workspace.label())
+            .width(130.0)
+            .show_ui(ui, |ui| {
+                for w in Workspace::ALL {
+                    ui.selectable_value(&mut app.workspace, w, w.label());
+                }
+            })
+            .response
+            .on_hover_text("Workspace");
+        right_start = ui.min_rect().left();
     });
+    let half = galley.size().x / 2.0 + 12.0;
+    let centre = rect
+        .center()
+        .x
+        .clamp(left_end + half, (right_start - half).max(left_end + half));
+    if centre + half <= right_start {
+        ui.painter().text(
+            egui::pos2(centre, rect.center().y),
+            Align2::CENTER_CENTER,
+            title,
+            font,
+            ui.visuals().text_color(),
+        );
+    }
+}
+
+/// The ribbon tabs, and the contextual tab while something is selected.
+fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
+    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+    ui.add_space(6.0);
+    for t in RibbonTab::FIXED {
+        if tab_button(ui, t.label(), app.ribbon.tab == t, None).clicked() {
+            app.ribbon.tab = t;
+        }
+    }
+    if !app.selection.is_empty() {
+        let label = contextual_label(app);
+        let on = app.ribbon.tab == RibbonTab::Contextual;
+        if tab_button(ui, &label, on, Some(theme::of(ui).accent)).clicked() {
+            app.ribbon.tab = RibbonTab::Contextual;
+        }
+    }
 }
 
 /// A Ribbon tab header: text with an underline when selected.
@@ -547,7 +629,18 @@ fn tab_button(
     resp
 }
 
-/// Undo, redo and save, next to the File button (Revit Quick Access).
+/// A thin vertical divider between Quick Access groups.
+fn qat_divider(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(7.0, 18.0), Sense::hover());
+    ui.painter().vline(
+        rect.center().x,
+        rect.y_range(),
+        ui.visuals().widgets.noninteractive.bg_stroke,
+    );
+}
+
+/// The Quick Access Toolbar (Revit): Open, Save, Undo, Redo, Measure,
+/// Section.
 fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
     let undo = app
         .session
@@ -560,12 +653,19 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
         .map(|n| format!("Redo {n} (Ctrl+Shift+Z)"))
         .unwrap_or("Redo (Ctrl+Shift+Z)".into());
     let (can_undo, can_redo) = (app.session.can_undo(), app.session.can_redo());
+    if tool_strip::icon_button(ui, Icon::Open, false, true, 22.0)
+        .on_hover_text("Open… (Ctrl+O)")
+        .clicked()
+    {
+        app.open_dialog();
+    }
     if tool_strip::icon_button(ui, Icon::Save, false, true, 22.0)
         .on_hover_text("Save (Ctrl+S)")
         .clicked()
     {
         app.save();
     }
+    qat_divider(ui);
     if tool_strip::icon_button(ui, Icon::Undo, false, can_undo, 22.0)
         .on_hover_text(undo)
         .clicked()
@@ -579,6 +679,15 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
         && can_redo
     {
         app.redo();
+    }
+    qat_divider(ui);
+    for k in [ToolKind::Tape, ToolKind::Section] {
+        if tool_strip::icon_button(ui, Icon::of_tool(k), app.tool.kind == k, true, 22.0)
+            .on_hover_text(tool_tip(app, k))
+            .clicked()
+        {
+            app.set_tool(k);
+        }
     }
 }
 
@@ -1262,12 +1371,7 @@ fn plugins_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
             }
         });
     });
-    group(ui, "Commands", |ui| {
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-            ui.horizontal_wrapped(|ui| app.plugins_toolbar(ui));
-        });
-    });
+    group(ui, "Commands", |ui| app.plugins_toolbar(ui));
 }
 
 fn contextual_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
