@@ -23,11 +23,8 @@ In-app AI chat (D-26, D-44): the user brings their own key for the Anthropic Mes
 - fn `AiSettings::load`
 - fn `AiSettings::save` — Write the chat settings under the `ai` key (the app settings under
 - fn `AiSettings::is_ready`
-- enum `ChatEvent` — What the chat panel shows.
-- type `Post` — HTTP POST of a JSON body; returns the JSON answer or an error message.
-- type `Exec` — Run a tool; Ok / Err carry the JSON tool result.
-- fn `run_turn` — One user message: call the model, run its tool calls, repeat until it
-- fn `http_post` — Real HTTP transport (blocking; call from a worker thread).
+- struct `ImagePart` — An image sent with a user message (already encoded, at most
+- struct `UserTurn` — One user message: text (with attached text files folded in) and images.
 
 ### `ferro_app::app`
 
@@ -35,10 +32,13 @@ The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running comman
 
 - enum `Autonomy` — How much an AI agent may do on its own (D-26 autonomy slider).
 - struct `Proposal` — Changes an agent made that wait for the user's decision.
-- enum `ChatLine` — One line of the AI Console scrollback.
+- enum `ToolStatus` — How a tool call shown in the AI Console went.
+- enum `ChatLine` — One line of the AI Console conversation.
+- struct `ChatEntry` — A [`ChatLine`] and when it was added (ms since the Unix epoch).
 - struct `Chat`
 - enum `Workspace`
 - struct `Status`
+- enum `StatusAction` — What a status message's link does.
 - struct `FerroApp`
 - struct `Message` — One line of the Messages panel.
 - fn `now_ms`
@@ -113,6 +113,7 @@ Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the comman
 Views in the app (D-33, M5-22): the screen shows the *active view*, an element of category `Views`; the Views panel creates, renames, switches and deletes views.
 
 - struct `ViewState` — View state of the app (not saved itself: views are elements).
+- struct `SectionState` — What the section indicator shows for the active 3D view: its
 - struct `ViewTab` — One View tab: the view, its label and its short type label.
 - fn `camera_to_view` — The app's orbit camera as a view camera (eye / target / up, mm).
 - fn `camera_from_view` — A view camera as the app's orbit camera. Pitch is limited to ±1.55 rad
@@ -260,6 +261,8 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
+- fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
 - fn `guide_vertex` — A grid / guide vertex (depth-tested normally, hidden by faces).
 - fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
@@ -311,6 +314,12 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
 - fn `ToolKind::is_bim`
 - fn `ToolKind::label`
+- enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
+- fn `ToolOption::label` — Label shown in the Options Bar.
+- struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
+- fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
+- fn `ToolKind::repeats` — Whether the command stays after one finished use (its Chain or
+- fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
 - fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
 - fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
 - struct `ToolCtx` — What the tool sees each frame.
@@ -321,9 +330,11 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - struct `DrawPlane` — A plane to draw on, with an in-plane frame.
 - fn `DrawPlane::is_horizontal`
 - struct `ToolState`
+- fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
 - fn `ToolState::new`
 - fn `ToolState::is_active`
-- fn `ToolState::cancel`
+- fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
+- fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
 - fn `ToolState::backspace`
 - fn `ToolState::anchor` — Anchor for axis inference.
 - fn `ToolState::polygon_first`
@@ -335,6 +346,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::measurement` — Live measurement shown in the value box.
 - fn `ToolState::value_label`
 - fn `ToolState::hint`
+- fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
@@ -344,26 +356,109 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 
 The workspace UI (ADR 0010): Ribbon on top, Dock in the middle (the viewport with its Tool Strip, and the panels), status bar at the bottom; or the Start screen instead of all of it.
 
-- fn `show` — Lay out one frame of the window.
 
-### `ferro_app::ui::ai_console`
+### `ferro_app::ui::ai`
 
-The AI Console (glossary, ADR 0010 §9): the terminal-styled dock panel for chatting with an agent. It uses the chat backend in `app.rs` (`send_chat`, `poll_chat`) and Ferro Link, so the agent's changes go through commands and arrive as a proposal (or apply directly).
+The AI Console (glossary, ADR 0010 §9 and its second amendment): the dock panel for chatting with agents. It is a chat: the user's messages on the right, Ferro AI's answers on the left (Markdown, streamed), tool calls as steps with links to the elements they touched, the open proposal with *Accept* / *Reject*, and a composer with attachments, `/` commands and `@` mentions.
 
-- struct `ConsoleState` — Console state kept on the app between frames.
+- const `CHAT_AGENT` — Name the in-app chat uses on Ferro Link; not listed as an external agent.
+- const `LIVE_MS` — An agent counts as live this long after its last call, in ms.
 - struct `SeenAgent` — An external agent (MCP client) seen on Ferro Link.
-- fn `ConsoleState::note_agent` — Record a Ferro Link request from an external agent at `now_ms`
-- struct `InputHistory` — Prompt-line history with shell-style ↑ / ↓ recall.
+- struct `AgentCall` — One tool call of an external agent.
+- struct `ConsoleState` — AI Console state kept on the app between frames.
+- fn `ConsoleState::note_agent` — Record a Ferro Link call of `tool` by `agent` at `now_ms` and its
+- fn `ConsoleState::texture` — The texture of a thumbnail, uploaded once per attachment.
+- fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
+- fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+
+### `ferro_app::ui::ai::attach`
+
+Attachments of an AI Console message: images (PNG, JPEG: attached, pasted, dropped or captured from the viewport) and small text files. Images are scaled to at most [`MAX_EDGE`] pixels and [`MAX_IMAGE_BYTES`] so every vision provider takes them.
+
+- const `MAX_FILE_BYTES` — Largest file read for attaching, in bytes (20 MB).
+- const `MAX_IMAGE_BYTES` — Largest encoded image sent to a provider, in bytes (5 MB, the Anthropic limit).
+- const `MAX_EDGE` — Longest image edge sent to a provider, in pixels.
+- const `MAX_TEXT_CHARS` — Most characters of a text file sent to the model.
+- const `MAX_ATTACHMENTS` — Most attachments on one message.
+- const `THUMB_EDGE` — Edge of a thumbnail, in pixels.
+- const `TEXT_EXTENSIONS` — File extensions attached as text.
+- enum `AttachmentBody` — What an attachment holds.
+- struct `Attachment` — One attachment of a message.
+- enum `Sniffed` — The kind of file `bytes` holds, from its first bytes.
+- fn `sniff` — Recognise an image or document by its magic bytes.
+- fn `Attachment::from_path` — Read and prepare the file at `path` (blocking: call off the UI thread).
+- fn `Attachment::from_bytes` — Prepare `bytes` of the file called `name`: an image is decoded,
+- fn `Attachment::from_color_image` — An image from the clipboard or a viewport capture, sent as PNG.
+- fn `Attachment::is_image` — Whether this is an image.
+- fn `Attachment::caption` — Size shown on the chip, e.g. `1568 × 980` or `12 KB`.
+- fn `add` — Add `a` to `list` unless it is full ([`MAX_ATTACHMENTS`]).
+- fn `user_turn` — The message the model reads: `text` with text files appended, images as
+
+### `ferro_app::ui::ai::composer`
+
+The AI Console composer: the multiline input with history, the `/` command popup, the `@` mention popup and the attachment row.
+
+- struct `InputHistory` — Input history with shell-style ↑ / ↓ recall.
 - fn `InputHistory::push` — Add a sent line (trimmed; blank lines and repeats of the last entry
 - fn `InputHistory::up` — The previous entry (↑), or `None` when there is nothing older.
 - fn `InputHistory::down` — The next entry (↓); past the newest it returns the draft and leaves
 - fn `InputHistory::reset` — Leave recall mode and forget the draft.
-- enum `Slash` — A console command typed on the prompt line (a line starting with `/`).
+- enum `Slash` — A console command typed in the composer (a line starting with `/`).
+- const `SLASH_COMMANDS` — Commands offered by the `/` popup: name and what it does.
 - fn `parse_slash` — Parse `line` as a console command. `None` when it is a message for the
-- fn `tool_call_summary` — The one-line form of a tool call: `name {key: value, …}` (the console
+- fn `slash_matches` — Commands matching the input while it is a lone `/word` (no space yet).
+- const `HELP` — Text of `/help`.
+- struct `Mention` — Something the user can `@`-mention: an element, level or view.
+- fn `mention_candidates` — Mentionable elements of `doc`: levels, then views, then the rest
+- fn `mention_query` — The `@query` being typed before the cursor (char index): the char index
+- fn `mention_matches` — Candidates whose label contains `query` (case-insensitive), labels that
+- fn `insert_mention` — `text` with the chars `start..cursor` replaced by `@label ` and the new
+- fn `mention_context` — A note for the model naming what `@label`s in `text` refer to, longest
+
+### `ferro_app::ui::ai::connect`
+
+*Connect your AI*: register Ferro's MCP server (`ferro-mcp`) in an agent app the user already pays for (Claude Code, Claude Desktop, Codex CLI). The user then chats in that app with their own subscription and it drives the open Ferro through Ferro Link. Ferro never signs in to claude.ai or ChatGPT itself and never runs those apps as its own chat backend: the command builders here only add an MCP server.
+
+- const `SERVER_NAME` — Name of the MCP server entry Ferro adds.
+- enum `AgentApp` — An agent app Ferro can be registered in.
+- fn `AgentApp::label` — Name shown in the panel.
+- struct `ProcessCall` — A process to run: program and arguments.
+- fn `ProcessCall::display` — The call as one shell-like line for the panel (paths with spaces quoted).
+- fn `claude_code_add` — `claude mcp add --scope user ferro -- <ferro-mcp>`.
+- fn `codex_add` — `codex mcp add ferro -- <ferro-mcp>`.
+- fn `desktop_config_with_ferro` — The Claude Desktop config with Ferro's server added: `existing` is the
+- fn `desktop_config_path` — Where Claude Desktop keeps its config for `home` on this OS (`appdata`
+- fn `extra_bin_dirs` — Folders searched for agent CLIs besides `PATH` (apps started from the
+- fn `find_in` — The first `name` executable in `dirs` (with `.exe` / `.cmd` on Windows).
+- fn `search_dirs` — `PATH` plus [`extra_bin_dirs`], for finding and running agent CLIs.
+- fn `home_dir` — The user's home folder.
+- fn `mcp_server_path` — The `ferro-mcp` binary next to the running app, else the bare name.
+- struct `Detected` — What was found on this computer.
+- fn `detect` — Look for the agent apps (file-system checks only; runs nothing).
+- fn `run` — Run `call` and describe the outcome (blocking: call off the UI thread).
+- fn `write_with_backup` — Write `text` to `path`, keeping the old file as `<name>.bak`.
+
+### `ferro_app::ui::ai::markdown`
+
+The small Markdown subset AI Console answers are drawn with: headings, paragraphs, bullet and numbered lists, fenced code blocks, tables, rules, and inline **bold**, *italic* and `code`. An unclosed fence (an answer still streaming) runs to the end.
+
+- enum `Chunk` — One chunk of an answer (a Markdown block).
+- fn `blocks` — Split `src` into chunks.
+- struct `Span` — A run of inline text with one style.
+- fn `spans` — Split one line into styled spans. Unmatched markers stay as text.
+- const `TEXT_SIZE` — Size of answer text, in points.
+- fn `show` — Draw `src` as Markdown into `ui`.
+
+### `ferro_app::ui::ai::view`
+
+The AI Console conversation: message bubbles (the user's on the right, Ferro AI's on the left with the logo), tool-call steps, the open proposal, the empty state with suggested prompts, *Connect your AI* and *Connected agents*.
+
+- const `SUGGESTIONS` — Prompts offered on an empty conversation.
 - fn `args_summary` — A compact, readable summary of tool arguments: objects as
-- fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
-- fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+- fn `truncate` — `s` cut to `max` characters, ending in `…` when cut.
+- fn `pretty` — Pretty JSON for an expanded step (strings that hold JSON are unpacked
+- fn `element_refs` — Element ids named in a tool call's arguments and result (in order, no
+- fn `ago` — "just now", "5 min ago", "3 h ago" or "2 days ago" for `at_ms` seen at `now_ms`.
 
 ### `ferro_app::ui::annotation_overlay`
 
@@ -373,6 +468,29 @@ Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn
 - fn `install_fonts` — Register the bundled faces, each as its own font family (once per
 - fn `face` — The family of the bundled face for bold / italic.
 - fn `property_rows` — Read-only Properties rows of an annotation element: the shown text,
+
+### `ferro_app::ui::command_search`
+
+Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace edits. The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`ALIASES`]).
+
+- const `MAX_RESULTS` — Most entries listed at once.
+- enum `EntryKind` — What kind of thing an entry is (shown as a tag, and orders ties).
+- fn `EntryKind::label` — Short tag shown beside the entry.
+- enum `AppCommand` — An app command reachable from the Ribbon that is not a keymap target.
+- enum `SearchAction` — What running an entry does.
+- struct `Entry` — One searchable entry.
+- fn `Entry::shortcut` — The shortcut shown beside the label: the shortest key, else alias.
+- const `ALIASES` — AutoCAD command aliases, mapped only to what Ferro has (TR, EX and F
+- fn `aliases_of` — The aliases of `action`.
+- fn `catalogue` — The whole catalogue for `app`: commands with their keymap keys, plugin
+- fn `fuzzy` — How well `text` matches `query` as a fuzzy subsequence (every query
+- fn `score` — Score of entry `e` for `query` (higher is better), `None` when it does
+- fn `rank` — The entries of `cat` matching `query`, best first (ties: tools, then
+- struct `SearchState` — The search shown now (app state).
+- fn `SearchState::is_open` — Whether the popup is open.
+- fn `SearchState::close` — Close the popup.
+- fn `handle_keys` — Keyboard input for the search, called by `shortcuts()` when no text
+- fn `popup` — The popup next to the cursor while a search is open; a click on a row
 
 ### `ferro_app::ui::dock`
 
@@ -397,6 +515,7 @@ The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can b
 Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to a selected element (ArchiCAD pet palette), and drag grips that run one command on release (Revit grips: `set_wall`, `set_floor`, `move_elements`, `scale_elements`).
 
 - struct `HandleState` — Edit handle state kept between frames (`FerroApp::handles`): the open
+- fn `HandleState::dragging` — A grip drag is in progress.
 - fn `cancel` — Cancel what the edit handles are doing (a drag, the radial menu, *Add
 - fn `edit_handles` — Draw the edit handles of the selection in `viewport_rect` and handle
 
@@ -421,6 +540,16 @@ The Materials panel: the project's materials (click one to paint with it), a new
 The Messages panel: every status message of the session (command results, warnings, failures), newest at the bottom, with the session time it was said.
 
 - fn `messages_panel` — Draw the Messages panel into `ui` (the Messages dock tab).
+
+### `ferro_app::ui::options_bar`
+
+The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribbon. While a command runs it shows the command's name, its options (declared per tool by [`ToolKind::options`]), Finish for chains and Cancel; when idle it shows how selection works. Its height is always reserved, so the viewport never moves when a command starts.
+
+- const `HEIGHT` — Height of the Options Bar, points.
+- struct `Dimmed` — Which parts of the window the last frame drew dimmed (a command was
+- fn `dim_now` — Whether the chrome is dimmed now (a command is running).
+- fn `frame` — Frame of the bar: the panel colour with small side margins.
+- fn `options_bar` — Draw the Options Bar ([`HEIGHT`] points, under the Ribbon).
 
 ### `ferro_app::ui::palette_create`
 
@@ -471,6 +600,24 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
+### `ferro_app::ui::section_grip`
+
+The active 3D view's section plane and section box in the viewport, drawn the way SketchUp and Revit draw them so a cut is never hidden.
+
+- struct `SectionGripState` — Viewport state of the section plane and section box (app state).
+- struct `BoxDrag` — A section box face drag in progress.
+- struct `SectionDrag` — A grip drag in progress.
+- struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
+- fn `cut_away` — `true` when all of `b` lies on the side of `plane` that is cut away
+- fn `outline` — The rectangle drawn for `plane`: the model's bounds `b` projected onto
+- fn `along_normal` — Where `ray` passes closest to the line through `c` along `n`, in mm
+- fn `moved` — `plane` moved by `d` mm along its normal.
+- fn `box_face` — The face `face` of `b` (`axis * 2 + side`): its centre and outward normal.
+- fn `box_with_face` — `b` with face `face` moved to coordinate `at` (mm on its axis), kept
+- fn `box_edges` — The 12 edges of `b`.
+- fn `fit_box` — A section box around `b`, grown by `share` of its size on every side
+- fn `section_grip` — Draw the active 3D view's section plane and section box and handle
+
 ### `ferro_app::ui::start`
 
 The Start screen (glossary, ADR 0010 §2; Revit Home / SketchUp Welcome): shown instead of the workspace while `app.show_start` (on launch without a file, and after *File → Home* or a click on the logo).
@@ -505,7 +652,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 
 ### `ferro_app::ui::type_edit`
 
-Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), the Type panel, the viewport banner and the ghosting hook.
+Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form editing, Type editing and element editing (glossary), the Type panel, the viewport banner and the ghosting hook.
 
 - const `GHOST_TYPE` — Opacity of elements ghosted during Type editing.
 - const `GHOST_FORM` — Opacity of the rest of the model during Form editing (faded, as in
@@ -521,12 +668,15 @@ Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), t
 - fn `edit_target` — What double-clicking `element` edits: a Form → Form editing; a typed
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
-- fn `on_double_click` — The viewport calls this when `element` is double-clicked with the
+- fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
+- fn `editable` — Whether `element` may be picked while editing: the edited Form or
+- fn `cancel` — Leave editing and undo every step made since it started (the banner's
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
-- fn `finish` — Leave Form or Type editing.
+- fn `finish` — Leave editing, keeping the changes.
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `banner` — The banner at the top centre of the viewport while something is
+- fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
 - fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
 
 ### `ferro_app::ui::view_cube`

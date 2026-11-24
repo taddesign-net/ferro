@@ -25,30 +25,24 @@ mod relationship;
 pub mod structure_quantities;
 pub mod view;
 
-// wave1 WP3 families
+pub mod annotation_tag;
+pub mod beam;
+pub mod ceiling;
+pub mod column;
+pub mod dimension;
 pub mod family;
 pub mod family_instance;
 pub mod family_type;
 pub mod formula;
-// wave1 WP4 structure and datums
-pub mod beam;
-pub mod column;
 pub mod grid;
-pub mod reference_plane;
-// wave1 WP5 envelope
-pub mod ceiling;
-pub mod roof;
-pub mod slab;
-// wave1 WP6 circulation and rooms
-pub mod railing;
-pub mod room;
-pub mod stair;
-// wave1 WP7 annotation
-pub mod annotation_tag;
-pub mod dimension;
-pub mod text_note;
-// wave1 WP8 kernel and model curves
 pub mod model_curve;
+pub mod railing;
+pub mod reference_plane;
+pub mod roof;
+pub mod room;
+pub mod slab;
+pub mod stair;
+pub mod text_note;
 
 pub use category::Category;
 pub use design_option::{Combination, DesignOption, OptionSet, OptionStatus};
@@ -68,29 +62,23 @@ pub use view::{
     ViewRange, ViewType,
 };
 
-// wave1 WP3 families
+pub use annotation_tag::{AnnotationTag, AnnotationTagType, TagFrame, TagLabelPart};
+pub use beam::{Beam, BeamType, BeamUsage, YJustification, ZJustification};
+pub use ceiling::{Ceiling, CeilingType};
+pub use column::{Column, ColumnSlant, ColumnType};
+pub use dimension::{Dimension, DimensionKind, DimensionReference, DimensionType};
 pub use family::{Family, FamilyDefinition, FamilyHost, FamilyPackage};
 pub use family_instance::{FamilyInstance, HostReference};
 pub use family_type::FamilyType;
-// wave1 WP4 structure and datums
-pub use beam::{Beam, BeamType, BeamUsage, YJustification, ZJustification};
-pub use column::{Column, ColumnSlant, ColumnType};
 pub use grid::{Grid, GridExtent};
-pub use reference_plane::{HalfSize, ReferencePlane};
-// wave1 WP5 envelope
-pub use ceiling::{Ceiling, CeilingType};
-pub use roof::{Roof, RoofEdge, RoofShape, RoofType};
-pub use slab::Slope;
-// wave1 WP6 circulation and rooms
+pub use model_curve::ModelCurve;
 pub use railing::{Railing, RailingSide, RailingType};
+pub use reference_plane::{HalfSize, ReferencePlane};
+pub use roof::{Roof, RoofEdge, RoofShape, RoofType};
 pub use room::{Room, RoomSeparationLine};
+pub use slab::Slope;
 pub use stair::{RunLocationLine, Stair, StairLanding, StairRun, StairType};
-// wave1 WP7 annotation
-pub use annotation_tag::{AnnotationTag, AnnotationTagType, TagFrame, TagLabelPart};
-pub use dimension::{Dimension, DimensionKind, DimensionReference, DimensionType};
 pub use text_note::{
     display_text, AnnotationScope, Leader, TextCase, TextFacing, TextFormat, TextNote,
     TextNoteType, TextSizeBasis,
 };
-// wave1 WP8 kernel and model curves
-pub use model_curve::ModelCurve;

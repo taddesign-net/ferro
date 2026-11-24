@@ -14,10 +14,8 @@ mod annotation;
 mod design_option;
 mod envelope;
 pub mod link;
-mod parameter;
-// wave1 WP8 kernel and model curves
 mod model_curve;
-// wave1 WP4 structure and datums
+mod parameter;
 mod structure;
 
 pub use parameter::param_value;
@@ -35,14 +33,9 @@ const LENGTH_FIELDS: &[&str] = &[
     "top_offset",
     "base_offset",
     "thickness",
-    // wave1 WP2 curves
-    // wave1 WP3 families
-    // wave1 WP4 structure and datums
-    // wave1 WP5 envelope
     "overhang",
     "extrusion_start",
     "extrusion_end",
-    // wave1 WP6 circulation and rooms
     "max_riser",
     "min_tread",
     "tread_depth",
@@ -54,8 +47,6 @@ const LENGTH_FIELDS: &[&str] = &[
     "top_rail_diameter",
     "baluster_width",
     "baluster_spacing",
-    // wave1 WP7 annotation
-    // wave1 WP8 kernel and model curves
 ];
 const POINT_FIELDS: &[&str] = &[
     "origin",
@@ -65,18 +56,11 @@ const POINT_FIELDS: &[&str] = &[
     "end",
     "mid",
     "normal",
-    // wave1 WP2 curves
-    // wave1 WP3 families
     "point",
-    // wave1 WP4 structure and datums
-    // wave1 WP5 envelope
-    // wave1 WP6 circulation and rooms
     "point",
-    // wave1 WP7 annotation
     "head",
     "elbow",
     "direction",
-    // wave1 WP8 kernel and model curves
 ];
 
 fn length() -> Value {
@@ -338,7 +322,6 @@ pub fn list() -> Vec<Value> {
     ]
     .into_iter()
     .chain(design_option::tools())
-    // wave1 WP4 structure and datums
     .chain(structure::tools())
     .chain(vec![
         tool("list_relationships", "Relationship rows, all or those linking `element`: [{relationship, kind, elements, phase}].",
@@ -350,8 +333,6 @@ pub fn list() -> Vec<Value> {
             view_props(json!({"view": id("View id"), "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
         tool("delete_view", "Delete a view (deleting a level also deletes its plan views).",
             json!({"view": id("View id")}), &["view"]),
-        // wave1 WP2 curves
-        // wave1 WP3 families
         tool("load_family", "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
             json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
         tool("create_family_type", "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
@@ -364,8 +345,6 @@ pub fn list() -> Vec<Value> {
             json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
         tool("get_family", "A loaded family as .ffa JSON: {format, format_version, family, types} with the project's type values (loaded types first, then catalog types not loaded). Edit it and pass it back to load_family.",
             json!({"family": id("Family, family type or family instance id")}), &["family"]),
-        // wave1 WP4 structure and datums
-        // wave1 WP5 envelope
         tool("create_roof_type", "Create a roof type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom, each {function, thickness, material?}. Returns {element}.",
             json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
         tool("set_roof_type", "Edit a roof type in place (layers from top to bottom), like set_floor_type: same id and uid, every roof of this type regenerates. Returns {element, instances}.",
@@ -385,7 +364,6 @@ pub fn list() -> Vec<Value> {
             json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Level id"), "offset": length(), "slope": envelope::edge_slope(), "ceiling_type": id("Optional ceiling type id"), "name": {"type":"string"}}), &["points"]),
         tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
             json!({"ceiling": id("Ceiling id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
-        // wave1 WP6 circulation and rooms
         // Circulation and rooms (ADR 0015 §5).
         tool("create_stair_type", "Create a stair type (Revit stair type): code limits max_riser (default 180 mm) and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm), landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth together). Returns {element}.",
             json!({"name": {"type":"string"}, "max_riser": length(), "min_tread": length(), "tread_depth": length(), "run_thickness": length(), "landing_thickness": length(), "stringer_width": length(), "stringer_depth": length(), "material": id("Material id")}), &["name"]),
@@ -408,7 +386,6 @@ pub fn list() -> Vec<Value> {
             json!({"room": id("Room id"), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
         tool("create_room_separation_lines", "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
             json!({"points": {"type":"array","items": point("Point"), "minItems": 2}, "closed": {"type":"boolean"}, "level": id("Level id")}), &["points"]),
-        // wave1 WP7 annotation
         annotation::create_text_note(),
         annotation::set_text_note(),
         annotation::create_text_note_type(),
@@ -422,7 +399,6 @@ pub fn list() -> Vec<Value> {
         annotation::set_annotation_tag(),
         annotation::create_annotation_tag_type(),
         annotation::set_annotation_tag_type(),
-        // wave1 WP8 kernel and model curves
         // App-only (needs the Ferro app open, through Ferro Link).
         tool("get_selection", "Elements the user has selected in the Ferro app, with their summaries. Use it for requests like \"make the selected wall taller\".", json!({}), &[]),
         tool("select_elements", "Select elements in the Ferro app so the user sees what you mean.", json!({"elements": ids("Element ids (empty clears)")}), &["elements"]),
@@ -446,7 +422,6 @@ pub fn list() -> Vec<Value> {
     .collect()
 }
 
-// wave1 WP8 kernel and model curves
 /// The model curve tools, listed after the others.
 fn model_curve_tail() -> Vec<Value> {
     model_curve::tools()
@@ -662,9 +637,7 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         obj.insert("landings".into(), Value::Array(conv));
     }
     annotation::normalize(&mut obj)?;
-    // wave1 WP8 kernel and model curves
     model_curve::normalize(&mut obj)?;
-    // wave1 WP4 structure and datums
     structure::normalize(&mut obj)?;
     // Angles are degrees at this edge, radians inside (D-02).
     for f in ["angle", "latitude", "longitude", "rotation"] {
@@ -931,7 +904,6 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("height_mm".into(), json!(o.height.mm()));
                     m.insert("sill_mm".into(), json!(o.sill.mm()));
                 }
-                // wave1 WP3 families
                 ElementBody::Family(f) => {
                     m.insert("host".into(), json!(f.family.host));
                     m.insert("version".into(), json!(f.family.version));
@@ -967,14 +939,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     }
                     m.insert("values".into(), family_values(doc, e));
                 }
-                // wave1 WP4 structure and datums
                 ElementBody::ColumnType(_)
                 | ElementBody::Column(_)
                 | ElementBody::BeamType(_)
                 | ElementBody::Beam(_)
                 | ElementBody::Grid(_)
                 | ElementBody::ReferencePlane(_) => structure::summarize(doc, e, &mut m),
-                // wave1 WP5 envelope
                 ElementBody::RoofType(t) => {
                     m.insert("thickness_mm".into(), json!(t.structure.thickness()));
                     m.insert("layers".into(), json!(t.structure.layers));
@@ -996,7 +966,6 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("slope".into(), json!(c.slope));
                     bim_dims(e, &mut m);
                 }
-                // wave1 WP6 circulation and rooms
                 ElementBody::Stair(st) => {
                     m.insert("type".into(), json!(e.type_id));
                     m.insert("top".into(), json!(st.top));
@@ -1041,14 +1010,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 ElementBody::RoomSeparationLine(l) => {
                     m.insert("curve".into(), json!(l.curve));
                 }
-                // wave1 WP7 annotation
                 ElementBody::TextNote(_)
                 | ElementBody::TextNoteType(_)
                 | ElementBody::Dimension(_)
                 | ElementBody::DimensionType(_)
                 | ElementBody::AnnotationTag(_)
                 | ElementBody::AnnotationTagType(_) => annotation::summary(doc, e, &mut m),
-                // wave1 WP8 kernel and model curves
                 ElementBody::ModelCurve(c) => model_curve::summary(c, &mut m),
             }
             Value::Object(m)

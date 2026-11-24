@@ -18,8 +18,6 @@ pub(crate) struct CreateEntry {
 
 /// Palette entries, in palette order.
 pub(crate) const ENTRIES: &[CreateEntry] = &[
-    // wave1 WP2 curves
-    // wave1 WP3 families
     CreateEntry {
         label: "Basic Door (load the family, then place in a wall)",
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, true),
@@ -28,7 +26,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         label: "Basic Window (load the family, then place in a wall)",
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, false),
     },
-    // wave1 WP4 structure and datums
     CreateEntry {
         label: "Column",
         build: structure::column,
@@ -49,7 +46,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         label: "Reference plane",
         build: structure::reference_plane,
     },
-    // wave1 WP5 envelope
     CreateEntry {
         label: "Roof (hip, 30°)",
         build: envelope::hip_roof,
@@ -62,7 +58,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         label: "Ceiling (2700)",
         build: envelope::ceiling,
     },
-    // wave1 WP6 circulation and rooms
     CreateEntry {
         label: "Stair (straight, to the next level)",
         build: |doc, level| {
@@ -116,7 +111,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
             AnyCommand::from_tool("create_room", &args).ok()
         },
     },
-    // wave1 WP7 annotation
     CreateEntry {
         label: "Text note",
         build: text_note,
@@ -129,7 +123,15 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         label: "Annotation tag",
         build: annotation_tag,
     },
-    // wave1 WP8 kernel and model curves
+    CreateEntry {
+        label: "Model line (5 m along X)",
+        build: |doc, level| {
+            let z = level_z(doc, level);
+            let p = |x: f64| serde_json::json!({"x": x, "y": 2000.0, "z": z});
+            let args = serde_json::json!({"curves": [{"start": p(0.0), "end": p(5000.0)}], "level": level});
+            AnyCommand::from_tool("create_model_curve", &args).ok()
+        },
+    },
 ];
 
 /// Elevation of the active level (0 without one), mm.
@@ -172,7 +174,6 @@ fn annotation_tag(doc: &Document, _level: Option<ElementId>) -> Option<AnyComman
     .ok()
 }
 
-// wave1 WP4 structure and datums
 /// Defaults of the structure and datum entries (ADR 0015 §5): a 3 m column
 /// and a 6 m beam at the origin of the active level, a 20 m grid (named
 /// by the sequence) and a vertical reference plane.

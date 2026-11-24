@@ -1,7 +1,7 @@
 # Mirror
 
 Purpose: mirror elements across a plane, optionally keeping the original.
-Team: drawing-tools. Shortcut: MM (Revit). Status: partial (M7-7.1). Code:
+Team: drawing-tools. Shortcut: MM (Revit), MI (AutoCAD alias, type-to-search). Status: partial (M7-7.1). Code:
 `tools.rs` `ToolKind::Mirror` (`mirror_axis`, `mirror_cmd`, `edge_at`),
 Tool Strip, Ribbon (Modify), radial menu (`ui/handles.rs`). Command:
 `mirror_elements` ([ADR 0017](../decisions/0017-mirror-and-align.md),
@@ -9,14 +9,22 @@ Tool Strip, Ribbon (Modify), radial menu (`ui/handles.rs`). Command:
 [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (today)
-1. Pick axis: with elements selected, click an edge (on-edge snap) that is
-   not vertical: mirror about the vertical plane through it (Revit MM).
-2. Draw axis: click two points; the plane is vertical through them (Revit DM).
+1. Pick axis (Options Bar *Axis: Pick*, the default): with elements
+   selected, click an edge (on-edge snap) that is not vertical: mirror about
+   the vertical plane through it (Revit MM). A click off an edge starts a
+   drawn axis.
+2. Draw axis (*Axis: Draw*): click two points; the plane is vertical through
+   them (Revit DM). Edges are not picked, they only snap the points.
 
 ## Click sequence
 Targets = selection; with nothing selected the first click picks the element
 under it. Then the axis per method; commit on the edge click or the second
-point. The tool stays active for the next mirror.
+point. The command then ends (one-use, Revit); the prompt at the top of the
+viewport says what to click next.
+
+## Options Bar
+Copy (always keeps the original, `copy: true`), Axis: Pick / Draw
+(`ToolOptions::mirror_draw`).
 
 ## Typed values (VCB)
 After the first axis point: the axis angle in degrees (`45`), Enter commits.

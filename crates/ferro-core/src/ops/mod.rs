@@ -26,23 +26,16 @@ mod session;
 mod transaction;
 pub mod view_commands;
 
-// wave1 WP2 curves
-// wave1 WP3 families
-pub mod family_commands;
-// wave1 WP4 structure and datums
-pub mod datum_commands;
-pub mod structure_commands;
-// wave1 WP5 envelope
+pub mod annotation_commands;
 pub mod ceiling_commands;
-pub mod roof_commands;
-// wave1 WP6 circulation and rooms
+pub mod curve_commands;
+pub mod datum_commands;
+pub mod family_commands;
 pub mod railing_commands;
+pub mod roof_commands;
 pub mod room_commands;
 pub mod stair_commands;
-// wave1 WP7 annotation
-pub mod annotation_commands;
-// wave1 WP8 kernel and model curves
-pub mod curve_commands;
+pub mod structure_commands;
 
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
@@ -90,22 +83,15 @@ mod type_edit_tests;
 #[cfg(test)]
 mod view_tests;
 
-// wave1 WP2 curves
-// wave1 WP3 families
-#[cfg(test)]
-mod family_tests;
-// wave1 WP4 structure and datums
-#[cfg(test)]
-mod structure_tests;
-// wave1 WP5 envelope
-#[cfg(test)]
-mod envelope_tests;
-// wave1 WP6 circulation and rooms
-#[cfg(test)]
-mod circulation_tests;
-// wave1 WP7 annotation
 #[cfg(test)]
 mod annotation_tests;
-// wave1 WP8 kernel and model curves
+#[cfg(test)]
+mod circulation_tests;
 #[cfg(test)]
 mod curve_tests;
+#[cfg(test)]
+mod envelope_tests;
+#[cfg(test)]
+mod family_tests;
+#[cfg(test)]
+mod structure_tests;

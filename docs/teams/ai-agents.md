@@ -5,13 +5,15 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
 ## Owns
 - `crates/ferro-mcp/**`
 - `crates/ferro-tools/**`
-- `crates/ferro-app/src/{ai.rs,link.rs,app/python.rs,app/plugins.rs,ui/ai_console.rs}`
+- `crates/ferro-app/src/{ai.rs,link.rs,app/python.rs,app/plugins.rs,ui/ai/**}`
 - `python/**`, `scripts/gen_python.py`, `docs/plugins/**`
 
 ## Read first
 - Foundation 06 §6.2 and 04 §4.5 (`ferro.python.*`, `ferro.link.*`).
 - D-17, D-26, D-44…D-47, D-61, D-65, D-80.
-- ADR 0001 §14–17, ADR 0005 (with its notes), ADR 0009.
+- ADR 0001 §14–17, ADR 0005 (with its notes), ADR 0009, ADR 0010 (AI panel,
+  second amendment), ADR 0020 §2.5 (`with_default_workset`), §3.7 (agents
+  use the user's ownership), §8.
 
 ## Rules
 - Each command has one MCP tool with the same name, schema in `ferro_tools::list()`. Enforced by `every_command_has_a_tool_with_the_same_name` (`crates/ferro-mcp/src/main.rs`).
@@ -44,6 +46,7 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
   - Zip installs are guarded against zip-slip, with at most 10 000 entries.
   - Hot reload polls once per second.
 - M5-14.6: every summary row carries `body`, so the SDK picks its wrapper in one call.
+- M7-10: subscriptions are reached only through MCP registration (`claude mcp add`, `codex mcp add`, Claude Desktop config); Ferro never captures claude.ai / ChatGPT OAuth tokens or runs `claude -p` / `codex exec` as its backend, because Anthropic's and OpenAI's terms don't allow third-party apps to offer consumer-subscription login.
 
 ## Interfaces
 - [bim-model](bim-model.md): every command.

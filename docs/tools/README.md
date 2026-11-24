@@ -18,7 +18,7 @@ skeleton only, **planned** nothing yet.
 
 | Tool | Brief | Team | Shortcut | Status |
 |---|---|---|---|---|
-| Select | [select](select.md) | drawing-tools | Space | partial |
+| Select (idle) | [select](select.md) | drawing-tools | Space, Esc | partial |
 | Line | [line](line.md) | drawing-tools | L, LI | partial |
 | Rectangle | [rectangle](rectangle.md) | drawing-tools | R | partial |
 | Circle | [circle](circle.md) | drawing-tools | C | partial |
@@ -59,9 +59,34 @@ only that tool's gaps and links the row; it never re-lists the methods.
 ## Shared mechanics (every tool, today)
 
 - **Code:** `ferro-app/src/tools.rs` (`ToolKind`, `ToolState`: `click`,
-  `typed`, `preview`, hint), `ui/viewport.rs` (snap, locks, dispatch,
-  double-click), `app.rs` (`shortcuts()`, `apply_vcb()`, `run()`),
-  `keymap.rs`, `ui/tool_strip.rs`, `ui/ribbon.rs`, `ferro-snap/src/lib.rs`.
+  `typed`, `preview`, `hint`, `prompt`; `ToolOption`, `ToolOptions`),
+  `ui/viewport.rs` (snap, locks, dispatch, double-click, prompt),
+  `app.rs` (`shortcuts()`, `apply_vcb()`, `run()`, `set_tool`,
+  `end_command`, `command_finished`), `ui/options_bar.rs`,
+  `ui/command_search.rs`, `keymap.rs`, `ui/tool_strip.rs`, `ui/ribbon.rs`,
+  `ferro-snap/src/lib.rs`.
+- **Command lifecycle** (ADR 0010 amendment §6): no command running = the
+  idle selection (`ToolKind::Select`, labelled *Modify*). A command ends
+  after one finished use (`command_finished` after a successful commit, a
+  section or a tape result) unless its *Chain* / *Multiple* option is
+  ticked (`ToolKind::repeats`). Esc, right-click → *Cancel*, the Options
+  Bar's *Cancel* and the Ribbon's *Modify* call `end_command`; a second
+  Esc clears the selection.
+- **Options Bar:** a tool declares its controls in `ToolKind::options()`;
+  the values live in `FerroApp::tool_options` (kept between commands) and
+  are copied into `ToolState::opts`. The command reads `opts` when it
+  builds its command (`wall_type`, `height`, `location_line`, lateral
+  `offset_polyline`, `floor_type`, floor offset, Move copy / constrain,
+  Rotate centre / angle, Offset distance, Mirror copy / pick or draw
+  axis, Align multiple). Adding a tool option = a
+  `ToolOption` variant, its control in `options_bar.rs`, its use in the
+  tool.
+- **Prompt:** `ToolState::prompt()` (the hint plus the keys that apply)
+  is drawn at the top of the viewport while a command runs; the status bar
+  shows messages.
+- **Dimming:** while a command runs, other Ribbon buttons, Quick Access
+  (except Undo), other Tool Strip buttons and the Properties / Type /
+  Project Browser / Materials panels are disabled (`options_bar::Dimmed`).
 - **Contract:** each frame `preview()` builds an `AnyCommand`, `preview_here`
   runs it on a copy; a failure shows its text. Commit = one command through
   `FerroApp::run` (accepts open proposals first; held while a script runs).
@@ -82,16 +107,23 @@ only that tool's gaps and links the row; it never re-lists the methods.
 - **Locks:** Shift with an anchor freezes the inferred direction; → X, ← Y,
   ↑ Z, ↓ releases (SketchUp: ↓ = parallel). Released after a click. Tools
   that read `ctx.ray` (Push/Pull, Section) ignore locks.
-- **VCB:** captured only while `tool.is_active()` (after the first pick) or
-  after a Move-copy (`5x`, `x5`, `*5`, `/5`). Enter → `apply_vcb` →
-  `ToolState::typed`. Lengths in project units (`units::parse_lengths`,
-  `4000,3000`); angles `parse_angle`. Empty Enter ends a chain. While a tool
-  is active every letter goes to the VCB (no tool switch until Esc).
-  Missing: typing before the first click, `[x,y,z]` / `<dx,dy,dz>`,
+- **VCB:** captured while a command runs or after a Move-copy (`5x`,
+  `x5`, `*5`, `/5`). Enter → `apply_vcb` → `ToolState::typed`. Lengths in
+  project units (`units::parse_lengths`, `4000,3000`); angles
+  `parse_angle`. Empty Enter ends a chain. Digits, and anything typed
+  after a digit (`4m`), go to the VCB; a letter typed with an empty VCB
+  opens type-to-search instead. Missing: `[x,y,z]` / `<dx,dy,dz>`,
   length+angle, amend after commit, segment count `12s`.
+- **Type-to-search:** with no text field focused a letter opens the list
+  (`command_search::handle_keys`); one catalogue (`catalogue()`) serves it
+  and the Ctrl+K palette. Keymap single letters are listed first and run
+  with Enter / Space; a two-letter Revit code typed within 0.8 s runs at
+  once unless another command's name starts with it.
 - **Modifiers:** Shift = select toggle and lock; Ctrl/Cmd = copy (Move);
-  Alt + click is navigation, ignored by tools. **No Tab, no ✓ button**;
-  double-click acts only in Select and Push/Pull (target: ADR 0012 §6-§7).
+  Alt + click is navigation, ignored by tools. **No Tab** yet; chains have
+  *Finish* in the Options Bar and the right-click menu. Double-click edits
+  the element under the cursor when no command runs (Form / Type /
+  element editing) and repeats the last distance in Push/Pull.
 - **Draw gate:** strip and ribbon disable Line … Push/Pull unless nothing is
   selected or a Form is edited; keyboard `set_tool` bypasses it (bug).
 - **Phases / options / pins:** `run()` gives new elements the view phase;

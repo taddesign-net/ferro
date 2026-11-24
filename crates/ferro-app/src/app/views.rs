@@ -25,6 +25,7 @@ use crate::camera::OrbitCamera;
 use crate::tools::SectionPlane;
 use eframe::egui::{self, RichText};
 use ferro_core::math::tol;
+use ferro_core::math::BoundingBox3;
 use ferro_core::model::{DisplayStyle, PhaseFilter, Projection, View, ViewCamera, ViewType};
 use ferro_core::ops::view_commands::{CreateView, DeleteView, SetView, ViewTypeName};
 use ferro_core::ops::Outcome;
@@ -43,6 +44,22 @@ pub struct ViewState {
     rename: Option<(ElementId, String)>,
     /// The View tabs: open views in tab order (app state, never saved).
     open: Vec<ElementId>,
+    /// The section indicator's Hide: the active 3D view's cut is kept but
+    /// not drawn (app state, never saved; shown again when the view or its
+    /// cut changes).
+    section_hidden: bool,
+}
+
+/// What the section indicator shows for the active 3D view: its
+/// `SectionPlane` and / or `SectionBox`, and whether the cut is drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SectionState {
+    /// The view's section plane (mm, model coordinates), if any.
+    pub plane: Option<SectionPlane>,
+    /// The view's section box (mm), if any.
+    pub section_box: Option<BoundingBox3>,
+    /// `false` while the indicator's Hide is on.
+    pub shown: bool,
 }
 
 /// One View tab: the view, its label and its short type label.
@@ -217,6 +234,10 @@ impl FerroApp {
             return;
         }
         let cut = doc.view_cut_plane(e);
+        let same_cut = self.views.loaded.is_some() && cut == self.section;
+        if !same_cut {
+            self.views.section_hidden = false;
+        }
         let camera_changed = self
             .views
             .loaded
@@ -432,6 +453,81 @@ impl FerroApp {
             }
             _ => self.edit_view(|c| c.section_plane = Some(p.map(Box::new))),
         }
+    }
+
+    /// Set (or with `None` remove) the active 3D view's section box: one
+    /// `set_view` step. Plan and section views have none.
+    pub(crate) fn set_view_section_box(&mut self, b: Option<BoundingBox3>) -> bool {
+        match self.views.loaded.as_ref().map(|v| &v.view_type) {
+            Some(ViewType::PlanView { .. }) | Some(ViewType::SectionView { .. }) => {
+                self.say("Only 3D views have a section box", true);
+                false
+            }
+            _ => {
+                let ok = self.edit_view(|c| c.section_box = Some(b.map(Box::new)));
+                if ok {
+                    self.views.section_hidden = false;
+                }
+                ok
+            }
+        }
+    }
+
+    /// The section indicator's state: `Some` while the active view is a 3D
+    /// view (or the in-memory default) with a section plane or box.
+    pub(crate) fn section_state(&self) -> Option<SectionState> {
+        let section_box = match self.views.loaded.as_ref().map(|v| &v.view_type) {
+            Some(ViewType::View3D { section_box, .. }) => *section_box,
+            None => None,
+            Some(_) => return None,
+        };
+        if self.section.is_none() && section_box.is_none() {
+            return None;
+        }
+        Some(SectionState {
+            plane: self.section,
+            section_box,
+            shown: !self.views.section_hidden,
+        })
+    }
+
+    /// The section plane to draw: the view's cut, unless the section
+    /// indicator's Hide is on in a 3D view.
+    pub(crate) fn shown_section(&self) -> Option<SectionPlane> {
+        match self.section_state() {
+            Some(s) if !s.shown => None,
+            _ => self.section,
+        }
+    }
+
+    /// Hide or show the active 3D view's cut without changing the view
+    /// (app state, no undo step).
+    pub(crate) fn set_section_shown(&mut self, shown: bool) {
+        if self.section_state().is_some() {
+            self.views.section_hidden = !shown;
+        }
+    }
+
+    /// Remove the active 3D view's section plane and section box: one
+    /// `set_view` step. Returns `false` when there was nothing to clear or
+    /// the command failed.
+    pub(crate) fn clear_section(&mut self) -> bool {
+        let Some(s) = self.section_state() else {
+            return false;
+        };
+        let ok = self.edit_view(|c| {
+            if s.plane.is_some() {
+                c.section_plane = Some(None);
+            }
+            if s.section_box.is_some() {
+                c.section_box = Some(None);
+            }
+        });
+        if ok {
+            self.views.section_hidden = false;
+            self.say("Section cleared (Undo restores it)", false);
+        }
+        ok
     }
 
     /// Show `phase` in the active view (`None` = the last phase).

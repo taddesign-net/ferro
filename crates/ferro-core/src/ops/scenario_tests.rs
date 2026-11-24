@@ -46,15 +46,12 @@ struct Fx {
     cut: ElementId,
     /// 500 mm cube inside `bx` (an intersection operand).
     inner: ElementId,
-    // wave1 WP2 curves
-    // wave1 WP3 families
     /// A loaded table family (furniture, level-based), its type "1200" and
     /// an instance on L1 at (40 m, 0); a Basic Door instance in `wall2`.
     fam: ElementId,
     fam_type: ElementId,
     fam_inst: ElementId,
     door_inst: ElementId,
-    // wave1 WP4 structure and datums
     /// Structural column type "HEB 300" and a column of it at (40 m, 0) on
     /// L1 up to L2.
     ct: ElementId,
@@ -65,7 +62,6 @@ struct Fx {
     /// Grid "1" along x = 40 m and reference plane "RP" (normal +X).
     grid: ElementId,
     rp: ElementId,
-    // wave1 WP5 envelope
     /// Roof type "Roof 250" and a hip roof on L2 over the walls (300 mm
     /// overhang).
     rt: ElementId,
@@ -75,7 +71,6 @@ struct Fx {
     /// Ceiling type "Board 20" and a ceiling 2700 above L1 over the walls.
     ceil_t: ElementId,
     ceiling: ElementId,
-    // wave1 WP6 circulation and rooms
     /// Straight stair at (40 m, 5 m) from L1 to L2.
     stair: ElementId,
     /// Railing on the left of `stair`.
@@ -83,14 +78,12 @@ struct Fx {
     /// Room in the corner of `wall` / `wall2`, closed by `sep_lines`.
     room: ElementId,
     sep_lines: Vec<ElementId>,
-    // wave1 WP7 annotation
     /// Text note "Note" in `view` (default "2.5 mm" type).
     text: ElementId,
     /// Model dimension from `wall`'s location start to its end.
     dim: ElementId,
     /// Tag on `door` in `view` (default "Doors Tag" type).
     tag: ElementId,
-    // wave1 WP8 kernel and model curves
     /// Model curve along `wall2`'s location line (ADR 0014 §4.1).
     mc: ElementId,
 }
@@ -205,8 +198,6 @@ impl Fx {
         );
         let cut = boxed(&mut s, [30_000.0, 0.0, 0.0], 500.0, 500.0, 500.0);
         let inner = boxed(&mut s, [10_500.0, 500.0, 500.0], 500.0, 500.0, 500.0);
-        // wave1 WP2 curves
-        // wave1 WP3 families
         let o = run(&mut s, "load_family", json!({"family": table_family(1)}));
         let fam: ElementId = serde_json::from_value(o.output["family"].clone()).expect("family");
         let fam_type: ElementId =
@@ -225,7 +216,6 @@ impl Fx {
             "place_family_instance",
             json!({"type": door_type, "point": p(6000.0, 2000.0, 0.0), "host": {"element": wall2}}),
         ));
-        // wave1 WP4 structure and datums
         let ct = id(&run(
             &mut s,
             "create_column_type",
@@ -258,7 +248,6 @@ impl Fx {
             "create_reference_plane",
             json!({"origin": p(50_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0), "name": "RP"}),
         ));
-        // wave1 WP5 envelope
         let rt = id(&run(
             &mut s,
             "create_roof_type",
@@ -287,7 +276,6 @@ impl Fx {
             json!({"points": [{"x":0,"y":0},{"x":6000,"y":0},{"x":6000,"y":4000},{"x":0,"y":4000}],
                    "level": l1, "offset": 2700, "ceiling_type": ceil_t}),
         ));
-        // wave1 WP6 circulation and rooms
         let stair = id(&run(
             &mut s,
             "create_stair",
@@ -313,7 +301,6 @@ impl Fx {
             "create_room",
             json!({"point": p(3000.0, 2500.0, 0.0), "level": l1, "name": "Office", "number": "101"}),
         ));
-        // wave1 WP7 annotation
         let text = id(&run(
             &mut s,
             "create_text_note",
@@ -331,7 +318,6 @@ impl Fx {
             "create_annotation_tag",
             json!({"tagged": door, "scope": {"view": view}}),
         ));
-        // wave1 WP8 kernel and model curves
         let mc = id(&run(
             &mut s,
             "create_model_curve",
@@ -363,35 +349,28 @@ impl Fx {
             opt_b,
             cut,
             inner,
-            // wave1 WP2 curves
-            // wave1 WP3 families
             fam,
             fam_type,
             fam_inst,
             door_inst,
-            // wave1 WP4 structure and datums
             ct,
             col,
             bt,
             beam,
             grid,
             rp,
-            // wave1 WP5 envelope
             rt,
             roof,
             xroof,
             ceil_t,
             ceiling,
-            // wave1 WP6 circulation and rooms
             stair,
             railing,
             room,
             sep_lines,
-            // wave1 WP7 annotation
             text,
             dim,
             tag,
-            // wave1 WP8 kernel and model curves
             mc,
         }
     }
@@ -1974,8 +1953,6 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"elements": [f.bx], "reference": {"point": p(13_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)},
                    "target_reference": {"point": p(12_000.0, 500.0, 500.0), "normal": p(1.0, 0.0, 0.0)}}),
         ),
-        // wave1 WP2 curves
-        // wave1 WP3 families
         ("load_family", json!({"family": table_family(2)})),
         (
             "create_family_type",
@@ -1997,7 +1974,6 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "set_family_instance",
             json!({"element": f.fam_inst, "flip_hand": true}),
         ),
-        // wave1 WP4 structure and datums
         (
             "create_column_type",
             json!({"name": "Round 500", "profile": {"shape": "circle", "d": 500}, "material": f.mat}),
@@ -2046,7 +2022,6 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "set_reference_plane",
             json!({"reference_plane": f.rp, "name": "Axis", "half_size": {"u": 1000, "v": 2000}}),
         ),
-        // wave1 WP5 envelope
         // envelope (ADR 0015 §5)
         (
             "create_roof_type",
@@ -2093,7 +2068,6 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "set_floor",
             json!({"floor": f.floor, "slope": {"edge": 0, "angle": 0.05}}),
         ),
-        // wave1 WP6 circulation and rooms
         (
             "create_stair_type",
             json!({"name": "Concrete stair", "max_riser": 175, "min_tread": 260, "stringer_width": 50, "stringer_depth": 250}),
@@ -2131,7 +2105,6 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "create_room_separation_lines",
             json!({"points": [p(0.0, 6000.0, 0.0), p(6000.0, 6000.0, 0.0)], "level": f.l1}),
         ),
-        // wave1 WP7 annotation
         (
             "create_text_note",
             json!({"content": "Ghi chú\nline 2", "scope": {"view": f.view}, "origin": p(1000.0, -2000.0, 0.0),
@@ -2185,7 +2158,6 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "set_annotation_tag_type",
             json!({"annotation_tag_type": type_of(f, f.tag), "frame": "box"}),
         ),
-        // wave1 WP8 kernel and model curves
         // model curves (ADR 0014 §7)
         (
             "create_model_curve",
@@ -2321,7 +2293,6 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
         "copy_from",
         "target",
         "cutter",
-        // wave1 WP4 structure and datums
         "column",
         "column_type",
         "beam",
@@ -2715,10 +2686,6 @@ fn imprinting_a_bow_tie_is_refused() {
     );
 }
 
-// wave1 WP2 curves
-
-// wave1 WP3 families
-
 /// A level-based table family; `version` 2 adds a type.
 fn table_family(version: u32) -> Value {
     let mut types = vec![json!({"name": "1200", "values": {"Width": 1200}})];
@@ -2748,11 +2715,6 @@ fn table_family(version: u32) -> Value {
     })
 }
 
-// wave1 WP4 structure and datums
-
-// wave1 WP5 envelope
-
-// wave1 WP6 circulation and rooms
 /// The fixture's room is enclosed by two walls and two separation lines,
 /// and the railing follows the stair.
 #[test]
@@ -2765,8 +2727,6 @@ fn fixture_room_and_railing_regenerate() {
     assert!(geometry(&f.s, f.stair).face_count() > 0);
 }
 
-// wave1 WP7 annotation
-
 /// The type of a fixture element (annotation types are created on first
 /// use, so their ids come from the instances).
 fn type_of(f: &Fx, e: ElementId) -> ElementId {
@@ -2775,5 +2735,3 @@ fn type_of(f: &Fx, e: ElementId) -> ElementId {
         .and_then(|e| e.type_id)
         .expect("element has a type")
 }
-
-// wave1 WP8 kernel and model curves

@@ -11,7 +11,6 @@ mod push_pull;
 mod rail_sweep;
 mod snap_body;
 
-// wave1 WP2 curves
 mod blend;
 mod bounded_area;
 mod chamfer;
@@ -26,7 +25,6 @@ mod offset;
 mod rebuild;
 mod split;
 mod trim;
-// wave1 WP8 kernel and model curves
 
 pub use error::AlgoError;
 pub use extrude::{extrude_profile, ExtrudeFaces};
@@ -38,7 +36,6 @@ pub use push_pull::{push_pull_face, PushPullMode};
 pub use rail_sweep::sweep_along_rail;
 pub use snap_body::snap_body_to_body;
 
-// wave1 WP2 curves
 pub use blend::{blend_curves, BlendContinuity};
 pub use bounded_area::{bounded_area, BoundedArea};
 pub use chamfer::{chamfer_chain_corners, chamfer_curves};
@@ -59,4 +56,3 @@ pub use offset::{offset_chain, offset_chain_both_sides, offset_curve, CornerStyl
 pub use rebuild::{rebuild_curve, simplify_curve, Rebuilt};
 pub use split::{split_chain, split_curve, split_curve_by_curves, CurvePiece};
 pub use trim::trim_curve;
-// wave1 WP8 kernel and model curves

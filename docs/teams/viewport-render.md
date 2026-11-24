@@ -5,11 +5,12 @@ Scene, renderer, camera, view cube.
 ## Owns
 - `crates/ferro-scene/**`
 - `crates/ferro-app/src/{render.rs,shader.wgsl,scene.rs,camera.rs}`
-- `crates/ferro-app/src/ui/{viewport.rs,view_cube.rs}`
+- `crates/ferro-app/src/ui/{viewport.rs,view_cube.rs,section_grip.rs}`
 
 ## Read first
 - D-05 (camera-relative rendering), D-33, D-48, D-49, D-62 (performance budgets), D-69.
-- ADR 0004 §6, ADR 0006 §5 (phase graphics), ADR 0010 §6, ADR 0011 §4.
+- ADR 0004 §6, ADR 0006 §5 (phase graphics), ADR 0010 §6, ADR 0011 §4, ADR 0020 §2.6–§2.8 (workset visibility, worksharing display).
+- ADR 0021 §5 and §9: view frames (cyan, magenta, purple: semantic colours), reveal hidden drawing, crop and section box clipping and grips, paper × scale.
 
 ## Rules
 - The scene is derived from a document snapshot by an incremental `sync` with structural sharing. View state stays out of the scene.
@@ -29,6 +30,7 @@ Scene, renderer, camera, view cube.
 - 8e981ed: a void is hidden once it cuts. It shows when it or its target is selected, or with View > Show voids.
 - ADR 0011 (open): `scene::SELECT` is still blue. Moving it to the accent needs a check against the edge colours.
 - Open: GPU instancing (M5-10.5) and scene-based picking (M5-10.6).
+- M7-9: a section plane saved in a view hid a new box with no sign on screen. Any state that hides geometry needs a visible indicator and a one-click way back (the section indicator, the plane outline and grip, the "hidden by the section plane" status link).
 
 ## Interfaces
 - [app-ui](app-ui.md): the dock viewport, the theme.

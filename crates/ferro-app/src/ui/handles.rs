@@ -5,10 +5,9 @@
 //!
 //! - **Handle button**: a small round button at the selection's top corner
 //!   (screen space). Clicking it opens a ring of round buttons: Move, Copy,
-//!   Rotate, Mirror (disabled until `mirror_elements` exists), Delete,
-//!   Pin / Unpin, and the commands of the element's category: floor
-//!   *Add point on edge*, wall *Flip* and *Disallow / Allow join* per end,
-//!   Form *Edit Form*.
+//!   Rotate, Mirror, Delete, Pin / Unpin, and the commands of the
+//!   element's category: floor *Add point on edge*, wall *Flip* and
+//!   *Disallow / Allow join* per end, Form *Edit Form*.
 //! - **Drag grips** (one selected element): wall ends (snapped like a tool
 //!   point) and the wall's mid *move* grip; floor outline vertices and edge
 //!   midpoints (dragging a midpoint inserts a vertex there); a Form's six
@@ -97,6 +96,13 @@ pub struct HandleState {
     /// click that closed the menu), so the press does not reach the
     /// viewport.
     swallow: bool,
+}
+
+impl HandleState {
+    /// A grip drag is in progress.
+    pub fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
 }
 
 /// Cancel what the edit handles are doing (a drag, the radial menu, *Add

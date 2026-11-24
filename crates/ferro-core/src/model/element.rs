@@ -71,7 +71,6 @@ pub enum ElementBody {
     /// A design option: a layer of changes over the shared model (category
     /// `DesignOptions`, hosted by its option set; ADR 0006).
     DesignOption(super::design_option::DesignOption),
-    // wave1 WP3 families
     /// A loaded family: its definition and type catalog (ADR 0013).
     /// Boxed: a definition is much larger than other bodies.
     Family(Box<super::family::Family>),
@@ -79,7 +78,6 @@ pub enum ElementBody {
     FamilyType(super::family_type::FamilyType),
     /// A placed family type (Revit `FamilyInstance`).
     FamilyInstance(super::family_instance::FamilyInstance),
-    // wave1 WP4 structure and datums
     /// A column type: profile and material (ADR 0015 §5).
     ColumnType(super::column::ColumnType),
     /// An architectural or structural column (ADR 0015 §5).
@@ -92,7 +90,6 @@ pub enum ElementBody {
     Grid(super::grid::Grid),
     /// A reference plane datum (ADR 0015 §5).
     ReferencePlane(super::reference_plane::ReferencePlane),
-    // wave1 WP5 envelope
     /// A roof by footprint or extrusion (category `Roofs`, ADR 0015 §5).
     Roof(super::roof::Roof),
     /// A roof type (category `Roofs`).
@@ -101,7 +98,6 @@ pub enum ElementBody {
     Ceiling(super::ceiling::Ceiling),
     /// A ceiling type (category `Ceilings`).
     CeilingType(super::ceiling::CeilingType),
-    // wave1 WP6 circulation and rooms
     /// A stair by component (category `Stairs`, ADR 0015 §5).
     Stair(super::stair::Stair),
     /// A stair type (category `Stairs`).
@@ -114,7 +110,6 @@ pub enum ElementBody {
     Room(super::room::Room),
     /// A room separation line (category `RoomSeparationLines`).
     RoomSeparationLine(super::room::RoomSeparationLine),
-    // wave1 WP7 annotation
     /// A text note (category `TextNotes`, ADR 0016 §3).
     TextNote(super::text_note::TextNote),
     /// A text note type (category `TextNotes`).
@@ -127,7 +122,6 @@ pub enum ElementBody {
     AnnotationTag(super::annotation_tag::AnnotationTag),
     /// An annotation tag type (category `AnnotationTags`).
     AnnotationTagType(super::annotation_tag::AnnotationTagType),
-    // wave1 WP8 kernel and model curves
     /// A model line: a chain of curves (category `ModelLines`, ADR 0014
     /// §4.1).
     ModelCurve(super::model_curve::ModelCurve),
@@ -151,37 +145,31 @@ impl ElementBody {
             ElementBody::View(_) => "view",
             ElementBody::OptionSet(_) => "option_set",
             ElementBody::DesignOption(_) => "design_option",
-            // wave1 WP3 families
             ElementBody::Family(_) => "family",
             ElementBody::FamilyType(_) => "family_type",
             ElementBody::FamilyInstance(_) => "family_instance",
-            // wave1 WP4 structure and datums
             ElementBody::ColumnType(_) => "column_type",
             ElementBody::Column(_) => "column",
             ElementBody::BeamType(_) => "beam_type",
             ElementBody::Beam(_) => "beam",
             ElementBody::Grid(_) => "grid",
             ElementBody::ReferencePlane(_) => "reference_plane",
-            // wave1 WP5 envelope
             ElementBody::Roof(_) => "roof",
             ElementBody::RoofType(_) => "roof_type",
             ElementBody::Ceiling(_) => "ceiling",
             ElementBody::CeilingType(_) => "ceiling_type",
-            // wave1 WP6 circulation and rooms
             ElementBody::Stair(_) => "stair",
             ElementBody::StairType(_) => "stair_type",
             ElementBody::Railing(_) => "railing",
             ElementBody::RailingType(_) => "railing_type",
             ElementBody::Room(_) => "room",
             ElementBody::RoomSeparationLine(_) => "room_separation_line",
-            // wave1 WP7 annotation
             ElementBody::TextNote(_) => "text_note",
             ElementBody::TextNoteType(_) => "text_note_type",
             ElementBody::Dimension(_) => "dimension",
             ElementBody::DimensionType(_) => "dimension_type",
             ElementBody::AnnotationTag(_) => "annotation_tag",
             ElementBody::AnnotationTagType(_) => "annotation_tag_type",
-            // wave1 WP8 kernel and model curves
             ElementBody::ModelCurve(_) => "model_curve",
         }
     }
@@ -329,21 +317,15 @@ impl Element {
             ElementBody::Wall(w) => Some(&w.geometry),
             ElementBody::Floor(f) => Some(&f.geometry),
             ElementBody::Opening(o) => Some(&o.geometry),
-            // wave1 WP3 families
             ElementBody::FamilyInstance(i) => Some(&i.geometry),
-            // wave1 WP4 structure and datums
             ElementBody::Column(c) => Some(&c.geometry),
             ElementBody::Beam(b) => Some(&b.geometry),
-            // wave1 WP5 envelope
             ElementBody::Roof(r) => Some(&r.geometry),
             ElementBody::Ceiling(c) => Some(&c.geometry),
-            // wave1 WP6 circulation and rooms
             ElementBody::Stair(s) => Some(&s.geometry),
             ElementBody::Railing(r) => Some(&r.geometry),
             ElementBody::Room(r) => Some(&r.geometry),
             ElementBody::RoomSeparationLine(l) => Some(&l.geometry),
-            // wave1 WP7 annotation
-            // wave1 WP8 kernel and model curves
             _ => None,
         }
     }
@@ -355,39 +337,33 @@ impl Element {
             ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Opening(_) => {
                 Some(GeometrySource::Parametric)
             }
-            // wave1 WP3 families
             ElementBody::FamilyInstance(_) => Some(GeometrySource::Parametric),
-            // wave1 WP4 structure and datums
             ElementBody::Column(_) | ElementBody::Beam(_) => Some(GeometrySource::Parametric),
-            // wave1 WP5 envelope
             ElementBody::Roof(_) | ElementBody::Ceiling(_) => Some(GeometrySource::Parametric),
-            // wave1 WP6 circulation and rooms
             ElementBody::Stair(_) | ElementBody::Railing(_) => Some(GeometrySource::Parametric),
-            // wave1 WP7 annotation
-            // wave1 WP8 kernel and model curves
             ElementBody::ModelCurve(_) => Some(GeometrySource::Direct),
             _ => None,
         }
     }
     /// `true` for type and material definitions (not placed in the model).
     pub fn is_definition(&self) -> bool {
-        match self.body {
-            ElementBody::Material(_) | ElementBody::WallType(_) | ElementBody::FloorType(_) => true,
-            // wave1 WP3 families
-            ElementBody::Family(_) | ElementBody::FamilyType(_) => true,
-            // wave1 WP4 structure and datums
-            ElementBody::ColumnType(_) | ElementBody::BeamType(_) => true,
-            // wave1 WP5 envelope
-            ElementBody::RoofType(_) | ElementBody::CeilingType(_) => true,
-            // wave1 WP6 circulation and rooms
-            ElementBody::StairType(_) | ElementBody::RailingType(_) => true,
-            // wave1 WP7 annotation
-            ElementBody::TextNoteType(_)
-            | ElementBody::DimensionType(_)
-            | ElementBody::AnnotationTagType(_) => true,
-            // wave1 WP8 kernel and model curves
-            _ => false,
-        }
+        matches!(
+            self.body,
+            ElementBody::Material(_)
+                | ElementBody::WallType(_)
+                | ElementBody::FloorType(_)
+                | ElementBody::Family(_)
+                | ElementBody::FamilyType(_)
+                | ElementBody::ColumnType(_)
+                | ElementBody::BeamType(_)
+                | ElementBody::RoofType(_)
+                | ElementBody::CeilingType(_)
+                | ElementBody::StairType(_)
+                | ElementBody::RailingType(_)
+                | ElementBody::TextNoteType(_)
+                | ElementBody::DimensionType(_)
+                | ElementBody::AnnotationTagType(_)
+        )
     }
     pub fn as_wall(&self) -> Option<&Wall> {
         match &self.body {
@@ -506,7 +482,6 @@ impl Element {
                     _ => false,
                 }
             }
-            // wave1 WP8 kernel and model curves
             (ElementBody::ModelCurve(a), ElementBody::ModelCurve(b)) => {
                 let pts = |m: &super::model_curve::ModelCurve| -> Vec<Point3> {
                     m.curves().iter().flat_map(curve_points).collect()

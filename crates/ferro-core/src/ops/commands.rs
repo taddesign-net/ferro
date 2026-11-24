@@ -3,8 +3,13 @@
 //! (D-17, `verb_noun`). Arguments use kernel units: lengths in mm, angles in
 //! radians; the MCP edge converts user units (`"3m"`, degrees).
 
+use super::annotation_commands::*;
 use super::bim_commands::*;
+use super::ceiling_commands::*;
+use super::curve_commands::*;
+use super::datum_commands::*;
 use super::design_option_commands::*;
+use super::family_commands::*;
 use super::form_commands::*;
 use super::geometry_source::*;
 use super::mirror_align_commands::*;
@@ -12,25 +17,13 @@ use super::parameter_commands::*;
 use super::phase_commands::*;
 use super::pin_commands::*;
 use super::project_commands::*;
-use super::relationship_commands::*;
-use super::view_commands::*;
-// wave1 WP2 curves
-// wave1 WP3 families
-use super::family_commands::*;
-// wave1 WP4 structure and datums
-use super::datum_commands::*;
-use super::structure_commands::*;
-// wave1 WP5 envelope
-use super::ceiling_commands::*;
-use super::roof_commands::*;
-// wave1 WP6 circulation and rooms
 use super::railing_commands::*;
+use super::relationship_commands::*;
+use super::roof_commands::*;
 use super::room_commands::*;
 use super::stair_commands::*;
-// wave1 WP7 annotation
-use super::annotation_commands::*;
-// wave1 WP8 kernel and model curves
-use super::curve_commands::*;
+use super::structure_commands::*;
+use super::view_commands::*;
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
 use crate::geom::{polygon, Plane};
@@ -375,14 +368,12 @@ pub(super) fn transform_elements(
                 "types, materials, phases, views and design options have no location",
             )
             .on(e.id)),
-            // wave1 WP3 families
             ElementBody::Family(_) | ElementBody::FamilyType(_) => Err(CommandError::new(
                 "ferro.model.not_movable",
                 "families and family types have no location",
             )
             .on(e.id)),
             ElementBody::FamilyInstance(_) => Ok(()),
-            // wave1 WP4 structure and datums
             ElementBody::ColumnType(_) | ElementBody::BeamType(_) => {
                 Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
             }
@@ -396,7 +387,6 @@ pub(super) fn transform_elements(
                 transform_reference_plane(r, t);
                 Ok(())
             }
-            // wave1 WP5 envelope
             ElementBody::RoofType(_) | ElementBody::CeilingType(_) => {
                 Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
             }
@@ -429,7 +419,6 @@ pub(super) fn transform_elements(
                 c.offset = Length::from_mm(c.offset.mm() + dz);
                 Ok(())
             }
-            // wave1 WP6 circulation and rooms
             ElementBody::StairType(_) | ElementBody::RailingType(_) => {
                 Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
             }
@@ -471,7 +460,6 @@ pub(super) fn transform_elements(
                 }
                 Ok(())
             }
-            // wave1 WP7 annotation
             ElementBody::TextNote(n) => {
                 n.transform(t);
                 Ok(())
@@ -489,7 +477,6 @@ pub(super) fn transform_elements(
             | ElementBody::AnnotationTagType(_) => {
                 Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
             }
-            // wave1 WP8 kernel and model curves
             ElementBody::ModelCurve(m) => {
                 *m = m.transformed(t)?;
                 Ok(())
@@ -902,14 +889,11 @@ any_command!(
     SetPinned,
     MirrorElements,
     AlignElements,
-    // wave1 WP2 curves
-    // wave1 WP3 families
     LoadFamily,
     CreateFamilyType,
     SetFamilyType,
     PlaceFamilyInstance,
     SetFamilyInstance,
-    // wave1 WP4 structure and datums
     CreateColumnType,
     SetColumnType,
     CreateColumn,
@@ -922,7 +906,6 @@ any_command!(
     SetGrid,
     CreateReferencePlane,
     SetReferencePlane,
-    // wave1 WP5 envelope
     CreateRoofType,
     SetRoofType,
     CreateRoof,
@@ -931,7 +914,6 @@ any_command!(
     SetCeilingType,
     CreateCeiling,
     SetCeiling,
-    // wave1 WP6 circulation and rooms
     CreateStairType,
     CreateStair,
     SetStair,
@@ -941,7 +923,6 @@ any_command!(
     CreateRoom,
     SetRoom,
     CreateRoomSeparationLines,
-    // wave1 WP7 annotation
     CreateTextNote,
     SetTextNote,
     CreateTextNoteType,
@@ -955,7 +936,6 @@ any_command!(
     SetAnnotationTag,
     CreateAnnotationTagType,
     SetAnnotationTagType,
-    // wave1 WP8 kernel and model curves
     CreateModelCurve,
     SetModelCurve,
 );

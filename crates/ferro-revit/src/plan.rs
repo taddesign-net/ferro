@@ -955,7 +955,6 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     order: doc.phase_index(e.id).map(|i| i as u32).unwrap_or(p.order),
                 },
             ),
-            // wave1 WP3 families
             // Families and types travel with their instances.
             ElementBody::Family(_) | ElementBody::FamilyType(_) => continue,
             // A wall-hosted door or window goes as a Revit opening: the
@@ -1021,7 +1020,6 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
-            // wave1 WP4 structure and datums
             // Profile types need the add-in's profile families; until it
             // carries them, columns and beams go as direct shapes of their
             // category (ADR 0004 §1.5 fallback) and the types are not sent.
@@ -1089,7 +1087,6 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
-            // wave1 WP5 envelope
             ElementBody::RoofType(t) => {
                 let (layers, exterior_shells, interior_shells) = layers(&t.structure, &uid_of);
                 (
@@ -1148,7 +1145,6 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 };
                 (4, crate::envelope::ceiling_op(c, level_z(e), common))
             }
-            // wave1 WP6 circulation and rooms
             // Types are not sent: stairs and railings go as DirectShapes.
             ElementBody::StairType(_) | ElementBody::RailingType(_) => continue,
             // Stairs and railings go as DirectShapes: a native stair needs a
@@ -1223,7 +1219,6 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
-            // wave1 WP7 annotation
             // Annotation has no Revit operation yet (ADR 0016 §7).
             ElementBody::TextNote(_)
             | ElementBody::TextNoteType(_)
@@ -1231,7 +1226,6 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             | ElementBody::DimensionType(_)
             | ElementBody::AnnotationTag(_)
             | ElementBody::AnnotationTagType(_) => continue,
-            // wave1 WP8 kernel and model curves
             // Model curves go to Revit as model lines with M7-7.11.15
             // (`NewModelCurve`, ADR 0014 §9); not synced before.
             ElementBody::ModelCurve(_) => continue,

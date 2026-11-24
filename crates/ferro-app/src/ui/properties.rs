@@ -11,6 +11,12 @@ use ferro_core::{ElementId, ParamValue};
 impl FerroApp {
     pub(crate) fn properties_ui(&mut self, ui: &mut egui::Ui) {
         let u = self.doc().project().settings.units.clone();
+        if self.selection.is_empty() && self.section_grip.selected {
+            if let Some(p) = self.section {
+                self.section_plane_properties(ui, p);
+                return;
+            }
+        }
         if self.selection.is_empty() {
             ui.label("Nothing selected.");
             return;
@@ -295,7 +301,6 @@ impl FerroApp {
                         ui.label(o.changes.len().to_string());
                         ui.end_row();
                     }
-                    // wave1 WP3 families
                     ElementBody::Family(f) => {
                         ui.label("Host");
                         ui.label(f.family.host.name());
@@ -335,14 +340,12 @@ impl FerroApp {
                         );
                         ui.end_row();
                     }
-                    // wave1 WP4 structure and datums
                     ElementBody::ColumnType(_)
                     | ElementBody::Column(_)
                     | ElementBody::BeamType(_)
                     | ElementBody::Beam(_)
                     | ElementBody::Grid(_)
                     | ElementBody::ReferencePlane(_) => self.structure_rows(ui, &u, &e),
-                    // wave1 WP5 envelope
                     ElementBody::Roof(_) | ElementBody::Ceiling(_) => {
                         for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")] {
                             if let Some(ParamValue::Length(l)) = e.param(k) {
@@ -368,7 +371,6 @@ impl FerroApp {
                         ui.label(units::length(&u, structure.thickness()));
                         ui.end_row();
                     }
-                    // wave1 WP6 circulation and rooms
                     ElementBody::Stair(_)
                     | ElementBody::Railing(_)
                     | ElementBody::Room(_)
@@ -409,7 +411,6 @@ impl FerroApp {
                         }
                     }
                     ElementBody::StairType(_) | ElementBody::RailingType(_) => {}
-                    // wave1 WP7 annotation
                     ElementBody::TextNote(_)
                     | ElementBody::TextNoteType(_)
                     | ElementBody::Dimension(_)
@@ -419,7 +420,6 @@ impl FerroApp {
                         let doc = self.doc().clone();
                         crate::ui::annotation_overlay::property_rows(ui, &doc, &e);
                     }
-                    // wave1 WP8 kernel and model curves
                     ElementBody::ModelCurve(m) => {
                         ui.label("Length");
                         ui.label(units::length(&u, m.length()));
@@ -488,6 +488,63 @@ impl FerroApp {
 
     /// Read-only quantities of a wall / floor type from its layer materials
     /// (U-value, mass, GWP, cost per m²); "—" with the layers that lack data.
+    /// The selected section plane: where it is, the side it cuts away,
+    /// and Flip / Clear / Hide.
+    fn section_plane_properties(&mut self, ui: &mut egui::Ui, p: crate::tools::SectionPlane) {
+        let u = self.doc().project().settings.units.clone();
+        ui.label(RichText::new("Section plane").strong());
+        egui::Grid::new("section_props")
+            .num_columns(2)
+            .striped(true)
+            .show(ui, |ui| {
+                ui.label("View");
+                ui.label(self.active_view_label());
+                ui.end_row();
+                ui.label("Point");
+                ui.label(format!(
+                    "{}, {}, {}",
+                    units::length(&u, p.point.x),
+                    units::length(&u, p.point.y),
+                    units::length(&u, p.point.z)
+                ));
+                ui.end_row();
+                ui.label("Cuts away");
+                let n = p.normal.as_vec();
+                ui.label(format!("towards ({:.2}, {:.2}, {:.2})", n.x, n.y, n.z));
+                ui.end_row();
+            });
+        ui.horizontal(|ui| {
+            if ui
+                .button("Flip")
+                .on_hover_text("Cut away the other side")
+                .clicked()
+            {
+                self.set_section(Some(crate::tools::SectionPlane {
+                    point: p.point,
+                    normal: -p.normal,
+                }));
+            }
+            if ui
+                .button("Clear")
+                .on_hover_text("Remove the section (Undo restores it)")
+                .clicked()
+            {
+                if self.set_view_section(None) {
+                    self.say("Section plane cleared (Undo restores it)", false);
+                }
+                self.section_grip.selected = false;
+            }
+            if ui
+                .button("Hide")
+                .on_hover_text("Draw the view uncut (Show it again from the section indicator)")
+                .clicked()
+            {
+                self.set_section_shown(false);
+                self.section_grip.selected = false;
+            }
+        });
+    }
+
     pub(crate) fn type_quantities_ui(&self, ui: &mut egui::Ui, id: ElementId) {
         use ferro_core::model::structure_quantities::{StructureQuantities, StructureQuantity};
         let Some(q) = StructureQuantities::from_type(self.doc(), id) else {

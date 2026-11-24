@@ -8,6 +8,7 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
   - `crates/ferro-core/src/model/family*.rs`;
   - the `.ffa` reader in ferro-io, co-owned with [interop](interop.md);
   - the packaged library folder (proposed `library/`).
+- Since ADR 0019: the `mep` block of a family definition (connectors, `part_type`), the built-in fitting families compiled into `ferro-core`, and the MEP starter sets (fittings, accessories, air terminals, sprinklers, equipment, fixtures with connectors).
 
 ## Read first
 - D-14, D-36, D-43 (declarative `.ffa`, `.fte`), D-54 (constraints only in the family editor).

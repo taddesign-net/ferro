@@ -26,6 +26,21 @@ for the same concept.
 | Flex test | Regenerating a family for every type and for each parameter's `min` / `max` and reporting each `Failure` (Revit flexing) | Stress test, Validate (for this) |
 | Form type | A `Family` made of `fixed` forms with no parameters (D-71 component); placed as `FamilyInstance`s; *Make unique* copies it | Group, Block, Symbol, Component (as a type) |
 | Family library | The packaged (`library/`, app resources) and user (`~/.ferro/families/`) folders of `.ffa` files with their index, shown in the Library dock panel | Content browser, Asset library, Catalog (for this) |
+| `Connector` | A connection point of an MEP element (Revit `Connector`, IFC `IfcDistributionPort`): index, domain, shape and size, origin, outward direction, flow direction, optional fixed system classification; derived at regeneration from an MEP curve's ends or a family's `mep` block, never an element (ADR 0019 §3) | Port (as a type), Socket, Connection point, Endpoint (for this) |
+| `ConnectorDomain` / `ConnectorShape` / `FlowDirection` | `piping`, `duct`, `electrical`, `cable_tray`, `conduit` / `round {diameter}`, `rectangular {width, height}`, `oval {width, height}`, `none` / `in`, `out`, `bidirectional` (Revit `Domain`, `ConnectorProfileType`, `FlowDirectionType`; ADR 0019) | Discipline (for this), PortShape, FlowSide |
+| MEP connection | A `connect` `Relationship` between two MEP elements carrying `connectors: [a, b]`, the connector indices it joins; the only stored MEP connectivity (ADR 0019 §5) | Link (for this), Pipe joint, Connection (alone) |
+| `MepCurve` / `MepCurveType` | The one body of pipes, ducts, cable trays, conduits, flex pipes and flex ducts (category decides which; Revit `MEPCurve`): a drawn line (flex: an interpolated curve) between two nodes, an `MepSize`, system type, justification / its type: shape, segments, routing preferences (Revit `MEPCurveType`; ADR 0019 §7) | MepRun, Run (for this), Pipe segment (as a type), Duct object |
+| `MepSize` | An MEP curve's size: nominal `diameter`, `{width, height}` or `oval {width, height}`, mm | Dimension (for this), Gauge |
+| Segment (MEP) | A row of an MEP curve type: material, schedule, the list of `{nominal, inner, outer}` sizes and the size range it covers (Revit `PipeSegment`) | Size table, Pipe schedule (as a type), SegmentTable |
+| Routing preference | An MEP curve type's ordered rules per group (`elbow`, `junction`, `cross`, `transition`, `union`, `cap`) of `{family_type, min, max}`; the first rule whose size range fits wins (Revit routing preferences; ADR 0019 §7.3) | Fitting table, Routing rule set, Fitting preset |
+| Fitting | A `FamilyInstance` of `pipe_fittings`, `duct_fittings`, `cable_tray_fittings` or `conduit_fittings` whose family has a `FittingPartType`; placed by automatic fitting or by hand (ADR 0019) | Joint, Coupling (for this), Fitting element (as a type) |
+| `FittingPartType` | What a fitting does: `elbow`, `tee`, `wye`, `cross`, `transition`, `union`, `cap`, `tap`, `offset`, `multiport` (Revit `PartType`) | Fitting kind, Fitting type (for this: that is its `FamilyType`) |
+| Node / effective end (MEP) | A point where MEP elements meet (curve end, fitting, family connector) / where a curve's body actually ends: the connector origin of what it is connected to, else its drawn end (ADR 0019 §7.4) | Junction (for this), Vertex (for this), Trimmed end |
+| Automatic fitting | The deterministic rule set that chooses, sizes and places the fitting at a node after an MEP command (`model::mep::resolve_node`; ADR 0019 §7.5) | Auto-join, Fitting solver, Auto-route (that is Generate Layout, deferred) |
+| `MepSystem` / `MepSystemType` | A named MEP system (Revit `PipingSystem`, `MechanicalSystem`, `ElectricalSystem`; categories `piping_systems`, `duct_systems`, `electrical_systems`): system type, seeds, base equipment; members derived by walking MEP connections / its type: classification, abbreviation, graphics (ADR 0019 §6) | Network (as a type), Circuit (for a piping or duct system), Service, PipeSystem |
+| `SystemClassification` | What an MEP system carries: `supply_air`, `return_air`, `exhaust_air`, `supply_hydronic`, `domestic_cold_water`, `sanitary`, `vent`, `fire_protection_wet`, `power`, `lighting`… (Revit `MEPSystemClassification`; ADR 0019 §6) | Service type, System kind, Medium |
+| Network (MEP) | A connected component of MEP elements through MEP connections within one domain; derived, never stored | Graph (as a type), Run (for this) |
+| System Browser | The dock panel listing MEP systems by domain and type, their members and unassigned elements (Revit *System Browser*; ADR 0019 §13) | System tree, MEP navigator |
 | `Parameter` | Typed data on an element | Property, Attribute, Tag, Field |
 | `ParameterDefinition` | What a parameter key means (data type, group, binding, mapping), with a `Uid` (Revit shared parameter) | ParamDef, Schema, Field definition |
 | `QuantitySpec` | Physical quantity of a value (length, density, U-value…), Revit `SpecTypeId` | UnitType, Measure (as a type), Dimension (for this) |
@@ -39,7 +54,7 @@ for the same concept.
 | `TextNote` / `TextNoteType` | Text annotation with optional leaders (Revit `TextNote`, `OST_TextNotes`) / its type: font, height, size basis, format (ADR 0016) | Label (for this), Text object, Text style (for the type) |
 | `AnnotationScope` | Where an annotation element lives: `view` (one `View`, Revit `OwnerViewId`) or `model` (3D, every view) (ADR 0016) | View-specific flag, Annotation mode |
 | `TextFormat` / `TextCase` | Bold, italic, underline and case of a whole text / case shown: `as_typed`, `upper`, `lower`, `title`; a display transform, content is never rewritten (ADR 0016) | Font style, Text style (for this), Caps mode |
-| `TextSizeBasis` | What a text height means: `paper` (printed mm; constant screen size until views have a scale) or `model` (real mm in the model) (ADR 0016) | Size mode, Screen text (as a type) |
+| `TextSizeBasis` | What a text height means: `paper` (printed mm; drawn at paper × the view's `scale` in plan, section and parallel 3D views, constant screen size in perspective views; ADR 0021) or `model` (real mm in the model) (ADR 0016) | Size mode, Screen text (as a type) |
 | `Leader` | Line from a text or tag to what it points at: end, optional elbow, side (Revit `Leader`) | Callout line, Arrow (as a type) |
 | `Arrowhead` | The mark at a leader or dimension line end: `arrow`, `dot`, `tick`, `none` (Revit `LEADER_ARROWHEAD`, dimension tick mark) (ADR 0016) | Terminator, End symbol |
 | `TextFacing` / `TextAlign` | How a text faces the viewer: `camera` (upright, screen text) or `plane {x_dir, up}` / which point of the text box is at its origin (Revit Horizontal / Vertical Align) (ADR 0016) | Billboard, Orientation mode, Justification |
@@ -112,10 +127,14 @@ for the same concept.
 | `RenovationStatus` | Simple-mode choice existing / demolish / new, mapped to the first and last phase (ArchiCAD renovation status) | Phase type, Status (alone) |
 | `PhaseQuantities` | Volumes and areas per category split by `PhaseStatus` in one phase | Phase schedule, Demolition list |
 | `Relationship` | A row of the document's relationship table: a `Uid`, a `RelationshipKind` and the linked elements in kind order (ADR 0004 §5) | Link, Association, Connection (alone), Constraint |
-| `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect`, `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
-| `View` (`View3D`, `PlanView`, `SectionView`) | An element of category `Views` (Revit `View`, `OST_Views`, D-33): camera, cut, display style, hidden elements / tags, phase and phase filter; `ViewType` says which kind | Viewport, Camera (as an element), Scene (for this), Sheet |
+| `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect` (with connector indices between MEP elements, ADR 0019 §5), `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
+| `View` (`View3D`, `PlanView`, `SectionView`) | An element of category `Views` (Revit `View`, `OST_Views`, D-33): camera, cut, display style, hidden elements / tags / categories, phase and phase filter, combination, scale, detail level, crop (ADR 0021), workset visibility and worksharing display (ADR 0020); `ViewType` says which kind | Viewport, Camera (as an element), Scene (for this), Sheet |
 | `ViewCamera` | A view's eye, target, up direction, projection (perspective / parallel) and vertical field of view | Viewpoint, Eye (as a type) |
 | `SectionPlane` / `SectionBox` | A plane cutting a view (a point and the normal of the side cut away) / a 3D view's box limiting what is drawn (Revit *Section Box*) | Clip plane, Cutting plane (as a type), Crop box (for this) |
+| View scale (`scale`) | The *n* of a view's scale 1 : *n* (Revit `View.Scale`), 1 to 100 000; paper-sized annotation is drawn × *n* in plan, section and parallel 3D views (ADR 0021) | Zoom (for this), Plot scale, Drawing scale (as a field) |
+| `DetailLevel` | A view's `coarse` / `medium` / `fine` level: which family geometry and which layer detail is drawn (Revit `ViewDetailLevel`, D-69); development LOD is a separate parameter | LOD (for this), Resolution, Fidelity |
+| `CropRegion` | A plan or section view's crop rectangle in the view plane (mm); `crop_view` clips to it, `show_crop_region` draws its frame (Revit *Crop Region*, ADR 0021) | Crop box (as a name), Clip rectangle, Viewport (for this) |
+| Hidden categories (`hidden_categories`) | Categories hidden in one view (Revit Visibility / Graphics category check boxes, D-74; ADR 0021) | Layer off, Category filter (for this) |
 | `ViewRange` | A plan view's top, cut height, bottom and view depth as offsets from its level (Revit *View Range*) | Cut settings, Plan range |
 | `DisplayStyle` | How a view draws: shaded, X-ray, wireframe, hidden line (Revit `DisplayStyle`); presentation styles are `RenderStyle` (D-49) | Visual style, Render mode, Shading mode |
 | `PhaseFilter` / `PhaseGraphics` | A view's choice of which `PhaseStatus` values are shown and how (Revit *Phase Filter*: show all, show complete, show new…) / normal, overridden (status graphics) or hidden | Phase view mode, Phase visibility mode |
@@ -125,6 +144,18 @@ for the same concept.
 | `OptionStatus` | `open` / `accepted` (merged into the shared model) / `archived` (another option of the set was accepted; kept) | Option state, Lifecycle |
 | `Combination` | One design option per option set, primary by default (ArchiCAD design option combination); what a view shows | Configuration, Scenario, Variant |
 | `Change` | One edit in the change format (M5-26): set or remove the value at a uid-keyed JSON-pointer path | Patch, Delta, Diff (for one edit) |
+| `Workset` | A user-created group every element of a model category belongs to exactly once (Revit user workset), an element of category `Worksets`: name, order, visible by default; the unit of visibility and, in worksharing, of ownership (ADR 0020) | Layer, Group (for this), Zone (for this), Revit partition (as a name) |
+| `WorksetKind` / `WorksetRef` | `user`, `view`, `family`, `standards` (Revit workset kinds; only `user` worksets are elements) / which workset an element belongs to, derived by `workset_of` (ADR 0020 §2) | Workset type, Workset category |
+| Active workset | The workset new elements go to; per user, app state, written into creating commands by the session (Revit status bar) | Current layer, Default layer |
+| `WorksharingDisplay` | A view's colouring by worksharing data: `off`, `worksets`, `checkout_status`, `owners`, `model_updates` (Revit Worksharing Display); saved per view in `View.worksharing_display` (ADR 0020 §2.8), picked in the View Control Bar (ADR 0021 §7) | Collaboration view, Team colours |
+| Central | The shared copy of a workshared project: a central folder on a file share or a Ferro sync server, holding a base, change sets, ownership and editing requests (Revit central model, ADR 0020 §4) | Master, Server file, Hub (for this) |
+| Local copy | A user's `.fro` made from a central, with its sync base and local copy uid; works offline (Revit local model) | Checkout (for this), Clone, Working copy |
+| Change set | The `Change`s of one Synchronize with Central with seq, author, time and comment; written to a central or sent to a server, read for history and blame (ADR 0020 §5) | Commit (for this), Revision, Patch |
+| Ownership / borrow | Who may edit an element, a relationship row or a whole workset in worksharing; *borrow* = take ownership of a free, up-to-date element on edit (Revit borrowing, *Editable*); central state, never document data | Lock (as a type or field), Checkout, Reservation |
+| Synchronize with Central | Pull the central's change sets, rebase local changes (conflicts resolved per property), write one change set, relinquish (Revit SWC; tool `synchronize_central`) | Push, Commit, Save to central |
+| Relinquish | Give back ownership without writing changes (Revit Relinquish All Mine; `relinquish_elements`) | Release, Unlock, Check in |
+| Editing request | A request to an owner to give up elements, granted or denied (Revit editing request) | Lock request, Ownership request |
+| `OwnershipCheck` | The trait a `Transaction` commit asks whether the uids it touches may be edited; injected like `Kernel`; absent = granted (ADR 0020 §3.4) | Lock manager, Permission engine |
 | `Kernel` | The B-rep library behind Ferro's seam (booleans, later blends and curved geometry): a trait in `ferro_core::algo`, implemented by `ferro-kernel` on solidcore (ADR 0007) | Engine, Backend, Modeler, CAD core |
 | `BooleanOp` | Which boolean a `Kernel` computes: `union`, `difference`, `intersection`; a value, not a `Command` | BooleanType, CsgOp, Operation |
 | Void | A Form of category `Forms` that is the cutter of a `cut` relationship (Revit *void form*): derived from the relationship table, drawn faint, not exported as an element (M5-5.3) | Negative, Hole (as a type), Opening (for this), Cutter (as a category) |
@@ -135,6 +166,14 @@ for the same concept.
 | Dock / dock panel | The app's rearrangeable panel layout (`egui_dock`) / one panel in it: Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages (ADR 0010) | Pane, Widget, Window (for a docked panel) |
 | Project Browser | The dock panel listing project, levels, views, phases, design options and tags (Revit Project Browser) | Outliner, Tree view, Navigator |
 | View tab | A tab above the viewport for an open View, as in Revit document tabs; clicking it shows that view, × closes it (app state, not saved; ADR 0010 amendment) | Document tab, Viewport tab |
+| Section indicator | The chip at the right of the View tab bar while the active 3D view has a `SectionPlane` or `SectionBox`: "Section on" / "off", Hide / Show (app state) and Clear (`set_view`) (ADR 0010 amendment §5) | Clip badge, Cut badge |
+| Section grip | A drag grip of the active view's cut in the viewport: the section plane's centre grip (moves it along its normal) or one of a `SectionBox`'s six face grips (moves that face); one `set_view` on release (Revit section box grips) | Clip handle, Section gizmo |
+| Options Bar | The fixed-height row under the Ribbon showing the running command and its options (type, height, chain, multiple…), or how selection works when no command runs (Revit Options Bar, ADR 0010 amendment §6) | Tool settings bar, Property bar |
+| Type-to-search | The list that opens next to the cursor when a letter is typed with no text field focused, with its command line in the status bar; it finds tools, commands, views, levels, elements and settings by name, shortcut or AutoCAD alias (AutoCAD dynamic input) | Omnibox, Quick search, Spotlight |
+| View Control Bar | The one-row strip at the bottom of the Viewport dock tab for the active View: scale, detail level, display style, crop, temporary view properties, temporary hide / isolate, reveal hidden elements, section box, worksharing display, and the phase, design option and active workset pickers (Revit View Control Bar, ADR 0021) | View toolbar, Status strip, View bar (alone) |
+| Temporary hide / isolate | App state of an open View tab hiding the selected elements or categories, or isolating them (hiding the rest); not saved, not undone, cyan frame; *Apply hide / isolate to view* makes it view state (Revit Temporary Hide/Isolate, ADR 0021 §4) | Quick hide, Solo, Focus mode, Isolate (alone, for permanent hiding) |
+| Reveal hidden elements | App mode of an open View tab drawing the elements hidden in the view in magenta, pickable, to unhide them (Revit Reveal Hidden Elements, ADR 0021 §5) | Show hidden mode, X-ray (for this), Ghost mode |
+| Temporary view properties | App mode where view state changes edit a copy of the view's state, purple frame; restored or applied to the view with one `set_view` (Revit Temporary View Properties, ADR 0021 §6) | Preview mode, Sandbox view |
 | View Cube | The clickable cube at the viewport's top right that turns the camera to standard views and holds the orbit settings (Revit ViewCube) | Nav cube, Gizmo, Orientation widget |
 | `OrbitStyle` | How mouse buttons orbit / pan the camera: `revit` or `sketchup` (an app setting) | Navigation mode, Camera mode |
 | Theme | The app's brand colours for light and dark mode, split 60 background / 30 primary (TaD Sage) / 10 accent (rust); source `brand/tokens.json`, code `ferro-app/src/theme` (ADR 0011) | Skin, Colour scheme, Style (for this), Palette (for this) |
@@ -142,7 +181,8 @@ for the same concept.
 | Project template | A named recipe of commands that seeds a new `Document` (levels, types, settings) | Preset, Starter, Template file (for this) |
 | Edit handle | A screen-space control drawn on a selected element: the handle button that opens the radial menu, or a drag grip that runs a command on release (ArchiCAD pet palette, Revit grips) | Gizmo, Widget, Manipulator, Control point (for this) |
 | Type editing | The app state entered by double-clicking a typed element: its `FamilyType` is edited, its instances highlighted, everything else ghosted (Revit Edit Type) | Type mode, Family mode, Isolate (for this) |
-| AI Console | The terminal-styled dock panel for chatting with an agent (replaces the AI chat window) | Chat window, Terminal (alone), Assistant panel |
+| Element editing | The app state entered by double-clicking an element that is neither a Form nor typed: it stays selected with its grips, everything else ghosted, only it can be picked; Finish or Cancel leaves (Revit Edit Group) | Isolate mode, Focus mode |
+| AI Console | The dock panel for chatting with agents (chat UI: bubbles, tool steps, proposals, composer with attachments; ADR 0010 second amendment) | Chat window, Terminal (alone), Assistant panel |
 
 Adding a term requires adding it here first.
 
@@ -204,6 +244,12 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   (merge a proposal or a design option into the shared model:
   `accept_design_option`), `apply` (replay a change list: `apply_changes`),
   `diff` (compute a change list between two documents: `diff_documents`).
+- Verbs of worksharing (ADR 0020): `synchronize` (pull, rebase and write
+  local changes to a central: `synchronize_central`), `reload` (pull only:
+  `reload_central`), `relinquish` (give back ownership:
+  `relinquish_elements`), `request` (ask an owner for elements:
+  `request_elements`), `compact` (fold change sets into a new base:
+  `compact_central`).
 - Verbs of families (ADR 0013): `load` (bring a family definition into
   the document, or reload it: `load_family`), `place` (create an instance
   of a type at a point: `place_family_instance`).
@@ -212,6 +258,10 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   one chain, Rhino Join: `merge_curves`; `join` stays a relationship),
   `fillet`, `chamfer`, `blend`, `rebuild`, `divide` (reference points along
   curves: `divide_curves`).
+- Verb of MEP (ADR 0019): `connect` (join two MEP connectors, or a
+  curve end onto a curve or equipment, Revit *Connect Into*:
+  `connect_mep`). `regenerate` is used as a command verb only for
+  `regenerate_mep_fittings` (re-apply routing preferences at nodes).
 - Verbs of scripts (ADR 0005): `run` (start a script: `run_python`),
   `cancel` (stop a running script and roll it back: `cancel_python`).
 - Plural noun when the command takes many ids (`delete_elements`).

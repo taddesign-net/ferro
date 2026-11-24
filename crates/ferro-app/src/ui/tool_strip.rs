@@ -1,9 +1,12 @@
 //! The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column
 //! at the left of the viewport, inside the Viewport dock tab.
 //!
-//! Modify tools are always enabled. Drawing tools are enabled when a Form
-//! is being edited or nothing is selected (drawing then creates a Form),
-//! as in Revit's in-place mass editor.
+//! There is no Select button: selecting is what the app does when no
+//! command runs (Revit). Modify tools, Mirror and Align included, are
+//! enabled when no command runs. Drawing tools are enabled when a Form is
+//! being edited or nothing is selected (drawing then creates a Form), as in
+//! Revit's in-place mass editor. While a command runs every button but its
+//! own is dimmed.
 
 use super::icons::{self, Icon};
 use crate::app::FerroApp;
@@ -23,10 +26,8 @@ enum Item {
     Gap,
 }
 
-/// Modify tools (always enabled), then drawing tools.
-const ITEMS: [Item; 19] = [
-    Item::Tool(ToolKind::Select),
-    Item::Gap,
+/// Modify tools, then drawing tools.
+const ITEMS: [Item; 17] = [
     Item::Tool(ToolKind::Move),
     Item::Tool(ToolKind::Rotate),
     Item::Tool(ToolKind::Scale),
@@ -118,6 +119,8 @@ pub fn icon_button(
 /// Draw the Tool Strip into `ui` (the left side of the Viewport tab).
 pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
     let draw_ok = drawing_enabled(app);
+    let dim = super::options_bar::dim_now(app);
+    app.dimmed.tool_strip = dim;
     let mut pick = None;
     egui::ScrollArea::vertical()
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -139,7 +142,8 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
                             ui.add_space(3.0);
                         }
                         Item::Tool(k) => {
-                            let enabled = !is_drawing_tool(k) || draw_ok;
+                            let running = app.tool.kind == k;
+                            let enabled = running || (!dim && (!is_drawing_tool(k) || draw_ok));
                             let key = app.keymap.label_for(Target::from_tool(k));
                             let tip = if key.is_empty() {
                                 k.label().to_string()
@@ -155,12 +159,16 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
                             );
                             let r = if enabled {
                                 r.on_hover_text(tip)
+                            } else if dim {
+                                r.on_hover_text(format!(
+                                    "{tip} — finish or cancel the running command first (Esc)"
+                                ))
                             } else {
                                 r.on_hover_text(format!(
                                     "{tip} — draws when nothing is selected or inside a Form being edited (double-click a Form)"
                                 ))
                             };
-                            if r.clicked() {
+                            if r.clicked() && !running {
                                 pick = Some(k);
                             }
                         }

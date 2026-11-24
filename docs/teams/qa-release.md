@@ -11,7 +11,7 @@ Check, corpus, CI, toolchain, packaging, the API map.
 - `docs/api/TREE.md` (generated)
 
 ## Read first
-- ADR 0003 §5; D-35, D-62.
+- ADR 0003 §5; D-35, D-62; ADR 0020 Consequences (multi-client worksharing tests).
 - The TREE rules 1–5 in [`docs/tasks/TREE.md`](../tasks/TREE.md).
 - [`crates/ferro-cli/README.md`](../../crates/ferro-cli/README.md), [`docs/plugins/PROMOTE.md`](../plugins/PROMOTE.md) §3.
 

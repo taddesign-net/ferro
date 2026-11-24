@@ -1,9 +1,14 @@
 //! View tabs (glossary): a tab bar above the viewport with one tab per
 //! open View, as Revit's document tabs. A click shows the view, × closes
 //! its tab, + creates a 3D view. The open tabs are app state only.
+//!
+//! At the right end, the section indicator shows while the active 3D view
+//! is cut by a section plane or box: Hide / Show (app state) and Clear
+//! (`set_view`, undoable).
 
 use crate::app::FerroApp;
 use crate::theme;
+use crate::ui::icons::{self, Icon};
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Sense, Stroke, Vec2};
 use ferro_core::ElementId;
 
@@ -27,6 +32,8 @@ enum TabAction {
     Activate(ElementId),
     Close(ElementId),
     New3d,
+    ShowSection(bool),
+    ClearSection,
 }
 
 /// Draw the View tab bar.
@@ -41,6 +48,94 @@ pub fn view_tabs(app: &mut FerroApp, ui: &mut egui::Ui) {
         bottom - 0.5,
         ui.visuals().widgets.noninteractive.bg_stroke,
     );
+    let section = app.section_state();
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if let Some(s) = section {
+            if let Some(a) = section_chip(ui, &s) {
+                action = Some(a);
+            }
+        }
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            tab_strip(ui, &tabs, active, closeable, &mut action);
+        });
+    });
+    match action {
+        Some(TabAction::Activate(id)) => app.activate_view(id),
+        Some(TabAction::Close(id)) => app.close_view_tab(id),
+        Some(TabAction::New3d) => app.new_3d_view(),
+        Some(TabAction::ShowSection(on)) => app.set_section_shown(on),
+        Some(TabAction::ClearSection) => {
+            app.clear_section();
+        }
+        None => {}
+    }
+}
+
+/// The section indicator: "Section on" (or "off" while hidden) with Hide /
+/// Show and Clear. Returns the button clicked.
+fn section_chip(ui: &mut egui::Ui, s: &crate::app::views::SectionState) -> Option<TabAction> {
+    let t = theme::of(ui);
+    let mut action = None;
+    let what = match (s.plane.is_some(), s.section_box.is_some()) {
+        (true, true) => "Section plane and box",
+        (false, true) => "Section box",
+        _ => "Section plane",
+    };
+    let frame = egui::Frame::new()
+        .fill(if s.shown { t.primary_tint } else { t.surface })
+        .stroke(Stroke::new(1.0, if s.shown { t.accent } else { t.line }))
+        .corner_radius(CornerRadius::same(4))
+        .inner_margin(egui::Margin::symmetric(6, 1));
+    frame.show(ui, |ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+        ui.spacing_mut().button_padding = Vec2::new(4.0, 0.0);
+        let clear = ui.small_button("Clear").on_hover_text(format!(
+            "Remove the {} from this view (undoable)",
+            what.to_lowercase()
+        ));
+        if clear.clicked() {
+            action = Some(TabAction::ClearSection);
+        }
+        let (label, tip) = if s.shown {
+            (
+                "Hide",
+                "Draw the view uncut for now; the section stays in the view",
+            )
+        } else {
+            ("Show", "Cut the view again")
+        };
+        if ui.small_button(label).on_hover_text(tip).clicked() {
+            action = Some(TabAction::ShowSection(!s.shown));
+        }
+        let state = if s.shown { "on" } else { "off" };
+        let c = if s.shown { t.accent } else { t.text_weak };
+        ui.label(
+            egui::RichText::new(format!("Section {state}"))
+                .strong()
+                .color(c),
+        )
+        .on_hover_text(format!(
+            "{what} {}: geometry beyond it is not drawn",
+            if s.shown {
+                "cuts this view"
+            } else {
+                "hidden for now"
+            }
+        ));
+        let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+        icons::paint_mono(ui.painter(), r, Icon::Section, c);
+    });
+    action
+}
+
+/// The tabs and the + button, scrolling horizontally when they do not fit.
+fn tab_strip(
+    ui: &mut egui::Ui,
+    tabs: &[crate::app::views::ViewTab],
+    active: Option<ElementId>,
+    closeable: bool,
+    action: &mut Option<TabAction>,
+) {
     egui::ScrollArea::horizontal()
         .id_salt("view_tabs")
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -52,16 +147,16 @@ pub fn view_tabs(app: &mut FerroApp, ui: &mut egui::Ui) {
                         .0
                         .on_hover_text("Default 3D view (not saved until you change it)");
                 }
-                for t in &tabs {
+                for t in tabs {
                     let on = active == Some(t.view);
                     let (resp, close) = view_tab(ui, t.kind, &t.label, on, closeable);
                     if close {
-                        action = Some(TabAction::Close(t.view));
+                        *action = Some(TabAction::Close(t.view));
                     } else if resp
                         .on_hover_text(format!("{} view: {}", t.kind, t.label))
                         .clicked()
                     {
-                        action = Some(TabAction::Activate(t.view));
+                        *action = Some(TabAction::Activate(t.view));
                     }
                 }
                 ui.add_space(2.0);
@@ -73,16 +168,10 @@ pub fn view_tabs(app: &mut FerroApp, ui: &mut egui::Ui) {
                     )
                     .on_hover_text("New 3D view from what is on screen");
                 if plus.clicked() {
-                    action = Some(TabAction::New3d);
+                    *action = Some(TabAction::New3d);
                 }
             });
         });
-    match action {
-        Some(TabAction::Activate(id)) => app.activate_view(id),
-        Some(TabAction::Close(id)) => app.close_view_tab(id),
-        Some(TabAction::New3d) => app.new_3d_view(),
-        None => {}
-    }
 }
 
 /// One tab: type badge, name and (when `closeable`) a × button. Returns

@@ -562,7 +562,6 @@ impl<'a> Transaction<'a> {
             }
         }
 
-        // wave1 WP8 kernel and model curves
         // 1b. Drives (ADR 0014 §6.3): driven walls follow their model curve,
         // or lose the row when their curve was edited directly.
         let drive_errors = self.apply_drives();
@@ -651,7 +650,6 @@ impl<'a> Transaction<'a> {
                 continue;
             };
             let mut e = e.clone();
-            // wave1 WP8 kernel and model curves
             if let ElementBody::ModelCurve(m) = &e.body {
                 if let Err(err) = m.validate() {
                     errors.push(Failure::error(err.code(), err.to_string(), vec![*id]));
@@ -867,7 +865,6 @@ impl<'a> Transaction<'a> {
 
     /// Computed dimensions of walls and floors, parametric or direct
     /// (ADR 0004 §1: quantities come from the solid for every category).
-    // wave1 WP8 kernel and model curves
     /// Step 1b of `finish`: apply `model::model_curve::drive_updates`.
     /// A drive may not move a wall pinned when the transaction began
     /// (ADR 0008 §2): one `ferro.model.pinned` error each.
@@ -933,7 +930,6 @@ impl<'a> Transaction<'a> {
                 }
                 set(keys::VOLUME, ParamValue::Volume(body_volume(&w.geometry)));
             }
-            // wave1 WP8 kernel and model curves
             ElementBody::ModelCurve(m) => {
                 set(keys::LENGTH, ParamValue::Length(len(m.length())));
             }

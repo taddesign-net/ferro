@@ -724,7 +724,6 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     f(o.width.mm())
                 ),
             },
-            // wave1 WP3 families
             ElementBody::FamilyInstance(_)
                 if matches!(e.category, Category::Doors | Category::Windows) =>
             {
@@ -743,7 +742,6 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     f(width)
                 )
             }
-            // wave1 WP4 structure and datums
             ElementBody::Column(_) => {
                 format!("IFCCOLUMN({guid},$,{name},$,$,#{pl},#{shape},$,.COLUMN.)")
             }
@@ -751,12 +749,10 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             ElementBody::Beam(_) => {
                 format!("IFCBEAM({guid},$,{name},$,$,#{pl},#{shape},$,.BEAM.)")
             }
-            // wave1 WP5 envelope
             ElementBody::Roof(r) => envelope::roof_entity(&guid, &name, pl, r),
             ElementBody::Ceiling(_) => {
                 format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)")
             }
-            // wave1 WP6 circulation and rooms
             ElementBody::Stair(st) => {
                 // The flights, landings and stringers carry the geometry
                 // (aggregated below, ADR 0015 §3).
@@ -770,8 +766,6 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 "IFCSPACE({guid},$,{},$,$,#{pl},#{shape},{name},.ELEMENT.,.SPACE.,$)",
                 s(&rm.number)
             ),
-            // wave1 WP7 annotation
-            // wave1 WP8 kernel and model curves
             _ => {
                 let class = e.category.ifc_class().to_uppercase();
                 match class.as_str() {
@@ -920,7 +914,6 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         }
     }
 
-    // wave1 WP4 structure and datums
     // Grids (ADR 0015 §5): one `IfcGrid` holding every grid as an
     // `IfcGridAxis`; axes running more along Y are U axes, the rest V axes.
     grids(&mut w, doc, body_ctx, &mut contained);
