@@ -117,6 +117,11 @@ pub mod keys {
     pub const MATERIAL: &str = "ferro.common.material";
     /// Classification code (Uniclass / OmniClass / Vietnamese code), D-40.
     pub const CLASSIFICATION: &str = "ferro.common.classification";
+    /// Mark: an instance identifier shown by tags (Revit `ALL_MODEL_MARK`).
+    pub const MARK: &str = "ferro.common.mark";
+    /// Type mark: a type identifier shown by tags (Revit
+    /// `ALL_MODEL_TYPE_MARK`); set on the type.
+    pub const TYPE_MARK: &str = "ferro.common.type_mark";
 
     /// Computed: length of a wall's location curve (mm). Read-only.
     pub const LENGTH: &str = "ferro.dimensions.length";

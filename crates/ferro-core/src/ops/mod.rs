@@ -32,6 +32,7 @@ pub mod view_commands;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
+pub mod annotation_commands;
 // wave1 WP8 kernel and model curves
 
 pub use commands::{AnyCommand, Command, CommandOutput};
@@ -86,4 +87,6 @@ mod view_tests;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
+#[cfg(test)]
+mod annotation_tests;
 // wave1 WP8 kernel and model curves

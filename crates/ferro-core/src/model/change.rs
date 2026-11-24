@@ -73,7 +73,8 @@ impl Change {
 
 /// Call `f` on every place in an element's JSON that holds an element
 /// reference: the [`REF_FIELDS`], a wall's top level, the materials of a
-/// type's layers, a view's phase, hidden elements and design options, and
+/// type's layers, a view's phase, hidden elements and design options, an
+/// annotation's owner view, tagged element and dimension references, and
 /// `element_ref` parameters. Null slots are skipped.
 /// The flag passed to `f` is `true` for `element_ref` parameters: those may
 /// point at an element that was deleted since, and are kept as they are
@@ -117,6 +118,27 @@ pub fn visit_element_refs<E>(
                     for v in items.iter_mut().filter(|v| !v.is_null()) {
                         f(v, false)?;
                     }
+                }
+            }
+        }
+        // Annotation (ADR 0016): the owner view of a view scope, a tag's
+        // tagged element, a dimension's element references.
+        if let Some(v) = body
+            .get_mut("scope")
+            .and_then(|s| s.get_mut("view"))
+            .filter(|v| !v.is_null())
+        {
+            f(v, false)?;
+        }
+        if body.get("kind").and_then(Value::as_str) == Some("annotation_tag") {
+            if let Some(v) = body.get_mut("tagged").filter(|v| !v.is_null()) {
+                f(v, false)?;
+            }
+        }
+        if let Some(refs) = body.get_mut("references").and_then(Value::as_array_mut) {
+            for r in refs {
+                if let Some(v) = r.get_mut("element").filter(|v| !v.is_null()) {
+                    f(v, false)?;
                 }
             }
         }

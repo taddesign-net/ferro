@@ -30,6 +30,9 @@ pub mod view;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
+pub mod annotation_tag;
+pub mod dimension;
+pub mod text_note;
 // wave1 WP8 kernel and model curves
 
 pub use category::Category;
@@ -55,4 +58,10 @@ pub use view::{
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
+pub use annotation_tag::{AnnotationTag, AnnotationTagType, TagFrame, TagLabelPart};
+pub use dimension::{Dimension, DimensionKind, DimensionReference, DimensionType};
+pub use text_note::{
+    display_text, AnnotationScope, Leader, TextCase, TextFacing, TextFormat, TextNote,
+    TextNoteType, TextSizeBasis,
+};
 // wave1 WP8 kernel and model curves

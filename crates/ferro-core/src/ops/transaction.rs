@@ -215,7 +215,10 @@ impl<'a> Transaction<'a> {
     }
 
     /// Delete an element. Hosted elements (doors, windows) are deleted with
-    /// their host, plan views with their level; the element leaves every
+    /// their host, plan views with their level, view annotation with its
+    /// view and annotation tags with their tagged element; dimension
+    /// references to it become points (a `dimension_reference_lost`
+    /// warning); the element leaves every
     /// view's hidden list (and a deleted phase every view's phase) silently;
     /// other references are cleared and reported as warnings.
     /// Deleting a type that is still used fails with `ferro.model.type_in_use`,
@@ -274,6 +277,8 @@ impl<'a> Transaction<'a> {
                             if matches!(v.view_type, ViewType::PlanView { .. })))
             })
             .map(|e| e.id)
+            .chain(crate::model::text_note::view_annotation(&self.work, id))
+            .chain(crate::model::annotation_tag::tags_of(&self.work, id))
             .collect();
         for h in hosted {
             if self.work.contains(h) {
@@ -282,6 +287,7 @@ impl<'a> Transaction<'a> {
         }
         self.work.remove(id);
         self.forget_in_views(id);
+        self.detach_dimensions(id);
         let elevation = target.as_level().map(|l| l.elevation.mm());
         for other in self.work.element_ids() {
             let e = self.work.get(other).expect("listed");
@@ -332,6 +338,65 @@ impl<'a> Transaction<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Turn every dimension reference to deleted `id` into a point at its
+    /// last position, with a `ferro.annotation.dimension_reference_lost`
+    /// warning per dimension (ADR 0016 §5).
+    fn detach_dimensions(&mut self, id: ElementId) {
+        use crate::model::dimension::{detach, dimensions_referencing};
+        for d in dimensions_referencing(&self.work, id) {
+            let Some(mut e) = self.work.get(d).cloned() else {
+                continue;
+            };
+            if let ElementBody::Dimension(dim) = &e.body {
+                e.body = ElementBody::Dimension(detach(dim, id));
+                self.warnings.push(Failure::warning(
+                    "ferro.annotation.dimension_reference_lost",
+                    format!(
+                        "{} keeps the last position of deleted {id} as a point",
+                        e.label()
+                    ),
+                    vec![d],
+                ));
+                self.work.put(e);
+            }
+        }
+    }
+
+    /// Step 2b of `finish`: dimensions re-read their element anchors
+    /// (ADR 0016 §5). A reference that is lost in this transaction (or on a
+    /// dimension this transaction made) keeps its last point and is
+    /// reported as a `ferro.annotation.dimension_reference_lost` warning.
+    fn refresh_dimensions(&mut self, pre: &DocumentChanged) {
+        use crate::model::dimension::refresh;
+        if self.work.by_category(Category::Dimensions).next().is_none() {
+            return;
+        }
+        let (changed, lost) = refresh(&self.work);
+        for (id, d) in changed {
+            if let Some(mut e) = self.work.get(id).cloned() {
+                e.body = ElementBody::Dimension(d);
+                self.work.put(e);
+            }
+        }
+        if lost.is_empty() {
+            return;
+        }
+        let before = refresh(&self.base).1;
+        for l in lost {
+            let fresh = pre.added.contains(&l.dimension) || pre.modified.contains(&l.dimension);
+            if fresh || !before.contains(&l) {
+                self.warnings.push(Failure::warning(
+                    "ferro.annotation.dimension_reference_lost",
+                    format!(
+                        "dimension {} lost its reference {} of {}; it keeps the last position",
+                        l.dimension, l.anchor, l.element
+                    ),
+                    vec![l.dimension, l.element],
+                ));
+            }
+        }
     }
 
     /// Remove a deleted element from every view: hidden lists, the
@@ -524,6 +589,8 @@ impl<'a> Transaction<'a> {
                 }
             }
         }
+
+        self.refresh_dimensions(&pre);
 
         // 3. Computed parameters and validation of changed elements.
         let changed = DocumentChanged::between(&self.name, &self.base, &self.work);
