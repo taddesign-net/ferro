@@ -7,6 +7,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - `crates/ferro-app/src/tools.rs`
 - `crates/ferro-app/src/ui/handles.rs`
 - `crates/ferro-app/src/ui/tool_strip.rs`: the behaviour. Its layout belongs to [app-ui](app-ui.md).
+- Since ADR 0019: the MEP routing tools (pipe, duct, cable tray, conduit, flex) and connector snapping (`+` glyphs) in `ferro-snap`.
 
 ## Read first
 - D-60 (snap priority), D-72 (tool contract), D-73 (semantic push-pull).

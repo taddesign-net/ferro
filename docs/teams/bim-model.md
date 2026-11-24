@@ -5,6 +5,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, `Trans
 ## Owns
 - `crates/ferro-core/src/model/**`
 - `crates/ferro-core/src/ops/**`, except the files owned by [core-geometry](core-geometry.md) and [kernel](kernel.md)
+- Since ADR 0019: `crates/ferro-core/src/model/mep/**` (connectors, `MepCurve`, routing, automatic fittings, follow, systems) and the `connectors` field of `Relationship`
 
 ## Read first
 - Foundation 03, 04, and 05 (§5.5 verbs, §5.6 codes).
@@ -19,6 +20,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, `Trans
 - Derived geometry and computed parameters are caches, never saved as truth. `resolve` regenerates them.
 - A required JSON key uses `deserialize_with = "Option::deserialize"`.
 - New disciplines go in `model::architecture::{wall,floor,opening}` and its sibling modules (M5-13), not in `bim.rs`.
+- MEP (ADR 0019): connections are `connect` rows with connector indices, never inferred from coincidence. Automatic fittings and follow run inside the command that changed the curves, never in regeneration; curves never move fittings when regenerating.
 
 ## Never
 - Store option membership twice. The layer is the truth; `design_option` is a derived index.

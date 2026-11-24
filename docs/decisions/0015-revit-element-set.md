@@ -155,7 +155,7 @@ change is allowed.
 **Reserved strings.** These names are fixed now, but the enum does not get the
 variants until their ADR exists:
 - `structural_rebar`, `structural_area_reinforcement`, `structural_path_reinforcement`, `structural_fabric_areas`;
-- `duct_curves`, `pipe_curves`, `cable_trays`, `conduits` (MEP ADR);
+- `duct_curves`, `pipe_curves`, `cable_trays`, `conduits` (MEP ADR; now used by [ADR 0019](0019-mep-connectors-systems-pipes-ducts.md) §2);
 - `model_groups`, `detail_groups` (deferred, see §7).
 
 Annotation categories are decided in ADR 0016 §1, which adds `TextNotes`
@@ -316,7 +316,7 @@ other teams may overlap. Within a wave, elements are independent leaves.
   Form Types instead). A Revit model or detail group is imported as a Form
   Type with instances where possible, otherwise ungrouped. `model_groups` and
   `detail_groups` are reserved (§2).
-- **MEP curves** (duct, pipe, cable tray, conduit) need an MEP ADR.
+- **MEP curves** (duct, pipe, cable tray, conduit) need an MEP ADR. *Decided in [ADR 0019](0019-mep-connectors-systems-pipes-ducts.md) (2026-11-24).*
 - **Rebar and reinforcement** need a structural ADR. Their names are reserved.
 
 ### 8. Element recipe
