@@ -2634,6 +2634,7 @@ def create_foundation_type(
     thickness: Optional[Length] = None,
     toe: Optional[Length] = None,
     width: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a foundation type (category structural_foundation) of `kind`. isolated:
     `profile` (the pad in plan, default 1.5 x 1.5 m rectangle) and `thickness` (default
@@ -2670,6 +2671,9 @@ def create_foundation_type(
             Optional.
         width: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2691,6 +2695,8 @@ def create_foundation_type(
         args["toe"] = toe
     if width is not None:
         args["width"] = width
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_foundation_type", args)
 
 
@@ -2774,6 +2780,7 @@ def create_foundation(
     outline: Optional[Sequence[Point]] = None,
     rotation: Optional[Length] = None,
     wall: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a foundation (category structural_foundation; IFC IfcFooting / IfcSlab
     BASESLAB). Its kind is its foundation_type's, else `kind` (a default type is made on
@@ -2805,6 +2812,9 @@ def create_foundation(
         rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
         wall: Host wall id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2832,6 +2842,8 @@ def create_foundation(
         args["rotation"] = rotation
     if wall is not None:
         args["wall"] = wall
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_foundation", args)
 
 
@@ -3579,6 +3591,7 @@ def create_pipe(
     system_type: Optional[int] = None,
     type: Optional[int] = None,
     vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a pipe run (Revit Pipe) through `points`: one curve per segment, and at
     every inner node the fitting the type's routing preferences give (elbow at the angle
@@ -3624,6 +3637,9 @@ def create_pipe(
         type: Curve type id (default: the category's default type, created on demand
             with the built-in fittings). Optional.
         vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3655,6 +3671,8 @@ def create_pipe(
         args["type"] = type
     if vertical_justification is not None:
         args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_pipe", args)
 
 
@@ -3745,6 +3763,7 @@ def create_pipe_type(
     shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
     standard: Optional[str] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a pipe type (Revit PipeType), or duplicate `from_type`; given fields
     replace the copy's. Names are unique per category. Returns {element}.
@@ -3781,6 +3800,9 @@ def create_pipe_type(
         standard: Conduit standard name (EMT, IMC, …). Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3808,6 +3830,8 @@ def create_pipe_type(
         args["standard"] = standard
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_pipe_type", args)
 
 
@@ -3908,6 +3932,7 @@ def create_duct(
     system_type: Optional[int] = None,
     type: Optional[int] = None,
     vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a duct run (Revit Duct) through `points`: one curve per segment, and at
     every inner node the fitting the type's routing preferences give (elbow at the angle
@@ -3953,6 +3978,9 @@ def create_duct(
         type: Curve type id (default: the category's default type, created on demand
             with the built-in fittings). Optional.
         vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3984,6 +4012,8 @@ def create_duct(
         args["type"] = type
     if vertical_justification is not None:
         args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_duct", args)
 
 
@@ -4074,6 +4104,7 @@ def create_duct_type(
     shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
     standard: Optional[str] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a duct type (Revit DuctType), or duplicate `from_type`; given fields
     replace the copy's. Names are unique per category. Returns {element}.
@@ -4110,6 +4141,9 @@ def create_duct_type(
         standard: Conduit standard name (EMT, IMC, …). Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4137,6 +4171,8 @@ def create_duct_type(
         args["standard"] = standard
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_duct_type", args)
 
 
@@ -4236,6 +4272,7 @@ def create_cable_tray(
     start: Optional[Dict[str, Any]] = None,
     type: Optional[int] = None,
     vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a cable tray run (Revit CableTray) through `points`: one curve per
     segment, and at every inner node the fitting the type's routing preferences give
@@ -4281,6 +4318,9 @@ def create_cable_tray(
         type: Curve type id (default: the category's default type, created on demand
             with the built-in fittings). Optional.
         vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4310,6 +4350,8 @@ def create_cable_tray(
         args["type"] = type
     if vertical_justification is not None:
         args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_cable_tray", args)
 
 
@@ -4396,6 +4438,7 @@ def create_cable_tray_type(
     shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
     standard: Optional[str] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a cable tray type (Revit CableTrayType), or duplicate `from_type`; given
     fields replace the copy's. Names are unique per category. Returns {element}.
@@ -4432,6 +4475,9 @@ def create_cable_tray_type(
         standard: Conduit standard name (EMT, IMC, …). Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4459,6 +4505,8 @@ def create_cable_tray_type(
         args["standard"] = standard
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_cable_tray_type", args)
 
 
@@ -4558,6 +4606,7 @@ def create_conduit(
     start: Optional[Dict[str, Any]] = None,
     type: Optional[int] = None,
     vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a conduit run (Revit Conduit) through `points`: one curve per segment, and
     at every inner node the fitting the type's routing preferences give (elbow at the
@@ -4602,6 +4651,9 @@ def create_conduit(
         type: Curve type id (default: the category's default type, created on demand
             with the built-in fittings). Optional.
         vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4631,6 +4683,8 @@ def create_conduit(
         args["type"] = type
     if vertical_justification is not None:
         args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_conduit", args)
 
 
@@ -4717,6 +4771,7 @@ def create_conduit_type(
     shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
     standard: Optional[str] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a conduit type (Revit ConduitType), or duplicate `from_type`; given fields
     replace the copy's. Names are unique per category. Returns {element}.
@@ -4753,6 +4808,9 @@ def create_conduit_type(
         standard: Conduit standard name (EMT, IMC, …). Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4780,6 +4838,8 @@ def create_conduit_type(
         args["standard"] = standard
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_conduit_type", args)
 
 
@@ -4877,6 +4937,7 @@ def create_flex_pipe(
     start_tangent: Optional[Point] = None,
     system_type: Optional[ElementId] = None,
     type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create one flex pipe (Revit FlexPipe) interpolated through `points`, optional end
     tangents, connected at `start` / `end`. Returns {element, fittings}.
@@ -4909,6 +4970,9 @@ def create_flex_pipe(
             y] or [x, y, z] in millimetres (or strings with units); Z is up. Optional.
         system_type: MEP system type id. Optional.
         type: Flex curve type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4934,6 +4998,8 @@ def create_flex_pipe(
         args["system_type"] = system_type
     if type is not None:
         args["type"] = type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_flex_pipe", args)
 
 
@@ -5006,6 +5072,7 @@ def create_flex_pipe_type(
     shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
     standard: Optional[str] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a flex pipe type, or duplicate `from_type`. Returns {element}.
 
@@ -5041,6 +5108,9 @@ def create_flex_pipe_type(
         standard: Conduit standard name (EMT, IMC, …). Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5068,6 +5138,8 @@ def create_flex_pipe_type(
         args["standard"] = standard
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_flex_pipe_type", args)
 
 
@@ -5163,6 +5235,7 @@ def create_flex_duct(
     start_tangent: Optional[Point] = None,
     system_type: Optional[ElementId] = None,
     type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create one flex duct (Revit FlexDuct) interpolated through `points`, optional end
     tangents, connected at `start` / `end`. Returns {element, fittings}.
@@ -5195,6 +5268,9 @@ def create_flex_duct(
             y] or [x, y, z] in millimetres (or strings with units); Z is up. Optional.
         system_type: MEP system type id. Optional.
         type: Flex curve type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5220,6 +5296,8 @@ def create_flex_duct(
         args["system_type"] = system_type
     if type is not None:
         args["type"] = type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_flex_duct", args)
 
 
@@ -5292,6 +5370,7 @@ def create_flex_duct_type(
     shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
     standard: Optional[str] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a flex duct type, or duplicate `from_type`. Returns {element}.
 
@@ -5327,6 +5406,9 @@ def create_flex_duct_type(
         standard: Conduit standard name (EMT, IMC, …). Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5354,6 +5436,8 @@ def create_flex_duct_type(
         args["standard"] = standard
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_flex_duct_type", args)
 
 
@@ -5477,6 +5561,7 @@ def create_mep_caps(
     *,
     elements: Optional[Sequence[int]] = None,
     in_design_option: Optional[Any] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Cap open curve ends (Revit Cap Open Ends) with each curve type's cap rule;
     `elements` empty = every open curve end. Ends without a cap rule warn
@@ -5488,6 +5573,9 @@ def create_mep_caps(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5497,6 +5585,8 @@ def create_mep_caps(
         args["elements"] = elements
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_mep_caps", args)
 
 
@@ -5534,6 +5624,7 @@ def create_mep_system_type(
     ifc_predefined: Optional[str] = None,
     in_design_option: Optional[Any] = None,
     material: Optional[int] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create an MEP system type (Revit Piping / Mechanical / Electrical System Type).
     The category follows the classification: piping (supply_hydronic, return_hydronic,
@@ -5555,6 +5646,9 @@ def create_mep_system_type(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         material: Material id (system colour). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5570,6 +5664,8 @@ def create_mep_system_type(
         args["in_design_option"] = in_design_option
     if material is not None:
         args["material"] = material
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_mep_system_type", args)
 
 
@@ -5625,6 +5721,7 @@ def create_mep_system(
     base_equipment: Optional[int] = None,
     in_design_option: Optional[Any] = None,
     name: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a system (Revit Create System) of `system_type` seeded by `elements`
     (terminals, fixtures, equipment with a connector of the type's domain). Members are
@@ -5644,6 +5741,9 @@ def create_mep_system(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5657,6 +5757,8 @@ def create_mep_system(
         args["in_design_option"] = in_design_option
     if name is not None:
         args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_mep_system", args)
 
 

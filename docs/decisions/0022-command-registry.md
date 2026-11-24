@@ -131,3 +131,40 @@ branch, or the build fails.
   editing for the ADR 0015 elements, arc wall method, Tag All, Load Family,
   Project Parameters, phase rename / delete); they are TREE tasks M7-17.4 to
   M7-17.9.
+
+## Amendment 1 (wave 3 integration)
+
+Merging wave 3 (free 3D drawing tools, foundations and curve edits, MEP,
+View Control Bar and worksets, edit fixes, AI onboarding) applied §5 to
+every branch:
+
+- **Two more placements.** `TAB_ROW` is the right end of the tab row on
+  every tab and holds only `ai_console` (label "AI"): the AI tab is gone,
+  setup lives in the chat (ADR 0010, third AI amendment). `VIEW_CONTROL_BAR`
+  lists the bar's controls in Revit's order (ADR 0021 §1); the bar draws
+  each from its entry (icon, label, tooltip, pending reason). A new
+  `Run::Bar` marks controls drawn only by the bar (scale, detail level,
+  pickers…); they are not in the palette. The registry test counts both
+  placements and scans `view_control_bar.rs` for every bar id and for no
+  `Icon::`.
+- **Tools replace palette defaults.** The ADR 0012 drawing tools of
+  `m7/w3-free3d` (Level, Column, Beam, Grid, Reference Plane, Roof,
+  Ceiling, Stair, Railing, Room, Text, Dimension) take over the entries of
+  the same ids; their default-placement palette entries are removed.
+  Structural column, roof by extrusion, room separator, model line, tag,
+  door / window family placement, foundations and MEP runs keep palette
+  defaults until their tools land.
+- **New entries.** Foundation menu (isolated, wall, slab); Systems tab
+  Pipe, Duct, Cable Tray, Conduit (no longer pending) and a Fittings group
+  (cap open ends, regenerate fittings); Modify tab Curves menu running the
+  ADR 0014 §7 curve edits on the selected model lines with fixed defaults
+  (`AppCommand::CurveEdit`); Worksets (enable worksharing or open the
+  Project Browser); the temporary hide / isolate, reveal hidden and hide
+  category keymap targets.
+- **Removed.** Chat settings, Connect agent, Propose / Apply directly and
+  Accept / Reject proposal left the Ribbon with the AI tab; they live in the
+  AI Console header and proposal card.
+- **Gap cap.** The new MCP tools without UI yet (MEP and foundation type
+  editing, MEP Properties rows, flex routing and connect, systems, trim)
+  are `ELSEWHERE` gaps with their tasks; `MAX_GAPS` became 68 at this
+  merge and may again only go down.

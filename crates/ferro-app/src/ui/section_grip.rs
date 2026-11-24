@@ -308,7 +308,10 @@ impl FerroApp {
     /// around the selection (or the whole model) with a 5 % margin. One
     /// `set_view` step.
     pub(crate) fn toggle_section_box(&mut self) {
-        if self.section_state().is_some_and(|s| s.box_active && s.section_box.is_some()) {
+        if self
+            .section_state()
+            .is_some_and(|s| s.box_active && s.section_box.is_some())
+        {
             if self.set_section_box_active(false) {
                 self.say(
                     "Section box off; it keeps its extents for when you turn it on again",

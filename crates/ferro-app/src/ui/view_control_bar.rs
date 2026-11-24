@@ -14,6 +14,7 @@
 use crate::app::FerroApp;
 use crate::theme;
 use crate::ui::icons::{self, Icon};
+use crate::ui::registry::{self, RegistryEntry};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontId, Layout, PopupCloseBehavior, Rect, Sense,
     Stroke, Vec2,
@@ -40,11 +41,11 @@ pub const SCALES: [u32; 13] = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 200
 /// Reasons shown on disabled controls (app-ui rule).
 pub const SUN_REASON: &str =
     "Needs the sun from SiteLocation and a shadow pass in the renderer (later ADR)";
-const ANALYTICAL_REASON: &str = "Needs the structural analytical model (later ADR)";
+pub const ANALYTICAL_REASON: &str = "Needs the structural analytical model (later ADR)";
 const CROP_REASON: &str = "Crop applies to plan and section views";
 const SECTION_BOX_REASON: &str = "Section box applies to 3D views";
 const PERSPECTIVE_REASON: &str = "Perspective views have no scale";
-const TEMPORARY_PROPERTIES_REASON: &str =
+pub const TEMPORARY_PROPERTIES_REASON: &str =
     "Temporary view properties are not built yet (ADR 0021 §6, M7-16.9)";
 const NOT_WORKSHARED: &str = "This project is not workshared";
 const CENTRAL_REASON: &str = "Needs a central model (ADR 0020 phase 2)";
@@ -70,6 +71,18 @@ enum Act {
     EditOption(Option<ElementId>),
     Workset(ElementId),
     EnableWorksharing,
+}
+
+/// The registry entry of bar control `id` (ADR 0022: every control of the
+/// bar is a registry entry listed in `registry::VIEW_CONTROL_BAR`).
+fn bar(id: &str) -> &'static RegistryEntry {
+    registry::get(id).unwrap_or(&registry::BLANK)
+}
+
+/// A bar control whose feature is not built: its entry's pending reason.
+fn pending(app: &FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
+    let why = e.state(app).enabled.err().unwrap_or_default();
+    icon_button(ui, e.icon, false, false, e.label, why);
 }
 
 /// The bar's frame.
@@ -197,9 +210,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     // 1. Scale.
     let scale = app.view_scale();
     let r = text_button(ui, &format!("1:{scale}"), false, !perspective)
-        .on_hover_text(
-            "View scale: paper text, dimension ticks and tags are drawn at paper size × n",
-        )
+        .on_hover_text(bar("view_scale").tip)
         .on_disabled_hover_text(PERSPECTIVE_REASON);
     menu(&r, |ui| {
         for s in SCALES {
@@ -211,17 +222,12 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
 
     // 2. Detail level.
     let d = app.view_detail_level();
-    let icon = match d {
-        DetailLevel::Coarse => Icon::DetailCoarse,
-        DetailLevel::Medium => Icon::DetailMedium,
-        DetailLevel::Fine => Icon::DetailFine,
-    };
     let r = icon_button(
         ui,
-        icon,
+        icons::of_detail_level(d),
         false,
         true,
-        &format!("Detail level: {}", d.label()),
+        &format!("{}: {}", bar("detail_level").label, d.label()),
         "",
     );
     menu(&r, |ui| {
@@ -234,18 +240,12 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
 
     // 3. Display style (the ribbon's View tab calls the same function).
     let s = app.display_style();
-    let icon = match s {
-        DisplayStyle::Shaded => Icon::StyleShaded,
-        DisplayStyle::XRay => Icon::StyleXRay,
-        DisplayStyle::Wireframe => Icon::StyleWireframe,
-        DisplayStyle::HiddenLine => Icon::StyleHiddenLine,
-    };
     let r = icon_button(
         ui,
-        icon,
+        icons::of_display_style(s),
         false,
         true,
-        &format!("Display style: {}", s.label()),
+        &format!("{}: {}", bar("display_style").label, s.label()),
         "",
     );
     menu(&r, |ui| {
@@ -264,67 +264,45 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     });
 
     // 4, 5. Sun path, shadows: not built.
-    icon_button(ui, Icon::SunPath, false, false, "Sun path", SUN_REASON);
-    icon_button(ui, Icon::Shadows, false, false, "Shadows", SUN_REASON);
+    pending(app, ui, bar("sun_path"));
+    pending(app, ui, bar("shadows"));
 
     // 6, 7. Crop view, show crop region.
     let (crop, region) = app.crop_state();
-    if icon_button(ui, Icon::CropView, crop, !is_3d, "Crop view", CROP_REASON).clicked() {
+    let e = bar("crop_view");
+    if icon_button(ui, e.icon, crop, !is_3d, e.tip, CROP_REASON).clicked() {
         acts.push(Act::Crop(false, !crop));
     }
-    if icon_button(
-        ui,
-        Icon::CropRegion,
-        region,
-        !is_3d,
-        "Show crop region",
-        CROP_REASON,
-    )
-    .clicked()
-    {
+    let e = bar("show_crop_region");
+    if icon_button(ui, e.icon, region, !is_3d, e.tip, CROP_REASON).clicked() {
         acts.push(Act::Crop(true, !region));
     }
 
     // 8. Temporary view properties: not built yet.
-    icon_button(
-        ui,
-        Icon::TemporaryViewProperties,
-        false,
-        false,
-        "Temporary view properties",
-        TEMPORARY_PROPERTIES_REASON,
-    );
+    pending(app, ui, bar("temporary_view_properties"));
 
     // 9. Temporary hide / isolate.
     let t = app.temporary_view();
     let picked = !app.selection.is_empty();
-    let r = icon_button(
-        ui,
-        Icon::HideIsolate,
-        t.is_active(),
-        true,
-        "Temporary hide / isolate (not saved)",
-        "",
-    );
+    let e = bar("hide_isolate");
+    let r = icon_button(ui, e.icon, t.is_active(), true, e.tip, "");
     menu(&r, |ui| {
         let need = "Select elements first";
-        if item(ui, "Isolate category", false, picked, need) {
-            acts.push(Act::Temporary(true, true));
-        }
-        if item(ui, "Hide category", false, picked, need) {
-            acts.push(Act::Temporary(false, true));
-        }
-        if item(ui, "Isolate element", false, picked, need) {
-            acts.push(Act::Temporary(true, false));
-        }
-        if item(ui, "Hide element", false, picked, need) {
-            acts.push(Act::Temporary(false, false));
+        for (id, act) in [
+            ("temporary_isolate_category", Act::Temporary(true, true)),
+            ("temporary_hide_category", Act::Temporary(false, true)),
+            ("temporary_isolate", Act::Temporary(true, false)),
+            ("temporary_hide", Act::Temporary(false, false)),
+        ] {
+            if item(ui, bar(id).label, false, picked, need) {
+                acts.push(act);
+            }
         }
         ui.separator();
         let off = "Nothing is temporarily hidden";
         if item(
             ui,
-            "Reset temporary hide / isolate",
+            bar("reset_temporary_hide").label,
             false,
             t.is_active(),
             off,
@@ -333,7 +311,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         }
         if item(
             ui,
-            "Apply hide / isolate to view",
+            bar("apply_temporary_hide").label,
             false,
             t.is_active(),
             off,
@@ -345,7 +323,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     // 10. Reveal hidden elements.
     let r = icon_button(
         ui,
-        Icon::RevealHidden,
+        bar("reveal_hidden").icon,
         t.reveal,
         true,
         "Reveal hidden elements (RH): hidden elements in magenta; elements hidden by phase, design option, section box or as voids are not revealed",
@@ -373,7 +351,8 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     } else {
         "Section box: off"
     };
-    if icon_button(ui, Icon::SectionBox, on, is_3d, tip, SECTION_BOX_REASON).clicked() {
+    let icon = bar("section_box").icon;
+    if icon_button(ui, icon, on, is_3d, tip, SECTION_BOX_REASON).clicked() {
         acts.push(Act::SectionBox);
     }
 
@@ -382,10 +361,10 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let w = app.worksharing_display();
     let r = icon_button(
         ui,
-        Icon::WorksharingDisplay,
+        bar("worksharing_display").icon,
         w != WorksharingDisplay::Off,
         shared,
-        &format!("Worksharing display: {}", w.label()),
+        &format!("{}: {}", bar("worksharing_display").label, w.label()),
         NOT_WORKSHARED,
     );
     menu(&r, |ui| {
@@ -397,14 +376,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     });
 
     // 13. Analytical model: not built.
-    icon_button(
-        ui,
-        Icon::AnalyticalModel,
-        false,
-        false,
-        "Analytical model",
-        ANALYTICAL_REASON,
-    );
+    pending(app, ui, bar("analytical_model"));
 }
 
 fn pickers(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
@@ -418,7 +390,7 @@ fn pickers(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
             .map(|e| e.label())
             .unwrap_or_default();
         let r = text_button(ui, &format!("Workset: {name}"), false, true)
-            .on_hover_text("Active workset: new elements go to it (yours only, not saved)");
+            .on_hover_text(bar("active_workset").tip);
         menu(&r, |ui| {
             for e in doc.worksets() {
                 if item(ui, &e.label(), Some(e.id) == active, true, "") {
@@ -451,8 +423,7 @@ fn pickers(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
             Some(o) => format!("Editing: {}", o.label()),
             None => "Main model".to_string(),
         };
-        let r = text_button(ui, &label, false, true)
-            .on_hover_text("Design options: the combination shown, and the option edited");
+        let r = text_button(ui, &label, false, true).on_hover_text(bar("design_option_picker").tip);
         menu(&r, |ui| {
             for s in &sets {
                 ui.label(egui::RichText::new(s.label()).strong());
@@ -498,7 +469,7 @@ fn pickers(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
             .unwrap_or_default();
         let filter = app.phasing.filter;
         let r = text_button(ui, &format!("{name} · {}", filter.label()), false, true)
-            .on_hover_text("The view's phase and phase filter");
+            .on_hover_text(bar("phase_picker").tip);
         menu(&r, |ui| {
             for p in &phases {
                 if item(ui, &p.label(), Some(p.id) == pick, true, "") {

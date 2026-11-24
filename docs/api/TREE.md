@@ -425,7 +425,9 @@ egui [`Visuals`] built from a [`Theme`].
 Drawing tools (D-72): app-side state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
 
 - enum `ToolKind`
-- fn `ToolKind::is_chain` — Tools that draw a chain of clicked points.
+- fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
+- fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
+- fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
 - fn `ToolKind::is_bim`
 - fn `ToolKind::label`
@@ -434,18 +436,12 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
 - fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
 - fn `ToolKind::repeats` — Whether the command stays after one finished use (its Chain or
-- fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
-- fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
-- fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
 - struct `ToolCtx` — What the tool sees each frame.
 - enum `SubPick` — Part of a Form picked while editing it (SketchUp group editing).
 - fn `pick_sub` — The vertex, edge or face of `element` under the snap.
 - enum `SelectOp`
 - enum `ToolEvent`
-- struct `DrawPlane` — A plane to draw on, with an in-plane frame.
-- fn `DrawPlane::is_horizontal`
 - struct `ToolState`
-- fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
 - fn `align_edge_normal`
 - fn `ToolState::new`
@@ -474,6 +470,67 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::confirm` — Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
+
+### `ferro_app::tools::draw_plane`
+
+The plane a drawing tool draws on, with an in-plane frame.
+
+- struct `DrawPlane` — A plane to draw on, with an in-plane frame.
+- fn `DrawPlane::is_horizontal`
+
+### `ferro_app::tools::elements`
+
+The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, and the `build` functions that turn 3D picks into each element's existing `create_*` command, with level inference (§8).
+
+- fn `methods_of` — The methods of `kind` in Tab order (empty for tools without methods).
+- fn `walls_area` — The area bounded by walls around `p` (their faces or location lines):
+
+### `ferro_app::tools::geometry`
+
+Pure geometry helpers of the drawing tools (mm, radians).
+
+- fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
+- fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
+
+### `ferro_app::tools::method`
+
+Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab, and the shared engine that runs them: inferred draw plane per pick, Planar mode, finish gestures, auto-close and typed values. A method supplies only its picks, plane rules and `build`.
+
+- enum `PickTarget` — What an element pick must hit.
+- enum `PickRule` — How many picks a method takes and what they must hit.
+- struct `Pick` — One pick: the point and what it hit.
+- fn `Pick::at` — A typed point (`[x,y,z]`, `<dx,dy,dz>`, a length).
+- struct `Fields` — Named fields typed in the value box (`h=3000`), the array count and a
+- fn `Fields::length` — A length field, mm.
+- fn `Fields::angle` — An angle field, radians (a bare number is read as degrees).
+- fn `Fields::count` — A count field.
+- struct `MethodInput` — What `build` sees.
+- fn `MethodInput::points` — The pick points.
+- fn `MethodInput::levels` — Every level, for level inference (§8).
+- fn `levels` — Every level of `doc` with its elevation.
+- type `Build` — The commands for the picks so far: `Ok(None)` while more picks are
+- struct `DrawingMethod` — One way to gather picks for a tool, cycled by Tab (ADR 0012).
+- fn `DrawingMethod::plane_at` — The plane rule of pick `i`.
+- fn `DrawingMethod::prompt_at` — The prompt for pick `i`.
+- struct `MethodRun` — The method state of a running tool.
+- fn `ToolState::method` — The running drawing method, for tools that declare methods.
+- fn `ToolState::picks` — The method picks so far.
+- fn `ToolState::planar` — Planar mode's fixed plane, if on.
+- fn `ToolState::set_method` — Start on method `index` (the last one used, from app settings).
+- fn `ToolState::cycle_method` — Tab / Shift+Tab: the next or previous method, keeping the picks
+- fn `ToolState::draw_plane` — The draw plane of the next pick and the rule that gave it.
+- fn `ToolState::cursor_pick` — The pick the cursor would make now.
+- fn `ToolState::method_preview` — The method's preview: its commands for the picks plus the cursor,
+- fn `ToolState::refusal` — Why the preview cannot be committed, if it cannot.
+- fn `ToolState::can_finish` — Whether a finish gesture would commit now (the ✓ button shows).
+- fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
+
+### `ferro_app::tools::solid`
+
+Commands of the solid and join tools (two picks).
+
+- fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
+- fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
 
 ### `ferro_app::ui`
 
@@ -659,6 +716,8 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - fn `Icon::of_tool` — The icon of a tool.
 - fn `paint` — Draw `icon` into `rect` (square-fitted) in the brand icon colours of the
 - fn `paint_mono` — Draw `icon` into `rect` in shades of `color` only (icons on an accent
+- fn `of_detail_level` — The icon of a view detail level (View Control Bar).
+- fn `of_display_style` — The icon of a display style (View Control Bar and View tab).
 
 ### `ferro_app::ui::materials`
 
@@ -692,15 +751,13 @@ Elements the command palette creates with default parameters, for element kinds 
 
 ### `ferro_app::ui::palette_create::envelope`
 
-Palette defaults for roofs and ceilings (ADR 0015 §5): over the walls of the active level, or a 6 × 4 m outline at the origin when it has none.
+Palette default for the roof by extrusion (ADR 0015 §5): over the walls of the active level, or a 6 × 4 m outline at the origin when it has none.
 
-- fn `hip_roof` — A 30° hip roof over the walls of the level, at their top.
 - fn `extrusion_roof` — A 30° gable roof by extrusion over the walls of the level: the profile
-- fn `ceiling` — A flat ceiling 2700 mm above the level inside the walls.
 
 ### `ferro_app::ui::project_browser`
 
-The Project Browser (glossary): project name, levels, views, phases, design options and tags, as collapsible sections.
+The Project Browser (glossary): project name, levels, views, phases, design options, worksets and tags, as collapsible sections.
 
 
 ### `ferro_app::ui::properties`
@@ -715,6 +772,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
+- enum `CurveEdit` — A model curve edit of the Curves menu: each runs its `verb_curves`
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
 - fn `AppCommand::ordinal` — Variant number, one per variant (the registry test checks that
@@ -723,6 +781,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - fn `AppCommand::is_on` — Whether the command's toggle or choice is on now.
 - enum `Run` — What an entry runs.
 - struct `RegistryEntry` — One user-facing function and everything its UI needs.
+- const `BLANK` — An entry with no id: what a lookup of a missing id falls back to.
 - struct `EntryState` — What an entry looks like now.
 - fn `RegistryEntry::search_label` — The palette and type-to-search name.
 - fn `RegistryEntry::label_now` — The label to draw now.
@@ -741,6 +800,8 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - const `SELECT_GROUP` — The group at the start of every tab: Modify ends the running command.
 - const `RIBBON` — Every Ribbon tab and its groups (the contextual tab last).
 - fn `groups_of` — The groups of `tab`.
+- const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
+- const `VIEW_CONTROL_BAR` — The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
 - const `QUICK_ACCESS` — The Quick Access Toolbar; `None` is a divider. Undo stays live while a
 - const `TOOL_STRIP` — The Tool Strip: modify tools, then drawing tools; `None` is a gap.
 - enum `MenuItem` — One row of the File (application) menu.
@@ -870,6 +931,8 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 - const `REVEAL_FRAME` — Frame of the viewport while hidden elements are revealed (Revit magenta).
 - const `SCALES` — View scales offered in the menu (Revit's list).
 - const `SUN_REASON` — Reasons shown on disabled controls (app-ui rule).
+- const `ANALYTICAL_REASON`
+- const `TEMPORARY_PROPERTIES_REASON`
 - fn `frame` — The bar's frame.
 - fn `view_control_bar` — Draw the bar for the active View.
 - fn `frames` — The frames of the temporary modes over the viewport `rect` (ADR 0021
@@ -3474,6 +3537,40 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapSettings` — Snap settings (UI-level).
 - fn `ray_triangle` — Möller–Trumbore ray / triangle intersection; returns the ray parameter.
 - fn `snap` — Find the snapped point for a cursor position.
+
+### `ferro_snap::draw_plane`
+
+The draw plane of a pick (ADR 0012 §3): worked out again for every cursor move by the first rule that applies, plus the plane fit of Planar mode. Pure; lengths in mm.
+
+- enum `PlaneRule` — Where a method's cursor point lies before Planar mode fixes a plane.
+- enum `PlaneSource` — Which rule of ADR 0012 §3 gave the plane (1-6).
+- fn `PlaneSource::projects` — Whether a snapped point is projected onto the plane (rules 1-3).
+- struct `PlaneInput` — What the rules look at.
+- fn `infer` — The draw plane for the next pick and the rule that gave it.
+- fn `vertical` — The vertical plane through the first two picks (their plan line), or
+- fn `planar_plane` — The plane of Planar mode: through the first two picks and the first
+- fn `all_on` — `true` when every point lies on `plane` within `VERTEX_TOL`.
+- fn `ray_hit` — Where `ray` meets `plane` in front of its origin. `None` when the ray
+
+### `ferro_snap::level_infer`
+
+Level inference for 3D picks (ADR 0012 §8): which level an element's base and top belong to, from the z of the picks. Elevations in mm.
+
+- struct `LevelRef` — A level and its elevation (mm).
+- struct `Base` — A base level and the offset above it (mm).
+- enum `Top` — Where an element with a height ends.
+- fn `base` — The base of picks whose lowest z is `z_min`: the highest level at or
+- fn `top` — The top of an element from `base` up to `z_top`: the level at `z_top`
+- fn `next_up` — The level right above `level`, if any.
+
+### `ferro_snap::vcb`
+
+Typed values of the value box (VCB, ADR 0012 §5). The grammar is pure: lengths and angles are read by the caller's unit parsers, so display units are converted to mm / radians here, at the edge.
+
+- struct `FieldValue` — A named field value (`h=3000`, `s=30°`, `n=18`), read every way it can
+- enum `VcbValue` — One typed value.
+- struct `Units` — Parsers for the caller's display units: text → mm, text → radians.
+- fn `parse` — Read the value box text. Tokens are separated by spaces (`+3000 *4`,
 
 ## `ferro-tools`
 

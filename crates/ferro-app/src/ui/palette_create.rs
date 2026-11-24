@@ -32,19 +32,9 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, false),
     },
     CreateEntry {
-        id: "column",
-        label: "Column",
-        build: structure::column,
-    },
-    CreateEntry {
         id: "structural_column",
         label: "Structural column",
         build: structure::structural_column,
-    },
-    CreateEntry {
-        id: "beam",
-        label: "Beam",
-        build: structure::beam,
     },
     CreateEntry {
         id: "foundation_isolated",
@@ -62,68 +52,9 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         build: structure::foundation_slab,
     },
     CreateEntry {
-        id: "grid",
-        label: "Grid",
-        build: structure::grid,
-    },
-    CreateEntry {
-        id: "reference_plane",
-        label: "Reference plane",
-        build: structure::reference_plane,
-    },
-    CreateEntry {
-        id: "roof_hip",
-        label: "Roof (hip, 30°)",
-        build: envelope::hip_roof,
-    },
-    CreateEntry {
         id: "roof_extrusion",
         label: "Roof by extrusion (gable)",
         build: envelope::extrusion_roof,
-    },
-    CreateEntry {
-        id: "ceiling",
-        label: "Ceiling (2700)",
-        build: envelope::ceiling,
-    },
-    CreateEntry {
-        id: "stair",
-        label: "Stair (straight, to the next level)",
-        build: |doc, level| {
-            let level = level?;
-            let base = doc.get(level)?.as_level()?.elevation.mm();
-            let next = doc
-                .levels()
-                .into_iter()
-                .filter_map(|l| Some((l.id, l.as_level()?.elevation.mm())))
-                .filter(|(_, z)| *z > base + 1.0)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(id, _)| id);
-            let run = serde_json::json!([{"start": {"x": 0.0, "y": -3000.0, "z": 0.0}, "end": {"x": 4480.0, "y": -3000.0, "z": 0.0}}]);
-            let args = match next {
-                Some(top) => serde_json::json!({"runs": run, "level": level, "top_level": top}),
-                None => serde_json::json!({"runs": run, "level": level, "height": 3000.0}),
-            };
-            AnyCommand::from_tool("create_stair", &args).ok()
-        },
-    },
-    CreateEntry {
-        id: "railing",
-        label: "Railing (on the last stair, else a 3 m run)",
-        build: |doc, level| {
-            let stair = doc
-                .by_category(ferro_core::model::Category::Stairs)
-                .filter(|e| matches!(e.body, ferro_core::ElementBody::Stair(_)))
-                .map(|e| e.id)
-                .max();
-            let args = match stair {
-                Some(s) => serde_json::json!({"host": s, "side": "right"}),
-                None => {
-                    serde_json::json!({"points": [{"x": 0.0, "y": -1000.0, "z": 0.0}, {"x": 3000.0, "y": -1000.0, "z": 0.0}], "level": level?})
-                }
-            };
-            AnyCommand::from_tool("create_railing", &args).ok()
-        },
     },
     CreateEntry {
         id: "room_separation",
@@ -133,25 +64,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
             let args = serde_json::json!({"points": [p(0.0, 1000.0), p(4000.0, 1000.0), p(4000.0, 4000.0), p(0.0, 4000.0)], "closed": true, "level": level?});
             AnyCommand::from_tool("create_room_separation_lines", &args).ok()
         },
-    },
-    CreateEntry {
-        id: "room",
-        label: "Room (at 2 m, 2.5 m on the level)",
-        build: |_, level| {
-            let args =
-                serde_json::json!({"point": {"x": 2000.0, "y": 2500.0, "z": 0.0}, "level": level?});
-            AnyCommand::from_tool("create_room", &args).ok()
-        },
-    },
-    CreateEntry {
-        id: "text_note",
-        label: "Text note",
-        build: text_note,
-    },
-    CreateEntry {
-        id: "dimension",
-        label: "Dimension",
-        build: dimension,
     },
     CreateEntry {
         id: "annotation_tag",
@@ -169,18 +81,22 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         },
     },
     CreateEntry {
+        id: "pipe",
         label: "Pipe (DN 50 run with an elbow, 2.7 m up)",
         build: |doc, level| mep::run(doc, level, "create_pipe", -4000.0, None),
     },
     CreateEntry {
+        id: "duct",
         label: "Duct (400 × 200 run with an elbow, 3 m up)",
         build: |doc, level| mep::run(doc, level, "create_duct", -6000.0, Some(300.0)),
     },
     CreateEntry {
+        id: "cable_tray",
         label: "Cable tray (300 × 100, 3 m up)",
         build: |doc, level| mep::run(doc, level, "create_cable_tray", -8000.0, Some(300.0)),
     },
     CreateEntry {
+        id: "conduit",
         label: "Conduit (Ø20 run with an elbow, 2.7 m up)",
         build: |doc, level| mep::run(doc, level, "create_conduit", -10000.0, None),
     },
@@ -219,26 +135,6 @@ fn level_z(doc: &Document, level: Option<ElementId>) -> f64 {
         .map_or(0.0, |l| l.elevation.mm())
 }
 
-/// A model text note "Text" at the origin of the active level.
-fn text_note(doc: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-    let z = level_z(doc, level);
-    AnyCommand::from_tool(
-        "create_text_note",
-        &serde_json::json!({"content": "Text", "scope": "model", "origin": {"x": 0.0, "y": 0.0, "z": z}}),
-    )
-    .ok()
-}
-
-/// A 5 m model dimension along X on the active level.
-fn dimension(doc: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-    let z = level_z(doc, level);
-    AnyCommand::from_tool(
-        "create_dimension",
-        &serde_json::json!({"start": {"x": 0.0, "y": -1000.0, "z": z}, "end": {"x": 5000.0, "y": -1000.0, "z": z}, "offset": -500}),
-    )
-    .ok()
-}
-
 /// A model tag on the first taggable element with geometry.
 fn annotation_tag(doc: &Document, _level: Option<ElementId>) -> Option<AnyCommand> {
     let e = doc
@@ -264,24 +160,10 @@ mod structure {
         AnyCommand::from_tool(name, &args).ok()
     }
 
-    pub(super) fn column(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_column",
-            json!({"location": {"x": 0, "y": 0, "z": 0}, "level": level?, "height": 3000}),
-        )
-    }
-
     pub(super) fn structural_column(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
         cmd(
             "create_column",
             json!({"location": {"x": 0, "y": 0, "z": 0}, "level": level?, "height": 3000, "category": "structural_columns"}),
-        )
-    }
-
-    pub(super) fn beam(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_beam",
-            json!({"start": {"x": 0, "y": 0, "z": 3000}, "end": {"x": 6000, "y": 0, "z": 3000}, "level": level?}),
         )
     }
 
@@ -311,20 +193,6 @@ mod structure {
             json!({"kind": "slab", "level": level?, "outline": [
                 {"x": 0, "y": 0, "z": 0}, {"x": 10000, "y": 0, "z": 0},
                 {"x": 10000, "y": 8000, "z": 0}, {"x": 0, "y": 8000, "z": 0}]}),
-        )
-    }
-
-    pub(super) fn grid(_: &Document, _: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_grid",
-            json!({"start": {"x": 0, "y": -2000, "z": 0}, "end": {"x": 0, "y": 18000, "z": 0}}),
-        )
-    }
-
-    pub(super) fn reference_plane(_: &Document, _: Option<ElementId>) -> Option<AnyCommand> {
-        cmd(
-            "create_reference_plane",
-            json!({"origin": {"x": 0, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}}),
         )
     }
 }

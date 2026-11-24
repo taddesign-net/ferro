@@ -616,8 +616,11 @@ mod tests {
         ] {
             let r = rank(cat(), q, 5);
             assert!(
-                r.iter()
-                    .any(|x| matches!(x.action, SearchAction::Target(Target::Create(_)))),
+                r.iter().any(|x| match x.action {
+                    SearchAction::Target(Target::Create(_)) => true,
+                    SearchAction::Target(t) => t.tool().is_some(),
+                    _ => false,
+                }),
                 "{q}: {r:?}"
             );
         }

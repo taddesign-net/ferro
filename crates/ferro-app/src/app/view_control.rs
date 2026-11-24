@@ -888,7 +888,11 @@ impl FerroApp {
     /// Turn the active 3D view's stored section box on or off without
     /// losing it (`section_box_active`, ADR 0021 §3): one `set_view`.
     pub(crate) fn set_section_box_active(&mut self, on: bool) -> bool {
-        self.edit_view(|c: &mut SetView| c.settings.section_box_active = Some(on))
+        let ok = self.edit_view(|c: &mut SetView| c.settings.section_box_active = Some(on));
+        if ok {
+            self.views.section_hidden = false;
+        }
+        ok
     }
 }
 

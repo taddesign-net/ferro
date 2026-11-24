@@ -790,7 +790,10 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-17.7 app-ui + families: *Load Family* from the library on the Architecture tab (`load_family`)
   - [ ] M7-17.8 app-ui: *Project Parameters* window on the Manage tab (`set_parameter_definition`)
   - [ ] M7-17.9 app-ui: Phases window rename, reorder and delete (`set_phase`, `delete_phase`)
-  - [ ] M7-17.10 drawing-tools: interactive tools for the palette create entries (roof, ceiling, column, beam, grid, reference plane, stair, railing, room, text note, dimension, tag, model line) replacing the default-parameter placement behind their Ribbon buttons (ADR 0012)
+  - [~] M7-17.10 drawing-tools: interactive tools for the palette create entries (roof, ceiling, column, beam, grid, reference plane, stair, railing, room, text note, dimension, tag, model line) replacing the default-parameter placement behind their Ribbon buttons (ADR 0012) — roof by footprint, ceiling, column, beam, grid, reference plane, stair, railing, room, text and dimension done at the wave 3 merge; tag, model line, structural column, roof by extrusion, room separator open @agent-free3d
+  - [x] M7-17.11 integrator: wave 3 merged into the registry (ADR 0022 amendment 1): free 3D tools, Level tool, foundations menu, MEP runs and fittings group, curve edits menu, worksets, temporary hide / isolate targets, `TAB_ROW` (one AI button), `VIEW_CONTROL_BAR` with `Run::Bar`; AI tab entries removed @agent-integrator · branch `m7/wave3`
+    - accept: `cargo test -p ferro-app registry` passes (every tool, target, palette entry, app command and MCP tool has an entry or an `ELSEWHERE` row; the bar draws every bar entry); `ui_smoke` and `ux_one_ai_button_opens_the_setup` pass
+    - verify: a non-author opens the release build and sees Structure › Foundation menu, Systems runs, Modify › Curves and the bar tooltips
 
 ## Later (from the foundation review)
 

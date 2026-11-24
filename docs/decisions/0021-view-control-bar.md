@@ -137,7 +137,9 @@ Rules:
 - *Integration note (wave 3, owner feedback "Section Box must remember
   where it was cutting"):* `section_box_active` was built ahead of the
   rest of M7-16.2 on `m7/w3-edit-ux`, with exactly the name, default and
-  meaning above. The ribbon's *Section Box* (and later control 11) toggles
+  meaning above; at the wave 3 merge the single copy kept is the `View`
+  field of M7-16.2 (`View.section_box_active`, set through `set_view`'s
+  view settings), not a `View3D` variant field. The ribbon's *Section Box* (and later control 11) toggles
   it with one `set_view`: off keeps the box, on restores it; only a 3D
   view without a box gets the 5 % auto box. *Clear section* still removes
   plane and box. The section plane has no such flag: its *Hide* stays app

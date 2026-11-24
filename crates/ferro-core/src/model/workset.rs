@@ -149,6 +149,9 @@ fn is_standard(body: &ElementBody) -> bool {
             | ElementBody::TextNoteType(_)
             | ElementBody::DimensionType(_)
             | ElementBody::AnnotationTagType(_)
+            | ElementBody::FoundationType(_)
+            | ElementBody::MepCurveType(_)
+            | ElementBody::MepSystemType(_)
             | ElementBody::Workset(_)
     )
 }

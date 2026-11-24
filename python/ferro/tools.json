@@ -3998,6 +3998,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -4298,6 +4302,10 @@
           },
           "wall": {
             "description": "Host wall id",
+            "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
             "type": "integer"
           }
         },
@@ -5870,6 +5878,10 @@
               "bottom"
             ],
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6181,6 +6193,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6499,6 +6515,10 @@
               "bottom"
             ],
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6810,6 +6830,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7124,6 +7148,10 @@
               "bottom"
             ],
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7431,6 +7459,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7745,6 +7777,10 @@
               "bottom"
             ],
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -8052,6 +8088,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -8354,6 +8394,10 @@
           "type": {
             "description": "Flex curve type id",
             "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -8620,6 +8664,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -8922,6 +8970,10 @@
           "type": {
             "description": "Flex curve type id",
             "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -9188,6 +9240,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -9415,6 +9471,10 @@
               "integer",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [],
@@ -9483,6 +9543,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -9562,6 +9626,10 @@
           },
           "system_type": {
             "description": "System type id",
+            "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
             "type": "integer"
           }
         },

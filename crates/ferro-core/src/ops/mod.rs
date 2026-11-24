@@ -105,6 +105,7 @@ mod envelope_tests;
 mod family_tests;
 #[cfg(test)]
 mod foundation_tests;
+#[cfg(test)]
 mod mep_tests;
 #[cfg(test)]
 mod structure_tests;

@@ -309,7 +309,10 @@ mod file_tests {
         let bw = back.elements().find(|e| e.uid == uid(&w)).unwrap().id;
         assert_eq!(bv.workset_visibility[0].workset, bw);
         assert_eq!(back.default_workset(), Some(bw));
-        let walls: Vec<_> = back.by_category(Category::Walls).collect();
+        let walls: Vec<_> = back
+            .by_category(Category::Walls)
+            .filter(|e| e.as_wall().is_some())
+            .collect();
         assert!(!walls.is_empty());
         assert!(walls.iter().all(|e| e.workset == Some(bw)));
         assert_eq!(back.len(), s.doc().len());

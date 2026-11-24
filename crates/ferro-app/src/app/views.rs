@@ -47,7 +47,7 @@ pub struct ViewState {
     /// The section indicator's Hide: the active 3D view's cut is kept but
     /// not drawn (app state, never saved; shown again when the view or its
     /// cut changes).
-    section_hidden: bool,
+    pub(super) section_hidden: bool,
 }
 
 /// What the section indicator shows for the active 3D view: its
@@ -469,7 +469,7 @@ impl FerroApp {
             _ => {
                 let ok = self.edit_view(|c| {
                     if b.is_some() {
-                        c.section_box_active = Some(true);
+                        c.settings.section_box_active = Some(true);
                     }
                     c.section_box = Some(b.map(Box::new));
                 });
@@ -479,15 +479,6 @@ impl FerroApp {
                 ok
             }
         }
-    }
-
-    /// Turn the 3D view's section box on / off keeping its extents (one `set_view`).
-    pub(crate) fn set_section_box_active(&mut self, on: bool) -> bool {
-        let ok = self.edit_view(|c| c.section_box_active = Some(on));
-        if ok {
-            self.views.section_hidden = false;
-        }
-        ok
     }
 
     /// The section indicator's state: `Some` while the active view is a 3D

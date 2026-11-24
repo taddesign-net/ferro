@@ -542,8 +542,7 @@ fn align_edge_direction_degenerate_and_tolerance_edge() {
     use ferro_core::math::tol::VERTEX_TOL;
     // Zero direction: no plane.
     assert!(
-        align_edge_normal(Point3::ORIGIN, Vec3::ZERO, &tr(Point3::ORIGIN, None), None)
-            .is_none()
+        align_edge_normal(Point3::ORIGIN, Vec3::ZERO, &tr(Point3::ORIGIN, None), None).is_none()
     );
     // Target on the line: a plane through it all the same (no motion).
     let n = align_edge_normal(
@@ -554,8 +553,7 @@ fn align_edge_direction_degenerate_and_tolerance_edge() {
     )
     .unwrap();
     assert!(n.dot(Vec3::X).abs() < 1e-12);
-    let v =
-        align_edge_normal(Point3::ORIGIN, Vec3::Z, &tr(Point3::ORIGIN, None), None).unwrap();
+    let v = align_edge_normal(Point3::ORIGIN, Vec3::Z, &tr(Point3::ORIGIN, None), None).unwrap();
     assert!(v.dot(Vec3::Z).abs() < 1e-12, "vertical edge, target on it");
     // Within VERTEX_TOL of the line counts as on it; twice off does not.
     let near = align_edge_normal(

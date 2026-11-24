@@ -13,7 +13,7 @@ use super::command_search::SearchAction;
 use super::icons::Icon;
 use super::ribbon::RibbonTab;
 use super::tool_strip;
-use crate::app::{Autonomy, FerroApp};
+use crate::app::FerroApp;
 use crate::app_settings::OrbitStyle;
 use crate::keymap::{KeyScheme, Target};
 use eframe::egui;
@@ -87,15 +87,133 @@ pub enum AppCommand {
     DesignOptions,
     Renovate(RenovationStatus),
     AiConsole,
-    ChatSettings,
-    ConnectAgent,
-    AutonomyPropose,
-    AutonomyApply,
-    AcceptProposal,
-    RejectProposal,
     ManagePlugins,
     ReloadPlugins,
     NewPlugin,
+    /// A model curve edit on the selection with default values (ADR 0014 §7).
+    CurveEdit(CurveEdit),
+    /// Enable worksharing, or open the Project Browser's Worksets (ADR 0020).
+    Worksets,
+    /// Cap the open ends of the selected MEP curves, else of all (ADR 0019).
+    MepCaps,
+    /// Place the fittings again at the ends of the selected MEP curves.
+    RegenerateMepFittings,
+}
+
+/// A model curve edit of the Curves menu: each runs its `verb_curves`
+/// command on the selected model lines with the defaults below.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurveEdit {
+    /// Split at the middle.
+    Split,
+    /// Extend the end by 1000 mm.
+    Extend,
+    /// Merge into one curve.
+    Merge,
+    /// Fillet two curves with a 500 mm radius.
+    Fillet,
+    /// Chamfer two curves by 500 mm.
+    Chamfer,
+    /// Blend the end of the first into the start of the second.
+    Blend,
+    /// Offset by 500 mm.
+    Offset,
+    /// Rebuild through 10 points.
+    Rebuild,
+    /// Divide into 4 equal curves.
+    Divide,
+}
+
+impl CurveEdit {
+    /// Every curve edit, in menu order.
+    pub const ALL: [CurveEdit; 9] = [
+        CurveEdit::Split,
+        CurveEdit::Extend,
+        CurveEdit::Merge,
+        CurveEdit::Fillet,
+        CurveEdit::Chamfer,
+        CurveEdit::Blend,
+        CurveEdit::Offset,
+        CurveEdit::Rebuild,
+        CurveEdit::Divide,
+    ];
+
+    /// How many model lines it needs: (fewest, most).
+    fn arity(self) -> (usize, usize) {
+        match self {
+            CurveEdit::Fillet | CurveEdit::Chamfer | CurveEdit::Blend => (2, 2),
+            CurveEdit::Merge => (2, usize::MAX),
+            _ => (1, usize::MAX),
+        }
+    }
+
+    /// The command for `curves` (mm).
+    fn command(self, curves: &[ferro_core::ElementId]) -> Option<ferro_core::AnyCommand> {
+        use serde_json::json;
+        let (name, args) = match self {
+            CurveEdit::Split => ("split_curves", json!({"curves": curves, "params": [0.5]})),
+            CurveEdit::Extend => (
+                "extend_curves",
+                json!({"curves": curves, "curve_end": "end", "length": 1000.0}),
+            ),
+            CurveEdit::Merge => ("merge_curves", json!({ "curves": curves })),
+            CurveEdit::Fillet => ("fillet_curves", json!({"curves": curves, "radius": 500.0})),
+            CurveEdit::Chamfer => (
+                "chamfer_curves",
+                json!({"curves": curves, "distance": 500.0}),
+            ),
+            CurveEdit::Blend => (
+                "blend_curves",
+                json!({"first": {"curve": curves.first()?, "end": "end"},
+                       "second": {"curve": curves.get(1)?, "end": "start"}}),
+            ),
+            CurveEdit::Offset => (
+                "offset_curves",
+                json!({"curves": curves, "distance": 500.0}),
+            ),
+            CurveEdit::Rebuild => (
+                "rebuild_curves",
+                json!({"curves": curves, "point_count": 10}),
+            ),
+            CurveEdit::Divide => (
+                "divide_curves",
+                json!({"curves": curves, "count": 4, "split": true}),
+            ),
+        };
+        ferro_core::AnyCommand::from_tool(name, &args).ok()
+    }
+}
+
+/// The selected model lines, in id order.
+fn selected_model_curves(app: &FerroApp) -> Vec<ferro_core::ElementId> {
+    let doc = app.doc();
+    let mut v: Vec<_> = app
+        .selection
+        .iter()
+        .copied()
+        .filter(|id| {
+            doc.get(*id)
+                .is_some_and(|e| matches!(e.body, ferro_core::ElementBody::ModelCurve(_)))
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// The selected MEP curves, in id order.
+fn selected_mep_curves(app: &FerroApp) -> Vec<ferro_core::ElementId> {
+    let doc = app.doc();
+    let mut v: Vec<_> = app
+        .selection
+        .iter()
+        .copied()
+        .filter(|id| {
+            doc.get(*id)
+                .is_some_and(|e| matches!(e.body, ferro_core::ElementBody::MepCurve(_)))
+        })
+        .collect();
+    v.sort();
+    v
 }
 
 /// Disabled reason shared by commands that act on the selection.
@@ -166,15 +284,13 @@ impl AppCommand {
             C::DesignOptions => 34,
             C::Renovate(_) => 35,
             C::AiConsole => 36,
-            C::ChatSettings => 37,
-            C::ConnectAgent => 38,
-            C::AutonomyPropose => 39,
-            C::AutonomyApply => 40,
-            C::AcceptProposal => 41,
-            C::RejectProposal => 42,
-            C::ManagePlugins => 43,
-            C::ReloadPlugins => 44,
-            C::NewPlugin => 45,
+            C::ManagePlugins => 37,
+            C::ReloadPlugins => 38,
+            C::NewPlugin => 39,
+            C::CurveEdit(_) => 40,
+            C::Worksets => 41,
+            C::MepCaps => 42,
+            C::RegenerateMepFittings => 43,
         }
     }
 
@@ -215,16 +331,14 @@ impl AppCommand {
             C::Phases,
             C::DesignOptions,
             C::AiConsole,
-            C::ChatSettings,
-            C::ConnectAgent,
-            C::AutonomyPropose,
-            C::AutonomyApply,
-            C::AcceptProposal,
-            C::RejectProposal,
             C::ManagePlugins,
             C::ReloadPlugins,
             C::NewPlugin,
+            C::Worksets,
+            C::MepCaps,
+            C::RegenerateMepFittings,
         ];
+        v.extend(CurveEdit::ALL.map(C::CurveEdit));
         v.extend(
             [
                 StandardView::Iso,
@@ -265,9 +379,19 @@ impl AppCommand {
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
             ),
-            C::AcceptProposal | C::RejectProposal => {
-                ok_if(app.proposal.is_some(), "No open proposal")
+            C::CurveEdit(c) => {
+                let (lo, hi) = c.arity();
+                let n = selected_model_curves(app).len();
+                match (lo, hi) {
+                    (2, 2) => ok_if(n == 2, "Select two model lines"),
+                    (2, _) => ok_if(n >= 2, "Select two or more model lines"),
+                    _ => ok_if(n >= 1, "Select model lines first"),
+                }
             }
+            C::RegenerateMepFittings => ok_if(
+                !selected_mep_curves(app).is_empty(),
+                "Select pipes, ducts, cable trays or conduits first",
+            ),
             _ => Ok(()),
         }
     }
@@ -284,8 +408,6 @@ impl AppCommand {
             C::DisplayStyle(s) => app.display_style() == s,
             C::Orbit(s) => app.settings.orbit_style == s,
             C::KeyScheme(s) => app.keymap.scheme == s,
-            C::AutonomyPropose => app.autonomy == Autonomy::Propose,
-            C::AutonomyApply => app.autonomy == Autonomy::Apply,
             _ => false,
         }
     }
@@ -334,6 +456,9 @@ pub enum Run {
     /// Draws its own control (a dropdown or a list that changes at run
     /// time); not in the palette.
     Widget(fn(&mut FerroApp, &mut egui::Ui, &RegistryEntry)),
+    /// A control of the View Control Bar ([`VIEW_CONTROL_BAR`]), drawn by
+    /// the bar with this entry's icon and tooltip; not in the palette.
+    Bar,
     /// Shown disabled with this reason until the feature lands.
     Pending(&'static str),
 }
@@ -371,6 +496,9 @@ const E: RegistryEntry = RegistryEntry {
     mcp: &[],
     shortcut: "",
 };
+
+/// An entry with no id: what a lookup of a missing id falls back to.
+pub const BLANK: RegistryEntry = E;
 
 /// What an entry looks like now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -428,7 +556,7 @@ impl RegistryEntry {
             Run::Target(t) => target_state(app, t),
             Run::App(c) => (c.available(app), c.is_on(app)),
             Run::Pending(why) => (Err(why), false),
-            Run::Create(_) | Run::Menu | Run::Widget(_) => (Ok(()), false),
+            Run::Create(_) | Run::Menu | Run::Widget(_) | Run::Bar => (Ok(()), false),
         };
         EntryState { enabled, on }
     }
@@ -480,9 +608,19 @@ fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
         Target::Delete => ok_if(any || !app.sub_sel.is_empty(), SELECT_FIRST),
         Target::Pin => ok_if(pinned(false), "Select unpinned elements first"),
         Target::Unpin => ok_if(pinned(true), "Select pinned elements first"),
+        Target::HideCategory
+        | Target::TemporaryHide
+        | Target::TemporaryIsolate
+        | Target::TemporaryHideCategory
+        | Target::TemporaryIsolateCategory => ok_if(any, SELECT_FIRST),
+        Target::ResetTemporaryHide => ok_if(
+            app.temporary_view().is_active(),
+            "Nothing is temporarily hidden",
+        ),
         _ => Ok(()),
     };
-    (enabled, false)
+    let on = t == Target::RevealHidden && app.temporary_view().reveal;
+    (enabled, on)
 }
 
 /// The entry with stable id `id`.
@@ -599,22 +737,44 @@ impl FerroApp {
                 super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser)
             }
             C::Renovate(s) => self.renovate(s),
-            C::AiConsole => {
-                super::dock::open_panel(self, super::dock::DockPanel::AiConsole);
-                self.console.focus_input = true;
-            }
-            C::ChatSettings => self.chat.show_settings = true,
-            C::ConnectAgent => self.show_agents = true,
-            C::AutonomyPropose => self.autonomy = Autonomy::Propose,
-            C::AutonomyApply => self.autonomy = Autonomy::Apply,
-            C::AcceptProposal => self.accept_proposal(),
-            C::RejectProposal => self.reject_proposal(),
+            C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
             C::ReloadPlugins => {
                 self.reload_plugins();
                 self.say("Plugins reloaded", false);
             }
             C::NewPlugin => self.plugins.new_name = Some(String::new()),
+            C::CurveEdit(c) => {
+                let curves = selected_model_curves(self);
+                if let Some(cmd) = c.command(&curves) {
+                    self.run(cmd);
+                }
+            }
+            C::Worksets => {
+                if self.session.doc().is_workshared() {
+                    super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser);
+                } else {
+                    self.enable_worksharing();
+                }
+            }
+            C::MepCaps => {
+                let elements = selected_mep_curves(self);
+                if let Ok(cmd) = ferro_core::AnyCommand::from_tool(
+                    "create_mep_caps",
+                    &serde_json::json!({ "elements": elements }),
+                ) {
+                    self.run(cmd);
+                }
+            }
+            C::RegenerateMepFittings => {
+                let elements = selected_mep_curves(self);
+                if let Ok(cmd) = ferro_core::AnyCommand::from_tool(
+                    "regenerate_mep_fittings",
+                    &serde_json::json!({ "elements": elements }),
+                ) {
+                    self.run(cmd);
+                }
+            }
         }
     }
 }
@@ -622,7 +782,7 @@ impl FerroApp {
 // ------------------------------------------------------------ entries
 
 use AppCommand as A;
-use Run::{App, Create, Menu, Pending, Widget};
+use Run::{App, Bar, Create, Menu, Pending, Widget};
 
 const fn tool(id: &'static str, label: &'static str, icon: Icon, t: Target) -> RegistryEntry {
     RegistryEntry {
@@ -758,18 +918,14 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "roof",
         label: "Roof",
         icon: Icon::Roof,
-        tip: "Roof by footprint or by extrusion",
+        tip: "Roof by footprint (pick walls, or sketch in 3D) or by extrusion",
         run: Menu,
         ..E
     },
     RegistryEntry {
-        id: "roof_hip",
-        label: "Roof by Footprint",
-        icon: Icon::Roof,
-        tip: "Hip roof over the walls of the active level (30°)",
-        run: Create("roof_hip"),
+        tip: "Roof by footprint: pick walls (o= overhang, s= slope) or sketch the outline in 3D",
         mcp: &["create_roof"],
-        ..E
+        ..tool("roof_by_footprint", "Roof", Icon::Roof, Target::Roof)
     },
     RegistryEntry {
         id: "roof_extrusion",
@@ -777,53 +933,32 @@ pub const ENTRIES: &[RegistryEntry] = &[
         icon: Icon::RoofExtrusion,
         tip: "Gable roof extruded from a profile",
         run: Create("roof_extrusion"),
-        mcp: &["create_roof"],
         ..E
     },
     RegistryEntry {
-        id: "ceiling",
-        label: "Ceiling",
-        icon: Icon::Ceiling,
-        tip: "Ceiling at 2700 over the active level",
-        run: Create("ceiling"),
+        tip: "Ceiling: click inside a room (h= height) or sketch in 3D",
         mcp: &["create_ceiling"],
-        ..E
+        ..tool("ceiling", "Ceiling", Icon::Ceiling, Target::Ceiling)
     },
     RegistryEntry {
-        id: "column",
-        label: "Column",
-        icon: Icon::Column,
-        tip: "Architectural column on the active level",
-        run: Create("column"),
+        tip: "Architectural column: click a point (top at the next level), a window over grids, or slanted in 3D",
         mcp: &["create_column"],
-        ..E
+        ..tool("column", "Column", Icon::Column, Target::Column)
     },
     RegistryEntry {
-        id: "stair",
-        label: "Stair",
-        icon: Icon::Stair,
-        tip: "Straight stair to the next level",
-        run: Create("stair"),
+        tip: "Stair: run from bottom to top in 3D (n= risers) or on the level",
         mcp: &["create_stair"],
-        ..E
+        ..tool("stair", "Stair", Icon::Stair, Target::Stair)
     },
     RegistryEntry {
-        id: "railing",
-        label: "Railing",
-        icon: Icon::Railing,
-        tip: "Railing on the last stair, else a 3 m run",
-        run: Create("railing"),
+        tip: "Railing: draw its path on the level or in 3D",
         mcp: &["create_railing"],
-        ..E
+        ..tool("railing", "Railing", Icon::Railing, Target::Railing)
     },
     RegistryEntry {
-        id: "room",
-        label: "Room",
-        icon: Icon::Room,
-        tip: "Room in the space bounded by walls and separation lines",
-        run: Create("room"),
+        tip: "Room: click inside a space bounded by walls and separation lines",
         mcp: &["create_room"],
-        ..E
+        ..tool("room", "Room", Icon::Room, Target::Room)
     },
     RegistryEntry {
         id: "room_separation",
@@ -841,6 +976,105 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "A model line on the active level",
         run: Create("model_line"),
         mcp: &["create_model_curve"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_edits",
+        label: "Curves",
+        long: "Curve edits",
+        icon: Icon::ModelLine,
+        tip: "Split, extend, merge, fillet, chamfer, blend, offset, rebuild or divide the selected model lines",
+        run: Menu,
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_split",
+        label: "Split",
+        long: "Split curves",
+        icon: Icon::Cut,
+        tip: "Split the selected model lines at their middle",
+        run: App(A::CurveEdit(CurveEdit::Split)),
+        mcp: &["split_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_extend",
+        label: "Extend",
+        long: "Extend curves",
+        icon: Icon::ModelLine,
+        tip: "Extend the end of the selected model lines by 1000 mm",
+        run: App(A::CurveEdit(CurveEdit::Extend)),
+        mcp: &["extend_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_merge",
+        label: "Merge",
+        long: "Merge curves",
+        icon: Icon::Join,
+        tip: "Merge the selected model lines into one",
+        run: App(A::CurveEdit(CurveEdit::Merge)),
+        mcp: &["merge_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_fillet",
+        label: "Fillet",
+        long: "Fillet curves",
+        icon: Icon::Arc,
+        tip: "Fillet two model lines with a 500 mm radius",
+        run: App(A::CurveEdit(CurveEdit::Fillet)),
+        mcp: &["fillet_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_chamfer",
+        label: "Chamfer",
+        long: "Chamfer curves",
+        icon: Icon::Polygon,
+        tip: "Chamfer two model lines by 500 mm",
+        run: App(A::CurveEdit(CurveEdit::Chamfer)),
+        mcp: &["chamfer_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_blend",
+        label: "Blend",
+        long: "Blend curves",
+        icon: Icon::Arc,
+        tip: "Blend the end of the first model line into the start of the second",
+        run: App(A::CurveEdit(CurveEdit::Blend)),
+        mcp: &["blend_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_offset",
+        label: "Offset",
+        long: "Offset curves",
+        icon: Icon::Offset,
+        tip: "Offset the selected model lines by 500 mm",
+        run: App(A::CurveEdit(CurveEdit::Offset)),
+        mcp: &["offset_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_rebuild",
+        label: "Rebuild",
+        long: "Rebuild curves",
+        icon: Icon::Reload,
+        tip: "Rebuild the selected model lines through 10 points",
+        run: App(A::CurveEdit(CurveEdit::Rebuild)),
+        mcp: &["rebuild_curves"],
+        ..E
+    },
+    RegistryEntry {
+        id: "curve_divide",
+        label: "Divide",
+        long: "Divide curves",
+        icon: Icon::Cut,
+        tip: "Divide the selected model lines into 4 equal curves",
+        run: App(A::CurveEdit(CurveEdit::Divide)),
+        mcp: &["divide_curves"],
         ..E
     },
     RegistryEntry {
@@ -863,31 +1097,28 @@ pub const ENTRIES: &[RegistryEntry] = &[
     },
     RegistryEntry {
         id: "create_level",
-        label: "Level",
+        label: "Levels",
+        long: "Create a level by name and elevation",
         icon: Icon::Level,
-        tip: "Create a level",
+        tip: "Create a level by name and elevation",
         run: Widget(super::ribbon::level_widget),
         mcp: &["create_level"],
         ..E
     },
     RegistryEntry {
-        id: "grid",
-        label: "Grid",
-        icon: Icon::Grid,
-        tip: "A grid line on the active level",
-        run: Create("grid"),
-        mcp: &["create_grid"],
-        ..E
+        tip: "Level: click a height or pick faces (3000 *4 adds four levels above the top one)",
+        mcp: &["create_level"],
+        ..tool("level", "Level", Icon::Level, Target::Level)
     },
     RegistryEntry {
-        id: "reference_plane",
-        label: "Ref Plane",
-        long: "Reference plane",
-        icon: Icon::ReferencePlane,
-        tip: "A reference plane on the active level",
-        run: Create("reference_plane"),
+        tip: "Grid: draw a line, or several in a row",
+        mcp: &["create_grid"],
+        ..tool("grid", "Grid", Icon::Grid, Target::Grid)
+    },
+    RegistryEntry {
+        tip: "Reference plane: 2 points (vertical) or 3 points",
         mcp: &["create_reference_plane"],
-        ..E
+        ..tool("reference_plane", "Reference Plane", Icon::ReferencePlane, Target::ReferencePlane)
     },
     // Structure
     RegistryEntry {
@@ -900,40 +1131,59 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..E
     },
     RegistryEntry {
-        id: "beam",
-        label: "Beam",
-        icon: Icon::Beam,
-        tip: "Beam on the active level",
-        run: Create("beam"),
+        tip: "Beam: on the level, by 2 points in 3D, or as a chain",
         mcp: &["create_beam"],
-        ..E
+        ..tool("beam", "Beam", Icon::Beam, Target::Beam)
     },
     RegistryEntry {
         id: "foundation",
         label: "Foundation",
         icon: Icon::Foundation,
-        run: Pending("Isolated and wall foundations arrive with ADR 0015 wave B (no create command yet)"),
+        tip: "Isolated footing, wall foundation or foundation slab",
+        run: Menu,
+        ..E
+    },
+    RegistryEntry {
+        id: "foundation_isolated",
+        label: "Isolated",
+        long: "Isolated foundation",
+        icon: Icon::Foundation,
+        tip: "Isolated footing 1500 × 1500 on the active level",
+        run: Create("foundation_isolated"),
+        mcp: &["create_foundation"],
+        ..E
+    },
+    RegistryEntry {
+        id: "foundation_wall",
+        label: "Wall",
+        long: "Wall foundation",
+        icon: Icon::Foundation,
+        tip: "Wall foundation under the first wall without one",
+        run: Create("foundation_wall"),
+        mcp: &["create_foundation"],
+        ..E
+    },
+    RegistryEntry {
+        id: "foundation_slab",
+        label: "Slab",
+        long: "Foundation slab",
+        icon: Icon::Foundation,
+        tip: "Foundation slab 10 × 8 m on the active level",
+        run: Create("foundation_slab"),
+        mcp: &["create_foundation"],
         ..E
     },
     // Annotate
     RegistryEntry {
-        id: "dimension",
-        label: "Dimension",
-        icon: Icon::Dimension,
-        tip: "Aligned dimension",
-        run: Create("dimension"),
+        tip: "Aligned dimension: 2 points, then its placement",
         mcp: &["create_dimension"],
-        ..E
+        ..tool("dimension", "Dimension", Icon::Dimension, Target::Dimension)
     },
     RegistryEntry {
-        id: "text_note",
-        label: "Text",
         long: "Text note",
-        icon: Icon::TextNote,
-        tip: "Text note",
-        run: Create("text_note"),
+        tip: "Text note: click, type and press Enter",
         mcp: &["create_text_note"],
-        ..E
+        ..tool("text_note", "Text", Icon::TextNote, Target::TextNote)
     },
     RegistryEntry {
         id: "annotation_tag",
@@ -950,28 +1200,56 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "duct",
         label: "Duct",
         icon: Icon::Duct,
-        run: Pending("Duct tool arrives with MEP (ADR 0019)"),
+        tip: "Duct run 400 × 200 with an elbow, 3 m above the active level",
+        run: Create("duct"),
+        mcp: &["create_duct"],
         ..E
     },
     RegistryEntry {
         id: "pipe",
         label: "Pipe",
         icon: Icon::Pipe,
-        run: Pending("Pipe tool arrives with MEP (ADR 0019)"),
+        tip: "Pipe run DN 50 with an elbow, 2.7 m above the active level",
+        run: Create("pipe"),
+        mcp: &["create_pipe"],
         ..E
     },
     RegistryEntry {
         id: "cable_tray",
         label: "Cable Tray",
         icon: Icon::CableTray,
-        run: Pending("Cable Tray tool arrives with MEP (ADR 0019)"),
+        tip: "Cable tray 300 × 100, 3 m above the active level",
+        run: Create("cable_tray"),
+        mcp: &["create_cable_tray"],
         ..E
     },
     RegistryEntry {
         id: "conduit",
         label: "Conduit",
         icon: Icon::Conduit,
-        run: Pending("Conduit tool arrives with MEP (ADR 0019)"),
+        tip: "Conduit Ø20 run with an elbow, 2.7 m above the active level",
+        run: Create("conduit"),
+        mcp: &["create_conduit"],
+        ..E
+    },
+    RegistryEntry {
+        id: "mep_caps",
+        label: "Caps",
+        long: "Cap open ends",
+        icon: Icon::Pipe,
+        tip: "Cap the open ends of the selected MEP curves (all when none is selected)",
+        run: App(A::MepCaps),
+        mcp: &["create_mep_caps"],
+        ..E
+    },
+    RegistryEntry {
+        id: "regenerate_mep_fittings",
+        label: "Fittings",
+        long: "Regenerate MEP fittings",
+        icon: Icon::Reload,
+        tip: "Place the fittings again at the ends of the selected MEP curves",
+        run: App(A::RegenerateMepFittings),
+        mcp: &["regenerate_mep_fittings"],
         ..E
     },
     // Collaborate (ADR 0020)
@@ -979,7 +1257,9 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "worksets",
         label: "Worksets",
         icon: Icon::Worksets,
-        run: Pending("Worksets arrive with worksharing phase 1 (ADR 0020)"),
+        tip: "Enable worksharing, or manage worksets in the Project Browser",
+        run: App(A::Worksets),
+        mcp: &["create_workset"],
         ..E
     },
     RegistryEntry {
@@ -1057,6 +1337,70 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Unhide everything hidden in this view",
         ..tool("unhide_all", "Unhide all", Icon::Unhide, Target::UnhideAll)
+    },
+    RegistryEntry {
+        tip: "Hide the categories of the selection in this view",
+        mcp: &["set_view"],
+        ..tool(
+            "hide_category",
+            "Hide category in view",
+            Icon::Hide,
+            Target::HideCategory,
+        )
+    },
+    RegistryEntry {
+        tip: "Hide the selection for now (not saved; cyan frame)",
+        ..tool(
+            "temporary_hide",
+            "Hide element",
+            Icon::HideIsolate,
+            Target::TemporaryHide,
+        )
+    },
+    RegistryEntry {
+        tip: "Show only the selection for now (not saved; cyan frame)",
+        ..tool(
+            "temporary_isolate",
+            "Isolate element",
+            Icon::HideIsolate,
+            Target::TemporaryIsolate,
+        )
+    },
+    RegistryEntry {
+        tip: "Hide the categories of the selection for now (not saved)",
+        ..tool(
+            "temporary_hide_category",
+            "Hide category",
+            Icon::HideIsolate,
+            Target::TemporaryHideCategory,
+        )
+    },
+    RegistryEntry {
+        tip: "Show only the categories of the selection for now (not saved)",
+        ..tool(
+            "temporary_isolate_category",
+            "Isolate category",
+            Icon::HideIsolate,
+            Target::TemporaryIsolateCategory,
+        )
+    },
+    RegistryEntry {
+        tip: "End temporary hide / isolate",
+        ..tool(
+            "reset_temporary_hide",
+            "Reset temporary hide / isolate",
+            Icon::HideIsolate,
+            Target::ResetTemporaryHide,
+        )
+    },
+    RegistryEntry {
+        tip: "Reveal hidden elements in magenta (right-click the bulb to unhide)",
+        ..tool(
+            "reveal_hidden",
+            "Reveal hidden elements",
+            Icon::RevealHidden,
+            Target::RevealHidden,
+        )
     },
     RegistryEntry {
         id: "copy",
@@ -1538,63 +1882,141 @@ pub const ENTRIES: &[RegistryEntry] = &[
     // AI
     RegistryEntry {
         id: "ai_console",
-        label: "AI Console",
+        label: "AI",
+        long: "AI: connect and chat",
         icon: Icon::Ai,
-        tip: "Chat with an AI model in the AI Console panel",
+        tip: "AI: open the AI panel (connect and chat there)",
         run: App(A::AiConsole),
         ..E
     },
+    // View Control Bar (ADR 0021 §1)
     RegistryEntry {
-        id: "chat_settings",
-        label: "Chat settings",
-        icon: Icon::Settings,
-        tip: "Provider, model, endpoint and key",
-        run: App(A::ChatSettings),
+        id: "view_scale",
+        label: "Scale",
+        icon: Icon::ViewScale,
+        tip: "View scale: paper text, dimension ticks and tags are drawn at paper size × n",
+        run: Bar,
+        mcp: &["set_view"],
         ..E
     },
     RegistryEntry {
-        id: "connect_agent",
-        label: "Connect agent",
-        long: "Connect an AI agent",
-        icon: Icon::Agent,
-        tip: "Connect an AI agent (MCP) to this model through Ferro Link",
-        run: App(A::ConnectAgent),
+        id: "detail_level",
+        label: "Detail Level",
+        icon: Icon::DetailMedium,
+        tip: "Detail level of the view",
+        run: Bar,
+        mcp: &["set_view"],
         ..E
     },
     RegistryEntry {
-        id: "autonomy_propose",
-        label: "Propose",
-        long: "Agent changes: Propose",
-        icon: Icon::Accept,
-        tip: "Agent changes wait for your review (Accept / Reject)",
-        run: App(A::AutonomyPropose),
+        id: "display_style",
+        label: "Display Style",
+        icon: Icon::StyleShaded,
+        tip: "Display style of the view",
+        run: Bar,
+        mcp: &["set_view"],
         ..E
     },
     RegistryEntry {
-        id: "autonomy_apply",
-        label: "Apply directly",
-        long: "Agent changes: Apply directly",
-        icon: Icon::Agent,
-        tip: "Agent changes apply at once (each is one undo step)",
-        run: App(A::AutonomyApply),
+        id: "sun_path",
+        label: "Sun Path",
+        icon: Icon::SunPath,
+        tip: "Sun path",
+        run: Pending(super::view_control_bar::SUN_REASON),
         ..E
     },
     RegistryEntry {
-        id: "accept_proposal",
-        label: "Accept",
-        long: "Accept proposal",
-        icon: Icon::Accept,
-        tip: "Accept the agent's proposal",
-        run: App(A::AcceptProposal),
+        id: "shadows",
+        label: "Shadows",
+        icon: Icon::Shadows,
+        tip: "Shadows",
+        run: Pending(super::view_control_bar::SUN_REASON),
         ..E
     },
     RegistryEntry {
-        id: "reject_proposal",
-        label: "Reject",
-        long: "Reject proposal",
-        icon: Icon::Reject,
-        tip: "Reject the agent's proposal",
-        run: App(A::RejectProposal),
+        id: "crop_view",
+        label: "Crop View",
+        icon: Icon::CropView,
+        tip: "Crop view",
+        run: Bar,
+        mcp: &["set_view"],
+        ..E
+    },
+    RegistryEntry {
+        id: "show_crop_region",
+        label: "Show Crop Region",
+        icon: Icon::CropRegion,
+        tip: "Show crop region",
+        run: Bar,
+        mcp: &["set_view"],
+        ..E
+    },
+    RegistryEntry {
+        id: "temporary_view_properties",
+        label: "Temporary View Properties",
+        icon: Icon::TemporaryViewProperties,
+        tip: "Temporary view properties",
+        run: Pending(super::view_control_bar::TEMPORARY_PROPERTIES_REASON),
+        ..E
+    },
+    RegistryEntry {
+        id: "hide_isolate",
+        label: "Temporary Hide/Isolate",
+        icon: Icon::HideIsolate,
+        tip: "Temporary hide / isolate (not saved)",
+        run: Bar,
+        ..E
+    },
+    RegistryEntry {
+        id: "apply_temporary_hide",
+        label: "Apply Hide/Isolate to View",
+        icon: Icon::HideIsolate,
+        tip: "Make the temporary hide / isolate permanent in the view (one undo step)",
+        run: Bar,
+        mcp: &["set_view"],
+        ..E
+    },
+    RegistryEntry {
+        id: "worksharing_display",
+        label: "Worksharing Display",
+        icon: Icon::WorksharingDisplay,
+        tip: "Worksharing display",
+        run: Bar,
+        mcp: &["set_view"],
+        ..E
+    },
+    RegistryEntry {
+        id: "analytical_model",
+        label: "Analytical Model",
+        icon: Icon::AnalyticalModel,
+        tip: "Analytical model",
+        run: Pending(super::view_control_bar::ANALYTICAL_REASON),
+        ..E
+    },
+    RegistryEntry {
+        id: "phase_picker",
+        label: "Phase",
+        icon: Icon::Phases,
+        tip: "Phase and phase filter of the view",
+        run: Bar,
+        mcp: &["set_view"],
+        ..E
+    },
+    RegistryEntry {
+        id: "design_option_picker",
+        label: "Design Option",
+        icon: Icon::Options,
+        tip: "Design options: the combination shown, and the option edited",
+        run: Bar,
+        ..E
+    },
+    RegistryEntry {
+        id: "active_workset",
+        label: "Active Workset",
+        icon: Icon::Worksets,
+        tip: "Active workset: new elements go to it (yours only, not saved)",
+        run: Bar,
+        mcp: &["set_element_workset"],
         ..E
     },
     // Plugins
@@ -1735,7 +2157,11 @@ const RENOVATION: RibbonGroup = group(
 
 const DATUM: RibbonGroup = group(
     "Datum",
-    &[Large("create_level"), Stack(&["grid", "reference_plane"])],
+    &[
+        Large("level"),
+        Stack(&["grid", "reference_plane"]),
+        Large("create_level"),
+    ],
 );
 
 /// Every Ribbon tab and its groups (the contextual tab last).
@@ -1750,7 +2176,7 @@ pub const RIBBON: &[TabLayout] = &[
                     Large("floor"),
                     Large("door"),
                     Large("window"),
-                    Slot::Menu("roof", &["roof_hip", "roof_extrusion"]),
+                    Slot::Menu("roof", &["roof_by_footprint", "roof_extrusion"]),
                     Stack(&["ceiling", "column", "model_line"]),
                 ],
             ),
@@ -1773,7 +2199,10 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Large("structural_column"),
                     Large("beam"),
-                    Large("foundation"),
+                    Slot::Menu(
+                        "foundation",
+                        &["foundation_isolated", "foundation_wall", "foundation_slab"],
+                    ),
                 ],
             ),
             DATUM,
@@ -1785,6 +2214,10 @@ pub const RIBBON: &[TabLayout] = &[
             group("HVAC", &[Large("duct")]),
             group("Plumbing", &[Large("pipe")]),
             group("Electrical", &[Stack(&["cable_tray", "conduit"])]),
+            group(
+                "Fittings",
+                &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
+            ),
         ],
     },
     TabLayout {
@@ -1822,7 +2255,27 @@ pub const RIBBON: &[TabLayout] = &[
             group("Clipboard", &[Stack(&["copy_to_clipboard", "paste"])]),
             GEOMETRY,
             group("Pin", &[Stack(&["pin", "unpin"])]),
-            group("Visibility", &[Stack(&["hide", "unhide_all"])]),
+            group(
+                "Visibility",
+                &[Stack(&["hide", "hide_category", "unhide_all"])],
+            ),
+            group(
+                "Curves",
+                &[Slot::Menu(
+                    "curve_edits",
+                    &[
+                        "curve_split",
+                        "curve_extend",
+                        "curve_merge",
+                        "curve_fillet",
+                        "curve_chamfer",
+                        "curve_blend",
+                        "curve_offset",
+                        "curve_rebuild",
+                        "curve_divide",
+                    ],
+                )],
+            ),
             RENOVATION,
         ],
     },
@@ -1882,21 +2335,6 @@ pub const RIBBON: &[TabLayout] = &[
         ],
     },
     TabLayout {
-        tab: RibbonTab::Ai,
-        groups: &[
-            group("Console", &[Large("ai_console"), Large("chat_settings")]),
-            group("Agents", &[Large("connect_agent")]),
-            group(
-                "Agent changes",
-                &[Stack(&["autonomy_propose", "autonomy_apply"])],
-            ),
-            group(
-                "Proposal",
-                &[Large("accept_proposal"), Large("reject_proposal")],
-            ),
-        ],
-    },
-    TabLayout {
         tab: RibbonTab::Plugins,
         groups: &[
             group(
@@ -1918,7 +2356,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Large("edit_in_place"),
                     Stack(&["pin", "unpin"]),
-                    Stack(&["hide", "unhide_all"]),
+                    Stack(&["hide", "hide_category", "unhide_all"]),
                 ],
             ),
             RibbonGroup {
@@ -1940,6 +2378,38 @@ pub fn groups_of(tab: RibbonTab) -> &'static [RibbonGroup] {
         .find(|t| t.tab == tab)
         .map_or(&[], |t| t.groups)
 }
+
+/// The right end of the tab row, on every tab: the one AI button (ADR 0010,
+/// third AI amendment).
+pub const TAB_ROW: &[&str] = &["ai_console"];
+
+/// The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
+/// the hide / isolate menu lists its entries after its head.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const VIEW_CONTROL_BAR: &[&str] = &[
+    "view_scale",
+    "detail_level",
+    "display_style",
+    "sun_path",
+    "shadows",
+    "crop_view",
+    "show_crop_region",
+    "temporary_view_properties",
+    "hide_isolate",
+    "temporary_isolate_category",
+    "temporary_hide_category",
+    "temporary_isolate",
+    "temporary_hide",
+    "reset_temporary_hide",
+    "apply_temporary_hide",
+    "reveal_hidden",
+    "section_box",
+    "worksharing_display",
+    "analytical_model",
+    "phase_picker",
+    "design_option_picker",
+    "active_workset",
+];
 
 /// The Quick Access Toolbar; `None` is a divider. Undo stays live while a
 /// command runs.
@@ -2036,6 +2506,10 @@ const PROPS_GAP: Elsewhere = Elsewhere::Gap("M7-17.4 Properties rows for this el
 #[cfg_attr(not(test), allow(dead_code))]
 const TYPE_GAP: Elsewhere =
     Elsewhere::Gap("M7-17.5 Type panel duplicate / edit for this type (ADR 0018, app-ui)");
+
+#[cfg_attr(not(test), allow(dead_code))]
+const MEP_TOOLS_GAP: Elsewhere =
+    Elsewhere::Gap("M7-14.14 MEP drawing tools: flex routing and connect (ADR 0019)");
 
 /// Every MCP tool without a registry entry, and where it lives instead.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -2139,6 +2613,47 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("set_annotation_tag_type", TYPE_GAP),
     ("create_family_type", TYPE_GAP),
     ("set_family_type", TYPE_GAP),
+    ("create_foundation_type", TYPE_GAP),
+    ("set_foundation_type", TYPE_GAP),
+    ("set_foundation", PROPS_GAP),
+    (
+        "trim_curves",
+        Elsewhere::Gap("M7-7.11.11 Trim needs a pick-the-part tool (drawing-tools)"),
+    ),
+    ("list_worksets", Elsewhere::Query),
+    ("set_workset", BROWSER),
+    ("delete_workset", BROWSER),
+    ("set_pipe", PROPS_GAP),
+    ("set_duct", PROPS_GAP),
+    ("set_cable_tray", PROPS_GAP),
+    ("set_conduit", PROPS_GAP),
+    ("set_flex_pipe", PROPS_GAP),
+    ("set_flex_duct", PROPS_GAP),
+    ("create_pipe_type", TYPE_GAP),
+    ("set_pipe_type", TYPE_GAP),
+    ("create_duct_type", TYPE_GAP),
+    ("set_duct_type", TYPE_GAP),
+    ("create_cable_tray_type", TYPE_GAP),
+    ("set_cable_tray_type", TYPE_GAP),
+    ("create_conduit_type", TYPE_GAP),
+    ("set_conduit_type", TYPE_GAP),
+    ("create_flex_pipe_type", TYPE_GAP),
+    ("set_flex_pipe_type", TYPE_GAP),
+    ("create_flex_duct_type", TYPE_GAP),
+    ("set_flex_duct_type", TYPE_GAP),
+    ("create_mep_system_type", TYPE_GAP),
+    ("set_mep_system_type", TYPE_GAP),
+    ("create_flex_pipe", MEP_TOOLS_GAP),
+    ("create_flex_duct", MEP_TOOLS_GAP),
+    ("connect_mep", MEP_TOOLS_GAP),
+    (
+        "create_mep_system",
+        Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),
+    ),
+    (
+        "set_mep_system",
+        Elsewhere::Gap("M7-14.16 System Browser: edit a system"),
+    ),
 ];
 
 #[cfg(test)]

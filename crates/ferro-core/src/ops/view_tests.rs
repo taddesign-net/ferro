@@ -111,8 +111,7 @@ fn create_set_delete_views_with_undo_and_redo() {
         v.view_type,
         ViewType::View3D {
             section_plane: Some(_),
-            section_box: Some(_),
-            section_box_active: true
+            section_box: Some(_)
         }
     ));
     // One undo step back, one redo step forward.
@@ -131,8 +130,7 @@ fn create_set_delete_views_with_undo_and_redo() {
         view(&s, v3).view_type,
         ViewType::View3D {
             section_plane: None,
-            section_box: None,
-            ..
+            section_box: None
         }
     ));
     run(
@@ -541,94 +539,4 @@ fn change_format_round_trips_views_with_hidden_lists() {
         apply(&mid, &d2).unwrap().views()[0].as_view(),
         after.views()[0].as_view()
     );
-}
-
-#[test]
-fn section_box_off_keeps_the_box_and_on_restores_it() {
-    let mut s = session();
-    let b = json!({"min": p(0.0, 0.0, 0.0), "max": p(2000.0, 1000.0, 3000.0)});
-    let v3 = id(&run(
-        &mut s,
-        "create_view",
-        json!({"name": "3D", "view_type": "view_3d", "section_box": b}),
-    ));
-    let boxed = |s: &Session| match view(s, v3).view_type {
-        ViewType::View3D {
-            section_box,
-            section_box_active,
-            ..
-        } => (section_box, section_box_active),
-        _ => panic!("a 3D view"),
-    };
-    let (stored, on) = boxed(&s);
-    assert!(stored.is_some() && on, "a new box is active");
-    let before = s.doc().clone();
-    run(
-        &mut s,
-        "set_view",
-        json!({"view": v3, "section_box_active": false}),
-    );
-    assert_eq!(boxed(&s), (stored, false), "off keeps the extents");
-    s.undo();
-    assert_eq!(s.doc(), &before, "one undo step");
-    s.redo();
-    run(
-        &mut s,
-        "set_view",
-        json!({"view": v3, "section_box_active": true}),
-    );
-    assert_eq!(boxed(&s), (stored, true), "on restores the same box");
-    // Saved only when off; old files (no key) read as active.
-    let mut j = serde_json::to_value(view(&s, v3)).unwrap();
-    assert!(j["view_type"].get("section_box_active").is_none());
-    j["view_type"]["section_box_active"] = json!(false);
-    let off: View = serde_json::from_value(j).unwrap();
-    assert!(matches!(
-        off.view_type,
-        ViewType::View3D {
-            section_box_active: false,
-            ..
-        }
-    ));
-}
-
-#[test]
-fn section_box_active_belongs_to_3d_views_only() {
-    let mut s = session();
-    let l1 = id(&run(
-        &mut s,
-        "create_level",
-        json!({"name": "L1", "elevation": 0}),
-    ));
-    fails(
-        &mut s,
-        "create_view",
-        json!({"name": "P", "view_type": "plan_view", "level": l1, "section_box_active": false}),
-        "ferro.model.invalid_view",
-    );
-    let plan = id(&run(
-        &mut s,
-        "create_view",
-        json!({"name": "P", "view_type": "plan_view", "level": l1}),
-    ));
-    fails(
-        &mut s,
-        "set_view",
-        json!({"view": plan, "section_box_active": true}),
-        "ferro.model.invalid_view",
-    );
-    // A 3D view without a box takes the flag (it applies once a box is set).
-    let v3 = id(&run(
-        &mut s,
-        "create_view",
-        json!({"name": "3D", "view_type": "view_3d", "section_box_active": false}),
-    ));
-    assert!(matches!(
-        view(&s, v3).view_type,
-        ViewType::View3D {
-            section_box: None,
-            section_box_active: false,
-            ..
-        }
-    ));
 }

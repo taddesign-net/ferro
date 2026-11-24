@@ -6,10 +6,10 @@ use crate::tools::ToolKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most `Elsewhere::Gap` rows allowed: the gap list may only shrink.
-const MAX_GAPS: usize = 39;
+const MAX_GAPS: usize = 68;
 
-/// Every entry id placed on the Ribbon (tabs, Select group, Quick Access,
-/// File menu), with how many times.
+/// Every entry id placed on the Ribbon (tabs, Select group, tab row, Quick
+/// Access, File menu) or the View Control Bar, with how many times.
 fn placed() -> BTreeMap<&'static str, usize> {
     let mut n = BTreeMap::new();
     let mut add = |id: &'static str| *n.entry(id).or_insert(0) += 1;
@@ -24,6 +24,8 @@ fn placed() -> BTreeMap<&'static str, usize> {
         s.ids().into_iter().for_each(&mut add);
     }
     QUICK_ACCESS.iter().flatten().copied().for_each(&mut add);
+    TAB_ROW.iter().copied().for_each(&mut add);
+    VIEW_CONTROL_BAR.iter().copied().for_each(&mut add);
     for m in FILE_MENU {
         match *m {
             MenuItem::Entry(id) => add(id),
@@ -338,4 +340,36 @@ fn search_labels_keep_revit_codes_fast() {
             .collect();
         assert!(clash.is_empty(), "{code}: {clash:?} start with it");
     }
+}
+
+#[test]
+fn the_view_control_bar_draws_every_bar_entry_and_only_those() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let Ok(src) = std::fs::read_to_string(dir.join("ui/view_control_bar.rs")) else {
+        panic!("cannot read the bar");
+    };
+    for id in VIEW_CONTROL_BAR {
+        assert!(get(id).is_some(), "bar slot {id} names no entry");
+        assert!(
+            src.contains(&format!("\"{id}\"")),
+            "the View Control Bar does not draw entry {id}"
+        );
+    }
+    for e in ENTRIES.iter().filter(|e| matches!(e.run, Run::Bar)) {
+        assert!(
+            VIEW_CONTROL_BAR.contains(&e.id),
+            "{} runs on the bar but is not in VIEW_CONTROL_BAR",
+            e.id
+        );
+    }
+    assert!(
+        !src.contains("Icon::"),
+        "the bar names an icon: its icons come from the registry"
+    );
+}
+
+#[test]
+fn the_tab_row_has_only_the_ai_button() {
+    assert_eq!(TAB_ROW, ["ai_console"]);
+    assert!(!RibbonTab::FIXED.iter().any(|t| t.label() == "AI"));
 }

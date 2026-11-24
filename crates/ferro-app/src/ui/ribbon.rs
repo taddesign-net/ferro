@@ -605,18 +605,21 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
     }
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.add_space(8.0);
-        let open = app.dock.is_open(DockPanel::AiConsole);
-        if ai_button(ui, open)
-            .on_hover_text("AI: open the AI panel (connect and chat there)")
-            .clicked()
-        {
-            super::ai::open(app);
+        for id in registry::TAB_ROW.iter().rev() {
+            let Some(e) = registry::get(id) else {
+                continue;
+            };
+            let open = app.dock.is_open(DockPanel::AiConsole);
+            let tip = e.tooltip(app);
+            if tab_row_button(ui, e, open).on_hover_text(tip).clicked() {
+                registry::invoke(app, e);
+            }
         }
     });
 }
 
-/// The one AI entry of the Ribbon: the logo mark and "AI".
-fn ai_button(ui: &mut egui::Ui, open: bool) -> egui::Response {
+/// A button of the tab row's right end (the AI entry): its icon and label.
+fn tab_row_button(ui: &mut egui::Ui, e: &RegistryEntry, open: bool) -> egui::Response {
     let font = FontId::proportional(13.0);
     let size = Vec2::new(52.0, 22.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
@@ -637,11 +640,11 @@ fn ai_button(ui: &mut egui::Ui, open: bool) -> egui::Response {
         egui::pos2(rect.left() + 13.0, rect.center().y),
         Vec2::splat(15.0),
     );
-    icons::paint(ui.painter(), icon, Icon::Ai, t.primary_deep);
+    icons::paint(ui.painter(), icon, e.icon, t.primary_deep);
     ui.painter().text(
         egui::pos2(rect.left() + 24.0, rect.center().y),
         Align2::LEFT_CENTER,
-        "AI",
+        e.label,
         font,
         ui.visuals().strong_text_color(),
     );

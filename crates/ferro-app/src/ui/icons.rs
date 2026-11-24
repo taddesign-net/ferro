@@ -1525,6 +1525,27 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
     }
 }
 
+/// The icon of a view detail level (View Control Bar).
+pub fn of_detail_level(d: ferro_core::model::DetailLevel) -> Icon {
+    use ferro_core::model::DetailLevel;
+    match d {
+        DetailLevel::Coarse => Icon::DetailCoarse,
+        DetailLevel::Medium => Icon::DetailMedium,
+        DetailLevel::Fine => Icon::DetailFine,
+    }
+}
+
+/// The icon of a display style (View Control Bar and View tab).
+pub fn of_display_style(s: ferro_core::model::DisplayStyle) -> Icon {
+    use ferro_core::model::DisplayStyle;
+    match s {
+        DisplayStyle::Shaded => Icon::StyleShaded,
+        DisplayStyle::XRay => Icon::StyleXRay,
+        DisplayStyle::Wireframe => Icon::StyleWireframe,
+        DisplayStyle::HiddenLine => Icon::StyleHiddenLine,
+    }
+}
+
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
 pub(crate) const ALL: [Icon; 115] = [
