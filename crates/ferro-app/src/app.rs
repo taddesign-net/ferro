@@ -54,16 +54,21 @@ pub(crate) struct Proposal {
     pub(crate) targets: Vec<Option<ElementId>>,
 }
 
+/// One line of the AI Console scrollback.
 #[derive(Debug, Clone)]
 pub(crate) enum ChatLine {
     User(String),
     Assistant(String),
+    /// A tool call: name, outcome, arguments and answer (shown collapsed).
     Tool {
         name: String,
         ok: bool,
-        summary: String,
+        args: Value,
+        result: Value,
     },
     Error(String),
+    /// Console output that is not from the model (slash commands, notes).
+    Note(String),
 }
 
 pub(crate) struct Chat {
@@ -202,6 +207,8 @@ pub struct FerroApp {
     /// Loaded plugins and their windows (ADR 0009).
     pub(crate) plugins: plugins::PluginState,
     pub(crate) chat: Chat,
+    /// AI Console state: input history and agents seen on Ferro Link.
+    pub(crate) console: crate::ui::ai_console::ConsoleState,
     /// View phase and phase display (M5-23; copy of the active view's).
     pub(crate) phasing: phases::PhaseState,
     /// The active view (M5-22, `views`).
@@ -324,6 +331,7 @@ impl FerroApp {
                 show_settings: false,
                 settings_note: String::new(),
             },
+            console: Default::default(),
             phasing: Default::default(),
             views: Default::default(),
             options: Default::default(),
@@ -1220,6 +1228,7 @@ impl FerroApp {
                 self.start_python(p.req, p.reply);
                 continue;
             } else {
+                self.console.note_agent(&p.req, now_ms());
                 self.agent_call(p.req)
             };
             // Tool name and outcome code only (no arguments: model data).
@@ -1421,9 +1430,17 @@ impl FerroApp {
         for e in events {
             match e {
                 ChatEvent::Assistant(t) => self.chat.lines.push(ChatLine::Assistant(t)),
-                ChatEvent::Tool { name, ok, summary } => {
-                    self.chat.lines.push(ChatLine::Tool { name, ok, summary })
-                }
+                ChatEvent::Tool {
+                    name,
+                    ok,
+                    args,
+                    result,
+                } => self.chat.lines.push(ChatLine::Tool {
+                    name,
+                    ok,
+                    args,
+                    result,
+                }),
                 ChatEvent::Error(m) => self.chat.lines.push(ChatLine::Error(m)),
                 ChatEvent::Done => {
                     self.chat.busy = false;

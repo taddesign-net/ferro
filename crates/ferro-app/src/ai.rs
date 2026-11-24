@@ -71,10 +71,16 @@ impl AiSettings {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatEvent {
     Assistant(String),
+    /// A tool call the model made and how it went.
     Tool {
+        /// Tool (MCP) name, e.g. `create_wall`.
         name: String,
+        /// Whether the tool succeeded.
         ok: bool,
-        summary: String,
+        /// The arguments the model sent.
+        args: Value,
+        /// The tool's answer (or its error body).
+        result: Value,
     },
     Error(String),
     Done,
@@ -109,15 +115,6 @@ fn tool_defs(provider: Provider) -> Vec<Value> {
             }),
         })
         .collect()
-}
-
-fn short(v: &Value) -> String {
-    let s = v.to_string();
-    if s.chars().count() > 160 {
-        format!("{}…", s.chars().take(160).collect::<String>())
-    } else {
-        s
-    }
 }
 
 /// One user message: call the model, run its tool calls, repeat until it
@@ -168,7 +165,8 @@ pub fn run_turn(
                             emit(ChatEvent::Tool {
                                 name: name.to_string(),
                                 ok,
-                                summary: short(&block["input"]),
+                                args: block["input"].clone(),
+                                result: out.clone(),
                             });
                             results.push(json!({
                                 "type": "tool_result", "tool_use_id": block["id"],
@@ -234,7 +232,8 @@ pub fn run_turn(
                     emit(ChatEvent::Tool {
                         name: name.to_string(),
                         ok,
-                        summary: short(&args),
+                        args: args.clone(),
+                        result: out.clone(),
                     });
                     history.push(json!({"role": "tool", "tool_call_id": c["id"], "content": out.to_string()}));
                 }

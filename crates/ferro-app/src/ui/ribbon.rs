@@ -1179,6 +1179,7 @@ fn ai_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
             .clicked()
         {
             dock::open_panel(app, DockPanel::AiConsole);
+            app.console.focus_input = true;
         }
         if large_button(ui, Icon::Settings, "Chat settings", true, false)
             .on_hover_text("Provider, model, endpoint and key")

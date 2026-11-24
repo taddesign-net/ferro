@@ -325,7 +325,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
   - [ ] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
 - [ ] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner)
-- [ ] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals)
+- [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals)
 - [ ] **M7-7 Core follow-ups (need their own ADR)**
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
