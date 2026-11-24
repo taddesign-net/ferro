@@ -1,8 +1,8 @@
 # Align
 
 Purpose: move an element so a picked edge / face lines up with a reference
-(Revit Align). Team: drawing-tools. Shortcut: AL (Revit). Status: partial
-(M7-7.2). Code: `tools.rs` `ToolKind::Align` (`align_ref_at`, `align_cmd`),
+(Revit Align). Team: drawing-tools. Shortcut: AL (Revit and AutoCAD
+alias). Status: partial (M7-7.2). Code: `tools.rs` `ToolKind::Align` (`align_ref_at`, `align_cmd`),
 Tool Strip, Ribbon (Modify). Command: `align_elements`
 ([ADR 0017](../decisions/0017-mirror-and-align.md),
 [04 §4.10](../foundation/04-operations.md)). Shared mechanics:
@@ -12,11 +12,15 @@ Tool Strip, Ribbon (Modify). Command: `align_elements`
 1. Reference, then target (Revit): click the reference face (any
    orientation) or edge (not vertical: the vertical plane through it), then
    the target face, edge or corner; the target's element moves.
-2. Multiple: Ctrl at the target click keeps the reference for the next one.
+2. Multiple: the Options Bar *Multiple* option (or Ctrl at the target
+   click) keeps the reference for the next target.
 
 ## Click sequence
-Reference → target → commit. Without Ctrl the reference is dropped after
-each commit; Esc cancels.
+Reference → target → commit. Without Multiple or Ctrl the reference is
+dropped and the command ends after the commit (one-use, Revit); Esc cancels.
+
+## Options Bar
+Multiple (keep the reference and the command for more targets).
 
 ## Typed values (VCB)
 After the reference: an offset from it (`50`), Enter; then click the target.

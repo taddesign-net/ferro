@@ -484,7 +484,12 @@ pub fn ribbon(app: &mut FerroApp, ui: &mut egui::Ui) {
                 ui.horizontal_top(|ui| {
                     ui.add_space(6.0);
                     ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                    match app.ribbon.tab {
+                    // Revit: every tab starts with Modify, which ends the
+                    // running command; the rest is dimmed while one runs.
+                    select_group(app, ui);
+                    let dim = super::options_bar::dim_now(app);
+                    app.dimmed.ribbon = dim;
+                    ui.add_enabled_ui(!dim, |ui| match app.ribbon.tab {
                         RibbonTab::Architecture => architecture_tab(app, ui),
                         RibbonTab::Massing => massing_tab(app, ui),
                         RibbonTab::Modify => modify_tab(app, ui),
@@ -493,7 +498,7 @@ pub fn ribbon(app: &mut FerroApp, ui: &mut egui::Ui) {
                         RibbonTab::Ai => ai_tab(app, ui),
                         RibbonTab::Plugins => plugins_tab(app, ui),
                         RibbonTab::Contextual => contextual_tab(app, ui),
-                    }
+                    });
                 });
             });
     });
@@ -639,9 +644,27 @@ fn qat_divider(ui: &mut egui::Ui) {
     );
 }
 
-/// The Quick Access Toolbar (Revit): Open, Save, Undo, Redo, Measure,
-/// Section.
+/// The *Select* group at the start of every tab: Modify ends the running
+/// command and goes back to selecting (Revit).
+fn select_group(app: &mut FerroApp, ui: &mut egui::Ui) {
+    group(ui, "Select", |ui| {
+        let idle = !app.command_active();
+        let key = app.keymap.label_for(Target::Select);
+        if large_button(ui, Icon::Select, "Modify", true, idle)
+            .on_hover_text(format!("Modify: end the command and select ({key} or Esc)"))
+            .clicked()
+        {
+            app.end_command();
+        }
+    });
+}
+
+/// The Quick Access Toolbar (Revit): Open, Save, Undo, Redo, Measure.
+/// Section lives in the View tab only, where a stray click is less likely.
+/// While a command runs only Undo stays live.
 fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
+    let live = !super::options_bar::dim_now(app);
+    app.dimmed.quick_access = !live;
     let undo = app
         .session
         .undo_name()
@@ -653,13 +676,13 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
         .map(|n| format!("Redo {n} (Ctrl+Shift+Z)"))
         .unwrap_or("Redo (Ctrl+Shift+Z)".into());
     let (can_undo, can_redo) = (app.session.can_undo(), app.session.can_redo());
-    if tool_strip::icon_button(ui, Icon::Open, false, true, 22.0)
+    if tool_strip::icon_button(ui, Icon::Open, false, live, 22.0)
         .on_hover_text("Open… (Ctrl+O)")
         .clicked()
     {
         app.open_dialog();
     }
-    if tool_strip::icon_button(ui, Icon::Save, false, true, 22.0)
+    if tool_strip::icon_button(ui, Icon::Save, false, live, 22.0)
         .on_hover_text("Save (Ctrl+S)")
         .clicked()
     {
@@ -673,21 +696,22 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
     {
         app.undo();
     }
-    if tool_strip::icon_button(ui, Icon::Redo, false, can_redo, 22.0)
+    if tool_strip::icon_button(ui, Icon::Redo, false, can_redo && live, 22.0)
         .on_hover_text(redo)
         .clicked()
         && can_redo
+        && live
     {
         app.redo();
     }
     qat_divider(ui);
-    for k in [ToolKind::Tape, ToolKind::Section] {
-        if tool_strip::icon_button(ui, Icon::of_tool(k), app.tool.kind == k, true, 22.0)
-            .on_hover_text(tool_tip(app, k))
-            .clicked()
-        {
-            app.set_tool(k);
-        }
+    let k = ToolKind::Tape;
+    if tool_strip::icon_button(ui, Icon::of_tool(k), app.tool.kind == k, live, 22.0)
+        .on_hover_text(tool_tip(app, k))
+        .clicked()
+        && live
+    {
+        app.set_tool(k);
     }
 }
 
@@ -1011,8 +1035,7 @@ fn visibility_buttons(app: &mut FerroApp, ui: &mut egui::Ui) {
 }
 
 fn modify_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
-    group(ui, "Select", |ui| {
-        tool_large(app, ui, ToolKind::Select);
+    group(ui, "Selection", |ui| {
         stack(ui, |ui| {
             if small_button(ui, Icon::Select, "Select all", true, false)
                 .on_hover_text("Select every element with geometry (Ctrl+A)")
@@ -1140,6 +1163,19 @@ fn view_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
     });
     group(ui, "Section", |ui| {
         tool_large(app, ui, ToolKind::Section);
+        let has = app.section.is_some();
+        let clearable = app.section_state().is_some();
+        let boxed = app.section_state().and_then(|s| s.section_box).is_some();
+        if large_button(ui, Icon::ViewIso, "Section Box", true, boxed)
+            .on_hover_text(if boxed {
+                "Remove the section box of this 3D view"
+            } else {
+                "Add a section box around the selection (or the whole model), 5 % margin; drag its arrows to resize"
+            })
+            .clicked()
+        {
+            app.toggle_section_box();
+        }
         stack(ui, |ui| {
             if small_button(ui, Icon::Section, "Plan section", true, false)
                 .on_hover_text("Horizontal cut 1.2 m above the active level")
@@ -1147,7 +1183,6 @@ fn view_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
             {
                 app.plan_section();
             }
-            let has = app.section.is_some();
             if small_button(ui, Icon::SwitchJoin, "Flip section", has, false)
                 .on_disabled_hover_text("No section plane")
                 .clicked()
@@ -1157,11 +1192,11 @@ fn view_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
                     app.set_section(Some(p));
                 }
             }
-            if small_button(ui, Icon::Delete, "Clear section", has, false)
-                .on_disabled_hover_text("No section plane")
+            if small_button(ui, Icon::Delete, "Clear section", clearable, false)
+                .on_disabled_hover_text("No section plane or box in this 3D view")
                 .clicked()
             {
-                app.set_section(None);
+                app.clear_section();
             }
         });
     });
@@ -1417,7 +1452,10 @@ fn contextual_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
     });
     group(ui, "Selection", |ui| {
         stack(ui, |ui| {
-            ui.label(RichText::new(format!("{} selected", app.selection.len())).weak());
+            ui.add(
+                egui::Label::new(RichText::new(format!("{} selected", app.selection.len())).weak())
+                    .extend(),
+            );
             if small_button(ui, Icon::Reject, "Clear", true, false)
                 .on_hover_text("Clear the selection (Esc)")
                 .clicked()

@@ -28,6 +28,9 @@ struct Globals {
     clip: [f32; 4],
     /// x: 1 for flat white faces (Hidden line style).
     style: [f32; 4],
+    /// Section box corners (w = 1 when on): fragments outside are cut.
+    box_min: [f32; 4],
+    box_max: [f32; 4],
 }
 
 /// Geometry for one frame. `scene_*` change rarely (keyed by `scene_version`);
@@ -44,6 +47,8 @@ pub struct FrameData<'a> {
     pub xray: bool,
     /// Section plane for scene geometry (normal, offset), relative coords.
     pub clip: Option<[f32; 4]>,
+    /// Section box for scene geometry (min, max), relative coords.
+    pub clip_box: Option<([f32; 3], [f32; 3])>,
     /// Hidden line style.
     pub hidden_line: bool,
     pub overlay_lines: &'a [Vertex],
@@ -288,11 +293,21 @@ impl Renderer {
             // n = 0, offset 1: nothing is cut.
             clip: f.clip.unwrap_or([0.0, 0.0, 0.0, 1.0]),
             style: [if f.hidden_line { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            box_min: f
+                .clip_box
+                .map(|(a, _)| [a[0], a[1], a[2], 1.0])
+                .unwrap_or([0.0; 4]),
+            box_max: f
+                .clip_box
+                .map(|(_, b)| [b[0], b[1], b[2], 1.0])
+                .unwrap_or([0.0; 4]),
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
         let og = Globals {
             clip: [0.0, 0.0, 0.0, 1.0],
             style: [0.0; 4],
+            box_min: [0.0; 4],
+            box_max: [0.0; 4],
             ..g
         };
         queue.write_buffer(&self.overlay_globals, 0, bytemuck::bytes_of(&og));
@@ -346,7 +361,9 @@ impl Renderer {
                 pass.draw(0..*n, 0..1);
             }
             pass.set_bind_group(0, &self.overlay_bind_group, &[]);
-            pass.set_pipeline(&self.mesh_pipeline);
+            // Overlay faces are translucent highlights: depth-tested, but
+            // they never hide the overlay lines drawn after them.
+            pass.set_pipeline(&self.xray_pipeline);
             if let Some((buf, n)) = &overlay_tris {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);

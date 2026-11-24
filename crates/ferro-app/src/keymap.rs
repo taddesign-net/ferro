@@ -2,10 +2,12 @@
 //!
 //! Three schemes: **SketchUp** (one key per modelling tool), **Revit**
 //! (two-letter codes typed in sequence, Autodesk's defaults) and **Ferro**
-//! (both). In Ferro a single key acts at once; if a second letter follows
-//! within [`SEQUENCE_WINDOW_S`] and the two letters form a Revit code, the
-//! code wins. Switching tools has no side effect, so typing `S` `B`
-//! briefly picks Scale and then Floor, as a Revit user expects.
+//! (both). Letters typed in the app open type-to-search
+//! (`ui::command_search`), which lists a key's target first: Enter or Space
+//! runs it, and a Revit code typed within [`SEQUENCE_WINDOW_S`] runs at
+//! once when no other command's name starts with its letters. Space,
+//! Delete and Shift+letter bindings act at once. [`KeyResolver::letter`]
+//! keeps the sequence rule for tests and future single-key schemes.
 //!
 //! Users can override any binding in `~/.ferro/keymap.json`
 //! (`{"scheme": "ferro", "bindings": {"WA": "wall", "K": "tape"}}`).
@@ -380,6 +382,7 @@ impl KeyResolver {
     /// A letter (A–Z, any case) pressed at time `t` (seconds). Returns the
     /// target to run now, if any: a two-letter code when the previous letter
     /// was pressed within [`SEQUENCE_WINDOW_S`], else the letter's own binding.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn letter(&mut self, keymap: &Keymap, c: char, t: f64) -> Option<Target> {
         let c = c.to_ascii_uppercase();
         if !c.is_ascii_uppercase() {

@@ -30,7 +30,12 @@ creates "3D View" if needed (M5-22). View > Clear section removes it.
 `ferro.model.invalid_view`.
 
 ## Preview / feedback
-No command preview (`preview()` returns None); the section applies on click.
+No command preview (`preview()` returns None); the section applies on click
+and the command ends. The plane is then drawn as SketchUp's section plane
+object (tinted rectangle, accent border, four corner arrows to the kept
+side, centre grip); clicking it shows it in Properties with Flip / Clear /
+Hide. View → *Section Box* adds or removes a Revit section box with six
+face grips (`ui/section_grip.rs`; ADR 0010 amendment §6).
 
 ## Never / pitfalls
 - A section is view data: never cut model geometry for it.

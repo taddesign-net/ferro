@@ -120,7 +120,7 @@ impl ToolKind {
     }
     pub fn label(self) -> &'static str {
         match self {
-            ToolKind::Select => "Select",
+            ToolKind::Select => "Modify",
             ToolKind::Line => "Line",
             ToolKind::Rectangle => "Rectangle",
             ToolKind::Circle => "Circle",
@@ -150,6 +150,211 @@ impl ToolKind {
             ToolKind::SwitchJoinOrder => "Switch Join Order",
         }
     }
+}
+
+/// One control a command shows in the Options Bar (Revit Options Bar).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolOption {
+    /// Wall type for new walls (`wall_type`).
+    WallType,
+    /// Unconnected height of new walls, mm.
+    Height,
+    /// Wall location line.
+    LocationLine,
+    /// Chain: the command stays for another chain after one is finished.
+    Chain,
+    /// Lateral offset of new walls from the clicked path, mm.
+    WallOffset,
+    /// Floor type for new floors (`floor_type`).
+    FloorType,
+    /// Offset of new floors from the level, mm.
+    LevelOffset,
+    /// Move makes a copy (`copy_elements`).
+    Copy,
+    /// Move only along X, Y or Z (the vector's largest component).
+    Constrain,
+    /// Multiple: the command stays for another use after one is finished.
+    Multiple,
+    /// Rotate by a typed angle (Enter in the field rotates).
+    Angle,
+    /// Rotate about the selection's centre (the centre click is skipped).
+    Centre,
+    /// Offset by a fixed distance (one click on a face commits).
+    Distance,
+    /// Mirror: pick an edge as the axis, or draw the axis with two points.
+    MirrorAxis,
+}
+
+impl ToolOption {
+    /// Label shown in the Options Bar.
+    pub fn label(self) -> &'static str {
+        match self {
+            ToolOption::WallType => "Type",
+            ToolOption::Height => "Height",
+            ToolOption::LocationLine => "Location line",
+            ToolOption::Chain => "Chain",
+            ToolOption::WallOffset => "Offset",
+            ToolOption::FloorType => "Type",
+            ToolOption::LevelOffset => "Offset from level",
+            ToolOption::Copy => "Copy",
+            ToolOption::Constrain => "Constrain",
+            ToolOption::Multiple => "Multiple",
+            ToolOption::Angle => "Angle",
+            ToolOption::Centre => "Centre at selection",
+            ToolOption::Distance => "Distance",
+            ToolOption::MirrorAxis => "Axis",
+        }
+    }
+}
+
+/// The values of the Options Bar, kept between commands (app state, never
+/// saved). Lengths in mm, angles in radians; `None` = the command's default.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolOptions {
+    pub wall_type: Option<ElementId>,
+    pub wall_height: Option<f64>,
+    pub location_line: ferro_core::model::bim::LocationLine,
+    pub chain: bool,
+    pub wall_offset: f64,
+    pub floor_type: Option<ElementId>,
+    pub floor_offset: f64,
+    pub copy: bool,
+    pub constrain: bool,
+    pub multiple: bool,
+    pub angle: Option<f64>,
+    pub centre: bool,
+    pub distance: Option<f64>,
+    /// Mirror draws its axis with two points (`false`: picks an edge).
+    pub mirror_draw: bool,
+}
+
+impl Default for ToolOptions {
+    fn default() -> Self {
+        ToolOptions {
+            wall_type: None,
+            wall_height: None,
+            location_line: Default::default(),
+            chain: false,
+            wall_offset: 0.0,
+            floor_type: None,
+            floor_offset: 0.0,
+            copy: false,
+            constrain: false,
+            multiple: false,
+            angle: None,
+            centre: true,
+            distance: None,
+            mirror_draw: false,
+        }
+    }
+}
+
+impl ToolKind {
+    /// What the Options Bar shows for this command (empty for the idle
+    /// selection). New tools declare their options here.
+    pub fn options(self) -> &'static [ToolOption] {
+        use ToolOption::*;
+        match self {
+            ToolKind::Select => &[],
+            ToolKind::Wall => &[WallType, Height, LocationLine, WallOffset, Chain],
+            ToolKind::Floor => &[FloorType, LevelOffset],
+            ToolKind::Line => &[Chain],
+            ToolKind::Move => &[Copy, Constrain, Multiple],
+            ToolKind::Rotate => &[Angle, Centre, Multiple],
+            ToolKind::Offset => &[Distance, Multiple],
+            ToolKind::Mirror => &[Copy, MirrorAxis],
+            ToolKind::Align => &[Multiple],
+            ToolKind::Scale
+            | ToolKind::PushPull
+            | ToolKind::Door
+            | ToolKind::Window
+            | ToolKind::Eraser
+            | ToolKind::Paint
+            | ToolKind::Tape => &[Multiple],
+            _ => &[],
+        }
+    }
+
+    /// Whether the command stays after one finished use (its Chain or
+    /// Multiple option is ticked). The idle selection always stays.
+    pub fn repeats(self, o: &ToolOptions) -> bool {
+        let opts = self.options();
+        self == ToolKind::Select
+            || (opts.contains(&ToolOption::Chain) && o.chain)
+            || (opts.contains(&ToolOption::Multiple) && o.multiple)
+    }
+}
+
+/// `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
+/// direction for `d > 0` (the exterior of walls drawn clockwise). Corners
+/// are mitred; points closer than `VERTEX_TOL` are merged first. `None`
+/// when fewer than two distinct points remain.
+pub fn offset_polyline(points: &[Point2], closed: bool, d: f64) -> Option<Vec<Point2>> {
+    use ferro_core::math::tol::VERTEX_TOL;
+    let mut pts: Vec<Point2> = Vec::with_capacity(points.len());
+    for p in points {
+        if pts
+            .last()
+            .is_none_or(|q: &Point2| q.distance_to(*p) > VERTEX_TOL)
+        {
+            pts.push(*p);
+        }
+    }
+    if closed && pts.len() > 2 && pts[0].distance_to(pts[pts.len() - 1]) <= VERTEX_TOL {
+        pts.pop();
+    }
+    if pts.len() < 2 {
+        return None;
+    }
+    let n = pts.len();
+    let seg_count = if closed { n } else { n - 1 };
+    // Left normal of every segment, scaled by d.
+    let shift: Vec<(f64, f64)> = (0..seg_count)
+        .map(|i| {
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let len = (dx * dx + dy * dy).sqrt();
+            (-dy / len * d, dx / len * d)
+        })
+        .collect();
+    let dir = |i: usize| {
+        let (a, b) = (pts[i], pts[(i + 1) % n]);
+        (b.x - a.x, b.y - a.y)
+    };
+    let out = (0..n)
+        .map(|i| {
+            let p = pts[i];
+            let prev = if i > 0 {
+                Some(i - 1)
+            } else if closed {
+                Some(seg_count - 1)
+            } else {
+                None
+            };
+            let next = (i < seg_count).then_some(i);
+            match (prev, next) {
+                (Some(a), Some(b)) => {
+                    // Intersect the two shifted lines; parallel → plain shift.
+                    let (sa, sb) = (shift[a], shift[b]);
+                    let (da, db) = (dir(a), dir(b));
+                    let den = da.0 * db.1 - da.1 * db.0;
+                    let la = (da.0 * da.0 + da.1 * da.1).sqrt();
+                    let lb = (db.0 * db.0 + db.1 * db.1).sqrt();
+                    if den.abs() <= 1e-9 * la * lb {
+                        return Point2::new(p.x + sb.0, p.y + sb.1);
+                    }
+                    let pa = (p.x + sa.0, p.y + sa.1);
+                    let pb = (p.x + sb.0, p.y + sb.1);
+                    let t = ((pb.0 - pa.0) * db.1 - (pb.1 - pa.1) * db.0) / den;
+                    Point2::new(pa.0 + da.0 * t, pa.1 + da.1 * t)
+                }
+                (Some(a), None) => Point2::new(p.x + shift[a].0, p.y + shift[a].1),
+                (None, Some(b)) => Point2::new(p.x + shift[b].0, p.y + shift[b].1),
+                (None, None) => p,
+            }
+        })
+        .collect();
+    Some(out)
 }
 
 /// The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
@@ -422,6 +627,20 @@ pub struct ToolState {
     align_ref: Option<AlignReference>,
     /// Align: offset from the reference typed in the VCB (mm).
     align_offset: f64,
+    /// The Options Bar values this command uses.
+    pub opts: ToolOptions,
+}
+
+/// `v` kept along its largest component only (Options Bar *Constrain*).
+pub fn constrained(v: Vec3) -> Vec3 {
+    let (ax, ay, az) = (v.x.abs(), v.y.abs(), v.z.abs());
+    if ax >= ay && ax >= az {
+        Vec3::new(v.x, 0.0, 0.0)
+    } else if ay >= az {
+        Vec3::new(0.0, v.y, 0.0)
+    } else {
+        Vec3::new(0.0, 0.0, v.z)
+    }
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -634,6 +853,7 @@ impl ToolState {
             solid_target: None,
             align_ref: None,
             align_offset: 0.0,
+            opts: ToolOptions::default(),
         }
     }
 
@@ -653,10 +873,22 @@ impl ToolState {
             || (self.kind == ToolKind::Mirror && !self.move_elems.is_empty())
     }
 
+    /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
         let last = self.last_push;
+        let opts = self.opts.clone();
         *self = ToolState::new(self.kind);
         self.last_push = last;
+        self.opts = opts;
+    }
+
+    /// Rotate about `centre` (the selection's centre, Options Bar *Centre
+    /// at selection*): the centre click is skipped.
+    pub fn preset_pivot(&mut self, elements: Vec<ElementId>, centre: Point3) {
+        if !elements.is_empty() {
+            self.move_elems = elements;
+            self.pivot = Some(centre);
+        }
     }
 
     pub fn backspace(&mut self) {
@@ -694,7 +926,9 @@ impl ToolState {
 
     /// Start a Move-copy of `elements` from `base` (paste).
     pub fn start_paste(&mut self, elements: Vec<ElementId>, base: Point3) {
+        let opts = self.opts.clone();
         *self = ToolState::new(ToolKind::Move);
+        self.opts = opts;
         self.move_elems = elements;
         self.move_base = Some(base);
         self.paste = true;
@@ -814,6 +1048,11 @@ impl ToolState {
     }
 
     fn move_cmd(&self, ctx: &ToolCtx, v: Vec3) -> AnyCommand {
+        let v = if self.opts.constrain {
+            constrained(v)
+        } else {
+            v
+        };
         if let Some((element, parts)) = &self.geom {
             let mut cmd = MoveGeometry {
                 element: *element,
@@ -831,7 +1070,7 @@ impl ToolState {
             }
             return cmd.into();
         }
-        if ctx.copy || self.paste {
+        if ctx.copy || self.paste || self.opts.copy {
             CopyElements {
                 elements: self.move_elems.clone(),
                 vector: v,
@@ -1149,7 +1388,7 @@ impl ToolState {
 
     pub fn hint(&self) -> &'static str {
         match self.kind {
-            ToolKind::Select => "Click to select. Drag left to right for a window, right to left for a crossing. Shift adds / removes.",
+            ToolKind::Select => "Click to select · drag right for a window, left for a crossing · Shift adds / removes · double-click edits · type to find a command",
             ToolKind::Line if self.poly.is_empty() => "Click the start point. Start on a face to split it.",
             ToolKind::Line => "Click the next point or type a length. Ending on the face's edge splits it; click the first point to close.",
             ToolKind::Rectangle if self.rect_first.is_none() => "Click the first corner (on a face to draw on it).",
@@ -1171,9 +1410,11 @@ impl ToolState {
             ToolKind::Scale if self.reference.is_none() => "Click a reference point.",
             ToolKind::Scale => "Move to scale, click, or type a factor (e.g. 2 or 0.5) and press Enter.",
             ToolKind::Mirror if self.move_elems.is_empty() => "Select elements first, or click the element to mirror. Hold Ctrl to keep the original (copy).",
+            ToolKind::Mirror if self.pivot.is_none() && self.opts.mirror_draw => "Click the first point of the axis (Ctrl copies).",
             ToolKind::Mirror if self.pivot.is_none() => "Click an edge to mirror about it, or click the first point of the axis (Ctrl copies).",
             ToolKind::Mirror => "Click the second point of the axis, or type its angle (e.g. 45) and press Enter. Ctrl copies.",
             ToolKind::Align if self.align_ref.is_none() => "Click the reference: an edge or a face that stays.",
+            ToolKind::Align if self.opts.multiple => "Click the edge or face of each element to align; the reference stays. Type an offset and press Enter first to keep a gap.",
             ToolKind::Align => "Click the edge or face of the element to align (Ctrl keeps the reference). Type an offset and press Enter first to keep a gap.",
             ToolKind::Eraser => "Click an element to delete it.",
             ToolKind::Arc if self.arc.is_empty() => "Click the start of the arc (on a face's edge to round a corner).",
@@ -1205,6 +1446,23 @@ impl ToolState {
             ToolKind::SwitchJoinOrder if self.solid_target.is_none() => "Click the first of two joined elements.",
             ToolKind::SwitchJoinOrder => "Click the other element: the other one now wins the overlap.",
         }
+    }
+
+    /// The prompt shown at the top of the viewport: what to do next, then
+    /// the keys that apply now.
+    pub fn prompt(&self) -> String {
+        if self.kind == ToolKind::Select {
+            return self.hint().to_string();
+        }
+        let mut keys = Vec::new();
+        if self.kind.is_chain() && self.poly.len() >= 2 {
+            keys.push("Enter: finish");
+        }
+        if self.kind.is_chain() && !self.poly.is_empty() {
+            keys.push("Backspace: undo point");
+        }
+        keys.push("Esc: cancel");
+        format!("{}  ·  {}", self.hint(), keys.join("  ·  "))
     }
 
     /// Double-click (Push/Pull repeats the last distance on the face).
@@ -1490,7 +1748,20 @@ impl ToolState {
                             }
                         }
                     }
-                    ToolEvent::None
+                    match (self.opts.distance, self.offset.take()) {
+                        (Some(d), Some(o)) if d.abs() >= 1.0 => ToolEvent::Commit(
+                            OffsetFace {
+                                element: o.element,
+                                face: o.face,
+                                distance: Length::from_mm(d),
+                            }
+                            .into(),
+                        ),
+                        (_, o) => {
+                            self.offset = o;
+                            ToolEvent::None
+                        }
+                    }
                 }
                 Some(_) => match self.preview(ctx) {
                     Some(c) => {
@@ -1548,7 +1819,7 @@ impl ToolState {
                     }
                 }
                 if self.pivot.is_none() {
-                    if s.kind == SnapKind::OnEdge {
+                    if s.kind == SnapKind::OnEdge && !self.opts.mirror_draw {
                         let edge = edge_at(ctx.doc, &s).filter(|(a, b)| plan_len(*a, *b) >= 1.0);
                         if let Some((a, b)) = edge {
                             return self.commit_mirror(ctx, a, b);
@@ -1574,7 +1845,7 @@ impl ToolState {
                 },
                 Some(_) => match self.align_cmd(ctx, &s) {
                     Some(c) => {
-                        if !ctx.copy {
+                        if !ctx.copy && !self.opts.multiple {
                             self.align_ref = None;
                             self.align_offset = 0.0;
                         }
@@ -1621,7 +1892,7 @@ impl ToolState {
         let s = ctx.snap?;
         let (a, b) = match self.pivot {
             Some(a) => (a, s.point),
-            None if s.kind == SnapKind::OnEdge => edge_at(ctx.doc, &s)?,
+            None if s.kind == SnapKind::OnEdge && !self.opts.mirror_draw => edge_at(ctx.doc, &s)?,
             None => return None,
         };
         (plan_len(a, b) >= 1.0).then_some((a, b))
@@ -1643,7 +1914,7 @@ impl ToolState {
             elements: self.mirror_elems(ctx),
             plane: None,
             axis: Some(MirrorAxis { start, end }),
-            copy: ctx.copy,
+            copy: ctx.copy || self.opts.copy,
         }
         .into()
     }
@@ -1674,16 +1945,30 @@ impl ToolState {
     }
 
     fn walls_cmd(&self, ctx: &ToolCtx, points: Vec<Point3>, closed: bool) -> AnyCommand {
+        let o = &self.opts;
+        let points = if o.wall_offset.abs() > ferro_core::math::tol::VERTEX_TOL {
+            let plan: Vec<Point2> = points.iter().map(|p| Point2::new(p.x, p.y)).collect();
+            match offset_polyline(&plan, closed, o.wall_offset) {
+                Some(moved) if moved.len() == points.len() => moved
+                    .iter()
+                    .zip(&points)
+                    .map(|(q, p)| Point3::new(q.x, q.y, p.z))
+                    .collect(),
+                _ => points,
+            }
+        } else {
+            points
+        };
         CreateWalls {
             points,
             closed,
             level: ctx.level.map(|l| l.0),
-            wall_type: None,
-            height: None,
+            wall_type: o.wall_type,
+            height: o.wall_height.map(Length::from_mm),
             top_level: None,
             top_offset: Length::ZERO,
             base_offset: Length::ZERO,
-            location_line: Default::default(),
+            location_line: o.location_line,
             name: None,
         }
         .into()
@@ -1694,8 +1979,8 @@ impl ToolState {
             points: pts.iter().map(|p| Point2::new(p.x, p.y)).collect(),
             holes: Vec::new(),
             level: ctx.level.map(|l| l.0),
-            offset: Length::ZERO,
-            floor_type: None,
+            offset: Length::from_mm(self.opts.floor_offset),
+            floor_type: self.opts.floor_type,
             name: None,
         }
         .into()
@@ -2219,6 +2504,58 @@ mod tests {
     }
 
     #[test]
+    fn mirror_options_copy_and_draw_axis() {
+        let (s, bx) = box_session();
+        let sel: HashSet<ElementId> = [bx].into_iter().collect();
+        let mut t = ToolState::new(ToolKind::Mirror);
+        t.opts.copy = true;
+        t.opts.mirror_draw = true;
+        // Draw axis: an edge is not picked, it gives the first point.
+        let e = snap(
+            Point3::new(1000.0, 400.0, 1000.0),
+            SnapKind::OnEdge,
+            Some(bx),
+        );
+        let c = ctx_at(s.doc(), &sel, e, false);
+        assert!(t.preview(&c).is_none());
+        assert!(matches!(t.click(&c, false), ToolEvent::None));
+        assert!(t.pivot.is_some());
+        let end = snap(Point3::new(1000.0, 2000.0, 1000.0), SnapKind::Ground, None);
+        match t.click(&ctx_at(s.doc(), &sel, end, false), false) {
+            ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
+                assert!(m.copy, "the Copy option copies without Ctrl");
+            }
+            _ => panic!("expected a mirror"),
+        }
+        assert_eq!(
+            ToolKind::Mirror.options(),
+            &[ToolOption::Copy, ToolOption::MirrorAxis]
+        );
+    }
+
+    #[test]
+    fn align_multiple_keeps_the_reference() {
+        let (s, bx) = box_session();
+        let none = HashSet::new();
+        let mut t = ToolState::new(ToolKind::Align);
+        t.opts.multiple = true;
+        let mut face = snap(
+            Point3::new(1000.0, 500.0, 500.0),
+            SnapKind::OnFace,
+            Some(bx),
+        );
+        face.normal = Some(UnitVec3::X);
+        t.click(&ctx_at(s.doc(), &none, face, false), false);
+        let edge = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
+        assert!(matches!(
+            t.click(&ctx_at(s.doc(), &none, edge, false), false),
+            ToolEvent::Commit(AnyCommand::AlignElements(_))
+        ));
+        assert!(t.is_active(), "Multiple keeps the reference");
+        assert!(ToolKind::Align.repeats(&t.opts));
+    }
+
+    #[test]
     fn align_picks_a_reference_face_then_a_target_edge() {
         let (s, bx) = box_session();
         let none = HashSet::new();
@@ -2289,5 +2626,89 @@ mod tests {
             (distance_to_boundary(&plane, Point3::new(100.0, 500.0, 0.0), &sq) - 100.0).abs()
                 < 1e-9
         );
+    }
+
+    #[test]
+    fn offset_polyline_mitres_corners_to_the_left() {
+        // Open L drawn up then right: left is -x on the first leg, +y on the second.
+        let pts = [
+            Point2::new(0.0, 0.0),
+            Point2::new(0.0, 1000.0),
+            Point2::new(1000.0, 1000.0),
+        ];
+        let o = offset_polyline(&pts, false, 100.0).unwrap();
+        assert!(o[0].is_almost_equal(Point2::new(-100.0, 0.0)), "{o:?}");
+        assert!(o[1].is_almost_equal(Point2::new(-100.0, 1100.0)), "{o:?}");
+        assert!(o[2].is_almost_equal(Point2::new(1000.0, 1100.0)), "{o:?}");
+        // A clockwise square grows outwards.
+        let sq = [
+            Point2::new(0.0, 0.0),
+            Point2::new(0.0, 1000.0),
+            Point2::new(1000.0, 1000.0),
+            Point2::new(1000.0, 0.0),
+        ];
+        let o = offset_polyline(&sq, true, 50.0).unwrap();
+        assert!(o[0].is_almost_equal(Point2::new(-50.0, -50.0)), "{o:?}");
+        assert!(o[2].is_almost_equal(Point2::new(1050.0, 1050.0)), "{o:?}");
+        // Negative goes the other way.
+        let o = offset_polyline(&sq, true, -50.0).unwrap();
+        assert!(o[0].is_almost_equal(Point2::new(50.0, 50.0)), "{o:?}");
+    }
+
+    #[test]
+    fn offset_polyline_degenerate_and_tolerance_edge() {
+        use ferro_core::math::tol::VERTEX_TOL;
+        assert!(offset_polyline(&[], false, 10.0).is_none());
+        assert!(offset_polyline(&[Point2::new(1.0, 1.0)], false, 10.0).is_none());
+        // Two points within the tolerance are one point.
+        let near = [Point2::new(0.0, 0.0), Point2::new(VERTEX_TOL * 0.5, 0.0)];
+        assert!(offset_polyline(&near, false, 10.0).is_none());
+        // Just beyond it they make a segment.
+        let apart = [Point2::new(0.0, 0.0), Point2::new(VERTEX_TOL * 2.0, 0.0)];
+        let o = offset_polyline(&apart, false, 10.0).unwrap();
+        assert!((o[0].y - 10.0).abs() < 1e-9 && (o[1].y - 10.0).abs() < 1e-9);
+        // Collinear middle point and a duplicate: plain shift, no blow-up.
+        let line = [
+            Point2::new(0.0, 0.0),
+            Point2::new(500.0, 0.0),
+            Point2::new(500.0, 0.0),
+            Point2::new(1000.0, 0.0),
+        ];
+        let o = offset_polyline(&line, false, 20.0).unwrap();
+        assert_eq!(o.len(), 3);
+        assert!(o.iter().all(|p| (p.y - 20.0).abs() < 1e-9), "{o:?}");
+        // Zero distance returns the points.
+        let o = offset_polyline(&line, false, 0.0).unwrap();
+        assert!(o[2].is_almost_equal(Point2::new(1000.0, 0.0)));
+    }
+
+    #[test]
+    fn constrain_keeps_the_largest_component() {
+        let v = constrained(Vec3::new(30.0, -400.0, 10.0));
+        assert_eq!((v.x, v.y, v.z), (0.0, -400.0, 0.0));
+        let v = constrained(Vec3::new(5.0, 5.0, 1.0));
+        assert_eq!((v.x, v.y, v.z), (5.0, 0.0, 0.0));
+        let v = constrained(Vec3::ZERO);
+        assert_eq!(v.length(), 0.0);
+    }
+
+    #[test]
+    fn commands_end_after_one_use_unless_chain_or_multiple() {
+        let mut o = ToolOptions::default();
+        assert!(ToolKind::Select.repeats(&o));
+        assert!(!ToolKind::Wall.repeats(&o));
+        assert!(!ToolKind::Move.repeats(&o));
+        assert!(!ToolKind::Rectangle.repeats(&o));
+        o.chain = true;
+        assert!(ToolKind::Wall.repeats(&o) && ToolKind::Line.repeats(&o));
+        assert!(!ToolKind::Move.repeats(&o), "Chain is not Multiple");
+        o.multiple = true;
+        assert!(ToolKind::Move.repeats(&o) && ToolKind::Door.repeats(&o));
+        assert!(!ToolKind::Rectangle.repeats(&o), "no option, no repeat");
+        for k in ToolKind::ALL {
+            if k != ToolKind::Select {
+                assert!(ToolState::new(k).prompt().contains("Esc: cancel"));
+            }
+        }
     }
 }

@@ -9,6 +9,8 @@
 //! | module | what |
 //! |---|---|
 //! | [`ribbon`] | Quick Access row, tabs, fixed-height panel, contextual *Modify \| <Category>* |
+//! | [`options_bar`] | Options Bar under the Ribbon: the running command and its options |
+//! | [`command_search`] | type-to-search popup, command line and the shared command catalogue |
 //! | [`tool_strip`] | SketchUp vertical tool column in the Viewport tab |
 //! | [`dock`] | `DockPanel`, the dock tree, saving / restoring the layout |
 //! | [`viewport`] | the 3D view: navigation, snapping, tools, rendering |
@@ -21,22 +23,26 @@
 //! | [`palette_create`] | palette entries that create elements with default parameters |
 //! | [`start`] | Start screen (M7-2) |
 //! | [`view_cube`] | View Cube (M7-3) |
-//! | [`view_tabs`] | View tabs above the viewport |
+//! | [`view_tabs`] | View tabs above the viewport, section indicator |
+//! | [`section_grip`] | the section plane and section box in the viewport, with their grips |
 //! | [`handles`] | Edit handles (M7-4) |
 //! | [`type_edit`] | `EditState`, double-click, Type panel, ghosting (M7-5) |
 //! | [`ai_console`] | AI Console panel (M7-6) |
 //! | [`icons`] | vector icons shared by Ribbon and Tool Strip |
 
 pub mod ai_console;
+pub mod command_search;
 pub mod dock;
 pub mod handles;
 pub mod icons;
 pub mod materials;
 pub mod messages;
+pub mod options_bar;
 pub mod palette_create;
 pub mod project_browser;
 pub mod properties;
 pub mod ribbon;
+pub mod section_grip;
 pub mod start;
 pub mod status;
 pub mod tool_strip;
@@ -45,6 +51,9 @@ pub mod view_cube;
 pub mod view_tabs;
 pub mod viewport;
 pub mod windows;
+
+#[cfg(test)]
+mod ux_tests;
 
 use crate::app::FerroApp;
 use eframe::egui;
@@ -64,11 +73,17 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             .exact_size(ribbon::HEIGHT)
             .frame(ribbon::frame(ui.style()))
             .show(ui, |ui| ribbon::ribbon(app, ui));
+        egui::Panel::top("options_bar")
+            .resizable(false)
+            .exact_size(options_bar::HEIGHT)
+            .frame(options_bar::frame(ui.style()))
+            .show(ui, |ui| options_bar::options_bar(app, ui));
         if app.proposal.is_some() {
             egui::Panel::top("proposal").show(ui, |ui| app.proposal_bar(ui));
         }
         egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| dock::show(app, ui, frame));
+        command_search::popup(app, &ctx);
     }
     app.windows(&ctx);
     ai_console::chat_settings_window(app, &ctx);
@@ -268,6 +283,157 @@ mod tests {
         let views: Vec<_> = app.view_tabs().iter().map(|t| t.view).collect();
         assert_eq!(views, vec![a]);
         assert_eq!(app.active_view(), Some(a));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+    /// A file whose 3D view has a section plane: the section indicator
+    /// state is exposed, Hide / Show only changes what is drawn, a new
+    /// element on the cut-away side offers Clear section, Clear removes
+    /// the cut with one `set_view` step and Undo restores it; dragging the
+    /// plane's grip moves it (one more step). Ignored like `ui_smoke`; run
+    /// with `cargo test -p ferro-app section_indicator -- --ignored`.
+    #[test]
+    #[ignore]
+    fn section_indicator_hide_clear_undo_and_drag() {
+        use crate::app::StatusAction;
+        use ferro_core::model::SectionPlane;
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
+        use ferro_core::{Document, Point3, Session, UnitVec3};
+        use ferro_snap::Projector;
+        use serde_json::json;
+
+        let home = std::env::temp_dir().join(format!("ferro-ui-section-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&home);
+        std::env::set_var("FERRO_HOME", &home);
+        let cut = SectionPlane {
+            point: Point3::new(0.0, 8355.0, 0.0),
+            normal: UnitVec3::Y,
+        };
+        let mut s = Session::new(Document::new("Section"), Box::new(SequentialIds::new(1)));
+        for (name, args) in [
+            (
+                "create_box",
+                json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 4000, "depth": 12000, "height": 3000}),
+            ),
+            (
+                "create_view",
+                json!({"name": "3D View", "view_type": "view_3d", "section_plane": cut}),
+            ),
+        ] {
+            s.execute(
+                AnyCommand::from_tool(name, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap();
+        }
+        let path = home.join("section.fro");
+        ferro_io::save_fro(&path, s.doc(), s.journal()).unwrap();
+
+        let ctx = egui::Context::default();
+        let mut app = FerroApp::with_context(&ctx, None);
+        let mut frame = eframe::Frame::_new_kittest();
+        let mut time = 0.0;
+        let mut step = |app: &mut FerroApp, events: Vec<egui::Event>| {
+            time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1440.0, 900.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| app.ui(ui, &mut frame));
+            out.textures_delta.clear();
+        };
+        app.open_path(path);
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+
+        // The indicator is on and the plane cuts the view.
+        let st = app.section_state().expect("section indicator shown");
+        assert_eq!(st.plane, Some(cut));
+        assert!(st.shown && st.section_box.is_none());
+        assert_eq!(app.shown_section(), Some(cut));
+
+        // Hide / Show: app state only, no undo step.
+        let steps = app.session.undo_name().map(str::to_string);
+        app.set_section_shown(false);
+        step(&mut app, vec![]);
+        assert_eq!(app.section_state().map(|s| s.shown), Some(false));
+        assert_eq!(app.shown_section(), None);
+        assert_eq!(app.scene.section, None, "nothing is cut while hidden");
+        app.set_section_shown(true);
+        step(&mut app, vec![]);
+        assert_eq!(app.shown_section(), Some(cut));
+        assert_eq!(app.session.undo_name().map(str::to_string), steps);
+
+        // A box made entirely beyond the plane offers Clear section.
+        let args = json!({"origin": {"x": 0, "y": 9000, "z": 0}, "width": 1000, "depth": 1000, "height": 1000});
+        assert!(app.run(AnyCommand::from_tool("create_box", &args).unwrap()));
+        let status = app.status.as_ref().expect("a status message");
+        assert_eq!(status.action, Some(StatusAction::ClearSection));
+        assert!(status.text.contains("hidden by the section plane"));
+        // One inside the kept side does not.
+        let args = json!({"origin": {"x": 0, "y": 1000, "z": 0}, "width": 1000, "depth": 1000, "height": 1000});
+        assert!(app.run(AnyCommand::from_tool("create_box", &args).unwrap()));
+        assert_eq!(app.status.as_ref().and_then(|s| s.action), None);
+        app.selection.clear();
+        step(&mut app, vec![]);
+
+        // Clear (the status link runs the same path): one set_view step.
+        app.run_status_action(StatusAction::ClearSection);
+        assert_eq!(app.session.undo_name(), Some("set_view"));
+        step(&mut app, vec![]);
+        assert!(app.section_state().is_none(), "indicator gone");
+        assert_eq!(app.scene.section, None);
+        app.undo();
+        step(&mut app, vec![]);
+        let st = app.section_state().expect("Undo restores the section");
+        assert_eq!(st.plane, Some(cut));
+        assert!(st.shown);
+
+        // Drag the plane's grip along its normal: the plane moves on release.
+        step(&mut app, vec![]);
+        let rect = app.viewport_rect.expect("viewport shown");
+        let fc = app.frame_camera(rect);
+        let bounds = crate::scene::doc_bounds(app.doc()).unwrap();
+        let o = section_grip::outline(&cut, &bounds);
+        let c = fc.project(o.center).unwrap();
+        let t = fc.project(o.center + cut.normal.as_vec() * 1000.0).unwrap();
+        let p0 = egui::Pos2::new(c[0], c[1]);
+        let dir = (egui::Pos2::new(t[0], t[1]) - p0).normalized();
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        step(&mut app, vec![egui::Event::PointerMoved(p0)]);
+        step(&mut app, vec![button(p0, true)]);
+        for k in 1..=6 {
+            step(
+                &mut app,
+                vec![egui::Event::PointerMoved(p0 - dir * (8.0 * k as f32))],
+            );
+        }
+        assert!(app.section_grip.drag.is_some(), "the grip drag started");
+        let live = app.section_drag_preview().unwrap();
+        assert!(
+            live.point.y < cut.point.y,
+            "dragged against the normal: {live:?}"
+        );
+        step(&mut app, vec![button(p0 - dir * 48.0, false)]);
+        step(&mut app, vec![]);
+        assert!(app.section_grip.drag.is_none());
+        assert_eq!(app.session.undo_name(), Some("set_view"));
+        let moved = app.section_state().and_then(|s| s.plane).unwrap();
+        assert!(moved.point.y < cut.point.y - 1.0, "{moved:?}");
+        assert_eq!(moved.normal, cut.normal);
+        app.undo();
+        step(&mut app, vec![]);
+        assert_eq!(app.section_state().and_then(|s| s.plane), Some(cut));
         let _ = std::fs::remove_dir_all(&home);
     }
 }

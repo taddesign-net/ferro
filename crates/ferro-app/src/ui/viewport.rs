@@ -2,8 +2,9 @@
 //! tool interaction, offscreen rendering and screen-space overlays.
 //!
 //! Hooks for the M7 feature modules are called here: [`super::handles`]
-//! (before tools, may consume the pointer), [`super::type_edit`] (double
-//! click, ghosting) and [`super::view_cube`] (last, on top).
+//! and [`super::section_grip`] (before tools, may consume the pointer),
+//! [`super::type_edit`] (double click, ghosting) and [`super::view_cube`]
+//! (last, on top).
 
 use crate::app::{design_options, failure_text, phases, FerroApp};
 use crate::camera::FrameCamera;
@@ -65,10 +66,23 @@ impl FerroApp {
             }
         }
         let fc = self.frame_camera(rect);
+        // A double-click while no command runs edits the element under the
+        // cursor. Read from the raw pointer before the edit handles and
+        // section grips, which may sit under the cursor after the first
+        // click and would otherwise swallow it.
+        let double_click = !self.command_active()
+            && !self.handles.dragging()
+            && self.section_grip.drag.is_none()
+            && self.section_grip.box_drag.is_none()
+            && ctx.input(|i| {
+                i.pointer.button_double_clicked(PointerButton::Primary)
+                    && i.pointer.interact_pos().is_some_and(|p| rect.contains(p))
+            });
         // Edit handles first: when one takes the pointer, tools and
         // picking ignore this frame's clicks and drags.
         let handles_busy = super::handles::edit_handles(self, ui, rect);
-        let primary_free = !handles_busy;
+        let grip_busy = super::section_grip::section_grip(self, ui, rect, handles_busy);
+        let primary_free = !handles_busy && !grip_busy;
 
         // Snapping against the committed document (excluding moved elements).
         let mut moving: Vec<ElementId> = self.tool.moving().to_vec();
@@ -191,9 +205,13 @@ impl FerroApp {
         self.last_snap = snap_res;
 
         // Window (left→right: fully inside) / crossing (right→left: touching)
-        // selection with the Select tool.
+        // selection while no command runs.
         let mut sel_rect: Option<(Rect, bool)> = None;
-        if self.tool.kind == ToolKind::Select && !ctx.input(|i| i.modifiers.alt) && primary_free {
+        if self.tool.kind == ToolKind::Select
+            && !ctx.input(|i| i.modifiers.alt)
+            && primary_free
+            && !double_click
+        {
             if resp.drag_started_by(PointerButton::Primary) {
                 self.select_drag = ctx.input(|i| i.pointer.press_origin());
             }
@@ -204,7 +222,9 @@ impl FerroApp {
                 if resp.drag_stopped_by(PointerButton::Primary) {
                     let mut picked = Vec::new();
                     for e in self.doc().elements() {
-                        if self.scene.hidden.contains(&e.id) {
+                        if self.scene.hidden.contains(&e.id)
+                            || !super::type_edit::editable(self, e.id)
+                        {
                             continue;
                         }
                         let Some(m) = self.scene.mesh(e.id) else {
@@ -268,12 +288,10 @@ impl FerroApp {
                 sub: &self.sub_sel,
             };
             let under = snap_res.and_then(|s| s.element);
-            if !primary_free {
-                // An edit handle has the pointer.
-            } else if self.tool.kind == ToolKind::Select
-                && resp.double_clicked_by(PointerButton::Primary)
-            {
+            if double_click {
                 double_clicked = under;
+            } else if !primary_free {
+                // An edit handle has the pointer.
             } else if resp.double_clicked_by(PointerButton::Primary) {
                 event = self.tool.double_click(&tctx);
             } else if let (ToolKind::Select, Some(e), true) = (
@@ -289,9 +307,6 @@ impl FerroApp {
             } else if resp.clicked_by(PointerButton::Primary) && !ctx.input(|i| i.modifiers.alt) {
                 event = self.tool.click(&tctx, shift);
             }
-            if !self.tool.is_active() || self.vcb.is_empty() {
-                // live value
-            }
             (
                 self.tool.preview(&tctx),
                 self.tool.hover_face(&tctx),
@@ -299,8 +314,26 @@ impl FerroApp {
                 self.tool.section_preview(&tctx),
             )
         };
-        if self.tool.is_active() && self.vcb.is_empty() {
-            // Nothing typed: show live measurement as a hint (handled in status bar).
+        // While editing, only the edited element (or the type's instances)
+        // can be picked.
+        if self.editing.is_some() {
+            event = match event {
+                ToolEvent::Select(SelectOp::Set(v)) => {
+                    let v: Vec<ElementId> = v
+                        .into_iter()
+                        .filter(|e| super::type_edit::editable(self, *e))
+                        .collect();
+                    if v.is_empty() {
+                        ToolEvent::None
+                    } else {
+                        ToolEvent::Select(SelectOp::Set(v))
+                    }
+                }
+                ToolEvent::Select(SelectOp::Toggle(e)) if !super::type_edit::editable(self, e) => {
+                    ToolEvent::None
+                }
+                other => other,
+            };
         }
         if ctx.input(|i| i.key_pressed(Key::Enter))
             && !ctx.egui_wants_keyboard_input()
@@ -317,7 +350,8 @@ impl FerroApp {
             super::type_edit::on_double_click(self, e);
         }
         if exit_edit {
-            self.editing = None;
+            // A click off the Form clears its sub-selection; Esc or Finish
+            // leaves editing (Revit Edit Group).
             self.sub_sel.clear();
         }
         if let Some(p) = sub_set {
@@ -330,9 +364,12 @@ impl FerroApp {
                 self.sub_sel.push(p);
             }
         }
+        let tape = self.tool.kind == ToolKind::Tape;
         match event {
             ToolEvent::Commit(c) => {
-                self.run(c);
+                if self.run(c) {
+                    self.command_finished();
+                }
             }
             ToolEvent::Select(op) => match op {
                 SelectOp::Set(v) => self.selection = v.into_iter().collect(),
@@ -343,8 +380,16 @@ impl FerroApp {
                 }
                 SelectOp::Clear => self.selection.clear(),
             },
-            ToolEvent::Message(m) => self.say(m, false),
-            ToolEvent::Section(p) => self.set_section(Some(p)),
+            ToolEvent::Message(m) => {
+                self.say(m, false);
+                if tape {
+                    self.command_finished();
+                }
+            }
+            ToolEvent::Section(p) => {
+                self.set_section(Some(p));
+                self.command_finished();
+            }
             ToolEvent::None => {}
         }
 
@@ -365,7 +410,11 @@ impl FerroApp {
                 Err(f) => preview_err = Some(failure_text(&f)),
             }
         }
-        self.scene.section = section_live.or(self.section).map(|p| (p.point, p.normal));
+        self.scene.section = section_live
+            .or(self.section_drag_preview())
+            .or(self.shown_section())
+            .map(|p| (p.point, p.normal));
+        self.scene.section_box = self.section_box_preview().or(self.shown_section_box());
         self.scene.hidden_line = self.hidden_line;
         // Ghosting while something is edited (Type editing, ADR 0010 §8).
         if self.editing.is_some() {
@@ -459,6 +508,26 @@ impl FerroApp {
             olines.push(line_vertex(rel(a), [0.05, 0.05, 0.05, 1.0]));
             olines.push(line_vertex(rel(b), [0.05, 0.05, 0.05, 1.0]));
         }
+        // The section plane's rectangle and the section box's edges, in
+        // the scene so the model hides what is behind them.
+        for (t, color) in &self.section_grip.scene_tris {
+            let n = (t[1] - t[0])
+                .cross(t[2] - t[0])
+                .normalize()
+                .map(|u| u.as_vec())
+                .unwrap_or_default();
+            for p in t {
+                otris.push(Vertex {
+                    pos: rel(*p),
+                    normal: [n.x as f32, n.y as f32, n.z as f32],
+                    color: *color,
+                });
+            }
+        }
+        for (a, b, color) in &self.section_grip.scene_lines {
+            olines.push(line_vertex(rel(*a), *color));
+            olines.push(line_vertex(rel(*b), *color));
+        }
 
         // Render offscreen and show as an image.
         let size = [
@@ -485,6 +554,7 @@ impl FerroApp {
                         let n = n.as_vec();
                         [n.x as f32, n.y as f32, n.z as f32, n.dot(p - origin) as f32]
                     }),
+                    clip_box: self.scene.section_box.map(|b| (rel(b.min), rel(b.max))),
                     hidden_line: self.hidden_line,
                     overlay_lines: &olines,
                     clear: [0.93, 0.94, 0.96],
@@ -636,6 +706,21 @@ impl FerroApp {
         self.pinned_markers(&painter, rect, &fc);
         self.wall_end_handles(&painter, &fc);
         resp.context_menu(|ui| {
+            if self.command_active() {
+                if self.tool.kind.is_chain()
+                    && self.tool.is_active()
+                    && ui.button("Finish").clicked()
+                {
+                    self.vcb.clear();
+                    self.apply_vcb();
+                    ui.close();
+                }
+                if ui.button("Cancel (Esc)").clicked() {
+                    self.end_command();
+                    ui.close();
+                }
+                return;
+            }
             self.pin_menu(ui);
             self.join_menu(ui);
         });
@@ -678,10 +763,34 @@ impl FerroApp {
         );
 
         super::type_edit::banner(self, ui, rect);
+        self.command_prompt(&painter, rect);
         super::view_cube::view_cube(self, ui, rect);
 
         if self.tool.is_active() || resp.hovered() {
             ctx.request_repaint();
         }
+    }
+
+    /// The prompt at the top of the viewport while a command runs: what to
+    /// do next and the keys that apply (below the editing banner, if any).
+    fn command_prompt(&self, painter: &egui::Painter, rect: Rect) {
+        if !self.command_active() {
+            return;
+        }
+        let theme = crate::theme::of_painter(painter);
+        let text = self.tool.prompt();
+        let font = egui::FontId::proportional(13.0);
+        let galley = painter.layout(text, font, theme.text, (rect.width() - 60.0).max(100.0));
+        let size = galley.size() + Vec2::new(24.0, 12.0);
+        let top = super::type_edit::banner_bottom(self, rect.top() + 10.0);
+        let r = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, top), size);
+        painter.rect(
+            r,
+            egui::CornerRadius::same(6),
+            theme.surface,
+            egui::Stroke::new(1.0, theme.accent),
+            egui::StrokeKind::Inside,
+        );
+        painter.galley(r.min + Vec2::new(12.0, 6.0), galley, theme.text);
     }
 }

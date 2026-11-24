@@ -564,12 +564,29 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app dock` passes; with a `settings.json` from the old default the app opens in the new layout
   - [x] M7-8.2 Ribbon rows as Revit: Quick Access row (logo, File, Open / Save / Undo / Redo / Measure / Section, project and view name centred), tab row, ribbon panel @agent-layout
     - accept: the app opens with the three rows; the Quick Access buttons work
+    - note: Section left the Quick Access row in M7-9.1
   - [x] M7-8.3 Fixed ribbon height (145 pt in all; panel 92 pt); groups that do not fit scroll horizontally @agent-layout
     - accept: `cargo test -p ferro-app viewport_does_not_move_with_the_ribbon -- --ignored` passes (viewport rect equal with and without a selection at 1440 and 1024 wide)
     - note: groups scroll; collapsing them into dropdowns as Revit is not done
   - [x] M7-8.4 View tabs above the viewport: click activates the view, × closes, Project Browser adds or focuses, + creates a 3D view (`create_view`); open tabs are app state @agent-layout
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
+
+- [x] **M7-9 Section visibility** (ADR 0010, 2026-11-24 amendment §5) @agent-fix-render · branch `m7/fix-render`
+  - [x] M7-9.1 Section indicator in the View tab bar while the active 3D view has a section plane or box: Hide / Show (app state) and Clear (`set_view`, undoable); the section plane's outline and drag grip in the viewport; a status link "Clear section" when a new element lands on the cut-away side; Section removed from the Quick Access row @agent-fix-render
+    - accept: `cargo test -p ferro-app section_indicator -- --ignored` passes; on screen, opening a file whose 3D view is cut shows "Section on" above the viewport, Clear brings back the hidden geometry, Ctrl+Z cuts again, and dragging the plane's arrow moves the cut
+
+- [x] **M7-11 Command model, type-to-search, edit mode, section display** (ADR 0010, 2026-11-24 amendment §6) @agent-ux-commands · branch `m7/ux-commands`
+  - [x] M7-11.1 Section plane drawn as SketchUp's section plane object (tinted rectangle and border in the scene, corner arrows, hover, select → Properties with Flip / Clear / Hide); section box drawn as Revit's (12 edges, faint faces, 6 face grips; drag = one `set_view`; cut in the shader with cut edges); View → Section Box toggle with a 5 % margin @agent-ux-commands
+    - accept: `cargo test -p ferro-app ux_section_box_grip_drag_and_undo -- --ignored` passes; on screen, Section Box shows the box with six arrows, dragging one moves that face live, Ctrl+Z puts it back
+  - [x] M7-11.2 Idle = selection: no Select button in the Tool Strip, *Modify* at the start of every Ribbon tab ends the command; commands end after one use unless Chain / Multiple; Esc / right-click Cancel end any command, Esc twice clears the selection @agent-ux-commands
+    - accept: `cargo test -p ferro-app ux_commands_end_after_one_use_and_esc -- --ignored` passes; on screen, drawing one wall and pressing Enter returns to selecting
+  - [x] M7-11.3 Options Bar under the Ribbon (fixed height; options declared per tool), prompt at the top of the viewport, everything unrelated dimmed while a command runs @agent-ux-commands
+    - accept: `cargo test -p ferro-app ux_options_bar_is_fixed_and_dims_the_rest -- --ignored` passes; on screen, WA shows Type / Height / Location line / Offset / Chain and greys the Ribbon, the viewport does not move
+  - [x] M7-11.4 Type-to-search (AutoCAD dynamic input): popup at the cursor and command line in the status bar, one catalogue with the palette (tools, commands, plugins, views, levels, elements, settings), fuzzy match, keymap keys and AutoCAD aliases; ↑ / ↓ / Enter / Space / Esc / Backspace; fast Revit codes still run at once; digits go to the value box during a command @agent-ux-commands
+    - accept: `cargo test -p ferro-app ux_type_to_search -- --ignored` and `cargo test -p ferro-app command_search` pass; on screen, typing "wa" lists Wall first and "MI" lists Mirror (disabled with its reason)
+  - [x] M7-11.5 Double-click edits any element (Revit Edit Group): Form / Type / element editing, the rest ghosted, banner with Finish and Cancel, only the edited element pickable; the double-click is read before grips and never starts a window @agent-ux-commands
+    - accept: `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored` passes; on screen, double-clicking a wall ghosts the rest and shows the banner, Esc leaves
 
 ## Later (from the foundation review)
 

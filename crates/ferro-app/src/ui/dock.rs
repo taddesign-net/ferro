@@ -278,10 +278,20 @@ impl TabViewer for Viewer<'_> {
                     .show(ui, |ui| super::tool_strip::tool_strip(app, ui));
                 egui::CentralPanel::no_frame().show(ui, |ui| app.viewport(ui, self.frame));
             }
-            DockPanel::Properties => app.properties_ui(ui),
-            DockPanel::Type => super::type_edit::type_panel(app, ui),
-            DockPanel::ProjectBrowser => app.project_browser(ui),
-            DockPanel::Materials => app.materials_ui(ui),
+            // Panel actions are dimmed while a command runs.
+            DockPanel::Properties
+            | DockPanel::Type
+            | DockPanel::ProjectBrowser
+            | DockPanel::Materials => {
+                let dim = super::options_bar::dim_now(app);
+                app.dimmed.panels = dim;
+                ui.add_enabled_ui(!dim, |ui| match tab {
+                    DockPanel::Properties => app.properties_ui(ui),
+                    DockPanel::Type => super::type_edit::type_panel(app, ui),
+                    DockPanel::ProjectBrowser => app.project_browser(ui),
+                    _ => app.materials_ui(ui),
+                });
+            }
             DockPanel::AiConsole => super::ai_console::ai_console(app, ui),
             DockPanel::Messages => super::messages::messages_panel(app, ui),
         }

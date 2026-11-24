@@ -39,6 +39,7 @@ The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running comman
 - struct `Chat`
 - enum `Workspace`
 - struct `Status`
+- enum `StatusAction` — What a status message's link does.
 - struct `FerroApp`
 - struct `Message` — One line of the Messages panel.
 - fn `now_ms`
@@ -113,6 +114,7 @@ Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the comman
 Views in the app (D-33, M5-22): the screen shows the *active view*, an element of category `Views`; the Views panel creates, renames, switches and deletes views.
 
 - struct `ViewState` — View state of the app (not saved itself: views are elements).
+- struct `SectionState` — What the section indicator shows for the active 3D view: its
 - struct `ViewTab` — One View tab: the view, its label and its short type label.
 - fn `camera_to_view` — The app's orbit camera as a view camera (eye / target / up, mm).
 - fn `camera_from_view` — A view camera as the app's orbit camera. Pitch is limited to ±1.55 rad
@@ -260,6 +262,8 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
+- fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
 - fn `guide_vertex` — A grid / guide vertex (depth-tested normally, hidden by faces).
 - fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
@@ -311,6 +315,12 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
 - fn `ToolKind::is_bim`
 - fn `ToolKind::label`
+- enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
+- fn `ToolOption::label` — Label shown in the Options Bar.
+- struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
+- fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
+- fn `ToolKind::repeats` — Whether the command stays after one finished use (its Chain or
+- fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
 - fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
 - fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
 - struct `ToolCtx` — What the tool sees each frame.
@@ -321,9 +331,11 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - struct `DrawPlane` — A plane to draw on, with an in-plane frame.
 - fn `DrawPlane::is_horizontal`
 - struct `ToolState`
+- fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
 - fn `ToolState::new`
 - fn `ToolState::is_active`
-- fn `ToolState::cancel`
+- fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
+- fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
 - fn `ToolState::backspace`
 - fn `ToolState::anchor` — Anchor for axis inference.
 - fn `ToolState::polygon_first`
@@ -335,6 +347,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::measurement` — Live measurement shown in the value box.
 - fn `ToolState::value_label`
 - fn `ToolState::hint`
+- fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
@@ -344,7 +357,6 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 
 The workspace UI (ADR 0010): Ribbon on top, Dock in the middle (the viewport with its Tool Strip, and the panels), status bar at the bottom; or the Start screen instead of all of it.
 
-- fn `show` — Lay out one frame of the window.
 
 ### `ferro_app::ui::ai_console`
 
@@ -364,6 +376,29 @@ The AI Console (glossary, ADR 0010 §9): the terminal-styled dock panel for chat
 - fn `args_summary` — A compact, readable summary of tool arguments: objects as
 - fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
 - fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+
+### `ferro_app::ui::command_search`
+
+Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace edits. The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`ALIASES`]).
+
+- const `MAX_RESULTS` — Most entries listed at once.
+- enum `EntryKind` — What kind of thing an entry is (shown as a tag, and orders ties).
+- fn `EntryKind::label` — Short tag shown beside the entry.
+- enum `AppCommand` — An app command reachable from the Ribbon that is not a keymap target.
+- enum `SearchAction` — What running an entry does.
+- struct `Entry` — One searchable entry.
+- fn `Entry::shortcut` — The shortcut shown beside the label: the shortest key, else alias.
+- const `ALIASES` — AutoCAD command aliases, mapped only to what Ferro has (TR, EX and F
+- fn `aliases_of` — The aliases of `action`.
+- fn `catalogue` — The whole catalogue for `app`: commands with their keymap keys, plugin
+- fn `fuzzy` — How well `text` matches `query` as a fuzzy subsequence (every query
+- fn `score` — Score of entry `e` for `query` (higher is better), `None` when it does
+- fn `rank` — The entries of `cat` matching `query`, best first (ties: tools, then
+- struct `SearchState` — The search shown now (app state).
+- fn `SearchState::is_open` — Whether the popup is open.
+- fn `SearchState::close` — Close the popup.
+- fn `handle_keys` — Keyboard input for the search, called by `shortcuts()` when no text
+- fn `popup` — The popup next to the cursor while a search is open; a click on a row
 
 ### `ferro_app::ui::dock`
 
@@ -388,6 +423,7 @@ The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can b
 Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to a selected element (ArchiCAD pet palette), and drag grips that run one command on release (Revit grips: `set_wall`, `set_floor`, `move_elements`, `scale_elements`).
 
 - struct `HandleState` — Edit handle state kept between frames (`FerroApp::handles`): the open
+- fn `HandleState::dragging` — A grip drag is in progress.
 - fn `cancel` — Cancel what the edit handles are doing (a drag, the radial menu, *Add
 - fn `edit_handles` — Draw the edit handles of the selection in `viewport_rect` and handle
 
@@ -412,6 +448,16 @@ The Materials panel: the project's materials (click one to paint with it), a new
 The Messages panel: every status message of the session (command results, warnings, failures), newest at the bottom, with the session time it was said.
 
 - fn `messages_panel` — Draw the Messages panel into `ui` (the Messages dock tab).
+
+### `ferro_app::ui::options_bar`
+
+The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribbon. While a command runs it shows the command's name, its options (declared per tool by [`ToolKind::options`]), Finish for chains and Cancel; when idle it shows how selection works. Its height is always reserved, so the viewport never moves when a command starts.
+
+- const `HEIGHT` — Height of the Options Bar, points.
+- struct `Dimmed` — Which parts of the window the last frame drew dimmed (a command was
+- fn `dim_now` — Whether the chrome is dimmed now (a command is running).
+- fn `frame` — Frame of the bar: the panel colour with small side margins.
+- fn `options_bar` — Draw the Options Bar ([`HEIGHT`] points, under the Ribbon).
 
 ### `ferro_app::ui::palette_create`
 
@@ -454,6 +500,24 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
+### `ferro_app::ui::section_grip`
+
+The active 3D view's section plane and section box in the viewport, drawn the way SketchUp and Revit draw them so a cut is never hidden.
+
+- struct `SectionGripState` — Viewport state of the section plane and section box (app state).
+- struct `BoxDrag` — A section box face drag in progress.
+- struct `SectionDrag` — A grip drag in progress.
+- struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
+- fn `cut_away` — `true` when all of `b` lies on the side of `plane` that is cut away
+- fn `outline` — The rectangle drawn for `plane`: the model's bounds `b` projected onto
+- fn `along_normal` — Where `ray` passes closest to the line through `c` along `n`, in mm
+- fn `moved` — `plane` moved by `d` mm along its normal.
+- fn `box_face` — The face `face` of `b` (`axis * 2 + side`): its centre and outward normal.
+- fn `box_with_face` — `b` with face `face` moved to coordinate `at` (mm on its axis), kept
+- fn `box_edges` — The 12 edges of `b`.
+- fn `fit_box` — A section box around `b`, grown by `share` of its size on every side
+- fn `section_grip` — Draw the active 3D view's section plane and section box and handle
+
 ### `ferro_app::ui::start`
 
 The Start screen (glossary, ADR 0010 §2; Revit Home / SketchUp Welcome): shown instead of the workspace while `app.show_start` (on launch without a file, and after *File → Home* or a click on the logo).
@@ -483,7 +547,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 
 ### `ferro_app::ui::type_edit`
 
-Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), the Type panel, the viewport banner and the ghosting hook.
+Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form editing, Type editing and element editing (glossary), the Type panel, the viewport banner and the ghosting hook.
 
 - const `GHOST_TYPE` — Opacity of elements ghosted during Type editing.
 - const `GHOST_FORM` — Opacity of the rest of the model during Form editing (faded, as in
@@ -499,12 +563,15 @@ Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), t
 - fn `edit_target` — What double-clicking `element` edits: a Form → Form editing; a typed
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
-- fn `on_double_click` — The viewport calls this when `element` is double-clicked with the
+- fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
+- fn `editable` — Whether `element` may be picked while editing: the edited Form or
+- fn `cancel` — Leave editing and undo every step made since it started (the banner's
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
-- fn `finish` — Leave Form or Type editing.
+- fn `finish` — Leave editing, keeping the changes.
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `banner` — The banner at the top centre of the viewport while something is
+- fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
 - fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
 
 ### `ferro_app::ui::view_cube`
