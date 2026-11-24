@@ -540,6 +540,21 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: the gate fails on a planted broken family and passes on `main`
     - [ ] M7-7.12.12 Vietnam region pack (D-67): TCVN sizes per group recorded in each family's `standards`
       - accept: every family in `library/vn/` names at least one standard and its types match it
+  - [ ] M7-7.13 Annotation: text notes, dimensions, tags ([ADR 0016](../decisions/0016-annotation-text-notes-dimensions-tags.md))
+    - [x] M7-7.13.1 ADR 0016, glossary terms @agent-annotation · branch `m7/w1-annotation`
+    - [ ] M7-7.13.2 bim-model: categories `TextNotes`, `Dimensions`, `AnnotationTags`; `AnnotationScope`; `TextNote` + `TextNoteType` bodies, `display_text`; `create_text_note`, `set_text_note`, type commands (ADR 0018); `annotation` failure codes; view / tagged-element deletion cascade; spec 03 §3.9, §3.11 and 04 (ADR 0016 §1–§4)
+      - accept: `cargo test -p ferro-core text_note` passes (basic, empty / too long / zero frame, height at the limits, case of Vietnamese text)
+    - [ ] M7-7.13.3 bim-model: `Dimension` body with `DimensionKind`, `DimensionReference` (points, element anchors), `DimensionType`; `create_dimension` (back-compatible), `set_dimension`; `dimension_reference_lost` (ADR 0016 §5; supersedes the body of M6-2)
+    - [ ] M7-7.13.4 bim-model: `AnnotationTag` + `AnnotationTagType`, derived label, built-in Mark keys, `create_annotation_tag`, `create_annotation_tags`, `set_annotation_tag` (ADR 0016 §6)
+    - [ ] M7-7.13.5 ai-agents: MCP schemas for the commands of .2–.4, `gen_python` (blocked: M7-7.13.2)
+    - [ ] M7-7.13.6 interop: format bump; Revit `TextNote` / `TextNoteType` / dimensions / tags; IFC `IfcAnnotation` with `IfcTextLiteralWithExtent` and `IfcTextStyle` (ADR 0016 §7) (blocked: M7-7.13.2)
+    - [ ] M7-7.13.7 viewport-render: annotation `DrawRecord`; egui overlay for text, leaders, dimension lines and tag frames; bundled font with bold / italic faces (ADR 0016 §8, wave 1)
+      - accept: on screen: a paper text keeps its screen size while zooming; bold, italic, underline and UPPER show
+    - [ ] M7-7.13.8 drawing-tools: Text tool, 4 methods with Tab, in-place editor (Enter new line, ✓ / Ctrl+Enter commit, Esc rule); dimension and tag tools; grips; tool briefs `text.md`, `dimension.md`, `tag.md` (ADR 0016 §9)
+    - [ ] M7-7.13.9 drawing-tools + app-ui: radial menu Bold, Italic, Underline, Case, Size, Align, Leader, Edit text; double-click edits text; Annotate ribbon group, `TX` (ADR 0016 §9)
+      - accept: on screen: select a text note → radial Bold → one undo step, text bold
+    - [ ] M7-7.13.10 viewport-render: scene text for `plane` facing with `model` basis, depth tested (ADR 0016 §8, wave 2)
+    - [ ] M7-7.13.11 qa-release: corpus script with text notes, dimensions and tags; `ferro-cli check`; verification by a non-author
 
 - [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
   - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout
