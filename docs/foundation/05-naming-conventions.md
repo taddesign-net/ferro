@@ -26,6 +26,10 @@ for the same concept.
 | `ReferenceLine` / `ReferencePoint` | Alignment line / point (SketchUp guides) | Guide, Construction line, Construction point |
 | `Dimension` | Model distance annotation | Measure, Dim (as a type) |
 | `WorkPlane` | Active sketch plane | Sketch plane, Drawing plane |
+| `DrawPlane` | A tool's transient plane for the current pick: inferred per cursor move from snaps, locks and earlier picks, or taken from a `WorkPlane`; app state, never stored (ADR 0012) | Sketch plane (for this), Temp plane, Construction plane (for this) |
+| `DrawingMethod` | One way a tool gathers picks (Revit line, 3 points, 2 diagonal points…), cycled by Tab; every method of a tool ends in that tool's commands; key `<tool>.<method>` (ADR 0012) | Draw mode, Tool mode, Input mode, Sub-tool |
+| Planar mode | A region method's state once 3 non-collinear picks fix its `DrawPlane`; later picks project onto it (ADR 0012) | Coplanar mode, Flat mode, Plane lock (for this) |
+| Finish button | The ✓ drawn by the cursor that finishes a chain or multi-pick method, like double-click or empty Enter (ADR 0012) | Check button, Confirm button, Done button |
 | `Form` | Geometry edited directly (geometry source `Direct`); any category, e.g. a free-form wall | Mass, Group, Blob, Mesh element |
 | `ProjectUnits` | How quantities are shown and typed in a project (display only) | Units settings, Display settings |
 | `SiteLocation` | The project's place on Earth: latitude, longitude, elevation, UTC offset, weather file | Location (that is an element's placement), Geo |

@@ -50,8 +50,10 @@ skeleton only, **planned** nothing yet.
 
 The target input grammar (3D points, Shift / arrow locks, VCB at any time, ✓ /
 double-click finish, auto-close, Tab methods, level and host inference) has one
-home: [catalog § grammar](../catalog/revit-elements.md#free-3d-drawing-grammar).
-Each element's target methods are its catalog row. A brief's last section lists
+spec: [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md) (D-72 amended),
+summarised in [catalog § grammar](../catalog/revit-elements.md#free-3d-drawing-grammar).
+A tool declares its methods as a `DrawingMethod` table (ADR 0012 §2).
+Each element's target methods are its catalog row (walls and floors: ADR 0012 §9 / §10). A brief's last section lists
 only that tool's gaps and links the row; it never re-lists the methods.
 
 ## Shared mechanics (every tool, today)
@@ -70,7 +72,7 @@ only that tool's gaps and links the row; it never re-lists the methods.
   horizontal at that z; Ground → active level (or snap z). **BIM tools always
   use the active level plane.** `on_plane()` projects later points onto it.
   Only Move, Rotate, Scale and Tape use raw 3D points. This is the main
-  blocker for free 3D; changing it needs an ADR (`WorkPlane`).
+  blocker for free 3D; the target is ADR 0012 §3 (inferred `DrawPlane`).
 - **Snap** (`ferro_snap::snap`): Endpoint/Origin > Midpoint > OnEdge >
   OnAxis / Parallel / Perpendicular (Perpendicular = ref × Z) > OnFace >
   Ground; 10 px; occluded points hidden; nearer wins on the same pixel. An
@@ -89,7 +91,7 @@ only that tool's gaps and links the row; it never re-lists the methods.
   length+angle, amend after commit, segment count `12s`.
 - **Modifiers:** Shift = select toggle and lock; Ctrl/Cmd = copy (Move);
   Alt + click is navigation, ignored by tools. **No Tab, no ✓ button**;
-  double-click acts only in Select and Push/Pull.
+  double-click acts only in Select and Push/Pull (target: ADR 0012 §6-§7).
 - **Draw gate:** strip and ribbon disable Line … Push/Pull unless nothing is
   selected or a Form is edited; keyboard `set_tool` bypasses it (bug).
 - **Phases / options / pins:** `run()` gives new elements the view phase;

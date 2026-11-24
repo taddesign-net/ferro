@@ -65,8 +65,10 @@ text and hatches, and which way "counter-clockwise" is. Revit's `Plane` has
   `to_local(p) -> Point2`, `to_world(uv) -> Point3`.
 
 A **`WorkPlane`** is an *element* (chapter 3) that owns a `Plane` and a name, and
-may be hosted by a level, a reference plane or a face. Sketching tools always
-draw on the active work plane. Revit: `SketchPlane`.
+may be hosted by a level, a reference plane or a face. Revit: `SketchPlane`.
+Sketching tools draw on an inferred `DrawPlane` (app state, ADR 0012); they
+use a `WorkPlane` when the user sets one or the method is Revit-classic, and
+never create one as a side effect.
 
 ## 2.4 Curves (D-09)
 

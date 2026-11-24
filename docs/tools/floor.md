@@ -46,11 +46,14 @@ None at tool level; core `bim_tests`, `scenario_tests`. Needed: a test
 driving `click`/`typed`/`preview` to a committed `create_floor`.
 
 ## Gaps vs free-3D principle
-Target methods: [catalog: Floor](../catalog/revit-elements.md#floors-ceilings-roofs-openings)
+Target methods: [ADR 0012 §10](../decisions/0012-free-3d-drawing-grammar.md#10-floor-methods-tab-order)
+(Tab order and keys), [catalog: Floor](../catalog/revit-elements.md#floors-ceilings-roofs-openings)
 (the owner's own example). Tool-specific gaps:
 1. Points are projected and z dropped; use the 3D point and infer `level` +
-   `offset` from it (grammar row "Elevation inferred").
+   `offset` from it (ADR 0012 §8). Today's behaviour becomes `floor.sketch`.
 2. Non-coplanar points need a sloped-floor model change (ADR first); until
    then warn with a `Failure`, never flatten silently.
-3. No ✓ button, no double-click finish, no Tab; holes, arc edges and the type
-   picker are missing.
+3. No ✓ button, no double-click finish, no Tab (ADR 0012 §6, §7); holes, arc
+   edges (ADR 0014) and the type picker are missing.
+4. `floor.pick_walls` needs a bounded-area helper in `ferro-core` `algo`
+   (core-geometry).
