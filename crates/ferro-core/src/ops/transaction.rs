@@ -800,6 +800,23 @@ impl<'a> Transaction<'a> {
                     set(keys::AREA, ParamValue::Area(v / t));
                 }
             }
+            ElementBody::Roof(r) => {
+                let t = crate::model::roof::roof_structure(&self.work, &snapshot).thickness();
+                set(keys::THICKNESS, ParamValue::Length(len(t)));
+                set(keys::VOLUME, ParamValue::Volume(body_volume(&r.geometry)));
+                if let Some(bb) = r.geometry.bounding_box() {
+                    set(keys::HEIGHT, ParamValue::Length(len(bb.max.z - bb.min.z)));
+                }
+            }
+            ElementBody::Ceiling(c) => {
+                let t = crate::model::ceiling::ceiling_structure(&self.work, &snapshot).thickness();
+                set(keys::THICKNESS, ParamValue::Length(len(t)));
+                let v = body_volume(&c.geometry);
+                set(keys::VOLUME, ParamValue::Volume(v));
+                if t > 0.0 {
+                    set(keys::AREA, ParamValue::Area(v / t));
+                }
+            }
             ElementBody::Form(f) if snapshot.category != Category::Forms => {
                 // Direct geometry classified as a building element (its
                 // cut body when cut, M5-5.3).

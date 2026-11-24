@@ -1697,6 +1697,7 @@ impl ToolState {
             offset: Length::ZERO,
             floor_type: None,
             name: None,
+            slope: None,
         }
         .into()
     }

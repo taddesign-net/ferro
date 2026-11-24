@@ -63,6 +63,32 @@ Milestone 2 implements the system families `Wall` and `Floor` with `WallType`
 / `FloorType` (a `CompoundStructure` of `CompoundLayer`s), `Material`, and the
 hosted `Opening` (door / window). Types and materials are elements. See ADR 0001.
 
+Wave A (ADR 0015 §5) adds the envelope:
+- A floor may carry a `Slope` `{edge, angle}` (Revit slope arrow): outline
+  edge `edge` stays at level + offset and the top rises at `angle` (radians)
+  into the outline. Thickness is measured square to the slope; sides stay
+  vertical. `Slope::through` turns a planar outline drawn with 3D points
+  into a slope when one of its edges is horizontal (ADR 0012 §3).
+- `Roof` with `RoofType`: by footprint (a convex plan outline and one
+  `RoofEdge {defines_slope, slope, overhang}` per edge; the underside of
+  each sloped plane passes through its edge at the roof base, level +
+  `base_offset`; edges that define no slope end in gables; `cut_off` cuts
+  it flat) or by extrusion (an open profile in a vertical plane, swept from
+  `start` to `end` along the plane's right-hand normal, hanging below the
+  profile by the type thickness). Concave footprints wait for a straight
+  skeleton (`ferro.roof.concave_footprint`).
+  A wall with an `attach` row `[wall, roof]` (Revit Attach Top) has its
+  top follow the roof's underside; a straight wall not under the roof
+  everywhere keeps its own top with the warning `ferro.wall.attach_outside`,
+  and a door or window that would reach above the roof is not cut
+  (`ferro.opening.too_tall`). Curved walls ignore the row for now.
+- `Ceiling` with `CeilingType`: a plan outline with holes whose underside
+  sits at level + `offset`, optionally with a `Slope`, extending up by the
+  type thickness.
+
+Roof and ceiling types report `StructureQuantities` with upward heat flow.
+Body kind tags: `roof`, `roof_type`, `ceiling`, `ceiling_type` (format 8).
+
 A `Material` (ADR 0004 §3) has a colour (OpenPBR `base_color`), a roughness
 (`specular_roughness`) and optional assets: `appearance` (further OpenPBR
 parameters, image mappings), `physical` (density, Young's modulus, Poisson

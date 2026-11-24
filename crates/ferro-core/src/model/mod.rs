@@ -32,6 +32,9 @@ pub mod family_type;
 pub mod formula;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
+pub mod ceiling;
+pub mod roof;
+pub mod slab;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
@@ -60,6 +63,9 @@ pub use family_instance::{FamilyInstance, HostReference};
 pub use family_type::FamilyType;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
+pub use ceiling::{Ceiling, CeilingType};
+pub use roof::{Roof, RoofEdge, RoofShape, RoofType};
+pub use slab::Slope;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves

@@ -45,7 +45,7 @@ pub fn parse_color(s: &str) -> Option<[f32; 3]> {
     Some([c(0)?, c(2)?, c(4)?])
 }
 
-fn check_unique_name(
+pub(super) fn check_unique_name(
     tx: &Transaction,
     name: &str,
     same_kind: impl Fn(&Element) -> bool,
@@ -69,7 +69,7 @@ pub use super::material_commands::{CreateMaterial, SetMaterial};
 
 // ------------------------------------------------------------------- types
 
-fn structure(
+pub(super) fn structure(
     tx: &Transaction,
     layers: &Option<Vec<CompoundLayer>>,
     thickness: Option<Length>,
@@ -188,14 +188,32 @@ fn set_type(
     material: Option<ElementId>,
     layers: &Option<Vec<CompoundLayer>>,
 ) -> Result<CommandOutput, CommandError> {
-    let what = if floor { "floor type" } else { "wall type" };
-    let is_kind = move |e: &Element| {
-        if floor {
+    let (what, is_kind): (&str, fn(&Element) -> bool) = if floor {
+        ("floor type", |e| {
             matches!(e.body, ElementBody::FloorType(_))
-        } else {
-            matches!(e.body, ElementBody::WallType(_))
-        }
+        })
+    } else {
+        ("wall type", |e| matches!(e.body, ElementBody::WallType(_)))
     };
+    set_system_type(
+        tx, type_id, what, is_kind, name, thickness, material, layers,
+    )
+}
+
+/// Shared body of every `set_<noun>_type` (ADR 0018): checks the kind with
+/// `is_kind`, builds the new structure and name, and edits the type in
+/// place. `what` names the kind in messages.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn set_system_type(
+    tx: &mut Transaction,
+    type_id: ElementId,
+    what: &str,
+    is_kind: fn(&Element) -> bool,
+    name: &Option<String>,
+    thickness: Option<Length>,
+    material: Option<ElementId>,
+    layers: &Option<Vec<CompoundLayer>>,
+) -> Result<CommandOutput, CommandError> {
     if !is_kind(tx.element(type_id)?) {
         return Err(err(
             "ferro.model.wrong_type",
@@ -245,6 +263,8 @@ fn set_type(
         match (&mut e.body, st) {
             (ElementBody::WallType(t), Some(st)) => t.structure = st,
             (ElementBody::FloorType(t), Some(st)) => t.structure = st,
+            (ElementBody::RoofType(t), Some(st)) => t.structure = st,
+            (ElementBody::CeilingType(t), Some(st)) => t.structure = st,
             _ => {}
         }
         Ok(())
@@ -598,6 +618,8 @@ impl Command for SetElementType {
             (&e.body, &t.body),
             (ElementBody::Wall(_), ElementBody::WallType(_))
                 | (ElementBody::Floor(_), ElementBody::FloorType(_))
+                | (ElementBody::Roof(_), ElementBody::RoofType(_))
+                | (ElementBody::Ceiling(_), ElementBody::CeilingType(_))
         ) || matches!(
             (&e.body, e.category, &t.body),
             (
@@ -643,6 +665,9 @@ pub struct CreateFloor {
     pub floor_type: Option<ElementId>,
     #[serde(default)]
     pub name: Option<String>,
+    /// The top rises from outline edge `slope.edge` (ADR 0015 §5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<crate::model::Slope>,
 }
 
 impl Command for CreateFloor {
@@ -663,6 +688,7 @@ impl Command for CreateFloor {
                 outer: self.points.clone(),
                 holes: self.holes.clone(),
                 offset: self.offset,
+                slope: self.slope,
                 geometry: Default::default(),
             }),
         )?;
@@ -868,7 +894,8 @@ impl Command for SetWall {
     }
 }
 
-/// Change a floor's outline, holes or offset; omitted fields keep their value.
+/// Change a floor's outline, holes, offset or slope (`null` makes it flat);
+/// omitted fields keep their value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetFloor {
     pub floor: ElementId,
@@ -878,6 +905,12 @@ pub struct SetFloor {
     pub holes: Option<Vec<Vec<Point2>>>,
     #[serde(default)]
     pub offset: Option<Length>,
+    #[serde(
+        default,
+        deserialize_with = "super::roof_commands::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub slope: Option<Option<crate::model::Slope>>,
 }
 
 impl Command for SetFloor {
@@ -899,6 +932,9 @@ impl Command for SetFloor {
                     f.holes = h;
                 }
                 f.offset = s.offset.unwrap_or(f.offset);
+                if let Some(slope) = s.slope {
+                    f.slope = slope;
+                }
                 Ok(())
             }
             _ => Err(err("ferro.model.not_a_floor", "element is not a floor").on(e.id)),

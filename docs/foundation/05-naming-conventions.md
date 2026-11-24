@@ -78,6 +78,12 @@ for the same concept.
 | `StructureQuantities` | U-value, mass, GWP and cost per m² of a `CompoundStructure`, from its layer materials | Build-up data, Assembly properties |
 | `CompoundStructure` / `CompoundLayer` | Layers of a wall / floor type | Build-up, Layer (alone), Ply |
 | `WallType` / `FloorType` | System family types | WallStyle, Assembly |
+| `RoofType` / `CeilingType` | System family types of roofs and ceilings; layers top to bottom | RoofStyle, Assembly |
+| `Roof` | A roof element: by footprint or by extrusion (`RoofShape`, ADR 0015 §5) | Canopy, Cover (for this) |
+| `RoofShape` | How a roof is given: `footprint` (plan outline + one `RoofEdge` per edge) or `extrusion` (open profile in a vertical plane, swept between two depths) | Roof kind, Roof mode |
+| `RoofEdge` | Settings of one footprint edge: `defines_slope`, `slope` (radians), `overhang` (mm); an edge that defines no slope ends in a gable | Eave (as a type), Slope line |
+| `Ceiling` | A ceiling element: plan outline whose underside sits at level + offset | Soffit (for this), Drop ceiling (as a type) |
+| `Slope` | The tilt of a floor or ceiling from one outline edge: `{edge, angle}` (Revit slope arrow); the angle is stored, never a ratio | Pitch, Grade, Fall (as a type) |
 | `Opening` | Door or window hosted by a wall: a `FamilyInstance` of `Doors` / `Windows` with a host cut (ADR 0013 §8). From ADR 0015 wave C the `Opening` body holds only host openings (wall, floor, roof, ceiling, shaft openings) | Hole, Cutout, Insert (as a type) |
 | `LocationLine` | Which line of a wall its curve follows | Justification, Alignment |
 | `WallJoin` (`join_start` / `join_end`) | Join state of a wall end: `auto` (joins walls it meets) or `disallow` (stays square; Revit Allow / Disallow Join) | Join mode, Join flag, Cleanup |

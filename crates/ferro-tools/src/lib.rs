@@ -11,6 +11,7 @@ use ferro_core::{Angle, Document, ElementId, Length, Session};
 use serde_json::{json, Map, Value};
 
 mod design_option;
+mod envelope;
 pub mod link;
 mod parameter;
 
@@ -33,6 +34,9 @@ const LENGTH_FIELDS: &[&str] = &[
     // wave1 WP3 families
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
+    "overhang",
+    "extrusion_start",
+    "extrusion_end",
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
@@ -253,16 +257,16 @@ pub fn list() -> Vec<Value> {
             json!({"wall": id("Wall id"), "height": length()}), &["wall", "height"]),
         tool("set_element_type", "Change the type of a wall (wall type) or floor (floor type).",
             json!({"element": id("Wall or floor id"), "element_type": id("Type id")}), &["element", "element_type"]),
-        tool("create_floor", "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. Returns {element}.",
-            json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Optional level id"), "offset": length(), "floor_type": id("Optional floor type id"), "name": {"type":"string"}}), &["points"]),
+        tool("create_floor", "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. slope {edge, angle} tilts the top from one outline edge (Revit slope arrow; ferro.floor.slope_edge when the edge does not exist). Returns {element}.",
+            json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Optional level id"), "offset": length(), "floor_type": id("Optional floor type id"), "name": {"type":"string"}, "slope": envelope::edge_slope()}), &["points"]),
         tool("create_opening", "Place a door or window in a straight wall. position = distance from the wall start to the opening centre. Defaults: door 900 × 2100; window 1200 × 1200 with 900 sill. Fails if it does not fit. Returns {element}.",
             json!({"wall": id("Host wall id"), "kind": {"type":"string","enum":["door","window"]}, "position": length(), "width": length(), "height": length(), "sill": length(), "name": {"type":"string"}}), &["wall", "kind", "position"]),
         tool("set_opening", "Change a door or window: position along the wall, width, height, sill. Omitted fields keep their value.",
             json!({"opening": id("Door or window id"), "position": length(), "width": length(), "height": length(), "sill": length()}), &["opening"]),
         tool("set_wall", "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value.",
             json!({"wall": id("Wall id"), "start": point("Start"), "end": point("End"), "mid": point("Point on the arc (curved walls)"), "base_offset": length(), "height": length(), "top_level": id("Level the top attaches to"), "top_offset": length(), "location_line": {"type":"string","enum":["wall_centerline","core_centerline","finish_exterior","finish_interior"]}, "join_start": {"type":"string","enum":["auto","disallow"],"description":"Join state at the start"}, "join_end": {"type":"string","enum":["auto","disallow"],"description":"Join state at the end"}}), &["wall"]),
-        tool("set_floor", "Change a floor's outline (points [x, y]), holes or offset. Omitted fields keep their value.",
-            json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length()}), &["floor"]),
+        tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
+            json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
         tool("imprint_face", "Draw on a face of a Form (lines or a closed shape, points on the face plane): the face splits, like drawing on a face in SketchUp. Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).",
             json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean"}}), &["element", "face", "points"]),
@@ -334,6 +338,25 @@ pub fn list() -> Vec<Value> {
             json!({"family": id("Family, family type or family instance id")}), &["family"]),
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
+        tool("create_roof_type", "Create a roof type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom, each {function, thickness, material?}. Returns {element}.",
+            json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
+        tool("set_roof_type", "Edit a roof type in place (layers from top to bottom), like set_floor_type: same id and uid, every roof of this type regenerates. Returns {element, instances}.",
+            json!({"roof_type": id("Roof type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["roof_type"]),
+        tool("create_roof", "Create a roof (Revit roof by footprint / by extrusion). By footprint: `points` [x, y] give a convex plan outline (e.g. the outer faces of the walls); every edge defines a slope (hip roof) unless `edges` sets defines_slope false for some (two opposite gable edges = gable roof, one sloped edge = shed, none = flat). The underside of each sloped plane passes through its edge at the roof base (level elevation + base_offset); the type thickness sits on top. overhang reaches past the edges; cut_off cuts the roof flat at that height above the base. By extrusion: `profile` points [x, y, z] (z above the roof base) in one vertical plane give the top of the roof as an open chain, swept from extrusion_start to extrusion_end along the horizontal normal on the right of the chain (first to last point). Defaults: slope 30 degrees, overhang 0, type \"Generic - 300mm\". Fails with ferro.roof.open_footprint, ferro.roof.self_intersecting, ferro.roof.concave_footprint (split into convex roofs), ferro.roof.no_slope, ferro.roof.profile_closed, ferro.roof.zero_depth, ferro.geom.not_planar, ferro.geom.short_curve. Returns {element}.",
+            json!({"points": {"type":"array","items": point("Footprint vertex (z ignored)"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": length(),
+                   "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(),
+                   "level": id("Base level id"), "base_offset": length(), "roof_type": id("Optional roof type id"), "name": {"type":"string"}}), &[]),
+        tool("set_roof", "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}.",
+            json!({"roof": id("Roof id"), "points": {"type":"array","items": point("Footprint vertex"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": {"type":["number","string","null"],"description":"Length, or null to remove"},
+                   "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(), "base_offset": length()}), &["roof"]),
+        tool("create_ceiling_type", "Create a ceiling type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom. Returns {element}.",
+            json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
+        tool("set_ceiling_type", "Edit a ceiling type in place (layers from top to bottom), like set_floor_type: same id and uid, every ceiling of this type regenerates. Returns {element, instances}.",
+            json!({"ceiling_type": id("Ceiling type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["ceiling_type"]),
+        tool("create_ceiling", "Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall faces), optional holes. Its underside sits at level elevation + offset (default 2700 mm) and it extends up by the type thickness (default type \"Generic - 25mm\"); slope tilts it from one outline edge. Fails with ferro.ceiling.open_outline, ferro.ceiling.slope_edge. Returns {element}.",
+            json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Level id"), "offset": length(), "slope": envelope::edge_slope(), "ceiling_type": id("Optional ceiling type id"), "name": {"type":"string"}}), &["points"]),
+        tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
+            json!({"ceiling": id("Ceiling id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
@@ -532,6 +555,7 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         }
         obj.insert(key.into(), Value::Object(inner));
     }
+    envelope::normalize(&mut obj)?;
     // Angles are degrees at this edge, radians inside (D-02).
     for f in ["angle", "latitude", "longitude", "rotation"] {
         if let Some(v) = obj.get(f).cloned() {
@@ -835,6 +859,27 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 }
                 // wave1 WP4 structure and datums
                 // wave1 WP5 envelope
+                ElementBody::RoofType(t) => {
+                    m.insert("thickness_mm".into(), json!(t.structure.thickness()));
+                    m.insert("layers".into(), json!(t.structure.layers));
+                }
+                ElementBody::CeilingType(t) => {
+                    m.insert("thickness_mm".into(), json!(t.structure.thickness()));
+                    m.insert("layers".into(), json!(t.structure.layers));
+                }
+                ElementBody::Roof(r) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("shape".into(), json!(r.shape));
+                    m.insert("base_offset_mm".into(), json!(r.base_offset.mm()));
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::Ceiling(c) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("outline_mm".into(), json!(c.outer));
+                    m.insert("offset_mm".into(), json!(c.offset.mm()));
+                    m.insert("slope".into(), json!(c.slope));
+                    bim_dims(e, &mut m);
+                }
                 // wave1 WP6 circulation and rooms
                 // wave1 WP7 annotation
                 // wave1 WP8 kernel and model curves

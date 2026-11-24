@@ -7,7 +7,7 @@ use super::commands::{transform_elements, Command, CommandOutput};
 use super::{CommandError, Transaction};
 use crate::geom::Curve;
 use crate::math::{tol, Length, Point2, Point3, Transform, UnitVec3, Vec3};
-use crate::model::{generate, ElementBody, ElementId};
+use crate::model::{generate, slab, ElementBody, ElementId};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -260,6 +260,35 @@ fn mirror_elements(
                     if let ElementBody::Floor(f) = &mut e.body {
                         f.outer = mirror_loop(&f.outer, m);
                         f.holes = f.holes.iter().map(|h| mirror_loop(h, m)).collect();
+                        if let Some(s) = &mut f.slope {
+                            s.edge = slab::mirrored_edge(s.edge, f.outer.len());
+                        }
+                    }
+                    Ok(())
+                })?;
+            }
+            ElementBody::Ceiling(_) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                tx.modify(*id, |e| {
+                    if let ElementBody::Ceiling(c) = &mut e.body {
+                        c.outer = mirror_loop(&c.outer, m);
+                        c.holes = c.holes.iter().map(|h| mirror_loop(h, m)).collect();
+                        if let Some(s) = &mut c.slope {
+                            s.edge = slab::mirrored_edge(s.edge, c.outer.len());
+                        }
+                    }
+                    Ok(())
+                })?;
+            }
+            ElementBody::Roof(_) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                tx.modify(*id, |e| {
+                    if let ElementBody::Roof(r) = &mut e.body {
+                        mirror_roof(r, m);
                     }
                     Ok(())
                 })?;
@@ -289,6 +318,37 @@ fn mirror_elements(
         }
     }
     Ok(())
+}
+
+/// A roof reflected by a vertical plane: a footprint keeps its winding
+/// (reversed, first point kept, edge settings following their edges); an
+/// extrusion keeps its profile order, so its depth range flips sides.
+fn mirror_roof(r: &mut crate::model::Roof, m: &Transform) {
+    match &mut r.shape {
+        crate::model::RoofShape::Footprint { points, edges, .. } => {
+            let n = points.len();
+            *points = mirror_loop(points, m);
+            if edges.len() == n {
+                let old = edges.clone();
+                for (k, e) in edges.iter_mut().enumerate() {
+                    *e = old[slab::mirrored_edge(k, n)];
+                }
+            }
+        }
+        crate::model::RoofShape::Extrusion {
+            profile,
+            start,
+            end,
+        } => {
+            for p in profile.iter_mut() {
+                let q = m.apply(Point3::new(p.x, p.y, 0.0));
+                *p = Point3::new(q.x, q.y, p.z);
+            }
+            let (s, e) = (*start, *end);
+            *start = Length::from_mm(-e.mm());
+            *end = Length::from_mm(-s.mm());
+        }
+    }
 }
 
 /// A plan loop reflected by `m` and reversed (first vertex kept), so its

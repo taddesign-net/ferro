@@ -81,6 +81,14 @@ pub enum ElementBody {
     FamilyInstance(super::family_instance::FamilyInstance),
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
+    /// A roof by footprint or extrusion (category `Roofs`, ADR 0015 §5).
+    Roof(super::roof::Roof),
+    /// A roof type (category `Roofs`).
+    RoofType(super::roof::RoofType),
+    /// A ceiling (category `Ceilings`, ADR 0015 §5).
+    Ceiling(super::ceiling::Ceiling),
+    /// A ceiling type (category `Ceilings`).
+    CeilingType(super::ceiling::CeilingType),
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
@@ -110,6 +118,10 @@ impl ElementBody {
             ElementBody::FamilyInstance(_) => "family_instance",
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::Roof(_) => "roof",
+            ElementBody::RoofType(_) => "roof_type",
+            ElementBody::Ceiling(_) => "ceiling",
+            ElementBody::CeilingType(_) => "ceiling_type",
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -255,6 +267,8 @@ impl Element {
             ElementBody::FamilyInstance(i) => Some(&i.geometry),
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::Roof(r) => Some(&r.geometry),
+            ElementBody::Ceiling(c) => Some(&c.geometry),
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -273,6 +287,7 @@ impl Element {
             ElementBody::FamilyInstance(_) => Some(GeometrySource::Parametric),
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::Roof(_) | ElementBody::Ceiling(_) => Some(GeometrySource::Parametric),
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -287,6 +302,7 @@ impl Element {
             ElementBody::Family(_) | ElementBody::FamilyType(_) => true,
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::RoofType(_) | ElementBody::CeilingType(_) => true,
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -355,6 +371,31 @@ impl Element {
                     || (a.host.is_none()
                         && (a.point.distance_to(b.point) > VERTEX_TOL
                             || !crate::math::tol::eq_angle(a.rotation.rad(), b.rotation.rad())))
+            }
+            (ElementBody::Roof(a), ElementBody::Roof(b)) => {
+                let (pa, pb) = (super::roof::roof_points(a), super::roof::roof_points(b));
+                let mut rb = pb.clone();
+                if rb.len() > 1 {
+                    rb[1..].reverse();
+                }
+                rigid_motion(&pa, &pb) || rigid_motion(&pa, &rb)
+            }
+            (ElementBody::Ceiling(a), ElementBody::Ceiling(b)) => {
+                let pts = |c: &super::ceiling::Ceiling, rev: bool| -> Vec<Point3> {
+                    std::iter::once(&c.outer)
+                        .chain(c.holes.iter())
+                        .flat_map(|l| {
+                            let mut v = l.clone();
+                            if rev && v.len() > 1 {
+                                v[1..].reverse();
+                            }
+                            v
+                        })
+                        .map(|p| Point3::new(p.x, p.y, 0.0))
+                        .collect()
+                };
+                let pa = pts(a, false);
+                rigid_motion(&pa, &pts(b, false)) || rigid_motion(&pa, &pts(b, true))
             }
             _ => false,
         }

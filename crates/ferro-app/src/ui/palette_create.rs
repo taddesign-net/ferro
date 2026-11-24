@@ -6,6 +6,8 @@
 use crate::app::FerroApp;
 use ferro_core::{AnyCommand, Document, ElementId};
 
+mod envelope;
+
 /// One palette entry: its label and how it builds its command. `build`
 /// returns `None` when the document cannot supply the defaults (no level,
 /// no host).
@@ -28,6 +30,18 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
     },
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
+    CreateEntry {
+        label: "Roof (hip, 30°)",
+        build: envelope::hip_roof,
+    },
+    CreateEntry {
+        label: "Roof by extrusion (gable)",
+        build: envelope::extrusion_roof,
+    },
+    CreateEntry {
+        label: "Ceiling (2700)",
+        build: envelope::ceiling,
+    },
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves

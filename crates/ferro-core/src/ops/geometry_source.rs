@@ -73,7 +73,10 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
             )
             .on(id))
         }
-        ElementBody::Wall(_) | ElementBody::Floor(_) => {}
+        ElementBody::Wall(_)
+        | ElementBody::Floor(_)
+        | ElementBody::Roof(_)
+        | ElementBody::Ceiling(_) => {}
         _ => {
             return Err(err("ferro.model.no_geometry", "nothing to freeze").on(id));
         }
@@ -165,6 +168,7 @@ fn unfreeze(tx: &mut Transaction, id: ElementId) -> Result<(), CommandError> {
                     outer: f.outer,
                     holes: f.holes,
                     offset: Length::from_mm(f.top - level_elevation(doc, e.level_id)),
+                    slope: None,
                     geometry: Body::default(),
                 }),
                 ty,

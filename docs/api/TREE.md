@@ -421,6 +421,14 @@ Elements the command palette creates with default parameters, for element kinds 
 - const `ENTRIES` — Palette entries, in palette order.
 - fn `label` — Label of entry `i`; empty when there is no such entry.
 
+### `ferro_app::ui::palette_create::envelope`
+
+Palette defaults for roofs and ceilings (ADR 0015 §5): over the walls of the active level, or a 6 × 4 m outline at the origin when it has none.
+
+- fn `hip_roof` — A 30° hip roof over the walls of the level, at their top.
+- fn `extrusion_roof` — A 30° gable roof by extrusion over the walls of the level: the profile
+- fn `ceiling` — A flat ceiling 2700 mm above the level inside the walls.
+
 ### `ferro_app::ui::project_browser`
 
 The Project Browser (glossary): project name, levels, views, phases, design options and tags, as collapsible sections.
@@ -982,6 +990,17 @@ BIM element data (Foundation Spec ch. 3, D-41, D-70): system family types with c
 - fn `Category::is_datum` — Datums: levels, grids and reference planes (ADR 0008 §4). New datums
 - fn `Category::classifiable_form` — Categories a `Form` may be classified as (D-12).
 
+### `ferro_core::model::ceiling`
+
+Ceilings (ADR 0015 §5): a plan outline whose underside sits at level + offset, optionally sloped from one edge, and the ceiling type holding its layers. Geometry is regenerated from these inputs. Lengths in mm, angles in radians.
+
+- const `DEFAULT_CEILING_THICKNESS` — Default ceiling thickness when a ceiling has no type (mm).
+- struct `CeilingType` — A ceiling type (system family type, D-70): layers from top to bottom.
+- struct `Ceiling` — A ceiling instance: a plan outline (mm) whose underside sits at level +
+- fn `ceiling_structure` — Compound structure of a ceiling from its type (default single 25 mm
+- fn `check_outline` — Checks a plan outline and its holes: at least 3 finite points, edges
+- fn `ceiling_body` — Build a ceiling body: the outline at level + offset (sloped when it has
+
 ### `ferro_core::model::change`
 
 The change format (M5-26, F10 of the foundation review, D-34, D-55, ADR 0006): every property of a document has a stable path, and a change is a list of edits on those paths. Diff, merge, sync between computers and design-option layers all use it.
@@ -1382,6 +1401,48 @@ Relationships between elements as data (ADR 0004 §5, F5; M5-5).
 - fn `Relationship::same_link` — `true` if `other` links the same elements with the same kind (in
 - fn `Relationship::validate` — Check the row against `doc`: the number of elements for the kind
 
+### `ferro_core::model::roof`
+
+Roofs (ADR 0015 §5): a roof by footprint (a plan outline whose edges may define a slope, as Revit `FootPrintRoof`) or by extrusion (an open profile in a vertical plane swept between two depths, as Revit `ExtrusionRoof`), and the roof type holding its layers. Geometry is regenerated from these inputs. Lengths in mm, angles in radians.
+
+- const `DEFAULT_ROOF_THICKNESS` — Default roof thickness when a roof has no type (mm).
+- struct `RoofType` — A roof type (system family type, D-70): layers from top to bottom.
+- struct `RoofEdge` — One edge of a roof footprint (Revit `DefinesSlope`, `SlopeAngle`,
+- enum `RoofShape` — How a roof's shape is given.
+- struct `Roof` — A roof instance. Base level = `Element::level_id`; type =
+- fn `roof_structure` — Compound structure of a roof from its type (default single 300 mm layer).
+- fn `roof_body` — Build a roof body (ADR 0015 §5). Fails with `ferro.roof.*` codes and
+- fn `roof_planes` — The roof cut into one closed solid per roof plane, for IFC (`IfcSlab`
+- enum `Underside` — The underside of a roof as a height over plan points, for elements
+- fn `Underside::z` — Height of the underside above plan point `p` (mm); `None` outside
+- fn `Underside::breaks` — Parameters `t` in (0, 1), ascending, where the underside along the
+- fn `underside` — The underside of roof `e` (its regenerated inputs); `None` when the
+- fn `attached_roof` — The roof a wall's top is attached to (the first `attach` row
+- fn `roof_points` — Plan points that place a roof (footprint points, or the profile's plan
+- fn `ifc_roof_type` — IFC `PredefinedType` of a roof: hip when every footprint edge defines a
+
+### `ferro_core::model::slab`
+
+Sloped slabs (ADR 0015 §5): the slope of a floor or ceiling, and the solids that floors, ceilings and roofs regenerate into. Every solid here has vertical sides over a plan outline, with planar top and bottom surfaces given as height planes. Lengths in mm, angles in radians.
+
+- const `MAX_SLOPE` — Steepest slope a floor, ceiling or roof edge may have: 89° in radians.
+- struct `Slope` — Slope of a floor or ceiling (Revit slope arrow on an edge): the outline
+- struct `HeightPlane` — A non-vertical plane as a height function `z = a·x + b·y + c` (mm).
+- fn `HeightPlane::flat` — The horizontal plane at height `z` (mm).
+- fn `HeightPlane::rising_from` — The plane through the line `a → b` at height `z`, rising at `angle`
+- fn `HeightPlane::z` — Height of the plane above plan point `p` (mm).
+- fn `HeightPlane::shifted` — The same plane moved up by `dz` (mm).
+- fn `HeightPlane::vertical_thickness` — Vertical distance between two surfaces `t` (mm) apart measured
+- fn `HeightPlane::same_as` — `true` when both planes are the same within tolerance.
+- fn `inward_normal` — Unit direction from the edge `a → b` into the outline whose signed
+- fn `Slope::plane` — The sloped plane of an outline whose edge `edge` stays at height `z`
+- fn `Slope::through` — The slope of a planar outline drawn with 3D points (ADR 0012 §3
+- fn `mirrored_edge` — The edge index `edge` of a loop after `mirror_elements` reverses it with
+- fn `prism` — A solid over a plan outline with holes, between the planes `bottom` and
+- struct `SolidFaces` — Faces of a closed polyhedron given as world-space loops, counter-clockwise
+- fn `clip_convex` — `poly` (convex, counter-clockwise) clipped to the half-plane where
+- fn `envelope_solid` — A closed solid over the convex, counter-clockwise plan polygon `poly`:
+
 ### `ferro_core::model::structure_quantities`
 
 Quantities of a wall / floor type derived from its `CompoundStructure` and the assets of its layer materials (ADR 0004 §3): thermal transmittance (U-value), mass, embodied carbon and cost, all per m² of wall / floor.
@@ -1458,7 +1519,18 @@ Milestone 2 commands: materials, system family types, walls, floors and hosted o
 - struct `CreateOpening` — Place a door or window in a straight wall. `position` is the distance from
 - struct `SetOpening` — Change an opening's placement or size; omitted fields keep their value.
 - struct `SetWall` — Change a wall's location and constraints; omitted fields keep their
-- struct `SetFloor` — Change a floor's outline, holes or offset; omitted fields keep their value.
+- struct `SetFloor` — Change a floor's outline, holes, offset or slope (`null` makes it flat);
+
+### `ferro_core::ops::ceiling_commands`
+
+Ceiling commands (ADR 0015 §5): `create_ceiling_type`, `set_ceiling_type`, `create_ceiling`, `set_ceiling`. Lengths in mm, angles in radians; each `NAME` is also the MCP tool name.
+
+- const `DEFAULT_CEILING_TYPE` — Name of the ceiling type created on demand when none is given.
+- const `DEFAULT_CEILING_OFFSET` — Default height of a ceiling's underside above its level (mm).
+- struct `CreateCeilingType` — Create a ceiling type: one layer of `thickness` (+ `material`) or
+- struct `SetCeilingType` — Edit a ceiling type in place (ADR 0018), like `set_floor_type`: same id
+- struct `CreateCeiling` — Create a ceiling from a plan outline (mm) with optional holes. Its
+- struct `SetCeiling` — Change a ceiling's outline, holes, offset or slope (`null` makes it
 
 ### `ferro_core::ops::commands`
 
@@ -1617,6 +1689,18 @@ Commands on the relationship table (ADR 0004 §5, M5-5.1).
 - struct `CreateRelationship` — Add a relationship row linking `elements` (ordered as the kind says:
 - struct `SetRelationship` — Change a relationship row in place, keeping its `uid` (so IFC ids and
 - struct `DeleteRelationship` — Remove a relationship row by `uid` (the elements stay). Fails with
+
+### `ferro_core::ops::roof_commands`
+
+Roof commands (ADR 0015 §5): `create_roof_type`, `set_roof_type`, `create_roof`, `set_roof`. Lengths in mm, angles in radians; each `NAME` is also the MCP tool name. Inputs are explicit (level, offsets); nothing is inferred here.
+
+- const `DEFAULT_ROOF_TYPE` — Name of the roof type created on demand when none is given.
+- const `DEFAULT_ROOF_SLOPE` — Default slope of slope-defining roof edges: 30° in radians.
+- struct `RoofEdgeArgs` — Per-edge settings as given to `create_roof` / `set_roof`: omitted
+- struct `CreateRoofType` — Create a roof type: one layer of `thickness` (+ `material`) or `layers`
+- struct `SetRoofType` — Edit a roof type in place (ADR 0018), like `set_floor_type`: same id and
+- struct `CreateRoof` — Create a roof (ADR 0015 §5). Give `points` for a roof by footprint
+- struct `SetRoof` — Change a roof; omitted fields keep their value. `points` replaces the
 
 ### `ferro_core::ops::session`
 
@@ -1817,6 +1901,11 @@ IFC4 export (D-75, milestone 3): STEP physical file (ISO 10303-21), Reference Vi
 - fn `export_ifc` — Serialise a document as an IFC4 file (primary combination of its design
 - fn `export_ifc_combination` — IFC4 export of the document as seen in a design-option `combination`
 - fn `export_ifc_phase` — IFC4 export of the document as it is in `phase` (`None` = the last
+
+### `ferro_io::ifc::envelope`
+
+IFC for roofs (ADR 0015 §3): an `IfcRoof` aggregating one `IfcSlab` `.ROOF.` per roof plane through `IfcRelAggregates`. Ceilings need no more than their `IfcCovering` `.CEILING.` entity.
+
 
 ### `ferro_io::json`
 
@@ -2022,6 +2111,17 @@ Revit link (D-75, milestone 3): everything that decides *how* a Ferro document m
 - fn `mm` — ft → mm.
 - fn `signature` — Stable 64-bit FNV-1a hash as hex, used for change signatures.
 
+### `ferro_revit::envelope`
+
+Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPrintRoof`, `NewExtrusionRoof`, `Ceiling.Create` and the floor slope arrow. Lengths in feet, angles in radians.
+
+- struct `OpRoofEdge` — One footprint edge for `FootPrintRoof`: `slope` in radians (the add-in
+- struct `OpSlope` — A slope arrow on an outline edge: index into the first loop as sent and
+- struct `Common` — Fields every roof and ceiling operation carries.
+- fn `op_slope` — The slope of an outline as sent: when the outline is sent reversed
+- fn `roof_op` — The operation for a roof at level elevation `z` (mm).
+- fn `ceiling_op` — The operation for a ceiling at level elevation `z` (mm).
+
 ### `ferro_revit::import`
 
 Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary commands (so it is undoable, journaled, and can be a proposal).
@@ -2049,6 +2149,9 @@ Ferro → Revit: the operations that make a Revit model match a document.
 - struct `OpCurve` — A location curve in feet: a line (`mid` absent) or an arc through `mid`.
 - enum `RevitOp` — One operation for the add-in. Every upsert carries the Ferro `uid` (stored
 - fn `RevitOp::uid`
+- fn `r` — Rounded feet (1e-9 ft ≈ 0.3 nm) so signatures ignore float noise.
+- fn `p3`
+- fn `signed_area`
 - fn `plan` — Operations that bring a Revit model holding `state` up to date with
 
 ## `ferro-scene`
@@ -2156,6 +2259,16 @@ Design-option tools (ADR 0006, M5-23.9) and the change-format tools (M5-26.2): t
 - fn `seen` — The session's document as seen in a combination (`None` = shared
 - fn `list_design_options` — `list_design_options` on the session's document.
 - fn `diff_documents` — `diff_documents {from, to}`.
+
+### `ferro_tools::envelope`
+
+Roofs, ceilings and floor slopes at the tool edge (ADR 0015 §4): slopes arrive in degrees, as a ratio `"1:2"` (rise : run) or a grade `"50%"`, and leave in radians; nested lengths and points are converted too.
+
+- fn `slope_radians` — A slope in user units → radians: a number is degrees; text is degrees
+- fn `normalize` — Converts the envelope arguments of `obj` in place: `cut_off` (`null`
+- fn `slope` — Schema of a slope angle in user units.
+- fn `edge_slope` — Schema of a floor / ceiling slope (Revit slope arrow on an edge).
+- fn `roof_edges` — Schema of the per-edge settings of a roof footprint.
 
 ### `ferro_tools::link`
 

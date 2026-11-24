@@ -56,6 +56,15 @@ struct Fx {
     door_inst: ElementId,
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
+    /// Roof type "Roof 250" and a hip roof on L2 over the walls (300 mm
+    /// overhang).
+    rt: ElementId,
+    roof: ElementId,
+    /// A gable roof by extrusion at (40 m, 0, 0) on L1.
+    xroof: ElementId,
+    /// Ceiling type "Board 20" and a ceiling 2700 above L1 over the walls.
+    ct: ElementId,
+    ceiling: ElementId,
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
@@ -193,6 +202,34 @@ impl Fx {
         ));
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
+        let rt = id(&run(
+            &mut s,
+            "create_roof_type",
+            json!({"name": "Roof 250", "thickness": 250, "material": mat}),
+        ));
+        let roof = id(&run(
+            &mut s,
+            "create_roof",
+            json!({"points": [{"x":0,"y":0},{"x":6000,"y":0},{"x":6000,"y":4000},{"x":0,"y":4000}],
+                   "level": l2, "overhang": 300, "slope": 0.5, "roof_type": rt, "name": "Hip"}),
+        ));
+        let xroof = id(&run(
+            &mut s,
+            "create_roof",
+            json!({"profile": [p(40_000.0, 0.0, 0.0), p(43_000.0, 0.0, 1500.0), p(46_000.0, 0.0, 0.0)],
+                   "extrusion_start": 0, "extrusion_end": 5000, "level": l1}),
+        ));
+        let ct = id(&run(
+            &mut s,
+            "create_ceiling_type",
+            json!({"name": "Board 20", "thickness": 20}),
+        ));
+        let ceiling = id(&run(
+            &mut s,
+            "create_ceiling",
+            json!({"points": [{"x":0,"y":0},{"x":6000,"y":0},{"x":6000,"y":4000},{"x":0,"y":4000}],
+                   "level": l1, "offset": 2700, "ceiling_type": ct}),
+        ));
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
@@ -230,6 +267,11 @@ impl Fx {
             door_inst,
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            rt,
+            roof,
+            xroof,
+            ct,
+            ceiling,
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -1839,6 +1881,52 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
+        // envelope (ADR 0015 §5)
+        (
+            "create_roof_type",
+            json!({"name": "Roof 300", "layers": [
+                {"function": "finish", "thickness": 20},
+                {"function": "structure", "thickness": 280, "material": f.mat}]}),
+        ),
+        (
+            "set_roof_type",
+            json!({"roof_type": f.rt, "thickness": 300}),
+        ),
+        (
+            "create_roof",
+            json!({"points": [{"x":0,"y":-20_000},{"x":8000,"y":-20_000},{"x":8000,"y":-14_000},{"x":0,"y":-14_000}],
+                   "edges": [{"defines_slope": true}, {"defines_slope": false}, {"defines_slope": true}, {"defines_slope": false, "overhang": 0}],
+                   "slope": 0.6, "overhang": 500, "level": f.l1, "base_offset": 3000, "name": "Gable"}),
+        ),
+        (
+            "set_roof",
+            json!({"roof": f.roof, "edges": [{"defines_slope": true}, {"defines_slope": false}, {"defines_slope": true}, {"defines_slope": false}], "overhang": 600, "cut_off": 1000}),
+        ),
+        (
+            "set_roof",
+            json!({"roof": f.xroof, "extrusion_end": 6000, "base_offset": 200}),
+        ),
+        (
+            "create_ceiling_type",
+            json!({"name": "Board 15", "thickness": 15}),
+        ),
+        (
+            "set_ceiling_type",
+            json!({"ceiling_type": f.ct, "thickness": 30}),
+        ),
+        (
+            "create_ceiling",
+            json!({"points": [{"x":0,"y":-30_000},{"x":4000,"y":-30_000},{"x":4000,"y":-27_000},{"x":0,"y":-27_000}],
+                   "level": f.l1, "slope": {"edge": 0, "angle": 0.2}}),
+        ),
+        (
+            "set_ceiling",
+            json!({"ceiling": f.ceiling, "offset": 2600, "slope": {"edge": 1, "angle": -0.1}}),
+        ),
+        (
+            "set_floor",
+            json!({"floor": f.floor, "slope": {"edge": 0, "angle": 0.05}}),
+        ),
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves

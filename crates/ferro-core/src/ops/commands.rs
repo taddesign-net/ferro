@@ -19,6 +19,8 @@ use super::view_commands::*;
 use super::family_commands::*;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
+use super::ceiling_commands::*;
+use super::roof_commands::*;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
@@ -375,6 +377,38 @@ pub(super) fn transform_elements(
             ElementBody::FamilyInstance(_) => Ok(()),
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::RoofType(_) | ElementBody::CeilingType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::Roof(r) => {
+                let plan = |p: &mut crate::math::Point2| {
+                    let q = t.apply(Point3::new(p.x, p.y, 0.0));
+                    *p = crate::math::Point2::new(q.x, q.y);
+                };
+                match &mut r.shape {
+                    crate::model::RoofShape::Footprint { points, .. } => {
+                        points.iter_mut().for_each(plan)
+                    }
+                    crate::model::RoofShape::Extrusion { profile, .. } => {
+                        for p in profile.iter_mut() {
+                            let q = t.apply(Point3::new(p.x, p.y, 0.0));
+                            *p = Point3::new(q.x, q.y, p.z);
+                        }
+                    }
+                }
+                r.base_offset = Length::from_mm(r.base_offset.mm() + dz);
+                Ok(())
+            }
+            ElementBody::Ceiling(c) => {
+                let m = |p: &mut crate::math::Point2| {
+                    let q = t.apply(Point3::new(p.x, p.y, 0.0));
+                    *p = crate::math::Point2::new(q.x, q.y);
+                };
+                c.outer.iter_mut().for_each(m);
+                c.holes.iter_mut().flatten().for_each(m);
+                c.offset = Length::from_mm(c.offset.mm() + dz);
+                Ok(())
+            }
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -794,6 +828,14 @@ any_command!(
     SetFamilyInstance,
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
+    CreateRoofType,
+    SetRoofType,
+    CreateRoof,
+    SetRoof,
+    CreateCeilingType,
+    SetCeilingType,
+    CreateCeiling,
+    SetCeiling,
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
