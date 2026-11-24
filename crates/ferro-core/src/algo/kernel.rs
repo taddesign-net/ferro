@@ -1,10 +1,13 @@
 //! The kernel seam (ADR 0007, D-78): operations Ferro's own planar
-//! algorithms do not cover (booleans first; blends, offsets and curved
-//! primitives later) go through the [`Kernel`] trait. `ferro-core` only
+//! algorithms do not cover (booleans; sweeps, pipes, revolves, lofts and
+//! curve extrusions, ADR 0014 §5 phase 2; blends and offsets later) go
+//! through the [`Kernel`] trait. `ferro-core` only
 //! defines the trait and its data; an implementation (the `ferro-kernel`
 //! crate, on solidcore) is injected into a `Session` like its `IdSource`.
 //! `ferro-core` never depends on a kernel library.
 
+use crate::geom::{Curve, Profile};
+use crate::math::{Angle, Point3, UnitVec3, Vec3};
 use crate::topo::{Body, FaceId, Lineage};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -93,6 +96,15 @@ impl KernelError {
         }
     }
 
+    /// `ferro.kernel.unsupported` for an operation `kernel` does not
+    /// implement (the default of the phase 2 [`Kernel`] methods).
+    pub fn not_implemented(kernel: &str, operation: &str) -> KernelError {
+        KernelError::new(
+            Self::UNSUPPORTED,
+            format!("the {kernel} kernel does not implement {operation}"),
+        )
+    }
+
     /// `ferro.kernel.unavailable`: what a kernel command reports when its
     /// session has no kernel.
     pub fn unavailable() -> KernelError {
@@ -136,4 +148,91 @@ pub trait Kernel: Send + Sync {
     /// fails `Body::validate_solid`; `ferro.kernel.failed` when the kernel
     /// itself refuses.
     fn boolean(&self, op: BooleanOp, a: &Body, b: &Body) -> Result<KernelResult, KernelError>;
+
+    /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014
+    /// §5): the profile is swept where it lies, normally square to the rail
+    /// at its start, and its up direction stays in the vertical plane
+    /// through the rail's tangent. `rail` is a chain of curves end to end
+    /// within `VERTEX_TOL` (mm), open or closed; a closed rail gives a ring
+    /// without caps. Phase 2 results (this method and the four below) are
+    /// closed solids faceted at the facet preset (chord 0.1 mm, 7.5°), the
+    /// facets of one curved face sharing a smooth group, every face new in
+    /// `lineage` and without sources in `faces`.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when the kernel does not implement it (the
+    /// default) or for a rail running vertical; `ferro.kernel.failed` for
+    /// a rail with a gap or a sweep the kernel refuses;
+    /// `ferro.kernel.invalid_result` when the facets do not close.
+    fn sweep_profile_rail(
+        &self,
+        profile: &Profile,
+        rail: &[Curve],
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (profile, rail);
+        Err(KernelError::not_implemented(
+            self.name(),
+            "sweep_profile_rail",
+        ))
+    }
+
+    /// A pipe of `radius` (mm) along `rail` (a round tube, Rhino Pipe): a
+    /// circle square to the rail at its start, swept with it.
+    ///
+    /// # Errors
+    /// As [`Kernel::sweep_profile_rail`], and `ferro.kernel.failed` for a
+    /// radius below `SHORT_CURVE_TOL` or a radius the rail's bends cannot
+    /// take.
+    fn pipe_rail(&self, rail: &[Curve], radius: f64) -> Result<KernelResult, KernelError> {
+        let _ = (rail, radius);
+        Err(KernelError::not_implemented(self.name(), "pipe_rail"))
+    }
+
+    /// `profile` turned `angle` (radians, up to a full turn) right-handed
+    /// about the axis through `origin` along `axis` (Revit revolve). The
+    /// axis lies in the profile's plane and does not cross the profile.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented; `ferro.kernel.failed`
+    /// for an angle outside (0, 2π] or an axis the kernel refuses.
+    fn revolve_profile(
+        &self,
+        profile: &Profile,
+        origin: Point3,
+        axis: UnitVec3,
+        angle: Angle,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (profile, origin, axis, angle);
+        Err(KernelError::not_implemented(self.name(), "revolve_profile"))
+    }
+
+    /// A solid lofted through `profiles` in order (Rhino Loft, Revit blend
+    /// for two): at least two closed profiles of one loop each, smooth
+    /// across them (degree up to 3), capped at both ends.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented or for a profile with
+    /// holes; `ferro.kernel.failed` for fewer than two profiles or sections
+    /// the kernel cannot skin.
+    fn loft_profiles(&self, profiles: &[Profile]) -> Result<KernelResult, KernelError> {
+        let _ = profiles;
+        Err(KernelError::not_implemented(self.name(), "loft_profiles"))
+    }
+
+    /// The closed planar `profile` extruded by `direction` (mm; its length
+    /// is the distance, it may lean from the profile's normal but not lie
+    /// in its plane). Straight only; tapered extrusions come later.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented; `ferro.kernel.failed`
+    /// for a direction shorter than `SHORT_CURVE_TOL` or in the profile's
+    /// plane.
+    fn extrude_curve(
+        &self,
+        profile: &Profile,
+        direction: Vec3,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (profile, direction);
+        Err(KernelError::not_implemented(self.name(), "extrude_curve"))
+    }
 }

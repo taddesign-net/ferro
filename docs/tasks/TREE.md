@@ -515,7 +515,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: a region with a 0.5 mm gap shows a `Failure` naming the gap, never a silent close
     - [ ] M7-7.11.15 Interop: IFC `IfcBSplineCurveWithKnots` / rational; Revit `NurbSpline` for model curves, NURBS walls as joined arc walls within 1 mm with `ferro.revit.curve_approximated` · interop (blocked: M7-7.11.13)
       - accept: IFC export of a spline model curve validates; Revit plan of a spline wall lists arc walls whose max deviation ≤ 1 mm
-    - [ ] M7-7.11.16 Kernel phase 2: `sweep_profile_rail` (Roadlike), `pipe_rail`, `revolve_profile`, `loft_profiles`, `extrude_curve` on `Kernel`, faceted result with lineage; until then a core faceted sweep for rails · kernel (blocked: M7-7.11.2)
+    - [x] M7-7.11.16 Kernel phase 2: `sweep_profile_rail` (Roadlike), `pipe_rail`, `revolve_profile`, `loft_profiles`, `extrude_curve` on `Kernel`, faceted result with lineage; until then a core faceted sweep for rails · kernel (blocked: M7-7.11.2)
       - accept: `cargo test -p ferro-kernel sweep` passes: a handrail swept on a helix is a valid solid within facet tolerance; without a kernel the call fails `ferro.kernel.unavailable`
     - note: phase 3 (exact curve edges and NURBS faces in `Body`) needs its own ADR amending D-39; railings / beams on rails wait for ADR 0015's elements
   - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md), ADR 0013 §12)

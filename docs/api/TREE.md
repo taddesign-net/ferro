@@ -649,13 +649,14 @@ Imprint: split a planar face by curves drawn on it (SketchUp's "sticky" geometry
 
 ### `ferro_core::algo::kernel`
 
-The kernel seam (ADR 0007, D-78): operations Ferro's own planar algorithms do not cover (booleans first; blends, offsets and curved primitives later) go through the [`Kernel`] trait. `ferro-core` only defines the trait and its data; an implementation (the `ferro-kernel` crate, on solidcore) is injected into a `Session` like its `IdSource`. `ferro-core` never depends on a kernel library.
+The kernel seam (ADR 0007, D-78): operations Ferro's own planar algorithms do not cover (booleans; sweeps, pipes, revolves, lofts and curve extrusions, ADR 0014 §5 phase 2; blends and offsets later) go through the [`Kernel`] trait. `ferro-core` only defines the trait and its data; an implementation (the `ferro-kernel` crate, on solidcore) is injected into a `Session` like its `IdSource`. `ferro-core` never depends on a kernel library.
 
 - enum `BooleanOp` — Which boolean a [`Kernel::boolean`] computes: a value passed to the
 - enum `FaceSource` — One input face an output face came from (D-25 lineage across two
 - struct `KernelResult` — The result of a kernel operation on operand `a` (and `b`).
 - struct `KernelError` — A kernel failure with a stable code (`ferro.kernel.*`, §5.6) and a human
 - fn `KernelError::new` — A failure with `code` (one of the constants above) and `message`.
+- fn `KernelError::not_implemented` — `ferro.kernel.unsupported` for an operation `kernel` does not
 - fn `KernelError::unavailable` — `ferro.kernel.unavailable`: what a kernel command reports when its
 - trait `Kernel` — A B-rep kernel behind Ferro's seam (ADR 0007). Implementations are pure
 
@@ -1706,8 +1707,27 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 
 [`SolidcoreKernel`]: Ferro's [`Kernel`] on solidcore (ADR 0007).
 
+- fn `fixes` — Every upstream bug-fix flag on, process-wide, once (as SolidCraft and
 - struct `SolidcoreKernel` — Ferro's B-rep kernel on solidcore (tangency-labs, safe-Rust SMLib port,
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
+- fn `failed`
+- fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
+
+### `ferro_kernel::sweep`
+
+Phase 2 of ADR 0014 §5: sweeps, pipes, revolves, lofts and curve extrusions on solidcore. solidcore builds the exact B-rep; it is meshed at the facet preset (chord 0.1 mm, 7.5°) and handed back as a Ferro `Body`, the facets of each curved face sharing a smooth group.
+
+- const `FACET_CHORD` — The facet preset's chord (mm, ADR 0014 §2): how far a facet may stand
+- const `FACET_ANGLE` — The facet preset's angle (radians, 7.5°, as arcs are faceted in `geom`).
+- fn `sc_curve` — A Ferro curve as a solidcore sweep curve (exact: lines and arcs).
+- struct `Facets` — The facets of a solidcore result, each triangle with its record face.
+- fn `facets` — Mesh `body` at the facet preset.
+- fn `solid_of` — Facets as a Ferro solid: points merged and coplanar facets joined at
+- fn `sweep_profile_rail` — The Roadlike sweep of `profile` along `rail` (see `Kernel`).
+- fn `pipe_rail` — A pipe of `radius` along `rail` (see `Kernel`).
+- fn `revolve_profile` — `profile` turned about an axis (see `Kernel`).
+- fn `loft_profiles` — A loft through `profiles` (see `Kernel`).
+- fn `extrude_curve` — `profile` extruded by `direction` (see `Kernel`).
 
 ## `ferro-mcp`
 

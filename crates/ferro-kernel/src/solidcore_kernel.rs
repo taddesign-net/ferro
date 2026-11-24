@@ -5,6 +5,8 @@ use ferro_core::algo::{
     assemble_kernel_result, snap_body_to_body, BooleanOp, FaceSource, Kernel, KernelError,
     KernelFace, KernelResult,
 };
+use ferro_core::geom::{Curve, Profile};
+use ferro_core::math::{Angle, Point3, UnitVec3, Vec3};
 use ferro_core::topo::{Body, FaceId};
 use solidcore_ops::history::{recorded_into, FaceOrigin, History, Made};
 use solidcore_ops::Error as ScError;
@@ -16,7 +18,7 @@ const STACK_BYTES: usize = 64 << 20;
 
 /// Every upstream bug-fix flag on, process-wide, once (as SolidCraft and
 /// solidcore's own tests run it). `Err` holds why solidcore refused them.
-fn fixes() -> &'static Result<(), String> {
+pub(crate) fn fixes() -> &'static Result<(), String> {
     static FIXES: OnceLock<Result<(), String>> = OnceLock::new();
     FIXES.get_or_init(|| {
         solidcore_ops::session::set_fixes(solidcore::kernel::UpstreamFixes::NAMES.iter().copied())
@@ -25,7 +27,9 @@ fn fixes() -> &'static Result<(), String> {
 }
 
 /// Ferro's B-rep kernel on solidcore (tangency-labs, safe-Rust SMLib port,
-/// pinned git revision): booleans of planar solids for now.
+/// pinned git revision): booleans of planar solids, and the phase 2
+/// sweeps, pipes, revolves, lofts and curve extrusions (ADR 0014 §5) with
+/// results faceted at the facet preset (`crate::sweep`).
 ///
 /// Each call converts the operands to solidcore records (after snapping `b`
 /// onto `a` at `VERTEX_TOL`, D-06), runs the boolean on a thread with a
@@ -45,7 +49,7 @@ impl SolidcoreKernel {
     }
 }
 
-fn failed(e: impl std::fmt::Display) -> KernelError {
+pub(crate) fn failed(e: impl std::fmt::Display) -> KernelError {
     KernelError::new(KernelError::FAILED, format!("solidcore: {e}"))
 }
 
@@ -65,7 +69,7 @@ fn op_of(op: BooleanOp) -> solidcore_ops::BooleanOp {
 }
 
 /// Run `f` on a kernel thread with a deep stack; a panic is a failure.
-fn on_kernel_thread<T: Send + 'static>(
+pub(crate) fn on_kernel_thread<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, KernelError> + Send + 'static,
 ) -> Result<T, KernelError> {
     let h = std::thread::Builder::new()
@@ -154,5 +158,39 @@ impl Kernel for SolidcoreKernel {
         let faces =
             on_kernel_thread(move || run_boolean(op, ra.brep, rb.brep, ra.faces, rb.faces))?;
         assemble_kernel_result(a, &faces)
+    }
+
+    fn sweep_profile_rail(
+        &self,
+        profile: &Profile,
+        rail: &[Curve],
+    ) -> Result<KernelResult, KernelError> {
+        crate::sweep::sweep_profile_rail(profile, rail)
+    }
+
+    fn pipe_rail(&self, rail: &[Curve], radius: f64) -> Result<KernelResult, KernelError> {
+        crate::sweep::pipe_rail(rail, radius)
+    }
+
+    fn revolve_profile(
+        &self,
+        profile: &Profile,
+        origin: Point3,
+        axis: UnitVec3,
+        angle: Angle,
+    ) -> Result<KernelResult, KernelError> {
+        crate::sweep::revolve_profile(profile, origin, axis, angle.rad())
+    }
+
+    fn loft_profiles(&self, profiles: &[Profile]) -> Result<KernelResult, KernelError> {
+        crate::sweep::loft_profiles(profiles)
+    }
+
+    fn extrude_curve(
+        &self,
+        profile: &Profile,
+        direction: Vec3,
+    ) -> Result<KernelResult, KernelError> {
+        crate::sweep::extrude_curve(profile, direction)
     }
 }

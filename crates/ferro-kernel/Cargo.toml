@@ -12,6 +12,8 @@ ferro-core = { path = "../ferro-core" }
 solidcore = { git = "https://github.com/tangency-labs/solidcore", rev = "3d86b62" }
 solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "3d86b62" }
 solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "3d86b62" }
+# Facets of curved results (ADR 0014 §5 phase 2): solidcore's own mesher.
+solidcore-tess = { git = "https://github.com/tangency-labs/solidcore", rev = "3d86b62" }
 
 [dev-dependencies]
 serde_json.workspace = true

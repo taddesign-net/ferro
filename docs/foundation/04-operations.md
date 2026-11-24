@@ -183,7 +183,8 @@ vs `Document`.)
 
 ## 4.9 The geometry kernel (D-78, ADR 0007)
 
-Booleans (and later blends, offsets and curved primitives) go through the
+Booleans, sweeps, pipes, revolves, lofts and curve extrusions (and later
+blends and offsets) go through the
 `Kernel` trait (`ferro_core::algo`). `ferro-core` only defines it; the
 `ferro-kernel` crate implements it on solidcore and is the only crate that
 depends on solidcore.
@@ -201,6 +202,18 @@ depends on solidcore.
   vertices and edges; `faces` maps every result face to its input faces
   (`FromA` / `FromB`, none for a new face); `lineage` says what happened to
   `a`'s faces (D-25).
+- **Phase 2 operations (ADR 0014 §5, M7-7.11.16).** `sweep_profile_rail(profile,
+  rail)` (Sweep1, Roadlike frame: the profile's up axis stays in the
+  vertical plane through the rail tangent; a vertical rail is
+  `ferro.kernel.unsupported`), `pipe_rail(rail, radius)`,
+  `revolve_profile(profile, origin, axis, angle)` (angle in (0, 2π]),
+  `loft_profiles(profiles)` (two or more single-loop profiles, degree up to
+  3) and `extrude_curve(profile, direction)` (straight, may lean). Rails are
+  line / arc chains whose ends meet within `VERTEX_TOL`. solidcore builds
+  the exact B-rep; the result is a closed `Body` faceted at the facet preset
+  (chord 0.1 mm, 7.5°), the facets of one curved face sharing a
+  `smooth_group`, every face new in `lineage`. A kernel that does not
+  implement one answers `ferro.kernel.unsupported` (the trait default).
 - **Tolerances (D-06).** Before the call, faces of `b` within `VERTEX_TOL`
   of a plane of `a` are snapped onto it (a 0.001 mm gap, step or skin is
   nothing). After it, result points within `VERTEX_TOL` are one vertex
