@@ -1339,7 +1339,17 @@ pub fn call(
         let given = args
             .as_object_mut()
             .and_then(|o| o.remove("in_design_option"));
-        let workset = match args.as_object_mut().and_then(|o| o.remove("workset")) {
+        // The workset commands name their own `workset` argument.
+        let own = matches!(
+            name,
+            "set_workset" | "delete_workset" | "set_element_workset"
+        );
+        let generic = if own {
+            None
+        } else {
+            args.as_object_mut().and_then(|o| o.remove("workset"))
+        };
+        let workset = match generic {
             None | Some(Value::Null) => None,
             Some(v) => match v.as_u64() {
                 Some(n) if creates_elements(name) => Some(ElementId(n)),
@@ -1938,6 +1948,25 @@ mod tests {
         )
         .expect("handled");
         assert!(r.is_err(), "workset only on creating commands");
+        // The workset commands keep their own `workset` argument.
+        ok(
+            &mut s,
+            "set_element_workset",
+            json!({"elements": [a], "workset": w2}),
+        );
+        let ws_of = |s: &Session, id: u64| s.doc().get(ElementId(id)).and_then(|e| e.workset);
+        assert_eq!(ws_of(&s, a), Some(ElementId(w2)));
+        ok(
+            &mut s,
+            "set_workset",
+            json!({"workset": w2, "name": "Envelope"}),
+        );
+        ok(
+            &mut s,
+            "delete_workset",
+            json!({"workset": w2, "move_to": w1}),
+        );
+        assert_eq!(ws_of(&s, a), Some(ElementId(w1)));
     }
 
     #[test]
