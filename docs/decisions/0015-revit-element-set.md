@@ -158,6 +158,10 @@ variants until their ADR exists:
 - `duct_curves`, `pipe_curves`, `cable_trays`, `conduits` (MEP ADR; now used by [ADR 0019](0019-mep-connectors-systems-pipes-ducts.md) §2);
 - `model_groups`, `detail_groups` (deferred, see §7).
 
+Later ADRs add categories outside this list: ADR 0019 §2 (MEP curves,
+fittings, accessories, air terminals, sprinklers, MEP systems) and ADR
+0020 §2.1 (`worksets`, no Revit `OST_` category).
+
 Annotation categories are decided in ADR 0016 §1, which adds `TextNotes`
 (`text_notes`), `Dimensions` (`dimensions`, from ADR 0003) and
 `AnnotationTags` (`annotation_tags`). They are not repeated here. Detail

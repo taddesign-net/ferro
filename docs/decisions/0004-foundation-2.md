@@ -110,6 +110,12 @@ regeneration: `Join`, `Cut` (non-destructive void), `Host`, `Attach`,
 `Bounds` (room bounding), `Connect`, `Aggregate`. Inside a Form editing
 stays direct (D-38); between elements cuts are relationships.
 
+*Amendment (ADR 0019 §5, 2026-11-24):* a `connect` row between MEP
+elements carries an optional `connectors: [a, b]` (the connector index on
+`first` and on `second`). It is the stored MEP connection; connections are
+never inferred from coincident points. Rows without indices keep their
+meaning.
+
 *Implementation note (M5-5.1, 2026-11-24):* the table is a field of
 `Document` keyed by `Uid`, not elements of a category: categories map to a
 Revit category and an IFC product, and relationships are neither. Rows are

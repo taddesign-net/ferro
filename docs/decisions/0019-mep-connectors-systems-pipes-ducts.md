@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-11-24, owner asked to proceed; review at wave build)
 - **Date:** 2026-11-24
-- **Affects:** D-14, D-40, D-69, D-84; ADR 0004 §5 (relationships), 0012, 0013 §2 / §4 / §9 / §10, 0014 §6, 0015 §2 / §7, 0018; chapters 3 (§3.8), 4 (§4.5), 5 (glossary, verbs), 6; [catalog](../catalog/revit-elements.md#mep); M7-14
+- **Affects:** D-14, D-40, D-69, D-84 (D-88 here); ADR 0020 (worksets, ownership of follow edits); ADR 0004 §5 (relationships), 0012, 0013 §2 / §4 / §9 / §10, 0014 §6, 0015 §2 / §7, 0018; chapters 3 (§3.8), 4 (§4.5), 5 (glossary, verbs), 6; [catalog](../catalog/revit-elements.md#mep); M7-14
 
 ## Context
 
@@ -391,6 +391,11 @@ connected parts:
    family type when its part type is unchanged (angle and sizes updated);
    otherwise it is replaced.
 4. Depth stops there. Pinned elements (ADR 0008) refuse as usual.
+5. Worksharing (ADR 0020): fittings a command creates take the command's
+   `workset` (the active workset, ADR 0020 §2.5), like the curves; every
+   element follow or §7.5 changes is a stored change and needs ownership
+   at commit (ADR 0020 §3.5), so a run touching a fitting owned by another
+   user fails with `ferro.worksharing.owned_by_other` and nothing moves.
 
 Resizing a curve resizes the fittings at its ends and adds or removes
 transitions by the same rules. Neighbouring curves keep their size.

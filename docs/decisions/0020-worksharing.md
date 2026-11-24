@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (2026-11-24, owner asked to proceed; review at wave build)
 - **Date:** 2026-11-24
-- **Affects:** D-21, D-29, D-34 (amended), D-55, D-74, D-77, ADR 0006 (option
-  layers), ADR 0008 (pins), ADR 0010 (View Control Bar, written in parallel),
+- **Affects:** D-89 (this ADR), D-21, D-29, D-34 (amended), D-55, D-74, D-77, ADR 0006 (option
+  layers), ADR 0008 (pins), ADR 0021 (View Control Bar),
   Foundation 03 §3.9 (worksets were reserved), 05 §5.1 / §5.5 / §5.6, 06 §6.1,
   §6.3, §6.4; TREE M7-15
 
@@ -136,7 +136,8 @@ a central from a folder to a server without losing history.
 6. **Visibility.** A `View` gains `workset_visibility: map<workset uid,
    shown | hidden>`; absent = the workset's `visible_by_default` (Revit
    *Use Global Setting*). Hidden worksets are filtered in `ferro-scene`
-   like hidden categories. Derived worksets are always shown.
+   like `hidden_categories` (ADR 0021 §3); *Reveal hidden elements* shows
+   them (ADR 0021 §5). Derived worksets are always shown.
 7. **Open / closed.** Closing a workset (Revit *Close*) hides its elements in
    every view and skips them in display and picking; in phase 2 a closed
    workset is not pulled into memory beyond its rows. It is per user and
@@ -145,9 +146,9 @@ a central from a folder to a server without losing history.
 8. **Worksharing display.** A `View` gains `worksharing_display`: `off`,
    `worksets` (phase 1), `checkout_status`, `owners`, `model_updates`
    (phase 2). It colours elements in `ferro-scene` (display data only).
-   The control sits in the **View Control Bar** (ADR 0010 amendment / its
-   own ADR, written in parallel; this ADR only names the modes and the
-   view field), next to the active-workset combo.
+   The control sits in the **View Control Bar** (ADR 0021 §1 control 12
+   and §7; this ADR only names the modes and the view field), next to the
+   active-workset picker (ADR 0021 picker 16).
 9. **Worksets and other organisation.** A workset is not a layer: one per
    element, an ownership unit in phase 2, and a visibility group. User
    Tags (D-74) stay the many-per-element visibility labels; categories and
@@ -188,7 +189,11 @@ a central from a folder to a server without losing history.
      the app offers *Reload Latest*;
    - a change on a relationship row (join, cut, host…) needs the row and
      every element it links, as Revit's joins need both walls;
-   - a delete needs the element and the elements it hosts.
+   - a delete needs the element and the elements it hosts;
+   - edits a command makes to other elements are stored changes and need
+     ownership like any edit: MEP *follow* (ADR 0019 §7.6), fittings
+     replaced or resized at a node (§7.5), wall ends a join moves. Only
+     derived data is exempt.
    Pins (ADR 0008) are checked independently; owning an element does not
    unpin it.
 6. **Offline.** When the central cannot be reached, edits on elements I own
@@ -413,5 +418,5 @@ broken change set).
   from phase 2 on (never renamed, 05 §5.6).
 - QA needs multi-client tests on a temporary folder (two local copies,
   concurrent syncs, a killed sync, a planted broken change set).
-- The View Control Bar ADR owns the placement of the worksharing display
+- ADR 0021 (View Control Bar) owns the placement of the worksharing display
   and active-workset controls; this ADR owns their meaning.

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-11-24, owner asked to proceed; review at wave build)
 - **Date:** 2026-11-24
-- **Affects:** D-33 (views), D-49 (render styles), D-69 (detail levels),
+- **Affects:** D-90 (this ADR), D-33 (views), D-49 (render styles), D-69 (detail levels),
   D-74 (visibility), ADR 0006 (phases, combinations), ADR 0010 (workspace;
   this ADR is its §7 amendment), ADR 0016 §3.3 (paper text), ADR 0020
   (worksharing), chapter 3 §3.11, chapter 5 (glossary)
@@ -62,7 +62,7 @@ right, in Revit's order:
 | 9 | Temporary hide / isolate | menu | app | §4 |
 | 10 | Reveal hidden elements | toggle | app | §5 |
 | 11 | Section box | toggle | view | `View.section_box_active` (new, §3) |
-| 12 | Worksharing display | menu | app | §7 |
+| 12 | Worksharing display | menu | view | `View.worksharing_display` (ADR 0020 §2.8; §7) |
 | 13 | Analytical model | toggle, **disabled** | — | — |
 
 At the right end of the bar, as Revit's status bar pickers, three combo
@@ -99,6 +99,11 @@ call the same functions, so they always agree. Labels use glossary words:
   document. No command is added for it.
 - Like today (§3.11), a document without views gets its default 3D view
   created by the first view state change, in the same undo step.
+- In a workshared document (ADR 0020 phase 2) every view state change,
+  including the combination and the worksharing display, edits the
+  `View` element, so it needs ownership of that view's workset
+  (`workset/view/<uid>`, ADR 0020 §3.1), as in Revit. App state needs no
+  ownership.
 
 ### 3. New `View` fields
 
@@ -115,7 +120,7 @@ error on a view type that does not have it (`ferro.model.invalid_view`,
 | `crop_view` | `bool` | `plan_view`, `section_view` | `false` | Clip what is drawn to the crop region (Revit *Crop View*) |
 | `show_crop_region` | `bool` | `plan_view`, `section_view` | `false` | Draw the crop region's frame, selectable, with grips (Revit *Crop Region Visible*) |
 | `section_box_active` | `bool` | `view_3d` | `true` | Whether the stored `section_box` limits the view (Revit *Section Box* check box). Off keeps the box, so turning it on again restores it |
-| `hidden_categories` | `Vec<Category>` (sorted, unique) | all | empty | Categories hidden in this view (Revit Visibility / Graphics category check boxes; D-74 visibility by category). `set_view` takes `hide_categories` / `unhide_categories` like `hide` / `unhide`. Categories that cannot be hidden (`views`, `phases`, `design_options`) → `ferro.model.not_hideable` |
+| `hidden_categories` | `Vec<Category>` (sorted, unique) | all | empty | Categories hidden in this view (Revit Visibility / Graphics category check boxes; D-74 visibility by category). `set_view` takes `hide_categories` / `unhide_categories` like `hide` / `unhide`. Categories whose elements are never drawn (`views`, `phases`, `design_options`, `worksets` of ADR 0020, `piping_systems`, `duct_systems`, `electrical_systems` of ADR 0019) cannot be hidden → `ferro.model.not_hideable`. Visibility by workset is `workset_visibility` (ADR 0020 §2.6), not a category |
 
 Rules:
 
@@ -196,11 +201,15 @@ The light bulb toggles a mode of the active View tab (`RH`):
    `unhide_categories`), or a change of the temporary state for a
    temporarily hidden one. An element hidden by a tag shows *Hidden by tag
    <name>* and offers *Show tag*.
-3. Not revealed: elements hidden by the phase (`future`, `past`, phase
+3. Elements hidden by `workset_visibility` (ADR 0020 §2.6) are revealed
+   too, labelled *Hidden by workset <name>*, with *Show workset* (one
+   `set_view` of `workset_visibility`). Elements of a **closed** workset
+   are not revealed (not loaded, ADR 0020 §2.7).
+4. Not revealed: elements hidden by the phase (`future`, `past`, phase
    filter *hidden*), elements outside the shown combination, elements
    outside the section box or crop region, voids. Revit does not reveal
    these either; the tooltip says so.
-4. Leaving the mode (bulb, Esc with no tool active, switching View tab)
+5. Leaving the mode (bulb, Esc with no tool active, switching View tab)
    returns to normal drawing; selection of hidden elements is cleared.
 
 ### 6. Temporary view properties (app state)
@@ -220,23 +229,29 @@ Revit applies a view template for a while. Ferro has no view templates yet
 
 The camera is not part of it (orbiting never writes, §3.11).
 
-### 7. Worksharing display and active workset (app state; ADR 0020)
+### 7. Worksharing display (view state) and active workset (app state; ADR 0020)
 
 Worksharing itself, its `Workset`, ownership and the names of the display
 modes are ADR 0020's; this ADR fixes only their place and state kind.
 
 - The *Worksharing display* menu (Revit: off, checkout status, owners,
   model updates, worksets) colours elements per mode with a legend in the
-  viewport corner. It is app state per View tab, disabled with *"Needs
-  worksharing (ADR 0020)"* until that lands and *"This project is not
-  workshared"* in a document that is not.
+  viewport corner. It is **view state**, saved per view as Revit does:
+  `View.worksharing_display` (ADR 0020 §2.8), written by one `set_view`.
+  The modes `checkout_status`, `owners` and `model_updates` read
+  ownership from the central (phase 2) and are disabled with a reason
+  before it; the colours are display data, never document data. The menu
+  is disabled with *"Needs worksharing (ADR 0020)"* until that lands and
+  *"This project is not workshared"* in a document that is not.
 - The *Active workset* picker (status bar position, Revit) names the
   workset new elements go to. It is the user's local state, never in the
   document. Its rules (default workset, editable worksets only) are ADR
   0020's.
-- Where ADR 0020 decides otherwise (for example that the worksharing
-  display is saved per view, as Revit does), ADR 0020 wins and this
-  section is amended.
+- *Integration note (wave 3 build, 2026-11-24):* this section first made
+  the worksharing display app state pending ADR 0020; ADR 0020 §2.8 saves
+  it in the `View`, so it is view state here too. ADR 0020 also adds the
+  `View` field `workset_visibility` (the V/G *Worksets* tab); neither is
+  counted among the seven fields of §3.
 
 ### 8. Per view type
 

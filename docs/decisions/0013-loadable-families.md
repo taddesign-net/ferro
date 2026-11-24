@@ -167,6 +167,12 @@ failures and maps one-to-one to Revit labelled dimensions. Sketch
 constraints that a tree cannot express (tangency, a fixed perimeter) wait
 for the general solver, behind the reserved key.
 
+*Amendment (ADR 0019 §4, 2026-11-24):* a definition of an MEP category
+may hold an `mep` block: connectors bound to reference planes (domain,
+shape, size linked to parameters, flow direction, classification) and,
+for fittings, a `part_type`; `place_family_instance` takes an optional
+`connect` argument (ADR 0019 §9).
+
 ### 3. Regeneration of a family
 
 `model::family::regenerate_family(definition, type values, instance

@@ -159,3 +159,13 @@ D-32 reserves phase and design-option fields; nothing uses them yet.
   `warning` operation when other open options exist.
 - **New glossary terms:** `OptionSet`, `DesignOption`, option layer,
   `OptionStatus`, `Combination`, `Change`; verbs `accept`, `apply`, `diff`.
+
+## Amendment (ADR 0021, 2026-11-24)
+
+The combination a view shows moves from app state into `View.design_options`
+(saved, set by `set_view`), as *Consequences* planned. The option being
+edited stays app state, and `with_default_design_option` is unchanged. In a
+workshared document (ADR 0020) a combination change edits the view and needs
+ownership of the view's workset; option layers live in their `DesignOption`
+element (standards workset) and an element a layer adds carries its own
+`workset` (ADR 0020 §2.9).

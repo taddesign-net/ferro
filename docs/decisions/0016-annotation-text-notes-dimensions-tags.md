@@ -46,6 +46,8 @@ options one for one.
 1. Annotation that belongs to Ferro's own views and model is in scope:
    text notes, dimensions and annotation tags. **Sheets, title blocks,
    schedules on sheets and view scale stay with Revit**, as before.
+   *Update (ADR 0021): view scale moves into Ferro as `View.scale`;
+   sheets, title blocks and schedules on sheets stay with Revit.*
 2. Three categories are added to the closed `Category` enum (ADR 0015 keeps
    them in its list unchanged):
 

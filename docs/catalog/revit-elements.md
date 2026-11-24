@@ -178,17 +178,17 @@ Spec: [ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md). MEP c
 Spec: [ADR 0020](../decisions/0020-worksharing.md); tasks M7-15. These are
 Revit's *Collaborate* tab tools, not drawn elements: "Ferro method" is the
 click path; phase = ADR 0020 §1. Display controls sit in the View Control
-Bar (its ADR, written in parallel).
+Bar ([ADR 0021](../decisions/0021-view-control-bar.md) §7).
 
 | Revit tool / concept | Revit API | Revit behaviour | Ferro | Core · Cmd | Phase · Pri |
 |---|---|---|---|---|---|
 | Worksets (user-created) | `Workset`, `WorksetTable` (no OST category) | Worksets dialog: New, Rename, Delete (move elements), Visible in all views; first open enables worksharing with Workset1 + Shared Levels and Grids | Same dialog; *Enable worksharing* = one transaction; category `worksets` | N · create_workset, set_workset, delete_workset | 1 · P1 |
 | View / family / standards worksets | `WorksetKind` | One per view, per loaded family, per settings kind; automatic | Derived from category and scope (`workset_of`), never stored | N · list_worksets | 1 · P1 |
 | Element workset | `ELEM_PARTITION_PARAM` | Properties › Workset | Properties › Workset combo; multi-select | N · set_element_workset | 1 · P1 |
-| Active workset | status bar | New elements go to it | Combo in the View Control Bar / status bar; session writes it into creating commands | N · (app state) | 1 · P1 |
+| Active workset | status bar | New elements go to it | Picker 16 at the right of the View Control Bar (ADR 0021 §1); session writes it into creating commands | N · (app state) | 1 · P1 |
 | V/G › Worksets | view setting | Use Global Setting / Shown / Hidden per view | View `workset_visibility` | N · set_view | 1 · P1 |
 | Open / close worksets | `WorksetConfiguration` | Closed = not loaded | Per local copy, hidden everywhere | N · (local) | 1 · P2 |
-| Worksharing Display | `WorksharingDisplayMode` | Off, Checkout Status, Owners, Model Updates, Worksets | View `worksharing_display`, View Control Bar button | N · set_view | 1 (worksets) / 2 · P1 |
+| Worksharing Display | `WorksharingDisplayMode` | Off, Checkout Status, Owners, Model Updates, Worksets | View `worksharing_display`, View Control Bar control 12 (ADR 0021) | N · set_view | 1 (worksets) / 2 · P1 |
 | Save as central / Create New Local | `SaveAsOptions.WorksharingOptions`, `WorksharingUtils.CreateNewLocal` | Central `.rvt` on a share; local copy | Central **folder** (append-only change sets, lock files); local `.fro` with sync base | N · create_central, create_local | 2 · P1 |
 | Synchronize with Central | `Document.SynchronizeWithCentral` | Reload, merge, write, relinquish checkboxes, comment | Same dialog; conflict list per property for offline edits; undo cleared | N · synchronize_central | 2 · P1 |
 | Reload Latest | `Document.ReloadLatest` | Pull only | Same | N · reload_central | 2 · P1 |
@@ -218,7 +218,7 @@ and where each one lives in Ferro. Spec: [ADR 0021](../decisions/0021-view-contr
 | Reveal Hidden Elements | `View.EnableRevealHiddenMode` | magenta mode; *Unhide element / category* → `set_view` (`RH`) | app | — | P0 |
 | Hide in View: Elements / Category | `View.HideElements`, `View.SetCategoryHidden` | `View.hidden_elements` (exists), `View.hidden_categories` (new); `EH`, `VH` | view | partial · set_view | P0 |
 | Section Box | `View3D.IsSectionBoxActive`, `SetSectionBox` | `section_box` (exists) + `section_box_active`; drawn with grips | view | partial · set_view | P0 |
-| Worksharing Display | `View.SetWorksharingDisplayMode` | menu per View tab (ADR 0020 names the modes) | app | N | P1 |
+| Worksharing Display | `View.SetWorksharingDisplayMode` | menu; saved per view in `View.worksharing_display` (ADR 0020 §2.8 names the modes) | view | N · set_view | P1 |
 | Analytical Model | `View.AreAnalyticalModelCategoriesHidden` | shown disabled with reason | — | N | P2 |
 | Active Workset (status bar) | `WorksetTable.SetActiveWorksetId` | picker at the bar's right (ADR 0020) | app | N | P1 |
 | Design Options (status bar) | `DesignOption.GetActiveDesignOptionId`, view *Visibility of design options* | combination picker → `View.design_options`; *Edit option* stays app state | view + app | partial · set_view | P1 |
