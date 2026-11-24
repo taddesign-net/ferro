@@ -23,10 +23,10 @@
 //! | [`view_tabs`] | View tabs above the viewport |
 //! | [`handles`] | Edit handles (M7-4) |
 //! | [`type_edit`] | `EditState`, double-click, Type panel, ghosting (M7-5) |
-//! | [`ai_console`] | AI Console panel (M7-6) |
+//! | [`ai`] | AI Console panel: chat, composer, Connect your AI (M7-6, M7-10) |
 //! | [`icons`] | vector icons shared by Ribbon and Tool Strip |
 
-pub mod ai_console;
+pub mod ai;
 pub mod dock;
 pub mod handles;
 pub mod icons;
@@ -69,7 +69,7 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         egui::CentralPanel::no_frame().show(ui, |ui| dock::show(app, ui, frame));
     }
     app.windows(&ctx);
-    ai_console::chat_settings_window(app, &ctx);
+    ai::chat_settings_window(app, &ctx);
     app.script_wait_ui(&ctx);
 }
 

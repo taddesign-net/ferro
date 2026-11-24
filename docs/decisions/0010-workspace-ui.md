@@ -76,7 +76,7 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
    banner reads "Editing type <name> — changes apply to N elements".
    Esc or *Finish* leaves. Changes are `set_*_type` / `set_element_type`
    commands.
-9. **AI Console.** The floating chat window becomes a dock panel styled
+9. **AI Console** (replaced by the second amendment below). The floating chat window becomes a dock panel styled
    like a terminal (monospace, prompt line, history with ↑ / ↓, tool calls
    and proposals inline). It uses the existing chat backend and Ferro Link.
 10. **Not in this ADR** (need core work and their own ADR): loadable
@@ -133,3 +133,52 @@ of §3 and §5.
    app state only, never part of the document. All View tabs share the one
    viewport camera and renderer: leaving a view stores its camera in it as
    before (one `set_view` step, only if the camera moved).
+
+## AI panel (2026-11-24, second amendment)
+
+Owner's request (M7-10). It replaces §9: the AI Console stays the same dock
+panel (`DockPanel::AiConsole`, so saved layouts keep working) but becomes a
+chat instead of a terminal.
+
+1. **Chat.** The user's messages are bubbles on the right; Ferro AI's are
+   on the left with the small logo, drawn from a Markdown subset (bold,
+   italic, inline code, code blocks, lists, tables) and streamed as they
+   arrive. Tool calls are a collapsible list of steps (status, name,
+   argument summary, the JSON on demand, and links that select and zoom to
+   the elements a step names). The open proposal is a card with *Accept* /
+   *Reject* (the existing `accept_proposal` / `reject_proposal`). Answers
+   have Copy and, on the last turn, Retry; times show on hover. An empty
+   conversation shows suggested prompts. Colours come from the Theme
+   (ADR 0011): user bubbles in a primary tint, answers on `surface`, the
+   proposal and the send button in the accent.
+2. **Composer.** A multiline input: Enter sends, Shift+Enter is a new line,
+   Up / Down recall history. `/` opens a popup of console commands
+   (`/help`, `/clear`, `/model`, `/connect`, `/capture`, `/agents`,
+   `/settings`); `@` opens a popup of levels, views and elements, and the
+   model receives the ids of what was mentioned.
+3. **Attachments.** PNG and JPEG images (picked, pasted, dropped on the
+   panel, or *Capture view*: a screenshot of the window cropped to the
+   viewport) and small text files. Images are scaled to at most 1568 px and
+   5 MB and sent as image content blocks to providers that take them; other
+   files are refused with a message. Work happens off the UI thread.
+4. **Connect your AI.** A card with three choices. *Use my Claude
+   subscription* registers Ferro's MCP server in Claude Code (`claude mcp
+   add --scope user ferro -- <ferro-mcp>`) or Claude Desktop (its config is
+   shown before it is written, and the old file is kept as `.bak`); *Use my
+   ChatGPT subscription* does the same with the Codex CLI (`codex mcp add`);
+   *API key* opens Chat settings (Anthropic, OpenAI-compatible, local
+   Ollama). The user then chats in Claude or Codex, which drives the open
+   Ferro through Ferro Link; the panel lists them under *Connected agents*
+   with their latest tool calls.
+5. **Not done, by rule.** Ferro does not sign in to claude.ai or ChatGPT,
+   does not capture or reuse their consumer OAuth tokens, and does not run
+   `claude -p` / `codex exec` as its own chat backend: Anthropic's and
+   OpenAI's terms do not let third-party apps offer consumer-subscription
+   login. Subscriptions are used only by the vendors' own apps through MCP.
+
+Consequences: `ferro-app` gains the `image` (PNG, JPEG) and `base64`
+crates (both already in the build through `eframe` and `ureq`) and the
+`eframe` features `clipboard` (system copy / paste, image paste) and
+`system_fonts` (fallback for glyphs the built-in fonts lack, such as
+Vietnamese). The chat backend streams (server-sent events) and cuts tool
+results at 12 000 characters.

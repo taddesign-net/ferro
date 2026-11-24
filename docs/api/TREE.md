@@ -23,11 +23,8 @@ In-app AI chat (D-26, D-44): the user brings their own key for the Anthropic Mes
 - fn `AiSettings::load`
 - fn `AiSettings::save` — Write the chat settings under the `ai` key (the app settings under
 - fn `AiSettings::is_ready`
-- enum `ChatEvent` — What the chat panel shows.
-- type `Post` — HTTP POST of a JSON body; returns the JSON answer or an error message.
-- type `Exec` — Run a tool; Ok / Err carry the JSON tool result.
-- fn `run_turn` — One user message: call the model, run its tool calls, repeat until it
-- fn `http_post` — Real HTTP transport (blocking; call from a worker thread).
+- struct `ImagePart` — An image sent with a user message (already encoded, at most
+- struct `UserTurn` — One user message: text (with attached text files folded in) and images.
 
 ### `ferro_app::app`
 
@@ -35,7 +32,9 @@ The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running comman
 
 - enum `Autonomy` — How much an AI agent may do on its own (D-26 autonomy slider).
 - struct `Proposal` — Changes an agent made that wait for the user's decision.
-- enum `ChatLine` — One line of the AI Console scrollback.
+- enum `ToolStatus` — How a tool call shown in the AI Console went.
+- enum `ChatLine` — One line of the AI Console conversation.
+- struct `ChatEntry` — A [`ChatLine`] and when it was added (ms since the Unix epoch).
 - struct `Chat`
 - enum `Workspace`
 - struct `Status`
@@ -346,24 +345,108 @@ The workspace UI (ADR 0010): Ribbon on top, Dock in the middle (the viewport wit
 
 - fn `show` — Lay out one frame of the window.
 
-### `ferro_app::ui::ai_console`
+### `ferro_app::ui::ai`
 
-The AI Console (glossary, ADR 0010 §9): the terminal-styled dock panel for chatting with an agent. It uses the chat backend in `app.rs` (`send_chat`, `poll_chat`) and Ferro Link, so the agent's changes go through commands and arrive as a proposal (or apply directly).
+The AI Console (glossary, ADR 0010 §9 and its second amendment): the dock panel for chatting with agents. It is a chat: the user's messages on the right, Ferro AI's answers on the left (Markdown, streamed), tool calls as steps with links to the elements they touched, the open proposal with *Accept* / *Reject*, and a composer with attachments, `/` commands and `@` mentions.
 
-- struct `ConsoleState` — Console state kept on the app between frames.
+- const `CHAT_AGENT` — Name the in-app chat uses on Ferro Link; not listed as an external agent.
+- const `LIVE_MS` — An agent counts as live this long after its last call, in ms.
 - struct `SeenAgent` — An external agent (MCP client) seen on Ferro Link.
-- fn `ConsoleState::note_agent` — Record a Ferro Link request from an external agent at `now_ms`
-- struct `InputHistory` — Prompt-line history with shell-style ↑ / ↓ recall.
+- struct `AgentCall` — One tool call of an external agent.
+- struct `ConsoleState` — AI Console state kept on the app between frames.
+- fn `ConsoleState::note_agent` — Record a Ferro Link call of `tool` by `agent` at `now_ms` and its
+- fn `ConsoleState::texture` — The texture of a thumbnail, uploaded once per attachment.
+- fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
+- fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+
+### `ferro_app::ui::ai::attach`
+
+Attachments of an AI Console message: images (PNG, JPEG: attached, pasted, dropped or captured from the viewport) and small text files. Images are scaled to at most [`MAX_EDGE`] pixels and [`MAX_IMAGE_BYTES`] so every vision provider takes them.
+
+- const `MAX_FILE_BYTES` — Largest file read for attaching, in bytes (20 MB).
+- const `MAX_IMAGE_BYTES` — Largest encoded image sent to a provider, in bytes (5 MB, the Anthropic limit).
+- const `MAX_EDGE` — Longest image edge sent to a provider, in pixels.
+- const `MAX_TEXT_CHARS` — Most characters of a text file sent to the model.
+- const `MAX_ATTACHMENTS` — Most attachments on one message.
+- const `THUMB_EDGE` — Edge of a thumbnail, in pixels.
+- const `TEXT_EXTENSIONS` — File extensions attached as text.
+- enum `AttachmentBody` — What an attachment holds.
+- struct `Attachment` — One attachment of a message.
+- enum `Sniffed` — The kind of file `bytes` holds, from its first bytes.
+- fn `sniff` — Recognise an image or document by its magic bytes.
+- fn `Attachment::from_path` — Read and prepare the file at `path` (blocking: call off the UI thread).
+- fn `Attachment::from_bytes` — Prepare `bytes` of the file called `name`: an image is decoded,
+- fn `Attachment::from_color_image` — An image from the clipboard or a viewport capture, sent as PNG.
+- fn `Attachment::is_image` — Whether this is an image.
+- fn `Attachment::caption` — Size shown on the chip, e.g. `1568 × 980` or `12 KB`.
+- fn `add` — Add `a` to `list` unless it is full ([`MAX_ATTACHMENTS`]).
+- fn `user_turn` — The message the model reads: `text` with text files appended, images as
+
+### `ferro_app::ui::ai::composer`
+
+The AI Console composer: the multiline input with history, the `/` command popup, the `@` mention popup and the attachment row.
+
+- struct `InputHistory` — Input history with shell-style ↑ / ↓ recall.
 - fn `InputHistory::push` — Add a sent line (trimmed; blank lines and repeats of the last entry
 - fn `InputHistory::up` — The previous entry (↑), or `None` when there is nothing older.
 - fn `InputHistory::down` — The next entry (↓); past the newest it returns the draft and leaves
 - fn `InputHistory::reset` — Leave recall mode and forget the draft.
-- enum `Slash` — A console command typed on the prompt line (a line starting with `/`).
+- enum `Slash` — A console command typed in the composer (a line starting with `/`).
+- const `SLASH_COMMANDS` — Commands offered by the `/` popup: name and what it does.
 - fn `parse_slash` — Parse `line` as a console command. `None` when it is a message for the
-- fn `tool_call_summary` — The one-line form of a tool call: `name {key: value, …}` (the console
+- fn `slash_matches` — Commands matching the input while it is a lone `/word` (no space yet).
+- const `HELP` — Text of `/help`.
+- struct `Mention` — Something the user can `@`-mention: an element, level or view.
+- fn `mention_candidates` — Mentionable elements of `doc`: levels, then views, then the rest
+- fn `mention_query` — The `@query` being typed before the cursor (char index): the char index
+- fn `mention_matches` — Candidates whose label contains `query` (case-insensitive), labels that
+- fn `insert_mention` — `text` with the chars `start..cursor` replaced by `@label ` and the new
+- fn `mention_context` — A note for the model naming what `@label`s in `text` refer to, longest
+
+### `ferro_app::ui::ai::connect`
+
+*Connect your AI*: register Ferro's MCP server (`ferro-mcp`) in an agent app the user already pays for (Claude Code, Claude Desktop, Codex CLI). The user then chats in that app with their own subscription and it drives the open Ferro through Ferro Link. Ferro never signs in to claude.ai or ChatGPT itself and never runs those apps as its own chat backend: the command builders here only add an MCP server.
+
+- const `SERVER_NAME` — Name of the MCP server entry Ferro adds.
+- enum `AgentApp` — An agent app Ferro can be registered in.
+- fn `AgentApp::label` — Name shown in the panel.
+- struct `ProcessCall` — A process to run: program and arguments.
+- fn `ProcessCall::display` — The call as one shell-like line for the panel (paths with spaces quoted).
+- fn `claude_code_add` — `claude mcp add --scope user ferro -- <ferro-mcp>`.
+- fn `codex_add` — `codex mcp add ferro -- <ferro-mcp>`.
+- fn `desktop_config_with_ferro` — The Claude Desktop config with Ferro's server added: `existing` is the
+- fn `desktop_config_path` — Where Claude Desktop keeps its config for `home` on this OS (`appdata`
+- fn `extra_bin_dirs` — Folders searched for agent CLIs besides `PATH` (apps started from the
+- fn `find_in` — The first `name` executable in `dirs` (with `.exe` / `.cmd` on Windows).
+- fn `search_dirs` — `PATH` plus [`extra_bin_dirs`], for finding and running agent CLIs.
+- fn `home_dir` — The user's home folder.
+- fn `mcp_server_path` — The `ferro-mcp` binary next to the running app, else the bare name.
+- struct `Detected` — What was found on this computer.
+- fn `detect` — Look for the agent apps (file-system checks only; runs nothing).
+- fn `run` — Run `call` and describe the outcome (blocking: call off the UI thread).
+- fn `write_with_backup` — Write `text` to `path`, keeping the old file as `<name>.bak`.
+
+### `ferro_app::ui::ai::markdown`
+
+The small Markdown subset AI Console answers are drawn with: headings, paragraphs, bullet and numbered lists, fenced code blocks, tables, rules, and inline **bold**, *italic* and `code`. An unclosed fence (an answer still streaming) runs to the end.
+
+- enum `Block` — One block of an answer.
+- fn `blocks` — Split `src` into blocks.
+- struct `Span` — A run of inline text with one style.
+- fn `spans` — Split one line into styled spans. Unmatched markers stay as text.
+- const `TEXT_SIZE` — Size of answer text, in points.
+- fn `show` — Draw `src` as Markdown into `ui`.
+
+### `ferro_app::ui::ai::view`
+
+The AI Console conversation: message bubbles (the user's on the right, Ferro AI's on the left with the logo), tool-call steps, the open proposal, the empty state with suggested prompts, *Connect your AI* and *Connected agents*.
+
+- const `SUGGESTIONS` — Prompts offered on an empty conversation.
 - fn `args_summary` — A compact, readable summary of tool arguments: objects as
-- fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
-- fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+- fn `truncate` — `s` cut to `max` characters, ending in `…` when cut.
+- fn `pretty` — Pretty JSON for an expanded step (strings that hold JSON are unpacked
+- fn `element_refs` — Element ids named in a tool call's arguments and result (in order, no
+- fn `ago` — "just now", "5 min ago", "3 h ago" or "2 days ago" for `at_ms` seen at `now_ms`.
 
 ### `ferro_app::ui::dock`
 

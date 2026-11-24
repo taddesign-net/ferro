@@ -360,6 +360,19 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
 
+- [x] **M7-10 AI panel** (ADR 0010, second amendment): the AI Console becomes a chat @agent-ai-panel · branch `m7/ai-panel`
+  - [x] M7-10.1 Chat view: bubbles (user right, Ferro AI left with the logo), Markdown subset, streaming, tool steps with JSON and element links, inline proposal Accept / Reject, Copy / Retry, times on hover, suggested prompts @agent-ai-panel
+    - accept: `cargo test -p ferro-app ai_console_smoke -- --ignored` passes; on screen an answer streams, a step link selects and zooms to the element
+  - [x] M7-10.2 Composer: multiline, Enter / Shift+Enter, history, `/` command popup, `@` mention popup (levels, views, elements; ids sent to the model) @agent-ai-panel
+    - accept: `cargo test -p ferro-app composer` passes; typing `/c` lists /clear, /connect, /capture
+  - [x] M7-10.3 Attachments: pick, paste, drop, Capture view; PNG / JPEG scaled to 1568 px and 5 MB, text files cut at 8000 characters, other types refused with a message; image content blocks for vision providers @agent-ai-panel
+    - accept: `cargo test -p ferro-app attach` passes; on screen Capture view adds a thumbnail of the viewport
+  - [x] M7-10.4 Streaming backend (SSE for Anthropic and OpenAI-compatible), Stop, usage, tool results cut at 12 000 characters, history kept valid after a failure @agent-ai-panel
+    - accept: `cargo test -p ferro-app ai::` passes
+  - [x] M7-10.5 Connect your AI: Claude Code / Claude Desktop / Codex CLI MCP registration (command or config shown first, run off the UI thread), API key settings with Anthropic / OpenAI / Ollama presets, Connected agents with live tool calls @agent-ai-panel
+    - accept: `cargo test -p ferro-app connect` passes (commands and config patch built, never run); on screen *Add Ferro to Claude Code* registers the server and Claude's calls show under Connected agents
+    - note: no consumer-subscription login inside Ferro (ADR 0010 second amendment §5)
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)
