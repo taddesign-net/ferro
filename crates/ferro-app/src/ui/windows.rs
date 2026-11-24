@@ -162,7 +162,10 @@ impl FerroApp {
         self.project_settings_window(ctx);
         self.plugins_windows(ctx);
         egui::Window::new("About Ferro").open(&mut self.show_about).resizable(false).show(ctx, |ui| {
-            ui.heading(format!("Ferro {}", env!("CARGO_PKG_VERSION")));
+            ui.horizontal(|ui| {
+                crate::logo::paint_logo(ui, 48.0);
+                ui.heading(format!("Ferro {}", env!("CARGO_PKG_VERSION")));
+            });
             ui.label("Open-source, AI-native 3D design tool for architects.");
             ui.label("Licence: MPL-2.0 · github.com/ktsdatpham/ferro");
             ui.label("Sketch modelling, levels, push/pull, walls, floors, doors and windows with types and materials, .fro files, OBJ/glTF export, MCP agents, Ferro Link and an in-app AI chat.");

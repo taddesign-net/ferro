@@ -311,13 +311,16 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 ## M7 Workspace UI: Revit + SketchUp shell (ADR 0010)
 
 - [x] **M7-1 Shell** @lead
-  - [x] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout
+  - [x] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout @lead
     - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
-  - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>*
-  - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection
-- [ ] **M7-2 Logo and Start screen**
-  - [ ] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
+  - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>* @lead
+  - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection @lead
+- [~] **M7-2 Logo and Start screen** @lead
+  - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns` (Fe 26 iron ingot, ADR 0011) @lead
+    - accept: `cargo test -p ferro-app logo` passes; the app window / Dock shows the green tile with the Fe ingot; `brand/make_icons.sh` leaves `git status` clean
   - [ ] M7-2.2 Start screen: project templates, Open, recent projects; File → Home
+  - [x] M7-2.3 Theme (ADR 0011): `brand/tokens.json`, `ferro-app/src/theme`, egui visuals for light and dark, accent in ribbon / Tool Strip / icons; light mode by default @lead
+    - accept: `cargo test -p ferro-app theme` passes (tokens equal, contrast ≥ 4.5); with macOS in dark mode the app still opens light
 - [ ] **M7-3 View Cube and orbit style**
   - [ ] M7-3.1 Clickable faces / edges / corners with animation, home
   - [ ] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved

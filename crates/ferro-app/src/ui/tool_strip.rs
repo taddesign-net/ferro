@@ -98,8 +98,8 @@ pub fn icon_button(
         let v = ui.visuals();
         let (fill, stroke) = if selected {
             (
-                icons::ACCENT.gamma_multiply(0.28),
-                Stroke::new(1.0, icons::ACCENT),
+                crate::theme::of(ui).accent.gamma_multiply(0.28),
+                Stroke::new(1.0, crate::theme::of(ui).accent),
             )
         } else if resp.hovered() && enabled {
             (v.widgets.hovered.weak_bg_fill, v.widgets.hovered.bg_stroke)

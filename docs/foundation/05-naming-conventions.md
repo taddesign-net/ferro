@@ -85,6 +85,7 @@ for the same concept.
 | Project Browser | The dock panel listing project, levels, views, phases, design options and tags (Revit Project Browser) | Outliner, Tree view, Navigator |
 | View Cube | The clickable cube at the viewport's top right that turns the camera to standard views and holds the orbit settings (Revit ViewCube) | Nav cube, Gizmo, Orientation widget |
 | `OrbitStyle` | How mouse buttons orbit / pan the camera: `revit` or `sketchup` (an app setting) | Navigation mode, Camera mode |
+| Theme | The app's brand colours for light and dark mode, split 60 background / 30 primary (TaD Sage) / 10 accent (rust); source `brand/tokens.json`, code `ferro-app/src/theme` (ADR 0011) | Skin, Colour scheme, Style (for this), Palette (for this) |
 | Start screen | The page the app opens on: new from template, open, recent projects (Revit Home, SketchUp Welcome) | Splash, Launcher, Dashboard |
 | Project template | A named recipe of commands that seeds a new `Document` (levels, types, settings) | Preset, Starter, Template file (for this) |
 | Edit handle | A screen-space control drawn on a selected element: the handle button that opens the radial menu, or a drag grip that runs a command on release (ArchiCAD pet palette, Revit grips) | Gizmo, Widget, Manipulator, Control point (for this) |

@@ -251,9 +251,8 @@ impl FerroApp {
     /// The app on `ctx` (the window's egui context, or a headless one in
     /// UI tests), opening `open` if given (else the Start screen shows).
     pub(crate) fn with_context(ctx: &egui::Context, open: Option<PathBuf>) -> Self {
-        let mut style = (*ctx.global_style()).clone();
-        style.spacing.item_spacing = Vec2::new(8.0, 6.0);
-        ctx.set_global_style(style);
+        crate::theme::install(ctx);
+        ctx.all_styles_mut(|style| style.spacing.item_spacing = Vec2::new(8.0, 6.0));
         let doc = Document::new("Untitled");
         let settings = AppSettings::load();
         let mut app = FerroApp {
