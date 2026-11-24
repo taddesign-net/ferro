@@ -12,9 +12,17 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - ADR 0003 §3 and §4 (`tr!`, problem reports).
 - [ADR 0020](../decisions/0020-worksharing.md) §2.5–§2.8, §4, §7 (Worksets dialog, active workset, Synchronize with Central, editing requests).
 - [ADR 0010](../decisions/0010-workspace-ui.md), [ADR 0011](../decisions/0011-brand-and-theme.md), [`brand/README.md`](../../brand/README.md).
+- [ADR 0022](../decisions/0022-command-registry.md) (command registry: one entry per user function, generated Ribbon, enforcement tests).
 - [ADR 0021](../decisions/0021-view-control-bar.md) (View Control Bar: `ui/view_control_bar.rs`, temporary hide / isolate and reveal hidden state, keymap defaults).
 
 ## Rules
+- Function and UI never separate (ADR 0022). Every user-facing function is one entry in `ui/registry.rs` with an icon and a Ribbon placement; the Ribbon, Tool Strip, Quick Access, File menu, palette and type-to-search are drawn from it. To add a function:
+  1. add the `RegistryEntry` (id, label, icon, tip, run, aliases, MCP tools);
+  2. add its id to a group of `RIBBON` (and `TOOL_STRIP` / `QUICK_ACCESS` if it belongs there);
+  3. draw a new icon in `ui/icons.rs` when no existing one fits, and add it to `icons::ALL`;
+  4. run `cargo test -p ferro-app registry`.
+  A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
+- Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
 - The UI talks to the core only through commands, queries and events. Each edit is one undo step.
 - Colour changes go in this order:
   1. `brand/tokens.json`;
@@ -37,6 +45,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - Put model logic in a panel.
 
 ## Lessons
+- M7-17: roof, column, stair, grid, text, dimension, tag and more were built but had no Ribbon button (only the palette), and the Ribbon still said "arrives in milestone 3". Six hand-written lists drifted apart; the command registry (ADR 0022) replaced them and its test fails the build on a function without UI.
 - 4643a7a, af2249d: the UI font lacks some glyphs, which render as boxes. Use a word such as "Edit".
 - a63024a: three `expect()` calls in Properties were found in review and replaced with let-else.
 - a63024a: labels use glossary terms ("AI Console", not "in-app AI chat").
@@ -57,5 +66,6 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 ## Verify
 ```
 cargo test -p ferro-app theme logo units settings_window
+cargo test -p ferro-app registry
 cargo test -p ferro-app ui_smoke -- --ignored
 ```

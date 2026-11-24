@@ -734,6 +734,20 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-16.14 qa-release: corpus file with every new `View` field; `ferro-cli check`; on-screen verification of .5–.12 by a non-author (blocked: M7-16.2–.12)
     - accept: the corpus gate passes and the verifier ticks each on-screen line
 
+- [~] **M7-17 Command registry** ([ADR 0022](../decisions/0022-command-registry.md)): function and UI never separate @agent-app-ui · branch `m7/w3-registry`
+  - [x] M7-17.1 ADR 0022, D-91, glossary (command registry, registry entry), AGENTS hard rule, app-ui team rule @agent-app-ui
+  - [x] M7-17.2 app-ui: `ui/registry.rs` (entries, `RIBBON` tree, `TOOL_STRIP`, `QUICK_ACCESS`, `FILE_MENU`, `ELSEWHERE`); Ribbon, Tool Strip, Quick Access, File menu, palette and type-to-search generated from it; hand-written lists removed; new tabs Structure, Systems, Annotate, Collaborate; 34 new icons @agent-app-ui
+    - accept: `cargo test -p ferro-app registry` (14 tests) passes; `cargo test -p ferro-app -- --ignored --test-threads=1` passes; on screen every tab shows its buttons with icons (Roof, Ceiling, Column, Stair, Railing, Room, Grid, Ref Plane, Door / Window Family on Architecture; Structural Column, Beam, Foundation (disabled with reason) on Structure; Dimension, Text, Tag on Annotate)
+  - [x] M7-17.3 app-ui: audit of functions without UI; each got an entry and a placement, or an `ELSEWHERE` row (ADR 0022 Consequences) @agent-app-ui
+  - [ ] M7-17.4 app-ui: Properties rows for the ADR 0015 elements and openings (`set_opening`, `set_column`, `set_beam`, `set_grid`, `set_reference_plane`, `set_roof`, `set_ceiling`, `set_stair`, `set_railing`, `set_room`, `set_text_note`, `set_dimension`, `set_annotation_tag`, `set_model_curve`, `set_family_instance`); remove their `Gap` rows
+    - accept: `cargo test -p ferro-app registry` passes with `MAX_GAPS` lowered by 15
+  - [ ] M7-17.5 app-ui: Type panel duplicate / edit for column, beam, roof, ceiling, stair, railing, text note, dimension, annotation tag and family types (ADR 0018); remove their `Gap` rows
+  - [ ] M7-17.6 app-ui: *Tag All Not Tagged* on the Annotate tab (`create_annotation_tags`)
+  - [ ] M7-17.7 app-ui + families: *Load Family* from the library on the Architecture tab (`load_family`)
+  - [ ] M7-17.8 app-ui: *Project Parameters* window on the Manage tab (`set_parameter_definition`)
+  - [ ] M7-17.9 app-ui: Phases window rename, reorder and delete (`set_phase`, `delete_phase`)
+  - [ ] M7-17.10 drawing-tools: interactive tools for the palette create entries (roof, ceiling, column, beam, grid, reference plane, stair, railing, room, text note, dimension, tag, model line) replacing the default-parameter placement behind their Ribbon buttons (ADR 0012)
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

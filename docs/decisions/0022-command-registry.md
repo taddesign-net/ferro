@@ -1,0 +1,133 @@
+# 0022. Command registry
+
+- **Status:** Accepted (2026-11-24, owner asked for it; review at wave build)
+- **Date:** 2026-11-24
+- **Affects:** D-91 (this ADR), ADR 0010 §3 (Ribbon), §4 (Tool Strip) and its
+  amendment §6 (Options Bar, type-to-search), ADR 0009 (plugin commands),
+  chapter 5 (glossary)
+
+## Context
+
+The owner found functions with no button: they existed as a keymap target,
+a palette entry or an MCP tool, but the Ribbon did not show them. Roof,
+column, stair, grid, text note, dimension, tag and more could only be
+reached from the command palette; the Ribbon's Roof / Column / Stair buttons
+still said "arrives in milestone 3" while the commands had landed. The owner
+asked for "a folder tree for the ribbon so every function always points to
+the right entry, which forces features to be added and displayed", and for
+function and UI never to be separate.
+
+The cause was structural. The Ribbon (`ui/ribbon.rs`), the Tool Strip
+(`ui/tool_strip.rs`), the Quick Access Toolbar, the File menu, the command
+palette and type-to-search (`ui/command_search.rs`) each kept a hand-written
+list. A new tool or command had to be added to each list by hand, and
+nothing failed when one was forgotten.
+
+## Decision
+
+### 1. One table
+
+`crates/ferro-app/src/ui/registry.rs` holds the **command registry**: every
+user-facing function of the app is one **registry entry**
+(`RegistryEntry`) with
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable snake_case id, never renamed once released (like a command name) |
+| `label`, `long` | Ribbon / Tool Strip label; palette name when it differs |
+| `icon` | A `ui::icons::Icon` drawn by the brand rules (ADR 0011 §5) |
+| `tip` | Tooltip; the keymap shortcut or fixed shortcut is appended |
+| `run` | What it runs: a keymap `Target` (tools and keymap commands), a palette create entry by id, an `AppCommand`, a menu head, a widget that draws itself, or *pending* with the reason |
+| `aliases` | AutoCAD aliases (type-to-search) |
+| `mcp` | The MCP tools (same `verb_noun` commands) it runs |
+| `shortcut` | A fixed app shortcut (Ctrl+S) |
+
+The enabled rule and the selected state are derived from `run`: a tool is
+enabled by the drawing gate and selected while it runs; a keymap command or
+an `AppCommand` has one exhaustive rule (`AppCommand::available`,
+`AppCommand::is_on`) returning the disabled reason. A pending entry is shown
+disabled with its reason (team rule: an unavailable feature is shown
+disabled with its reason).
+
+### 2. Placements are a tree of ids
+
+The same file holds where entries appear, as ids:
+
+```
+RIBBON: Tab → RibbonGroup (caption, shown-when rule) → Slot
+        Slot = Large(id) | Stack([id; 1..=3]) | Menu(head id, [id])
+SELECT_GROUP, QUICK_ACCESS, TOOL_STRIP, FILE_MENU
+```
+
+Ribbon tabs: Architecture, Structure, Systems, Annotate, Massing, Modify,
+Collaborate, View, Manage, AI, Plugins, and the contextual *Modify |
+<Category>* tab. An entry may be placed several times (Paint on
+Architecture and Massing); it is still one entry.
+
+### 3. Everything is generated
+
+The Ribbon, the Tool Strip, the Quick Access Toolbar, the File menu, the
+command palette and type-to-search draw from the registry only. No other
+file draws a Ribbon button; `ribbon.rs` and `tool_strip.rs` name no icon.
+Clicking a button, choosing it in the palette and typing its alias run the
+same `registry::invoke` → `run_search_action` → `run_target` /
+`run_app_command` path. Dynamic content (plugin commands, views, levels,
+elements) stays generated at run time and is not in the table.
+
+### 4. Enforcement (tests fail the build)
+
+`ui/registry/tests.rs`:
+
+- every `ToolKind`, every keymap `Target`, every palette create entry and
+  every `AppCommand` (parameters expanded) has **exactly one** entry;
+- every entry has a Ribbon placement (a tab, the Select group, Quick
+  Access or the File menu) and every tool is on a fixed tab; every placement
+  names an entry; menu heads and stacks are well formed;
+- every MCP tool of `ferro_tools::list()` is either in some entry's `mcp`,
+  or in `ELSEWHERE` with where it lives: `Query` (read-only), `Agent` (agent
+  plumbing), `Panel(name)` (edited in a panel that calls it), or
+  `Gap(task)` (a user verb with no UI yet). The `Gap` count may only go
+  down (`MAX_GAPS`);
+- ids are unique snake_case, aliases unique and upper case, every icon
+  paints, and the Revit codes `WA` `DR` `WN` `MM` `AL` still run at once in
+  type-to-search;
+- no source file outside `ribbon.rs` calls `ribbon::small_button` /
+  `large_button`, and `ribbon.rs` / `tool_strip.rs` name no `Icon::`.
+
+### 5. The rule
+
+A user function ships with its registry entry; the registry test enforces
+it. A branch that adds a tool, a keymap target, a palette entry, an app
+command or an MCP tool adds its entry, icon and placement in the same
+branch, or the build fails.
+
+## Alternatives considered
+
+- **A checklist in the team doc.** It is what failed: nothing checks it.
+- **Separate tables per surface with cross-checks.** Keeps six lists in
+  step; the registry makes them one.
+- **A data file (JSON / TOML) loaded at run time.** Loses the compiler's
+  exhaustive matches on `AppCommand` and `Target`, and needs function
+  pointers for widgets anyway.
+- **Generating the Ribbon from `ferro_tools::list()`.** Many tools are not
+  user verbs (queries, agent plumbing) and many functions are not MCP tools
+  (view, layout, plugins); labels and icons are UI decisions.
+
+## Consequences
+
+- Adding a function is one entry plus one id in a placement; the palette,
+  search, tooltip and shortcut come for free.
+- Branches that add MCP tools (MEP, worksharing) must add entries or list
+  the tool in `ELSEWHERE`; the merge fails otherwise. This is intended.
+- The audit at the time of this ADR found these functions with no Ribbon
+  button and gave each one: roof (by footprint, by extrusion), ceiling,
+  column, structural column, beam, grid, reference plane, stair, railing,
+  room, room separator, model line, door / window family placement, text
+  note, dimension, annotation tag, new 3D view, export submenu entries as
+  registry entries. It also added the Structure, Systems (pending: duct,
+  pipe, cable tray, conduit), Annotate and Collaborate (pending: worksets,
+  synchronize) tabs, and a Foundation button pending its command.
+- `ELSEWHERE` lists the remaining gaps (Properties rows and Type panel
+  editing for the ADR 0015 elements, arc wall method, Tag All, Load Family,
+  Project Parameters, phase rename / delete); they are TREE tasks M7-17.4 to
+  M7-17.9.
