@@ -1,7 +1,7 @@
 # Loadable family library
 
 Plan for Ferro's packaged ("spoon-fed") library: open Ferro, pick a family, place
-and draw immediately. Task: M7-7.3. **Needs an ADR before code** (see end).
+and draw immediately. Tasks: M7-7.3, M7-7.12. Decided by [ADR 0013](../decisions/0013-loadable-families.md).
 
 ## Concept (glossary)
 
@@ -55,6 +55,6 @@ against the cited standard before release. Each family ships its types as a type
 
 `.ffa` (D-43, schema in M5-25) with a `.ffa.json` interchange form ([06-interop.md §6.1](../foundation/06-interop.md)). The library is a folder of `.ffa` files plus an index (category, family, types, thumbnail). `.rfa` import only via the Revit add-in (D-43). Keys in `.ffa` are stable strings once released.
 
-## Needs ADR before code (M7-7.3)
+## Decided (ADR 0013)
 
-The ADR must decide: `Family` / `FamilyType` / instance bodies in `model`; how a family instance relates to D-71 Form types; new categories for the groups marked *new* above (D-14 / D-40); hosting and cut rules; the place command name; library location, versioning and licence of shipped content; TCVN references per group.
+Bodies, hosting and cuts, Form types, the `.ffa` schema, commands, migration of doors and windows, IFC and Revit mapping, the editor, and the library location and licence (CC0-1.0) are in [ADR 0013](../decisions/0013-loadable-families.md). New categories for the groups marked *new* above come from ADR 0015, and annotation symbols from ADR 0016. TCVN references are fixed per group in the M7-7.12 leaves.

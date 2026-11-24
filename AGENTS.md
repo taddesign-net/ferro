@@ -20,7 +20,7 @@ This file only points to things. Rules live in the team docs; concepts live in t
 | core-geometry | [core-geometry](docs/teams/core-geometry.md) | `ferro-core` `math`, `geom`, `topo`, planar `algo`, Form commands |
 | kernel | [kernel](docs/teams/kernel.md) | `ferro-kernel`, `algo/{kernel,kernel_result,snap_body}.rs`, `spikes/kernel-eval` |
 | bim-model | [bim-model](docs/teams/bim-model.md) | `ferro-core` `model/**`, `ops/**` (except the files of core-geometry and kernel) |
-| families | [families](docs/teams/families.md) | loadable families, Form Types (D-71), packaged library (ADR pending) |
+| families | [families](docs/teams/families.md) | loadable families, Form Types (D-71), packaged library (ADR 0013) |
 | drawing-tools | [drawing-tools](docs/teams/drawing-tools.md) | `ferro-snap`, `ferro-app` `tools.rs`, `ui/handles.rs`, tool strip behaviour |
 | viewport-render | [viewport-render](docs/teams/viewport-render.md) | `ferro-scene`, `ferro-app` render, shader, scene, camera, viewport, view cube |
 | app-ui | [app-ui](docs/teams/app-ui.md) | `ferro-app` shell, `ui/**`, theme, settings; `brand/**` |
