@@ -59,6 +59,23 @@ pub struct AppSettings {
     /// Camera mouse mapping.
     #[serde(default)]
     pub orbit_style: OrbitStyle,
+    /// The View Cube's Home view (*Set current view as Home*); `None` =
+    /// the default 3D view, zoomed to the model's extents.
+    #[serde(default)]
+    pub home_view: Option<HomeView>,
+}
+
+/// A saved camera pose: the View Cube's Home view.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HomeView {
+    /// Radians from +X, counter-clockwise seen from above.
+    pub yaw: f64,
+    /// Radians above the horizon.
+    pub pitch: f64,
+    /// Orbit centre, model coordinates in mm.
+    pub target: [f64; 3],
+    /// Eye distance from the target, mm.
+    pub distance: f64,
 }
 
 /// `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
