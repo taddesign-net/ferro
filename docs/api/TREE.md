@@ -164,7 +164,6 @@ Keyboard shortcuts as data (ADR 0004 §7, M5-11).
 - fn `Target::from_tool` — The target that activates a tool.
 - fn `Target::label` — Label for menus and the command palette.
 - enum `KeyScheme` — Built-in shortcut sets.
-- fn `KeyScheme::label`
 - struct `KeymapFile` — User file `~/.ferro/keymap.json`.
 - struct `Keymap` — The active bindings: keys (one letter or a named key) and two-letter codes.
 - fn `Keymap::scheme` — The bindings of a preset.
@@ -471,26 +470,14 @@ Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn
 
 ### `ferro_app::ui::command_search`
 
-Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace edits. The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`ALIASES`]).
+Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace edits. The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`aliases`]). Built-in entries come from the command registry (ADR 0022).
 
 - const `MAX_RESULTS` — Most entries listed at once.
 - enum `EntryKind` — What kind of thing an entry is (shown as a tag, and orders ties).
 - fn `EntryKind::label` — Short tag shown beside the entry.
-- enum `AppCommand` — An app command reachable from the Ribbon that is not a keymap target.
 - enum `SearchAction` — What running an entry does.
 - struct `Entry` — One searchable entry.
 - fn `Entry::shortcut` — The shortcut shown beside the label: the shortest key, else alias.
-- const `ALIASES` — AutoCAD command aliases, mapped only to what Ferro has (TR, EX and F
-- fn `aliases_of` — The aliases of `action`.
-- fn `catalogue` — The whole catalogue for `app`: commands with their keymap keys, plugin
-- fn `fuzzy` — How well `text` matches `query` as a fuzzy subsequence (every query
-- fn `score` — Score of entry `e` for `query` (higher is better), `None` when it does
-- fn `rank` — The entries of `cat` matching `query`, best first (ties: tools, then
-- struct `SearchState` — The search shown now (app state).
-- fn `SearchState::is_open` — Whether the popup is open.
-- fn `SearchState::close` — Close the popup.
-- fn `handle_keys` — Keyboard input for the search, called by `shortcuts()` when no text
-- fn `popup` — The popup next to the cursor while a search is open; a click on a row
 
 ### `ferro_app::ui::dock`
 
@@ -553,10 +540,11 @@ The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribb
 
 ### `ferro_app::ui::palette_create`
 
-Elements the command palette creates with default parameters, for element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry builds one command from the document and the active level; the palette lists entries after the built-in targets (`Target::Create`).
+Elements the command palette creates with default parameters, for element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry builds one command from the document and the active level; the palette lists entries after the built-in targets (`Target::Create`), and each has its Ribbon button through the command registry (ADR 0022).
 
 - struct `CreateEntry` — One palette entry: its label and how it builds its command. `build`
 - const `ENTRIES` — Palette entries, in palette order.
+- fn `index_of` — Index of the entry with stable id `id`.
 - fn `label` — Label of entry `i`; empty when there is no such entry.
 
 ### `ferro_app::ui::palette_create::envelope`
@@ -576,6 +564,46 @@ The Project Browser (glossary): project name, levels, views, phases, design opti
 
 The Properties panel: what the selection is and its editable parameters (name, category, type, comments, phases, pin).
 
+
+### `ferro_app::ui::registry`
+
+The command registry (ADR 0022): every user-facing function of the app is one [`RegistryEntry`] in [`ENTRIES`], with its stable id, label, icon, tooltip, keymap target, AutoCAD aliases, enabled rule and what it runs. The Ribbon ([`RIBBON`]), the Tool Strip ([`TOOL_STRIP`]), the Quick Access Toolbar ([`QUICK_ACCESS`]), the File menu ([`FILE_MENU`]), the command palette and type-to-search are all drawn from this one table.
+
+- enum `StandardView` — One of the six standard 3D view directions of the View tab.
+- fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
+- enum `AppCommand` — An app function that is neither a tool nor a keymap target.
+- const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
+- fn `single_selected` — The one selected element, if exactly one is selected.
+- fn `AppCommand::ordinal` — Variant number, one per variant (the registry test checks that
+- fn `AppCommand::all` — Every app command, parameters expanded.
+- fn `AppCommand::available` — `Ok` when the command can run now, else why not.
+- fn `AppCommand::is_on` — Whether the command's toggle or choice is on now.
+- enum `Run` — What an entry runs.
+- struct `RegistryEntry` — One user-facing function and everything its UI needs.
+- struct `EntryState` — What an entry looks like now.
+- fn `RegistryEntry::search_label` — The palette and type-to-search name.
+- fn `RegistryEntry::label_now` — The label to draw now.
+- fn `RegistryEntry::target` — The keymap target, for tools, keymap commands and create entries.
+- fn `RegistryEntry::action` — What the palette runs for this entry; `None` for menus, widgets and
+- fn `RegistryEntry::state` — Enabled state and selected state now.
+- fn `RegistryEntry::tooltip` — Tooltip with the shortcut: "Wall (WA)".
+- fn `get` — The entry with stable id `id`.
+- fn `of_target` — The entry that runs keymap target `t` (tools included).
+- fn `invoke` — Run entry `e` as a click on its button does.
+- const `ENTRIES` — Every user-facing function. Order is the palette's tie order.
+- enum `Slot` — One column of a Ribbon group.
+- fn `Slot::ids` — Every entry id the slot shows.
+- struct `RibbonGroup` — A Ribbon group: caption and columns, shown when `when` holds.
+- struct `TabLayout` — The groups of one Ribbon tab.
+- const `SELECT_GROUP` — The group at the start of every tab: Modify ends the running command.
+- const `RIBBON` — Every Ribbon tab and its groups (the contextual tab last).
+- fn `groups_of` — The groups of `tab`.
+- const `QUICK_ACCESS` — The Quick Access Toolbar; `None` is a divider. Undo stays live while a
+- const `TOOL_STRIP` — The Tool Strip: modify tools, then drawing tools; `None` is a gap.
+- enum `MenuItem` — One row of the File (application) menu.
+- const `FILE_MENU` — The File (application) menu.
+- enum `Elsewhere` — Where a user-reachable MCP tool lives when it has no Ribbon entry.
+- const `ELSEWHERE` — Every MCP tool without a registry entry, and where it lives instead.
 
 ### `ferro_app::ui::ribbon`
 
@@ -598,6 +626,13 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `stack` — Up to three small buttons stacked in one column of a group.
 - fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
 - fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
+- fn `level_widget` — *Level*: name, elevation and Create (a `create_level` command).
+- fn `wall_joins_widget` — *Wall joins*: allow or disallow joins at each end of the selected wall.
+- fn `panels_widget` — *Panels*: a checkbox per dock panel.
+- fn `plugins_widget` — *Plugins*: the plugin commands menu with New / Install / Reload / Manage.
+- fn `plugin_commands_widget` — The loaded plugins' panel commands as buttons.
+- fn `recent_widget` — *Recent*: the recently opened projects (File menu).
+- fn `quit_widget` — *Quit*: close the window (File menu).
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
 ### `ferro_app::ui::section_grip`

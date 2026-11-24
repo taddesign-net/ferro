@@ -352,7 +352,8 @@ impl FerroApp {
         let _ = self.session.execute(cmd.into(), &ctx);
     }
 
-    fn renovate(&mut self, status: RenovationStatus) {
+    /// Mark the selection existing, demolished or new (one `set_renovation_status`).
+    pub(crate) fn renovate(&mut self, status: RenovationStatus) {
         let mut elements: Vec<ElementId> = self.selection.iter().copied().collect();
         elements.sort();
         if elements.is_empty() {
@@ -360,42 +361,6 @@ impl FerroApp {
             return;
         }
         self.run(SetRenovationStatus { elements, status }.into());
-    }
-
-    /// Simple renovation group (ArchiCAD-like): Existing / Demolish / New on
-    /// the selection (ADR 0006 §4), as a stack of small Ribbon buttons.
-    pub(crate) fn renovation_toolbar(&mut self, ui: &mut egui::Ui) {
-        let any = !self.selection.is_empty();
-        for (label, status, tip) in [
-            (
-                "Existing",
-                RenovationStatus::Existing,
-                "Mark the selection as existing (created in the first phase)",
-            ),
-            (
-                "Demolish",
-                RenovationStatus::Demolish,
-                "Mark the selection as demolished in the last phase",
-            ),
-            (
-                "New",
-                RenovationStatus::New,
-                "Mark the selection as new (created in the last phase)",
-            ),
-        ] {
-            let icon = match status {
-                RenovationStatus::Existing => crate::ui::icons::Icon::Existing,
-                RenovationStatus::Demolish => crate::ui::icons::Icon::Demolish,
-                _ => crate::ui::icons::Icon::NewConstruction,
-            };
-            if crate::ui::ribbon::small_button(ui, icon, label, any, false)
-                .on_hover_text(tip)
-                .on_disabled_hover_text("Select elements first")
-                .clicked()
-            {
-                self.renovate(status);
-            }
-        }
     }
 
     /// Side panel section: the view's phase and the phase list.

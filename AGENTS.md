@@ -63,6 +63,8 @@ The exact globs are in each team doc. The hot shared files and their owners are 
 - All geometry belongs to an element; free modelling happens inside `Form`.
 - Stable strings (parameter keys, failure codes, command names, file keys) are
   never renamed once released.
+- A user function ships with its registry entry; the registry test enforces it
+  (ADR 0022, `ferro-app/src/ui/registry.rs`).
 - **Comments:**
   - Every public item gets a one-line `///` doc comment saying what it is, with
     units if any. `scripts/api_tree.py` reads the first line.

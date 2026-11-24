@@ -104,10 +104,45 @@ pub enum Icon {
     NewConstruction,
     EditType,
     Orbit,
+    StructuralColumn,
+    Beam,
+    Foundation,
+    Grid,
+    ReferencePlane,
+    RoofExtrusion,
+    Ceiling,
+    Railing,
+    Room,
+    RoomSeparation,
+    TextNote,
+    Dimension,
+    Tag,
+    ModelLine,
+    FamilyPlace,
+    SectionBox,
+    PlanSection,
+    FlipSection,
+    NewView,
+    Duct,
+    Pipe,
+    CableTray,
+    Conduit,
+    Worksets,
+    Synchronize,
+    Export,
+    Home,
+    Report,
+    About,
+    Quit,
+    StyleShaded,
+    StyleXRay,
+    StyleWireframe,
+    StyleHiddenLine,
 }
 
 impl Icon {
     /// The icon of a tool.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn of_tool(k: ToolKind) -> Icon {
         match k {
             ToolKind::Select => Icon::Select,
@@ -992,83 +1027,466 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             let d = (a[n - 1].0 - a[n - 3].0, a[n - 1].1 - a[n - 3].1);
             pen.head(a[n - 1], d, 2.8, new);
         }
+        Icon::StructuralColumn => {
+            let o = Pen::fit((12.0, 12.0), 8.0, 8.0, 16.0);
+            pen.block(o, [0.0, 0.0, 0.0], [8.0, 8.0, 1.5]);
+            pen.block(o, [2.5, 2.5, 1.5], [5.5, 5.5, 14.5]);
+            pen.block(o, [0.0, 0.0, 14.5], [8.0, 8.0, 16.0]);
+        }
+        Icon::Beam => {
+            let o = Pen::fit((12.0, 12.0), 16.0, 4.0, 10.0);
+            pen.block(o, [0.0, 0.0, 0.0], [2.5, 4.0, 6.5]);
+            pen.block(o, [13.5, 0.0, 0.0], [16.0, 4.0, 6.5]);
+            pen.block(o, [0.0, 0.0, 6.5], [16.0, 4.0, 10.0]);
+            pen.edges(o, &[[0.0, 4.0, 8.25], [16.0, 4.0, 8.25]], 1.6, md);
+        }
+        Icon::Foundation => {
+            let o = Pen::fit((12.0, 13.0), 14.0, 14.0, 9.0);
+            pen.block(o, [0.0; 3], [14.0, 14.0, 3.5]);
+            pen.block(o, [5.0, 5.0, 3.5], [9.0, 9.0, 9.0]);
+        }
+        Icon::Grid => {
+            for x in [7.0, 17.0] {
+                pen.dashed(&[(x, 9.0), (x, 22.0)], 1.2, ln);
+                pen.dot((x, 5.0), 3.6, top);
+                pen.circle((x, 5.0), 3.6, 1.2, ln);
+            }
+            pen.dashed(&[(2.0, 15.5), (22.0, 15.5)], 1.2, ln);
+            pen.dot((7.0, 15.5), 1.4, new);
+            pen.dot((17.0, 15.5), 1.4, new);
+        }
+        Icon::ReferencePlane => {
+            pen.dashed(&[(3.0, 20.0), (21.0, 4.0)], 1.6, new);
+            pen.line(&[(1.5, 17.5), (5.5, 22.0)], 1.4, ln);
+            pen.line(&[(18.5, 2.0), (22.5, 6.5)], 1.4, ln);
+        }
+        Icon::RoofExtrusion => {
+            let (a, b, h) = (12.0, 10.0, 7.0);
+            let o = Pen::fit((12.0, 12.0), a, b, h);
+            let g0 = [[0.0, 0.0, 0.0], [0.0, b, 0.0], [0.0, b / 2.0, h]];
+            let g1 = [[a, 0.0, 0.0], [a, b, 0.0], [a, b / 2.0, h]];
+            pen.face(o, &[g0[1], g1[1], g1[2], g0[2]], top);
+            pen.face(o, &[g1[0], g1[1], g1[2]], right);
+            pen.edges(o, &[g0[1], g0[2], g1[2], g1[0], g1[1], g0[1]], 1.0, ln);
+            pen.edges(o, &[g1[1], g1[2]], 1.0, ln);
+            pen.edges(o, &[g0[0], g0[2]], 1.6, md);
+            pen.edges(o, &[g0[0], g0[1]], 1.6, md);
+        }
+        Icon::Ceiling => {
+            let o = Pen::fit((12.0, 9.0), 14.0, 12.0, 1.5);
+            for (x, y) in [(2.0, 2.0), (12.0, 2.0), (2.0, 10.0), (12.0, 10.0)] {
+                let a = iso(o, [x, y, 0.0]);
+                pen.dashed(&[a, (a.0, a.1 + 7.0)], 1.0, ln);
+            }
+            pen.block(o, [0.0; 3], [14.0, 12.0, 1.5]);
+        }
+        Icon::Railing => {
+            pen.line(&[(2.5, 19.0), (21.5, 19.0)], 1.2, ln);
+            for x in [4.0, 8.0, 12.0, 16.0, 20.0] {
+                pen.line(&[(x, 7.0), (x, 19.0)], 1.1, ln);
+            }
+            pen.line(&[(2.5, 7.0), (21.5, 7.0)], 2.4, ln);
+            pen.line(&[(2.5, 7.0), (21.5, 7.0)], 1.0, new);
+        }
+        Icon::Room => {
+            pen.rect_fill(3.0, 4.0, 21.0, 20.0, top);
+            pen.rect(3.0, 4.0, 21.0, 20.0, 1.4, ln);
+            pen.line(&[(3.0, 4.0), (21.0, 20.0)], 0.9, ln);
+            pen.line(&[(21.0, 4.0), (3.0, 20.0)], 0.9, ln);
+            pen.dot((12.0, 12.0), 2.2, new);
+        }
+        Icon::RoomSeparation => {
+            pen.rect_fill(3.0, 4.0, 21.0, 20.0, top);
+            pen.dashed(
+                &[
+                    (3.0, 4.0),
+                    (21.0, 4.0),
+                    (21.0, 20.0),
+                    (3.0, 20.0),
+                    (3.0, 4.0),
+                ],
+                1.4,
+                ln,
+            );
+            pen.line(&[(12.0, 4.0), (12.0, 20.0)], 2.0, new);
+        }
+        Icon::TextNote => {
+            pen.line(&[(4.0, 5.0), (14.0, 5.0)], 2.0, ln);
+            pen.line(&[(9.0, 5.0), (9.0, 17.0)], 2.0, ln);
+            for (y, x1) in [(10.0, 21.0), (14.0, 20.0), (18.0, 17.0)] {
+                pen.line(&[(13.0, y), (x1, y)], 1.2, ln);
+            }
+            pen.line(&[(4.0, 21.0), (20.0, 21.0)], 1.4, new);
+        }
+        Icon::Dimension => {
+            pen.line(&[(3.0, 6.0), (3.0, 20.0)], 1.0, ln);
+            pen.line(&[(21.0, 6.0), (21.0, 20.0)], 1.0, ln);
+            pen.line(&[(3.0, 15.0), (21.0, 15.0)], 1.4, ln);
+            pen.line(&[(1.5, 16.5), (4.5, 13.5)], 1.8, new);
+            pen.line(&[(19.5, 16.5), (22.5, 13.5)], 1.8, new);
+            pen.line(&[(8.0, 10.0), (16.0, 10.0)], 1.6, ln);
+        }
+        Icon::Tag => {
+            let tag = [
+                (5.0, 4.0),
+                (17.0, 4.0),
+                (21.0, 8.5),
+                (17.0, 13.0),
+                (5.0, 13.0),
+            ];
+            pen.fill(&tag, top);
+            pen.closed(&tag, 1.3, ln);
+            pen.line(&[(8.0, 8.5), (15.0, 8.5)], 1.2, ln);
+            pen.line(&[(8.0, 13.0), (4.0, 20.0)], 1.2, ln);
+            pen.dot((4.0, 20.0), 1.8, new);
+        }
+        Icon::ModelLine => {
+            let pts = Pen::isos(
+                (12.0, 6.0),
+                &[
+                    [0.0, 12.0, 0.0],
+                    [4.0, 4.0, 0.0],
+                    [9.0, 7.0, 0.0],
+                    [13.0, 0.0, 0.0],
+                ],
+            );
+            pen.line(&pts, 1.6, ln);
+            for q in pts {
+                pen.dot(q, 1.8, new);
+            }
+        }
+        Icon::FamilyPlace => {
+            pen.cube((12.0, 15.0), 8.0, 8.0, 6.0);
+            pen.arrow((12.0, 1.5), (12.0, 10.0), 2.2, 3.0, md);
+        }
+        Icon::SectionBox => {
+            let o = Pen::fit((11.0, 13.0), 11.0, 11.0, 9.0);
+            pen.face(
+                o,
+                &[
+                    [0.0, 0.0, 9.0],
+                    [11.0, 0.0, 9.0],
+                    [11.0, 11.0, 9.0],
+                    [0.0, 11.0, 9.0],
+                ],
+                top,
+            );
+            pen.box_lines(o, [0.0; 3], [11.0, 11.0, 9.0], 1.2, ln);
+            let c = iso(o, [11.0, 5.5, 4.5]);
+            pen.arrow(c, (c.0 + 6.0, c.1 - 3.5), 2.0, 2.8, md);
+        }
+        Icon::PlanSection => {
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 10.0);
+            pen.block(o, [0.0; 3], [11.0, 11.0, 5.0]);
+            let q = Pen::isos(
+                o,
+                &[
+                    [-2.5, -2.5, 6.5],
+                    [13.5, -2.5, 6.5],
+                    [13.5, 13.5, 6.5],
+                    [-2.5, 13.5, 6.5],
+                ],
+            );
+            pen.closed(&q, 1.4, md);
+        }
+        Icon::FlipSection => {
+            pen.line(&[(12.0, 3.0), (12.0, 21.0)], 1.8, ln);
+            pen.arrow((10.0, 8.5), (2.5, 8.5), 2.0, 2.8, md);
+            pen.arrow((14.0, 15.5), (21.5, 15.5), 2.0, 2.8, new);
+        }
+        Icon::NewView => {
+            pen.rect(2.0, 4.0, 20.0, 20.0, 1.3, ln);
+            pen.cube((11.0, 12.5), 6.0, 6.0, 5.0);
+            pen.line(&[(19.0, 1.0), (19.0, 8.0)], 2.0, new);
+            pen.line(&[(15.5, 4.5), (22.5, 4.5)], 2.0, new);
+        }
+        Icon::Duct => {
+            let o = Pen::fit((12.0, 12.0), 16.0, 6.0, 5.0);
+            pen.block(o, [0.0; 3], [16.0, 6.0, 5.0]);
+            for x in [5.0, 11.0] {
+                pen.edges(o, &[[x, 6.0, 0.0], [x, 6.0, 5.0], [x, 0.0, 5.0]], 1.0, ln);
+            }
+        }
+        Icon::Pipe => {
+            let e1 = Pen::arc_pts((19.0, 12.0), 2.6, 5.0, 0.0, TAU);
+            pen.rect_fill(5.0, 7.0, 19.0, 17.0, left);
+            pen.fill(&e1, top);
+            pen.line(&[(5.0, 7.0), (19.0, 7.0)], 1.3, ln);
+            pen.line(&[(5.0, 17.0), (19.0, 17.0)], 1.3, ln);
+            pen.closed(&e1, 1.3, ln);
+            pen.line(
+                &Pen::arc_pts((5.0, 12.0), 2.6, 5.0, FRAC_PI_2, 3.0 * FRAC_PI_2),
+                1.3,
+                ln,
+            );
+            pen.line(&[(8.0, 12.0), (14.0, 12.0)], 1.6, new);
+        }
+        Icon::CableTray => {
+            let o = Pen::fit((12.0, 12.0), 16.0, 7.0, 3.0);
+            pen.face(
+                o,
+                &[
+                    [0.0, 0.0, 0.0],
+                    [16.0, 0.0, 0.0],
+                    [16.0, 7.0, 0.0],
+                    [0.0, 7.0, 0.0],
+                ],
+                left,
+            );
+            pen.face(
+                o,
+                &[
+                    [0.0, 7.0, 0.0],
+                    [16.0, 7.0, 0.0],
+                    [16.0, 7.0, 3.0],
+                    [0.0, 7.0, 3.0],
+                ],
+                right,
+            );
+            for x in [4.0, 8.0, 12.0] {
+                pen.edges(o, &[[x, 0.0, 0.0], [x, 7.0, 0.0]], 0.9, ln);
+            }
+            pen.edges(
+                o,
+                &[
+                    [0.0, 0.0, 3.0],
+                    [0.0, 0.0, 0.0],
+                    [16.0, 0.0, 0.0],
+                    [16.0, 0.0, 3.0],
+                ],
+                1.2,
+                ln,
+            );
+            pen.edges(
+                o,
+                &[
+                    [0.0, 7.0, 3.0],
+                    [16.0, 7.0, 3.0],
+                    [16.0, 7.0, 0.0],
+                    [0.0, 7.0, 0.0],
+                    [0.0, 7.0, 3.0],
+                ],
+                1.2,
+                ln,
+            );
+        }
+        Icon::Conduit => {
+            for (w, c) in [(3.4, ln), (1.4, top)] {
+                pen.line(&[(3.0, 18.0), (11.0, 18.0)], w, c);
+                pen.arc((11.0, 11.0), 7.0, 0.0, FRAC_PI_2, w, c);
+                pen.line(&[(18.0, 11.0), (18.0, 3.0)], w, c);
+            }
+        }
+        Icon::Worksets => {
+            for (i, f) in [right, left, top].into_iter().enumerate() {
+                let y = 15.0 - i as f32 * 4.5;
+                let q = [(12.0, y - 4.0), (21.0, y), (12.0, y + 4.0), (3.0, y)];
+                pen.fill(&q, f);
+                pen.closed(&q, 1.1, ln);
+            }
+            pen.dot((12.0, 6.0), 1.6, new);
+        }
+        Icon::Synchronize => {
+            pen.arc((12.0, 12.0), 7.5, PI + 0.4, TAU - 0.2, 1.8, ln);
+            pen.arc((12.0, 12.0), 7.5, 0.4, PI - 0.2, 1.8, ln);
+            let a = TAU - 0.2;
+            pen.head(
+                (12.0 + 7.5 * a.cos(), 12.0 + 7.5 * a.sin()),
+                (0.3, 1.0),
+                2.8,
+                new,
+            );
+            let b = PI - 0.2;
+            pen.head(
+                (12.0 + 7.5 * b.cos(), 12.0 + 7.5 * b.sin()),
+                (-0.3, -1.0),
+                2.8,
+                md,
+            );
+        }
+        Icon::Export => {
+            pen.cube((9.0, 14.0), 8.0, 8.0, 6.0);
+            pen.arrow((13.0, 9.0), (22.0, 4.0), 2.0, 3.0, new);
+        }
+        Icon::Home => {
+            let body = [(5.0, 11.0), (19.0, 11.0), (19.0, 21.0), (5.0, 21.0)];
+            pen.fill(&body, top);
+            pen.closed(&body, 1.3, ln);
+            let roof = [(2.5, 12.0), (12.0, 3.5), (21.5, 12.0)];
+            pen.fill(&roof, left);
+            pen.closed(&roof, 1.3, ln);
+            pen.rect_fill(10.0, 15.0, 14.0, 21.0, pen.sem(WOOD));
+        }
+        Icon::Report => {
+            pen.rect_fill(3.0, 4.0, 21.0, 16.0, top);
+            pen.closed(
+                &[
+                    (3.0, 4.0),
+                    (21.0, 4.0),
+                    (21.0, 16.0),
+                    (10.0, 16.0),
+                    (5.0, 21.0),
+                    (6.0, 16.0),
+                    (3.0, 16.0),
+                ],
+                1.3,
+                ln,
+            );
+            pen.line(&[(12.0, 6.5), (12.0, 11.5)], 2.0, md);
+            pen.dot((12.0, 14.0), 1.2, md);
+        }
+        Icon::About => {
+            pen.dot((12.0, 12.0), 9.5, top);
+            pen.circle((12.0, 12.0), 9.5, 1.3, ln);
+            pen.line(&[(12.0, 10.5), (12.0, 17.5)], 2.2, ln);
+            pen.dot((12.0, 7.0), 1.4, new);
+        }
+        Icon::Quit => {
+            pen.arc(
+                (12.0, 13.0),
+                8.0,
+                -FRAC_PI_2 + 0.6,
+                3.0 * FRAC_PI_2 - 0.6,
+                1.8,
+                ln,
+            );
+            pen.line(&[(12.0, 3.0), (12.0, 12.0)], 2.0, red);
+        }
+        Icon::StyleShaded => {
+            pen.cube((12.0, 12.0), 11.0, 11.0, 10.0);
+        }
+        Icon::StyleXRay => {
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 10.0);
+            let see = [top, left, right].map(|c| c.gamma_multiply(0.45));
+            pen.block_with(o, [0.0; 3], [11.0, 11.0, 10.0], see);
+            for q in [[11.0, 0.0, 0.0], [0.0, 11.0, 0.0], [0.0, 0.0, 10.0]] {
+                pen.dashed(&Pen::isos(o, &[[0.0; 3], q]), 1.0, ln);
+            }
+        }
+        Icon::StyleWireframe => {
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 10.0);
+            pen.box_lines(o, [0.0; 3], [11.0, 11.0, 10.0], 1.2, ln);
+            for q in [[11.0, 0.0, 0.0], [0.0, 11.0, 0.0], [0.0, 0.0, 10.0]] {
+                pen.edges(o, &[[0.0; 3], q], 1.0, ln);
+            }
+        }
+        Icon::StyleHiddenLine => {
+            let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 10.0);
+            pen.box_lines(o, [0.0; 3], [11.0, 11.0, 10.0], 1.6, ln);
+        }
     }
 }
+
+/// Every icon, in declaration order (contact sheets and registry tests).
+#[cfg(test)]
+pub(crate) const ALL: [Icon; 102] = [
+    Icon::Select,
+    Icon::Line,
+    Icon::Rectangle,
+    Icon::Circle,
+    Icon::Arc,
+    Icon::Polygon,
+    Icon::PushPull,
+    Icon::Offset,
+    Icon::Move,
+    Icon::Copy,
+    Icon::Rotate,
+    Icon::Scale,
+    Icon::Mirror,
+    Icon::Align,
+    Icon::Eraser,
+    Icon::Paint,
+    Icon::Tape,
+    Icon::Section,
+    Icon::Wall,
+    Icon::Floor,
+    Icon::Door,
+    Icon::Window,
+    Icon::Roof,
+    Icon::Column,
+    Icon::Stair,
+    Icon::Level,
+    Icon::Subtract,
+    Icon::Unite,
+    Icon::Intersect,
+    Icon::Cut,
+    Icon::Join,
+    Icon::Unjoin,
+    Icon::SwitchJoin,
+    Icon::Delete,
+    Icon::Pin,
+    Icon::Unpin,
+    Icon::Hide,
+    Icon::Unhide,
+    Icon::Undo,
+    Icon::Redo,
+    Icon::Save,
+    Icon::Open,
+    Icon::New,
+    Icon::Paste,
+    Icon::ZoomExtents,
+    Icon::ViewIso,
+    Icon::ViewTop,
+    Icon::ViewFront,
+    Icon::Parallel,
+    Icon::Panels,
+    Icon::ResetLayout,
+    Icon::Settings,
+    Icon::Materials,
+    Icon::Phases,
+    Icon::Options,
+    Icon::Keyboard,
+    Icon::Palette,
+    Icon::Ai,
+    Icon::Agent,
+    Icon::Accept,
+    Icon::Reject,
+    Icon::Plugin,
+    Icon::Reload,
+    Icon::Existing,
+    Icon::Demolish,
+    Icon::NewConstruction,
+    Icon::EditType,
+    Icon::Orbit,
+    Icon::StructuralColumn,
+    Icon::Beam,
+    Icon::Foundation,
+    Icon::Grid,
+    Icon::ReferencePlane,
+    Icon::RoofExtrusion,
+    Icon::Ceiling,
+    Icon::Railing,
+    Icon::Room,
+    Icon::RoomSeparation,
+    Icon::TextNote,
+    Icon::Dimension,
+    Icon::Tag,
+    Icon::ModelLine,
+    Icon::FamilyPlace,
+    Icon::SectionBox,
+    Icon::PlanSection,
+    Icon::FlipSection,
+    Icon::NewView,
+    Icon::Duct,
+    Icon::Pipe,
+    Icon::CableTray,
+    Icon::Conduit,
+    Icon::Worksets,
+    Icon::Synchronize,
+    Icon::Export,
+    Icon::Home,
+    Icon::Report,
+    Icon::About,
+    Icon::Quit,
+    Icon::StyleShaded,
+    Icon::StyleXRay,
+    Icon::StyleWireframe,
+    Icon::StyleHiddenLine,
+];
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const ALL: [Icon; 68] = [
-        Icon::Select,
-        Icon::Line,
-        Icon::Rectangle,
-        Icon::Circle,
-        Icon::Arc,
-        Icon::Polygon,
-        Icon::PushPull,
-        Icon::Offset,
-        Icon::Move,
-        Icon::Copy,
-        Icon::Rotate,
-        Icon::Scale,
-        Icon::Mirror,
-        Icon::Align,
-        Icon::Eraser,
-        Icon::Paint,
-        Icon::Tape,
-        Icon::Section,
-        Icon::Wall,
-        Icon::Floor,
-        Icon::Door,
-        Icon::Window,
-        Icon::Roof,
-        Icon::Column,
-        Icon::Stair,
-        Icon::Level,
-        Icon::Subtract,
-        Icon::Unite,
-        Icon::Intersect,
-        Icon::Cut,
-        Icon::Join,
-        Icon::Unjoin,
-        Icon::SwitchJoin,
-        Icon::Delete,
-        Icon::Pin,
-        Icon::Unpin,
-        Icon::Hide,
-        Icon::Unhide,
-        Icon::Undo,
-        Icon::Redo,
-        Icon::Save,
-        Icon::Open,
-        Icon::New,
-        Icon::Paste,
-        Icon::ZoomExtents,
-        Icon::ViewIso,
-        Icon::ViewTop,
-        Icon::ViewFront,
-        Icon::Parallel,
-        Icon::Panels,
-        Icon::ResetLayout,
-        Icon::Settings,
-        Icon::Materials,
-        Icon::Phases,
-        Icon::Options,
-        Icon::Keyboard,
-        Icon::Palette,
-        Icon::Ai,
-        Icon::Agent,
-        Icon::Accept,
-        Icon::Reject,
-        Icon::Plugin,
-        Icon::Reload,
-        Icon::Existing,
-        Icon::Demolish,
-        Icon::NewConstruction,
-        Icon::EditType,
-        Icon::Orbit,
-    ];
 
     #[test]
     fn every_tool_has_an_icon() {
