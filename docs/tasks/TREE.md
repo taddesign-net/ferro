@@ -333,6 +333,15 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
+  - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
+  - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
+  - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
+  - [ ] M7-7.7 Free 3D methods: circulation and spatial ([catalog](../catalog/revit-elements.md#circulation))
+  - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
+  - [ ] M7-7.9 Free 3D methods: site ([catalog](../catalog/revit-elements.md#site))
+  - [ ] M7-7.10 Free 3D methods: datums and annotation ([catalog](../catalog/revit-elements.md#datums-and-annotation))
+  - [ ] M7-7.11 Rhino P0 curve tools, after the Curves ADR ([catalog](../catalog/rhino-curves.md))
+  - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md))
 
 ## Later (from the foundation review)
 
