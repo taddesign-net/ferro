@@ -26,6 +26,7 @@ use super::railing_commands::*;
 use super::room_commands::*;
 use super::stair_commands::*;
 // wave1 WP7 annotation
+use super::annotation_commands::*;
 // wave1 WP8 kernel and model curves
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
@@ -455,6 +456,23 @@ pub(super) fn transform_elements(
                 Ok(())
             }
             // wave1 WP7 annotation
+            ElementBody::TextNote(n) => {
+                n.transform(t);
+                Ok(())
+            }
+            ElementBody::Dimension(d) => {
+                d.transform(t);
+                Ok(())
+            }
+            ElementBody::AnnotationTag(g) => {
+                g.transform(t);
+                Ok(())
+            }
+            ElementBody::TextNoteType(_)
+            | ElementBody::DimensionType(_)
+            | ElementBody::AnnotationTagType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
             // wave1 WP8 kernel and model curves
             ElementBody::Wall(w) => {
                 w.curve = match w.curve.transformed(t)? {
@@ -891,6 +909,19 @@ any_command!(
     SetRoom,
     CreateRoomSeparationLines,
     // wave1 WP7 annotation
+    CreateTextNote,
+    SetTextNote,
+    CreateTextNoteType,
+    SetTextNoteType,
+    CreateDimension,
+    SetDimension,
+    CreateDimensionType,
+    SetDimensionType,
+    CreateAnnotationTag,
+    CreateAnnotationTags,
+    SetAnnotationTag,
+    CreateAnnotationTagType,
+    SetAnnotationTagType,
     // wave1 WP8 kernel and model curves
 );
 

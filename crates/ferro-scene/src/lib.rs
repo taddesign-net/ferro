@@ -41,6 +41,7 @@ mod section;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
+pub mod annotation;
 // wave1 WP8 kernel and model curves
 
 pub use color::element_color;

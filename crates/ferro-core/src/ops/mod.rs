@@ -38,6 +38,7 @@ pub mod railing_commands;
 pub mod room_commands;
 pub mod stair_commands;
 // wave1 WP7 annotation
+pub mod annotation_commands;
 // wave1 WP8 kernel and model curves
 
 pub use commands::{AnyCommand, Command, CommandOutput};
@@ -98,4 +99,6 @@ mod envelope_tests;
 #[cfg(test)]
 mod circulation_tests;
 // wave1 WP7 annotation
+#[cfg(test)]
+mod annotation_tests;
 // wave1 WP8 kernel and model curves

@@ -40,6 +40,9 @@ pub mod railing;
 pub mod room;
 pub mod stair;
 // wave1 WP7 annotation
+pub mod annotation_tag;
+pub mod dimension;
+pub mod text_note;
 // wave1 WP8 kernel and model curves
 
 pub use category::Category;
@@ -74,4 +77,10 @@ pub use railing::{Railing, RailingSide, RailingType};
 pub use room::{Room, RoomSeparationLine};
 pub use stair::{RunLocationLine, Stair, StairLanding, StairRun, StairType};
 // wave1 WP7 annotation
+pub use annotation_tag::{AnnotationTag, AnnotationTagType, TagFrame, TagLabelPart};
+pub use dimension::{Dimension, DimensionKind, DimensionReference, DimensionType};
+pub use text_note::{
+    display_text, AnnotationScope, Leader, TextCase, TextFacing, TextFormat, TextNote,
+    TextNoteType, TextSizeBasis,
+};
 // wave1 WP8 kernel and model curves

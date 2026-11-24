@@ -41,7 +41,10 @@ for the same concept.
 | `TextFormat` / `TextCase` | Bold, italic, underline and case of a whole text / case shown: `as_typed`, `upper`, `lower`, `title`; a display transform, content is never rewritten (ADR 0016) | Font style, Text style (for this), Caps mode |
 | `TextSizeBasis` | What a text height means: `paper` (printed mm; constant screen size until views have a scale) or `model` (real mm in the model) (ADR 0016) | Size mode, Screen text (as a type) |
 | `Leader` | Line from a text or tag to what it points at: end, optional elbow, side (Revit `Leader`) | Callout line, Arrow (as a type) |
+| `Arrowhead` | The mark at a leader or dimension line end: `arrow`, `dot`, `tick`, `none` (Revit `LEADER_ARROWHEAD`, dimension tick mark) (ADR 0016) | Terminator, End symbol |
+| `TextFacing` / `TextAlign` | How a text faces the viewer: `camera` (upright, screen text) or `plane {x_dir, up}` / which point of the text box is at its origin (Revit Horizontal / Vertical Align) (ADR 0016) | Billboard, Orientation mode, Justification |
 | `AnnotationTag` / `AnnotationTagType` | Annotation showing parameters of one tagged element (Revit `IndependentTag`, `RoomTag`; category `AnnotationTags`) / its label keys, frame and text settings (ADR 0016) | Tag (alone, for this: Tag is the user visibility tag of D-74), Label (for this), Marker |
+| `TagLabelPart` / `TagFrame` | One value of a tag label: a key (`name`, `type_name` or a parameter key) with prefix and suffix / the frame around the label: `none`, `box`, `circle`, `ellipse` (ADR 0016) | Label field, Border |
 | `WorkPlane` | Active sketch plane | Sketch plane, Drawing plane |
 | `DrawPlane` | A tool's transient plane for the current pick: inferred per cursor move from snaps, locks and earlier picks, or taken from a `WorkPlane`; app state, never stored (ADR 0012) | Sketch plane (for this), Temp plane, Construction plane (for this) |
 | `DrawingMethod` | One way a tool gathers picks (Revit line, 3 points, 2 diagonal points…), cycled by Tab; every method of a tool ends in that tool's commands; key `<tool>.<method>` (ADR 0012) | Draw mode, Tool mode, Input mode, Sub-tool |

@@ -28,6 +28,7 @@
 //! | [`icons`] | vector icons shared by Ribbon and Tool Strip |
 
 pub mod ai_console;
+pub mod annotation_overlay;
 pub mod dock;
 pub mod handles;
 pub mod icons;

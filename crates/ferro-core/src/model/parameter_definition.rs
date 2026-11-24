@@ -233,6 +233,23 @@ pub fn builtin_definitions() -> Vec<ParameterDefinition> {
             None,
         ),
         builtin(
+            keys::MARK,
+            T::Text,
+            G::IdentityData,
+            "Instance identifier shown by tags.",
+            Some("ALL_MODEL_MARK"),
+        ),
+        ParameterDefinition {
+            binding: ParameterBinding::Type,
+            ..builtin(
+                keys::TYPE_MARK,
+                T::Text,
+                G::IdentityData,
+                "Type identifier shown by tags.",
+                Some("ALL_MODEL_TYPE_MARK"),
+            )
+        },
+        builtin(
             keys::LENGTH,
             q(QuantitySpec::Length),
             G::Dimensions,
@@ -292,7 +309,7 @@ mod tests {
     #[test]
     fn every_builtin_key_has_one_valid_definition() {
         let defs = builtin_definitions();
-        assert_eq!(defs.len(), 13);
+        assert_eq!(defs.len(), 15);
         for d in &defs {
             assert!(keys::is_valid(&d.key), "{}", d.key);
             assert!(ParameterDefinition::is_builtin_key(&d.key));

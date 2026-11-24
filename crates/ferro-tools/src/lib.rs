@@ -10,6 +10,7 @@ use ferro_core::ops::{AnyCommand, ExecContext, Failure};
 use ferro_core::{Angle, Document, ElementId, Length, Session};
 use serde_json::{json, Map, Value};
 
+mod annotation;
 mod design_option;
 mod envelope;
 pub mod link;
@@ -62,6 +63,9 @@ const POINT_FIELDS: &[&str] = &[
     // wave1 WP6 circulation and rooms
     "point",
     // wave1 WP7 annotation
+    "head",
+    "elbow",
+    "direction",
     // wave1 WP8 kernel and model curves
 ];
 
@@ -393,6 +397,19 @@ pub fn list() -> Vec<Value> {
         tool("create_room_separation_lines", "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
             json!({"points": {"type":"array","items": point("Point"), "minItems": 2}, "closed": {"type":"boolean"}, "level": id("Level id")}), &["points"]),
         // wave1 WP7 annotation
+        annotation::create_text_note(),
+        annotation::set_text_note(),
+        annotation::create_text_note_type(),
+        annotation::set_text_note_type(),
+        annotation::create_dimension(),
+        annotation::set_dimension(),
+        annotation::create_dimension_type(),
+        annotation::set_dimension_type(),
+        annotation::create_annotation_tag(),
+        annotation::create_annotation_tags(),
+        annotation::set_annotation_tag(),
+        annotation::create_annotation_tag_type(),
+        annotation::set_annotation_tag_type(),
         // wave1 WP8 kernel and model curves
         // App-only (needs the Ferro app open, through Ferro Link).
         tool("get_selection", "Elements the user has selected in the Ferro app, with their summaries. Use it for requests like \"make the selected wall taller\".", json!({}), &[]),
@@ -625,6 +642,7 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         }
         obj.insert("landings".into(), Value::Array(conv));
     }
+    annotation::normalize(&mut obj)?;
     // Angles are degrees at this edge, radians inside (D-02).
     for f in ["angle", "latitude", "longitude", "rotation"] {
         if let Some(v) = obj.get(f).cloned() {
@@ -995,6 +1013,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("curve".into(), json!(l.curve));
                 }
                 // wave1 WP7 annotation
+                ElementBody::TextNote(_)
+                | ElementBody::TextNoteType(_)
+                | ElementBody::Dimension(_)
+                | ElementBody::DimensionType(_)
+                | ElementBody::AnnotationTag(_)
+                | ElementBody::AnnotationTagType(_) => annotation::summary(doc, e, &mut m),
                 // wave1 WP8 kernel and model curves
             }
             Value::Object(m)

@@ -74,6 +74,12 @@ struct Fx {
     room: ElementId,
     sep_lines: Vec<ElementId>,
     // wave1 WP7 annotation
+    /// Text note "Note" in `view` (default "2.5 mm" type).
+    text: ElementId,
+    /// Model dimension from `wall`'s location start to its end.
+    dim: ElementId,
+    /// Tag on `door` in `view` (default "Doors Tag" type).
+    tag: ElementId,
     // wave1 WP8 kernel and model curves
 }
 
@@ -264,6 +270,23 @@ impl Fx {
             json!({"point": p(3000.0, 2500.0, 0.0), "level": l1, "name": "Office", "number": "101"}),
         ));
         // wave1 WP7 annotation
+        let text = id(&run(
+            &mut s,
+            "create_text_note",
+            json!({"content": "Note", "scope": {"view": view}, "origin": p(3000.0, -1500.0, 0.0)}),
+        ));
+        let dim = id(&run(
+            &mut s,
+            "create_dimension",
+            json!({"references": [
+                {"kind": "element", "element": wall, "anchor": "location_start"},
+                {"kind": "element", "element": wall, "anchor": "location_end"}], "offset": -1000}),
+        ));
+        let tag = id(&run(
+            &mut s,
+            "create_annotation_tag",
+            json!({"tagged": door, "scope": {"view": view}}),
+        ));
         // wave1 WP8 kernel and model curves
         check_document(s.doc()).expect("fixture is valid");
         Fx {
@@ -310,6 +333,9 @@ impl Fx {
             room,
             sep_lines,
             // wave1 WP7 annotation
+            text,
+            dim,
+            tag,
             // wave1 WP8 kernel and model curves
         }
     }
@@ -2002,6 +2028,59 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"points": [p(0.0, 6000.0, 0.0), p(6000.0, 6000.0, 0.0)], "level": f.l1}),
         ),
         // wave1 WP7 annotation
+        (
+            "create_text_note",
+            json!({"content": "Ghi chú\nline 2", "scope": {"view": f.view}, "origin": p(1000.0, -2000.0, 0.0),
+                   "leaders": [{"end": p(0.0, 0.0, 0.0)}], "format": {"bold": true}}),
+        ),
+        (
+            "set_text_note",
+            json!({"text_note": f.text, "content": "Changed", "format": {"italic": true, "bold": null}, "height": 3.5}),
+        ),
+        (
+            "create_text_note_type",
+            json!({"name": "7 mm", "height": 7}),
+        ),
+        (
+            "set_text_note_type",
+            json!({"text_note_type": type_of(f, f.text), "height": 3.0, "format": {"bold": true}}),
+        ),
+        (
+            "create_dimension",
+            json!({"start": p(0.0, -1000.0, 0.0), "end": p(6000.0, -1000.0, 0.0), "offset": 500}),
+        ),
+        (
+            "set_dimension",
+            json!({"dimension": f.dim, "offset": 800, "prefix": "~ "}),
+        ),
+        (
+            "create_dimension_type",
+            json!({"name": "Arch 3.5", "height": 3.5, "tick_mark": "arrow"}),
+        ),
+        (
+            "set_dimension_type",
+            json!({"dimension_type": type_of(f, f.dim), "witness_gap": 3}),
+        ),
+        (
+            "create_annotation_tag",
+            json!({"tagged": f.window, "scope": {"view": f.view}}),
+        ),
+        (
+            "create_annotation_tags",
+            json!({"view": f.view, "categories": ["doors", "windows"]}),
+        ),
+        (
+            "set_annotation_tag",
+            json!({"annotation_tag": f.tag, "leader": true, "format": {"case": "upper"}}),
+        ),
+        (
+            "create_annotation_tag_type",
+            json!({"name": "Wall tag", "tagged_category": "walls"}),
+        ),
+        (
+            "set_annotation_tag_type",
+            json!({"annotation_tag_type": type_of(f, f.tag), "frame": "box"}),
+        ),
         // wave1 WP8 kernel and model curves
     ]
 }
@@ -2562,5 +2641,14 @@ fn fixture_room_and_railing_regenerate() {
 }
 
 // wave1 WP7 annotation
+
+/// The type of a fixture element (annotation types are created on first
+/// use, so their ids come from the instances).
+fn type_of(f: &Fx, e: ElementId) -> ElementId {
+    f.s.doc()
+        .get(e)
+        .and_then(|e| e.type_id)
+        .expect("element has a type")
+}
 
 // wave1 WP8 kernel and model curves

@@ -87,10 +87,12 @@ fn check_depth(d: Length) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Only elements drawn in the model (with geometry) and levels can be hidden.
+/// Only elements drawn in the model (with geometry), levels and annotation
+/// (ADR 0016 §2) can be hidden.
 fn check_hideable(tx: &Transaction, id: ElementId) -> Result<(), CommandError> {
     let e = tx.element(id)?;
-    if e.geometry().is_none() && e.as_level().is_none() {
+    let annotation = crate::model::text_note::annotation_scope(e).is_some();
+    if e.geometry().is_none() && e.as_level().is_none() && !annotation {
         return Err(CommandError::new(
             "ferro.model.not_hideable",
             format!("{} is not drawn in views", e.label()),

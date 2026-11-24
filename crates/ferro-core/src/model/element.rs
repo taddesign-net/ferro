@@ -103,6 +103,18 @@ pub enum ElementBody {
     /// A room separation line (category `RoomSeparationLines`).
     RoomSeparationLine(super::room::RoomSeparationLine),
     // wave1 WP7 annotation
+    /// A text note (category `TextNotes`, ADR 0016 §3).
+    TextNote(super::text_note::TextNote),
+    /// A text note type (category `TextNotes`).
+    TextNoteType(super::text_note::TextNoteType),
+    /// A dimension (category `Dimensions`, ADR 0016 §5).
+    Dimension(super::dimension::Dimension),
+    /// A dimension type (category `Dimensions`).
+    DimensionType(super::dimension::DimensionType),
+    /// An annotation tag (category `AnnotationTags`, ADR 0016 §6).
+    AnnotationTag(super::annotation_tag::AnnotationTag),
+    /// An annotation tag type (category `AnnotationTags`).
+    AnnotationTagType(super::annotation_tag::AnnotationTagType),
     // wave1 WP8 kernel and model curves
 }
 
@@ -142,6 +154,12 @@ impl ElementBody {
             ElementBody::Room(_) => "room",
             ElementBody::RoomSeparationLine(_) => "room_separation_line",
             // wave1 WP7 annotation
+            ElementBody::TextNote(_) => "text_note",
+            ElementBody::TextNoteType(_) => "text_note_type",
+            ElementBody::Dimension(_) => "dimension",
+            ElementBody::DimensionType(_) => "dimension_type",
+            ElementBody::AnnotationTag(_) => "annotation_tag",
+            ElementBody::AnnotationTagType(_) => "annotation_tag_type",
             // wave1 WP8 kernel and model curves
         }
     }
@@ -329,6 +347,9 @@ impl Element {
             // wave1 WP6 circulation and rooms
             ElementBody::StairType(_) | ElementBody::RailingType(_) => true,
             // wave1 WP7 annotation
+            ElementBody::TextNoteType(_)
+            | ElementBody::DimensionType(_)
+            | ElementBody::AnnotationTagType(_) => true,
             // wave1 WP8 kernel and model curves
             _ => false,
         }
@@ -434,6 +455,21 @@ impl Element {
             }
             (ElementBody::RoomSeparationLine(a), ElementBody::RoomSeparationLine(b)) => {
                 rigid_motion(&curve_points(&a.curve), &curve_points(&b.curve))
+            }
+            (a, b) if super::text_note::annotation_points(a).is_some() => {
+                match (
+                    super::text_note::annotation_points(a),
+                    super::text_note::annotation_points(b),
+                ) {
+                    (Some(pa), Some(pb)) => {
+                        pa.len() != pb.len()
+                            || pa
+                                .iter()
+                                .zip(&pb)
+                                .any(|(p, q)| p.distance_to(*q) > VERTEX_TOL)
+                    }
+                    _ => false,
+                }
             }
             _ => false,
         }

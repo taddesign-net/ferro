@@ -308,6 +308,19 @@ fn mirror_elements(
                 )
                 .on(*id))
             }
+            ElementBody::TextNote(_)
+            | ElementBody::Dimension(_)
+            | ElementBody::AnnotationTag(_) => {
+                tx.modify(*id, |e| {
+                    match &mut e.body {
+                        ElementBody::TextNote(n) => n.transform(m),
+                        ElementBody::Dimension(d) => d.transform(m),
+                        ElementBody::AnnotationTag(g) => g.transform(m),
+                        _ => {}
+                    }
+                    Ok(())
+                })?;
+            }
             _ => {
                 return Err(err(
                     "ferro.model.not_movable",
