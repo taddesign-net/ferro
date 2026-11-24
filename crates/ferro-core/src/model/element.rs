@@ -489,10 +489,11 @@ impl Element {
                 rigid_motion(&pts(a), &pts(b))
             }
             (ElementBody::Column(a), ElementBody::Column(b)) => {
-                points_moved(&a.plan_points(), &b.plan_points())
+                a.mirrored != b.mirrored || points_moved(&a.plan_points(), &b.plan_points())
             }
             (ElementBody::Beam(a), ElementBody::Beam(b)) => {
-                points_moved(&a.placement_points(), &b.placement_points())
+                a.mirrored != b.mirrored
+                    || points_moved(&a.placement_points(), &b.placement_points())
             }
             (ElementBody::Grid(a), ElementBody::Grid(b)) => {
                 points_moved(&a.placement_points(), &b.placement_points())

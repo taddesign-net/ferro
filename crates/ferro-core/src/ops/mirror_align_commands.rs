@@ -6,8 +6,10 @@
 use super::commands::{transform_elements, Command, CommandOutput};
 use super::{CommandError, Transaction};
 use crate::geom::Curve;
-use crate::math::{tol, Length, Point2, Point3, Transform, UnitVec3, Vec3};
-use crate::model::{generate, slab, ElementBody, ElementId};
+use crate::math::{tol, Angle, Length, Point2, Point3, Transform, UnitVec3, Vec3};
+use crate::model::beam::YJustification;
+use crate::model::railing::RailingSide;
+use crate::model::{generate, slab, ElementBody, ElementId, RunLocationLine, StairLanding};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -34,11 +36,14 @@ pub struct MirrorAxis {
 /// Mirror elements across a plane (Revit *Mirror*, ADR 0017 §1). Give
 /// exactly one of `plane` or `axis`. Walls are reversed so their exterior
 /// lands on the mirrored side, hosted doors and windows follow, floors keep
-/// their winding, Forms keep outward faces and their face ids. With `copy`
-/// the originals stay and copies are mirrored. Returns `{elements}`.
+/// their winding, Forms keep outward faces and their face ids; the bodies
+/// of ADR 0015 follow §1.6 (mirrored columns and beams, stairs that keep
+/// climbing). With `copy` the originals stay and copies are mirrored.
+/// Returns `{elements}`.
 ///
 /// Fails with `ferro.ops.invalid_mirror_plane`,
-/// `ferro.ops.mirror_plane_not_vertical` (walls, floors, openings),
+/// `ferro.ops.mirror_plane_not_vertical` (anything but Forms, model
+/// curves, reference planes and annotations),
 /// `ferro.ops.nothing_selected`, `ferro.model.not_movable`,
 /// `ferro.opening.no_host`, `ferro.model.not_found` and
 /// `ferro.model.pinned`.
@@ -123,10 +128,16 @@ impl Command for MirrorElements {
             let new = tx.duplicate(*id)?;
             created.push(new);
             mirrored.push(new);
+            super::datum_commands::rename_copied_grid(tx, new)?;
             for h in hosted {
                 let c = tx.duplicate(h)?;
                 tx.modify(c, |e| {
                     e.host_id = Some(new);
+                    if let ElementBody::FamilyInstance(i) = &mut e.body {
+                        if let Some(r) = &mut i.host {
+                            r.element = new;
+                        }
+                    }
                     Ok(())
                 })?;
                 created.push(c);
@@ -161,7 +172,7 @@ fn plan_length(c: &Curve) -> f64 {
 fn not_vertical(id: ElementId) -> CommandError {
     err(
         "ferro.ops.mirror_plane_not_vertical",
-        "walls, floors, doors and windows mirror only across a vertical plane",
+        "only Forms, model curves, reference planes and annotations mirror across a plane that is not vertical",
     )
     .on(id)
 }
@@ -309,6 +320,45 @@ fn mirror_elements(
                     Ok(())
                 })?;
             }
+            ElementBody::Column(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Grid(_)
+            | ElementBody::Stair(_)
+            | ElementBody::Railing(_)
+            | ElementBody::Room(_)
+            | ElementBody::RoomSeparationLine(_) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                tx.modify(*id, |e| mirror_plan_body(&mut e.body, m))?;
+                if matches!(e.body, ElementBody::Stair(_)) {
+                    let railings: Vec<ElementId> = tx
+                        .doc()
+                        .elements()
+                        .filter(|o| o.host_id == Some(*id))
+                        .map(|o| o.id)
+                        .collect();
+                    for r in railings {
+                        tx.modify(r, |e| {
+                            if let ElementBody::Railing(r) = &mut e.body {
+                                r.side = match r.side {
+                                    RailingSide::Left => RailingSide::Right,
+                                    RailingSide::Right => RailingSide::Left,
+                                };
+                            }
+                            Ok(())
+                        })?;
+                    }
+                }
+            }
+            ElementBody::ReferencePlane(_) => {
+                tx.modify(*id, |e| {
+                    if let ElementBody::ReferencePlane(r) = &mut e.body {
+                        super::datum_commands::transform_reference_plane(r, m);
+                    }
+                    Ok(())
+                })?;
+            }
             ElementBody::Level(_) => {
                 return Err(err(
                     "ferro.model.not_movable",
@@ -337,6 +387,75 @@ fn mirror_elements(
                 .on(*id))
             }
         }
+    }
+    Ok(())
+}
+
+/// Reflect a body placed in plan by the vertical-plane mirror `m` (ADR 0017
+/// §1.6): columns and beams toggle `mirrored` and turn their section with
+/// the reflected axis, beams also swap left / right justification and
+/// negate their roll; grids, rooms and separation lines reflect their
+/// points; stair runs keep climbing the same way and swap a left / right
+/// location line; a free railing reflects its rail (a hosted one stays on
+/// its host; its stair swaps its side).
+fn mirror_plan_body(body: &mut ElementBody, m: &Transform) -> Result<(), CommandError> {
+    match body {
+        ElementBody::Column(c) => {
+            let flat = |p: Point3| {
+                let q = m.apply(Point3::new(p.x, p.y, 0.0));
+                Point3::new(q.x, q.y, p.z)
+            };
+            c.location = flat(c.location);
+            if let Some(s) = &mut c.slant {
+                s.top = flat(s.top);
+            }
+            let r = c.rotation.rad();
+            let u = m.apply_vec(Vec3::new(r.cos(), r.sin(), 0.0));
+            c.rotation = Angle::from_rad((-u.y).atan2(-u.x));
+            c.mirrored = !c.mirrored;
+        }
+        ElementBody::Beam(b) => {
+            b.curve = b.curve.transformed(m)?;
+            b.rotation = Angle::from_rad(-b.rotation.rad());
+            b.y_justification = match b.y_justification {
+                YJustification::Left => YJustification::Right,
+                YJustification::Right => YJustification::Left,
+                YJustification::Center => YJustification::Center,
+            };
+            b.mirrored = !b.mirrored;
+        }
+        ElementBody::Grid(g) => super::datum_commands::transform_grid(g, m, 0.0)?,
+        ElementBody::Stair(s) => {
+            for r in &mut s.runs {
+                r.path = super::stair_commands::transform_path(&r.path, m, true)?;
+                r.location_line = match r.location_line {
+                    RunLocationLine::Left => RunLocationLine::Right,
+                    RunLocationLine::Right => RunLocationLine::Left,
+                    RunLocationLine::Center => RunLocationLine::Center,
+                };
+            }
+            for l in &mut s.landings {
+                if let StairLanding::Outline { outline } = l {
+                    *outline = mirror_loop(outline, m);
+                }
+            }
+        }
+        ElementBody::Railing(r) => {
+            if !r.rail.is_empty() {
+                r.rail = super::stair_commands::transform_path(&r.rail, m, false)?;
+            }
+        }
+        ElementBody::Room(r) => {
+            let q = m.apply(Point3::new(r.point.x, r.point.y, 0.0));
+            r.point = Point2::new(q.x, q.y);
+        }
+        ElementBody::RoomSeparationLine(l) => {
+            let c = super::stair_commands::transform_path(std::slice::from_ref(&l.curve), m, true)?;
+            if let Some(c) = c.into_iter().next() {
+                l.curve = c;
+            }
+        }
+        _ => {}
     }
     Ok(())
 }

@@ -313,6 +313,7 @@ impl Command for CreateColumn {
                 base_offset: self.base_offset,
                 top,
                 slant: self.slant_top.map(|p| ColumnSlant { top: flat(p) }),
+                mirrored: false,
                 geometry: Default::default(),
             }),
         )?;
@@ -578,6 +579,7 @@ impl Command for CreateBeam {
                 z_justification: self.z_justification,
                 y_justification: self.y_justification,
                 rotation: self.rotation,
+                mirrored: false,
                 geometry: Default::default(),
             }),
         )?;

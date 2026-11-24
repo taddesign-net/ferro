@@ -54,6 +54,28 @@ The free 3D grammar (ADR 0012) asks that any plane can be picked in 3D.
    `Element::pin_moved` counts a floor whose loops are reflected and
    reversed as moved.
 
+6. **Bodies of ADR 0015** (amendment, wave 3). Every located body mirrors;
+   only Forms, model curves, reference planes and annotations take a plane
+   that is not vertical, the others fail with
+   `ferro.ops.mirror_plane_not_vertical`.
+   - *Column / beam:* the base point (and slant top) or the curve is
+     reflected, the section turns with the reflected axis, and the new
+     instance field `mirrored` toggles: the section is drawn reflected
+     across its v axis (u → −u, Revit's *Mirrored*), so an L, C or custom
+     section is the exact mirror image. A beam also negates its roll and
+     swaps `left` / `right` justification. Mirroring twice restores the
+     original. Pins count a change of `mirrored` as a move.
+   - *Stair:* each run's path is reflected without reversing (the stair
+     still climbs from the mirror image of its old start); a `left` /
+     `right` run location line swaps; sketched landings keep their winding.
+     Railings hosted by the stair swap `side`.
+   - *Railing:* a free rail is reflected; a hosted railing stays on its host.
+   - *Grid, room, room separation line, ceiling, roof, family instance,
+     text note, dimension, tag, model curve:* their points are reflected
+     (outlines keep their winding, as floors). A mirrored copy of a grid
+     takes the next free grid name.
+   - *Reference plane:* origin, normal and x direction are reflected.
+
 ### 2. `align_elements {elements, reference, target_reference, offset?: 0, lock?: false}`
 
 1. **References.** `reference` and `target_reference` are each

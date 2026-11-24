@@ -753,9 +753,9 @@ leave no web, opening or bore fail with `ferro.geom.invalid_profile`.
 | Body (kind tag) | Category | Stored inputs |
 |---|---|---|
 | `ColumnType` (`column_type`) | `columns` or `structural_columns` (the category of its columns) | `profile`, `material` |
-| `Column` (`column`) | `columns`, `structural_columns` | `location` (base point in plan), `rotation` (section about +Z, rad), `base_offset`, `top: WallTop`, `slant: Option<{top}>` (structural only: plan position of the top) |
+| `Column` (`column`) | `columns`, `structural_columns` | `location` (base point in plan), `rotation` (section about +Z, rad), `base_offset`, `top: WallTop`, `slant: Option<{top}>` (structural only: plan position of the top), `mirrored` (section reflected across its v axis; set by `mirror_elements`, ADR 0017 §1.6; omitted when false) |
 | `BeamType` (`beam_type`) | `structural_framing` | `profile`, `material` |
-| `Beam` (`beam`) | `structural_framing` | `curve` (3D line or arc, z from the level), `usage` (`BeamUsage`: `beam`), `z_justification` (`top` default, `center`, `bottom`), `y_justification` (`left`, `center` default, `right`), `rotation` (section roll, rad) |
+| `Beam` (`beam`) | `structural_framing` | `curve` (3D line or arc, z from the level), `usage` (`BeamUsage`: `beam`), `z_justification` (`top` default, `center`, `bottom`), `y_justification` (`left`, `center` default, `right`), `rotation` (section roll, rad), `mirrored` (as for `Column`) |
 
 Rules:
 

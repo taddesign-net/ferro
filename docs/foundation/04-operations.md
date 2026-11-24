@@ -259,7 +259,7 @@ Kernel failure codes:
 
 | Command | What |
 |---|---|
-| `mirror_elements {elements, axis: {start, end} \| plane: {point, normal}, copy?: false}` | Reflect elements across a plane (an `axis` in plan is a vertical plane through it). Walls are reversed so the exterior lands on the mirrored side (joins swap, hosted doors / windows get `length − position`); floors keep their loop winding; Forms keep outward faces and their ids. `copy` mirrors copies. Output: `elements` |
+| `mirror_elements {elements, axis: {start, end} \| plane: {point, normal}, copy?: false}` | Reflect elements across a plane (an `axis` in plan is a vertical plane through it). Walls are reversed so the exterior lands on the mirrored side (joins swap, hosted doors / windows get `length − position`); floors keep their loop winding; Forms keep outward faces and their ids; columns and beams toggle `mirrored`, stairs keep climbing and their railings change side, grids, rooms, separation lines, ceilings, roofs, family instances, annotations and model curves reflect their points (ADR 0017 §1.6). `copy` mirrors copies (copied grids take the next name). Output: `elements` |
 | `align_elements {elements, reference, target_reference, offset?: 0, lock?: false}` | Translate elements along the reference plane's normal so the target lies on it (+ `offset`). A reference is `{point, normal}` (face, datum) or `{point, direction}` (edge: the vertical plane through it); the target may also be `{point}`. A distance within `VERTEX_TOL` changes nothing. Output: `elements`, `vector`, `distance` |
 
 Both move elements, so a pinned element refuses them (`ferro.model.pinned`,
@@ -268,7 +268,7 @@ Both move elements, so a pinned element refuses them (`ferro.model.pinned`,
 | Code | Meaning |
 |---|---|
 | `ferro.ops.invalid_mirror_plane` | Neither or both of `plane` / `axis`, a zero normal, or an axis shorter than `VERTEX_TOL` in plan |
-| `ferro.ops.mirror_plane_not_vertical` | A wall, floor, door or window and a mirror plane that is not vertical |
+| `ferro.ops.mirror_plane_not_vertical` | A mirror plane that is not vertical and an element other than a Form, model curve, reference plane or annotation |
 | `ferro.ops.invalid_reference` | An align reference with both or neither of `normal` / `direction`, a zero vector, or a vertical reference edge |
 | `ferro.ops.not_parallel` | The align target face or edge is not parallel to the reference plane (`ANGLE_TOL`) |
 | `ferro.ops.lock_not_supported` | `align_elements` with `lock: true` (no constraints yet) |

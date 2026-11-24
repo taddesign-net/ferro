@@ -65,6 +65,8 @@ mod material_tests;
 #[cfg(test)]
 mod mirror_align_tests;
 #[cfg(test)]
+mod mirror_body_tests;
+#[cfg(test)]
 mod phase_tests;
 #[cfg(test)]
 mod pin_tests;
