@@ -707,6 +707,12 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::Wall(_)
             | ElementBody::Floor(_)
             | ElementBody::Opening(_)
+            | ElementBody::ColumnType(_)
+            | ElementBody::Column(_)
+            | ElementBody::BeamType(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Grid(_)
+            | ElementBody::ReferencePlane(_)
     )
 }
 
@@ -820,6 +826,23 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
                 let body = opening_geom.remove(&e.id).unwrap_or_default();
                 out.bodies.insert(e.id, body);
             }
+            // Structure and datums (ADR 0015 §5).
+            ElementBody::Column(c) => match super::column::column_body(doc, e, c) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Beam(b) => match super::beam::beam_body(doc, e, b) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Grid(g) => out.issues.extend(super::grid::grid_issues(e, g)),
+            ElementBody::ReferencePlane(r) => out
+                .issues
+                .extend(super::reference_plane::reference_plane_issues(e, r)),
             _ => {}
         }
     }
@@ -949,6 +972,8 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::Wall(w) => w.geometry = body,
         ElementBody::Floor(f) => f.geometry = body,
         ElementBody::Opening(o) => o.geometry = body,
+        ElementBody::Column(c) => c.geometry = body,
+        ElementBody::Beam(b) => b.geometry = body,
         _ => {}
     }
 }

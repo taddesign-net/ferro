@@ -21,3 +21,6 @@ pub use line::Line;
 pub use plane::Plane;
 pub use profile::Profile;
 pub use surface::{Cylinder, Surface};
+
+mod profile_shape;
+pub use profile_shape::{ProfileShape, ProfileShapeError};

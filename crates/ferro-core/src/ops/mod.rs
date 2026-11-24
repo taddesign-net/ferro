@@ -29,6 +29,8 @@ pub mod view_commands;
 // wave1 WP2 curves
 // wave1 WP3 families
 // wave1 WP4 structure and datums
+pub mod datum_commands;
+pub mod structure_commands;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
@@ -83,6 +85,8 @@ mod view_tests;
 // wave1 WP2 curves
 // wave1 WP3 families
 // wave1 WP4 structure and datums
+#[cfg(test)]
+mod structure_tests;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation

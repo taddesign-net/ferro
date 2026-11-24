@@ -297,6 +297,12 @@ impl FerroApp {
                     }
                     // wave1 WP3 families
                     // wave1 WP4 structure and datums
+                    ElementBody::ColumnType(_)
+                    | ElementBody::Column(_)
+                    | ElementBody::BeamType(_)
+                    | ElementBody::Beam(_)
+                    | ElementBody::Grid(_)
+                    | ElementBody::ReferencePlane(_) => self.structure_rows(ui, &u, &e),
                     // wave1 WP5 envelope
                     // wave1 WP6 circulation and rooms
                     // wave1 WP7 annotation

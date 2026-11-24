@@ -799,7 +799,8 @@
               "furniture",
               "generic_models",
               "structural_columns",
-              "structural_framing"
+              "structural_framing",
+              "structural_foundation"
             ],
             "type": "string"
           },
@@ -2293,11 +2294,11 @@
       "name": "set_wall_height"
     },
     {
-      "description": "Change the type of a wall (wall type) or floor (floor type).",
+      "description": "Change the type of a wall (wall type), floor (floor type), column (column type of the same category) or beam (beam type).",
       "inputSchema": {
         "properties": {
           "element": {
-            "description": "Wall or floor id",
+            "description": "Wall, floor, column or beam id",
             "type": "integer"
           },
           "element_type": {
@@ -3579,6 +3580,1299 @@
         "type": "object"
       },
       "name": "diff_documents"
+    },
+    {
+      "description": "Create a column type (Revit column family type): a section `profile` and an optional `material`, for `columns` (default) or `structural_columns`. Names are unique per category. Fails with ferro.geom.degenerate (a size under 0.5 mm, e.g. a zero flange), ferro.geom.invalid_profile (walls that leave no web or opening), ferro.model.duplicate_name. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "category": {
+            "description": "Architectural (default) or structural column",
+            "enum": [
+              "columns",
+              "structural_columns"
+            ],
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Optional material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "description": "Section shape (lengths in mm or with units): {shape: \"rectangle\", w, d} | {shape: \"circle\", d} | {shape: \"i\", h, b, tw, tf} (I / H) | {shape: \"l\" | \"t\" | \"c\" | \"box\", h, b, t} | {shape: \"pipe\", d, t} | {shape: \"custom\", outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w), v up (depth h / d), centred.",
+            "properties": {
+              "b": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "d": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "h": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "holes": {
+                "items": {
+                  "items": {
+                    "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "outer": {
+                "items": {
+                  "description": "Outline vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "i",
+                  "l",
+                  "t",
+                  "c",
+                  "box",
+                  "pipe",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tf": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tw": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "w": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "profile"
+        ],
+        "type": "object"
+      },
+      "name": "create_column_type"
+    },
+    {
+      "description": "Edit a column type in place (Revit Edit Type): same id and uid, its columns regenerate (one undo step). Omitted fields keep their value. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "column_type": {
+            "description": "Column type id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "description": "Section shape (lengths in mm or with units): {shape: \"rectangle\", w, d} | {shape: \"circle\", d} | {shape: \"i\", h, b, tw, tf} (I / H) | {shape: \"l\" | \"t\" | \"c\" | \"box\", h, b, t} | {shape: \"pipe\", d, t} | {shape: \"custom\", outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w), v up (depth h / d), centred.",
+            "properties": {
+              "b": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "d": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "h": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "holes": {
+                "items": {
+                  "items": {
+                    "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "outer": {
+                "items": {
+                  "description": "Outline vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "i",
+                  "l",
+                  "t",
+                  "c",
+                  "box",
+                  "pipe",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tf": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tw": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "w": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "column_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_column_type"
+    },
+    {
+      "description": "Create a column at `location` (plan point; z ignored): the base sits at the level + base_offset; top at top_level (+ top_offset), else height (default 3 m). category `structural_columns` makes a load-bearing column, which may be slanted with `slant_top` (plan position of the top; at least 30° from horizontal). `rotation` turns the section about Z (degrees). Without column_type a 400 × 400 mm type is used. Fails with ferro.column.no_height, ferro.column.slant_too_flat, ferro.model.invalid_category. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "category": {
+            "description": "Architectural (default) or structural column",
+            "enum": [
+              "columns",
+              "structural_columns"
+            ],
+            "type": "string"
+          },
+          "column_type": {
+            "description": "Column type id of the same category",
+            "type": "integer"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Base level id",
+            "type": "integer"
+          },
+          "location": {
+            "description": "Base point in plan [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rotation": {
+            "description": "Section rotation about Z, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "slant_top": {
+            "description": "Plan position of a slanted structural column's top [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "top_level": {
+            "description": "Level the top is attached to",
+            "type": "integer"
+          },
+          "top_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "location"
+        ],
+        "type": "object"
+      },
+      "name": "create_column"
+    },
+    {
+      "description": "Change a column; omitted fields keep their value. `height` makes the top unconnected, `top_level` attaches it; `slant_top` slants a structural column, `vertical: true` straightens it. Moving location / slant_top is refused on a pinned column (ferro.model.pinned).",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "column": {
+            "description": "Column id",
+            "type": "integer"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "location": {
+            "description": "Base point in plan [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation": {
+            "description": "Section rotation about Z, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "slant_top": {
+            "description": "Plan position of the top [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "top_level": {
+            "description": "Level the top is attached to",
+            "type": "integer"
+          },
+          "top_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "vertical": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "column"
+        ],
+        "type": "object"
+      },
+      "name": "set_column"
+    },
+    {
+      "description": "Create a beam type (category structural_framing): a section `profile` and an optional `material`. Fails like create_column_type. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Optional material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "description": "Section shape (lengths in mm or with units): {shape: \"rectangle\", w, d} | {shape: \"circle\", d} | {shape: \"i\", h, b, tw, tf} (I / H) | {shape: \"l\" | \"t\" | \"c\" | \"box\", h, b, t} | {shape: \"pipe\", d, t} | {shape: \"custom\", outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w), v up (depth h / d), centred.",
+            "properties": {
+              "b": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "d": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "h": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "holes": {
+                "items": {
+                  "items": {
+                    "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "outer": {
+                "items": {
+                  "description": "Outline vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "i",
+                  "l",
+                  "t",
+                  "c",
+                  "box",
+                  "pipe",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tf": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tw": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "w": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "profile"
+        ],
+        "type": "object"
+      },
+      "name": "create_beam_type"
+    },
+    {
+      "description": "Edit a beam type in place: same id and uid, its beams regenerate. Omitted fields keep their value. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "beam_type": {
+            "description": "Beam type id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "description": "Section shape (lengths in mm or with units): {shape: \"rectangle\", w, d} | {shape: \"circle\", d} | {shape: \"i\", h, b, tw, tf} (I / H) | {shape: \"l\" | \"t\" | \"c\" | \"box\", h, b, t} | {shape: \"pipe\", d, t} | {shape: \"custom\", outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w), v up (depth h / d), centred.",
+            "properties": {
+              "b": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "d": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "h": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "holes": {
+                "items": {
+                  "items": {
+                    "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "outer": {
+                "items": {
+                  "description": "Outline vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "i",
+                  "l",
+                  "t",
+                  "c",
+                  "box",
+                  "pipe",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tf": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tw": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "w": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "beam_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_beam_type"
+    },
+    {
+      "description": "Create a beam (structural framing) from start to end, or along the arc through `mid`. Point z is measured from `level`, so two 3D points give a sloped beam. The section stays upright and hangs below the curve (z_justification top) centred on it; `rotation` rolls it (degrees). Without beam_type a 300 × 600 mm type is used. Connect its ends to columns with create_relationship {kind: connect}. Fails with ferro.beam.too_short, ferro.beam.curve_unsupported (vertical: use a structural column). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "beam_type": {
+            "description": "Beam type id",
+            "type": "integer"
+          },
+          "end": {
+            "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "mid": {
+            "description": "A point on the arc [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rotation": {
+            "description": "Section roll about the curve, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "start": {
+            "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "usage": {
+            "enum": [
+              "beam"
+            ],
+            "type": "string"
+          },
+          "y_justification": {
+            "description": "Where the section sits across the curve, looking from start to end (default center)",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "z_justification": {
+            "description": "Where the section sits on the curve vertically (default top: the beam hangs below)",
+            "enum": [
+              "top",
+              "center",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
+      "name": "create_beam"
+    },
+    {
+      "description": "Change a beam; omitted fields keep their value. New start / end replace the curve's ends (an arc needs `mid` or `straight: true`); `mid` makes it an arc. Moving it is refused on a pinned beam.",
+      "inputSchema": {
+        "properties": {
+          "beam": {
+            "description": "Beam id",
+            "type": "integer"
+          },
+          "end": {
+            "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "mid": {
+            "description": "A point on the arc [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation": {
+            "description": "Section roll about the curve, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "start": {
+            "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "straight": {
+            "type": "boolean"
+          },
+          "usage": {
+            "enum": [
+              "beam"
+            ],
+            "type": "string"
+          },
+          "y_justification": {
+            "description": "Where the section sits across the curve, looking from start to end (default center)",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "z_justification": {
+            "description": "Where the section sits on the curve vertically (default top: the beam hangs below)",
+            "enum": [
+              "top",
+              "center",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "beam"
+        ],
+        "type": "object"
+      },
+      "name": "set_beam"
+    },
+    {
+      "description": "Create a grid (datum) in plan, z ignored: a line start → end, an arc through `mid`, or a multi-segment grid through `points`. Without `name` it continues the last grid's sequence (1, 2, 3 or A, B, C). Without `extent` it spans every level. Fails with ferro.grid.too_short, ferro.grid.name_taken. Returns {element, name}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "extent": {
+            "description": "Vertical extent: elevations bottom..top (lengths)",
+            "properties": {
+              "bottom": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "top": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "bottom",
+              "top"
+            ],
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "mid": {
+            "description": "A point on the arc [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "description": "Vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "start": {
+            "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_grid"
+    },
+    {
+      "description": "Change a grid: rename (unique), new start / end (+ mid) or points (refused when pinned), extent, or clear_extent: true to span every level again.",
+      "inputSchema": {
+        "properties": {
+          "clear_extent": {
+            "type": "boolean"
+          },
+          "end": {
+            "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "extent": {
+            "description": "Vertical extent: elevations bottom..top (lengths)",
+            "properties": {
+              "bottom": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "top": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "bottom",
+              "top"
+            ],
+            "type": "object"
+          },
+          "grid": {
+            "description": "Grid id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "mid": {
+            "description": "A point on the arc [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "description": "Vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "start": {
+            "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "grid"
+        ],
+        "type": "object"
+      },
+      "name": "set_grid"
+    },
+    {
+      "description": "Create a reference plane (datum, any orientation): `origin` + `normal` (+ in-plane `x_dir`), or three `points` (x along the first two, through the third). Names are unique. Not exported to IFC. Fails with ferro.reference_plane.degenerate (points on one line, zero normal). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "half_size": {
+            "description": "Half sizes of the drawn rectangle along the plane's x and y (the plane itself is infinite)",
+            "properties": {
+              "u": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "v": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "u",
+              "v"
+            ],
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "normal": {
+            "description": "Normal direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "origin": {
+            "description": "A point on the plane [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "x_dir": {
+            "description": "In-plane x direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_reference_plane"
+    },
+    {
+      "description": "Change a reference plane: name, origin, normal, x_dir, half_size. Moving or turning it is refused when pinned.",
+      "inputSchema": {
+        "properties": {
+          "half_size": {
+            "description": "Half sizes of the drawn rectangle along the plane's x and y (the plane itself is infinite)",
+            "properties": {
+              "u": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "v": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "u",
+              "v"
+            ],
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "normal": {
+            "description": "Normal direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "origin": {
+            "description": "A point on the plane [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "reference_plane": {
+            "description": "Reference plane id",
+            "type": "integer"
+          },
+          "x_dir": {
+            "description": "In-plane x direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "reference_plane"
+        ],
+        "type": "object"
+      },
+      "name": "set_reference_plane"
     },
     {
       "description": "Relationship rows, all or those linking `element`: [{relationship, kind, elements, phase}].",

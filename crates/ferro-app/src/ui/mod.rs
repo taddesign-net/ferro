@@ -14,6 +14,7 @@
 //! | [`viewport`] | the 3D view: navigation, snapping, tools, rendering |
 //! | [`project_browser`] | project, levels, views, phases, options, tags |
 //! | [`properties`] | the Properties panel |
+//! | [`structure_props`] | Properties rows of columns, beams, grids, reference planes (ADR 0015) |
 //! | [`materials`] | the Materials panel and its editor |
 //! | [`messages`] | the Messages panel (every status message) |
 //! | [`status`] | status bar and the AI proposal bar |
@@ -39,6 +40,7 @@ pub mod properties;
 pub mod ribbon;
 pub mod start;
 pub mod status;
+pub mod structure_props;
 pub mod tool_strip;
 pub mod type_edit;
 pub mod view_cube;

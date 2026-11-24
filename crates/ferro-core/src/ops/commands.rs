@@ -17,6 +17,8 @@ use super::view_commands::*;
 // wave1 WP2 curves
 // wave1 WP3 families
 // wave1 WP4 structure and datums
+use super::datum_commands::*;
+use super::structure_commands::*;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
@@ -359,6 +361,19 @@ pub(super) fn transform_elements(
             .on(e.id)),
             // wave1 WP3 families
             // wave1 WP4 structure and datums
+            ElementBody::ColumnType(_) | ElementBody::BeamType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::Column(c) => {
+                transform_column(c, t, dz);
+                Ok(())
+            }
+            ElementBody::Beam(b) => transform_beam(b, t),
+            ElementBody::Grid(g) => transform_grid(g, t, dz),
+            ElementBody::ReferencePlane(r) => {
+                transform_reference_plane(r, t);
+                Ok(())
+            }
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
@@ -479,6 +494,7 @@ impl Command for CopyElements {
                     .collect();
                 let new = tx.duplicate(*id)?;
                 transform_elements(tx, &[new], &Transform::translation(self.vector * i as f64))?;
+                rename_copied_grid(tx, new)?;
                 created.push(new);
                 for h in hosted {
                     let c = tx.duplicate(h)?;
@@ -768,6 +784,18 @@ any_command!(
     // wave1 WP2 curves
     // wave1 WP3 families
     // wave1 WP4 structure and datums
+    CreateColumnType,
+    SetColumnType,
+    CreateColumn,
+    SetColumn,
+    CreateBeamType,
+    SetBeamType,
+    CreateBeam,
+    SetBeam,
+    CreateGrid,
+    SetGrid,
+    CreateReferencePlane,
+    SetReferencePlane,
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation

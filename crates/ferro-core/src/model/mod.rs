@@ -27,6 +27,10 @@ pub mod view;
 
 // wave1 WP3 families
 // wave1 WP4 structure and datums
+pub mod beam;
+pub mod column;
+pub mod grid;
+pub mod reference_plane;
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
@@ -52,6 +56,10 @@ pub use view::{
 
 // wave1 WP3 families
 // wave1 WP4 structure and datums
+pub use beam::{Beam, BeamType, BeamUsage, YJustification, ZJustification};
+pub use column::{Column, ColumnSlant, ColumnType};
+pub use grid::{Grid, GridExtent};
+pub use reference_plane::{HalfSize, ReferencePlane};
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation

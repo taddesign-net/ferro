@@ -49,6 +49,16 @@ struct Fx {
     // wave1 WP2 curves
     // wave1 WP3 families
     // wave1 WP4 structure and datums
+    /// Structural column type "HEB 300" and a column of it at (40 m, 0) on
+    /// L1 up to L2.
+    ct: ElementId,
+    col: ElementId,
+    /// Beam type "IPE 300" and a beam (40 m, 0) → (46 m, 0) on L2.
+    bt: ElementId,
+    beam: ElementId,
+    /// Grid "1" along x = 40 m and reference plane "RP" (normal +X).
+    grid: ElementId,
+    rp: ElementId,
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
@@ -168,6 +178,38 @@ impl Fx {
         // wave1 WP2 curves
         // wave1 WP3 families
         // wave1 WP4 structure and datums
+        let ct = id(&run(
+            &mut s,
+            "create_column_type",
+            json!({"name": "HEB 300", "category": "structural_columns",
+                   "profile": {"shape": "i", "h": 300, "b": 300, "tw": 11, "tf": 19}, "material": mat}),
+        ));
+        let col = id(&run(
+            &mut s,
+            "create_column",
+            json!({"location": p(40_000.0, 0.0, 0.0), "level": l1, "top_level": l2,
+                   "category": "structural_columns", "column_type": ct}),
+        ));
+        let bt = id(&run(
+            &mut s,
+            "create_beam_type",
+            json!({"name": "IPE 300", "profile": {"shape": "i", "h": 300, "b": 150, "tw": 7.1, "tf": 10.7}}),
+        ));
+        let beam = id(&run(
+            &mut s,
+            "create_beam",
+            json!({"start": p(40_000.0, 0.0, 0.0), "end": p(46_000.0, 0.0, 0.0), "level": l2, "beam_type": bt}),
+        ));
+        let grid = id(&run(
+            &mut s,
+            "create_grid",
+            json!({"start": p(40_000.0, -5000.0, 0.0), "end": p(40_000.0, 5000.0, 0.0)}),
+        ));
+        let rp = id(&run(
+            &mut s,
+            "create_reference_plane",
+            json!({"origin": p(50_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0), "name": "RP"}),
+        ));
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
@@ -201,6 +243,12 @@ impl Fx {
             // wave1 WP2 curves
             // wave1 WP3 families
             // wave1 WP4 structure and datums
+            ct,
+            col,
+            bt,
+            beam,
+            grid,
+            rp,
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
@@ -1789,6 +1837,54 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         // wave1 WP2 curves
         // wave1 WP3 families
         // wave1 WP4 structure and datums
+        (
+            "create_column_type",
+            json!({"name": "Round 500", "profile": {"shape": "circle", "d": 500}, "material": f.mat}),
+        ),
+        (
+            "set_column_type",
+            json!({"column_type": f.ct, "name": "HEB 320", "profile": {"shape": "i", "h": 320, "b": 300, "tw": 11.5, "tf": 20.5}}),
+        ),
+        (
+            "create_column",
+            json!({"location": p(42_000.0, 3000.0, 0.0), "level": f.l1, "height": 2800, "rotation": 0.3,
+                   "category": "structural_columns", "slant_top": p(42_500.0, 3000.0, 0.0)}),
+        ),
+        (
+            "set_column",
+            json!({"column": f.col, "rotation": 0.5, "base_offset": 100, "top_offset": -50}),
+        ),
+        (
+            "create_beam_type",
+            json!({"name": "Box 200", "profile": {"shape": "box", "h": 200, "b": 100, "t": 6}}),
+        ),
+        (
+            "set_beam_type",
+            json!({"beam_type": f.bt, "profile": {"shape": "c", "h": 300, "b": 100, "t": 10}}),
+        ),
+        (
+            "create_beam",
+            json!({"start": p(40_000.0, 0.0, 0.0), "mid": p(43_000.0, 2000.0, 500.0), "end": p(46_000.0, 0.0, 1000.0),
+                   "level": f.l2, "z_justification": "center", "y_justification": "right", "rotation": 0.1}),
+        ),
+        (
+            "set_beam",
+            json!({"beam": f.beam, "z_justification": "bottom", "rotation": 0.2}),
+        ),
+        (
+            "create_grid",
+            json!({"points": [p(38_000.0, 0.0, 0.0), p(44_000.0, 0.0, 0.0), p(48_000.0, 4000.0, 0.0)],
+                   "extent": {"bottom": -500, "top": 9000}}),
+        ),
+        ("set_grid", json!({"grid": f.grid, "name": "A1"})),
+        (
+            "create_reference_plane",
+            json!({"points": [p(50_000.0, 0.0, 0.0), p(54_000.0, 0.0, 0.0), p(50_000.0, 0.0, 3000.0)]}),
+        ),
+        (
+            "set_reference_plane",
+            json!({"reference_plane": f.rp, "name": "Axis", "half_size": {"u": 1000, "v": 2000}}),
+        ),
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
@@ -1914,6 +2010,13 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
         "copy_from",
         "target",
         "cutter",
+        // wave1 WP4 structure and datums
+        "column",
+        "column_type",
+        "beam",
+        "beam_type",
+        "grid",
+        "reference_plane",
     ];
     let base = Fx::new();
     let all = base.all_ids();
