@@ -296,10 +296,10 @@ a command. Geometry is derived from location + parameters + type.
 
 ## 3.9 Out of scope for v1 (but reserved)
 
-Worksets, views and sheets are Revit concepts Ferro will
-need for collaboration and documentation (phases and design options landed,
-§3.10, §3.11). They are **reserved names**: do not use
-them for anything else. Sheets, title blocks and view scale are
+Sheets are a Revit concept Ferro may need for documentation (phases,
+design options and views landed, §3.10–§3.12; worksets are decided in
+ADR 0020, chapter text with M7-15.1.2). `Sheet` is a **reserved name**: do
+not use it for anything else. Sheets, title blocks and view scale are
 intentionally left to Revit. Annotation inside Ferro's own views and model
 (text notes, dimensions, annotation tags) is in scope since ADR 0016 (D-85);
 its chapter text lands with M7-7.13.2.

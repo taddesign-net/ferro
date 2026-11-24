@@ -11,7 +11,7 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
 ## Read first
 - Foundation 06 §6.2 and 04 §4.5 (`ferro.python.*`, `ferro.link.*`).
 - D-17, D-26, D-44…D-47, D-61, D-65, D-80.
-- ADR 0001 §14–17, ADR 0005 (with its notes), ADR 0009.
+- ADR 0001 §14–17, ADR 0005 (with its notes), ADR 0009, ADR 0020 §2.5 (`with_default_workset`), §3.7 (agents use the user's ownership), §8.
 
 ## Rules
 - Each command has one MCP tool with the same name, schema in `ferro_tools::list()`. Enforced by `every_command_has_a_tool_with_the_same_name` (`crates/ferro-mcp/src/main.rs`).

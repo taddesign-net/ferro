@@ -173,6 +173,32 @@ Spec: [ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md). MEP c
 | Insulation / lining | OST_PipeInsulations, OST_DuctInsulations, OST_DuctLinings | — | Add Insulation / Lining to selection | Properties: thickness and material on the curve or type (parameters, no element) | N · set_pipe, set_duct (`insulation`, `lining`) | P2 |
 | Generate Layout, placeholders, fabrication parts, wires / circuits, sizing | OST_DuctCurvesPlaceholder, OST_PipeCurvesPlaceholder, OST_FabricationParts, OST_Wire, OST_ElectricalCircuit | — | Routing solutions, Duct / Pipe Sizing, panel circuits | Out of scope: each needs its own ADR (ADR 0019 §1) | N | P2 |
 
+## Collaboration (worksharing)
+
+Spec: [ADR 0020](../decisions/0020-worksharing.md); tasks M7-15. These are
+Revit's *Collaborate* tab tools, not drawn elements: "Ferro method" is the
+click path; phase = ADR 0020 §1. Display controls sit in the View Control
+Bar (its ADR, written in parallel).
+
+| Revit tool / concept | Revit API | Revit behaviour | Ferro | Core · Cmd | Phase · Pri |
+|---|---|---|---|---|---|
+| Worksets (user-created) | `Workset`, `WorksetTable` (no OST category) | Worksets dialog: New, Rename, Delete (move elements), Visible in all views; first open enables worksharing with Workset1 + Shared Levels and Grids | Same dialog; *Enable worksharing* = one transaction; category `worksets` | N · create_workset, set_workset, delete_workset | 1 · P1 |
+| View / family / standards worksets | `WorksetKind` | One per view, per loaded family, per settings kind; automatic | Derived from category and scope (`workset_of`), never stored | N · list_worksets | 1 · P1 |
+| Element workset | `ELEM_PARTITION_PARAM` | Properties › Workset | Properties › Workset combo; multi-select | N · set_element_workset | 1 · P1 |
+| Active workset | status bar | New elements go to it | Combo in the View Control Bar / status bar; session writes it into creating commands | N · (app state) | 1 · P1 |
+| V/G › Worksets | view setting | Use Global Setting / Shown / Hidden per view | View `workset_visibility` | N · set_view | 1 · P1 |
+| Open / close worksets | `WorksetConfiguration` | Closed = not loaded | Per local copy, hidden everywhere | N · (local) | 1 · P2 |
+| Worksharing Display | `WorksharingDisplayMode` | Off, Checkout Status, Owners, Model Updates, Worksets | View `worksharing_display`, View Control Bar button | N · set_view | 1 (worksets) / 2 · P1 |
+| Save as central / Create New Local | `SaveAsOptions.WorksharingOptions`, `WorksharingUtils.CreateNewLocal` | Central `.rvt` on a share; local copy | Central **folder** (append-only change sets, lock files); local `.fro` with sync base | N · create_central, create_local | 2 · P1 |
+| Synchronize with Central | `Document.SynchronizeWithCentral` | Reload, merge, write, relinquish checkboxes, comment | Same dialog; conflict list per property for offline edits; undo cleared | N · synchronize_central | 2 · P1 |
+| Reload Latest | `Document.ReloadLatest` | Pull only | Same | N · reload_central | 2 · P1 |
+| Relinquish All Mine | `WorksharingUtils.RelinquishOwnership` | Give back without writing | Same; refused with unsynced changes | N · relinquish_elements | 2 · P1 |
+| Borrowing / Editable | `WorksharingUtils.CheckoutElements`, `CheckoutWorksets` | Borrow on edit if free and up to date; workset Editable | Same rules at commit via `OwnershipCheck`; owner = user + local copy | N · (commit), get_element_ownership | 2 · P1 |
+| Editing Requests | Editing Requests dialog | Place / grant / deny | Notice in the app; folder polled (server pushes in phase 3) | N · request_elements, set_editing_request, list_editing_requests | 2 · P2 |
+| Show History | `WorksharingUtils.GetWorksharingTooltipInfo` (file-level) | Who last changed an element; history is per sync only | Per element history and per property blame | N · get_element_history, get_blame | 2 · P2 |
+| Detach from Central | `OpenOptions.DetachFromCentralOption` | Copy without central | Open detached: drops the `worksharing` table | N · (open option) | 2 · P2 |
+| Cloud worksharing (BIM 360 / ACC) | — | Hosted central, live | Ferro sync server, self-hostable or Ferro Cloud; soft ownership mode | N · (own ADR) | 3 · P2 |
+
 ## Gaps: spec or ADR before code
 
 Items 1–4 are decided in [ADR 0015](../decisions/0015-revit-element-set.md) (categories, kinds, commands, waves), with families in ADR 0013, model lines in ADR 0014 and annotation in ADR 0016; item 5 in ADR 0012.

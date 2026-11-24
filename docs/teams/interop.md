@@ -8,17 +8,20 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - `crates/ferro-ffi/**`
 - `revit-addin/**`
 - Since ADR 0019: IFC distribution ports (`IfcDistributionPort`, `IfcRelConnectsPorts`), systems (`IfcDistributionSystem` / `IfcDistributionCircuit`) and the Revit MEP mapping (`Pipe` / `Duct` / `CableTray` / `Conduit` / flex, fittings, `Connector.ConnectTo`, system types).
+- `crates/ferro-worksharing/**` (central folder, change sets, ownership, sync, history; ADR 0020 §7, from M7-15.2)
 
 ## Read first
 - Foundation 06 §6.1, §6.3 and §6.4.
 - D-13, D-21, D-56…D-58, D-75.
-- ADR 0002, ADR 0004 §1.5 and §1.6, ADR 0006 (exports of combinations).
+- ADR 0002, ADR 0004 §1.5 and §1.6, ADR 0006 (exports of combinations), ADR 0020 (worksharing: §4 central, §5 change set, §10 mapping).
 - [`revit-addin/README.md`](../../revit-addin/README.md).
 
 ## Rules
 - Unit conversion happens only here. Feet and Revit names live in `ferro-revit`.
 - The C# add-in holds no geometry or mapping logic. The planner decides, and FNV-1a signatures keep the add-in stateless.
 - The IFC GlobalId is the element `Uid`.
+- A central is a folder written by temp file + atomic rename and exclusive create; never open a `.fro` from several machines (ADR 0020 §4.1).
+- The change format is a wire format from M7-15.2 on: its paths are stable strings.
 - Exports are deterministic: exporting twice gives the same output, and `ferro-cli check` tests this.
 - When a new saved field would be dropped or refused by an older reader:
   - bump `FORMAT_VERSION`;
