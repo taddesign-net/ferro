@@ -492,6 +492,7 @@ Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), t
 - fn `instance_counts` — Number of instances of every type that has at least one, in one pass.
 - fn `edit_target` — What double-clicking `element` edits: a Form → Form editing; a typed
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
+- fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked with the
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
 - fn `finish` — Leave Form or Type editing.
@@ -1322,6 +1323,8 @@ Milestone 2 commands: materials, system family types, walls, floors and hosted o
 - fn `parse_color` — Parse `#rrggbb` / `rrggbb` into linear-ish 0..1 sRGB components.
 - struct `CreateWallType` — Create a wall type: one layer of `thickness`, or explicit `layers` listed
 - struct `CreateFloorType` — Create a floor type (layers from top to bottom).
+- struct `SetWallType` — Edit a wall type in place (ADR 0018): it keeps its id and uid, and every
+- struct `SetFloorType` — Edit a floor type in place (ADR 0018), like [`SetWallType`]; layers are
 - struct `CreateWall` — Create a straight wall from `start` to `end` (z is ignored; the base is
 - struct `CreateWalls` — Create a chain of joined straight walls through `points`; `closed` adds
 - struct `CreateArcWall` — Create a curved wall along the arc from `start` through `mid` to `end`.

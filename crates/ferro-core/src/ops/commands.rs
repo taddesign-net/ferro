@@ -700,6 +700,8 @@ any_command!(
     CreateMaterial,
     CreateWallType,
     CreateFloorType,
+    SetWallType,
+    SetFloorType,
     CreateWall,
     CreateWalls,
     CreateArcWall,

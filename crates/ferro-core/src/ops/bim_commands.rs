@@ -92,7 +92,7 @@ fn structure(
         }
     };
     for l in &st.layers {
-        if l.thickness.mm() < 0.0 {
+        if !l.thickness.mm().is_finite() || l.thickness.mm() < 0.0 {
             return Err(err(
                 "ferro.model.invalid_structure",
                 "layer thickness cannot be negative",
@@ -173,6 +173,151 @@ impl Command for CreateFloorType {
             ElementBody::FloorType(FloorType { structure: st }),
         )?;
         Ok(json!({ "element": id }))
+    }
+}
+
+/// Shared body of `set_wall_type` / `set_floor_type`: checks the kind,
+/// builds the new structure and name, and edits the type in place.
+#[allow(clippy::too_many_arguments)]
+fn set_type(
+    tx: &mut Transaction,
+    type_id: ElementId,
+    floor: bool,
+    name: &Option<String>,
+    thickness: Option<Length>,
+    material: Option<ElementId>,
+    layers: &Option<Vec<CompoundLayer>>,
+) -> Result<CommandOutput, CommandError> {
+    let what = if floor { "floor type" } else { "wall type" };
+    let is_kind = move |e: &Element| {
+        if floor {
+            matches!(e.body, ElementBody::FloorType(_))
+        } else {
+            matches!(e.body, ElementBody::WallType(_))
+        }
+    };
+    if !is_kind(tx.element(type_id)?) {
+        return Err(err(
+            "ferro.model.wrong_type",
+            format!("{type_id} is not a {what}"),
+        )
+        .on(type_id));
+    }
+    let invalid = |msg: &str| err("ferro.model.invalid_structure", msg.to_string()).on(type_id);
+    let st = match (layers, thickness) {
+        (Some(_), Some(_)) => return Err(invalid("give either layers or a thickness, not both")),
+        (Some(l), None) if l.is_empty() => return Err(invalid("a type needs at least one layer")),
+        (Some(_), None) => Some(structure(tx, layers, None, None)?),
+        (None, Some(t)) => Some(structure(tx, &None, Some(t), material)?),
+        (None, None) if material.is_some() => {
+            return Err(invalid(
+                "material goes with thickness (one layer); give layers to set layer materials",
+            ))
+        }
+        (None, None) => None,
+    };
+    let name = match name {
+        Some(n) if n.trim().is_empty() => {
+            return Err(
+                err("ferro.model.invalid_name", format!("a {what} needs a name")).on(type_id),
+            )
+        }
+        Some(n) => {
+            let taken = tx
+                .doc()
+                .elements()
+                .any(|e| e.id != type_id && is_kind(e) && e.name.as_deref() == Some(n.as_str()));
+            if taken {
+                return Err(err(
+                    "ferro.model.duplicate_name",
+                    format!("{n:?} already exists"),
+                )
+                .on(type_id));
+            }
+            Some(n.clone())
+        }
+        None => None,
+    };
+    tx.modify(type_id, |e| {
+        if let Some(n) = name {
+            e.name = Some(n);
+        }
+        match (&mut e.body, st) {
+            (ElementBody::WallType(t), Some(st)) => t.structure = st,
+            (ElementBody::FloorType(t), Some(st)) => t.structure = st,
+            _ => {}
+        }
+        Ok(())
+    })?;
+    let instances = tx
+        .doc()
+        .elements()
+        .filter(|e| e.type_id == Some(type_id) && e.id != type_id)
+        .count();
+    Ok(json!({ "element": type_id, "instances": instances }))
+}
+
+/// Edit a wall type in place (ADR 0018): it keeps its id and uid, and every
+/// wall of the type regenerates. Omitted fields keep their value. Give
+/// `layers` (exterior to interior) or one layer of `thickness` (mm, +
+/// `material`), not both. Fails with `ferro.model.wrong_type`,
+/// `ferro.model.invalid_structure`, `ferro.model.not_a_material`,
+/// `ferro.model.invalid_name` or `ferro.model.duplicate_name`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetWallType {
+    pub wall_type: ElementId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub thickness: Option<Length>,
+    #[serde(default)]
+    pub material: Option<ElementId>,
+    #[serde(default)]
+    pub layers: Option<Vec<CompoundLayer>>,
+}
+
+impl Command for SetWallType {
+    const NAME: &'static str = "set_wall_type";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        set_type(
+            tx,
+            self.wall_type,
+            false,
+            &self.name,
+            self.thickness,
+            self.material,
+            &self.layers,
+        )
+    }
+}
+
+/// Edit a floor type in place (ADR 0018), like [`SetWallType`]; layers are
+/// listed from top to bottom.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetFloorType {
+    pub floor_type: ElementId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub thickness: Option<Length>,
+    #[serde(default)]
+    pub material: Option<ElementId>,
+    #[serde(default)]
+    pub layers: Option<Vec<CompoundLayer>>,
+}
+
+impl Command for SetFloorType {
+    const NAME: &'static str = "set_floor_type";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        set_type(
+            tx,
+            self.floor_type,
+            true,
+            &self.name,
+            self.thickness,
+            self.material,
+            &self.layers,
+        )
     }
 }
 

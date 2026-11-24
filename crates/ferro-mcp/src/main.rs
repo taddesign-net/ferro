@@ -295,6 +295,26 @@ mod tests {
             json!({"material": wool, "thermal": {"lambda": 0.04}}),
         );
         assert_eq!(r["is_error"], true, "{r}");
+
+        // Edit the type in place (ADR 0018): same id, units at the edge.
+        let r = call(
+            &mut s,
+            "set_wall_type",
+            json!({"wall_type": wt, "name": "Brick + thick wool", "layers":[
+                {"function":"structure","thickness":"20cm","material":brick},
+                {"function":"insulation","thickness":"0.15m","material":wool}]}),
+        );
+        assert_eq!(r["is_error"], false, "{r}");
+        assert_eq!(r["body"]["result"]["element"].as_u64(), Some(wt));
+        let d = call(&mut s, "get_element", json!({"element": wt}))["body"].clone();
+        let m = d["quantities"]["mass_kg_m2"].as_f64().unwrap();
+        assert!((m - 364.5).abs() < 1e-6, "{d}");
+        let r = call(
+            &mut s,
+            "set_wall_type",
+            json!({"wall_type": wt, "layers": []}),
+        );
+        assert_eq!(r["is_error"], true, "{r}");
     }
 
     #[test]

@@ -884,6 +884,97 @@ def create_floor_type(
     return _call("create_floor_type", args)
 
 
+def set_wall_type(
+    *,
+    wall_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a wall type in place (Revit Edit Type): it keeps its id and uid, and every
+    wall of this type regenerates (one undo step). Omitted fields keep their value. Give
+    either `layers` (the full new list, exterior face to interior face) or `thickness`
+    (+ optional material id) for one layer, not both. Fails with ferro.model.wrong_type,
+    ferro.model.invalid_structure (no layers, both given, negative layer, total under
+    0.5 mm), ferro.model.not_a_material, ferro.model.invalid_name,
+    ferro.model.duplicate_name. Returns {element, instances}.
+
+    Args:
+        wall_type: Wall type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"wall_type": wall_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_wall_type", args)
+
+
+def set_floor_type(
+    *,
+    floor_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a floor type in place (layers from top to bottom), like set_wall_type: same
+    id and uid, every floor of this type regenerates. Returns {element, instances}.
+
+    Args:
+        floor_type: Floor type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"floor_type": floor_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_floor_type", args)
+
+
 def create_wall(
     *,
     start: Point,
@@ -2703,6 +2794,8 @@ TOOL_NAMES = (
     "set_material",
     "create_wall_type",
     "create_floor_type",
+    "set_wall_type",
+    "set_floor_type",
     "create_wall",
     "create_walls",
     "create_arc_wall",
