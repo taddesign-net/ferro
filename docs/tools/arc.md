@@ -2,7 +2,7 @@
 
 Purpose: draw a 2-point arc (polyline) that splits a face or closes with its
 chord. Team: drawing-tools. Shortcut: A. Status: partial. Code:
-`ferro-app/src/tools.rs` (`ToolKind::Arc`, `arc_plane`, `shape_cmd`).
+`ferro-app/src/tools/mod.rs` (`ToolKind::Arc`, `arc_plane`, `shape_cmd`).
 Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)

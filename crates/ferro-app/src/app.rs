@@ -356,6 +356,9 @@ pub struct FerroApp {
     pub(crate) axis_lock: Option<ferro_snap::Axis>,
     /// Axis locked while Shift is held over an axis inference.
     pub(crate) shift_lock: Option<(SnapKind, ferro_core::Vec3)>,
+    /// ↓ lock (ADR 0012 §4): parallel (`Parallel`) or perpendicular
+    /// (`Perpendicular`) to the reference edge.
+    pub(crate) edge_lock: Option<SnapKind>,
     /// Keyboard shortcuts (preset + `~/.ferro/keymap.json`).
     pub(crate) keymap: Keymap,
     pub(crate) keys: KeyResolver,
@@ -498,6 +501,7 @@ impl FerroApp {
             sub_sel: Vec::new(),
             axis_lock: None,
             shift_lock: None,
+            edge_lock: None,
             keymap: Keymap::scheme(KeyScheme::Ferro),
             keys: KeyResolver::default(),
             palette: None,
@@ -784,6 +788,11 @@ impl FerroApp {
     pub(crate) fn set_tool(&mut self, k: ToolKind) {
         self.tool = ToolState::new(k);
         self.tool.opts = self.tool_options.clone();
+        if let Some(key) = self.settings.tool_methods.get(k.label()) {
+            if let Some(i) = k.methods().iter().position(|m| m.key == key) {
+                self.tool.set_method(i);
+            }
+        }
         self.vcb.clear();
         self.search.close();
         if k != ToolKind::Select {
@@ -935,6 +944,48 @@ impl FerroApp {
         if opened {
             self.session.end_group();
         }
+    }
+
+    /// Tab: switch the running tool's drawing method and remember it.
+    pub(crate) fn cycle_method(&mut self, back: bool) {
+        if let Some(key) = self.tool.cycle_method(back) {
+            self.settings
+                .tool_methods
+                .insert(self.tool.kind.label().to_string(), key.to_string());
+            let _ = self.settings.save();
+        }
+    }
+
+    /// Pick drawing method `i` of the running tool (Options Bar menu).
+    pub(crate) fn choose_method(&mut self, i: usize) {
+        self.tool.set_method(i);
+        if let Some(m) = self.tool.method() {
+            self.settings
+                .tool_methods
+                .insert(self.tool.kind.label().to_string(), m.key.to_string());
+            let _ = self.settings.save();
+        }
+    }
+
+    /// Run several commands of one tool use as one undo step; all or none.
+    pub(crate) fn run_all(&mut self, cmds: Vec<AnyCommand>) -> bool {
+        let name = cmds.first().map(|c| c.name()).unwrap_or("commands");
+        let opened = self.session.begin_group(name, self.ctx());
+        let mut added = Vec::new();
+        for c in cmds {
+            if !self.run(c) {
+                if opened {
+                    self.session.cancel_group();
+                }
+                return false;
+            }
+            added.extend(self.selection.iter().copied());
+        }
+        if opened {
+            self.session.end_group();
+        }
+        self.selection = added.into_iter().collect();
+        true
     }
 
     pub(crate) fn delete_selection(&mut self) {
@@ -1280,6 +1331,21 @@ impl FerroApp {
                 return;
             }
         }
+        // Tab / Shift+Tab: the next or previous drawing method (ADR 0012 §7).
+        if self.tool.kind.methods().len() > 1 {
+            let tab = ctx.input_mut(|i| {
+                if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
+                    Some(true)
+                } else if i.consume_key(egui::Modifiers::NONE, Key::Tab) {
+                    Some(false)
+                } else {
+                    None
+                }
+            });
+            if let Some(back) = tab {
+                self.cycle_method(back);
+            }
+        }
         // Arrow keys lock drawing to an axis (press again to release).
         for (k, a) in [
             (Key::ArrowRight, ferro_snap::Axis::X),
@@ -1292,10 +1358,17 @@ impl FerroApp {
                 } else {
                     Some(a)
                 };
+                self.edge_lock = None;
             }
         }
+        // ↓: parallel to the reference edge, then perpendicular, then off.
         if pressed(Key::ArrowDown) {
             self.axis_lock = None;
+            self.edge_lock = match self.edge_lock {
+                None => Some(SnapKind::Parallel),
+                Some(SnapKind::Parallel) => Some(SnapKind::Perpendicular),
+                _ => None,
+            };
         }
         // Esc first cancels an edit handle drag / radial menu or a section
         // grip drag; then it ends the command; then it leaves editing;
@@ -1490,10 +1563,16 @@ impl FerroApp {
                     self.command_finished();
                 }
             }
+            Ok(ToolEvent::CommitAll(cmds)) => {
+                if self.run_all(cmds) {
+                    self.command_finished();
+                }
+            }
             Ok(ToolEvent::Section(p)) => {
                 self.set_section(Some(p));
                 self.command_finished();
             }
+            Ok(ToolEvent::Message(m)) => self.say(m, true),
             Ok(_) => {}
             Err(e) => self.say(e, true),
         }

@@ -2,7 +2,7 @@
 
 Purpose: cut a wall / floor / Form with a Form that stays as a void (Revit
 Cut Geometry). Team: drawing-tools. Shortcut: CG. Status: ok. Code:
-`ferro-app/src/tools.rs` (`ToolKind::CutGeometry`), `app.rs` (`run()`
+`ferro-app/src/tools/mod.rs` (`ToolKind::CutGeometry`), `app.rs` (`run()`
 phase). Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)

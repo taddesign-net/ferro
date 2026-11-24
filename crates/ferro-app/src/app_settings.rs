@@ -66,6 +66,10 @@ pub struct AppSettings {
     /// the default 3D view, zoomed to the model's extents.
     #[serde(default)]
     pub home_view: Option<HomeView>,
+    /// The last drawing method used per tool (tool label → method key,
+    /// ADR 0012 §2): a tool opens on it.
+    #[serde(default)]
+    pub tool_methods: std::collections::BTreeMap<String, String>,
 }
 
 /// A saved camera pose: the View Cube's Home view.

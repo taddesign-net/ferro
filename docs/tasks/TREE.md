@@ -375,11 +375,15 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: build a parametric table (width, depth, height) from the generic template without typing JSON; editing its type table changes the preview
     - [ ] M7-7.3.16 Flex test panel: every type and each `min` / `max`, table of pass / `Failure` code, sliders
       - accept: a family whose profile self-intersects at `Width = min` shows `ferro.family.invalid_profile` on that row
-  - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md), [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
+  - [~] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md), [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar) @agent-free3d · branch `m7/w3-free3d`
+    - accept: on screen: Tab / Shift+Tab cycle the methods (Options Bar menu and prompt show the method); ✓ next to the last pick, double-click and empty Enter finish; 3 tilted picks show the translucent Planar plane; `[x,y,z]` before the first pick starts there
+    - done: `tools.rs` split into `tools/` (`method.rs` engine, `elements.rs` method tables), `ferro_snap::{vcb, level_infer, draw_plane}` with unit tests, ↓ parallel / perpendicular lock, last method per tool in app settings, refusals shown in the preview; tests `method_tests` (31), `ux_free3d_tab_finish_button_and_double_click`, scenario `free_3d_pick_on_a_box_top_infers_its_plane_and_level`; ADR 0012 amendment; open: Shift on a face (rule 2), amend-after-commit, `WorkPlane` elements under rule 3, on-screen check by a non-author
+    - [~] M7-7.4.1 Interactive tools for the wave-2 elements, each with the Revit-classic method and a free 3D one: Level, Column, Beam, Grid, Reference Plane, Roof, Ceiling, Stair, Railing, Room, Text, Dimension; Ribbon buttons, icons, shortcuts, tool briefs @agent-free3d · branch `m7/w3-free3d`
+      - accept: on screen: each Ribbon button starts its tool; each Tab method ends in its existing `create_*` command; `3000 *4` in Level adds 4 levels; a window over two crossing grid pairs places 4 columns
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
-    - [ ] M7-7.5.1 Basic wall: free 3D methods 2–7 (free vertical, 3-point, 2 diagonal points, loops, pick edges, pick face) · wave A · ADR 0015 §5
+    - [~] M7-7.5.1 Basic wall: free 3D methods 2–7 (free vertical, 3-point, 2 diagonal points, loops, pick edges, pick face) · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
       - accept: on screen: each Tab method ends in one `create_wall` / `create_walls`; a top snapped to a level sets `top = level`
-    - [ ] M7-7.5.2 Door / window: 2-point and centred methods, window array `*n` · wave A · ADR 0015 §5
+    - [~] M7-7.5.2 Door / window: 2-point and centred methods, window array `*n` · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
       - accept: on screen: two points on a wall face give width × height; `*3` makes 3 windows in one transaction
     - [ ] M7-7.5.3 Curtain wall: curtain `WallType` kind, grid layout, `set_curtain_grid`, `set_mullions`, `set_curtain_panels`, embed; categories `curtain_panels`, `curtain_wall_mullions` · wave B · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcCurtainWall` aggregates `IfcPlate` / `IfcMember`
@@ -480,7 +484,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.9.7 Legacy topography and building pad imported as toposolid · wave C · ADR 0015 §5
       - accept: Revit and IFC import tests
   - [ ] M7-7.10 Free 3D methods: datums, annotation, massing and generic ([catalog](../catalog/revit-elements.md#datums-and-annotation))
-    - [ ] M7-7.10.1 Level: free 3D methods (click Z, typed, offset `*n`, pick face) · wave A · ADR 0015 §5
+    - [~] M7-7.10.1 Level: free 3D methods (click Z, typed, offset `*n`, pick face) · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
       - accept: on screen: each Tab method ends in one `create_level`; `+3000 *4` makes 4 levels
     - [~] M7-7.10.2 Grid (`create_grid`, `set_grid`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; auto names 1, 2, 3 / A, B, C; a duplicate name fails `ferro.grid.name_taken`; IFC `IfcGrid`

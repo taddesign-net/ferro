@@ -6,10 +6,7 @@
 //! of a Form under the cursor (any orientation; the shape is imprinted on it,
 //! like SketchUp's sticky geometry), otherwise the active level.
 
-use ferro_core::model::bim::OpeningKind;
-use ferro_core::model::generate;
 use ferro_core::model::{keys, Document, ElementId, ParamValue};
-use ferro_core::ops::bim_commands::*;
 use ferro_core::ops::commands::*;
 use ferro_core::ops::form_commands::*;
 use ferro_core::ops::mirror_align_commands::*;
@@ -17,6 +14,19 @@ use ferro_core::topo::{EdgeId, FaceId, VertexId};
 use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
 use std::collections::HashSet;
+
+mod draw_plane;
+mod elements;
+mod geometry;
+mod method;
+mod solid;
+
+pub use draw_plane::DrawPlane;
+use draw_plane::{arc_points, distance_to_boundary};
+pub use geometry::{constrained, offset_polyline};
+use geometry::{line_param, plan_len};
+pub use method::{DrawingMethod, MethodRun};
+pub use solid::{join_command, solid_command};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
@@ -56,12 +66,25 @@ pub enum ToolKind {
     UnjoinGeometry,
     /// Switch Join Order: reverse the `join` row of the two picks.
     SwitchJoinOrder,
+    /// Element tools with drawing methods (ADR 0012 §11).
+    Level,
+    Column,
+    Beam,
+    Grid,
+    ReferencePlane,
+    Roof,
+    Ceiling,
+    Stair,
+    Railing,
+    Room,
+    TextNote,
+    Dimension,
 }
 
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 28] = [
+    pub const ALL: [ToolKind; 40] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -90,13 +113,32 @@ impl ToolKind {
         ToolKind::JoinGeometry,
         ToolKind::UnjoinGeometry,
         ToolKind::SwitchJoinOrder,
+        ToolKind::Level,
+        ToolKind::Column,
+        ToolKind::Beam,
+        ToolKind::Grid,
+        ToolKind::ReferencePlane,
+        ToolKind::Roof,
+        ToolKind::Ceiling,
+        ToolKind::Stair,
+        ToolKind::Railing,
+        ToolKind::Room,
+        ToolKind::TextNote,
+        ToolKind::Dimension,
     ];
-    /// Tools that draw a chain of clicked points.
+    /// Tools that draw a chain of clicked points, or run drawing methods
+    /// (Backspace steps back, an empty Enter finishes).
     pub fn is_chain(self) -> bool {
-        matches!(
-            self,
-            ToolKind::Line | ToolKind::Polygon | ToolKind::Wall | ToolKind::Floor
-        )
+        matches!(self, ToolKind::Line | ToolKind::Polygon) || self.has_methods()
+    }
+    /// The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
+    /// the first-use default. Empty for tools without methods.
+    pub fn methods(self) -> &'static [DrawingMethod] {
+        elements::methods_of(self)
+    }
+    /// Whether the tool runs drawing methods.
+    pub fn has_methods(self) -> bool {
+        !self.methods().is_empty()
     }
     /// The solid tools: pick a target, then the other element.
     #[cfg_attr(not(test), allow(dead_code))]
@@ -113,10 +155,7 @@ impl ToolKind {
         )
     }
     pub fn is_bim(self) -> bool {
-        matches!(
-            self,
-            ToolKind::Wall | ToolKind::Floor | ToolKind::Door | ToolKind::Window
-        )
+        self.has_methods()
     }
     pub fn label(self) -> &'static str {
         match self {
@@ -148,6 +187,18 @@ impl ToolKind {
             ToolKind::JoinGeometry => "Join Geometry",
             ToolKind::UnjoinGeometry => "Unjoin Geometry",
             ToolKind::SwitchJoinOrder => "Switch Join Order",
+            ToolKind::Level => "Level",
+            ToolKind::Column => "Column",
+            ToolKind::Beam => "Beam",
+            ToolKind::Grid => "Grid",
+            ToolKind::ReferencePlane => "Reference Plane",
+            ToolKind::Roof => "Roof",
+            ToolKind::Ceiling => "Ceiling",
+            ToolKind::Stair => "Stair",
+            ToolKind::Railing => "Railing",
+            ToolKind::Room => "Room",
+            ToolKind::TextNote => "Text",
+            ToolKind::Dimension => "Dimension",
         }
     }
 }
@@ -285,146 +336,6 @@ impl ToolKind {
     }
 }
 
-/// `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
-/// direction for `d > 0` (the exterior of walls drawn clockwise). Corners
-/// are mitred; points closer than `VERTEX_TOL` are merged first. `None`
-/// when fewer than two distinct points remain.
-pub fn offset_polyline(points: &[Point2], closed: bool, d: f64) -> Option<Vec<Point2>> {
-    use ferro_core::math::tol::VERTEX_TOL;
-    let mut pts: Vec<Point2> = Vec::with_capacity(points.len());
-    for p in points {
-        if pts
-            .last()
-            .is_none_or(|q: &Point2| q.distance_to(*p) > VERTEX_TOL)
-        {
-            pts.push(*p);
-        }
-    }
-    if closed && pts.len() > 2 && pts[0].distance_to(pts[pts.len() - 1]) <= VERTEX_TOL {
-        pts.pop();
-    }
-    if pts.len() < 2 {
-        return None;
-    }
-    let n = pts.len();
-    let seg_count = if closed { n } else { n - 1 };
-    // Left normal of every segment, scaled by d.
-    let shift: Vec<(f64, f64)> = (0..seg_count)
-        .map(|i| {
-            let (a, b) = (pts[i], pts[(i + 1) % n]);
-            let (dx, dy) = (b.x - a.x, b.y - a.y);
-            let len = (dx * dx + dy * dy).sqrt();
-            (-dy / len * d, dx / len * d)
-        })
-        .collect();
-    let dir = |i: usize| {
-        let (a, b) = (pts[i], pts[(i + 1) % n]);
-        (b.x - a.x, b.y - a.y)
-    };
-    let out = (0..n)
-        .map(|i| {
-            let p = pts[i];
-            let prev = if i > 0 {
-                Some(i - 1)
-            } else if closed {
-                Some(seg_count - 1)
-            } else {
-                None
-            };
-            let next = (i < seg_count).then_some(i);
-            match (prev, next) {
-                (Some(a), Some(b)) => {
-                    // Intersect the two shifted lines; parallel → plain shift.
-                    let (sa, sb) = (shift[a], shift[b]);
-                    let (da, db) = (dir(a), dir(b));
-                    let den = da.0 * db.1 - da.1 * db.0;
-                    let la = (da.0 * da.0 + da.1 * da.1).sqrt();
-                    let lb = (db.0 * db.0 + db.1 * db.1).sqrt();
-                    if den.abs() <= 1e-9 * la * lb {
-                        return Point2::new(p.x + sb.0, p.y + sb.1);
-                    }
-                    let pa = (p.x + sa.0, p.y + sa.1);
-                    let pb = (p.x + sb.0, p.y + sb.1);
-                    let t = ((pb.0 - pa.0) * db.1 - (pb.1 - pa.1) * db.0) / den;
-                    Point2::new(pa.0 + da.0 * t, pa.1 + da.1 * t)
-                }
-                (Some(a), None) => Point2::new(p.x + shift[a].0, p.y + shift[a].1),
-                (None, Some(b)) => Point2::new(p.x + shift[b].0, p.y + shift[b].1),
-                (None, None) => p,
-            }
-        })
-        .collect();
-    Some(out)
-}
-
-/// The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
-/// `join [first, second]` row (the first pick wins, as in Revit); Unjoin
-/// deletes the pair's row; Switch Join Order reverses it in place. `Err`
-/// is the status-line text when the picks have no join to undo or switch.
-pub fn join_command(
-    kind: ToolKind,
-    first: ElementId,
-    second: ElementId,
-    doc: &Document,
-) -> Result<AnyCommand, String> {
-    use ferro_core::model::{join, RelationshipKind};
-    use ferro_core::ops::relationship_commands::{
-        CreateRelationship, DeleteRelationship, SetRelationship,
-    };
-    if kind == ToolKind::JoinGeometry {
-        return Ok(CreateRelationship {
-            kind: RelationshipKind::Join,
-            elements: vec![first, second],
-            phase: None,
-        }
-        .into());
-    }
-    let row = join::join_between(doc, first, second)
-        .ok_or_else(|| "These two elements are not joined.".to_string())?;
-    let relationship = row.uid.to_string();
-    Ok(match kind {
-        ToolKind::UnjoinGeometry => DeleteRelationship { relationship }.into(),
-        _ => SetRelationship {
-            relationship,
-            elements: None,
-            reverse: true,
-        }
-        .into(),
-    })
-}
-
-/// The command of a solid tool: `target` picked first, then `other`.
-pub fn solid_command(kind: ToolKind, target: ElementId, other: ElementId) -> AnyCommand {
-    use ferro_core::model::RelationshipKind;
-    use ferro_core::ops::relationship_commands::CreateRelationship;
-    match kind {
-        ToolKind::Unite => UniteForms {
-            target,
-            other,
-            keep_other: false,
-        }
-        .into(),
-        ToolKind::Intersect => IntersectForms {
-            target,
-            other,
-            keep_other: false,
-        }
-        .into(),
-        ToolKind::CutGeometry => CreateRelationship {
-            kind: RelationshipKind::Cut,
-            elements: vec![other, target],
-            phase: None,
-        }
-        .into(),
-        _ => SubtractForms {
-            target,
-            cutter: other,
-            keep_cutter: false,
-        }
-        .into(),
-    }
-}
-
 /// What the tool sees each frame.
 pub struct ToolCtx<'a> {
     pub doc: &'a Document,
@@ -489,93 +400,15 @@ pub enum ToolEvent {
     /// points to is not drawn (view state, not a document change).
     Section(SectionPlane),
     Commit(AnyCommand),
+    /// Several commands committed as one undo step (`*n` arrays, one
+    /// element per picked edge, face or grid intersection).
+    CommitAll(Vec<AnyCommand>),
     Select(SelectOp),
 }
 
 /// A section plane: a point on it and the normal of the side cut away
 /// (the same type views store, M5-22).
 pub use ferro_core::model::SectionPlane;
-
-/// Parameter along the line `start + t·dir` of the point closest to `ray`.
-/// `None` when the ray runs along the line.
-fn line_param(start: Point3, dir: UnitVec3, ray: &Ray) -> Option<f64> {
-    let u = dir.as_vec();
-    let r = ray.dir.as_vec();
-    let w = ray.origin - start;
-    let (ur, rr, uw, rw) = (u.dot(r), r.dot(r), u.dot(w), r.dot(w));
-    let den = rr - ur * ur;
-    if den.abs() < 1e-9 {
-        return None;
-    }
-    Some((rr * uw - ur * rw) / den)
-}
-
-/// A plane to draw on, with an in-plane frame.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DrawPlane {
-    pub origin: Point3,
-    pub u: Vec3,
-    pub v: Vec3,
-    pub n: UnitVec3,
-    /// The Form face this plane belongs to (shapes are imprinted on it).
-    pub face: Option<(ElementId, FaceId)>,
-    /// Horizontal at the active level (shapes are placed on that level).
-    pub level: Option<ElementId>,
-}
-
-impl DrawPlane {
-    fn horizontal(z: f64, level: Option<ElementId>) -> Self {
-        DrawPlane {
-            origin: Point3::new(0.0, 0.0, z),
-            u: Vec3::X,
-            v: Vec3::Y,
-            n: UnitVec3::Z,
-            face: None,
-            level,
-        }
-    }
-
-    fn on_face(p: Point3, n: UnitVec3, face: Option<(ElementId, FaceId)>) -> Self {
-        // u: world X projected into the plane (world Y for faces facing X).
-        let a = if n.as_vec().x.abs() > 0.9 {
-            Vec3::Y
-        } else {
-            Vec3::X
-        };
-        let nv = n.as_vec();
-        let u = (a - nv * a.dot(nv))
-            .normalize()
-            .map(|x| x.as_vec())
-            .unwrap_or(Vec3::X);
-        let v = nv.cross(u);
-        DrawPlane {
-            origin: p,
-            u,
-            v,
-            n,
-            face,
-            level: None,
-        }
-    }
-
-    pub fn is_horizontal(&self) -> bool {
-        self.n.as_vec().z.abs() > 1.0 - 1e-9
-    }
-
-    fn local(&self, p: Point3) -> (f64, f64) {
-        let d = p - self.origin;
-        (d.dot(self.u), d.dot(self.v))
-    }
-
-    fn at(&self, a: f64, b: f64) -> Point3 {
-        self.origin + self.u * a + self.v * b
-    }
-
-    fn project(&self, p: Point3) -> Point3 {
-        let d = p - self.origin;
-        p - self.n.as_vec() * d.dot(self.n.as_vec())
-    }
-}
 
 #[derive(Debug, Clone)]
 struct PushPullDrag {
@@ -637,18 +470,8 @@ pub struct ToolState {
     mirror_set: Option<(Point3, Point3, bool)>,
     /// The Options Bar values this command uses.
     pub opts: ToolOptions,
-}
-
-/// `v` kept along its largest component only (Options Bar *Constrain*).
-pub fn constrained(v: Vec3) -> Vec3 {
-    let (ax, ay, az) = (v.x.abs(), v.y.abs(), v.z.abs());
-    if ax >= ay && ax >= az {
-        Vec3::new(v.x, 0.0, 0.0)
-    } else if ay >= az {
-        Vec3::new(0.0, v.y, 0.0)
-    } else {
-        Vec3::new(0.0, 0.0, v.z)
-    }
+    /// The drawing method state (tools with methods, ADR 0012).
+    run: MethodRun,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -721,11 +544,6 @@ fn on_face_boundary(doc: &Document, element: ElementId, f: FaceId, p: Point3) ->
                 (a + ab * t).distance_to(p) <= 1.0
             })
         })
-}
-
-/// Length of `a`-`b` in plan (mm).
-fn plan_len(a: Point3, b: Point3) -> f64 {
-    ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt()
 }
 
 /// The edge of the snapped element under the snap point (within 0.5 mm).
@@ -859,68 +677,6 @@ fn is_form(doc: &Document, e: ElementId) -> bool {
     doc.get(e).is_some_and(|x| x.as_form().is_some())
 }
 
-/// Points of the arc from `a` to `b` (in `plane`), about every 7.5°. As in
-/// SketchUp, `m` sets the bulge: the arc's apex is as far from the chord as
-/// `m` is, on the same side. `None` when there is no bulge.
-fn arc_points(plane: &DrawPlane, a: Point3, b: Point3, m: Point3) -> Option<Vec<Point3>> {
-    let (ax, ay) = plane.local(a);
-    let (bx, by) = plane.local(b);
-    let (px, py) = plane.local(m);
-    let len = ((bx - ax).powi(2) + (by - ay).powi(2)).sqrt();
-    if len < 1e-6 {
-        return None;
-    }
-    // Unit normal of the chord and the signed bulge.
-    let (nx, ny) = (-(by - ay) / len, (bx - ax) / len);
-    let h = (px - ax) * nx + (py - ay) * ny;
-    let (mx, my) = ((ax + bx) / 2.0 + h * nx, (ay + by) / 2.0 + h * ny);
-    let d = 2.0 * (ax * (by - my) + bx * (my - ay) + mx * (ay - by));
-    if d.abs() < 1e-6 {
-        return None;
-    }
-    let sq = |x: f64, y: f64| x * x + y * y;
-    let cx = (sq(ax, ay) * (by - my) + sq(bx, by) * (my - ay) + sq(mx, my) * (ay - by)) / d;
-    let cy = (sq(ax, ay) * (mx - bx) + sq(bx, by) * (ax - mx) + sq(mx, my) * (bx - ax)) / d;
-    let r = ((ax - cx).powi(2) + (ay - cy).powi(2)).sqrt();
-    let ang = |x: f64, y: f64| (y - cy).atan2(x - cx);
-    let (t0, t1, tm) = (ang(ax, ay), ang(bx, by), ang(mx, my));
-    let tau = std::f64::consts::TAU;
-    let ccw = |from: f64, to: f64| (to - from).rem_euclid(tau);
-    // Sweep from a to b passing through m.
-    let sweep = if ccw(t0, tm) <= ccw(t0, t1) {
-        ccw(t0, t1)
-    } else {
-        -(tau - ccw(t0, t1))
-    };
-    // Even, so the apex is one of the points.
-    let n = ((sweep.abs() / 15f64.to_radians()).ceil() as usize).max(1) * 2;
-    Some(
-        (0..=n)
-            .map(|i| {
-                let t = t0 + sweep * i as f64 / n as f64;
-                plane.at(cx + r * t.cos(), cy + r * t.sin())
-            })
-            .collect(),
-    )
-}
-
-/// Closest distance from `p` to the polygon boundary (2D in `plane`).
-fn distance_to_boundary(plane: &DrawPlane, p: Point3, boundary: &[Point3]) -> f64 {
-    let (px, py) = plane.local(p);
-    let q = Point2::new(px, py);
-    let n = boundary.len();
-    (0..n)
-        .map(|i| {
-            let (ax, ay) = plane.local(boundary[i]);
-            let (bx, by) = plane.local(boundary[(i + 1) % n]);
-            let (a, b) = (Point2::new(ax, ay), Point2::new(bx, by));
-            let ab = b - a;
-            let t = ((q - a).dot(ab) / ab.dot(ab).max(1e-12)).clamp(0.0, 1.0);
-            (a + ab * t).distance_to(q)
-        })
-        .fold(f64::INFINITY, f64::min)
-}
-
 impl ToolState {
     pub fn new(kind: ToolKind) -> Self {
         ToolState {
@@ -949,11 +705,13 @@ impl ToolState {
             align_offset: 0.0,
             mirror_set: None,
             opts: ToolOptions::default(),
+            run: MethodRun::default(),
         }
     }
 
     pub fn is_active(&self) -> bool {
-        self.rect_first.is_some()
+        !self.run.picks.is_empty()
+            || self.rect_first.is_some()
             || self.circle_center.is_some()
             || !self.arc.is_empty()
             || self.tape.is_some()
@@ -1048,9 +806,12 @@ impl ToolState {
     pub fn cancel(&mut self) {
         let last = self.last_push;
         let opts = self.opts.clone();
+        let (index, fields) = (self.run.index, self.run.fields.clone());
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.opts = opts;
+        self.run.index = index;
+        self.run.fields = fields;
     }
 
     /// Rotate about `centre` (the selection's centre, Options Bar *Centre
@@ -1063,7 +824,9 @@ impl ToolState {
     }
 
     pub fn backspace(&mut self) {
-        if self.kind.is_chain() {
+        if self.kind.has_methods() {
+            self.method_backspace();
+        } else if self.kind.is_chain() {
             self.poly.pop();
             if self.poly.is_empty() {
                 self.plane = None;
@@ -1073,6 +836,9 @@ impl ToolState {
 
     /// Anchor for axis inference.
     pub fn anchor(&self) -> Option<Point3> {
+        if self.kind.has_methods() {
+            return self.run.picks.last().map(|p| p.point);
+        }
         match self.kind {
             k if k.is_chain() => self.poly.last().copied(),
             ToolKind::Move => self.move_base,
@@ -1083,6 +849,9 @@ impl ToolState {
     }
 
     pub fn polygon_first(&self) -> Option<Point3> {
+        if self.kind.has_methods() {
+            return self.run.picks.first().map(|p| p.point);
+        }
         self.poly.first().copied()
     }
 
@@ -1304,6 +1073,13 @@ impl ToolState {
 
     /// Command to preview this frame, if any.
     pub fn preview(&self, ctx: &ToolCtx) -> Option<AnyCommand> {
+        if self.kind.has_methods() {
+            return self
+                .method_preview(ctx)
+                .ok()
+                .flatten()
+                .and_then(|mut v| (!v.is_empty()).then(|| v.remove(0)));
+        }
         match self.kind {
             ToolKind::Rectangle => {
                 let (first, plane) = (self.rect_first?, self.plane?);
@@ -1327,22 +1103,6 @@ impl ToolState {
                 self.arc_cmd(&plane, m)
             }
             ToolKind::Polygon | ToolKind::Line => None,
-            ToolKind::Wall => {
-                let last = *self.poly.last()?;
-                let p = on_plane(ctx, &self.plane?)?;
-                let mut pts = self.poly.clone();
-                if p.distance_to(last) >= 1.0 {
-                    pts.push(p);
-                }
-                (pts.len() >= 2).then(|| self.walls_cmd(ctx, pts, false))
-            }
-            ToolKind::Floor => {
-                let p = on_plane(ctx, &self.plane?)?;
-                let mut pts = self.poly.clone();
-                pts.push(p);
-                (pts.len() >= 3).then(|| self.floor_cmd(ctx, &pts))
-            }
-            ToolKind::Door | ToolKind::Window => self.opening_cmd(ctx),
             ToolKind::PushPull => {
                 let d = self.drag.as_ref()?;
                 let dist = self.pp_distance(ctx)?;
@@ -1490,6 +1250,9 @@ impl ToolState {
     pub fn measurement(&self, ctx: &ToolCtx) -> String {
         let units = &ctx.doc.project().settings.units;
         let m = |x: f64| crate::units::length(units, x);
+        if self.kind.has_methods() {
+            return self.method_measurement(ctx).map(m).unwrap_or_default();
+        }
         match self.kind {
             ToolKind::Rectangle => (|| {
                 let (f, plane) = (self.rect_first?, self.plane?);
@@ -1568,6 +1331,9 @@ impl ToolState {
     }
 
     pub fn hint(&self) -> &'static str {
+        if let Some(m) = self.method() {
+            return m.prompt_at(self.run.picks.len());
+        }
         match self.kind {
             ToolKind::Select => "Click to select · drag right for a window, left for a crossing · Shift adds / removes · double-click edits · type to find a command",
             ToolKind::Line if self.poly.is_empty() => "Click the start point. Start on a face to split it.",
@@ -1608,12 +1374,6 @@ impl ToolState {
             ToolKind::Tape if self.tape.is_none() => "Click the first point to measure from.",
             ToolKind::Tape => "Click the second point: the distance shows in the status bar.",
             ToolKind::Paint => "Click an element to paint it with the current material (pick one in the Materials panel).",
-            ToolKind::Wall if self.poly.is_empty() => "Click the start of the wall. Draw clockwise so the exterior faces out (as in Revit).",
-            ToolKind::Wall => "Click the next corner or type a length. Click the first point to close the loop, or press Enter to finish an open chain.",
-            ToolKind::Floor if self.poly.is_empty() => "Click the first corner of the floor outline.",
-            ToolKind::Floor => "Click the next corner. Click the first point or press Enter to finish.",
-            ToolKind::Door => "Hover a wall and click to place a 900 × 2100 door.",
-            ToolKind::Window => "Hover a wall and click to place a 1200 × 1200 window (sill 900).",
             ToolKind::Subtract if self.solid_target.is_none() => "Click the Form to cut (the target).",
             ToolKind::Subtract => "Click the Form to cut away: it is subtracted and deleted.",
             ToolKind::Unite if self.solid_target.is_none() => "Click the Form to keep (the target).",
@@ -1628,6 +1388,7 @@ impl ToolState {
             ToolKind::UnjoinGeometry => "Click the other element: their join is removed.",
             ToolKind::SwitchJoinOrder if self.solid_target.is_none() => "Click the first of two joined elements.",
             ToolKind::SwitchJoinOrder => "Click the other element: the other one now wins the overlap.",
+            _ => "",
         }
     }
 
@@ -1638,6 +1399,16 @@ impl ToolState {
             return self.hint().to_string();
         }
         let mut keys = Vec::new();
+        if self.kind.has_methods() {
+            if self.can_finish() {
+                keys.push("✓ / double-click / Enter: finish");
+            }
+            if self.is_active() {
+                keys.push("Backspace: undo point");
+            }
+            keys.push("Esc: cancel");
+            return format!("{}  ·  {}", self.method_hint(), keys.join("  ·  "));
+        }
         if self.kind.is_chain() && self.poly.len() >= 2 {
             keys.push("Enter: finish");
         }
@@ -1650,6 +1421,9 @@ impl ToolState {
 
     /// Double-click (Push/Pull repeats the last distance on the face).
     pub fn double_click(&mut self, ctx: &ToolCtx) -> ToolEvent {
+        if self.kind.has_methods() {
+            return self.finish(ctx);
+        }
         if self.kind != ToolKind::PushPull {
             return ToolEvent::None;
         }
@@ -1673,6 +1447,9 @@ impl ToolState {
     pub fn click(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
         if self.awaiting_confirm() {
             return self.confirm(ctx);
+        }
+        if self.kind.has_methods() {
+            return self.method_click(ctx);
         }
         let Some(s) = ctx.snap else {
             return ToolEvent::None;
@@ -1836,9 +1613,9 @@ impl ToolState {
                     None => ToolEvent::None,
                 },
             },
-            ToolKind::Polygon | ToolKind::Line | ToolKind::Wall | ToolKind::Floor => {
+            ToolKind::Polygon | ToolKind::Line => {
                 if self.poly.len() >= 3 && ctx.near_first_px.is_some_and(|d| d <= 10.0) {
-                    return self.close_chain(ctx, true);
+                    return self.close_chain(true);
                 }
                 let edge_snap = matches!(
                     s.kind,
@@ -1876,16 +1653,12 @@ impl ToolState {
                 if self.kind == ToolKind::Line && self.poly.len() >= 2 {
                     if let (Some((e, f)), Some(last)) = (plane.face, self.poly.last()) {
                         if on_face_boundary(ctx.doc, e, f, *last) {
-                            return self.close_chain(ctx, false);
+                            return self.close_chain(false);
                         }
                     }
                 }
                 ToolEvent::None
             }
-            ToolKind::Door | ToolKind::Window => match self.opening_cmd(ctx) {
-                Some(c) => ToolEvent::Commit(c),
-                None => ToolEvent::None,
-            },
             ToolKind::PushPull => match &self.drag {
                 None => {
                     if let Some((element, face)) = self.hover_face(ctx) {
@@ -2067,6 +1840,7 @@ impl ToolState {
                     None => ToolEvent::None,
                 },
             },
+            _ => ToolEvent::None,
         }
     }
 
@@ -2185,119 +1959,29 @@ impl ToolState {
         )
     }
 
-    fn walls_cmd(&self, ctx: &ToolCtx, points: Vec<Point3>, closed: bool) -> AnyCommand {
-        let o = &self.opts;
-        let points = if o.wall_offset.abs() > ferro_core::math::tol::VERTEX_TOL {
-            let plan: Vec<Point2> = points.iter().map(|p| Point2::new(p.x, p.y)).collect();
-            match offset_polyline(&plan, closed, o.wall_offset) {
-                Some(moved) if moved.len() == points.len() => moved
-                    .iter()
-                    .zip(&points)
-                    .map(|(q, p)| Point3::new(q.x, q.y, p.z))
-                    .collect(),
-                _ => points,
-            }
-        } else {
-            points
+    fn close_chain(&mut self, closed: bool) -> ToolEvent {
+        let Some(plane) = self.plane else {
+            return ToolEvent::None;
         };
-        CreateWalls {
-            points,
-            closed,
-            level: ctx.level.map(|l| l.0),
-            wall_type: o.wall_type,
-            height: o.wall_height.map(Length::from_mm),
-            top_level: None,
-            top_offset: Length::ZERO,
-            base_offset: Length::ZERO,
-            location_line: o.location_line,
-            name: None,
-        }
-        .into()
-    }
-
-    fn floor_cmd(&self, ctx: &ToolCtx, pts: &[Point3]) -> AnyCommand {
-        CreateFloor {
-            points: pts.iter().map(|p| Point2::new(p.x, p.y)).collect(),
-            holes: Vec::new(),
-            level: ctx.level.map(|l| l.0),
-            offset: Length::from_mm(self.opts.floor_offset),
-            floor_type: self.opts.floor_type,
-            name: None,
-            slope: None,
-        }
-        .into()
-    }
-
-    /// Door / window under the cursor: the hovered wall and the position of
-    /// the cursor along it.
-    fn opening_cmd(&self, ctx: &ToolCtx) -> Option<AnyCommand> {
-        let s = ctx.snap?;
-        let e = ctx.doc.get(s.element?)?;
-        let w = e.as_wall()?;
-        let lay = generate::wall_layout(ctx.doc, e, w).ok()?;
-        let (o, d, _) = lay.frame()?;
-        let (host, u) = (e.id, (Point2::new(s.point.x, s.point.y) - o).dot(d));
-        let kind = if self.kind == ToolKind::Door {
-            OpeningKind::Door
-        } else {
-            OpeningKind::Window
-        };
-        Some(
-            CreateOpening {
-                wall: host,
-                kind,
-                position: Length::from_mm(u.round()),
-                width: None,
-                height: None,
-                sill: None,
-                name: None,
-            }
-            .into(),
-        )
-    }
-
-    fn close_chain(&mut self, ctx: &ToolCtx, closed: bool) -> ToolEvent {
-        let plane = self.plane;
-        let ev = match self.kind {
-            ToolKind::Wall => {
-                if self.poly.len() < 2 || (closed && self.poly.len() < 3) {
-                    return ToolEvent::None;
-                }
+        let ev = match plane.face {
+            // On a face: an open chain splits it; a closed one too.
+            Some((element, face)) if self.poly.len() >= 2 => {
                 let pts = std::mem::take(&mut self.poly);
-                ToolEvent::Commit(self.walls_cmd(ctx, pts, closed))
+                ToolEvent::Commit(
+                    ImprintFace {
+                        element,
+                        face,
+                        points: pts,
+                        closed,
+                    }
+                    .into(),
+                )
             }
-            ToolKind::Floor => {
-                if self.poly.len() < 3 {
-                    return ToolEvent::None;
-                }
+            _ if self.poly.len() >= 3 => {
                 let pts = std::mem::take(&mut self.poly);
-                ToolEvent::Commit(self.floor_cmd(ctx, &pts))
+                ToolEvent::Commit(self.shape_cmd(&plane, pts))
             }
-            _ => {
-                let Some(plane) = plane else {
-                    return ToolEvent::None;
-                };
-                match plane.face {
-                    // On a face: an open chain splits it; a closed one too.
-                    Some((element, face)) if self.poly.len() >= 2 => {
-                        let pts = std::mem::take(&mut self.poly);
-                        ToolEvent::Commit(
-                            ImprintFace {
-                                element,
-                                face,
-                                points: pts,
-                                closed,
-                            }
-                            .into(),
-                        )
-                    }
-                    _ if self.poly.len() >= 3 => {
-                        let pts = std::mem::take(&mut self.poly);
-                        ToolEvent::Commit(self.shape_cmd(&plane, pts))
-                    }
-                    _ => return ToolEvent::None,
-                }
-            }
+            _ => return ToolEvent::None,
         };
         self.plane = None;
         ev
@@ -2308,9 +1992,12 @@ impl ToolState {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
         }
+        if self.kind.has_methods() {
+            return self.method_typed(text, ctx);
+        }
         if text.trim().is_empty() {
             return Ok(if self.kind.is_chain() {
-                self.close_chain(ctx, false)
+                self.close_chain(false)
             } else {
                 ToolEvent::None
             });
@@ -2403,7 +2090,7 @@ impl ToolState {
                 self.plane = None;
                 Ok(ToolEvent::Commit(self.circle_cmd(&plane, c, vals[0])))
             }
-            ToolKind::Polygon | ToolKind::Line | ToolKind::Wall | ToolKind::Floor => {
+            ToolKind::Polygon | ToolKind::Line => {
                 let last = *self.poly.last().ok_or("click the first point first")?;
                 let plane = self.plane.ok_or("click the first point first")?;
                 let p = on_plane(ctx, &plane).ok_or("move the cursor to set a direction")?;
@@ -2463,6 +2150,9 @@ impl ToolState {
     /// Lines to draw: the chain being drawn, the rubber band to the cursor,
     /// move / rotate / scale guides.
     pub fn rubber_band(&self, ctx: &ToolCtx) -> Vec<(Point3, Point3)> {
+        if self.kind.has_methods() {
+            return self.method_rubber_band(ctx);
+        }
         let mut segs = Vec::new();
         for w in self.poly.windows(2) {
             segs.push((w[0], w[1]));
@@ -2515,614 +2205,6 @@ impl ToolState {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn arcs_pass_through_the_bulge_point() {
-        let pl = DrawPlane::horizontal(0.0, None);
-        let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
-        let near = |a: Point3, b: Point3| a.distance_to(b) < 1e-6;
-        // Half circle above the chord, and below it.
-        for m in [p(0.0, 1000.0), p(0.0, -1000.0)] {
-            let pts = arc_points(&pl, p(-1000.0, 0.0), p(1000.0, 0.0), m).unwrap();
-            assert!(near(pts[0], p(-1000.0, 0.0)) && near(*pts.last().unwrap(), p(1000.0, 0.0)));
-            assert!(pts.iter().any(|q| near(*q, m)));
-            assert!(pts
-                .iter()
-                .all(|q| (q.distance_to(p(0.0, 0.0)) - 1000.0).abs() < 1e-6));
-        }
-        // Major arc: the apex is 3000 from the chord wherever along it `m` is.
-        let pts = arc_points(&pl, p(-1000.0, 0.0), p(1000.0, 0.0), p(700.0, 3000.0)).unwrap();
-        assert!(pts.iter().any(|q| near(*q, p(0.0, 3000.0))));
-        // Wider than the chord (radius 1667), never below it.
-        assert!(pts.iter().any(|q| q.x > 1600.0) && pts.iter().all(|q| q.y > -1e-6));
-        // Shallow bulge still gives a few segments; a straight line gives none.
-        assert!(arc_points(&pl, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.01))
-            .is_some_and(|v| v.len() >= 3));
-        assert!(arc_points(&pl, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.0)).is_none());
-        assert!(arc_points(&pl, p(0.0, 0.0), p(0.0, 0.0), p(500.0, 50.0)).is_none());
-    }
-
-    #[test]
-    fn solid_tools_pick_the_target_then_the_other() {
-        use ferro_core::model::RelationshipKind;
-        match solid_command(ToolKind::CutGeometry, ElementId(1), ElementId(2)) {
-            AnyCommand::CreateRelationship(c) => {
-                assert_eq!(c.kind, RelationshipKind::Cut);
-                assert_eq!(c.elements, [ElementId(2), ElementId(1)], "[cutter, cut]");
-                assert_eq!(c.phase, None);
-            }
-            other => panic!("{other:?}"),
-        }
-        assert!(matches!(
-            solid_command(ToolKind::Subtract, ElementId(1), ElementId(2)),
-            AnyCommand::SubtractForms(SubtractForms {
-                target: ElementId(1),
-                cutter: ElementId(2),
-                keep_cutter: false
-            })
-        ));
-        assert!(matches!(
-            solid_command(ToolKind::Unite, ElementId(1), ElementId(2)),
-            AnyCommand::UniteForms(UniteForms {
-                target: ElementId(1),
-                other: ElementId(2),
-                keep_other: false
-            })
-        ));
-        assert!(matches!(
-            solid_command(ToolKind::Intersect, ElementId(1), ElementId(2)),
-            AnyCommand::IntersectForms(IntersectForms {
-                target: ElementId(1),
-                other: ElementId(2),
-                ..
-            })
-        ));
-        assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 7);
-        let t = ToolState::new(ToolKind::Unite);
-        assert!(!t.is_active());
-        assert!(t.hint().contains("keep"));
-    }
-
-    #[test]
-    fn join_tools_create_unjoin_and_switch_the_pair_row() {
-        use ferro_core::model::RelationshipKind;
-        use ferro_core::ops::{ExecContext, SequentialIds};
-        let mut s =
-            ferro_core::Session::new(Document::new("Joins"), Box::new(SequentialIds::new(1)));
-        let mut boxed = |x: f64| {
-            let args = serde_json::json!({"origin": [x, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
-            let cmd = AnyCommand::from_tool("create_box", &args).unwrap();
-            let o = s.execute(cmd, &ExecContext::user()).unwrap();
-            serde_json::from_value::<ElementId>(o.output["element"].clone()).unwrap()
-        };
-        let (a, b) = (boxed(0.0), boxed(500.0));
-        // Nothing joined yet: unjoin / switch explain instead of failing.
-        assert!(join_command(ToolKind::UnjoinGeometry, a, b, s.doc()).is_err());
-        let join = join_command(ToolKind::JoinGeometry, a, b, s.doc()).unwrap();
-        match &join {
-            AnyCommand::CreateRelationship(c) => {
-                assert_eq!(c.kind, RelationshipKind::Join);
-                assert_eq!(c.elements, [a, b], "the first pick wins");
-            }
-            other => panic!("{other:?}"),
-        }
-        s.execute(join, &ExecContext::user()).unwrap();
-        // Picked in either order, the pair's row is found.
-        assert!(matches!(
-            join_command(ToolKind::SwitchJoinOrder, b, a, s.doc()).unwrap(),
-            AnyCommand::SetRelationship(r) if r.reverse
-        ));
-        assert!(matches!(
-            join_command(ToolKind::UnjoinGeometry, a, b, s.doc()).unwrap(),
-            AnyCommand::DeleteRelationship(_)
-        ));
-        let t = ToolState::new(ToolKind::JoinGeometry);
-        assert!(t.hint().contains("wins"));
-    }
-
-    /// A context with a snap at `point` of `kind` on `element`.
-    fn ctx_at<'a>(
-        doc: &'a Document,
-        sel: &'a HashSet<ElementId>,
-        snap: SnapResult,
-        copy: bool,
-    ) -> ToolCtx<'a> {
-        ToolCtx {
-            doc,
-            snap: Some(snap),
-            ray: Ray {
-                origin: Point3::new(0.0, 0.0, 10_000.0),
-                dir: -UnitVec3::Z,
-            },
-            selection: sel,
-            level: None,
-            copy,
-            near_first_px: None,
-            material: None,
-            editing: None,
-            sub: &[],
-        }
-    }
-
-    fn snap(point: Point3, kind: SnapKind, element: Option<ElementId>) -> SnapResult {
-        SnapResult {
-            point,
-            kind,
-            element,
-            face: None,
-            normal: None,
-            edge_dir: None,
-        }
-    }
-
-    fn box_session() -> (ferro_core::Session, ElementId) {
-        use ferro_core::ops::{ExecContext, SequentialIds};
-        let mut s = ferro_core::Session::new(Document::new("T"), Box::new(SequentialIds::new(1)));
-        let args =
-            serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
-        let cmd = AnyCommand::from_tool("create_box", &args).unwrap();
-        let o = s.execute(cmd, &ExecContext::user()).unwrap();
-        let id = serde_json::from_value::<ElementId>(o.output["element"].clone()).unwrap();
-        (s, id)
-    }
-
-    #[test]
-    fn mirror_picks_the_element_then_two_axis_points_and_ctrl_copies() {
-        let (s, bx) = box_session();
-        let none = HashSet::new();
-        let mut t = ToolState::new(ToolKind::Mirror);
-        let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
-        // Nothing selected: the first click picks the element under it.
-        let ev = t.click(
-            &ctx_at(
-                s.doc(),
-                &none,
-                snap(p(500.0, 500.0), SnapKind::OnFace, Some(bx)),
-                false,
-            ),
-            false,
-        );
-        assert!(matches!(ev, ToolEvent::None) && t.is_active());
-        t.click(
-            &ctx_at(
-                s.doc(),
-                &none,
-                snap(p(2000.0, 0.0), SnapKind::Ground, None),
-                false,
-            ),
-            false,
-        );
-        let c = ctx_at(
-            s.doc(),
-            &none,
-            snap(p(2000.0, 1000.0), SnapKind::Ground, None),
-            true,
-        );
-        assert!(t.measurement(&c).contains("90"));
-        assert!(matches!(t.click(&c, false), ToolEvent::None));
-        assert!(
-            t.awaiting_confirm(),
-            "the ghost waits for a confirming click"
-        );
-        let away = ctx_at(
-            s.doc(),
-            &none,
-            snap(p(9000.0, 9000.0), SnapKind::Ground, None),
-            false,
-        );
-        match t.click(&away, false) {
-            ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
-                assert_eq!(m.elements, [bx]);
-                assert!(m.copy, "Ctrl copies");
-                let a = m.axis.expect("axis");
-                assert!(a.start.distance_to(p(2000.0, 0.0)) < 1e-9);
-                assert!(a.end.distance_to(p(2000.0, 1000.0)) < 1e-9);
-            }
-            _ => panic!("expected a mirror"),
-        }
-        assert!(!t.is_active());
-    }
-
-    #[test]
-    fn mirror_about_a_picked_edge_with_a_selection() {
-        let (s, bx) = box_session();
-        let sel: HashSet<ElementId> = [bx].into_iter().collect();
-        let mut t = ToolState::new(ToolKind::Mirror);
-        // On the box's top edge x = 1000: one click mirrors about it.
-        let e = snap(
-            Point3::new(1000.0, 400.0, 1000.0),
-            SnapKind::OnEdge,
-            Some(bx),
-        );
-        let c = ctx_at(s.doc(), &sel, e, false);
-        assert!(matches!(t.preview(&c), Some(AnyCommand::MirrorElements(_))));
-        assert_eq!(t.marks(&c).len(), 1, "the hovered edge is highlighted");
-        assert!(matches!(t.click(&c, false), ToolEvent::None));
-        // Esc drops the axis and keeps the command; the edge picks again.
-        assert!(t.cancel_pending());
-        assert!(!t.awaiting_confirm() && t.is_active());
-        assert!(matches!(t.click(&c, false), ToolEvent::None));
-        assert!(matches!(t.marks(&c)[..], [(RefMark::Edge(..), true)]));
-        match t.typed("", &c) {
-            Ok(ToolEvent::Commit(AnyCommand::MirrorElements(m))) => {
-                let a = m.axis.expect("axis");
-                assert!((a.start.x - 1000.0).abs() < 1e-9 && (a.end.x - 1000.0).abs() < 1e-9);
-                assert!(!m.copy);
-            }
-            _ => panic!("Enter confirms the mirror"),
-        }
-        // A vertical edge has no axis in plan: it starts a drawn axis instead.
-        let v = snap(
-            Point3::new(1000.0, 1000.0, 500.0),
-            SnapKind::OnEdge,
-            Some(bx),
-        );
-        assert!(matches!(
-            t.click(&ctx_at(s.doc(), &sel, v, false), false),
-            ToolEvent::None
-        ));
-        assert!(t.pivot.is_some());
-    }
-
-    #[test]
-    fn mirror_options_copy_and_draw_axis() {
-        let (s, bx) = box_session();
-        let sel: HashSet<ElementId> = [bx].into_iter().collect();
-        let mut t = ToolState::new(ToolKind::Mirror);
-        t.opts.copy = true;
-        t.opts.mirror_draw = true;
-        // Draw axis: an edge is not picked, it gives the first point.
-        let e = snap(
-            Point3::new(1000.0, 400.0, 1000.0),
-            SnapKind::OnEdge,
-            Some(bx),
-        );
-        let c = ctx_at(s.doc(), &sel, e, false);
-        assert!(t.preview(&c).is_none());
-        assert!(matches!(t.click(&c, false), ToolEvent::None));
-        assert!(t.pivot.is_some());
-        let end = snap(Point3::new(1000.0, 2000.0, 1000.0), SnapKind::Ground, None);
-        t.click(&ctx_at(s.doc(), &sel, end, false), false);
-        match t.click(&ctx_at(s.doc(), &sel, end, false), false) {
-            ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
-                assert!(m.copy, "the Copy option copies without Ctrl");
-            }
-            _ => panic!("expected a mirror"),
-        }
-        assert_eq!(
-            ToolKind::Mirror.options(),
-            &[ToolOption::Copy, ToolOption::MirrorAxis]
-        );
-    }
-
-    #[test]
-    fn align_multiple_keeps_the_reference() {
-        let (s, bx) = box_session();
-        let none = HashSet::new();
-        let mut t = ToolState::new(ToolKind::Align);
-        t.opts.multiple = true;
-        let mut face = snap(
-            Point3::new(1000.0, 500.0, 500.0),
-            SnapKind::OnFace,
-            Some(bx),
-        );
-        face.normal = Some(UnitVec3::X);
-        t.click(&ctx_at(s.doc(), &none, face, false), false);
-        let edge = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
-        t.click(&ctx_at(s.doc(), &none, edge, false), false);
-        assert!(matches!(
-            t.click(&ctx_at(s.doc(), &none, edge, false), false),
-            ToolEvent::Commit(AnyCommand::AlignElements(_))
-        ));
-        assert!(t.is_active(), "Multiple keeps the reference");
-        assert!(ToolKind::Align.repeats(&t.opts));
-    }
-
-    #[test]
-    fn align_picks_a_reference_face_then_a_target_edge() {
-        let (s, bx) = box_session();
-        let none = HashSet::new();
-        let mut t = ToolState::new(ToolKind::Align);
-        // A bare corner is no reference.
-        let corner = snap(Point3::new(0.0, 0.0, 0.0), SnapKind::Endpoint, Some(bx));
-        assert!(matches!(
-            t.click(&ctx_at(s.doc(), &none, corner, false), false),
-            ToolEvent::Message(_)
-        ));
-        let mut face = snap(
-            Point3::new(1000.0, 500.0, 500.0),
-            SnapKind::OnFace,
-            Some(bx),
-        );
-        face.normal = Some(UnitVec3::X);
-        t.click(&ctx_at(s.doc(), &none, face, false), false);
-        assert!(t.is_active());
-        assert!(t.typed("50", &ctx_at(s.doc(), &none, face, false)).is_ok());
-        let edge = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
-        let ec = ctx_at(s.doc(), &none, edge, false);
-        let marks = t.marks(&ec);
-        assert!(marks[0].1, "the picked reference stays highlighted");
-        assert!(
-            matches!(marks.last(), Some((RefMark::Edge(..), false))),
-            "the hovered target edge is highlighted: {marks:?}"
-        );
-        assert!(matches!(t.click(&ec, false), ToolEvent::None));
-        assert!(
-            t.awaiting_confirm(),
-            "the ghost waits; nothing is committed yet"
-        );
-        let (from, to) = t.align_arrow(&ec).expect("an arrow of the motion");
-        assert!((to.x - from.x - 1050.0).abs() < 1e-9);
-        match t.click(&ec, false) {
-            ToolEvent::Commit(AnyCommand::AlignElements(a)) => {
-                assert_eq!(a.elements, [bx]);
-                assert!(!a.lock);
-                assert!((a.offset.mm() - 50.0).abs() < 1e-9);
-                assert!(a.target_reference.direction.is_some());
-                let v = a.vector().expect("parallel");
-                assert!((v.x - 1050.0).abs() < 1e-9);
-            }
-            _ => panic!("expected an align"),
-        }
-        assert!(!t.is_active(), "without Ctrl the reference is dropped");
-    }
-
-    #[test]
-    fn value_box_parsing() {
-        use crate::units::parse_lengths;
-        let u = ferro_core::model::project_settings::ProjectUnits::default();
-        assert_eq!(parse_lengths(&u, "4000,3000"), Ok(vec![4000.0, 3000.0]));
-        assert_eq!(parse_lengths(&u, "4m; 3m"), Ok(vec![4000.0, 3000.0]));
-        assert!(parse_lengths(&u, "abc").is_err());
-        assert!(parse_lengths(&u, "  ").is_err());
-    }
-
-    #[test]
-    fn face_planes_have_a_right_handed_frame() {
-        for n in [Vec3::Z, Vec3::X, -Vec3::Y, Vec3::new(1.0, 1.0, 1.0)] {
-            let n = n.normalize().unwrap();
-            let p = DrawPlane::on_face(Point3::new(1.0, 2.0, 3.0), n, None);
-            assert!(p.u.dot(n.as_vec()).abs() < 1e-12);
-            assert!((p.u.cross(p.v) - n.as_vec()).length() < 1e-12);
-            let q = p.at(10.0, 20.0);
-            let (a, b) = p.local(q);
-            assert!((a - 10.0).abs() < 1e-9 && (b - 20.0).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn offset_distance_is_to_the_nearest_edge() {
-        let plane = DrawPlane::horizontal(0.0, None);
-        let sq = [
-            Point3::new(0.0, 0.0, 0.0),
-            Point3::new(1000.0, 0.0, 0.0),
-            Point3::new(1000.0, 1000.0, 0.0),
-            Point3::new(0.0, 1000.0, 0.0),
-        ];
-        assert!(
-            (distance_to_boundary(&plane, Point3::new(100.0, 500.0, 0.0), &sq) - 100.0).abs()
-                < 1e-9
-        );
-    }
-
-    #[test]
-    fn offset_polyline_mitres_corners_to_the_left() {
-        // Open L drawn up then right: left is -x on the first leg, +y on the second.
-        let pts = [
-            Point2::new(0.0, 0.0),
-            Point2::new(0.0, 1000.0),
-            Point2::new(1000.0, 1000.0),
-        ];
-        let o = offset_polyline(&pts, false, 100.0).unwrap();
-        assert!(o[0].is_almost_equal(Point2::new(-100.0, 0.0)), "{o:?}");
-        assert!(o[1].is_almost_equal(Point2::new(-100.0, 1100.0)), "{o:?}");
-        assert!(o[2].is_almost_equal(Point2::new(1000.0, 1100.0)), "{o:?}");
-        // A clockwise square grows outwards.
-        let sq = [
-            Point2::new(0.0, 0.0),
-            Point2::new(0.0, 1000.0),
-            Point2::new(1000.0, 1000.0),
-            Point2::new(1000.0, 0.0),
-        ];
-        let o = offset_polyline(&sq, true, 50.0).unwrap();
-        assert!(o[0].is_almost_equal(Point2::new(-50.0, -50.0)), "{o:?}");
-        assert!(o[2].is_almost_equal(Point2::new(1050.0, 1050.0)), "{o:?}");
-        // Negative goes the other way.
-        let o = offset_polyline(&sq, true, -50.0).unwrap();
-        assert!(o[0].is_almost_equal(Point2::new(50.0, 50.0)), "{o:?}");
-    }
-
-    #[test]
-    fn offset_polyline_degenerate_and_tolerance_edge() {
-        use ferro_core::math::tol::VERTEX_TOL;
-        assert!(offset_polyline(&[], false, 10.0).is_none());
-        assert!(offset_polyline(&[Point2::new(1.0, 1.0)], false, 10.0).is_none());
-        // Two points within the tolerance are one point.
-        let near = [Point2::new(0.0, 0.0), Point2::new(VERTEX_TOL * 0.5, 0.0)];
-        assert!(offset_polyline(&near, false, 10.0).is_none());
-        // Just beyond it they make a segment.
-        let apart = [Point2::new(0.0, 0.0), Point2::new(VERTEX_TOL * 2.0, 0.0)];
-        let o = offset_polyline(&apart, false, 10.0).unwrap();
-        assert!((o[0].y - 10.0).abs() < 1e-9 && (o[1].y - 10.0).abs() < 1e-9);
-        // Collinear middle point and a duplicate: plain shift, no blow-up.
-        let line = [
-            Point2::new(0.0, 0.0),
-            Point2::new(500.0, 0.0),
-            Point2::new(500.0, 0.0),
-            Point2::new(1000.0, 0.0),
-        ];
-        let o = offset_polyline(&line, false, 20.0).unwrap();
-        assert_eq!(o.len(), 3);
-        assert!(o.iter().all(|p| (p.y - 20.0).abs() < 1e-9), "{o:?}");
-        // Zero distance returns the points.
-        let o = offset_polyline(&line, false, 0.0).unwrap();
-        assert!(o[2].is_almost_equal(Point2::new(1000.0, 0.0)));
-    }
-
-    #[test]
-    fn constrain_keeps_the_largest_component() {
-        let v = constrained(Vec3::new(30.0, -400.0, 10.0));
-        assert_eq!((v.x, v.y, v.z), (0.0, -400.0, 0.0));
-        let v = constrained(Vec3::new(5.0, 5.0, 1.0));
-        assert_eq!((v.x, v.y, v.z), (5.0, 0.0, 0.0));
-        let v = constrained(Vec3::ZERO);
-        assert_eq!(v.length(), 0.0);
-    }
-
-    #[test]
-    fn commands_end_after_one_use_unless_chain_or_multiple() {
-        let mut o = ToolOptions::default();
-        assert!(ToolKind::Select.repeats(&o));
-        assert!(!ToolKind::Wall.repeats(&o));
-        assert!(!ToolKind::Move.repeats(&o));
-        assert!(!ToolKind::Rectangle.repeats(&o));
-        o.chain = true;
-        assert!(ToolKind::Wall.repeats(&o) && ToolKind::Line.repeats(&o));
-        assert!(!ToolKind::Move.repeats(&o), "Chain is not Multiple");
-        o.multiple = true;
-        assert!(ToolKind::Move.repeats(&o) && ToolKind::Door.repeats(&o));
-        assert!(!ToolKind::Rectangle.repeats(&o), "no option, no repeat");
-        for k in ToolKind::ALL {
-            if k != ToolKind::Select {
-                assert!(ToolState::new(k).prompt().contains("Esc: cancel"));
-            }
-        }
-    }
-
-    /// A target point with an optional face normal.
-    fn tr(point: Point3, normal: Option<Vec3>) -> AlignReference {
-        AlignReference {
-            point,
-            normal,
-            direction: None,
-        }
-    }
-
-    #[test]
-    fn align_edge_direction_is_the_perpendicular_from_the_target() {
-        let close = |v: Vec3, x: f64, y: f64, z: f64| {
-            (v.x - x).abs() < 1e-9 && (v.y - y).abs() < 1e-9 && (v.z - z).abs() < 1e-9
-        };
-        let plan = Some(-Vec3::Z);
-        // Plan: an edge along y at x = 0; a target at x = 500, higher up,
-        // moves only in plan (Revit: the work plane), towards the edge.
-        let n = align_edge_normal(
-            Point3::new(0.0, 0.0, 0.0),
-            Vec3::Y * 3.0,
-            &tr(Point3::new(500.0, 200.0, 2700.0), None),
-            plan,
-        )
-        .unwrap();
-        assert!(close(n, -1.0, 0.0, 0.0), "{n:?}");
-        // A diagonal edge at 30°: the normal is perpendicular to it.
-        let d = Vec3::new(30f64.to_radians().cos(), 30f64.to_radians().sin(), 0.0);
-        let n = align_edge_normal(
-            Point3::ORIGIN,
-            d,
-            &tr(Point3::new(0.0, 1000.0, 0.0), None),
-            plan,
-        )
-        .unwrap();
-        assert!(n.dot(d).abs() < 1e-12 && (n.length() - 1.0).abs() < 1e-12);
-        // 3D: a horizontal edge straight above the target aligns heights.
-        let n = align_edge_normal(
-            Point3::new(0.0, 0.0, 3000.0),
-            Vec3::X,
-            &tr(Point3::new(500.0, 0.0, 1000.0), None),
-            Some(Vec3::new(-1.0, -1.0, -1.0)),
-        )
-        .unwrap();
-        assert!(close(n, 0.0, 0.0, 1.0), "{n:?}");
-        // A vertical reference edge (refused before): horizontal motion.
-        let n = align_edge_normal(
-            Point3::new(1000.0, 0.0, 0.0),
-            Vec3::Z,
-            &tr(Point3::new(0.0, 0.0, 500.0), None),
-            Some(Vec3::new(-1.0, -1.0, -1.0)),
-        )
-        .unwrap();
-        assert!(close(n, 1.0, 0.0, 0.0), "{n:?}");
-        // A target face perpendicular to the edge slides along its normal.
-        let n = align_edge_normal(
-            Point3::ORIGIN,
-            Vec3::Y,
-            &tr(Point3::new(400.0, 300.0, 0.0), Some(Vec3::X * 2.0)),
-            None,
-        )
-        .unwrap();
-        assert!(close(n, 1.0, 0.0, 0.0));
-    }
-
-    #[test]
-    fn align_edge_direction_degenerate_and_tolerance_edge() {
-        use ferro_core::math::tol::VERTEX_TOL;
-        // Zero direction: no plane.
-        assert!(
-            align_edge_normal(Point3::ORIGIN, Vec3::ZERO, &tr(Point3::ORIGIN, None), None)
-                .is_none()
-        );
-        // Target on the line: a plane through it all the same (no motion).
-        let n = align_edge_normal(
-            Point3::ORIGIN,
-            Vec3::X,
-            &tr(Point3::new(700.0, 0.0, 0.0), None),
-            None,
-        )
-        .unwrap();
-        assert!(n.dot(Vec3::X).abs() < 1e-12);
-        let v =
-            align_edge_normal(Point3::ORIGIN, Vec3::Z, &tr(Point3::ORIGIN, None), None).unwrap();
-        assert!(v.dot(Vec3::Z).abs() < 1e-12, "vertical edge, target on it");
-        // Within VERTEX_TOL of the line counts as on it; twice off does not.
-        let near = align_edge_normal(
-            Point3::ORIGIN,
-            Vec3::X,
-            &tr(Point3::new(0.0, VERTEX_TOL * 0.5, 0.0), None),
-            Some(-Vec3::Z),
-        )
-        .unwrap();
-        let off = align_edge_normal(
-            Point3::ORIGIN,
-            Vec3::X,
-            &tr(Point3::new(0.0, VERTEX_TOL * 2.0, 0.0), None),
-            Some(-Vec3::Z),
-        )
-        .unwrap();
-        assert!(near.dot(Vec3::X).abs() < 1e-12);
-        assert!((off.y + 1.0).abs() < 1e-12, "{off:?}");
-        // A target face not perpendicular to the edge is not used.
-        let n = align_edge_normal(
-            Point3::ORIGIN,
-            Vec3::Y,
-            &tr(Point3::new(400.0, 0.0, 0.0), Some(Vec3::Y)),
-            Some(-Vec3::Z),
-        )
-        .unwrap();
-        assert!((n.x + 1.0).abs() < 1e-12);
-    }
-
-    #[test]
-    fn align_to_an_edge_moves_the_target_edge_onto_it_in_plan() {
-        let (s, bx) = box_session();
-        let none = HashSet::new();
-        let mut t = ToolState::new(ToolKind::Align);
-        // Reference: the vertical edge at (1000, 1000) of the box itself.
-        let r = snap(
-            Point3::new(1000.0, 1000.0, 500.0),
-            SnapKind::OnEdge,
-            Some(bx),
-        );
-        let mut c = ctx_at(s.doc(), &none, r, false);
-        t.click(&c, false);
-        // Target: the box's top edge along y at x = 0 (plan view ray).
-        let e = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
-        c.snap = Some(e);
-        let Some(AnyCommand::AlignElements(a)) = t.preview(&c) else {
-            panic!("a ghost of the align");
-        };
-        let v = a.vector().expect("parallel");
-        assert!((v.x - 1000.0).abs() < 1e-9 && v.y.abs() < 1e-9 && v.z.abs() < 1e-9);
-    }
-}
+mod method_tests;
+#[cfg(test)]
+mod tests;

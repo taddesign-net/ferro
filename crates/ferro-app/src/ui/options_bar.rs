@@ -300,6 +300,30 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
                 .color(theme.on_accent),
         );
     });
+    let methods = kind.methods();
+    if !methods.is_empty() {
+        ui.separator();
+        let current = app.tool.method().map(|m| m.label).unwrap_or_default();
+        let mut chosen = None;
+        egui::ComboBox::from_id_salt("tool_method")
+            .selected_text(current)
+            .show_ui(ui, |ui| {
+                for (i, m) in methods.iter().enumerate() {
+                    if ui
+                        .selectable_label(m.label == current, m.label)
+                        .on_hover_text(m.key)
+                        .clicked()
+                    {
+                        chosen = Some(i);
+                    }
+                }
+            })
+            .response
+            .on_hover_text("Drawing method (Tab: next, Shift+Tab: previous)");
+        if let Some(i) = chosen {
+            app.choose_method(i);
+        }
+    }
     let mut angle = None;
     for o in kind.options() {
         ui.separator();

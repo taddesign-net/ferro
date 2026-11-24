@@ -36,6 +36,18 @@ skeleton only, **planned** nothing yet.
 | Wall | [wall](wall.md) | drawing-tools | WA | partial |
 | Floor | [floor](floor.md) | drawing-tools | SB | partial |
 | Door / Window | [door-window](door-window.md) | drawing-tools | DR / WN | partial |
+| Level | [level](level.md) | drawing-tools | LV | partial |
+| Column | [column](column.md) | drawing-tools | CL | partial |
+| Beam | [beam](beam.md) | drawing-tools | BM | partial |
+| Grid | [grid](grid.md) | drawing-tools | GR | partial |
+| Reference Plane | [reference-plane](reference-plane.md) | drawing-tools | RP | partial |
+| Roof | [roof](roof.md) | drawing-tools | RF | partial |
+| Ceiling | [ceiling](ceiling.md) | drawing-tools | CE | partial |
+| Stair | [stair](stair.md) | drawing-tools | ST | partial |
+| Railing | [railing](railing.md) | drawing-tools | RA | partial |
+| Room | [room](room.md) | drawing-tools | RM | partial |
+| Text | [text-note](text-note.md) | drawing-tools | TX | partial |
+| Dimension | [dimension](dimension.md) | drawing-tools | DM | partial |
 | Subtract / Unite / Intersect | [solid-booleans](solid-booleans.md) | drawing-tools | SU / UN / IN | ok |
 | Cut Geometry | [cut-geometry](cut-geometry.md) | drawing-tools | CG | ok |
 | Join / Unjoin / Switch Join Order | [join-geometry](join-geometry.md) | drawing-tools | JG / UJ / SJ | ok |
@@ -52,14 +64,22 @@ The target input grammar (3D points, Shift / arrow locks, VCB at any time, ✓ /
 double-click finish, auto-close, Tab methods, level and host inference) has one
 spec: [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md) (D-72 amended),
 summarised in [catalog § grammar](../catalog/revit-elements.md#free-3d-drawing-grammar).
-A tool declares its methods as a `DrawingMethod` table (ADR 0012 §2).
+A tool declares its methods as a `DrawingMethod` table (ADR 0012 §2) in
+`ferro-app/src/tools/elements.rs`; the shared engine (Tab, picks, inferred
+`DrawPlane`, Planar mode, finish, VCB) is `tools/method.rs`, and its pure
+helpers are `ferro_snap::{draw_plane, level_infer, vcb}`. Done for Wall,
+Floor, Level, Column, Beam, Grid, Reference Plane, Roof, Ceiling, Stair,
+Railing, Room, Text and Dimension; the Form tools (Line … Polygon) still
+use the older one-plane state machine below.
 Each element's target methods are its catalog row (walls and floors: ADR 0012 §9 / §10). A brief's last section lists
 only that tool's gaps and links the row; it never re-lists the methods.
 
 ## Shared mechanics (every tool, today)
 
-- **Code:** `ferro-app/src/tools.rs` (`ToolKind`, `ToolState`: `click`,
-  `typed`, `preview`, `hint`, `prompt`; `ToolOption`, `ToolOptions`),
+- **Code:** `ferro-app/src/tools/` (`mod.rs`: `ToolKind`, `ToolState`:
+  `click`, `typed`, `preview`, `hint`, `prompt`; `ToolOption`,
+  `ToolOptions`; `method.rs` and `elements.rs`: drawing methods;
+  `geometry.rs`, `draw_plane.rs`, `solid.rs`: helpers),
   `ui/viewport.rs` (snap, locks, dispatch, double-click, prompt),
   `app.rs` (`shortcuts()`, `apply_vcb()`, `run()`, `set_tool`,
   `end_command`, `command_finished`), `ui/options_bar.rs`,
@@ -92,12 +112,13 @@ only that tool's gaps and links the row; it never re-lists the methods.
   `FerroApp::run` (accepts open proposals first; held while a script runs).
   Esc → `cancel()` (keeps `last_push`). Backspace: VCB char, then last chain
   point, then deletes the selection.
-- **Work plane** (`pick_plane`, glossary `WorkPlane`): the first click fixes it. Form face (non-BIM
-  tools) → that face, imprinted; horizontal face of another element →
-  horizontal at that z; Ground → active level (or snap z). **BIM tools always
-  use the active level plane.** `on_plane()` projects later points onto it.
-  Only Move, Rotate, Scale, Mirror, Align and Tape use raw 3D points. This is
-  the main blocker for free 3D; the target is ADR 0012 §3 (inferred `DrawPlane`).
+- **Draw plane.** Method tools: an inferred `DrawPlane` per cursor move
+  (ADR 0012 §3 rules 1, 3-6; rule 2, Shift on a face, is not wired yet);
+  point snaps are used as they are unless the rule projects; empty space
+  is the ray on the rule's plane. Form tools (`pick_plane`, glossary
+  `WorkPlane`): the first click fixes the plane (Form face → imprinted;
+  horizontal face → that z; Ground → active level) and `on_plane()`
+  projects later points onto it.
 - **Snap** (`ferro_snap::snap`): Endpoint/Origin > Midpoint > OnEdge >
   OnAxis / Parallel / Perpendicular (Perpendicular = ref × Z) > OnFace >
   Ground; 10 px; occluded points hidden; nearer wins on the same pixel. An
@@ -105,32 +126,40 @@ only that tool's gaps and links the row; it never re-lists the methods.
   pivot. Missing: intersection, centre/quadrant/tangent, `ReferenceLine`
   (M6-1), datums (D-60), hover tracking, grid snap (M5-10.6 open).
 - **Locks:** Shift with an anchor freezes the inferred direction; → X, ← Y,
-  ↑ Z, ↓ releases (SketchUp: ↓ = parallel). Released after a click. Tools
-  that read `ctx.ray` (Push/Pull, Section) ignore locks.
+  ↑ Z (the same key again releases); ↓ locks parallel to the reference
+  edge, again perpendicular, again off (ADR 0012 §4). Released after a
+  click. Tools that read `ctx.ray` (Push/Pull, Section) ignore locks.
 - **VCB:** captured while a command runs or after a Move-copy (`5x`,
   `x5`, `*5`, `/5`). Enter → `apply_vcb` → `ToolState::typed`. Lengths in
   project units (`units::parse_lengths`, `4000,3000`); angles
   `parse_angle`. Empty Enter ends a chain. Digits, and anything typed
   after a digit (`4m`), go to the VCB; a letter typed with an empty VCB
-  opens type-to-search instead. Missing: `[x,y,z]` / `<dx,dy,dz>`,
-  length+angle, amend after commit, segment count `12s`.
+  opens type-to-search instead. Method tools read the full grammar of
+  ADR 0012 §5 (`ferro_snap::vcb`): `[x,y,z]` (also as the first pick),
+  `<dx,dy,dz>`, `3000<45`, `a,b`, `*n`, `12s`, `key=value` fields; a
+  refused value never edits the document. Missing: amend after commit.
 - **Type-to-search:** with no text field focused a letter opens the list
   (`command_search::handle_keys`); one catalogue (`catalogue()`) serves it
   and the Ctrl+K palette. Keymap single letters are listed first and run
   with Enter / Space; a two-letter Revit code typed within 0.8 s runs at
   once unless another command's name starts with it.
 - **Modifiers:** Shift = select toggle and lock; Ctrl/Cmd = copy (Move);
-  Alt + click is navigation, ignored by tools. **No Tab** yet; chains have
-  *Finish* in the Options Bar and the right-click menu. Double-click edits
-  the element under the cursor when no command runs (Form / Type /
-  element editing) and repeats the last distance in Push/Pull.
+  Alt + click is navigation, ignored by tools. Tab / Shift+Tab cycle a
+  method tool's methods (also the Options Bar menu; the last one is kept in
+  `AppSettings::tool_methods`). Finish: the ✓ 24 px from the last pick,
+  double-click (egui's triple click counts), empty Enter, a click on the
+  first pick, *Finish* in the Options Bar and the right-click menu.
+  Double-click edits the element under the cursor when no command runs and
+  repeats the last distance in Push/Pull.
 - **Draw gate:** strip and ribbon disable Line … Push/Pull unless nothing is
   selected or a Form is edited; keyboard `set_tool` bypasses it (bug).
 - **Phases / options / pins:** `run()` gives new elements the view phase;
   inside a design option commands run in the option layer; pins are refused
   by the transaction (`ferro.model.pinned`), never checked in the tool.
-- **Tests:** tool state machines are almost untested (6 unit tests in
-  `tools.rs`). Snap: 13 scenarios in `ferro-snap/tests/scenarios.rs`.
+- **Tests:** method state machines in `tools/method_tests.rs` (every
+  method: basic, degenerate, tolerance edge, keys); older tools in
+  `tools/tests.rs`. Snap: 14 scenarios in `ferro-snap/tests/scenarios.rs`;
+  helpers unit-tested in `ferro-snap` (`vcb`, `level_infer`, `draw_plane`).
   Commands: core `scenario_tests`, `stress_tests`, `fuzz_tests`.
 
 ## Brief template

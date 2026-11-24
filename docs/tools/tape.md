@@ -1,7 +1,7 @@
 # Tape Measure
 
 Purpose: measure the distance between two 3D points. Team: drawing-tools.
-Shortcut: T. Status: partial. Code: `ferro-app/src/tools.rs`
+Shortcut: T. Status: partial. Code: `ferro-app/src/tools/mod.rs`
 (`ToolKind::Tape`). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

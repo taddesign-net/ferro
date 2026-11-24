@@ -1,7 +1,7 @@
 # Rectangle
 
 Purpose: draw a rectangular face or imprint it on a Form face. Team:
-drawing-tools. Shortcut: R. Status: partial. Code: `ferro-app/src/tools.rs`
+drawing-tools. Shortcut: R. Status: partial. Code: `ferro-app/src/tools/mod.rs`
 (`ToolKind::Rectangle`, `shape_cmd`). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

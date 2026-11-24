@@ -190,6 +190,18 @@ impl Icon {
             ToolKind::JoinGeometry => Icon::Join,
             ToolKind::UnjoinGeometry => Icon::Unjoin,
             ToolKind::SwitchJoinOrder => Icon::SwitchJoin,
+            ToolKind::Level => Icon::Level,
+            ToolKind::Column => Icon::Column,
+            ToolKind::Beam => Icon::Beam,
+            ToolKind::Grid => Icon::Grid,
+            ToolKind::ReferencePlane => Icon::ReferencePlane,
+            ToolKind::Roof => Icon::Roof,
+            ToolKind::Ceiling => Icon::Ceiling,
+            ToolKind::Stair => Icon::Stair,
+            ToolKind::Railing => Icon::Railing,
+            ToolKind::Room => Icon::Room,
+            ToolKind::TextNote => Icon::TextNote,
+            ToolKind::Dimension => Icon::Dimension,
         }
     }
 }

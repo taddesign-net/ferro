@@ -76,6 +76,19 @@ pub enum Target {
     JoinGeometry,
     UnjoinGeometry,
     SwitchJoinOrder,
+    /// Element tools with drawing methods (ADR 0012 §11).
+    Level,
+    Column,
+    Beam,
+    Grid,
+    ReferencePlane,
+    Roof,
+    Ceiling,
+    Stair,
+    Railing,
+    Room,
+    TextNote,
+    Dimension,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -89,7 +102,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 41] = [
+    pub const ALL: [Target; 53] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -131,6 +144,18 @@ impl Target {
         Target::JoinGeometry,
         Target::UnjoinGeometry,
         Target::SwitchJoinOrder,
+        Target::Level,
+        Target::Column,
+        Target::Beam,
+        Target::Grid,
+        Target::ReferencePlane,
+        Target::Roof,
+        Target::Ceiling,
+        Target::Stair,
+        Target::Railing,
+        Target::Room,
+        Target::TextNote,
+        Target::Dimension,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -164,6 +189,18 @@ impl Target {
             Target::JoinGeometry => ToolKind::JoinGeometry,
             Target::UnjoinGeometry => ToolKind::UnjoinGeometry,
             Target::SwitchJoinOrder => ToolKind::SwitchJoinOrder,
+            Target::Level => ToolKind::Level,
+            Target::Column => ToolKind::Column,
+            Target::Beam => ToolKind::Beam,
+            Target::Grid => ToolKind::Grid,
+            Target::ReferencePlane => ToolKind::ReferencePlane,
+            Target::Roof => ToolKind::Roof,
+            Target::Ceiling => ToolKind::Ceiling,
+            Target::Stair => ToolKind::Stair,
+            Target::Railing => ToolKind::Railing,
+            Target::Room => ToolKind::Room,
+            Target::TextNote => ToolKind::TextNote,
+            Target::Dimension => ToolKind::Dimension,
             Target::Hide
             | Target::UnhideAll
             | Target::TemporaryHide
@@ -294,6 +331,21 @@ const REVIT: &[(&str, Target)] = &[
     ("JG", Target::JoinGeometry),
     ("UJ", Target::UnjoinGeometry),
     ("SJ", Target::SwitchJoinOrder),
+    // Revit's codes for grids, reference planes, rooms and text; Revit's LL
+    // would break L L (Line twice) and DI is Ferro's Tape, so the level
+    // takes LV and the dimension DM; the others have no Revit code.
+    ("LV", Target::Level),
+    ("GR", Target::Grid),
+    ("RP", Target::ReferencePlane),
+    ("RM", Target::Room),
+    ("TX", Target::TextNote),
+    ("DM", Target::Dimension),
+    ("CL", Target::Column),
+    ("BM", Target::Beam),
+    ("RF", Target::Roof),
+    ("CE", Target::Ceiling),
+    ("ST", Target::Stair),
+    ("RA", Target::Railing),
     ("DELETE", Target::Delete),
 ];
 

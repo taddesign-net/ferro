@@ -2,7 +2,7 @@
 
 Purpose: move an element so a picked edge / face lines up with a reference
 (Revit Align). Team: drawing-tools. Shortcut: AL (Revit and AutoCAD
-alias). Status: partial (M7-7.2). Code: `tools.rs` `ToolKind::Align` (`align_ref_at`, `align_cmd`),
+alias). Status: partial (M7-7.2). Code: `tools/mod.rs` `ToolKind::Align` (`align_ref_at`, `align_cmd`),
 Tool Strip, Ribbon (Modify). Command: `align_elements`
 ([ADR 0017](../decisions/0017-mirror-and-align.md),
 [04 §4.10](../foundation/04-operations.md)). Shared mechanics:
