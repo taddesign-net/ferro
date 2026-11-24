@@ -345,7 +345,40 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
   - [ ] M7-7.9 Free 3D methods: site ([catalog](../catalog/revit-elements.md#site))
   - [ ] M7-7.10 Free 3D methods: datums and annotation ([catalog](../catalog/revit-elements.md#datums-and-annotation))
-  - [ ] M7-7.11 Rhino P0 curve tools, after the Curves ADR ([catalog](../catalog/rhino-curves.md))
+  - [ ] M7-7.11 Rhino P0 curve tools ([ADR 0014](../decisions/0014-curves-nurbs-and-curve-tools.md), [catalog](../catalog/rhino-curves.md))
+    - [ ] M7-7.11.1 `NurbsCurve` + `Curve::Nurbs` (tag `nurbs`), full D-09 interface for every variant (`tangent_at`, `derivatives_at`, `curvature_at`, `closest_param`, `split_at`, `bounding_box`, `to_nurbs`); `Curve` loses `Copy` across the workspace · core-geometry
+      - accept: `cargo test -p ferro-core geom::nurbs` passes, incl. a circle as rational NURBS equal to `Arc` within `VERTEX_TOL` at 0° / 30° / 45° and 5 km out, `ferro.geom.invalid_nurbs` for bad knots / weights / count, split → joined halves equal the curve; wasm32 build passes
+    - [ ] M7-7.11.2 `CurveChain`, non-planar `CurveLoop`, `TessellationSpec` (display / facet presets); line / arc facets unchanged · core-geometry (blocked: M7-7.11.1)
+      - accept: corpus freeze fingerprint unchanged; a degree-3 NURBS facets with chord ≤ 0.1 mm (facet) and ≤ 0.5 mm (display) checked at segment midpoints
+    - [ ] M7-7.11.3 `algo::{interpolate, construct, divide}`: InterpCrv, control-point curve, handle curve, arc / circle variants, helix, `param_at_length` · core-geometry (blocked: M7-7.11.1)
+      - accept: interpolated curve passes through every input point within `VERTEX_TOL`; TTR circle tangent to both inputs within `ANGLE_TOL`; collinear / coincident inputs return a `GeomError`, never panic
+    - [ ] M7-7.11.4 `algo::{intersect, split, trim, extend, merge}` for curves · core-geometry (blocked: M7-7.11.1)
+      - accept: NURBS × NURBS intersections match solidcore within `VERTEX_TOL` in a `ferro-kernel` oracle test; tangent and overlapping cases return the documented enum variants
+    - [ ] M7-7.11.5 `algo::{fillet, chamfer, blend, offset, rebuild}` incl. `simplify_curve`, `fit_tol`, `ferro.geom.{fit_failed, no_intersection, fillet_too_large, not_planar}` · core-geometry (blocked: M7-7.11.4)
+      - accept: fillet arc tangent to both curves within `ANGLE_TOL`; G2 blend has matching curvature at both ends (relative 1e-6); NURBS offset deviates ≤ `fit_tol` from the true offset at 200 samples; too-large radius → `ferro.geom.fillet_too_large`
+    - [ ] M7-7.11.6 `ModelCurve` element (category `Lines`, kind `model_curve`), `host` to a Form while editing; commands + MCP tools `create_model_curve`, `set_model_curve`; next format version with a no-op migration · bim-model, interop (blocked: M7-7.11.2)
+      - accept: `ferro-cli run` of a script creating an interpolated curve, save, reopen → identical curve; `ferro-cli check` clean; a v7 file loads unchanged
+    - [ ] M7-7.11.7 Curve edit commands + MCP tools `split_curves`, `trim_curves`, `extend_curves`, `merge_curves`, `fillet_curves`, `chamfer_curves`, `blend_curves`, `offset_curves`, `rebuild_curves`, `divide_curves`; Python SDK regenerated · bim-model, ai-agents (blocked: M7-7.11.5, M7-7.11.6)
+      - accept: each command has a scenario test and undo restores the document byte-equal; `python3 scripts/gen_python.py --check` passes
+    - [ ] M7-7.11.8 Scene draws model curves at the display preset; selection / hover on curves · viewport-render (blocked: M7-7.11.6)
+      - accept: a 50 m radius NURBS arc shows no visible facet at default zoom; 1 000 model curves keep the D-62 frame budget
+    - [ ] M7-7.11.9 Snaps on curves: `Intersection` (incl. apparent), `Center`, `Quadrant`, `Knot`, `Tangent`, `Perpendicular` foot; End / Mid / OnEdge on NURBS · drawing-tools (blocked: M7-7.11.4)
+      - accept: `cargo test -p ferro-snap` covers each kind on line, arc and NURBS; snap query on 1 000 curves < 2 ms in release
+    - [ ] M7-7.11.10 Spline tool (Tab: interpolated / control points / handles / helix), Line → Polyline with arc mode, Arc and Circle Tab variants; `docs/tools/spline.md` · drawing-tools (blocked: M7-7.11.3, M7-7.11.6, M7-7.4)
+      - accept: in the app, click 4 points in 3D, double-click → one `create_model_curve` in the journal; `d=5` during drawing gives degree 5; Tab keeps the picked points
+    - [ ] M7-7.11.11 Curve edit tools: Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset (live drag + VCB), Rebuild; `docs/tools/curve-edit.md` · drawing-tools (blocked: M7-7.11.7)
+      - accept: fillet two crossing model curves by dragging, type `500` → radius 500 mm, one undo step
+    - [ ] M7-7.11.12 Control-point editing (edit points default, control points on Tab, insert / remove) and the Gumball (move / rotate / scale + VCB) · drawing-tools, app-ui (blocked: M7-7.11.6)
+      - accept: drag a control point → one `set_model_curve` on release; Gumball rotate with typed `30` rotates the selection 30°
+    - [ ] M7-7.11.13 Walls on NURBS location curves (offset body, exact length); `drive` relationship from a `ModelCurve`, `ferro.model.drive_removed` · bim-model (blocked: M7-7.11.5, M7-7.11.6)
+      - accept: edit the driving curve → the wall regenerates in the same transaction; delete the curve → the wall stays; `Wall Length` equals the curve length within `VERTEX_TOL`
+    - [ ] M7-7.11.14 Curve analysis: live length in the status bar, Tape radius / curvature / distance to curve, gap `Failure` in region tools · drawing-tools, app-ui (blocked: M7-7.11.8)
+      - accept: a region with a 0.5 mm gap shows a `Failure` naming the gap, never a silent close
+    - [ ] M7-7.11.15 Interop: IFC `IfcBSplineCurveWithKnots` / rational; Revit `NurbSpline` for model curves, NURBS walls as joined arc walls within 1 mm with `ferro.revit.curve_approximated` · interop (blocked: M7-7.11.13)
+      - accept: IFC export of a spline model curve validates; Revit plan of a spline wall lists arc walls whose max deviation ≤ 1 mm
+    - [ ] M7-7.11.16 Kernel phase 2: `sweep_profile_rail` (Roadlike), `pipe_rail`, `revolve_profile`, `loft_profiles`, `extrude_curve` on `Kernel`, faceted result with lineage; until then a core faceted sweep for rails · kernel (blocked: M7-7.11.2)
+      - accept: `cargo test -p ferro-kernel sweep` passes: a handrail swept on a helix is a valid solid within facet tolerance; without a kernel the call fails `ferro.kernel.unavailable`
+    - note: phase 3 (exact curve edges and NURBS faces in `Body`) needs its own ADR amending D-39; railings / beams on rails wait for ADR 0015's elements
   - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md))
 
 - [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`

@@ -5,7 +5,7 @@ document. Identity belongs to elements (chapter 3). The layering is:
 
 ```
 math     Point2, Point3, Vec2, Vec3, UnitVec3, Transform, BoundingBox3, tol
-geom     Plane, Line, Arc, (Ellipse, NurbsCurve later), Curve, CurveLoop, Profile
+geom     Plane, Line, Arc, NurbsCurve, Curve, CurveChain, CurveLoop, Profile
 topo     Vertex, HalfEdge, Edge, Loop, Face, Shell, Solid   (half-edge B-rep)
 algo     intersect, distance, project, offset, triangulate, boolean, extrude ...
 ```
@@ -77,8 +77,7 @@ live only inside algorithms).
 |---|---|---|
 | `Line` | start, end | `Line.CreateBound` |
 | `Arc` | plane (frame), radius, start angle, end angle | `Arc` |
-| `Ellipse` (later) | plane, two radii, angles | `Ellipse` |
-| `NurbsCurve` (later) | degree, control points, weights, knots | `NurbSpline` |
+| `NurbsCurve` | degree (1–11), control points, weights (> 0, omitted when all 1), full clamped knot vector (ADR 0014) | `NurbSpline` |
 | `Curve` | `enum` over the above | `Curve` |
 
 Common interface (trait `CurveGeom`):
@@ -89,12 +88,21 @@ Common interface (trait `CurveGeom`):
 - `closest_param(p) -> f64`, `reversed()`, `transformed(&Transform)`,
   `split_at(t) -> (Curve, Curve)`, `bounding_box()`
 
-A **circle** is an `Arc` whose sweep is 2π, and `is_closed()` is true.
+A **circle** is an `Arc` whose sweep is 2π, and `is_closed()` is true. An
+**ellipse** (and any conic) is an exact rational quadratic `NurbsCurve`; there
+is no `Ellipse` variant yet (ADR 0014 §1.4). Every curve has `to_nurbs()`,
+`derivatives_at`, `curvature_at` and `tessellate_with(&TessellationSpec)`
+(ADR 0014 §1.6, §2). Curve algorithms (interpolate, intersect, trim, fillet,
+blend, offset, rebuild, divide) are core `algo` modules; surface algorithms
+are behind `Kernel` (ADR 0014 §3, §5).
 
 ## 2.5 Curve loops and profiles (D-10)
 
-- `CurveLoop`: an ordered list of curves where each `end()` meets the next
-  `start()` within `VERTEX_TOL`. `is_closed()`, `is_planar()`, `plane()`,
+- `CurveChain`: an ordered list of curves where each `end()` meets the next
+  `start()` within `VERTEX_TOL`, open or closed, planar or not (Rhino
+  polycurve; ADR 0014). A polyline is a chain of `Line`s.
+- `CurveLoop`: a closed `CurveChain`; it may be non-planar (ADR 0014), a
+  `Profile`'s loops may not. `is_closed()`, `is_planar()`, `plane()`,
   `orientation(&Plane) -> Orientation::{CounterClockwise, Clockwise}`.
   Revit: `CurveLoop`.
 - `Profile`: one **outer** loop (counter-clockwise about the plane normal) and

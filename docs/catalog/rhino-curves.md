@@ -157,8 +157,10 @@ Shared input (3D snap, Shift lock, VCB, ✓ / double-click, Tab): [revit-element
 
 ## Kernel prerequisites
 
-Missing today; each blocks the P0 rows above. **A new ADR ("Curves") is required before
-any implementation**, with glossary terms added in the same PR. Kernel context:
+Missing today; each blocks the P0 rows above. Decided in
+[ADR 0014](../decisions/0014-curves-nurbs-and-curve-tools.md) (curve algorithms in core,
+surface algorithms behind `Kernel`, `ModelCurve`, `drive`, kernel phases); build order in
+TREE M7-7.11. Kernel context:
 [ADR 0007](../decisions/0007-kernel-solidcore.md); NURBS promise: [ADR 0004 §3](../decisions/0004-foundation-2.md), M5-9.1.
 
 | Missing | Where | Today |

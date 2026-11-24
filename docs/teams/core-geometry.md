@@ -26,7 +26,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - Check an invariant in one command only.
 - Return `ferro.algo.unsupported` when a specific documented code exists.
 - Return different codes for the same meaning.
-- Put curved or NURBS algorithms in core. They go behind `Kernel` ([kernel](kernel.md)).
+- Put surface algorithms (NURBS surfaces, sweep, loft, revolve, projection onto curved faces, surface intersection) in core. They go behind `Kernel` ([kernel](kernel.md)). Curve algorithms (NURBS curves included) belong in core `algo` ([ADR 0014](../decisions/0014-curves-nurbs-and-curve-tools.md) §3).
 
 ## Lessons
 - c75cf7e: `SHORT_CURVE_TOL` was checked only in `create_polygon`, so sub-0.5 mm edges slipped through other commands. The check now runs in `Transaction::finish`.
