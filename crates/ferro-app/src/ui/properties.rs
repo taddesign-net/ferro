@@ -414,6 +414,17 @@ impl FerroApp {
                         crate::ui::annotation_overlay::property_rows(ui, &doc, &e);
                     }
                     // wave1 WP8 kernel and model curves
+                    ElementBody::ModelCurve(m) => {
+                        ui.label("Length");
+                        ui.label(units::length(&u, m.length()));
+                        ui.end_row();
+                        ui.label("Curves");
+                        ui.label(m.curves().len().to_string());
+                        ui.end_row();
+                        ui.label("Closed");
+                        ui.label(if m.is_closed() { "yes" } else { "no" });
+                        ui.end_row();
+                    }
                 }
                 if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
                     ui.label("Surface area");

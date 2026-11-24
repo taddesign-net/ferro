@@ -1127,6 +1127,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             | ElementBody::AnnotationTag(_)
             | ElementBody::AnnotationTagType(_) => continue,
             // wave1 WP8 kernel and model curves
+            // Model curves go to Revit as model lines with M7-7.11.15
+            // (`NewModelCurve`, ADR 0014 §9); not synced before.
+            ElementBody::ModelCurve(_) => continue,
             // A void (a Form that only cuts, M5-5.3) is not an element in
             // Revit: its cuts are already in the cut elements' bodies.
             ElementBody::Form(_) if ferro_core::model::cut::is_void(doc, e) => continue,

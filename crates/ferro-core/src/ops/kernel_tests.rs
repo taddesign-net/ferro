@@ -139,3 +139,58 @@ fn intersect_forms_of_apart_forms_is_refused() {
     assert_eq!(o.output["other_deleted"], json!(false));
     assert!((geometry(&s, a).volume() - 8.0e6).abs() < 1e-3);
 }
+
+/// A square profile and a straight rail for the phase 2 calls (ADR 0014
+/// §5, M7-7.11.16).
+fn phase_two_inputs() -> (crate::geom::Profile, Vec<crate::geom::Curve>) {
+    use crate::geom::{Curve, CurveLoop, Line, Profile};
+    use crate::math::Point3;
+    let sq = CurveLoop::from_polygon(&[
+        Point3::new(0.0, -50.0, -50.0),
+        Point3::new(0.0, 50.0, -50.0),
+        Point3::new(0.0, 50.0, 50.0),
+        Point3::new(0.0, -50.0, 50.0),
+    ])
+    .unwrap();
+    let rail = Line::from_points(Point3::new(0.0, 0.0, 0.0), Point3::new(1000.0, 0.0, 0.0));
+    (
+        Profile::from_outer(sq).unwrap(),
+        vec![Curve::Line(rail.unwrap())],
+    )
+}
+
+#[test]
+fn phase_two_calls_without_a_kernel_are_unavailable() {
+    let s = session();
+    let mut ids = SequentialIds::new(0);
+    let tx = Transaction::new("sweep", s.doc(), &mut ids);
+    let f = tx.kernel().err().map(|e| e.code);
+    assert_eq!(f.as_deref(), Some("ferro.kernel.unavailable"));
+}
+
+#[test]
+fn phase_two_defaults_are_unsupported() {
+    use crate::algo::{Kernel, KernelError};
+    use crate::math::{Angle, Point3, UnitVec3, Vec3};
+    let k = DisjointKernel;
+    let (profile, rail) = phase_two_inputs();
+    let codes = [
+        k.sweep_profile_rail(&profile, &rail).err().map(|e| e.code),
+        k.pipe_rail(&rail, 20.0).err().map(|e| e.code),
+        k.revolve_profile(
+            &profile,
+            Point3::new(0.0, 0.0, -1000.0),
+            UnitVec3::Y,
+            Angle::from_deg(90.0),
+        )
+        .err()
+        .map(|e| e.code),
+        k.loft_profiles(&[profile.clone(), profile.clone()])
+            .err()
+            .map(|e| e.code),
+        k.extrude_curve(&profile, Vec3::new(100.0, 0.0, 0.0))
+            .err()
+            .map(|e| e.code),
+    ];
+    assert!(codes.iter().all(|c| *c == Some(KernelError::UNSUPPORTED)));
+}

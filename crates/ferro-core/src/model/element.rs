@@ -116,6 +116,9 @@ pub enum ElementBody {
     /// An annotation tag type (category `AnnotationTags`).
     AnnotationTagType(super::annotation_tag::AnnotationTagType),
     // wave1 WP8 kernel and model curves
+    /// A model line: a chain of curves (category `ModelLines`, ADR 0014
+    /// §4.1).
+    ModelCurve(super::model_curve::ModelCurve),
 }
 
 impl ElementBody {
@@ -161,6 +164,7 @@ impl ElementBody {
             ElementBody::AnnotationTag(_) => "annotation_tag",
             ElementBody::AnnotationTagType(_) => "annotation_tag_type",
             // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(_) => "model_curve",
         }
     }
 }
@@ -333,6 +337,7 @@ impl Element {
             ElementBody::Stair(_) | ElementBody::Railing(_) => Some(GeometrySource::Parametric),
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(_) => Some(GeometrySource::Direct),
             _ => None,
         }
     }
@@ -471,6 +476,13 @@ impl Element {
                     }
                     _ => false,
                 }
+            }
+            // wave1 WP8 kernel and model curves
+            (ElementBody::ModelCurve(a), ElementBody::ModelCurve(b)) => {
+                let pts = |m: &super::model_curve::ModelCurve| -> Vec<Point3> {
+                    m.curves().iter().flat_map(curve_points).collect()
+                };
+                rigid_motion(&pts(a), &pts(b))
             }
             _ => false,
         }

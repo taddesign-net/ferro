@@ -28,6 +28,7 @@ use super::stair_commands::*;
 // wave1 WP7 annotation
 use super::annotation_commands::*;
 // wave1 WP8 kernel and model curves
+use super::curve_commands::*;
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
 use crate::geom::{polygon, Plane};
@@ -474,6 +475,10 @@ pub(super) fn transform_elements(
                 Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
             }
             // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(m) => {
+                *m = m.transformed(t)?;
+                Ok(())
+            }
             ElementBody::Wall(w) => {
                 w.curve = match w.curve.transformed(t)? {
                     crate::geom::Curve::Line(l) => {
@@ -923,6 +928,8 @@ any_command!(
     CreateAnnotationTagType,
     SetAnnotationTagType,
     // wave1 WP8 kernel and model curves
+    CreateModelCurve,
+    SetModelCurve,
 );
 
 impl AnyCommand {

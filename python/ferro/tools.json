@@ -3333,7 +3333,7 @@
       "name": "get_phase_quantities"
     },
     {
-      "description": "Link elements with a relationship row (stored as data, saved, undoable). Order of `elements` by kind: join [first, second] (Revit Join Geometry between walls, floors and Forms: first wins where they overlap, second shows its body minus first's, regenerated through the kernel; between two walls whose ends meet it makes a butt corner where first runs through), cut [cutter, cut] (non-destructive void: the cut element, a wall, floor or Form, shows its body minus the cutter's, regenerated when either changes; a Form used only as a cutter becomes a hidden void), host [host, hosted], attach [attached, target], bounds [space, boundary], connect [a, b], aggregate [whole, part, ...]. Only elements with geometry. `phase`: the phase it is made in. Returns {relationship: uid}. Fails with ferro.model.invalid_relationship, missing_element or duplicate_relationship.",
+      "description": "Link elements with a relationship row (stored as data, saved, undoable). Order of `elements` by kind: join [first, second] (Revit Join Geometry between walls, floors and Forms: first wins where they overlap, second shows its body minus first's, regenerated through the kernel; between two walls whose ends meet it makes a butt corner where first runs through), cut [cutter, cut] (non-destructive void: the cut element, a wall, floor or Form, shows its body minus the cutter's, regenerated when either changes; a Form used only as a cutter becomes a hidden void), host [host, hosted], attach [attached, target], bounds [space, boundary], connect [a, b], aggregate [whole, part, ...], drive [model curve, wall] (the wall's location curve follows the model curve, which must be one horizontal line or arc; editing the wall's curve directly removes the row with the warning ferro.model.drive_removed). Only elements with geometry. `phase`: the phase it is made in. Returns {relationship: uid}. Fails with ferro.model.invalid_relationship, missing_element or duplicate_relationship.",
       "inputSchema": {
         "properties": {
           "elements": {
@@ -3358,7 +3358,8 @@
               "attach",
               "bounds",
               "connect",
-              "aggregate"
+              "aggregate",
+              "drive"
             ],
             "type": "string"
           },
@@ -7752,6 +7753,243 @@
         "type": "object"
       },
       "name": "get_journal"
+    },
+    {
+      "description": "Create a model curve (Revit model line, category model_lines): visible 3D curve geometry, open or closed, planar or not, that can drive a wall's location (create_relationship kind drive). Give exactly one of `curves`, `through_points` or `control_points`. Points are 3D (z kept). `host`: the Form being edited when the curve is drawn in it (deleted with that Form). Returns {element, length_mm}. Fails with ferro.model.invalid_curve_input, ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.degenerate or ferro.model.nurbs_unsupported.",
+      "inputSchema": {
+        "properties": {
+          "closed": {
+            "description": "through_points / control_points: close the curve back to the first point",
+            "type": "boolean"
+          },
+          "control_points": {
+            "description": "Control points (Rhino Curve)",
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "curves": {
+            "description": "Exact curves end to end (each end within 0.01 mm of the next start): a line {start, end} or the arc {start, mid, end} through mid.",
+            "items": {
+              "properties": {
+                "end": {
+                  "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "mid": {
+                  "description": "A point on the arc (omit for a line) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "start": {
+                  "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "degree": {
+            "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up (NURBS) fail with ferro.model.nurbs_unsupported until NURBS curves land.",
+            "maximum": 11,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "host": {
+            "description": "Form id the curve is drawn in",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Home level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "through_points": {
+            "description": "Points the curve passes through (interpolated, Rhino InterpCrv)",
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_model_curve"
+    },
+    {
+      "description": "Replace a model curve's shape (as create_model_curve: exactly one of `curves`, `through_points`, `control_points`) and / or `reverse` its direction. Walls it drives follow in the same step. Returns {element, length_mm}.",
+      "inputSchema": {
+        "properties": {
+          "closed": {
+            "description": "through_points / control_points: close the curve back to the first point",
+            "type": "boolean"
+          },
+          "control_points": {
+            "description": "Control points (Rhino Curve)",
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "curves": {
+            "description": "Exact curves end to end (each end within 0.01 mm of the next start): a line {start, end} or the arc {start, mid, end} through mid.",
+            "items": {
+              "properties": {
+                "end": {
+                  "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "mid": {
+                  "description": "A point on the arc (omit for a line) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "start": {
+                  "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "degree": {
+            "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up (NURBS) fail with ferro.model.nurbs_unsupported until NURBS curves land.",
+            "maximum": 11,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "model_curve": {
+            "description": "Model curve id",
+            "type": "integer"
+          },
+          "reverse": {
+            "description": "Run the curve the other way",
+            "type": "boolean"
+          },
+          "through_points": {
+            "description": "Points the curve passes through (interpolated, Rhino InterpCrv)",
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_curve"
+        ],
+        "type": "object"
+      },
+      "name": "set_model_curve"
     },
     {
       "description": "Start a new empty project.",

@@ -146,7 +146,7 @@ to the table of its area, as the ADR proposes them:
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | `ferro.floor.slope_edge` (the slope edge does not exist or is shorter than 0.5 mm; `Slope::through`: no horizontal outline edge), `ferro.roof.open_footprint` (under 3 points, no area, or edge settings not one per edge), `ferro.roof.self_intersecting`, `ferro.roof.concave_footprint` (until a straight skeleton lands), `ferro.roof.no_slope` (a slope-defining edge outside 0°–89°), `ferro.roof.profile_closed`, `ferro.roof.zero_depth`, `ferro.roof.thin`, `ferro.ceiling.open_outline`, `ferro.ceiling.slope_edge`, `ferro.ceiling.thin`, `ferro.model.not_a_roof`, `ferro.model.not_a_ceiling`, `ferro.wall.attach_outside` (warning: a wall attached to a roof is not under it everywhere and keeps its own top). Reused: `ferro.geom.degenerate` (slope steeper than 89°, negative overhang, `cut_off` not above the base, both or neither of `points` / `profile`), `ferro.geom.short_curve` (an edge under 0.5 mm, also where roof planes would meet in one), `ferro.geom.not_planar`, `ferro.geom.self_intersecting_profile`, `ferro.geom.offset_too_large` (thickness folds an extrusion profile) |
 | Circulation and rooms (ADR 0015 §5) | `ferro.stair.no_height` (top not above base), `ferro.stair.too_steep` (warning: riser above the type's max or tread below its min), `ferro.stair.run_overlap` (runs overlap in plan with under 2000 mm headroom), `ferro.stair.invalid_run` (no run, run under 0.5 mm long or wide, more landings than gaps, landing outline under 3 points), `ferro.stair.too_few_risers` (fewer risers than runs), `ferro.railing.too_short` (rail under 0.5 mm or 2 points), `ferro.railing.no_host` (the host is gone or cannot host a railing; a warning at regeneration), `ferro.room.not_enclosed` (warning), `ferro.room.redundant` (warning), `ferro.model.not_a_stair`, `ferro.model.not_a_railing`, `ferro.model.not_a_room`; room separation lines use `ferro.geom.short_curve` |
 | Annotation (ADR 0016) | `ferro.annotation.empty_text`, `text_too_long` (over 4096 characters), `invalid_text_height` (paper 0.5–100 mm, model 1 mm–100 m), `invalid_text_width` (a wrap width of `VERTEX_TOL` or less), `invalid_text_frame` (`x_dir` / `up` zero or parallel), `leader_too_short` (a leader point within `VERTEX_TOL` of the text or its elbow), `too_many_leaders` (over 16), `not_a_text_note`, `not_taggable` (types, materials, phases, views, design options, levels, annotation; a tag type of another category; no head and no geometry; a blank label key), `invalid_dimension` (too few or too many references for the kind, consecutive points within `VERTEX_TOL`, zero normal, linear without a direction in the plane, a direction on another kind, an unknown or unplaceable anchor, a negative witness gap or extension), `dimension_reference_lost` (warning: an anchor is gone or its element deleted; the last point is kept); plus `ferro.model.not_a_view`, `wrong_type`, `not_found`, `out_of_extent`, `pinned` |
-| Model curves (ADR 0014 §4) | |
+| Model curves (ADR 0014 §4) | `ferro.model.invalid_curve_input` (not exactly one of `curves`, `through_points`, `control_points`), `ferro.model.nurbs_unsupported` (a curve of degree 2 or more before `NurbsCurve` exists), `ferro.model.not_a_model_curve`; warnings `ferro.model.drive_removed` (a driven wall's curve was edited directly; the row is removed), `ferro.model.drive_unsupported` (the driving chain cannot be a wall's location curve; the wall keeps its last curve) |
 
 Script codes. `run_python` (ADR 0005 part 2, §6.2) reports these as the
 first failure; failures of the script's last failed tool call follow:
@@ -193,7 +193,8 @@ vs `Document`.)
 
 ## 4.9 The geometry kernel (D-78, ADR 0007)
 
-Booleans (and later blends, offsets and curved primitives) go through the
+Booleans, sweeps, pipes, revolves, lofts and curve extrusions (and later
+blends and offsets) go through the
 `Kernel` trait (`ferro_core::algo`). `ferro-core` only defines it; the
 `ferro-kernel` crate implements it on solidcore and is the only crate that
 depends on solidcore.
@@ -211,6 +212,18 @@ depends on solidcore.
   vertices and edges; `faces` maps every result face to its input faces
   (`FromA` / `FromB`, none for a new face); `lineage` says what happened to
   `a`'s faces (D-25).
+- **Phase 2 operations (ADR 0014 §5, M7-7.11.16).** `sweep_profile_rail(profile,
+  rail)` (Sweep1, Roadlike frame: the profile's up axis stays in the
+  vertical plane through the rail tangent; a vertical rail is
+  `ferro.kernel.unsupported`), `pipe_rail(rail, radius)`,
+  `revolve_profile(profile, origin, axis, angle)` (angle in (0, 2π]),
+  `loft_profiles(profiles)` (two or more single-loop profiles, degree up to
+  3) and `extrude_curve(profile, direction)` (straight, may lean). Rails are
+  line / arc chains whose ends meet within `VERTEX_TOL`. solidcore builds
+  the exact B-rep; the result is a closed `Body` faceted at the facet preset
+  (chord 0.1 mm, 7.5°), the facets of one curved face sharing a
+  `smooth_group`, every face new in `lineage`. A kernel that does not
+  implement one answers `ferro.kernel.unsupported` (the trait default).
 - **Tolerances (D-06).** Before the call, faces of `b` within `VERTEX_TOL`
   of a plane of `a` are snapped onto it (a 0.001 mm gap, step or skin is
   nothing). After it, result points within `VERTEX_TOL` are one vertex
@@ -281,3 +294,15 @@ points, heads and point references (a `plane` facing turns; element
 references follow their elements). `mirror_elements` mirrors positions and
 keeps text readable (the baseline is reversed). `delete_elements` of a view
 deletes its view annotation, of a tagged element its tags.
+
+## 4.12 Model curves (ADR 0014 §4, §7)
+
+| Command | What |
+|---|---|
+| `create_model_curve {curves? \| through_points? \| control_points?, degree?: 3, closed?: false, level?, host?, name?}` | Create a `ModelCurve` (§3.8). `curves`: exact curves end to end, each `{start, end}` (a line) or `{start, mid, end}` (the arc through `mid`). `through_points` (interpolated) / `control_points` with `degree`: degree 1 is the polyline through the points (`closed` adds the closing segment); degree 2 and up fail `ferro.model.nurbs_unsupported` until M7-7.11.1. Points are 3D, mm. `host`: the Form being edited (`ferro.model.not_a_form` otherwise). Output: `element`, `length_mm` |
+| `set_model_curve {model_curve, curves? \| through_points? \| control_points?, degree?, closed?, reverse?: false}` | Replace the chain (as `create_model_curve`) and / or reverse it. Walls it drives follow in the same transaction. Output: `element`, `length_mm` |
+
+Chains fail with `ferro.geom.loop_not_connected` (a joint farther apart
+than `VERTEX_TOL`), `ferro.geom.short_curve` (a curve shorter than
+`SHORT_CURVE_TOL`) and `ferro.geom.degenerate` (no curve, collinear arc
+points, a degree outside 1 to 11, too few points, beyond 10 km).

@@ -40,6 +40,7 @@ pub mod stair_commands;
 // wave1 WP7 annotation
 pub mod annotation_commands;
 // wave1 WP8 kernel and model curves
+pub mod curve_commands;
 
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
@@ -102,3 +103,5 @@ mod circulation_tests;
 #[cfg(test)]
 mod annotation_tests;
 // wave1 WP8 kernel and model curves
+#[cfg(test)]
+mod curve_tests;

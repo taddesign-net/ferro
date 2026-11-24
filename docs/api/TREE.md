@@ -759,13 +759,14 @@ Curve–curve and curve–plane intersection (ADR 0014 §3). Candidates come fro
 
 ### `ferro_core::algo::kernel`
 
-The kernel seam (ADR 0007, D-78): operations Ferro's own planar algorithms do not cover (booleans first; blends, offsets and curved primitives later) go through the [`Kernel`] trait. `ferro-core` only defines the trait and its data; an implementation (the `ferro-kernel` crate, on solidcore) is injected into a `Session` like its `IdSource`. `ferro-core` never depends on a kernel library.
+The kernel seam (ADR 0007, D-78): operations Ferro's own planar algorithms do not cover (booleans; sweeps, pipes, revolves, lofts and curve extrusions, ADR 0014 §5 phase 2; blends and offsets later) go through the [`Kernel`] trait. `ferro-core` only defines the trait and its data; an implementation (the `ferro-kernel` crate, on solidcore) is injected into a `Session` like its `IdSource`. `ferro-core` never depends on a kernel library.
 
 - enum `BooleanOp` — Which boolean a [`Kernel::boolean`] computes: a value passed to the
 - enum `FaceSource` — One input face an output face came from (D-25 lineage across two
 - struct `KernelResult` — The result of a kernel operation on operand `a` (and `b`).
 - struct `KernelError` — A kernel failure with a stable code (`ferro.kernel.*`, §5.6) and a human
 - fn `KernelError::new` — A failure with `code` (one of the constants above) and `message`.
+- fn `KernelError::not_implemented` — `ferro.kernel.unsupported` for an operation `kernel` does not
 - fn `KernelError::unavailable` — `ferro.kernel.unavailable`: what a kernel command reports when its
 - trait `Kernel` — A B-rep kernel behind Ferro's seam (ADR 0007). Implementations are pure
 
@@ -1607,6 +1608,27 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 - fn `EnvironmentalAsset::gwp_stages` — The stages as `(key, value)` pairs in life-cycle order; keys are the
 - struct `CostAsset` — Unit price for estimates.
 
+### `ferro_core::model::model_curve`
+
+Model curves (ADR 0014 §4.1) and the `drive` relationship (§6.3).
+
+- const `MAX_CHAIN_CURVES` — Most curves in one model curve's chain.
+- struct `ModelCurve` — A model line: a chain of curves, each `end()` within `VERTEX_TOL` of the
+- fn `ModelCurve::from_curves` — A model curve along `curves`, in order.
+- fn `ModelCurve::validate` — Check the chain: one to [`MAX_CHAIN_CURVES`] curves
+- fn `ModelCurve::curves` — The curves of the chain, in order.
+- fn `ModelCurve::start` — Start of the first curve (mm).
+- fn `ModelCurve::end` — End of the last curve (mm).
+- fn `ModelCurve::length` — Exact length (mm): the sum of the curves' lengths.
+- fn `ModelCurve::is_closed` — `true` when the chain ends where it starts (within `VERTEX_TOL`).
+- fn `ModelCurve::reversed` — The same chain run the other way.
+- fn `ModelCurve::transformed` — The chain under `t`.
+- fn `ModelCurve::polyline` — Points along the chain at the facet preset (each curve's
+- fn `ModelCurve::wall_curve` — The location curve this chain gives a wall it drives (ADR 0014
+- fn `validate_drive` — Check a `drive` row against `doc` (called by `Relationship::validate`,
+- struct `DriveUpdates` — What the `drive` rows (ADR 0014 §6.3) do in one transaction, from the
+- fn `drive_updates` — The `drive` rows' effect: for each row `[model curve, wall]` in `work`,
+
 ### `ferro_core::model::parameter`
 
 - enum `ParamValue` — A typed parameter value (D-15, ADR 0004 §2). Lengths in mm, angles in
@@ -1991,6 +2013,16 @@ Core commands (milestone 1) and the dispatch enum; BIM commands live in `bim_com
 - struct `SetCategory` — Classify directly edited geometry as a BIM category (D-12, ADR 0004),
 - struct `SetProjectName` — Rename the project and / or switch project-wide behaviour: with
 - fn `AnyCommand::from_tool` — Build from a tool name and JSON arguments (MCP).
+
+### `ferro_core::ops::curve_commands`
+
+Model curve commands (ADR 0014 §7, M7-7.11.6): `create_model_curve` and `set_model_curve`. Points are mm in model coordinates (z kept: model curves are 3D).
+
+- const `MAX_DEGREE` — Highest degree a curve may have (Rhino's maximum, ADR 0014 §1.1).
+- struct `CurvePoints` — One curve of a chain by its points: a line `start` → `end`, or the arc
+- fn `CurvePoints::curve` — The exact curve.
+- struct `CreateModelCurve` — Create a `ModelCurve` (category `ModelLines`, ADR 0014 §4.1) from
+- struct `SetModelCurve` — Replace a model curve's chain (grip and control-point edits) from
 
 ### `ferro_core::ops::design_option_commands`
 
@@ -2418,8 +2450,27 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 
 [`SolidcoreKernel`]: Ferro's [`Kernel`] on solidcore (ADR 0007).
 
+- fn `fixes` — Every upstream bug-fix flag on, process-wide, once (as SolidCraft and
 - struct `SolidcoreKernel` — Ferro's B-rep kernel on solidcore (tangency-labs, safe-Rust SMLib port,
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
+- fn `failed`
+- fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
+
+### `ferro_kernel::sweep`
+
+Phase 2 of ADR 0014 §5: sweeps, pipes, revolves, lofts and curve extrusions on solidcore. solidcore builds the exact B-rep; it is meshed at the facet preset (chord 0.1 mm, 7.5°) and handed back as a Ferro `Body`, the facets of each curved face sharing a smooth group.
+
+- const `FACET_CHORD` — The facet preset's chord (mm, ADR 0014 §2): how far a facet may stand
+- const `FACET_ANGLE` — The facet preset's angle (radians, 7.5°, as arcs are faceted in `geom`).
+- fn `sc_curve` — A Ferro curve as a solidcore sweep curve (exact: lines and arcs).
+- struct `Facets` — The facets of a solidcore result, each triangle with its record face.
+- fn `facets` — Mesh `body` at the facet preset.
+- fn `solid_of` — Facets as a Ferro solid: points merged and coplanar facets joined at
+- fn `sweep_profile_rail` — The Roadlike sweep of `profile` along `rail` (see `Kernel`).
+- fn `pipe_rail` — A pipe of `radius` along `rail` (see `Kernel`).
+- fn `revolve_profile` — `profile` turned about an axis (see `Kernel`).
+- fn `loft_profiles` — A loft through `profiles` (see `Kernel`).
+- fn `extrude_curve` — `profile` extruded by `direction` (see `Kernel`).
 
 ## `ferro-mcp`
 
@@ -2777,6 +2828,14 @@ Ferro Link (D-65): lets an agent drive the Ferro app that is open on the same co
 - fn `send` — Send one request to the app and wait for its answer.
 - fn `read_request` — Read one request line from a client (app side).
 - fn `write_response` — Write one response line (app side).
+
+### `ferro_tools::model_curve`
+
+Model curve tools (ADR 0014 §7, M7-7.11.6): `create_model_curve`, `set_model_curve`, the unit conversion of their point lists, and the summary fields of a model curve.
+
+- fn `tools` — Tool definitions for model curves.
+- fn `normalize` — Convert the point lists of the model curve tools to mm (`curves`,
+- fn `summary` — Summary fields of a model curve: its curves as stored, length, whether
 
 ### `ferro_tools::parameter`
 

@@ -86,6 +86,8 @@ fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
+    // Model curves (kind `model_curve`, category `model_lines`) and `drive`
+    // rows are new in 8; version 7 files have none. Nothing to rewrite.
     Ok(())
 }
 
