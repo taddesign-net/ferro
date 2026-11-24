@@ -1,426 +1,617 @@
-//! The Ferro logo (ADR 0010 §1): an iron-orange "F" built from three
-//! extruded steel bars (a stem and two flanges, seen as blocks with a lit
-//! top and a shaded side) on a dark steel rounded square.
+//! The Ferro logo (ADR 0010 §1, ADR 0011): an iron ingot in isometric view
+//! that is also the element tile of iron: **Fe** cut out of the front face,
+//! a small **26** in the corner of the top face, a rust spot in the front
+//! face's corner.
 //!
-//! The drawing is one list of shapes in a unit square ([`shapes`]). The
-//! same list is painted with egui shapes ([`paint_logo`], [`paint_logo_in`]:
-//! Ribbon, Start screen, About) and rasterised here without any image
-//! dependency ([`rasterize`]: the window / Dock icon, and the PNGs that
-//! `packaging/make-icns.sh` turns into `packaging/Ferro.icns`).
+//! The drawing is a list of [`Mark`]s in a 64 × 64 box (y down), so the
+//! same shapes are painted with egui ([`paint_logo`]), rasterised for the
+//! window / Dock icon ([`app_icon`]) and written as SVG to `brand/logo/`
+//! (see `brand/README.md`). Detail drops with the drawn size, like the
+//! TaD mark: 26 from 48 px, e from 25 px, below that a bold F and the spot.
 
-use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use crate::theme::{self, LogoInks};
+use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 
-/// Brand colour: warm iron orange (#D9622B), the front of the "F".
-pub const BRAND: Color32 = Color32::from_rgb(0xD9, 0x62, 0x2B);
-/// Lit top faces of the bars.
-pub const BRAND_LIGHT: Color32 = Color32::from_rgb(0xF4, 0x8E, 0x52);
-/// Shaded side faces of the bars.
-pub const BRAND_DARK: Color32 = Color32::from_rgb(0x9C, 0x3E, 0x17);
-/// Dark steel (#2B2F36), the tile behind the "F".
-pub const STEEL: Color32 = Color32::from_rgb(0x2B, 0x2F, 0x36);
-/// The tile's bevelled rim.
-const STEEL_RIM: Color32 = Color32::from_rgb(0x45, 0x4C, 0x57);
+/// Side of the logo box, in box units.
+const BOX: f32 = 64.0;
+/// Drawn size (px) from which the top face shows 26.
+const FULL_PX: f32 = 48.0;
+/// Drawn size (px) up to which the small mark is used (bold F, no e).
+const SMALL_PX: f32 = 24.0;
 
-/// One shape of the logo, in unit coordinates (0..1, y down).
-#[derive(Debug, Clone, PartialEq)]
-pub enum LogoShape {
-    /// A filled rounded rectangle `[min, max]` with corner `radius`.
-    RoundRect {
-        min: [f32; 2],
-        max: [f32; 2],
-        radius: f32,
-        color: Color32,
-    },
-    /// A filled convex polygon (any winding).
-    Polygon {
-        points: Vec<[f32; 2]>,
-        color: Color32,
-    },
+/// What the logo is drawn on; picks its [`LogoInks`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ground {
+    /// A light background.
+    Light,
+    /// A dark background.
+    Dark,
+    /// The green app tile ([`theme::APP_TILE`]).
+    App,
 }
 
-/// The logo, back to front, in the unit square (y down). Every polygon is
-/// convex, so it paints with `Shape::convex_polygon` and rasterises with a
-/// half-plane test.
-pub fn shapes() -> Vec<LogoShape> {
-    // The F's front face: stem and two flanges (y down); the bars are
-    // extruded backwards, which projects up and to the right by `d`.
-    let (ox, oy) = (-0.018_f32, 0.018_f32);
-    let p = |x: f32, y: f32| [x + ox, y + oy];
-    let d = 0.085;
-    let e = 0.01; // back faces tuck under the front ones (no seams)
-    let (x0, x1) = (0.25, 0.41); // stem
-    let (yt, yb) = (0.25, 0.80);
-    let (top_r, top_b) = (0.70, 0.39); // top flange right, bottom
-    let (mid_r, mid_t, mid_b) = (0.62, 0.48, 0.60); // middle flange
-    let poly = |pts: &[[f32; 2]], color| LogoShape::Polygon {
-        points: pts.iter().map(|q| p(q[0], q[1])).collect(),
-        color,
+impl Ground {
+    fn inks(self) -> &'static LogoInks {
+        match self {
+            Ground::Light => &theme::LOGO_LIGHT,
+            Ground::Dark => &theme::LOGO_DARK,
+            Ground::App => &theme::LOGO_APP,
+        }
+    }
+}
+
+/// One drawn element of the logo, in box units.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Mark {
+    /// A filled convex polygon.
+    Fill(Vec<[f32; 2]>, Color32),
+    /// A round-capped polyline of the given width.
+    Line(Vec<[f32; 2]>, f32, Color32),
+}
+
+/// The block: an iron ingot in 30° isometric view, with a wide front face
+/// like the element tile of F-04. Front edge `A` (32 units), depth `B`
+/// (16 units), height 24 units.
+const TOP_LEFT: [f32; 2] = [11.2, 16.0];
+const A: [f32; 2] = [27.713, 16.0];
+const B: [f32; 2] = [13.856, -8.0];
+const H: f32 = 24.0;
+
+/// A plane of the block with its own 2D units: `(x, y)` → box point.
+#[derive(Clone, Copy)]
+struct Plane {
+    origin: [f32; 2],
+    x: [f32; 2],
+    y: [f32; 2],
+}
+
+impl Plane {
+    /// The front face, 32 × 24 units, origin at its top-left corner,
+    /// x along the front edge, y down.
+    const FRONT: Plane = Plane {
+        origin: TOP_LEFT,
+        x: [A[0] / 32.0, A[1] / 32.0],
+        y: [0.0, 1.0],
     };
-    let rect = |a: [f32; 2], b: [f32; 2], color| LogoShape::RoundRect {
-        min: p(a[0], a[1]),
-        max: p(b[0], b[1]),
-        radius: 0.0,
-        color,
+    /// The top face, 32 × 16 units, origin at its back-left corner, x
+    /// along the front edge (the reading direction), y towards the front.
+    const TOP: Plane = Plane {
+        origin: [TOP_LEFT[0] + B[0], TOP_LEFT[1] + B[1]],
+        x: [A[0] / 32.0, A[1] / 32.0],
+        y: [-B[0] / 16.0, -B[1] / 16.0],
     };
+
+    fn at(self, x: f32, y: f32) -> [f32; 2] {
+        [
+            self.origin[0] + x * self.x[0] + y * self.y[0],
+            self.origin[1] + x * self.x[1] + y * self.y[1],
+        ]
+    }
+
+    fn rect(self, x0: f32, x1: f32, y0: f32, y1: f32) -> Vec<[f32; 2]> {
+        vec![
+            self.at(x0, y0),
+            self.at(x1, y0),
+            self.at(x1, y1),
+            self.at(x0, y1),
+        ]
+    }
+
+    fn map(self, pts: &[[f32; 2]]) -> Vec<[f32; 2]> {
+        pts.iter().map(|p| self.at(p[0], p[1])).collect()
+    }
+}
+
+fn add(p: [f32; 2], q: [f32; 2]) -> [f32; 2] {
+    [p[0] + q[0], p[1] + q[1]]
+}
+
+/// Points of a circular arc in plane units, angles in degrees (y down, so
+/// negative angles turn upwards).
+fn arc(cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<[f32; 2]> {
+    const N: usize = 28;
+    (0..=N)
+        .map(|i| {
+            let a = (a0 + (a1 - a0) * i as f32 / N as f32).to_radians();
+            [cx + r * a.cos(), cy + r * a.sin()]
+        })
+        .collect()
+}
+
+/// The glyph e beside the F, in front-face units.
+fn glyph_e() -> Vec<Vec<[f32; 2]>> {
+    let (cx, cy, r) = (19.6, 14.4, 4.6);
     vec![
-        // The tile: rim, then face.
-        LogoShape::RoundRect {
-            min: [0.0, 0.0],
-            max: [1.0, 1.0],
-            radius: 0.22,
-            color: STEEL_RIM,
-        },
-        LogoShape::RoundRect {
-            min: [0.028, 0.028],
-            max: [0.972, 0.972],
-            radius: 0.195,
-            color: STEEL,
-        },
-        // Shaded sides: stem below the middle flange, stem between the
-        // flanges, top flange end, middle flange end.
-        poly(
-            &[
-                [x1 - e, mid_b],
-                [x1 + d, mid_b - d],
-                [x1 + d, yb - d],
-                [x1 - e, yb],
-            ],
-            BRAND_DARK,
-        ),
-        poly(
-            &[
-                [x1 - e, top_b],
-                [x1 + d, top_b - d],
-                [x1 + d, mid_t - d],
-                [x1 - e, mid_t],
-            ],
-            BRAND_DARK,
-        ),
-        poly(
-            &[
-                [top_r - e, yt],
-                [top_r + d, yt - d],
-                [top_r + d, top_b - d],
-                [top_r - e, top_b],
-            ],
-            BRAND_DARK,
-        ),
-        poly(
-            &[
-                [mid_r - e, mid_t],
-                [mid_r + d, mid_t - d],
-                [mid_r + d, mid_b - d],
-                [mid_r - e, mid_b],
-            ],
-            BRAND_DARK,
-        ),
-        // Lit tops: top flange (over the stem too), middle flange.
-        poly(
-            &[
-                [x0, yt + e],
-                [top_r, yt + e],
-                [top_r + d, yt - d],
-                [x0 + d, yt - d],
-            ],
-            BRAND_LIGHT,
-        ),
-        poly(
-            &[
-                [x1, mid_t + e],
-                [mid_r, mid_t + e],
-                [mid_r + d, mid_t - d],
-                [x1 + d, mid_t - d],
-            ],
-            BRAND_LIGHT,
-        ),
-        // The front of the F.
-        rect([x0, yt], [x1, yb], BRAND),
-        rect([x0, yt], [top_r, top_b], BRAND),
-        rect([x0, mid_t], [mid_r, mid_b], BRAND),
+        vec![[cx - r, cy], [cx + r, cy]],
+        arc(cx, cy, r, 0.0, -318.0),
     ]
 }
 
+/// The small 26 in the back-left corner of the top face, in top-face units.
+fn glyphs_26() -> Vec<Vec<[f32; 2]>> {
+    let k = 8.0;
+    let at = |pts: Vec<[f32; 2]>| -> Vec<[f32; 2]> {
+        pts.iter()
+            .map(|p| [2.6 + p[0] * k, 0.6 + p[1] * k])
+            .collect()
+    };
+    let mut two = arc(0.27, 0.40, 0.13, -170.0, 35.0);
+    two.extend([[0.13, 0.74], [0.43, 0.74]]);
+    vec![
+        at(two),
+        at(arc(0.70, 0.60, 0.14, 0.0, 360.0)),
+        at(arc(0.86, 0.60, 0.30, -95.0, -180.0)),
+    ]
+}
+
+/// The logo's marks with `inks`, for a drawing `px` pixels wide, back to
+/// front.
+pub fn marks(inks: &LogoInks, px: f32) -> Vec<Mark> {
+    let tl = TOP_LEFT;
+    let tr = add(tl, A);
+    let down = [0.0, H];
+    let mut m = vec![
+        Mark::Fill(vec![tl, add(tl, B), add(tr, B), tr], inks.soft),
+        Mark::Fill(
+            vec![tr, add(tr, B), add(add(tr, B), down), add(tr, down)],
+            inks.deep,
+        ),
+        Mark::Fill(vec![tl, tr, add(tr, down), add(tl, down)], inks.ink),
+    ];
+    let f = Plane::FRONT;
+    if px <= SMALL_PX {
+        // Bold F and a large spot: the e and 26 would be mush.
+        m.push(Mark::Fill(f.rect(6.0, 11.0, 4.0, 20.0), inks.cut));
+        m.push(Mark::Fill(f.rect(6.0, 18.0, 4.0, 9.0), inks.cut));
+        m.push(Mark::Fill(f.rect(6.0, 16.0, 10.5, 15.0), inks.cut));
+        m.push(Mark::Fill(f.rect(22.0, 28.5, 4.0, 10.5), inks.accent));
+        return m;
+    }
+    m.push(Mark::Fill(f.rect(4.0, 7.4, 5.0, 19.0), inks.cut));
+    m.push(Mark::Fill(f.rect(4.0, 12.5, 5.0, 8.4), inks.cut));
+    m.push(Mark::Fill(f.rect(4.0, 11.0, 10.6, 13.8), inks.cut));
+    for g in glyph_e() {
+        m.push(Mark::Line(f.map(&g), 2.8, inks.cut));
+    }
+    if px >= FULL_PX {
+        for g in glyphs_26() {
+            m.push(Mark::Line(Plane::TOP.map(&g), 1.2, inks.ink));
+        }
+    }
+    m.push(Mark::Fill(f.rect(26.0, 29.6, 3.0, 6.6), inks.accent));
+    m
+}
+
+// ------------------------------------------------------------- egui
+
 /// Allocate a `size` × `size` point square in `ui` and draw the logo in it.
 ///
-/// The response senses clicks (the Ribbon uses it as the Home button).
+/// The response senses clicks (the ribbon uses it as the Home button).
 pub fn paint_logo(ui: &mut egui::Ui, size: f32) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
     paint_logo_in(ui.painter(), rect);
     resp
 }
 
-/// Draw the logo into the largest square centred in `rect` (any painter).
+/// Draw the logo into `rect` (any painter: viewport overlays, About), in
+/// the inks of the painter's light or dark mode.
 pub fn paint_logo_in(painter: &egui::Painter, rect: Rect) {
+    let ground = if painter.ctx().global_style().visuals.dark_mode {
+        Ground::Dark
+    } else {
+        Ground::Light
+    };
+    paint_on(painter, rect, ground);
+}
+
+/// Draw the logo on `ground` into the square centred in `rect`.
+pub fn paint_on(painter: &egui::Painter, rect: Rect, ground: Ground) {
     let s = rect.width().min(rect.height());
-    if s <= 0.0 {
-        return;
-    }
     let r = Rect::from_center_size(rect.center(), Vec2::splat(s));
-    let at = |q: [f32; 2]| Pos2::new(r.min.x + q[0] * s, r.min.y + q[1] * s);
-    for shape in shapes() {
-        match shape {
-            LogoShape::RoundRect {
-                min,
-                max,
-                radius,
-                color,
-            } => {
-                let cr = CornerRadius::same((radius * s).round().clamp(0.0, 255.0) as u8);
-                painter.rect_filled(Rect::from_min_max(at(min), at(max)), cr, color);
+    let k = s / BOX;
+    let at = |p: &[f32; 2]| Pos2::new(r.min.x + p[0] * k, r.min.y + p[1] * k);
+    let px = s * painter.ctx().pixels_per_point();
+    for mark in marks(ground.inks(), px) {
+        match mark {
+            Mark::Fill(pts, c) => {
+                painter.add(Shape::convex_polygon(
+                    pts.iter().map(at).collect(),
+                    c,
+                    Stroke::NONE,
+                ));
             }
-            LogoShape::Polygon { points, color } => {
-                let pts = points.into_iter().map(at).collect();
-                painter.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+            Mark::Line(pts, w, c) => {
+                painter.add(Shape::line(
+                    pts.iter().map(at).collect(),
+                    Stroke::new(w * k, c),
+                ));
             }
         }
     }
 }
 
-/// Whether unit point `q` lies in `shape`.
-fn contains(shape: &LogoShape, q: [f32; 2]) -> bool {
-    match shape {
-        LogoShape::RoundRect {
-            min, max, radius, ..
-        } => {
-            let c = [(min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5];
-            let h = [(max[0] - min[0]) * 0.5, (max[1] - min[1]) * 0.5];
-            let r = radius.min(h[0]).min(h[1]).max(0.0);
-            let dx = (q[0] - c[0]).abs() - (h[0] - r);
-            let dy = (q[1] - c[1]).abs() - (h[1] - r);
-            let outside = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
-            outside + dx.max(dy).min(0.0) <= r
-        }
-        LogoShape::Polygon { points, .. } => {
-            let n = points.len();
-            if n < 3 {
-                return false;
-            }
-            let (mut pos, mut neg) = (false, false);
-            for i in 0..n {
-                let a = points[i];
-                let b = points[(i + 1) % n];
-                let cross = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
-                pos |= cross > 0.0;
-                neg |= cross < 0.0;
-                if pos && neg {
-                    return false;
-                }
-            }
-            true
-        }
+// ------------------------------------------------------------- raster
+
+/// Box-unit bounds of a mark, grown by half its line width.
+fn bounds(m: &Mark) -> [f32; 4] {
+    let (pts, pad) = match m {
+        Mark::Fill(p, _) => (p, 0.0),
+        Mark::Line(p, w, _) => (p, w / 2.0),
+    };
+    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for p in pts {
+        b = [
+            b[0].min(p[0]),
+            b[1].min(p[1]),
+            b[2].max(p[0]),
+            b[3].max(p[1]),
+        ];
+    }
+    [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
+}
+
+/// Is `q` inside the convex polygon `pts` (either winding)?
+fn in_convex(pts: &[[f32; 2]], q: [f32; 2]) -> bool {
+    let (mut pos, mut neg) = (false, false);
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        let cross = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+        pos |= cross > 0.0;
+        neg |= cross < 0.0;
+    }
+    !(pos && neg)
+}
+
+/// Is `q` within `w / 2` of the polyline `pts`?
+fn near_line(pts: &[[f32; 2]], w: f32, q: [f32; 2]) -> bool {
+    let r2 = (w / 2.0) * (w / 2.0);
+    pts.windows(2).any(|s| {
+        let (a, b) = (s[0], s[1]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let len2 = dx * dx + dy * dy;
+        let t = if len2 > 0.0 {
+            (((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let (ex, ey) = (a[0] + t * dx - q[0], a[1] + t * dy - q[1]);
+        ex * ex + ey * ey <= r2
+    })
+}
+
+/// Is `(x, y)` inside the rounded square at `min` of side `side`?
+fn in_round_square(x: f32, y: f32, min: f32, side: f32, radius: f32) -> bool {
+    let (lo, hi) = (min + radius, min + side - radius);
+    let cx = x.clamp(lo, hi);
+    let cy = y.clamp(lo, hi);
+    x >= min && y >= min && x <= min + side && y <= min + side && {
+        let (dx, dy) = (x - cx, y - cy);
+        dx * dx + dy * dy <= radius * radius
     }
 }
 
-fn color_of(shape: &LogoShape) -> Color32 {
-    match shape {
-        LogoShape::RoundRect { color, .. } | LogoShape::Polygon { color, .. } => *color,
-    }
-}
-
-/// The logo as `size` × `size` RGBA pixels (straight alpha, rows top to
-/// bottom), anti-aliased with 4 × 4 samples per pixel, with a transparent
-/// `margin` (fraction of `size`, clamped to 0..0.4) on every side: macOS
-/// app icons keep about 10 % free around the tile. `size` 0 gives an empty
-/// buffer.
-pub fn rasterize(size: u32, margin: f32) -> Vec<u8> {
-    let m = margin.clamp(0.0, 0.4);
-    let scale = 1.0 / (1.0 - 2.0 * m);
-    const N: u32 = 4;
-    let shapes = shapes();
-    let mut out = Vec::with_capacity((size as usize).pow(2) * 4);
-    let inv = 1.0 / (size.max(1) * N) as f32;
+/// The app icon as straight-alpha RGBA, `size` × `size` pixels: the logo
+/// on a rounded green tile with the macOS margin (tile 824 / 1024).
+///
+/// Pure and deterministic; 4 × 4 samples per pixel. `size` 0 gives an
+/// empty buffer.
+pub fn app_icon_rgba(size: u32) -> Vec<u8> {
+    let n = size as f32;
+    let tile_min = n * 100.0 / 1024.0;
+    let tile = n * 824.0 / 1024.0;
+    let radius = tile * 0.225;
+    let box_side = tile * 0.92;
+    let box_min = tile_min + (tile - box_side) / 2.0;
+    let k = box_side / BOX;
+    let marks: Vec<(Mark, [f32; 4])> = marks(Ground::App.inks(), box_side)
+        .into_iter()
+        .map(|m| {
+            let b = bounds(&m);
+            (m, b)
+        })
+        .collect();
+    let tile_c = theme::APP_TILE;
+    let mut out = Vec::with_capacity((size * size * 4) as usize);
+    const S: u32 = 4;
     for py in 0..size {
         for px in 0..size {
-            let mut acc = [0.0_f32; 4]; // premultiplied
-            for sy in 0..N {
-                for sx in 0..N {
-                    let q = [
-                        (((px * N + sx) as f32 + 0.5) * inv - m) * scale,
-                        (((py * N + sy) as f32 + 0.5) * inv - m) * scale,
-                    ];
-                    // Shapes are opaque: the topmost one containing q wins.
-                    if let Some(s) = shapes.iter().rev().find(|s| contains(s, q)) {
-                        let c = color_of(s);
-                        acc[0] += c.r() as f32;
-                        acc[1] += c.g() as f32;
-                        acc[2] += c.b() as f32;
-                        acc[3] += 255.0;
+            let mut acc = [0.0f32; 4];
+            for sy in 0..S {
+                for sx in 0..S {
+                    let x = px as f32 + (sx as f32 + 0.5) / S as f32;
+                    let y = py as f32 + (sy as f32 + 0.5) / S as f32;
+                    if !in_round_square(x, y, tile_min, tile, radius) {
+                        continue;
                     }
+                    let q = [(x - box_min) / k, (y - box_min) / k];
+                    let mut c = tile_c;
+                    for (m, b) in &marks {
+                        if q[0] < b[0] || q[1] < b[1] || q[0] > b[2] || q[1] > b[3] {
+                            continue;
+                        }
+                        match m {
+                            Mark::Fill(p, mc) if in_convex(p, q) => c = *mc,
+                            Mark::Line(p, w, mc) if near_line(p, *w, q) => c = *mc,
+                            _ => {}
+                        }
+                    }
+                    acc[0] += c.r() as f32;
+                    acc[1] += c.g() as f32;
+                    acc[2] += c.b() as f32;
+                    acc[3] += 1.0;
                 }
             }
-            let k = (N * N) as f32;
-            let a = acc[3] / k;
-            if a <= 0.0 {
-                out.extend_from_slice(&[0, 0, 0, 0]);
+            if acc[3] == 0.0 {
+                out.extend([0, 0, 0, 0]);
             } else {
-                let un = |v: f32| (v / acc[3] * 255.0).round().clamp(0.0, 255.0) as u8;
-                out.extend_from_slice(&[un(acc[0]), un(acc[1]), un(acc[2]), a.round() as u8]);
+                let a = acc[3];
+                out.extend([
+                    (acc[0] / a).round() as u8,
+                    (acc[1] / a).round() as u8,
+                    (acc[2] / a).round() as u8,
+                    (a / (S * S) as f32 * 255.0).round() as u8,
+                ]);
             }
         }
     }
     out
 }
 
-/// Margin of the app icon (window, Dock, `Ferro.icns`), as on macOS.
-pub const ICON_MARGIN: f32 = 0.09;
-
-/// The window / Dock icon (`size` × `size`, with [`ICON_MARGIN`]).
-pub fn icon_data(size: u32) -> egui::IconData {
+/// The window / Dock icon (256 px app icon).
+pub fn app_icon() -> egui::IconData {
+    const SIZE: u32 = 256;
     egui::IconData {
-        rgba: rasterize(size, ICON_MARGIN),
-        width: size,
-        height: size,
+        rgba: app_icon_rgba(SIZE),
+        width: SIZE,
+        height: SIZE,
     }
 }
 
-/// A minimal PNG encoder (RGBA8, stored deflate blocks) for the icon
-/// generator; `packaging/make-icns.sh` recompresses the files with `sips`.
+// ------------------------------------------------------------- SVG (brand files, generated by a test)
+
 #[cfg(test)]
-pub(crate) fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
-    fn crc32(bytes: &[u8]) -> u32 {
-        let mut c = 0xFFFF_FFFF_u32;
-        for &b in bytes {
-            c ^= b as u32;
-            for _ in 0..8 {
-                c = if c & 1 != 0 {
-                    0xEDB8_8320 ^ (c >> 1)
-                } else {
-                    c >> 1
-                };
-            }
-        }
-        !c
+fn hex(c: Color32) -> String {
+    format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
+}
+
+#[cfg(test)]
+fn points(pts: &[[f32; 2]]) -> String {
+    pts.iter()
+        .map(|p| format!("{:.2},{:.2}", p[0], p[1]))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The logo on `ground` as an SVG document (viewBox 64 × 64) at the detail
+/// of a `px`-pixel drawing. `Ground::App` includes the rounded tile.
+#[cfg(test)]
+pub fn svg(ground: Ground, px: f32) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::from(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"512\" height=\"512\">\n",
+    );
+    let mut body = String::new();
+    for m in marks(ground.inks(), px) {
+        let _ = match m {
+            Mark::Fill(p, c) => writeln!(body, "  <polygon points=\"{}\" fill=\"{}\"/>", points(&p), hex(c)),
+            Mark::Line(p, w, c) => writeln!(
+                body,
+                "  <polyline points=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+                points(&p),
+                hex(c)
+            ),
+        };
     }
-    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        let mut body = kind.to_vec();
-        body.extend_from_slice(data);
-        out.extend_from_slice(&body);
-        out.extend_from_slice(&crc32(&body).to_be_bytes());
+    if ground == Ground::App {
+        let _ = writeln!(
+            s,
+            "  <rect width=\"64\" height=\"64\" rx=\"14.4\" fill=\"{}\"/>",
+            hex(theme::APP_TILE)
+        );
+        let _ = writeln!(s, " <g transform=\"translate(2.56 2.56) scale(0.92)\">");
+        s.push_str(&body);
+        s.push_str(" </g>\n");
+    } else {
+        s.push_str(&body);
     }
-    let row = width as usize * 4;
-    let mut raw = Vec::with_capacity((row + 1) * height as usize);
-    for y in 0..height as usize {
-        raw.push(0); // filter: none
-        raw.extend_from_slice(&rgba[y * row..(y + 1) * row]);
-    }
-    let mut z = vec![0x78, 0x01];
-    let blocks: Vec<&[u8]> = raw.chunks(65_535).collect();
-    for (i, b) in blocks.iter().enumerate() {
-        z.push(u8::from(i + 1 == blocks.len()));
-        let len = b.len() as u16;
-        z.extend_from_slice(&len.to_le_bytes());
-        z.extend_from_slice(&(!len).to_le_bytes());
-        z.extend_from_slice(b);
-    }
-    let (mut a, mut b) = (1_u32, 0_u32);
-    for &x in &raw {
-        a = (a + x as u32) % 65_521;
-        b = (b + a) % 65_521;
-    }
-    z.extend_from_slice(&((b << 16) | a).to_be_bytes());
-    let mut ihdr = Vec::new();
-    ihdr.extend_from_slice(&width.to_be_bytes());
-    ihdr.extend_from_slice(&height.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
-    let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
-    chunk(&mut out, b"IHDR", &ihdr);
-    chunk(&mut out, b"IDAT", &z);
-    chunk(&mut out, b"IEND", &[]);
-    out
+    s.push_str("</svg>\n");
+    s
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn px(buf: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
-        let i = ((y * size + x) * 4) as usize;
-        [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
-    }
+    use std::path::PathBuf;
 
     #[test]
-    fn shapes_fit_the_unit_square_and_polygons_are_convex() {
-        for s in shapes() {
-            if let LogoShape::Polygon { points, .. } = &s {
-                assert!(points.len() >= 3);
-                for q in points {
-                    assert!((0.0..=1.0).contains(&q[0]) && (0.0..=1.0).contains(&q[1]));
-                }
-                // Convex: all edge turns have one sign.
-                let n = points.len();
-                let turns: Vec<f32> = (0..n)
-                    .map(|i| {
-                        let (a, b, c) = (points[i], points[(i + 1) % n], points[(i + 2) % n]);
-                        (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
-                    })
-                    .collect();
-                assert!(turns.iter().all(|t| *t >= 0.0) || turns.iter().all(|t| *t <= 0.0));
-            }
-        }
-    }
-
-    #[test]
-    fn raster_has_transparent_corners_steel_tile_and_orange_f() {
-        let size = 64;
-        let buf = rasterize(size, 0.0);
-        assert_eq!(buf.len(), (size * size * 4) as usize);
-        // Rounded corners are transparent.
-        assert_eq!(px(&buf, size, 0, 0)[3], 0);
-        assert_eq!(px(&buf, size, size - 1, size - 1)[3], 0);
-        // The tile is steel near its lower right.
-        assert_eq!(px(&buf, size, 54, 56), [0x2B, 0x2F, 0x36, 255]);
-        // The stem of the F is brand orange.
-        let stem = px(
-            &buf,
-            size,
-            (0.30 * size as f32) as u32,
-            (0.65 * size as f32) as u32,
-        );
-        assert_eq!(stem, [0xD9, 0x62, 0x2B, 255]);
-    }
-
-    #[test]
-    fn raster_degenerate_and_tiny_sizes() {
-        assert!(rasterize(0, 0.0).is_empty());
-        let one = rasterize(1, 0.0);
-        assert_eq!(one.len(), 4);
-        assert!(one[3] > 0);
-        let icon = icon_data(16);
-        assert_eq!(icon.rgba.len(), 16 * 16 * 4);
-        // The margin leaves the border transparent, the centre opaque.
-        let m = rasterize(32, ICON_MARGIN);
-        assert_eq!(px(&m, 32, 0, 16)[3], 0);
-        assert_eq!(px(&m, 32, 16, 16)[3], 255);
-        // An absurd margin is clamped (still some logo in the middle).
-        let big = rasterize(10, 5.0);
-        assert!(px(&big, 10, 5, 5)[3] > 0);
-    }
-
-    #[test]
-    fn png_has_signature_and_chunks() {
-        let png = encode_png(2, 2, &[255; 16]);
-        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
-        assert_eq!(&png[12..16], b"IHDR");
-        assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
-    }
-
-    /// Writes the macOS iconset PNGs (16 … 1024) to `$FERRO_ICON_DIR`
-    /// (used by `packaging/make-icns.sh`).
-    #[test]
-    #[ignore]
-    fn write_icon_pngs() {
-        let Some(dir) = std::env::var_os("FERRO_ICON_DIR").map(std::path::PathBuf::from) else {
-            return;
+    fn detail_drops_with_size() {
+        let lines = |px| {
+            marks(&theme::LOGO_LIGHT, px)
+                .iter()
+                .filter(|m| matches!(m, Mark::Line(..)))
+                .count()
         };
-        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
-        for base in [16_u32, 32, 128, 256, 512] {
-            for (scale, suffix) in [(1, ""), (2, "@2x")] {
-                let size = base * scale;
-                let png = encode_png(size, size, &rasterize(size, ICON_MARGIN));
-                let name = format!("icon_{base}x{base}{suffix}.png");
-                std::fs::write(dir.join(name), png).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(lines(64.0), 5, "e (2 strokes) and 26 (3 strokes)");
+        assert_eq!(lines(FULL_PX), 5);
+        assert_eq!(lines(32.0), 2, "e only");
+        assert_eq!(lines(SMALL_PX), 0, "small mark: no strokes");
+        assert_eq!(lines(0.0), 0, "degenerate size still draws the small mark");
+        // The spot is always last and always the accent.
+        for px in [0.0, 16.0, 32.0, 64.0, 1024.0] {
+            let m = marks(&theme::LOGO_LIGHT, px);
+            assert!(matches!(m.last(), Some(Mark::Fill(_, c)) if *c == theme::LOGO_LIGHT.accent));
+        }
+    }
+
+    #[test]
+    fn every_mark_stays_inside_the_box() {
+        for px in [16.0, 32.0, 64.0] {
+            for m in marks(&theme::LOGO_LIGHT, px) {
+                let b = bounds(&m);
+                assert!(
+                    b[0] >= 0.0 && b[1] >= 0.0 && b[2] <= BOX && b[3] <= BOX,
+                    "{b:?}"
+                );
             }
         }
+    }
+
+    #[test]
+    fn convex_test_handles_edges_and_winding() {
+        let sq = vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        let rev: Vec<_> = sq.iter().rev().copied().collect();
+        for p in [&sq, &rev] {
+            assert!(in_convex(p, [0.5, 0.5]));
+            assert!(in_convex(p, [1.0, 0.5]), "on an edge counts as inside");
+            assert!(!in_convex(p, [1.0 + 1e-4, 0.5]));
+        }
+        assert!(
+            near_line(&[[0.0, 0.0], [0.0, 0.0]], 2.0, [0.9, 0.0]),
+            "zero-length segment is a dot"
+        );
+        assert!(!near_line(
+            &[[0.0, 0.0], [10.0, 0.0]],
+            2.0,
+            [5.0, 1.0 + 1e-4]
+        ));
+    }
+
+    #[test]
+    fn app_icon_has_tile_margin_and_rust_spot() {
+        let n = 64u32;
+        let px = app_icon_rgba(n);
+        assert_eq!(px.len(), (n * n * 4) as usize);
+        let at = |x: u32, y: u32| {
+            let i = ((y * n + x) * 4) as usize;
+            [px[i], px[i + 1], px[i + 2], px[i + 3]]
+        };
+        assert_eq!(at(0, 0)[3], 0, "corner is transparent (margin)");
+        let t = theme::APP_TILE;
+        assert_eq!(
+            at(32, 8),
+            [t.r(), t.g(), t.b(), 255],
+            "tile above the block"
+        );
+        // Somewhere the rust spot is drawn.
+        let a = theme::LOGO_APP.accent;
+        assert!(px.chunks(4).any(|p| p == [a.r(), a.g(), a.b(), 255]));
+        assert!(app_icon_rgba(0).is_empty());
+        assert_eq!(app_icon_rgba(64), px, "deterministic");
+    }
+
+    fn brand_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../brand/logo")
+    }
+
+    fn brand_files() -> Vec<(&'static str, String)> {
+        vec![
+            ("ferro-light.svg", svg(Ground::Light, 512.0)),
+            ("ferro-dark.svg", svg(Ground::Dark, 512.0)),
+            ("ferro-app.svg", svg(Ground::App, 512.0)),
+            ("ferro-light-32.svg", svg(Ground::Light, 32.0)),
+            ("ferro-light-16.svg", svg(Ground::Light, 16.0)),
+            ("ferro-dark-16.svg", svg(Ground::Dark, 16.0)),
+        ]
+    }
+
+    /// `brand/logo/*.svg` are generated from [`marks`]. Rewrite them with
+    /// `FERRO_BLESS=1`; `brand/make_icons.sh` does that and also writes the
+    /// PNG iconset for `packaging/Ferro.icns`.
+    #[test]
+    fn brand_files_are_current() {
+        let dir = brand_dir();
+        let bless = std::env::var_os("FERRO_BLESS").is_some();
+        for (name, text) in brand_files() {
+            let path = dir.join(name);
+            if bless {
+                std::fs::write(&path, &text).expect("write brand svg");
+            } else {
+                let on_disk = std::fs::read_to_string(&path).unwrap_or_default();
+                assert_eq!(on_disk, text, "{name} is stale: run brand/make_icons.sh");
+            }
+        }
+        if bless {
+            let set = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/Ferro.iconset");
+            std::fs::create_dir_all(&set).expect("iconset dir");
+            for (pt, scale) in [
+                (16, 1),
+                (16, 2),
+                (32, 1),
+                (32, 2),
+                (128, 1),
+                (128, 2),
+                (256, 1),
+                (256, 2),
+                (512, 1),
+                (512, 2),
+            ] {
+                let n = pt * scale;
+                let name = if scale == 1 {
+                    format!("icon_{pt}x{pt}.png")
+                } else {
+                    format!("icon_{pt}x{pt}@2x.png")
+                };
+                std::fs::write(set.join(name), png(n, &app_icon_rgba(n))).expect("write png");
+            }
+            std::fs::write(
+                dir.join("ferro-app-1024.png"),
+                png(1024, &app_icon_rgba(1024)),
+            )
+            .expect("write png");
+        }
+    }
+
+    /// A minimal PNG encoder (RGBA8, stored deflate blocks), test-only.
+    fn png(n: u32, rgba: &[u8]) -> Vec<u8> {
+        fn crc32(data: &[u8]) -> u32 {
+            let mut c = 0xFFFF_FFFFu32;
+            for &b in data {
+                c ^= b as u32;
+                for _ in 0..8 {
+                    c = if c & 1 != 0 {
+                        0xEDB8_8320 ^ (c >> 1)
+                    } else {
+                        c >> 1
+                    };
+                }
+            }
+            !c
+        }
+        fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+            out.extend((data.len() as u32).to_be_bytes());
+            let mut body = kind.to_vec();
+            body.extend_from_slice(data);
+            out.extend(&body);
+            out.extend(crc32(&body).to_be_bytes());
+        }
+        let mut raw = Vec::new();
+        for row in rgba.chunks((n * 4) as usize) {
+            raw.push(0);
+            raw.extend_from_slice(row);
+        }
+        let mut z = vec![0x78, 0x01];
+        let blocks: Vec<&[u8]> = raw.chunks(65_535).collect();
+        for (i, b) in blocks.iter().enumerate() {
+            z.push(u8::from(i + 1 == blocks.len()));
+            let len = b.len() as u16;
+            z.extend(len.to_le_bytes());
+            z.extend((!len).to_le_bytes());
+            z.extend_from_slice(b);
+        }
+        let (mut a, mut b) = (1u32, 0u32);
+        for &x in &raw {
+            a = (a + x as u32) % 65_521;
+            b = (b + a) % 65_521;
+        }
+        z.extend(((b << 16) | a).to_be_bytes());
+        let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let mut ihdr = Vec::new();
+        ihdr.extend(n.to_be_bytes());
+        ihdr.extend(n.to_be_bytes());
+        ihdr.extend([8, 6, 0, 0, 0]);
+        chunk(&mut out, b"IHDR", &ihdr);
+        chunk(&mut out, b"IDAT", &z);
+        chunk(&mut out, b"IEND", &[]);
+        out
     }
 }

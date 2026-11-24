@@ -193,6 +193,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
 
     let fc = app.frame_camera(viewport_rect);
     let painter = ui.painter_at(viewport_rect);
+    let accent = crate::theme::of_painter(&painter).accent;
     let visuals = ui.visuals().clone();
 
     // A drag in progress owns the pointer until release.
@@ -261,14 +262,14 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             if let Some(q) = fc.project(at) {
                 let c = Pos2::new(q[0], q[1]);
                 painter.circle_filled(c, 5.0, Color32::WHITE);
-                painter.circle_stroke(c, 5.0, Stroke::new(1.5, icons::ACCENT));
+                painter.circle_stroke(c, 5.0, Stroke::new(1.5, accent));
                 painter.line_segment(
                     [c - Vec2::new(3.0, 0.0), c + Vec2::new(3.0, 0.0)],
-                    Stroke::new(1.5, icons::ACCENT),
+                    Stroke::new(1.5, accent),
                 );
                 painter.line_segment(
                     [c - Vec2::new(0.0, 3.0), c + Vec2::new(0.0, 3.0)],
-                    Stroke::new(1.5, icons::ACCENT),
+                    Stroke::new(1.5, accent),
                 );
             }
             ctx.set_cursor_icon(CursorIcon::Crosshair);
@@ -290,7 +291,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             egui::Align2::LEFT_TOP,
             "Add point on edge: press on an edge of the floor and drag  ·  Esc to cancel",
             egui::FontId::proportional(13.0),
-            icons::ACCENT,
+            accent,
         );
     }
 
@@ -326,18 +327,14 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
     painter.circle_filled(
         center,
         BUTTON_R,
-        if hot {
-            icons::ACCENT
-        } else {
-            visuals.window_fill
-        },
+        if hot { accent } else { visuals.window_fill },
     );
-    painter.circle_stroke(center, BUTTON_R, Stroke::new(1.5, icons::ACCENT));
+    painter.circle_stroke(center, BUTTON_R, Stroke::new(1.5, accent));
     icons::paint(
         &painter,
         Rect::from_center_size(center, Vec2::splat(BUTTON_R * 1.5)),
         Icon::Move,
-        if hot { Color32::WHITE } else { icons::ACCENT },
+        if hot { Color32::WHITE } else { accent },
     );
     busy |= resp.hovered();
     if resp.clicked() {
@@ -362,7 +359,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
     painter.circle_stroke(
         center,
         radius,
-        Stroke::new(1.0, icons::ACCENT.gamma_multiply(0.35 * ease)),
+        Stroke::new(1.0, accent.gamma_multiply(0.35 * ease)),
     );
     let mut chosen = None;
     for (i, (item, off)) in items
@@ -386,11 +383,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             ITEM_R + 0.5,
             Color32::from_black_alpha((40.0 * ease) as u8),
         );
-        let fill = if hovered {
-            icons::ACCENT
-        } else {
-            visuals.window_fill
-        };
+        let fill = if hovered { accent } else { visuals.window_fill };
         painter.circle_filled(c, ITEM_R, fill.gamma_multiply(ease));
         painter.circle_stroke(
             c,
@@ -990,11 +983,12 @@ fn paint_drag(
     fc: &crate::camera::FrameCamera,
     pointer: Option<Pos2>,
 ) {
+    let accent = crate::theme::of_painter(painter).accent;
     let Some(d) = app.handles.drag.as_ref() else {
         return;
     };
     let doc = app.doc();
-    let ghost = Stroke::new(2.0, icons::ACCENT);
+    let ghost = Stroke::new(2.0, accent);
     for (a, b) in preview_segments(doc, d) {
         if let (Some(p), Some(q)) = (fc.project(a), fc.project(b)) {
             painter.line_segment([Pos2::new(p[0], p[1]), Pos2::new(q[0], q[1])], ghost);
@@ -1014,7 +1008,7 @@ fn paint_drag(
     painter.rect_filled(
         Rect::from_center_size(b, Vec2::splat(GRIP * 2.0)),
         1.0,
-        icons::ACCENT,
+        accent,
     );
     let u = &doc.project().settings.units;
     let dist = match d.grip.kind {
@@ -1048,7 +1042,8 @@ fn paint_grip(
     c: Pos2,
     hot: bool,
 ) {
-    let fill = if hot { icons::WARM } else { icons::ACCENT };
+    let accent = crate::theme::of_painter(painter).accent;
+    let fill = if hot { icons::WARM } else { accent };
     let outline = Stroke::new(1.5, Color32::WHITE);
     let grow = if hot { 1.5 } else { 0.0 };
     match g.kind {

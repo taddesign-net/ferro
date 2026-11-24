@@ -13,6 +13,7 @@ use crate::app::{Autonomy, FerroApp, ReportDraft, Workspace};
 use crate::app_settings::OrbitStyle;
 use crate::keymap::{KeyScheme, Target};
 use crate::scene;
+use crate::theme;
 use crate::tools::ToolKind;
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, PopupCloseBehavior,
@@ -28,8 +29,6 @@ const BODY: f32 = 66.0;
 const CAPTION: f32 = 15.0;
 /// Height of a small (stacked) button.
 const SMALL_H: f32 = 21.0;
-/// Contextual tab colour (Revit's green Modify tab).
-const CONTEXT: Color32 = Color32::from_rgb(70, 160, 90);
 
 /// A tab of the Ribbon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -141,8 +140,8 @@ fn button_bg(ui: &egui::Ui, resp: &egui::Response, selected: bool) -> (Color32, 
     let v = ui.visuals();
     if selected {
         (
-            icons::ACCENT.gamma_multiply(0.25),
-            Stroke::new(1.0, icons::ACCENT.gamma_multiply(0.8)),
+            theme::of(ui).accent.gamma_multiply(0.25),
+            Stroke::new(1.0, theme::of(ui).accent.gamma_multiply(0.8)),
         )
     } else if resp.is_pointer_button_down_on() {
         (v.widgets.active.weak_bg_fill, v.widgets.active.bg_stroke)
@@ -480,7 +479,7 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
         if !app.selection.is_empty() {
             let label = contextual_label(app);
             let on = app.ribbon.tab == RibbonTab::Contextual;
-            if tab_button(ui, &label, on, Some(CONTEXT)).clicked() {
+            if tab_button(ui, &label, on, Some(theme::of(ui).accent)).clicked() {
                 app.ribbon.tab = RibbonTab::Contextual;
             }
         }
@@ -533,7 +532,7 @@ fn tab_button(
             egui::pos2(rect.right() - 4.0, rect.bottom()),
         );
         ui.painter()
-            .rect_filled(line, 1.0, tint.unwrap_or(icons::ACCENT));
+            .rect_filled(line, 1.0, tint.unwrap_or(theme::of(ui).primary));
     } else if resp.hovered() {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(3), v.widgets.hovered.weak_bg_fill);
@@ -586,8 +585,9 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
 /// The File (application) button and its menu: everything of the former
 /// File and Help menus.
 fn file_button(app: &mut FerroApp, ui: &mut egui::Ui) {
-    let b = egui::Button::new(RichText::new("File").color(Color32::WHITE).strong())
-        .fill(icons::ACCENT)
+    let t = theme::of(ui);
+    let b = egui::Button::new(RichText::new("File").color(t.bg).strong())
+        .fill(t.primary)
         .corner_radius(CornerRadius::same(3))
         .min_size(Vec2::new(52.0, 22.0));
     egui::containers::menu::MenuButton::from_button(b).ui(ui, |ui| {

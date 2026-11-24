@@ -16,6 +16,7 @@ mod render;
 mod report;
 mod scene;
 mod settings_window;
+mod theme;
 mod tools;
 mod ui;
 mod units;
@@ -31,7 +32,7 @@ fn main() -> eframe::Result {
             .with_title("Ferro")
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([960.0, 600.0])
-            .with_icon(std::sync::Arc::new(logo::icon_data(256))),
+            .with_icon(logo::app_icon()),
         ..Default::default()
     };
     eframe::run_native(

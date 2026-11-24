@@ -21,7 +21,7 @@ In-app AI chat (D-26, D-44): the user brings their own key for the Anthropic Mes
 - enum `Provider` — Which wire format the endpoint speaks.
 - struct `AiSettings` — Chat settings, stored in `~/.ferro/settings.json`.
 - fn `AiSettings::load`
-- fn `AiSettings::save`
+- fn `AiSettings::save` — Write the chat settings under the `ai` key (the app settings under
 - fn `AiSettings::is_ready`
 - enum `ChatEvent` — What the chat panel shows.
 - type `Post` — HTTP POST of a JSON body; returns the JSON answer or an error message.
@@ -31,10 +31,21 @@ In-app AI chat (D-26, D-44): the user brings their own key for the Anthropic Mes
 
 ### `ferro_app::app`
 
-The Ferro window: menus, workspaces, toolbar, viewport, levels and properties panels, status bar with the value box (Q-R7, Q-R11, Q-R13).
+The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running commands, undo, files, shortcuts, the value box, agents and the chat backend. The UI (Ribbon, Tool Strip, Dock panels, viewport, windows) lives in [`crate::ui`] (ADR 0010).
 
+- enum `Autonomy` — How much an AI agent may do on its own (D-26 autonomy slider).
+- struct `Proposal` — Changes an agent made that wait for the user's decision.
+- enum `ChatLine`
+- struct `Chat`
+- enum `Workspace`
+- struct `Status`
 - struct `FerroApp`
+- struct `Message` — One line of the Messages panel.
+- fn `now_ms`
 - fn `FerroApp::new`
+- fn `failure_text`
+- struct `ReportDraft` — A problem report the user is reviewing.
+- fn `first_code` — The failure code at the start of a status message, if any
 
 ### `ferro_app::app::design_options`
 
@@ -71,20 +82,31 @@ Pins in the app (ADR 0008, M5-27.5): a "Pinned" row with a toggle in Properties,
 
 Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the command palette, a Plugins menu, a Plugins group in the left panel and the keymap; hot reload; "New plugin..." from the template; the install screen and the Plugins window (enable, disable, remove).
 
+- struct `Slot` — One loaded plugin command, by slot (`Target::Plugin(slot)`).
+- struct `PluginState` — Plugins state of the app.
 - fn `PluginState::script_ended` — The running script ended: a pending `ferro.ask` has no one to answer.
 - fn `PluginState::slot` — The command in `slot`.
 - fn `PluginState::targets` — Commands of the active plugins (palette entries), with their slots.
+- fn `slots_of` — The slots of the active plugins' commands, in folder then manifest order.
 
 ### `ferro_app::app::python`
 
 `run_python` in the app (ADR 0005 §5): the script runs out of process and calls back over Ferro Link with its one-time token; its calls are answered on the UI thread, inside the run's group, between frames. Nothing here waits for the script: [`FerroApp::poll_python`] checks it once per frame.
 
+- struct `ScriptRun` — A script started by an agent, the chat or a plugin command, waiting to
+- enum `UserAction` — An edit the user tried while a script ran, done once the script has
+- enum `Choice` — The user's answer in the dialog "A script is running…".
+- struct `Plan` — What the app does after the user chose.
+- struct `ScriptWait` — Actions held while a script runs, the priority dialog and the double-Esc
+- const `DOUBLE_ESC` — Two presses of Esc closer than this stop the script.
 - fn `ScriptWait::hold` — Hold `action` and ask the user.
 - fn `ScriptWait::asking` — Whether the dialog is shown.
 - fn `ScriptWait::waiting` — How many actions wait.
 - fn `ScriptWait::choose` — The user chose in the dialog; `running` says whether the script still
 - fn `ScriptWait::script_ended` — The script ended (finished, failed, timed out or stopped): close the
 - fn `ScriptWait::escape` — Esc pressed at `now` while a script runs: true on the second press
+- fn `target_label` — Where a proposal's changes land, for its bar (ADR 0006): "into option:
+- fn `note_target` — Add `target` to a proposal's targets unless it is there.
 
 ### `ferro_app::app::views`
 
@@ -96,6 +118,22 @@ Views in the app (D-33, M5-22): the screen shows the *active view*, an element o
 - fn `same_camera` — `true` if two cameras are the same within the tolerances (VERTEX_TOL on
 - fn `style_of` — Display style from the app's three style switches (hidden line wins,
 - fn `unique_view_name` — `base`, or `base 2`, `base 3`… : the first name no view has.
+
+### `ferro_app::app_settings`
+
+App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, stored under the `app` key of `~/.ferro/settings.json` (beside the chat settings under `ai`).
+
+- const `MAX_RECENT` — How many recent projects the Start screen lists (ADR 0010 §2).
+- enum `OrbitStyle` — How mouse buttons orbit / pan the camera (glossary: `OrbitStyle`).
+- fn `OrbitStyle::label` — UI label.
+- struct `RecentProject` — A project opened or saved recently (Start screen list).
+- struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
+- fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
+- fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
+- fn `read_key` — One top-level key of `settings.json`, if present.
+- fn `AppSettings::load` — The saved settings, or the defaults.
+- fn `AppSettings::save` — Write these settings (other keys of the file stay).
+- fn `AppSettings::note_recent` — Put `path` first in the recent projects (once), keeping at most
 
 ### `ferro_app::camera`
 
@@ -150,6 +188,19 @@ Ferro Link server (D-65): agents (ferro-mcp, the in-app chat) send tool calls; t
 - fn `LinkServer::drain` — Calls waiting for the UI thread.
 - fn `LinkServer::set_project` — Keep `link.json` in sync with the open project's name.
 - fn `ask_ui` — Hand a request to the UI thread and wait for its answer (120 s, or the
+
+### `ferro_app::logo`
+
+The Ferro logo (ADR 0010 §1, ADR 0011): an iron ingot in isometric view that is also the element tile of iron: **Fe** cut out of the front face, a small **26** in the corner of the top face, a rust spot in the front face's corner.
+
+- enum `Ground` — What the logo is drawn on; picks its [`LogoInks`].
+- enum `Mark` — One drawn element of the logo, in box units.
+- fn `marks` — The logo's marks with `inks`, for a drawing `px` pixels wide, back to
+- fn `paint_logo` — Allocate a `size` × `size` point square in `ui` and draw the logo in it.
+- fn `paint_logo_in` — Draw the logo into `rect` (any painter: viewport overlays, About), in
+- fn `paint_on` — Draw the logo on `ground` into the square centred in `rect`.
+- fn `app_icon_rgba` — The app icon as straight-alpha RGBA, `size` × `size` pixels: the logo
+- fn `app_icon` — The window / Dock icon (256 px app icon).
 
 ### `ferro_app::material_editor`
 
@@ -222,6 +273,28 @@ The *Project settings…* window (M5-24.2): display units and decimals per quant
 - fn `format_utc_offset` — `"+07:00"` for 420 minutes, `"-03:30"` for −210.
 - fn `parse_utc_offset` — Read `"+7"`, `"7"`, `"+07:00"`, `"-3:30"`, `"5.5"` or `"UTC+7"` as
 
+### `ferro_app::theme`
+
+The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dark mode, split 60 : 30 : 10.
+
+- struct `Theme` — The colours of one mode (light or dark), by role.
+- const `LIGHT` — Light mode: white background.
+- const `DARK` — Dark mode: near-black background, lighter green and orange so both
+- struct `LogoInks` — The logo's colours on one ground (see `crate::logo`).
+- const `LOGO_LIGHT` — Logo on a light ground.
+- const `LOGO_DARK` — Logo on a dark ground.
+- const `LOGO_APP` — Logo on the green app tile ([`APP_TILE`]).
+- const `APP_TILE` — Fill of the app icon tile (TaD Sage, the same in both modes).
+- fn `for_mode` — The theme for `dark_mode`.
+- fn `of` — The theme `ui` is drawn with.
+- fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
+- fn `install` — Give `ctx` the Ferro visuals for both light and dark mode and start in
+
+### `ferro_app::theme::visuals`
+
+egui [`Visuals`] built from a [`Theme`].
+
+
 ### `ferro_app::tools`
 
 Drawing tools (D-72): app-side state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
@@ -259,6 +332,141 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::click`
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
+
+### `ferro_app::ui`
+
+The workspace UI (ADR 0010): Ribbon on top, Dock in the middle (the viewport with its Tool Strip, and the panels), status bar at the bottom; or the Start screen instead of all of it.
+
+- fn `show` — Lay out one frame of the window.
+
+### `ferro_app::ui::ai_console`
+
+The AI Console (glossary, ADR 0010 §9): the dock panel for chatting with an agent. It uses the chat backend in `app.rs` (`send_chat`, `poll_chat`) and Ferro Link, so the agent's changes arrive as a proposal.
+
+- fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
+- fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+
+### `ferro_app::ui::dock`
+
+The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can be dragged to any side, stacked, split, floated, closed and reopened from *View → Panels*. The layout is saved in the app settings (`dock_layout`) and *View → Reset layout* restores the default.
+
+- enum `DockPanel` — A panel of the Dock (glossary: Dock / dock panel). The serde names are
+- fn `DockPanel::title` — Tab title (UI label, glossary term).
+- struct `DockLayout` — The dock tree and the requests queued for it.
+- fn `default_layout` — The default layout (ADR 0010 §5): viewport in the centre; a right
+- fn `DockLayout::from_settings` — The saved layout from the app settings, or the default.
+- fn `DockLayout::is_open` — Whether `p` is a tab somewhere in the tree.
+- fn `open_panel` — Show `p` (open it beside its default neighbours if closed) and make it
+- fn `close_panel` — Close `p` (the viewport is never closed). Applied before the next frame.
+- fn `toggle_panel` — Open `p` if closed, close it if open (*View → Panels*).
+- fn `reset_layout` — Restore the default layout (*View → Reset layout*).
+- fn `save_layout` — Write the layout to the app settings if it changed since last saved.
+- fn `show` — Draw the Dock filling `ui` (the central area under the Ribbon).
+
+### `ferro_app::ui::handles`
+
+Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to a selected element, and drag grips that run one command on release (`set_wall`, `set_floor`, `move_elements`, `scale_elements`).
+
+- fn `edit_handles` — Draw the edit handles of the selection in `viewport_rect` and handle
+
+### `ferro_app::ui::icons`
+
+Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image files, no font glyphs that may be missing).
+
+- const `WARM` — Warm accent (doors, paint, delete).
+- const `RED` — Red accent (delete, demolish).
+- enum `Icon` — An icon of the Ribbon or the Tool Strip (some are there for the M7
+- fn `Icon::of_tool` — The icon of a tool.
+- fn `paint` — Draw `icon` into `rect` (square-fitted) with stroke colour `fg`.
+
+### `ferro_app::ui::materials`
+
+The Materials panel: the project's materials (click one to paint with it), a new material row and the material editor.
+
+
+### `ferro_app::ui::messages`
+
+The Messages panel: every status message of the session (command results, warnings, failures), newest at the bottom, with the session time it was said.
+
+- fn `messages_panel` — Draw the Messages panel into `ui` (the Messages dock tab).
+
+### `ferro_app::ui::project_browser`
+
+The Project Browser (glossary): project name, levels, views, phases, design options and tags, as collapsible sections.
+
+
+### `ferro_app::ui::properties`
+
+The Properties panel: what the selection is and its editable parameters (name, category, type, comments, phases, pin).
+
+
+### `ferro_app::ui::ribbon`
+
+The Ribbon (glossary, ADR 0010 §3): the logo, the File (application) button, a quick-access row, and tabs of grouped buttons with their caption beneath (Revit). While the selection is non-empty a contextual *Modify | <Category>* tab is added and selected.
+
+- enum `RibbonTab` — A tab of the Ribbon.
+- fn `RibbonTab::label` — Tab label.
+- struct `RibbonState` — Which tab is shown, and what to go back to when the contextual tab
+- fn `update_contextual` — Select the contextual tab when the selection becomes non-empty, and go
+- fn `contextual_label` — *Modify | <Category>*: the selection's category, or "Multi-Select".
+- fn `frame` — The Ribbon's panel frame.
+- fn `large_button` — A large Ribbon button: 28 pt icon over its label. Disabled buttons
+- fn `small_button` — A small Ribbon button (icon and label on one line), stacked three
+- fn `large_dropdown` — A large button that opens a menu below it.
+- fn `small_dropdown` — A small button that opens a menu below it.
+- fn `stack` — Up to three small buttons stacked in one column of a group.
+- fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
+- fn `ribbon` — Draw the Ribbon (top panel).
+- fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
+
+### `ferro_app::ui::start`
+
+The Start screen (glossary, ADR 0010 §2): shown instead of the workspace while `app.show_start` (on launch without a file, and after *File → Home*).
+
+- fn `start_screen` — Draw the Start screen filling `ui`.
+
+### `ferro_app::ui::status`
+
+The status bar (messages, value box, snap) and the AI proposal bar.
+
+
+### `ferro_app::ui::tool_strip`
+
+The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the left of the viewport, inside the Viewport dock tab.
+
+- const `WIDTH` — Width of the strip, points.
+- const `MIRROR_PENDING` — Tooltip of the Mirror buttons until `mirror_elements` exists.
+- const `ALIGN_PENDING` — Tooltip of the Align buttons until `align_elements` exists.
+- fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
+- fn `drawing_enabled` — Drawing tools are enabled while a Form is edited or nothing is selected.
+- fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
+- fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
+- fn `tool_strip` — Draw the Tool Strip into `ui` (the left side of the Viewport tab).
+
+### `ferro_app::ui::type_edit`
+
+Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), the Type panel and the ghosting hook.
+
+- enum `EditState` — What a double-click is editing (`app.editing`).
+- fn `on_double_click` — The viewport calls this when `element` is double-clicked with the
+- fn `type_panel` — Draw the Type panel (the Type dock tab).
+- fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
+
+### `ferro_app::ui::view_cube`
+
+The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
+
+- fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
+
+### `ferro_app::ui::viewport`
+
+The viewport (Viewport dock tab): navigation, snapping, selection, tool interaction, offscreen rendering and screen-space overlays.
+
+
+### `ferro_app::ui::windows`
+
+Floating windows: command palette, problem report, project settings, About and *Connect an AI agent*.
+
 
 ### `ferro_app::units`
 

@@ -17,7 +17,6 @@ use crate::app::FerroApp;
 use crate::app_settings::{HomeView, OrbitStyle};
 use crate::camera::OrbitCamera;
 use crate::scene;
-use crate::ui::icons::ACCENT;
 use eframe::egui::{
     self, Color32, Id, Mesh, PointerButton, Pos2, Rect, Response, Sense, Shape, Stroke, Vec2,
 };
@@ -701,6 +700,7 @@ fn paint(
     over: Option<Over>,
     active: bool,
 ) {
+    let accent = crate::theme::of_painter(painter).accent;
     let pal = palette(ui.visuals().dark_mode, if active { 1.0 } else { 0.72 });
     let to_screen = |v: Vec2| center + v * HALF;
 
@@ -709,7 +709,7 @@ fn paint(
     let mut mesh = Mesh::default();
     let n = 64;
     let ring_fill = if ring_hover {
-        ACCENT.gamma_multiply(0.45)
+        accent.gamma_multiply(0.45)
     } else {
         pal.ring
     };
@@ -736,7 +736,7 @@ fn paint(
         let p = to_screen(b.project([mid * d[0] as f64, mid * d[1] as f64, RING_Z]));
         let hot = over == Some(Over::Ring(Some(d)));
         let color = if hot {
-            ACCENT
+            accent
         } else if label == "N" {
             crate::ui::icons::RED.gamma_multiply(if active { 1.0 } else { 0.8 })
         } else {
@@ -787,8 +787,8 @@ fn paint(
                 let cell = face.quad(b, cell_range(su), cell_range(sv)).map(to_screen);
                 painter.add(Shape::convex_polygon(
                     cell.to_vec(),
-                    ACCENT.gamma_multiply(0.55),
-                    Stroke::new(1.0, ACCENT),
+                    accent.gamma_multiply(0.55),
+                    Stroke::new(1.0, accent),
                 ));
             }
         }
@@ -842,8 +842,9 @@ fn face_label(
 
 /// The Home button: a small house.
 fn paint_home(painter: &egui::Painter, r: Rect, hovered: bool, dark: bool) {
+    let accent = crate::theme::of_painter(painter).accent;
     let fg = if hovered {
-        ACCENT
+        accent
     } else if dark {
         Color32::from_gray(200)
     } else {
@@ -887,8 +888,9 @@ fn paint_home(painter: &egui::Painter, r: Rect, hovered: bool, dark: bool) {
 
 /// The options button: a small down-pointing triangle.
 fn paint_chevron(painter: &egui::Painter, r: Rect, hovered: bool, dark: bool) {
+    let accent = crate::theme::of_painter(painter).accent;
     let fg = if hovered {
-        ACCENT
+        accent
     } else if dark {
         Color32::from_gray(190)
     } else {

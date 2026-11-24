@@ -2,13 +2,11 @@
 //! (no image files, no font glyphs that may be missing).
 //!
 //! Every icon is drawn on a 24 × 24 grid scaled into the given rect, with
-//! the stroke colour `fg` and a blue accent for the "active" part.
+//! the stroke colour `fg` and the theme accent (rust) for the "active" part.
 
 use crate::tools::ToolKind;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 
-/// Accent colour of icons (Revit-like blue).
-pub const ACCENT: Color32 = Color32::from_rgb(52, 132, 228);
 /// Warm accent (doors, paint, delete).
 pub const WARM: Color32 = Color32::from_rgb(222, 120, 48);
 /// Red accent (delete, demolish).
@@ -221,7 +219,7 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, fg: Color32) {
         k: s / 24.0,
         fg,
     };
-    let a = ACCENT;
+    let a = crate::theme::of_painter(painter).accent;
     let faint = fg.gamma_multiply(0.35);
     match icon {
         Icon::Select => {

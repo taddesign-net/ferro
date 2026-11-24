@@ -308,6 +308,7 @@ pub fn highlighted(app: &FerroApp) -> Option<HashSet<ElementId>> {
 /// edited: "Editing type <name> — changes apply to N elements · Finish" or
 /// "Editing Form <name> — Finish (Esc)". Its Finish button leaves.
 pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) {
+    let accent = crate::theme::of(ui).accent;
     validate(app);
     let text = match app.editing {
         None => return,
@@ -359,7 +360,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         rect,
         CornerRadius::same(15),
         Color32::from_rgba_unmultiplied(28, 70, 130, 235),
-        Stroke::new(1.0, icons::ACCENT),
+        Stroke::new(1.0, accent),
         egui::StrokeKind::Inside,
     );
     painter.text(
@@ -377,7 +378,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         .put(
             b_rect,
             egui::Button::new(RichText::new(button).color(Color32::WHITE).strong())
-                .fill(icons::ACCENT)
+                .fill(accent)
                 .corner_radius(CornerRadius::same(11)),
         )
         .on_hover_text("Leave editing (Esc)");
@@ -410,6 +411,7 @@ fn browse_id() -> egui::Id {
 /// Draw the Type panel (the Type dock tab): the cards of every type of the
 /// edited (or browsed) category; the edited type expanded with its data.
 pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
+    let accent = crate::theme::of(ui).accent;
     validate(app);
     let editing = match app.editing {
         Some(EditState::Type { category, type_id }) => Some((category, type_id)),
@@ -442,7 +444,7 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
                 if ui
                     .add(
                         egui::Button::new(RichText::new("Finish").color(Color32::WHITE))
-                            .fill(icons::ACCENT),
+                            .fill(accent),
                     )
                     .on_hover_text("Leave type editing (Esc)")
                     .clicked()
@@ -497,6 +499,7 @@ fn type_card(
     count: usize,
     edited: bool,
 ) -> bool {
+    let accent = crate::theme::of(ui).accent;
     let Some(e) = app.doc().get(type_id).cloned() else {
         return false;
     };
@@ -504,12 +507,12 @@ fn type_card(
     let structure = structure_of(&e).cloned();
     let v = ui.visuals().clone();
     let stroke = if edited {
-        Stroke::new(1.5, icons::ACCENT)
+        Stroke::new(1.5, accent)
     } else {
         Stroke::new(1.0, v.widgets.noninteractive.bg_stroke.color)
     };
     let fill = if edited {
-        icons::ACCENT.gamma_multiply(if v.dark_mode { 0.12 } else { 0.08 })
+        accent.gamma_multiply(if v.dark_mode { 0.12 } else { 0.08 })
     } else {
         v.faint_bg_color
     };
@@ -660,6 +663,7 @@ fn edited_body(
     e: &Element,
     count: usize,
 ) {
+    let accent = crate::theme::of(ui).accent;
     let type_id = e.id;
     let Some(structure) = structure_of(e).cloned() else {
         return;
@@ -868,7 +872,7 @@ fn edited_body(
             if ui
                 .add(
                     egui::Button::new(RichText::new("Apply layers").color(Color32::WHITE))
-                        .fill(icons::ACCENT),
+                        .fill(accent),
                 )
                 .on_hover_text(tip)
                 .clicked()

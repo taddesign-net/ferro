@@ -495,12 +495,13 @@ fn side_button(
     let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
     let v = ui.visuals();
     let (fill, fg) = if primary {
+        let th = crate::theme::of(ui);
         let f = if resp.hovered() {
-            crate::logo::BRAND_LIGHT
+            th.primary_deep
         } else {
-            crate::logo::BRAND
+            th.accent
         };
-        (f, Color32::WHITE)
+        (f, th.on_accent)
     } else if resp.hovered() {
         (v.widgets.hovered.weak_bg_fill, v.strong_text_color())
     } else {
@@ -594,7 +595,7 @@ fn template_card(ui: &mut egui::Ui, t: ProjectTemplate) -> egui::Response {
         Color32::WHITE
     };
     let border = if hovered {
-        Stroke::new(1.5, crate::logo::BRAND)
+        Stroke::new(1.5, crate::theme::of(ui).accent)
     } else {
         v.widgets.noninteractive.bg_stroke
     };
@@ -642,7 +643,8 @@ fn template_card(ui: &mut egui::Ui, t: ProjectTemplate) -> egui::Response {
 
 /// The small drawing on a template card.
 fn illustration(p: &egui::Painter, r: Rect, t: ProjectTemplate, ink: Color32) {
-    let brand = crate::logo::BRAND;
+    let brand = crate::theme::of_painter(p).accent;
+    let sage = crate::theme::LOGO_LIGHT;
     let at = |x: f32, y: f32| Pos2::new(r.min.x + x * r.width(), r.min.y + y * r.height());
     let thin = Stroke::new(1.0, ink.gamma_multiply(0.5));
     let pen = Stroke::new(1.6, ink);
@@ -743,17 +745,9 @@ fn illustration(p: &egui::Painter, r: Rect, t: ProjectTemplate, ink: Color32) {
             let left = vec![base[3], base[0], base[0] + up, base[3] + up];
             let right = vec![base[0], base[1], base[1] + up, base[0] + up];
             let top: Vec<Pos2> = base.iter().map(|q| *q + up).collect();
-            p.add(egui::Shape::convex_polygon(
-                left,
-                crate::logo::BRAND_DARK,
-                Stroke::NONE,
-            ));
-            p.add(egui::Shape::convex_polygon(right, brand, Stroke::NONE));
-            p.add(egui::Shape::convex_polygon(
-                top,
-                crate::logo::BRAND_LIGHT,
-                pen,
-            ));
+            p.add(egui::Shape::convex_polygon(left, sage.deep, Stroke::NONE));
+            p.add(egui::Shape::convex_polygon(right, sage.ink, Stroke::NONE));
+            p.add(egui::Shape::convex_polygon(top, sage.soft, pen));
             // Push/Pull arrow above the far corner of the top face.
             let from = c + up + Vec2::new(0.0, -h - 3.0);
             p.arrow(
