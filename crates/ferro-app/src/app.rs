@@ -230,6 +230,8 @@ pub struct FerroApp {
     pub(crate) viewport_rect: Option<Rect>,
     /// When the app started (Messages panel times are relative to it).
     pub(crate) started: Instant,
+    /// Edit handles: open radial menu, grip being dragged (ADR 0010 §7).
+    pub(crate) handles: crate::ui::handles::HandleState,
 }
 
 /// One line of the Messages panel.
@@ -342,6 +344,7 @@ impl FerroApp {
             messages: Vec::new(),
             viewport_rect: None,
             started: Instant::now(),
+            handles: Default::default(),
         };
         if let Some(p) = open {
             app.open_path(p);
@@ -986,7 +989,8 @@ impl FerroApp {
         if pressed(Key::ArrowDown) {
             self.axis_lock = None;
         }
-        if pressed(Key::Escape) {
+        // Esc first cancels an edit handle drag / radial menu.
+        if pressed(Key::Escape) && !crate::ui::handles::cancel(self) {
             self.axis_lock = None;
             if self.tool.is_active() || !self.vcb.is_empty() {
                 self.tool.cancel();
