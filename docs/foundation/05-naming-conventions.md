@@ -44,6 +44,17 @@ for the same concept.
 | `GeometrySource` | Where an element's geometry comes from: `Parametric` (generated from parameters) or `Direct` | Mode, Kind, Origin (for this) |
 | `Profile` | Outer loop + holes | Shape, Outline, Polygon (for this) |
 | `CurveLoop` | Closed connected curves | Polyline, Path, Ring |
+| `CurveChain` | Connected curves, open or closed, planar or not (Rhino polycurve, ADR 0014); a polyline is a chain of lines | Polycurve, Path (for this), Wire (for this) |
+| `NurbsCurve` | A NURBS curve: degree, control points, weights, clamped knots (Revit `NurbSpline`, ADR 0014) | BSpline, Spline (as a type), NurbSpline (as a name) |
+| Control point / edit point | A NURBS control vertex (`control_points`) / a point on the curve at a knot or grip parameter (Rhino PointsOn / EditPtOn) | CV (as a name), Pole, Handle (for this) |
+| Knot / degree / weight | A parameter value of the knot vector / the polynomial degree (1–11) / a control point's rational weight (> 0) | Breakpoint, Order (for this) |
+| Continuity (G0–G4) | How smoothly two curves meet: G0 touching, G1 tangent, G2 curvature, G3 / G4 higher | Smoothness level, C-level (for this) |
+| `ModelCurve` | An element of category `Lines` holding a `CurveChain`: visible 3D model geometry (Revit `ModelCurve` / model line); a `ReferenceLine` is a guide instead | Model line (as a type), Sketch line, Drawing (for this) |
+| Rail | The 3D `CurveChain` a railing, beam, kerb or sweep follows; the profile frame is Roadlike (stays upright) | Path (for this), Trajectory, Spine |
+| Blend / fillet / chamfer (curves) | A G1 / G2 bridge curve between two curve ends / an arc / a line that rounds / cuts a corner and trims both curves | Bridge, Round (for this), Bevel |
+| Rebuild | Refit a curve to a point count and degree, reporting the deviation (Rhino Rebuild) | Reparameterise (for this), Smooth (for this) |
+| `TessellationSpec` | How a curve is split into segments: max chord (mm), max angle, max segments; display and facet presets (ADR 0014 §2) | LOD, Resolution, Quality |
+| Gumball | The move / rotate / scale edit handle on a selection or on picked control points, with VCB input (Rhino Gumball) | Gizmo, Transform widget, Manipulator |
 | `Point3` / `Vec3` | Location / displacement | XYZ, Pos, V3 |
 | `Transform` | Affine transform | Matrix (as a name), Xform |
 | `Transaction` | Atomic change | Batch, Edit session |
@@ -166,6 +177,11 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
 - Verbs of families (ADR 0013): `load` (bring a family definition into
   the document, or reload it: `load_family`), `place` (create an instance
   of a type at a point: `place_family_instance`).
+- Verbs of curves (ADR 0014): `trim` (remove the picked side at cutters:
+  `trim_curves`), `extend` (`extend_curves`), `merge` (touching curves into
+  one chain, Rhino Join: `merge_curves`; `join` stays a relationship),
+  `fillet`, `chamfer`, `blend`, `rebuild`, `divide` (reference points along
+  curves: `divide_curves`).
 - Verbs of scripts (ADR 0005): `run` (start a script: `run_python`),
   `cancel` (stop a running script and roll it back: `cancel_python`).
 - Plural noun when the command takes many ids (`delete_elements`).
