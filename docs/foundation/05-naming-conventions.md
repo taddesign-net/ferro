@@ -126,7 +126,7 @@ for the same concept.
 | Edit handle | A screen-space control drawn on a selected element: the handle button that opens the radial menu, or a drag grip that runs a command on release (ArchiCAD pet palette, Revit grips) | Gizmo, Widget, Manipulator, Control point (for this) |
 | Type editing | The app state entered by double-clicking a typed element: its `FamilyType` is edited, its instances highlighted, everything else ghosted (Revit Edit Type) | Type mode, Family mode, Isolate (for this) |
 | Element editing | The app state entered by double-clicking an element that is neither a Form nor typed: it stays selected with its grips, everything else ghosted, only it can be picked; Finish or Cancel leaves (Revit Edit Group) | Isolate mode, Focus mode |
-| AI Console | The terminal-styled dock panel for chatting with an agent (replaces the AI chat window) | Chat window, Terminal (alone), Assistant panel |
+| AI Console | The dock panel for chatting with agents (chat UI: bubbles, tool steps, proposals, composer with attachments; ADR 0010 second amendment) | Chat window, Terminal (alone), Assistant panel |
 
 Adding a term requires adding it here first.
 

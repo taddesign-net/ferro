@@ -18,7 +18,7 @@ ferro-snap = { path = "../ferro-snap" }
 ferro-scene = { path = "../ferro-scene" }
 ferro-tools = { path = "../ferro-tools" }
 ferro-mcp = { path = "../ferro-mcp" }
-eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland", "clipboard", "system_fonts"] }
 egui_dock = { version = "0.22", features = ["serde"] }
 rfd = "0.18"
 glam = "0.34"
@@ -27,3 +27,5 @@ serde_json.workspace = true
 serde.workspace = true
 uuid = { version = "1", features = ["v4"] }
 ureq = { version = "3", features = ["json"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+base64 = "0.23"

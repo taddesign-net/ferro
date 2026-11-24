@@ -292,7 +292,7 @@ impl TabViewer for Viewer<'_> {
                     _ => app.materials_ui(ui),
                 });
             }
-            DockPanel::AiConsole => super::ai_console::ai_console(app, ui),
+            DockPanel::AiConsole => super::ai::ai_console(app, ui),
             DockPanel::Messages => super::messages::messages_panel(app, ui),
         }
     }

@@ -584,9 +584,22 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-11.3 Options Bar under the Ribbon (fixed height; options declared per tool), prompt at the top of the viewport, everything unrelated dimmed while a command runs @agent-ux-commands
     - accept: `cargo test -p ferro-app ux_options_bar_is_fixed_and_dims_the_rest -- --ignored` passes; on screen, WA shows Type / Height / Location line / Offset / Chain and greys the Ribbon, the viewport does not move
   - [x] M7-11.4 Type-to-search (AutoCAD dynamic input): popup at the cursor and command line in the status bar, one catalogue with the palette (tools, commands, plugins, views, levels, elements, settings), fuzzy match, keymap keys and AutoCAD aliases; ↑ / ↓ / Enter / Space / Esc / Backspace; fast Revit codes still run at once; digits go to the value box during a command @agent-ux-commands
-    - accept: `cargo test -p ferro-app ux_type_to_search -- --ignored` and `cargo test -p ferro-app command_search` pass; on screen, typing "wa" lists Wall first and "MI" lists Mirror (disabled with its reason)
+    - accept: `cargo test -p ferro-app ux_type_to_search -- --ignored` and `cargo test -p ferro-app command_search` pass; on screen, typing "wa" lists Wall first and "MI" lists Mirror and runs it (ADR 0017)
   - [x] M7-11.5 Double-click edits any element (Revit Edit Group): Form / Type / element editing, the rest ghosted, banner with Finish and Cancel, only the edited element pickable; the double-click is read before grips and never starts a window @agent-ux-commands
     - accept: `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored` passes; on screen, double-clicking a wall ghosts the rest and shows the banner, Esc leaves
+
+- [x] **M7-10 AI panel** (ADR 0010, second amendment): the AI Console becomes a chat @agent-ai-panel · branch `m7/ai-panel`
+  - [x] M7-10.1 Chat view: bubbles (user right, Ferro AI left with the logo), Markdown subset, streaming, tool steps with JSON and element links, inline proposal Accept / Reject, Copy / Retry, times on hover, suggested prompts @agent-ai-panel
+    - accept: `cargo test -p ferro-app ai_console_smoke -- --ignored` passes; on screen an answer streams, a step link selects and zooms to the element
+  - [x] M7-10.2 Composer: multiline, Enter / Shift+Enter, history, `/` command popup, `@` mention popup (levels, views, elements; ids sent to the model) @agent-ai-panel
+    - accept: `cargo test -p ferro-app composer` passes; typing `/c` lists /clear, /connect, /capture
+  - [x] M7-10.3 Attachments: pick, paste, drop, Capture view; PNG / JPEG scaled to 1568 px and 5 MB, text files cut at 8000 characters, other types refused with a message; image content blocks for vision providers @agent-ai-panel
+    - accept: `cargo test -p ferro-app attach` passes; on screen Capture view adds a thumbnail of the viewport
+  - [x] M7-10.4 Streaming backend (SSE for Anthropic and OpenAI-compatible), Stop, usage, tool results cut at 12 000 characters, history kept valid after a failure @agent-ai-panel
+    - accept: `cargo test -p ferro-app ai::` passes
+  - [x] M7-10.5 Connect your AI: Claude Code / Claude Desktop / Codex CLI MCP registration (command or config shown first, run off the UI thread), API key settings with Anthropic / OpenAI / Ollama presets, Connected agents with live tool calls @agent-ai-panel
+    - accept: `cargo test -p ferro-app connect` passes (commands and config patch built, never run); on screen *Add Ferro to Claude Code* registers the server and Claude's calls show under Connected agents
+    - note: no consumer-subscription login inside Ferro (ADR 0010 second amendment §5)
 
 ## Later (from the foundation review)
 

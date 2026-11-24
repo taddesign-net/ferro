@@ -54,15 +54,30 @@ pub(crate) struct Proposal {
     pub(crate) targets: Vec<Option<ElementId>>,
 }
 
-/// One line of the AI Console scrollback.
+/// How a tool call shown in the AI Console went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToolStatus {
+    Running,
+    Ok,
+    Failed,
+}
+
+/// One line of the AI Console conversation.
 #[derive(Debug, Clone)]
 pub(crate) enum ChatLine {
-    User(String),
+    /// What the user sent: the text shown, its attachments, what the model
+    /// read, and the conversation length before it (for Retry).
+    User {
+        text: String,
+        attachments: Vec<crate::ui::ai::attach::Attachment>,
+        turn: ai::UserTurn,
+        mark: usize,
+    },
     Assistant(String),
     /// A tool call: name, outcome, arguments and answer (shown collapsed).
     Tool {
         name: String,
-        ok: bool,
+        status: ToolStatus,
         args: Value,
         result: Value,
     },
@@ -71,15 +86,152 @@ pub(crate) enum ChatLine {
     Note(String),
 }
 
+/// A [`ChatLine`] and when it was added (ms since the Unix epoch).
+#[derive(Debug, Clone)]
+pub(crate) struct ChatEntry {
+    pub(crate) at_ms: u64,
+    pub(crate) line: ChatLine,
+}
+
 pub(crate) struct Chat {
     pub(crate) input: String,
-    pub(crate) lines: Vec<ChatLine>,
+    pub(crate) lines: Vec<ChatEntry>,
     pub(crate) history: Arc<Mutex<Vec<Value>>>,
     pub(crate) busy: bool,
     pub(crate) rx: Option<Receiver<ChatEvent>>,
     pub(crate) settings: AiSettings,
     pub(crate) show_settings: bool,
     pub(crate) settings_note: String,
+    /// Attachments waiting in the composer.
+    pub(crate) attachments: Vec<crate::ui::ai::attach::Attachment>,
+    /// The assistant line text is streaming into.
+    pub(crate) streaming: Option<usize>,
+    /// Set to stop the answer on its way.
+    pub(crate) cancel: Arc<std::sync::atomic::AtomicBool>,
+    /// Tokens used in this conversation: prompt, answer.
+    pub(crate) usage: (u64, u64),
+}
+
+impl Chat {
+    /// An empty conversation with `settings`.
+    pub(crate) fn new(settings: AiSettings) -> Chat {
+        Chat {
+            input: String::new(),
+            lines: Vec::new(),
+            history: Arc::new(Mutex::new(Vec::new())),
+            busy: false,
+            rx: None,
+            settings,
+            show_settings: false,
+            settings_note: String::new(),
+            attachments: Vec::new(),
+            streaming: None,
+            cancel: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            usage: (0, 0),
+        }
+    }
+
+    /// Add `line`, stamped with the current time.
+    pub(crate) fn push(&mut self, line: ChatLine) {
+        self.lines.push(ChatEntry {
+            at_ms: now_ms(),
+            line,
+        });
+    }
+
+    /// Apply one event from the chat worker.
+    pub(crate) fn apply(&mut self, e: ChatEvent) {
+        let chat = self;
+        match e {
+            ChatEvent::Delta(piece) => {
+                let open = chat.streaming.and_then(|i| match chat.lines.get_mut(i) {
+                    Some(ChatEntry {
+                        line: ChatLine::Assistant(t),
+                        ..
+                    }) => Some(t),
+                    _ => None,
+                });
+                match open {
+                    Some(t) => t.push_str(&piece),
+                    None => {
+                        chat.push(ChatLine::Assistant(piece));
+                        chat.streaming = Some(chat.lines.len() - 1);
+                    }
+                }
+            }
+            ChatEvent::Assistant(t) => {
+                match chat.streaming.take().and_then(|i| chat.lines.get_mut(i)) {
+                    Some(ChatEntry {
+                        line: ChatLine::Assistant(s),
+                        ..
+                    }) => *s = t,
+                    _ => chat.push(ChatLine::Assistant(t)),
+                }
+            }
+            ChatEvent::ToolStart { name, args } => {
+                chat.streaming = None;
+                chat.push(ChatLine::Tool {
+                    name,
+                    status: ToolStatus::Running,
+                    args,
+                    result: Value::Null,
+                });
+            }
+            ChatEvent::Tool {
+                name,
+                ok,
+                args,
+                result,
+            } => {
+                let status = if ok {
+                    ToolStatus::Ok
+                } else {
+                    ToolStatus::Failed
+                };
+                let running = chat.lines.iter_mut().rev().find_map(|e| match &mut e.line {
+                    ChatLine::Tool {
+                        name: n,
+                        status: s @ ToolStatus::Running,
+                        result: r,
+                        ..
+                    } if *n == name => Some((s, r)),
+                    _ => None,
+                });
+                match running {
+                    Some((s, r)) => {
+                        *s = status;
+                        *r = result;
+                    }
+                    None => chat.push(ChatLine::Tool {
+                        name,
+                        status,
+                        args,
+                        result,
+                    }),
+                }
+            }
+            ChatEvent::Usage { input, output } => {
+                chat.usage.0 += input;
+                chat.usage.1 += output;
+            }
+            ChatEvent::Error(m) => {
+                chat.streaming = None;
+                chat.push(ChatLine::Error(m));
+            }
+            ChatEvent::Done => {
+                chat.busy = false;
+                chat.rx = None;
+                chat.streaming = None;
+                for e in &mut chat.lines {
+                    if let ChatLine::Tool { status, .. } = &mut e.line {
+                        if *status == ToolStatus::Running {
+                            *status = ToolStatus::Failed;
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,8 +377,9 @@ pub struct FerroApp {
     /// Loaded plugins and their windows (ADR 0009).
     pub(crate) plugins: plugins::PluginState,
     pub(crate) chat: Chat,
-    /// AI Console state: input history and agents seen on Ferro Link.
-    pub(crate) console: crate::ui::ai_console::ConsoleState,
+    /// AI Console state: composer, popups, attachments being prepared and
+    /// agents seen on Ferro Link.
+    pub(crate) console: crate::ui::ai::ConsoleState,
     /// View phase and phase display (M5-23; copy of the active view's).
     pub(crate) phasing: phases::PhaseState,
     /// The active view (M5-22, `views`).
@@ -352,16 +505,7 @@ impl FerroApp {
             script_wait: Default::default(),
             python_config: ferro_mcp::python::PythonConfig::from_env(),
             plugins: Default::default(),
-            chat: Chat {
-                input: String::new(),
-                lines: Vec::new(),
-                history: Arc::new(Mutex::new(Vec::new())),
-                busy: false,
-                rx: None,
-                settings: AiSettings::load(),
-                show_settings: false,
-                settings_note: String::new(),
-            },
+            chat: Chat::new(AiSettings::load()),
             console: Default::default(),
             phasing: Default::default(),
             views: Default::default(),
@@ -1386,8 +1530,11 @@ impl FerroApp {
                 self.start_python(p.req, p.reply);
                 continue;
             } else {
-                self.console.note_agent(&p.req, now_ms());
-                self.agent_call(p.req)
+                let agent = p.req.agent.clone();
+                let r = self.agent_call(p.req);
+                self.console
+                    .note_agent(agent.as_ref(), &tool, r.ok, now_ms());
+                r
             };
             // Tool name and outcome code only (no arguments: model data).
             let code = resp.body["failures"][0]["code"].as_str().unwrap_or("");
@@ -1532,28 +1679,49 @@ impl FerroApp {
         answer(r)
     }
 
-    pub(crate) fn send_chat(&mut self, ctx: &egui::Context) {
-        let text = self.chat.input.trim().to_string();
-        if text.is_empty() || self.chat.busy {
+    /// Send a message to the chat model: `text` is shown, `turn` is what the
+    /// model reads. The answer streams in on a worker thread (`poll_chat`).
+    pub(crate) fn send_chat(
+        &mut self,
+        ctx: &egui::Context,
+        text: String,
+        attachments: Vec<crate::ui::ai::attach::Attachment>,
+        turn: ai::UserTurn,
+    ) {
+        if self.chat.busy || (text.trim().is_empty() && attachments.is_empty()) {
             return;
         }
-        self.chat.input.clear();
-        self.chat.lines.push(ChatLine::User(text.clone()));
+        let mark = self.chat.history.try_lock().map(|h| h.len()).unwrap_or(0);
+        self.chat.push(ChatLine::User {
+            text: text.clone(),
+            attachments,
+            turn: turn.clone(),
+            mark,
+        });
         self.chat.busy = true;
+        self.chat.streaming = None;
+        self.chat
+            .cancel
+            .store(false, std::sync::atomic::Ordering::Relaxed);
         let (tx, rx) = std::sync::mpsc::channel();
         self.chat.rx = Some(rx);
         let settings = self.chat.settings.clone();
         let history = self.chat.history.clone();
+        let cancel = self.chat.cancel.clone();
         let queue = self.link.sender();
         let repaint = ctx.clone();
         std::thread::spawn(move || {
+            let stopped = || cancel.load(std::sync::atomic::Ordering::Relaxed);
             let exec = |name: &str, args: &Value| {
+                if stopped() {
+                    return Err(json!({"error": "stopped by the user"}));
+                }
                 let req = LinkRequest {
                     token: String::new(),
                     tool: name.to_string(),
                     args: args.clone(),
                     agent: Some(AgentInfo {
-                        name: "Ferro chat".into(),
+                        name: crate::ui::ai::CHAT_AGENT.into(),
                         version: settings.model.clone(),
                     }),
                     prompt: Some(text.clone()),
@@ -1565,46 +1733,69 @@ impl FerroApp {
                     Err(r.body)
                 }
             };
+            let post = |url: &str,
+                        headers: &[(String, String)],
+                        body: &Value,
+                        on_data: &mut dyn FnMut(&str) -> bool| {
+                if stopped() {
+                    return Err("stopped".to_string());
+                }
+                ai::http_post(url, headers, body, &mut |d| !stopped() && on_data(d))
+            };
             let mut emit = |e: ChatEvent| {
                 let _ = tx.send(e);
                 repaint.request_repaint();
             };
             let result = match history.lock() {
-                Ok(mut h) => {
-                    ai::run_turn(&settings, &mut h, &text, &ai::http_post, &exec, &mut emit)
-                }
+                Ok(mut h) => ai::run_turn(&settings, &mut h, &turn, &post, &exec, &mut emit),
                 Err(_) => Err("chat state is unavailable".into()),
             };
             if let Err(m) = result {
-                emit(ChatEvent::Error(m));
+                emit(ChatEvent::Error(if stopped() {
+                    "Stopped.".to_string()
+                } else {
+                    m
+                }));
                 emit(ChatEvent::Done);
             }
         });
     }
 
+    /// Send the last user message again, dropping what came after it.
+    pub(crate) fn retry_chat(&mut self, ctx: &egui::Context) {
+        if self.chat.busy {
+            return;
+        }
+        let Some(i) = self
+            .chat
+            .lines
+            .iter()
+            .rposition(|e| matches!(e.line, ChatLine::User { .. }))
+        else {
+            return;
+        };
+        let ChatLine::User {
+            text,
+            attachments,
+            turn,
+            mark,
+        } = self.chat.lines[i].line.clone()
+        else {
+            return;
+        };
+        if let Ok(mut h) = self.chat.history.try_lock() {
+            h.truncate(mark);
+        }
+        self.chat.lines.truncate(i);
+        self.send_chat(ctx, text, attachments, turn);
+    }
+
+    /// Apply events from the chat worker.
     pub(crate) fn poll_chat(&mut self) {
         let Some(rx) = &self.chat.rx else { return };
         let events: Vec<ChatEvent> = rx.try_iter().collect();
         for e in events {
-            match e {
-                ChatEvent::Assistant(t) => self.chat.lines.push(ChatLine::Assistant(t)),
-                ChatEvent::Tool {
-                    name,
-                    ok,
-                    args,
-                    result,
-                } => self.chat.lines.push(ChatLine::Tool {
-                    name,
-                    ok,
-                    args,
-                    result,
-                }),
-                ChatEvent::Error(m) => self.chat.lines.push(ChatLine::Error(m)),
-                ChatEvent::Done => {
-                    self.chat.busy = false;
-                    self.chat.rx = None;
-                }
-            }
+            self.chat.apply(e);
         }
     }
 }
