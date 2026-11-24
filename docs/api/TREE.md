@@ -39,6 +39,7 @@ The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running comman
 - struct `Chat`
 - enum `Workspace`
 - struct `Status`
+- enum `StatusAction` — What a status message's link does.
 - struct `FerroApp`
 - struct `Message` — One line of the Messages panel.
 - fn `now_ms`
@@ -113,6 +114,7 @@ Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the comman
 Views in the app (D-33, M5-22): the screen shows the *active view*, an element of category `Views`; the Views panel creates, renames, switches and deletes views.
 
 - struct `ViewState` — View state of the app (not saved itself: views are elements).
+- struct `SectionState` — What the section indicator shows for the active 3D view: its
 - struct `ViewTab` — One View tab: the view, its label and its short type label.
 - fn `camera_to_view` — The app's orbit camera as a view camera (eye / target / up, mm).
 - fn `camera_from_view` — A view camera as the app's orbit camera. Pitch is limited to ±1.55 rad
@@ -445,6 +447,19 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
 - fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
+
+### `ferro_app::ui::section_grip`
+
+The active 3D view's section plane in the viewport (Revit section box grips): a faint outline where the plane cuts the model's bounds and a grip with an arrow along the normal. Clicking the outline or the grip selects the plane; dragging the grip moves it along its normal, live, and writes it to the view on release (one `set_view` step). Esc cancels a drag or clears the selection.
+
+- struct `SectionGripState` — Viewport state of the section plane's outline and grip (app state).
+- struct `SectionDrag` — A grip drag in progress.
+- struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
+- fn `cut_away` — `true` when all of `b` lies on the side of `plane` that is cut away
+- fn `outline` — The rectangle drawn for `plane`: the model's bounds `b` projected onto
+- fn `along_normal` — Where `ray` passes closest to the line through `c` along `n`, in mm
+- fn `moved` — `plane` moved by `d` mm along its normal.
+- fn `section_grip` — Draw the active 3D view's section plane and handle its grip. Called by
 
 ### `ferro_app::ui::start`
 

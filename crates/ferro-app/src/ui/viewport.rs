@@ -2,8 +2,9 @@
 //! tool interaction, offscreen rendering and screen-space overlays.
 //!
 //! Hooks for the M7 feature modules are called here: [`super::handles`]
-//! (before tools, may consume the pointer), [`super::type_edit`] (double
-//! click, ghosting) and [`super::view_cube`] (last, on top).
+//! and [`super::section_grip`] (before tools, may consume the pointer),
+//! [`super::type_edit`] (double click, ghosting) and [`super::view_cube`]
+//! (last, on top).
 
 use crate::app::{design_options, failure_text, phases, FerroApp};
 use crate::camera::FrameCamera;
@@ -68,7 +69,8 @@ impl FerroApp {
         // Edit handles first: when one takes the pointer, tools and
         // picking ignore this frame's clicks and drags.
         let handles_busy = super::handles::edit_handles(self, ui, rect);
-        let primary_free = !handles_busy;
+        let grip_busy = super::section_grip::section_grip(self, ui, rect, handles_busy);
+        let primary_free = !handles_busy && !grip_busy;
 
         // Snapping against the committed document (excluding moved elements).
         let mut moving: Vec<ElementId> = self.tool.moving().to_vec();
@@ -365,7 +367,10 @@ impl FerroApp {
                 Err(f) => preview_err = Some(failure_text(&f)),
             }
         }
-        self.scene.section = section_live.or(self.section).map(|p| (p.point, p.normal));
+        self.scene.section = section_live
+            .or(self.section_drag_preview())
+            .or(self.shown_section())
+            .map(|p| (p.point, p.normal));
         self.scene.hidden_line = self.hidden_line;
         // Ghosting while something is edited (Type editing, ADR 0010 §8).
         if self.editing.is_some() {

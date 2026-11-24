@@ -114,7 +114,7 @@ of §3 and §5.
    in the old layout.
 2. **Ribbon rows as Revit, top to bottom.** (a) A slim *Quick Access* row:
    the logo at the far left, the File (application) button, the Quick
-   Access Toolbar (Open, Save, Undo, Redo, Measure, Section), the project /
+   Access Toolbar (Open, Save, Undo, Redo, Measure; Section left it in §5), the project /
    file name and the active view centred, the workspace picker at the
    right; (b) the ribbon tab row; (c) the ribbon panel of groups.
 3. **Fixed ribbon height.** The ribbon panel has a fixed height (72 pt of
@@ -133,3 +133,16 @@ of §3 and §5.
    app state only, never part of the document. All View tabs share the one
    viewport camera and renderer: leaving a view stores its camera in it as
    before (one `set_view` step, only if the camera moved).
+5. **Section visibility** (M7-9). A section plane or section box kept in a
+   3D view used to cut the model with no sign on screen. Now: (a) while the
+   active 3D view has one, the *section indicator* at the right end of the
+   View tab bar reads "Section on" with *Hide* / *Show* (draws the view
+   uncut for now; app state, never saved, reset when the view or its cut
+   changes) and *Clear* (removes plane and box with one `set_view` step,
+   undoable); (b) the viewport draws the section plane as a faint outline
+   over the model's bounds with a *section grip* at its centre: clicking
+   selects it, dragging the grip's arrow moves the plane along its normal,
+   one `set_view` step on release, Esc cancels; (c) when a new element lies
+   entirely on the cut-away side, the status bar says so with a *Clear
+   section* link; (d) Section leaves the Quick Access Toolbar (it was easy
+   to click by mistake) and stays in the View and Massing ribbon tabs.

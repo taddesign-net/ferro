@@ -123,6 +123,24 @@ pub(crate) struct Status {
     pub(crate) text: String,
     pub(crate) error: bool,
     pub(crate) at: Instant,
+    /// A link shown after the text that does something about it.
+    pub(crate) action: Option<StatusAction>,
+}
+
+/// What a status message's link does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StatusAction {
+    /// Remove the active 3D view's section (`set_view`).
+    ClearSection,
+}
+
+impl StatusAction {
+    /// The link's label.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            StatusAction::ClearSection => "Clear section",
+        }
+    }
 }
 
 pub struct FerroApp {
@@ -232,6 +250,8 @@ pub struct FerroApp {
     pub(crate) started: Instant,
     /// Edit handles: open radial menu, grip being dragged (ADR 0010 §7).
     pub(crate) handles: crate::ui::handles::HandleState,
+    /// The section plane's outline and grip in the viewport.
+    pub(crate) section_grip: crate::ui::section_grip::SectionGripState,
 }
 
 /// One line of the Messages panel.
@@ -344,6 +364,7 @@ impl FerroApp {
             viewport_rect: None,
             started: Instant::now(),
             handles: Default::default(),
+            section_grip: Default::default(),
         };
         if let Some(p) = open {
             app.open_path(p);
@@ -373,7 +394,50 @@ impl FerroApp {
             text,
             error,
             at: Instant::now(),
+            action: None,
         });
+    }
+
+    /// Say `text` with a link that runs `action` (status bar).
+    pub(crate) fn say_with_action(&mut self, text: impl Into<String>, action: StatusAction) {
+        let text = text.into();
+        self.say(format!("{text} — {}", action.label()), false);
+        if let Some(s) = &mut self.status {
+            s.text = text;
+            s.action = Some(action);
+        }
+    }
+
+    /// Run a status message's link.
+    pub(crate) fn run_status_action(&mut self, action: StatusAction) {
+        match action {
+            StatusAction::ClearSection => {
+                self.clear_section();
+            }
+        }
+    }
+
+    /// Tell the user when every element of `added` lies on the cut-away
+    /// side of the section plane drawn in the view.
+    fn warn_if_cut_away(&mut self, added: &[ElementId]) {
+        let Some(plane) = self.shown_section() else {
+            return;
+        };
+        let doc = self.session.doc();
+        let boxes: Vec<_> = added
+            .iter()
+            .filter_map(|id| doc.get(*id).and_then(|e| e.bounding_box()))
+            .collect();
+        if !boxes.is_empty()
+            && boxes
+                .iter()
+                .all(|b| crate::ui::section_grip::cut_away(&plane, b))
+        {
+            self.say_with_action(
+                "New element is hidden by the section plane",
+                StatusAction::ClearSection,
+            );
+        }
     }
 
     /// The Form being edited (Form editing), if any.
@@ -472,6 +536,7 @@ impl FerroApp {
                 self.selection.retain(|id| !o.changed.deleted.contains(id));
                 if !o.changed.added.is_empty() {
                     self.selection = o.changed.added.iter().copied().collect();
+                    self.warn_if_cut_away(&o.changed.added);
                 }
                 self.autosave();
                 true
@@ -573,7 +638,10 @@ impl FerroApp {
 
     pub(crate) fn set_section(&mut self, p: Option<SectionPlane>) {
         if self.set_view_section(p) && p.is_some() {
-            self.say("Section plane set. View > Clear section removes it.", false);
+            self.say(
+                "Section plane set. Hide or Clear it from the Section chip above the view.",
+                false,
+            );
         }
     }
 

@@ -639,8 +639,8 @@ fn qat_divider(ui: &mut egui::Ui) {
     );
 }
 
-/// The Quick Access Toolbar (Revit): Open, Save, Undo, Redo, Measure,
-/// Section.
+/// The Quick Access Toolbar (Revit): Open, Save, Undo, Redo, Measure.
+/// Section lives in the View tab only, where a stray click is less likely.
 fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
     let undo = app
         .session
@@ -681,13 +681,12 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
         app.redo();
     }
     qat_divider(ui);
-    for k in [ToolKind::Tape, ToolKind::Section] {
-        if tool_strip::icon_button(ui, Icon::of_tool(k), app.tool.kind == k, true, 22.0)
-            .on_hover_text(tool_tip(app, k))
-            .clicked()
-        {
-            app.set_tool(k);
-        }
+    let k = ToolKind::Tape;
+    if tool_strip::icon_button(ui, Icon::of_tool(k), app.tool.kind == k, true, 22.0)
+        .on_hover_text(tool_tip(app, k))
+        .clicked()
+    {
+        app.set_tool(k);
     }
 }
 
@@ -1148,6 +1147,7 @@ fn view_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
                 app.plan_section();
             }
             let has = app.section.is_some();
+            let clearable = app.section_state().is_some();
             if small_button(ui, Icon::SwitchJoin, "Flip section", has, false)
                 .on_disabled_hover_text("No section plane")
                 .clicked()
@@ -1157,11 +1157,11 @@ fn view_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
                     app.set_section(Some(p));
                 }
             }
-            if small_button(ui, Icon::Delete, "Clear section", has, false)
-                .on_disabled_hover_text("No section plane")
+            if small_button(ui, Icon::Delete, "Clear section", clearable, false)
+                .on_disabled_hover_text("No section plane or box in this 3D view")
                 .clicked()
             {
-                app.set_section(None);
+                app.clear_section();
             }
         });
     });
