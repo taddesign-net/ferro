@@ -14,6 +14,7 @@
 //! | 5 | M5 | views (D-33, M5-22): elements of category `views` with a `{"kind":"view"}` body (camera, cut, display style, hidden elements / tags as uids, phase, phase filter) |
 //! | 6 | M5 | design options (ADR 0006): elements of category `design_options` with `{"kind":"option_set"}` / `{"kind":"design_option"}` bodies (layers in the change format); `design_option` stays `null` in files |
 //! | 7 | M5 | pins (ADR 0008): `"pinned": true` on pinned elements (omitted when false), `auto_pin_datums: true` in the project settings (omitted when false) |
+//! | 8 | M7 | wave 1 (ADRs 0013–0016, one shared bump): categories `structural_columns`, `structural_framing`, `room_separation_lines`, `model_lines`, `text_notes`, `dimensions`, `annotation_tags`, and the bodies, curves and relationship kinds of the wave 1 elements |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -24,20 +25,24 @@
 //! Version 7 is needed for the opposite reason: a format 6 reader ignores
 //! unknown fields, so it would open a file with pins and silently drop
 //! them on its next save, a loss of protection; the bump makes it refuse.
+//! Version 8 is needed because a format 7 reader refuses the new categories,
+//! bodies and curve variants; it also carries the rewrites of wave 1 (doors
+//! and windows to family instances, ADR 0013 §8).
 
 use crate::IoError;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 7;
+pub const FORMAT_VERSION: u32 = 8;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
 type Step = fn(&mut Value, &mut [Value]) -> Result<(), IoError>;
 
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
-const STEPS: [Step; (FORMAT_VERSION - 1) as usize] =
-    [v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7];
+const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
 fn v1_to_v2(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
@@ -67,6 +72,20 @@ fn v5_to_v6(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
 
 /// 6 → 7: additive (pins, ADR 0008); older files have nothing pinned.
 fn v6_to_v7(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+    Ok(())
+}
+
+/// 7 → 8: wave 1 (ADRs 0013–0016). New categories, bodies, curve variants
+/// and relationship kinds only add data; rewrites of older data run here in
+/// order.
+fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+    // wave1 WP2 curves
+    // wave1 WP3 families
+    // wave1 WP4 structure and datums
+    // wave1 WP5 envelope
+    // wave1 WP6 circulation and rooms
+    // wave1 WP7 annotation
+    // wave1 WP8 kernel and model curves
     Ok(())
 }
 
@@ -110,6 +129,7 @@ mod tests {
         migrate(3, &mut p, &mut e).unwrap();
         migrate(4, &mut p, &mut e).unwrap();
         migrate(6, &mut p, &mut e).unwrap();
+        migrate(7, &mut p, &mut e).unwrap();
         assert_eq!(p, json!({"name": "x"}));
     }
 
@@ -168,6 +188,57 @@ mod file_tests {
             .unwrap();
         assert_eq!(v, super::FORMAT_VERSION.to_string());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format 8: a wave 1 category round-trips, and a format 7 file still
+    /// opens and saves as format 8.
+    #[test]
+    fn wave_one_category_round_trips_and_format_7_opens() {
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let doc = document_from_json(M4_HOUSE).unwrap();
+        let v7 = document_to_json(&doc).unwrap().replace(
+            &format!("\"format_version\": {}", super::FORMAT_VERSION),
+            "\"format_version\": 7",
+        );
+        assert!(v7.contains("\"format_version\": 7"));
+        let old = document_from_json(&v7).expect("format 7 opens");
+        assert!(document_to_json(&old)
+            .unwrap()
+            .contains(&format!("\"format_version\": {}", super::FORMAT_VERSION)));
+        let mut s = Session::new(doc, Box::new(SequentialIds::new(1_000)));
+        let user = ExecContext::user();
+        let col = s
+            .execute(
+                AnyCommand::from_tool(
+                    "create_box",
+                    &serde_json::json!({"origin": {"x": 0.0, "y": 0.0, "z": 0.0}, "width": 400.0, "depth": 400.0, "height": 3000.0}),
+                )
+                .unwrap(),
+                &user,
+            )
+            .unwrap()
+            .output["element"]
+            .clone();
+        s.execute(
+            AnyCommand::from_tool(
+                "set_category",
+                &serde_json::json!({"element": col, "category": "structural_columns"}),
+            )
+            .unwrap(),
+            &user,
+        )
+        .unwrap();
+        let text = document_to_json(s.doc()).unwrap();
+        assert!(text.contains("\"structural_columns\""));
+        let back = document_from_json(&text).unwrap();
+        let uid = s
+            .doc()
+            .get(serde_json::from_value(col).unwrap())
+            .unwrap()
+            .uid;
+        let e = back.elements().find(|e| e.uid == uid).expect("column kept");
+        assert_eq!(e.category, ferro_core::model::Category::StructuralColumns);
+        assert_eq!(back.len(), s.doc().len());
     }
 
     /// Pins round-trip in JSON and `.fro`; a format 6 file (written before

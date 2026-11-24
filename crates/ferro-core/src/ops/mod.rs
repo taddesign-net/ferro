@@ -26,6 +26,14 @@ mod session;
 mod transaction;
 pub mod view_commands;
 
+// wave1 WP2 curves
+// wave1 WP3 families
+// wave1 WP4 structure and datums
+// wave1 WP5 envelope
+// wave1 WP6 circulation and rooms
+// wave1 WP7 annotation
+// wave1 WP8 kernel and model curves
+
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
 pub use failure::{CommandError, Failure, Severity};
@@ -71,3 +79,11 @@ mod stress_tests;
 mod type_edit_tests;
 #[cfg(test)]
 mod view_tests;
+
+// wave1 WP2 curves
+// wave1 WP3 families
+// wave1 WP4 structure and datums
+// wave1 WP5 envelope
+// wave1 WP6 circulation and rooms
+// wave1 WP7 annotation
+// wave1 WP8 kernel and model curves

@@ -486,6 +486,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.11 Rhino P0 curve tools ([ADR 0014](../decisions/0014-curves-nurbs-and-curve-tools.md), [catalog](../catalog/rhino-curves.md))
     - [ ] M7-7.11.1 `NurbsCurve` + `Curve::Nurbs` (tag `nurbs`), full D-09 interface for every variant (`tangent_at`, `derivatives_at`, `curvature_at`, `closest_param`, `split_at`, `bounding_box`, `to_nurbs`); `Curve` loses `Copy` across the workspace · core-geometry
       - accept: `cargo test -p ferro-core geom::nurbs` passes, incl. a circle as rational NURBS equal to `Arc` within `VERTEX_TOL` at 0° / 30° / 45° and 5 km out, `ferro.geom.invalid_nurbs` for bad knots / weights / count, split → joined halves equal the curve; wasm32 build passes
+      - note: `Curve` lost `Copy` in WP0 (branch `m7/wave1`); the `Nurbs` variant and the D-09 interface remain
     - [ ] M7-7.11.2 `CurveChain`, non-planar `CurveLoop`, `TessellationSpec` (display / facet presets); line / arc facets unchanged · core-geometry (blocked: M7-7.11.1)
       - accept: corpus freeze fingerprint unchanged; a degree-3 NURBS facets with chord ≤ 0.1 mm (facet) and ≤ 0.5 mm (display) checked at segment midpoints
     - [ ] M7-7.11.3 `algo::{interpolate, construct, divide}`: InterpCrv, control-point curve, handle curve, arc / circle variants, helix, `param_at_length` · core-geometry (blocked: M7-7.11.1)

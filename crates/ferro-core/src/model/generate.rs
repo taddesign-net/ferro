@@ -104,7 +104,7 @@ pub fn floor_structure(doc: &Document, e: &Element) -> CompoundStructure {
 
 /// Resolved placement of a wall: offsets of its faces from the location
 /// curve (positive = left / exterior) and its vertical extent.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WallLayout {
     pub curve: Curve,
     /// Offset of the exterior face (left of the curve), mm.
@@ -199,7 +199,7 @@ pub fn wall_layout(doc: &Document, e: &Element, w: &Wall) -> Result<WallLayout, 
         }
     }
     let lay = WallLayout {
-        curve: w.curve,
+        curve: w.curve.clone(),
         ext,
         int: ext - t,
         z0,

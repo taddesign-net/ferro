@@ -71,6 +71,12 @@ pub enum ElementBody {
     /// A design option: a layer of changes over the shared model (category
     /// `DesignOptions`, hosted by its option set; ADR 0006).
     DesignOption(super::design_option::DesignOption),
+    // wave1 WP3 families
+    // wave1 WP4 structure and datums
+    // wave1 WP5 envelope
+    // wave1 WP6 circulation and rooms
+    // wave1 WP7 annotation
+    // wave1 WP8 kernel and model curves
 }
 
 impl ElementBody {
@@ -91,6 +97,12 @@ impl ElementBody {
             ElementBody::View(_) => "view",
             ElementBody::OptionSet(_) => "option_set",
             ElementBody::DesignOption(_) => "design_option",
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
         }
     }
 }
@@ -229,6 +241,12 @@ impl Element {
             ElementBody::Wall(w) => Some(&w.geometry),
             ElementBody::Floor(f) => Some(&f.geometry),
             ElementBody::Opening(o) => Some(&o.geometry),
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
             _ => None,
         }
     }
@@ -240,15 +258,27 @@ impl Element {
             ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Opening(_) => {
                 Some(GeometrySource::Parametric)
             }
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
             _ => None,
         }
     }
     /// `true` for type and material definitions (not placed in the model).
     pub fn is_definition(&self) -> bool {
-        matches!(
-            self.body,
-            ElementBody::Material(_) | ElementBody::WallType(_) | ElementBody::FloorType(_)
-        )
+        match self.body {
+            ElementBody::Material(_) | ElementBody::WallType(_) | ElementBody::FloorType(_) => true,
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
+            _ => false,
+        }
     }
     pub fn as_wall(&self) -> Option<&Wall> {
         match &self.body {

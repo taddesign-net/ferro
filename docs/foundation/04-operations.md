@@ -125,6 +125,19 @@ Pin code (ADR 0008, chapter 3 §3.13):
 |---|---|
 | `ferro.model.pinned` | The transaction would move or delete a pinned element, delete the host of a pinned hosted element, or move / remove a pinned element in an option layer; the first element of the failure is the pinned one. Nothing changed |
 
+Wave 1 element codes (ADRs 0013–0016). Each element's PR adds its codes
+to the table of its area, as the ADR proposes them:
+
+| Area | Codes |
+|---|---|
+| Curves (ADR 0014) | `ferro.geom.invalid_nurbs`, `ferro.geom.fit_failed`, `ferro.geom.no_intersection`, `ferro.geom.fillet_too_large` |
+| Families (ADR 0013) | |
+| Structure and datums (ADR 0015 §5) | |
+| Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
+| Circulation and rooms (ADR 0015 §5) | |
+| Annotation (ADR 0016) | |
+| Model curves (ADR 0014 §4) | |
+
 Script codes. `run_python` (ADR 0005 part 2, §6.2) reports these as the
 first failure; failures of the script's last failed tool call follow:
 

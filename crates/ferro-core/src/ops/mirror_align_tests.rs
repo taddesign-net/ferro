@@ -24,7 +24,8 @@ fn ends(s: &Session, w: ElementId) -> (Point3, Point3) {
         .get(w)
         .and_then(|e| e.as_wall())
         .expect("wall")
-        .curve;
+        .curve
+        .clone();
     (c.start(), c.end())
 }
 

@@ -413,6 +413,14 @@ The Messages panel: every status message of the session (command results, warnin
 
 - fn `messages_panel` — Draw the Messages panel into `ui` (the Messages dock tab).
 
+### `ferro_app::ui::palette_create`
+
+Elements the command palette creates with default parameters, for element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry builds one command from the document and the active level; the palette lists entries after the built-in targets (`Target::Create`).
+
+- struct `CreateEntry` — One palette entry: its label and how it builds its command. `build`
+- const `ENTRIES` — Palette entries, in palette order.
+- fn `label` — Label of entry `i`; empty when there is no such entry.
+
 ### `ferro_app::ui::project_browser`
 
 The Project Browser (glossary): project name, levels, views, phases, design options and tags, as collapsible sections.
@@ -967,8 +975,10 @@ BIM element data (Foundation Spec ch. 3, D-41, D-70): system family types with c
 ### `ferro_core::model::category`
 
 - enum `Category` — Fixed classification of elements (D-14, D-40). Adding a category is a spec
-- fn `Category::revit_builtin` — Revit `BuiltInCategory` name.
-- fn `Category::ifc_class` — IFC4 entity class.
+- fn `Category::revit_builtin` — Revit `BuiltInCategory` name. For `AnnotationTags` it is the
+- fn `Category::ifc_class` — IFC4 entity class (the default; a body may refine it, ADR 0015 §3).
+- fn `Category::ifc_product_by_default` — `true` when elements of this category export as IFC products by
+- fn `Category::is_annotation` — Annotation categories (ADR 0016 §1): text notes, dimensions, tags.
 - fn `Category::is_datum` — Datums: levels, grids and reference planes (ADR 0008 §4). New datums
 - fn `Category::classifiable_form` — Categories a `Form` may be classified as (D-12).
 

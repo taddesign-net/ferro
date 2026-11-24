@@ -635,6 +635,9 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
     let mut class_of: HashMap<ElementId, String> = HashMap::new();
     for e in doc.elements() {
         let Some(g) = e.geometry() else { continue };
+        if !e.category.ifc_product_by_default() {
+            continue;
+        }
         // A void (a Form that only cuts, M5-5.3) is not a product: its
         // cuts are in the cut elements (and their openings, below).
         if ferro_core::model::cut::is_void(doc, e) {
@@ -716,6 +719,12 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     f(o.width.mm())
                 ),
             },
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
             _ => {
                 let class = e.category.ifc_class().to_uppercase();
                 match class.as_str() {
@@ -723,6 +732,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     "IFCSLAB" => format!("IFCSLAB({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCROOF" => format!("IFCROOF({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCCOLUMN" => format!("IFCCOLUMN({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
+                    "IFCBEAM" => format!("IFCBEAM({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCFURNITURE" => format!("IFCFURNITURE({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCCOVERING" => format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)"),
                     _ => format!("IFCBUILDINGELEMENTPROXY({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
@@ -1046,6 +1056,7 @@ fn status_pset(
         "IFCWINDOW" => "Pset_WindowCommon",
         "IFCROOF" => "Pset_RoofCommon",
         "IFCCOLUMN" => "Pset_ColumnCommon",
+        "IFCBEAM" => "Pset_BeamCommon",
         "IFCCOVERING" => "Pset_CoveringCommon",
         "IFCBUILDINGELEMENTPROXY" => "Pset_BuildingElementProxyCommon",
         _ => return,
@@ -1120,6 +1131,35 @@ mod tests {
             .unwrap_or_else(|f| panic!("{name}: {f:?}"));
         }
         s
+    }
+
+    #[test]
+    fn structural_categories_export_their_classes() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let out = s
+            .execute(
+                AnyCommand::from_tool(
+                    "create_box",
+                    &json!({"origin": {"x": 50000.0, "y": 0.0, "z": 0.0}, "width": 4000.0, "depth": 300.0, "height": 500.0, "name": "B1"}),
+                )
+                .unwrap(),
+                &user,
+            )
+            .unwrap();
+        let beam = out.output["element"].clone();
+        s.execute(
+            AnyCommand::from_tool(
+                "set_category",
+                &json!({"element": beam, "category": "structural_framing"}),
+            )
+            .unwrap(),
+            &user,
+        )
+        .unwrap();
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(text.contains("IFCBEAM("), "beam class");
+        assert!(text.contains("'B1'"));
     }
 
     #[test]

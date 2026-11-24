@@ -68,6 +68,10 @@ pub enum Target {
     /// from or written to `keymap.json` (slots change on every reload).
     #[serde(skip)]
     Plugin(u16),
+    /// A palette entry that creates an element with default parameters, by
+    /// its index in `ui::palette_create::ENTRIES`. Never bound to a key.
+    #[serde(skip)]
+    Create(u16),
 }
 
 impl Target {
@@ -145,7 +149,8 @@ impl Target {
             | Target::Delete
             | Target::Pin
             | Target::Unpin
-            | Target::Plugin(_) => return None,
+            | Target::Plugin(_)
+            | Target::Create(_) => return None,
         })
     }
 
@@ -168,6 +173,7 @@ impl Target {
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
                 Target::Plugin(_) => "Plugin",
+                Target::Create(i) => crate::ui::palette_create::label(i),
                 _ => "Delete",
             },
         }

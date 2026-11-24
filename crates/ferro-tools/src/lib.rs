@@ -16,7 +16,7 @@ mod parameter;
 
 pub use parameter::param_value;
 
-const LENGTH_FIELDS: [&str; 12] = [
+const LENGTH_FIELDS: &[&str] = &[
     "radius",
     "width",
     "depth",
@@ -29,9 +29,24 @@ const LENGTH_FIELDS: [&str; 12] = [
     "top_offset",
     "base_offset",
     "thickness",
+    // wave1 WP2 curves
+    // wave1 WP3 families
+    // wave1 WP4 structure and datums
+    // wave1 WP5 envelope
+    // wave1 WP6 circulation and rooms
+    // wave1 WP7 annotation
+    // wave1 WP8 kernel and model curves
 ];
-const POINT_FIELDS: [&str; 7] = [
-    "origin", "center", "vector", "start", "end", "mid", "normal",
+const POINT_FIELDS: &[&str] = &[
+    "origin", "center", "vector", "start", "end", "mid",
+    "normal",
+    // wave1 WP2 curves
+    // wave1 WP3 families
+    // wave1 WP4 structure and datums
+    // wave1 WP5 envelope
+    // wave1 WP6 circulation and rooms
+    // wave1 WP7 annotation
+    // wave1 WP8 kernel and model curves
 ];
 
 fn length() -> Value {
@@ -303,6 +318,13 @@ pub fn list() -> Vec<Value> {
             view_props(json!({"view": id("View id"), "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
         tool("delete_view", "Delete a view (deleting a level also deletes its plan views).",
             json!({"view": id("View id")}), &["view"]),
+        // wave1 WP2 curves
+        // wave1 WP3 families
+        // wave1 WP4 structure and datums
+        // wave1 WP5 envelope
+        // wave1 WP6 circulation and rooms
+        // wave1 WP7 annotation
+        // wave1 WP8 kernel and model curves
         // App-only (needs the Ferro app open, through Ferro Link).
         tool("get_selection", "Elements the user has selected in the Ferro app, with their summaries. Use it for requests like \"make the selected wall taller\".", json!({}), &[]),
         tool("select_elements", "Select elements in the Ferro app so the user sees what you mean.", json!({"elements": ids("Element ids (empty clears)")}), &["elements"]),
@@ -415,12 +437,12 @@ const DESIGN_OPTION_COMMANDS: [&str; 8] = [
 /// Convert agent-friendly arguments to kernel units.
 pub fn normalize(args: &Value) -> Result<Value, String> {
     let mut obj = args.as_object().cloned().unwrap_or_default();
-    for f in LENGTH_FIELDS {
+    for &f in LENGTH_FIELDS {
         if let Some(v) = obj.get(f).cloned() {
             obj.insert(f.into(), json!(parse_length(&v, f)?));
         }
     }
-    for f in POINT_FIELDS {
+    for &f in POINT_FIELDS {
         if let Some(v) = obj.get(f).cloned() {
             obj.insert(f.into(), parse_point(&v, f)?);
         }
@@ -680,6 +702,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("height_mm".into(), json!(o.height.mm()));
                     m.insert("sill_mm".into(), json!(o.sill.mm()));
                 }
+                // wave1 WP3 families
+                // wave1 WP4 structure and datums
+                // wave1 WP5 envelope
+                // wave1 WP6 circulation and rooms
+                // wave1 WP7 annotation
+                // wave1 WP8 kernel and model curves
             }
             Value::Object(m)
         })

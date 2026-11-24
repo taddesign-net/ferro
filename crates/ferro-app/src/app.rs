@@ -1066,6 +1066,7 @@ impl FerroApp {
             (None, Target::Pin) => self.pin_selection(true),
             (None, Target::Unpin) => self.pin_selection(false),
             (None, Target::Plugin(slot)) => self.run_plugin_slot(slot),
+            (None, Target::Create(i)) => self.run_create_entry(i),
             (None, _) => self.delete_selection(),
         }
     }

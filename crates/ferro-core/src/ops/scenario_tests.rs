@@ -46,6 +46,13 @@ struct Fx {
     cut: ElementId,
     /// 500 mm cube inside `bx` (an intersection operand).
     inner: ElementId,
+    // wave1 WP2 curves
+    // wave1 WP3 families
+    // wave1 WP4 structure and datums
+    // wave1 WP5 envelope
+    // wave1 WP6 circulation and rooms
+    // wave1 WP7 annotation
+    // wave1 WP8 kernel and model curves
 }
 
 impl Fx {
@@ -158,6 +165,13 @@ impl Fx {
         );
         let cut = boxed(&mut s, [30_000.0, 0.0, 0.0], 500.0, 500.0, 500.0);
         let inner = boxed(&mut s, [10_500.0, 500.0, 500.0], 500.0, 500.0, 500.0);
+        // wave1 WP2 curves
+        // wave1 WP3 families
+        // wave1 WP4 structure and datums
+        // wave1 WP5 envelope
+        // wave1 WP6 circulation and rooms
+        // wave1 WP7 annotation
+        // wave1 WP8 kernel and model curves
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -184,6 +198,13 @@ impl Fx {
             opt_b,
             cut,
             inner,
+            // wave1 WP2 curves
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
         }
     }
 
@@ -1765,6 +1786,13 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"elements": [f.bx], "reference": {"point": p(13_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)},
                    "target_reference": {"point": p(12_000.0, 500.0, 500.0), "normal": p(1.0, 0.0, 0.0)}}),
         ),
+        // wave1 WP2 curves
+        // wave1 WP3 families
+        // wave1 WP4 structure and datums
+        // wave1 WP5 envelope
+        // wave1 WP6 circulation and rooms
+        // wave1 WP7 annotation
+        // wave1 WP8 kernel and model curves
     ]
 }
 
@@ -2272,3 +2300,17 @@ fn imprinting_a_bow_tie_is_refused() {
             p(1000.0, 71_000.0, 1000.0)]}),
     );
 }
+
+// wave1 WP2 curves
+
+// wave1 WP3 families
+
+// wave1 WP4 structure and datums
+
+// wave1 WP5 envelope
+
+// wave1 WP6 circulation and rooms
+
+// wave1 WP7 annotation
+
+// wave1 WP8 kernel and model curves

@@ -18,6 +18,7 @@
 //! | [`messages`] | the Messages panel (every status message) |
 //! | [`status`] | status bar and the AI proposal bar |
 //! | [`windows`] | floating windows: palette, report, about, agents… |
+//! | [`palette_create`] | palette entries that create elements with default parameters |
 //! | [`start`] | Start screen (M7-2) |
 //! | [`view_cube`] | View Cube (M7-3) |
 //! | [`view_tabs`] | View tabs above the viewport |
@@ -32,6 +33,7 @@ pub mod handles;
 pub mod icons;
 pub mod materials;
 pub mod messages;
+pub mod palette_create;
 pub mod project_browser;
 pub mod properties;
 pub mod ribbon;

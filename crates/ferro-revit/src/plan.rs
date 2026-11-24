@@ -748,6 +748,12 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     order: doc.phase_index(e.id).map(|i| i as u32).unwrap_or(p.order),
                 },
             ),
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
             // A void (a Form that only cuts, M5-5.3) is not an element in
             // Revit: its cuts are already in the cut elements' bodies.
             ElementBody::Form(_) if ferro_core::model::cut::is_void(doc, e) => continue,

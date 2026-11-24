@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub const TESSELLATION_ANGLE: f64 = std::f64::consts::PI / 24.0;
 
 /// Any bounded curve. Revit: `Curve`.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Curve {
     Line(Line),

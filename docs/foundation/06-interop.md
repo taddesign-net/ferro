@@ -131,6 +131,11 @@ Rules (ADR 0002):
 | `Levels` | `IfcBuildingStorey` |
 | `Doors`, `Windows` | `IfcDoor`, `IfcWindow` |
 | `Forms` (unclassified) | `IfcBuildingElementProxy` |
+| `StructuralColumns`, `StructuralFraming` | `IfcColumn`, `IfcBeam` (braces `IfcMember`, ADR 0015 §3) |
+| `RoomSeparationLines`, `ModelLines` | not exported (model lines optionally `IfcAnnotation`, ADR 0014 §4.1) |
+| `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation`, only when asked (ADR 0016 §7) |
+
+`Category::ifc_product_by_default` says which categories export as products.
 
 `Uid` maps to `IfcGloballyUniqueId` (base64-compressed form of the same UUID).
 Types map to `IfcWallType` / `IfcSlabType` with `IfcMaterialLayerSet`;

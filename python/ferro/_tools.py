@@ -545,7 +545,7 @@ def set_parameter_definition(
 def set_category(
     *,
     element: int,
-    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models"],
+    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models", "structural_columns", "structural_framing"],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Classify directly edited geometry (a Form, or a frozen wall / floor) as a BIM
@@ -556,7 +556,8 @@ def set_category(
     Args:
         element: Element with direct geometry.
         category: One of: forms, walls, floors, roofs, ceilings, columns, doors,
-            windows, stairs, railings, furniture, generic_models.
+            windows, stairs, railings, furniture, generic_models, structural_columns,
+            structural_framing.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared

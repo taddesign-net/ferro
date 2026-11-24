@@ -295,6 +295,12 @@ impl FerroApp {
                         ui.label(o.changes.len().to_string());
                         ui.end_row();
                     }
+                    // wave1 WP3 families
+                    // wave1 WP4 structure and datums
+                    // wave1 WP5 envelope
+                    // wave1 WP6 circulation and rooms
+                    // wave1 WP7 annotation
+                    // wave1 WP8 kernel and model curves
                 }
                 if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
                     ui.label("Surface area");

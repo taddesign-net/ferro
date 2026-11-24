@@ -25,6 +25,13 @@ mod relationship;
 pub mod structure_quantities;
 pub mod view;
 
+// wave1 WP3 families
+// wave1 WP4 structure and datums
+// wave1 WP5 envelope
+// wave1 WP6 circulation and rooms
+// wave1 WP7 annotation
+// wave1 WP8 kernel and model curves
+
 pub use category::Category;
 pub use design_option::{Combination, DesignOption, OptionSet, OptionStatus};
 pub use document::{Document, ProjectInfo, ProjectOrigins, EXTENT_LIMIT_MM};
@@ -42,3 +49,10 @@ pub use view::{
     DisplayStyle, PhaseFilter, PhaseGraphics, Projection, SectionPlane, View, ViewCamera,
     ViewRange, ViewType,
 };
+
+// wave1 WP3 families
+// wave1 WP4 structure and datums
+// wave1 WP5 envelope
+// wave1 WP6 circulation and rooms
+// wave1 WP7 annotation
+// wave1 WP8 kernel and model curves

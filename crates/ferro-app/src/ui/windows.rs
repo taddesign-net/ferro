@@ -113,7 +113,8 @@ impl FerroApp {
                 );
                 r.request_focus();
                 let needle = q.trim().to_lowercase();
-                // Built-in targets, then plugin commands (ADR 0009).
+                // Built-in targets, element creation entries, then plugin
+                // commands (ADR 0009).
                 let label = |t: &Target| match t {
                     Target::Plugin(i) => self
                         .plugins
@@ -122,8 +123,11 @@ impl FerroApp {
                         .unwrap_or_default(),
                     t => t.label().to_string(),
                 };
+                let creates = (0..crate::ui::palette_create::ENTRIES.len())
+                    .filter_map(|i| u16::try_from(i).ok().map(Target::Create));
                 let hits: Vec<Target> = Target::ALL
                     .into_iter()
+                    .chain(creates)
                     .chain(self.plugins.targets().map(|(t, _)| t))
                     .filter(|t| {
                         needle.is_empty()

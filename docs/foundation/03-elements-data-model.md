@@ -80,7 +80,11 @@ has the data; the layers that lack it are listed. Layers thinner than
 `VERTEX_TOL` add no resistance or mass, but per-m² GWP and prices apply.
 
 `Category` is a closed Rust `enum` (adding one is a spec change). Each category
-declares its Revit `BuiltInCategory` and IFC class (chapter 6).
+declares its Revit `BuiltInCategory` and IFC class (chapter 6). Wave 1 adds
+`structural_columns`, `structural_framing`, `room_separation_lines`
+(ADR 0015 §2), `model_lines` (ADR 0014 §4) and the annotation categories
+`text_notes`, `dimensions`, `annotation_tags` (ADR 0016 §1,
+`Category::is_annotation`).
 
 ## 3.4 Forms: where free modelling lives (D-12)
 

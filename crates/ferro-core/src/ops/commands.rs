@@ -14,6 +14,13 @@ use super::pin_commands::*;
 use super::project_commands::*;
 use super::relationship_commands::*;
 use super::view_commands::*;
+// wave1 WP2 curves
+// wave1 WP3 families
+// wave1 WP4 structure and datums
+// wave1 WP5 envelope
+// wave1 WP6 circulation and rooms
+// wave1 WP7 annotation
+// wave1 WP8 kernel and model curves
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
 use crate::geom::{polygon, Plane};
@@ -350,6 +357,12 @@ pub(super) fn transform_elements(
                 "types, materials, phases, views and design options have no location",
             )
             .on(e.id)),
+            // wave1 WP3 families
+            // wave1 WP4 structure and datums
+            // wave1 WP5 envelope
+            // wave1 WP6 circulation and rooms
+            // wave1 WP7 annotation
+            // wave1 WP8 kernel and model curves
             ElementBody::Wall(w) => {
                 w.curve = match w.curve.transformed(t)? {
                     crate::geom::Curve::Line(l) => {
@@ -752,6 +765,13 @@ any_command!(
     SetPinned,
     MirrorElements,
     AlignElements,
+    // wave1 WP2 curves
+    // wave1 WP3 families
+    // wave1 WP4 structure and datums
+    // wave1 WP5 envelope
+    // wave1 WP6 circulation and rooms
+    // wave1 WP7 annotation
+    // wave1 WP8 kernel and model curves
 );
 
 impl AnyCommand {
