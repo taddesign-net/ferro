@@ -24,6 +24,7 @@ pub mod project_settings;
 mod relationship;
 pub mod structure_quantities;
 pub mod view;
+pub mod workset;
 
 pub mod annotation_tag;
 pub mod beam;
@@ -58,9 +59,10 @@ pub use phase::{Phase, PhaseStatus};
 pub use phase_quantities::PhaseQuantities;
 pub use relationship::{Relationship, RelationshipError, RelationshipKind};
 pub use view::{
-    DisplayStyle, PhaseFilter, PhaseGraphics, Projection, SectionPlane, View, ViewCamera,
-    ViewRange, ViewType,
+    CropRegion, DetailLevel, DisplayStyle, PhaseFilter, PhaseGraphics, Projection, SectionPlane,
+    View, ViewCamera, ViewRange, ViewType,
 };
+pub use workset::{Workset, WorksetKind, WorksetRef, WorksetVisibility, WorksharingDisplay};
 
 pub use annotation_tag::{AnnotationTag, AnnotationTagType, TagFrame, TagLabelPart};
 pub use beam::{Beam, BeamType, BeamUsage, YJustification, ZJustification};

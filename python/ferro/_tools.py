@@ -39,6 +39,7 @@ def create_level(
     elevation: Length,
     in_design_option: Optional[Any] = None,
     is_building_storey: Optional[bool] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a level (named elevation, e.g. a storey). Elements placed on a level move
     with it.
@@ -51,6 +52,9 @@ def create_level(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         is_building_storey: Default true. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -60,6 +64,8 @@ def create_level(
         args["in_design_option"] = in_design_option
     if is_building_storey is not None:
         args["is_building_storey"] = is_building_storey
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_level", args)
 
 
@@ -96,6 +102,7 @@ def create_rectangle(
     in_design_option: Optional[Any] = None,
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw a horizontal rectangular face (SketchUp Rectangle tool). Returns {element,
     face}. With `level`, origin z is relative to the level elevation.
@@ -111,6 +118,9 @@ def create_rectangle(
             model. Optional.
         level: Optional level id. Optional.
         name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -122,6 +132,8 @@ def create_rectangle(
         args["level"] = level
     if name is not None:
         args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_rectangle", args)
 
 
@@ -132,6 +144,7 @@ def create_polygon(
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
     relative_to_level: Optional[bool] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw a planar polygon face from 3+ points. Returns {element, face}.
 
@@ -144,6 +157,9 @@ def create_polygon(
         level: Optional level id. Optional.
         name: Text. Optional.
         relative_to_level: True or False. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -157,6 +173,8 @@ def create_polygon(
         args["name"] = name
     if relative_to_level is not None:
         args["relative_to_level"] = relative_to_level
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_polygon", args)
 
 
@@ -169,6 +187,7 @@ def create_box(
     in_design_option: Optional[Any] = None,
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a box (rectangle pulled up). Fastest way to block out a volume. Returns
     {element}.
@@ -185,6 +204,9 @@ def create_box(
             model. Optional.
         level: Optional level id. Optional.
         name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -196,6 +218,8 @@ def create_box(
         args["level"] = level
     if name is not None:
         args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_box", args)
 
 
@@ -291,6 +315,7 @@ def mirror_elements(
     copy: Optional[bool] = None,
     in_design_option: Optional[Any] = None,
     plane: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line
     in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or
@@ -311,6 +336,9 @@ def mirror_elements(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         plane: Mirror plane. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -324,6 +352,8 @@ def mirror_elements(
         args["in_design_option"] = in_design_option
     if plane is not None:
         args["plane"] = plane
+    if workset is not None:
+        args["workset"] = workset
     return _call("mirror_elements", args)
 
 
@@ -377,6 +407,7 @@ def copy_elements(
     vector: Point,
     count: Optional[int] = None,
     in_design_option: Optional[Any] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Copy elements offset by a vector; count > 1 makes a linear array. Returns new
     ids.
@@ -390,6 +421,9 @@ def copy_elements(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -399,6 +433,8 @@ def copy_elements(
         args["count"] = count
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if workset is not None:
+        args["workset"] = workset
     return _call("copy_elements", args)
 
 
@@ -788,6 +824,7 @@ def create_material(
     physical: Optional[Dict[str, Any]] = None,
     roughness: Optional[float] = None,
     thermal: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a material with a base colour and optional assets (all optional, SI units
     named in each field): appearance (OpenPBR), physical, thermal, environmental (GWP
@@ -811,6 +848,9 @@ def create_material(
             Optional.
         thermal: Thermal data, SI units; conductivity gives wall / floor U-values.
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -830,6 +870,8 @@ def create_material(
         args["roughness"] = roughness
     if thermal is not None:
         args["thermal"] = thermal
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_material", args)
 
 
@@ -901,6 +943,7 @@ def create_wall_type(
     layers: Optional[Sequence[Dict[str, Any]]] = None,
     material: Optional[ElementId] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a wall type: either one layer of `thickness` (+ optional material id) or
     `layers` listed from the exterior face to the interior face, each {function:
@@ -918,6 +961,9 @@ def create_wall_type(
         material: Optional material id. Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -931,6 +977,8 @@ def create_wall_type(
         args["material"] = material
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_wall_type", args)
 
 
@@ -941,6 +989,7 @@ def create_floor_type(
     layers: Optional[Sequence[Dict[str, Any]]] = None,
     material: Optional[ElementId] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a floor type (layers from top to bottom), like create_wall_type.
 
@@ -956,6 +1005,9 @@ def create_floor_type(
         material: Optional material id. Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -969,6 +1021,8 @@ def create_floor_type(
         args["material"] = material
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_floor_type", args)
 
 
@@ -1076,6 +1130,7 @@ def create_wall(
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
     wall_type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a straight wall from start to end (z ignored; the base is the level
     elevation + base_offset). The exterior face is on the LEFT of the direction of
@@ -1104,6 +1159,9 @@ def create_wall(
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
         wall_type: Wall type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1127,6 +1185,8 @@ def create_wall(
         args["top_offset"] = top_offset
     if wall_type is not None:
         args["wall_type"] = wall_type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_wall", args)
 
 
@@ -1143,6 +1203,7 @@ def create_walls(
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
     wall_type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a chain of walls through points (closed adds the closing wall). Corners
     are mitred automatically. Returns {elements}.
@@ -1166,6 +1227,9 @@ def create_walls(
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
         wall_type: Wall type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1191,6 +1255,8 @@ def create_walls(
         args["top_offset"] = top_offset
     if wall_type is not None:
         args["wall_type"] = wall_type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_walls", args)
 
 
@@ -1208,6 +1274,7 @@ def create_arc_wall(
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
     wall_type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a curved wall along the arc start → mid → end. Openings in curved walls
     are not supported yet.
@@ -1235,6 +1302,9 @@ def create_arc_wall(
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
         wall_type: Wall type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1258,6 +1328,8 @@ def create_arc_wall(
         args["top_offset"] = top_offset
     if wall_type is not None:
         args["wall_type"] = wall_type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_arc_wall", args)
 
 
@@ -1321,6 +1393,7 @@ def create_floor(
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
     offset: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its
     top sits at level elevation + offset; it extends down by the type thickness. Returns
@@ -1339,6 +1412,9 @@ def create_floor(
         name: Text. Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1356,6 +1432,8 @@ def create_floor(
         args["name"] = name
     if offset is not None:
         args["offset"] = offset
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_floor", args)
 
 
@@ -1369,6 +1447,7 @@ def create_opening(
     name: Optional[str] = None,
     sill: Optional[Length] = None,
     width: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Place a door or window in a straight wall. position = distance from the wall
     start to the opening centre. Defaults: door 900 × 2100; window 1200 × 1200 with 900
@@ -1389,6 +1468,9 @@ def create_opening(
             Optional.
         width: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1404,6 +1486,8 @@ def create_opening(
         args["sill"] = sill
     if width is not None:
         args["width"] = width
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_opening", args)
 
 
@@ -1614,6 +1698,7 @@ def create_circle(
     name: Optional[str] = None,
     normal: Optional[Point] = None,
     segments: Optional[int] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw a circle (segments, default 24). With element + face it is drawn on that
     face; otherwise a new circular face (normal defaults to up). Pulling it gives a
@@ -1634,6 +1719,9 @@ def create_circle(
         normal: Normal direction. Point [x, y] or [x, y, z] in millimetres (or strings
             with units); Z is up. Optional.
         segments: minimum=3. maximum=360. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1653,6 +1741,8 @@ def create_circle(
         args["normal"] = normal
     if segments is not None:
         args["segments"] = segments
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_circle", args)
 
 
@@ -1907,6 +1997,139 @@ def intersect_forms(
     if keep_other is not None:
         args["keep_other"] = keep_other
     return _call("intersect_forms", args)
+
+
+def create_workset(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    visible_by_default: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Create a user workset (Revit Worksets > New). The first workset of a project
+    becomes the default and every model element is assigned to it (worksharing is
+    enabled). Names are unique ignoring case. Returns {element, default}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        visible_by_default: Shown in views that do not override it (default true).
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if visible_by_default is not None:
+        args["visible_by_default"] = visible_by_default
+    return _call("create_workset", args)
+
+
+def set_workset(
+    *,
+    workset: ElementId,
+    in_design_option: Optional[Any] = None,
+    is_default: Optional[bool] = None,
+    name: Optional[str] = None,
+    visible_by_default: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Rename a workset, change visible_by_default, or make it the default (is_default:
+    true; exactly one workset is the default).
+
+    Args:
+        workset: Workset id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        is_default: True or False. Optional.
+        name: Text. Optional.
+        visible_by_default: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"workset": workset}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if is_default is not None:
+        args["is_default"] = is_default
+    if name is not None:
+        args["name"] = name
+    if visible_by_default is not None:
+        args["visible_by_default"] = visible_by_default
+    return _call("set_workset", args)
+
+
+def delete_workset(
+    *,
+    workset: ElementId,
+    in_design_option: Optional[Any] = None,
+    move_to: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Delete a workset. Its elements move to `move_to` first (required when it has
+    elements). The default workset cannot be deleted until another is made default.
+    Fails with ferro.model.workset_in_use.
+
+    Args:
+        workset: Workset id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        move_to: Workset that takes its elements. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"workset": workset}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if move_to is not None:
+        args["move_to"] = move_to
+    return _call("delete_workset", args)
+
+
+def set_element_workset(
+    *,
+    elements: Sequence[ElementId],
+    workset: ElementId,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Move elements to a user workset (Revit Workset parameter). Views, view
+    annotation, families, types, materials and phases belong to derived worksets and are
+    refused (ferro.model.workset_not_user). Hosted elements do not follow their host.
+
+    Args:
+        elements: Element ids.
+        workset: Workset id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements, "workset": workset}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("set_element_workset", args)
+
+
+def list_worksets() -> Dict[str, Any]:
+    """User worksets in order: [{workset, name, default, visible_by_default, kind,
+    elements}] (elements = how many belong to it); empty when the project is not
+    workshared.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("list_worksets", {})
 
 
 def create_phase(
@@ -2400,6 +2623,7 @@ def create_column_type(
     category: Optional[Literal["columns", "structural_columns"]] = None,
     in_design_option: Optional[Any] = None,
     material: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a column type (Revit column family type): a section `profile` and an
     optional `material`, for `columns` (default) or `structural_columns`. Names are
@@ -2421,6 +2645,9 @@ def create_column_type(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         material: Optional material id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2432,6 +2659,8 @@ def create_column_type(
         args["in_design_option"] = in_design_option
     if material is not None:
         args["material"] = material
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_column_type", args)
 
 
@@ -2490,6 +2719,7 @@ def create_column(
     slant_top: Optional[Point] = None,
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a column at `location` (plan point; z ignored): the base sits at the level
     + base_offset; top at top_level (+ top_offset), else height (default 3 m). category
@@ -2522,6 +2752,9 @@ def create_column(
         top_level: Level the top is attached to. Optional.
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2549,6 +2782,8 @@ def create_column(
         args["top_level"] = top_level
     if top_offset is not None:
         args["top_offset"] = top_offset
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_column", args)
 
 
@@ -2622,6 +2857,7 @@ def create_beam_type(
     profile: Dict[str, Any],
     in_design_option: Optional[Any] = None,
     material: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a beam type (category structural_framing): a section `profile` and an
     optional `material`. Fails like create_column_type. Returns {element}.
@@ -2638,6 +2874,9 @@ def create_beam_type(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         material: Optional material id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2647,6 +2886,8 @@ def create_beam_type(
         args["in_design_option"] = in_design_option
     if material is not None:
         args["material"] = material
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_beam_type", args)
 
 
@@ -2701,6 +2942,7 @@ def create_beam(
     name: Optional[str] = None,
     rotation: Optional[Length] = None,
     usage: Optional[Literal["beam"]] = None,
+    workset: Optional[int] = None,
     y_justification: Optional[Literal["left", "center", "right"]] = None,
     z_justification: Optional[Literal["top", "center", "bottom"]] = None,
 ) -> Dict[str, Any]:
@@ -2729,6 +2971,9 @@ def create_beam(
         rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
         usage: One of: beam. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
         y_justification: Where the section sits across the curve, looking from start to
             end (default center). One of: left, center, right. Optional.
         z_justification: Where the section sits on the curve vertically (default top:
@@ -2752,6 +2997,8 @@ def create_beam(
         args["rotation"] = rotation
     if usage is not None:
         args["usage"] = usage
+    if workset is not None:
+        args["workset"] = workset
     if y_justification is not None:
         args["y_justification"] = y_justification
     if z_justification is not None:
@@ -2831,6 +3078,7 @@ def create_grid(
     name: Optional[str] = None,
     points: Optional[Sequence[Point]] = None,
     start: Optional[Point] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a grid (datum) in plan, z ignored: a line start → end, an arc through
     `mid`, or a multi-segment grid through `points`. Without `name` it continues the
@@ -2852,6 +3100,9 @@ def create_grid(
             Optional.
         start: Start. Point [x, y] or [x, y, z] in millimetres (or strings with units);
             Z is up. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2871,6 +3122,8 @@ def create_grid(
         args["points"] = points
     if start is not None:
         args["start"] = start
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_grid", args)
 
 
@@ -2938,6 +3191,7 @@ def create_reference_plane(
     normal: Optional[Point] = None,
     origin: Optional[Point] = None,
     points: Optional[Sequence[Point]] = None,
+    workset: Optional[int] = None,
     x_dir: Optional[Point] = None,
 ) -> Dict[str, Any]:
     """Create a reference plane (datum, any orientation): `origin` + `normal` (+
@@ -2959,6 +3213,9 @@ def create_reference_plane(
             strings with units); Z is up. Optional.
         points: List of points [x, y, z] in millimetres. Each: Point. minItems=3.
             maxItems=3. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
         x_dir: In-plane x direction. Point [x, y] or [x, y, z] in millimetres (or
             strings with units); Z is up. Optional.
 
@@ -2978,6 +3235,8 @@ def create_reference_plane(
         args["origin"] = origin
     if points is not None:
         args["points"] = points
+    if workset is not None:
+        args["workset"] = workset
     if x_dir is not None:
         args["x_dir"] = x_dir
     return _call("create_reference_plane", args)
@@ -3052,15 +3311,25 @@ def create_view(
     name: str,
     view_type: Literal["view_3d", "plan_view", "section_view"],
     camera: Optional[Dict[str, Any]] = None,
+    crop_region: Optional[Dict[str, Any]] = None,
+    crop_view: Optional[bool] = None,
     depth: Optional[Length] = None,
+    detail_level: Optional[Literal["coarse", "medium", "fine"]] = None,
     display_style: Optional[Literal["shaded", "x_ray", "wireframe", "hidden_line"]] = None,
+    hide_categories: Optional[Sequence[str]] = None,
     in_design_option: Optional[Any] = None,
     level: Optional[int] = None,
     phase: Optional[int] = None,
     phase_filter: Optional[Literal["show_all", "show_complete", "show_new", "show_previous_and_demo", "show_previous_and_new", "show_demo_and_new", "no_overrides"]] = None,
+    scale: Optional[int] = None,
     section_box: Optional[Dict[str, Any]] = None,
+    section_box_active: Optional[bool] = None,
     section_plane: Optional[Dict[str, Any]] = None,
+    show_crop_region: Optional[bool] = None,
+    unhide_categories: Optional[Sequence[str]] = None,
     view_range: Optional[Dict[str, Any]] = None,
+    workset_visibility: Optional[Sequence[Dict[str, Any]]] = None,
+    worksharing_display: Optional[Literal["off", "worksets", "checkout_status", "owners", "model_updates"]] = None,
 ) -> Dict[str, Any]:
     """Create a view (Revit View): `view_3d` (camera, optional section plane / section
     box), `plan_view` (needs `level`; cut at view_range.cut_height above it, default
@@ -3072,9 +3341,17 @@ def create_view(
         name: Text.
         view_type: One of: view_3d, plan_view, section_view.
         camera: Camera; points in mm. Optional.
+        crop_region: Plan and section views: crop rectangle in the view plane, mm (plan:
+            model x / y). Optional.
+        crop_view: Plan and section views: clip to the crop region (needs crop_region).
+            Optional.
         depth: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        detail_level: Revit detail level (default medium). One of: coarse, medium, fine.
+            Optional.
         display_style: One of: shaded, x_ray, wireframe, hidden_line. Optional.
+        hide_categories: Categories to hide in the view (e.g. walls, furniture); not
+            views, phases, materials, design_options, worksets. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -3085,12 +3362,24 @@ def create_view(
             graphics (default show_all). One of: show_all, show_complete, show_new,
             show_previous_and_demo, show_previous_and_new, show_demo_and_new,
             no_overrides. Optional.
-        section_box: 3D views: only what is inside is drawn (stored; not drawn by the
-            app yet). Optional.
+        scale: The n of the view scale 1:n (default 100). minimum=1. maximum=100000.
+            Optional.
+        section_box: 3D views: only what is inside is drawn while section_box_active.
+            Optional.
+        section_box_active: 3D views: whether the stored section_box limits the view;
+            false keeps the box (Revit Section Box check box). Optional.
         section_plane: Cutting plane: geometry on the side the normal points to is not
             drawn. Optional.
+        show_crop_region: Plan and section views: draw the crop region frame (needs
+            crop_region). Optional.
+        unhide_categories: Categories to show again. Optional.
         view_range: Plan views (Revit View Range), offsets from the level; view_depth ≤
             bottom ≤ cut_height ≤ top. Optional.
+        workset_visibility: Replaces the view's workset overrides: [{workset, shown}]; a
+            workset left out uses its visible_by_default. Each item: {shown: bool,
+            workset: ElementId}. Optional.
+        worksharing_display: Colour elements by worksharing data (worksets in phase 1).
+            One of: off, worksets, checkout_status, owners, model_updates. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3098,10 +3387,18 @@ def create_view(
     args: Dict[str, Any] = {"name": name, "view_type": view_type}
     if camera is not None:
         args["camera"] = camera
+    if crop_region is not None:
+        args["crop_region"] = crop_region
+    if crop_view is not None:
+        args["crop_view"] = crop_view
     if depth is not None:
         args["depth"] = depth
+    if detail_level is not None:
+        args["detail_level"] = detail_level
     if display_style is not None:
         args["display_style"] = display_style
+    if hide_categories is not None:
+        args["hide_categories"] = hide_categories
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     if level is not None:
@@ -3110,12 +3407,24 @@ def create_view(
         args["phase"] = phase
     if phase_filter is not None:
         args["phase_filter"] = phase_filter
+    if scale is not None:
+        args["scale"] = scale
     if section_box is not None:
         args["section_box"] = section_box
+    if section_box_active is not None:
+        args["section_box_active"] = section_box_active
     if section_plane is not None:
         args["section_plane"] = section_plane
+    if show_crop_region is not None:
+        args["show_crop_region"] = show_crop_region
+    if unhide_categories is not None:
+        args["unhide_categories"] = unhide_categories
     if view_range is not None:
         args["view_range"] = view_range
+    if workset_visibility is not None:
+        args["workset_visibility"] = workset_visibility
+    if worksharing_display is not None:
+        args["worksharing_display"] = worksharing_display
     return _call("create_view", args)
 
 
@@ -3123,19 +3432,29 @@ def set_view(
     *,
     view: ElementId,
     camera: Optional[Dict[str, Any]] = None,
+    crop_region: Optional[Dict[str, Any]] = None,
+    crop_view: Optional[bool] = None,
     depth: Optional[Length] = None,
+    detail_level: Optional[Literal["coarse", "medium", "fine"]] = None,
     display_style: Optional[Literal["shaded", "x_ray", "wireframe", "hidden_line"]] = None,
     hidden_tags: Optional[Sequence[str]] = None,
     hide: Optional[Sequence[int]] = None,
+    hide_categories: Optional[Sequence[str]] = None,
     in_design_option: Optional[Any] = None,
     name: Optional[str] = None,
     phase: Optional[int] = None,
     phase_filter: Optional[Literal["show_all", "show_complete", "show_new", "show_previous_and_demo", "show_previous_and_new", "show_demo_and_new", "no_overrides"]] = None,
+    scale: Optional[int] = None,
     section_box: Optional[Dict[str, Any]] = None,
+    section_box_active: Optional[bool] = None,
     section_plane: Optional[Dict[str, Any]] = None,
+    show_crop_region: Optional[bool] = None,
     unhide: Optional[Sequence[int]] = None,
     unhide_all: Optional[bool] = None,
+    unhide_categories: Optional[Sequence[str]] = None,
     view_range: Optional[Dict[str, Any]] = None,
+    workset_visibility: Optional[Sequence[Dict[str, Any]]] = None,
+    worksharing_display: Optional[Literal["off", "worksets", "checkout_status", "owners", "model_updates"]] = None,
 ) -> Dict[str, Any]:
     """Change a view. Omit a field to keep it. `section_plane`, `section_box` and
     `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add
@@ -3146,11 +3465,19 @@ def set_view(
     Args:
         view: View id.
         camera: Camera; points in mm. Optional.
+        crop_region: Plan and section views: crop rectangle in the view plane, mm (plan:
+            model x / y). Optional.
+        crop_view: Plan and section views: clip to the crop region (needs crop_region).
+            Optional.
         depth: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        detail_level: Revit detail level (default medium). One of: coarse, medium, fine.
             Optional.
         display_style: One of: shaded, x_ray, wireframe, hidden_line. Optional.
         hidden_tags: Tags whose elements are not shown. Optional.
         hide: Elements to hide in the view. Optional.
+        hide_categories: Categories to hide in the view (e.g. walls, furniture); not
+            views, phases, materials, design_options, worksets. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -3161,14 +3488,26 @@ def set_view(
             graphics (default show_all). One of: show_all, show_complete, show_new,
             show_previous_and_demo, show_previous_and_new, show_demo_and_new,
             no_overrides. Optional.
-        section_box: 3D views: only what is inside is drawn (stored; not drawn by the
-            app yet). Optional.
+        scale: The n of the view scale 1:n (default 100). minimum=1. maximum=100000.
+            Optional.
+        section_box: 3D views: only what is inside is drawn while section_box_active.
+            Optional.
+        section_box_active: 3D views: whether the stored section_box limits the view;
+            false keeps the box (Revit Section Box check box). Optional.
         section_plane: Cutting plane: geometry on the side the normal points to is not
             drawn. Optional.
+        show_crop_region: Plan and section views: draw the crop region frame (needs
+            crop_region). Optional.
         unhide: Elements to show again. Optional.
         unhide_all: True or False. Optional.
+        unhide_categories: Categories to show again. Optional.
         view_range: Plan views (Revit View Range), offsets from the level; view_depth ≤
             bottom ≤ cut_height ≤ top. Optional.
+        workset_visibility: Replaces the view's workset overrides: [{workset, shown}]; a
+            workset left out uses its visible_by_default. Each item: {shown: bool,
+            workset: ElementId}. Optional.
+        worksharing_display: Colour elements by worksharing data (worksets in phase 1).
+            One of: off, worksets, checkout_status, owners, model_updates. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3176,14 +3515,22 @@ def set_view(
     args: Dict[str, Any] = {"view": view}
     if camera is not None:
         args["camera"] = camera
+    if crop_region is not None:
+        args["crop_region"] = crop_region
+    if crop_view is not None:
+        args["crop_view"] = crop_view
     if depth is not None:
         args["depth"] = depth
+    if detail_level is not None:
+        args["detail_level"] = detail_level
     if display_style is not None:
         args["display_style"] = display_style
     if hidden_tags is not None:
         args["hidden_tags"] = hidden_tags
     if hide is not None:
         args["hide"] = hide
+    if hide_categories is not None:
+        args["hide_categories"] = hide_categories
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     if name is not None:
@@ -3192,16 +3539,28 @@ def set_view(
         args["phase"] = phase
     if phase_filter is not None:
         args["phase_filter"] = phase_filter
+    if scale is not None:
+        args["scale"] = scale
     if section_box is not None:
         args["section_box"] = section_box
+    if section_box_active is not None:
+        args["section_box_active"] = section_box_active
     if section_plane is not None:
         args["section_plane"] = section_plane
+    if show_crop_region is not None:
+        args["show_crop_region"] = show_crop_region
     if unhide is not None:
         args["unhide"] = unhide
     if unhide_all is not None:
         args["unhide_all"] = unhide_all
+    if unhide_categories is not None:
+        args["unhide_categories"] = unhide_categories
     if view_range is not None:
         args["view_range"] = view_range
+    if workset_visibility is not None:
+        args["workset_visibility"] = workset_visibility
+    if worksharing_display is not None:
+        args["worksharing_display"] = worksharing_display
     return _call("set_view", args)
 
 
@@ -3290,6 +3649,7 @@ def create_family_type(
     from_type: Optional[int] = None,
     in_design_option: Optional[Any] = None,
     values: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a type of a loaded family (Revit Duplicate): from `from_type` when given,
     else the catalog type of that name, else the defaults; then `values` by parameter
@@ -3308,6 +3668,9 @@ def create_family_type(
         values: Values by parameter name: lengths as numbers (mm) or strings with units
             ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
             resets one. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3319,6 +3682,8 @@ def create_family_type(
         args["in_design_option"] = in_design_option
     if values is not None:
         args["values"] = values
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_family_type", args)
 
 
@@ -3373,6 +3738,7 @@ def place_family_instance(
     type: Optional[ElementId] = None,
     type_name: Optional[str] = None,
     values: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Place one instance of a family type at `point`. Give `type`, or `family` +
     `type_name` (a catalog type not loaded yet is created). Hosts follow the family:
@@ -3407,6 +3773,9 @@ def place_family_instance(
         values: Values by parameter name: lengths as numbers (mm) or strings with units
             ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
             resets one. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3436,6 +3805,8 @@ def place_family_instance(
         args["type_name"] = type_name
     if values is not None:
         args["values"] = values
+    if workset is not None:
+        args["workset"] = workset
     return _call("place_family_instance", args)
 
 
@@ -3504,6 +3875,7 @@ def create_roof_type(
     layers: Optional[Sequence[Dict[str, Any]]] = None,
     material: Optional[ElementId] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a roof type: one layer of `thickness` (+ optional material id) or `layers`
     listed from top to bottom, each {function, thickness, material?}. Returns {element}.
@@ -3520,6 +3892,9 @@ def create_roof_type(
         material: Optional material id. Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3533,6 +3908,8 @@ def create_roof_type(
         args["material"] = material
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_roof_type", args)
 
 
@@ -3594,6 +3971,7 @@ def create_roof(
     profile: Optional[Sequence[Point]] = None,
     roof_type: Optional[ElementId] = None,
     slope: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a roof (Revit roof by footprint / by extrusion). By footprint: `points`
     [x, y] give a convex plan outline (e.g. the outer faces of the walls); every edge
@@ -3638,6 +4016,9 @@ def create_roof(
         roof_type: Optional roof type id. Optional.
         slope: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3669,6 +4050,8 @@ def create_roof(
         args["roof_type"] = roof_type
     if slope is not None:
         args["slope"] = slope
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_roof", args)
 
 
@@ -3752,6 +4135,7 @@ def create_ceiling_type(
     layers: Optional[Sequence[Dict[str, Any]]] = None,
     material: Optional[ElementId] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a ceiling type: one layer of `thickness` (+ optional material id) or
     `layers` listed from top to bottom. Returns {element}.
@@ -3768,6 +4152,9 @@ def create_ceiling_type(
         material: Optional material id. Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3781,6 +4168,8 @@ def create_ceiling_type(
         args["material"] = material
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_ceiling_type", args)
 
 
@@ -3838,6 +4227,7 @@ def create_ceiling(
     name: Optional[str] = None,
     offset: Optional[Length] = None,
     slope: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall
     faces), optional holes. Its underside sits at level elevation + offset (default 2700
@@ -3861,6 +4251,9 @@ def create_ceiling(
         slope: The surface rises from outline edge `edge` (edge i runs from point i to
             the next; it stays at the element's height) at `angle`, into the outline;
             negative falls. null = flat. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3880,6 +4273,8 @@ def create_ceiling(
         args["offset"] = offset
     if slope is not None:
         args["slope"] = slope
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_ceiling", args)
 
 
@@ -3939,6 +4334,7 @@ def create_stair_type(
     stringer_depth: Optional[Length] = None,
     stringer_width: Optional[Length] = None,
     tread_depth: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a stair type (Revit stair type): code limits max_riser (default 180 mm)
     and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target
@@ -3967,6 +4363,9 @@ def create_stair_type(
             "300cm"). Optional.
         tread_depth: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -3990,6 +4389,8 @@ def create_stair_type(
         args["stringer_width"] = stringer_width
     if tread_depth is not None:
         args["tread_depth"] = tread_depth
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_stair_type", args)
 
 
@@ -4006,6 +4407,7 @@ def create_stair(
     stair_type: Optional[ElementId] = None,
     top_level: Optional[ElementId] = None,
     top_offset: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a stair by component (Revit Stairs with runs and landings). Each run goes
     from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc)
@@ -4037,6 +4439,9 @@ def create_stair(
         top_level: Top level id. Optional.
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4062,6 +4467,8 @@ def create_stair(
         args["top_level"] = top_level
     if top_offset is not None:
         args["top_offset"] = top_offset
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_stair", args)
 
 
@@ -4141,6 +4548,7 @@ def create_railing_type(
     in_design_option: Optional[Any] = None,
     material: Optional[ElementId] = None,
     top_rail_diameter: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a railing type: height of the top rail's top above the rail line it
     follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm)
@@ -4161,6 +4569,9 @@ def create_railing_type(
         material: Material id. Optional.
         top_rail_diameter: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4178,6 +4589,8 @@ def create_railing_type(
         args["material"] = material
     if top_rail_diameter is not None:
         args["top_rail_diameter"] = top_rail_diameter
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_railing_type", args)
 
 
@@ -4192,6 +4605,7 @@ def create_railing(
     points: Optional[Sequence[Point]] = None,
     railing_type: Optional[ElementId] = None,
     side: Optional[Literal["left", "right"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a railing (top rail and balusters): along points (z relative to the level;
     closed closes the loop), or on a host: a stair (along its runs and landings) or a
@@ -4214,6 +4628,9 @@ def create_railing(
         points: List of points [x, y, z] in millimetres. Each: Rail point. Optional.
         railing_type: Railing type id. Optional.
         side: One of: left, right. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4237,6 +4654,8 @@ def create_railing(
         args["railing_type"] = railing_type
     if side is not None:
         args["side"] = side
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_railing", args)
 
 
@@ -4297,6 +4716,7 @@ def create_room(
     number: Optional[str] = None,
     top_level: Optional[ElementId] = None,
     top_offset: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Place a room at a point (z ignored) on a level (Revit Room): its boundary comes
     from the room-bounding walls, columns and room separation lines around the point
@@ -4323,6 +4743,9 @@ def create_room(
         top_level: Upper limit level id. Optional.
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4344,6 +4767,8 @@ def create_room(
         args["top_level"] = top_level
     if top_offset is not None:
         args["top_offset"] = top_offset
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_room", args)
 
 
@@ -4406,6 +4831,7 @@ def create_room_separation_lines(
     closed: Optional[bool] = None,
     in_design_option: Optional[Any] = None,
     level: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw room separation lines through points on a level (Revit Room Separator): one
     element per segment; closed adds the closing line. They split and close rooms like
@@ -4419,6 +4845,9 @@ def create_room_separation_lines(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         level: Level id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4430,6 +4859,8 @@ def create_room_separation_lines(
         args["in_design_option"] = in_design_option
     if level is not None:
         args["level"] = level
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_room_separation_lines", args)
 
 
@@ -4447,6 +4878,7 @@ def create_text_note(
     name: Optional[str] = None,
     text_note_type: Optional[ElementId] = None,
     width: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Place a text note (Revit Text, SketchUp text). content: plain text, \\n for new
     lines. Default type: "2.5 mm" paper text for view scope, "Model 250 mm" for model
@@ -4480,6 +4912,9 @@ def create_text_note(
         text_note_type: Text note type id. Optional.
         width: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4503,6 +4938,8 @@ def create_text_note(
         args["text_note_type"] = text_note_type
     if width is not None:
         args["width"] = width
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_text_note", args)
 
 
@@ -4595,6 +5032,7 @@ def create_text_note_type(
     in_design_option: Optional[Any] = None,
     leader_arrowhead: Optional[Literal["arrow", "dot", "tick", "none"]] = None,
     size_basis: Optional[Literal["paper", "model"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a text note type (Revit TextNoteType): height, size basis (default paper),
     font (default the bundled Noto Sans), format, leader arrowhead, background. Returns
@@ -4615,6 +5053,9 @@ def create_text_note_type(
         size_basis: paper: height is the printed height (constant screen size until
             views have a scale). model: real height in the model. One of: paper, model.
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4632,6 +5073,8 @@ def create_text_note_type(
         args["leader_arrowhead"] = leader_arrowhead
     if size_basis is not None:
         args["size_basis"] = size_basis
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_text_note_type", args)
 
 
@@ -4713,6 +5156,7 @@ def create_dimension(
     start: Optional[Point] = None,
     suffix: Optional[str] = None,
     text_override: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a dimension: either references (points or associative element anchors that
     follow the element) or start + end points. kind aligned (default: true distance),
@@ -4759,6 +5203,9 @@ def create_dimension(
             with units); Z is up. Optional.
         suffix: Text. Optional.
         text_override: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4796,6 +5243,8 @@ def create_dimension(
         args["suffix"] = suffix
     if text_override is not None:
         args["text_override"] = text_override
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_dimension", args)
 
 
@@ -4896,6 +5345,7 @@ def create_dimension_type(
     tick_mark: Optional[Literal["arrow", "dot", "tick", "none"]] = None,
     witness_extension: Optional[Length] = None,
     witness_gap: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a dimension type (Revit DimensionType): text height and basis, font,
     format, tick mark, witness-line gap and extension. Units and rounding come from the
@@ -4920,6 +5370,9 @@ def create_dimension_type(
             "300cm"). Optional.
         witness_gap: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -4939,6 +5392,8 @@ def create_dimension_type(
         args["witness_extension"] = witness_extension
     if witness_gap is not None:
         args["witness_gap"] = witness_gap
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_dimension_type", args)
 
 
@@ -5019,6 +5474,7 @@ def create_annotation_tag(
     in_design_option: Optional[Any] = None,
     leader: Optional[bool] = None,
     name: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Tag one element (Revit Tag: door tag, room tag…): the label shows its data
     (default: Mark for doors / windows and most elements, Type Mark for walls, name for
@@ -5051,6 +5507,9 @@ def create_annotation_tag(
             model. Optional.
         leader: True or False. Optional.
         name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5076,6 +5535,8 @@ def create_annotation_tag(
         args["leader"] = leader
     if name is not None:
         args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_annotation_tag", args)
 
 
@@ -5085,6 +5546,7 @@ def create_annotation_tags(
     categories: Sequence[str],
     in_design_option: Optional[Any] = None,
     leader: Optional[bool] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Tag All (Revit): tag every untagged element of the categories in a view, in one
     undo step; elements hidden in the view, already tagged in it or without geometry are
@@ -5099,6 +5561,9 @@ def create_annotation_tags(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         leader: True or False. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5108,6 +5573,8 @@ def create_annotation_tags(
         args["in_design_option"] = in_design_option
     if leader is not None:
         args["leader"] = leader
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_annotation_tags", args)
 
 
@@ -5190,6 +5657,7 @@ def create_annotation_tag_type(
     in_design_option: Optional[Any] = None,
     label: Optional[Sequence[Dict[str, Any]]] = None,
     size_basis: Optional[Literal["paper", "model"]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create an annotation tag type for one category: label keys with prefix / suffix
     (default as the category's default tag), text height (default 2.5 mm paper), format
@@ -5215,6 +5683,9 @@ def create_annotation_tag_type(
         size_basis: paper: height is the printed height (constant screen size until
             views have a scale). model: real height in the model. One of: paper, model.
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5234,6 +5705,8 @@ def create_annotation_tag_type(
         args["label"] = label
     if size_basis is not None:
         args["size_basis"] = size_basis
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_annotation_tag_type", args)
 
 
@@ -5442,6 +5915,7 @@ def create_model_curve(
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
     through_points: Optional[Sequence[Point]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a model curve (Revit model line, category model_lines): visible 3D curve
     geometry, open or closed, planar or not, that can drive a wall's location
@@ -5473,6 +5947,9 @@ def create_model_curve(
         name: Text. Optional.
         through_points: Points the curve passes through (interpolated, Rhino InterpCrv).
             List of points [x, y, z] in millimetres. Each: Point. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -5496,6 +5973,8 @@ def create_model_curve(
         args["name"] = name
     if through_points is not None:
         args["through_points"] = through_points
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_model_curve", args)
 
 
@@ -5752,6 +6231,11 @@ TOOL_NAMES = (
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
+    "create_workset",
+    "set_workset",
+    "delete_workset",
+    "set_element_workset",
+    "list_worksets",
     "create_phase",
     "set_phase",
     "delete_phase",

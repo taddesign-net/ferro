@@ -9,10 +9,12 @@
 use super::commands::{Command, CommandOutput};
 use super::{CommandError, Transaction};
 use crate::math::{BoundingBox3, Length};
-use crate::model::view::{validate_section_box, validate_section_plane, DEFAULT_SECTION_DEPTH_MM};
+use crate::model::view::{
+    validate_section_box, validate_section_plane, DEFAULT_SECTION_DEPTH_MM, MAX_VIEW_SCALE,
+};
 use crate::model::{
-    Category, DisplayStyle, ElementBody, ElementId, PhaseFilter, SectionPlane, View, ViewCamera,
-    ViewRange, ViewType,
+    Category, CropRegion, DetailLevel, DisplayStyle, ElementBody, ElementId, PhaseFilter,
+    SectionPlane, View, ViewCamera, ViewRange, ViewType, WorksetVisibility, WorksharingDisplay,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
@@ -102,6 +104,139 @@ fn check_hideable(tx: &Transaction, id: ElementId) -> Result<(), CommandError> {
     Ok(())
 }
 
+fn check_scale(s: u32) -> Result<(), CommandError> {
+    if s == 0 || s > MAX_VIEW_SCALE {
+        return Err(invalid(format!(
+            "the view scale must be 1:1 to 1:{MAX_VIEW_SCALE}, not 1:{s}"
+        )));
+    }
+    Ok(())
+}
+
+fn check_category_hideable(c: Category) -> Result<(), CommandError> {
+    if c.is_hideable() {
+        Ok(())
+    } else {
+        Err(CommandError::new(
+            "ferro.model.not_hideable",
+            format!("elements of category {c} are not drawn in views"),
+        ))
+    }
+}
+
+/// Workset overrides sorted by workset, unique (the last entry for a
+/// workset wins); every id must be a workset.
+fn clean_workset_visibility(
+    tx: &Transaction,
+    list: &[WorksetVisibility],
+) -> Result<Vec<WorksetVisibility>, CommandError> {
+    let mut out: Vec<WorksetVisibility> = Vec::with_capacity(list.len());
+    for o in list.iter().rev() {
+        if tx.element(o.workset)?.as_workset().is_none() {
+            return Err(CommandError::new(
+                "ferro.model.invalid_workset",
+                format!("{} is not a workset", o.workset),
+            )
+            .on(o.workset));
+        }
+        if !out.iter().any(|x| x.workset == o.workset) {
+            out.push(*o);
+        }
+    }
+    out.sort_by_key(|o| o.workset);
+    Ok(out)
+}
+
+/// The view fields of ADR 0021 §3 and ADR 0020 §2.6 / §2.8 that
+/// `create_view` and `set_view` share; `None` / empty keeps the view's
+/// value.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ViewSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_level: Option<DetailLevel>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub crop_region: Option<Option<CropRegion>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop_view: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_crop_region: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_box_active: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hide_categories: Vec<Category>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unhide_categories: Vec<Category>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset_visibility: Option<Vec<WorksetVisibility>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worksharing_display: Option<WorksharingDisplay>,
+}
+
+impl ViewSettings {
+    /// Apply to `view`, validating against its view type. Fails with
+    /// `ferro.model.invalid_view`, `ferro.model.not_hideable`,
+    /// `ferro.model.invalid_workset`.
+    fn apply(&self, tx: &Transaction, view: &mut View) -> Result<(), CommandError> {
+        let kind = view.view_type.as_str();
+        let no = |what: &str| invalid(format!("a {kind} has no {what}"));
+        if let Some(s) = self.scale {
+            check_scale(s)?;
+            view.scale = s;
+        }
+        if let Some(d) = self.detail_level {
+            view.detail_level = d;
+        }
+        let crop = self.crop_region.is_some()
+            || self.crop_view.is_some()
+            || self.show_crop_region.is_some();
+        if crop && !view.has_crop() {
+            return Err(no("crop region"));
+        }
+        if let Some(r) = self.crop_region {
+            if let Some(r) = &r {
+                r.validate().map_err(invalid)?;
+            }
+            view.crop_region = r;
+        }
+        if let Some(c) = self.crop_view {
+            view.crop_view = c;
+        }
+        if let Some(c) = self.show_crop_region {
+            view.show_crop_region = c;
+        }
+        if (view.crop_view || view.show_crop_region) && view.crop_region.is_none() {
+            return Err(invalid("crop_view and show_crop_region need a crop_region"));
+        }
+        if let Some(a) = self.section_box_active {
+            if !matches!(view.view_type, ViewType::View3D { .. }) {
+                return Err(no("section box"));
+            }
+            view.section_box_active = a;
+        }
+        for c in &self.hide_categories {
+            check_category_hideable(*c)?;
+            view.hidden_categories.push(*c);
+        }
+        view.hidden_categories
+            .retain(|c| !self.unhide_categories.contains(c));
+        view.hidden_categories.sort();
+        view.hidden_categories.dedup();
+        if let Some(list) = &self.workset_visibility {
+            view.workset_visibility = clean_workset_visibility(tx, list)?;
+        }
+        if let Some(w) = self.worksharing_display {
+            view.worksharing_display = w;
+        }
+        Ok(())
+    }
+}
+
 /// Sorted, unique, trimmed tag names; blank names are refused.
 fn clean_tags(tags: &[String]) -> Result<Vec<String>, CommandError> {
     let mut out = Vec::with_capacity(tags.len());
@@ -136,7 +271,10 @@ pub enum ViewTypeName {
 /// * `section_view`: `section_plane` required; optional `depth` (mm,
 ///   default 10 m) and `camera` (default: facing the plane).
 ///
-/// Optional `display_style`, `phase`, `phase_filter` for every kind.
+/// Optional `display_style`, `phase`, `phase_filter` for every kind, and
+/// the [`ViewSettings`] fields (`scale` 1 to 100 000, `detail_level`,
+/// `hide_categories`, `worksharing_display`, `workset_visibility`; crop
+/// fields for plan and section views; `section_box_active` for 3D views).
 ///
 /// Fails with `ferro.model.invalid_name`, `ferro.model.duplicate_name`,
 /// `ferro.model.invalid_view` (missing or degenerate camera / cut / range,
@@ -164,6 +302,8 @@ pub struct CreateView {
     pub phase: Option<ElementId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_filter: Option<PhaseFilter>,
+    #[serde(flatten)]
+    pub settings: Box<ViewSettings>,
 }
 
 impl CreateView {
@@ -181,6 +321,7 @@ impl CreateView {
             display_style: None,
             phase: None,
             phase_filter: None,
+            settings: Box::default(),
         }
     }
 }
@@ -296,6 +437,7 @@ impl Command for CreateView {
         if let Some(f) = self.phase_filter {
             view.phase_filter = f;
         }
+        self.settings.apply(tx, &mut view)?;
         let id = tx.create(
             Category::Views,
             Some(self.name.clone()),
@@ -315,11 +457,16 @@ impl Command for CreateView {
 ///   plan views; `depth`: section views.
 /// * `hide` adds elements to the view's hidden list, `unhide` removes them,
 ///   `unhide_all` empties it first; `hidden_tags` replaces the hidden tags.
+/// * [`ViewSettings`]: `scale`, `detail_level`, `hide_categories` /
+///   `unhide_categories`, `worksharing_display`, `workset_visibility`
+///   (replaces the overrides) on any view; `crop_region` (`null` clears),
+///   `crop_view`, `show_crop_region` on plan and section views (crop on
+///   needs a region); `section_box_active` on 3D views (off keeps the box).
 ///
 /// Fails with `ferro.model.not_a_view`, `ferro.model.invalid_name`,
 /// `ferro.model.duplicate_name`, `ferro.model.invalid_view`,
 /// `ferro.model.not_a_phase`, `ferro.model.not_hideable`,
-/// `ferro.model.not_found`.
+/// `ferro.model.invalid_workset`, `ferro.model.not_found`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetView {
     pub view: ElementId,
@@ -361,6 +508,8 @@ pub struct SetView {
     pub phase: Option<Option<ElementId>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_filter: Option<PhaseFilter>,
+    #[serde(flatten)]
+    pub settings: Box<ViewSettings>,
 }
 
 impl SetView {
@@ -381,6 +530,7 @@ impl SetView {
             hidden_tags: None,
             phase: None,
             phase_filter: None,
+            settings: Box::default(),
         }
     }
 }
@@ -462,6 +612,7 @@ impl Command for SetView {
         if let Some(tags) = &self.hidden_tags {
             view.hidden_tags = clean_tags(tags)?;
         }
+        self.settings.apply(tx, &mut view)?;
         let hidden = view.hidden_elements.clone();
         let name = self.name.clone();
         tx.modify(self.view, |e| {

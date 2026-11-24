@@ -15,6 +15,7 @@
 //! | 6 | M5 | design options (ADR 0006): elements of category `design_options` with `{"kind":"option_set"}` / `{"kind":"design_option"}` bodies (layers in the change format); `design_option` stays `null` in files |
 //! | 7 | M5 | pins (ADR 0008): `"pinned": true` on pinned elements (omitted when false), `auto_pin_datums: true` in the project settings (omitted when false) |
 //! | 8 | M7 | wave 1 (ADRs 0013–0016, one shared bump): categories `structural_columns`, `structural_framing`, `room_separation_lines`, `model_lines`, `text_notes`, `dimensions`, `annotation_tags`, and the bodies, curves and relationship kinds of the wave 1 elements |
+//! | 9 | M7 | wave 3 views and worksets (ADR 0021 §3, ADR 0020 §2): `View` fields `scale`, `detail_level`, `crop_region`, `crop_view`, `show_crop_region`, `section_box_active`, `hidden_categories`, `workset_visibility` (workset uids), `worksharing_display` (each omitted at its default); category `worksets` with `{"kind":"workset"}` bodies; `"workset"` (a uid) on elements of a workshared project |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -28,12 +29,15 @@
 //! Version 8 is needed because a format 7 reader refuses the new categories,
 //! bodies and curve variants; it also carries the rewrites of wave 1 (doors
 //! and windows to family instances, ADR 0013 §8).
+//! Version 9 is needed because a format 8 reader would ignore the new view
+//! fields and element workset (losing hidden categories and assignments on
+//! its next save) and refuses the `worksets` category.
 
 use crate::IoError;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 8;
+pub const FORMAT_VERSION: u32 = 9;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
@@ -41,7 +45,7 @@ type Step = fn(&mut Value, &mut [Value]) -> Result<(), IoError>;
 
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
 const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
 ];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
@@ -87,6 +91,13 @@ fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
     Ok(())
 }
 
+/// 8 → 9: additive (view fields of ADR 0021 §3, worksets of ADR 0020 §2);
+/// a format 8 view reads with the defaults (scale 1:100, medium, section
+/// box active, nothing hidden by category), so nothing is rewritten.
+fn v8_to_v9(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+    Ok(())
+}
+
 /// Check a file's version and bring its data up to [`FORMAT_VERSION`].
 ///
 /// Fails with `ferro.io.version` when the version is missing, 0, or newer
@@ -128,6 +139,7 @@ mod tests {
         migrate(4, &mut p, &mut e).unwrap();
         migrate(6, &mut p, &mut e).unwrap();
         migrate(7, &mut p, &mut e).unwrap();
+        migrate(8, &mut p, &mut e).unwrap();
         assert_eq!(p, json!({"name": "x"}));
     }
 
@@ -236,6 +248,68 @@ mod file_tests {
             .uid;
         let e = back.elements().find(|e| e.uid == uid).expect("column kept");
         assert_eq!(e.category, ferro_core::model::Category::StructuralColumns);
+        assert_eq!(back.len(), s.doc().len());
+    }
+
+    /// Format 9: a format 8 file opens with the view defaults; view fields,
+    /// worksets and element assignments round-trip (assignments as uids).
+    #[test]
+    fn view_fields_and_worksets_round_trip_and_format_8_opens() {
+        use ferro_core::model::{Category, DetailLevel, WorksharingDisplay};
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let doc = document_from_json(M4_HOUSE).unwrap();
+        let v8 = document_to_json(&doc).unwrap().replace(
+            &format!("\"format_version\": {}", super::FORMAT_VERSION),
+            "\"format_version\": 8",
+        );
+        let old = document_from_json(&v8).expect("format 8 opens");
+        assert_eq!(old.len(), doc.len());
+        let mut s = Session::new(doc, Box::new(SequentialIds::new(3_000)));
+        let user = ExecContext::user();
+        let run = |s: &mut Session, tool: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(tool, &args).unwrap(), &user)
+                .unwrap()
+                .output
+        };
+        let v = run(
+            &mut s,
+            "create_view",
+            serde_json::json!({"name": "Wave3", "view_type": "view_3d", "scale": 50, "detail_level": "fine"}),
+        )["element"]
+            .clone();
+        let w = run(
+            &mut s,
+            "create_workset",
+            serde_json::json!({"name": "Workset1"}),
+        )["element"]
+            .clone();
+        run(
+            &mut s,
+            "set_view",
+            serde_json::json!({"view": v, "hide_categories": ["walls"], "section_box_active": false,
+                "worksharing_display": "worksets", "workset_visibility": [{"workset": w, "shown": false}]}),
+        );
+        let text = document_to_json(s.doc()).unwrap();
+        let back = document_from_json(&text).unwrap();
+        let uid = |id: &serde_json::Value| {
+            s.doc()
+                .get(serde_json::from_value(id.clone()).unwrap())
+                .unwrap()
+                .uid
+        };
+        let bv = back.elements().find(|e| e.uid == uid(&v)).unwrap();
+        let bv = bv.as_view().unwrap();
+        assert_eq!(bv.scale, 50);
+        assert_eq!(bv.detail_level, DetailLevel::Fine);
+        assert!(!bv.section_box_active);
+        assert_eq!(bv.hidden_categories, vec![Category::Walls]);
+        assert_eq!(bv.worksharing_display, WorksharingDisplay::Worksets);
+        let bw = back.elements().find(|e| e.uid == uid(&w)).unwrap().id;
+        assert_eq!(bv.workset_visibility[0].workset, bw);
+        assert_eq!(back.default_workset(), Some(bw));
+        let walls: Vec<_> = back.by_category(Category::Walls).collect();
+        assert!(!walls.is_empty());
+        assert!(walls.iter().all(|e| e.workset == Some(bw)));
         assert_eq!(back.len(), s.doc().len());
     }
 

@@ -316,6 +316,29 @@ appear in the display style menu disabled with *"Needs RenderStyle
 (D-49)"*), sun settings, view templates, non-rectangular crops, crops of
 3D views, Visibility / Graphics overrides other than hiding a category.
 
+### 12. Implementation notes (wave 3, M7-16.2, .5–.8, .13 part)
+
+- **Shared fields.** `create_view` and `set_view` take the §3 fields
+  through one flattened `ViewSettings` struct, so both validate the same
+  way. The count of §3 fields is unchanged.
+- **Section box toggle.** The bar's control and *View › Section Box* call
+  the same `toggle_section_box`: with a box shown it writes
+  `section_box_active: false` (the box is kept); with a stored box turned
+  off it writes `true` (the box comes back where it was); with none it
+  makes one round the selection or the drawn elements plus 5 %. Removing
+  the box outright stays *Clear* on the section chip.
+- **Keys.** `IC` (Revit default) runs *Isolate category* beside `HH`, `HI`,
+  `HC`, `HR`, `RH`, `EH`, `VH`.
+- **Temporary view properties (§6)** are shown disabled with their reason
+  until M7-16.9.
+- **Reveal hidden elements** draws view-hidden elements (ids, tags,
+  categories, worksets, temporary) in the semantic magenta of the scene
+  and ghosts the rest; phase-hidden elements and voids stay hidden.
+  *Unhide element / category* is the bulb's context menu.
+- **Active workset picker** shows *Not workshared* in a document without
+  worksets and offers *Enable worksharing…* (Workset1 + Shared Levels and
+  Grids, datums moved, one undo step).
+
 ## Alternatives considered
 
 - **Everything as view state** (temporary hide saved in the view). Rejected:

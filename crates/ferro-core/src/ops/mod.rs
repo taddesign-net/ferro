@@ -25,6 +25,7 @@ pub mod relationship_commands;
 mod session;
 mod transaction;
 pub mod view_commands;
+pub mod workset_commands;
 
 pub mod annotation_commands;
 pub mod ceiling_commands;
@@ -80,6 +81,8 @@ mod scenario_tests;
 mod stress_tests;
 #[cfg(test)]
 mod type_edit_tests;
+#[cfg(test)]
+mod view_control_tests;
 #[cfg(test)]
 mod view_tests;
 

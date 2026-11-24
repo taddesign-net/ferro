@@ -125,6 +125,8 @@ pub enum ElementBody {
     /// A model line: a chain of curves (category `ModelLines`, ADR 0014
     /// §4.1).
     ModelCurve(super::model_curve::ModelCurve),
+    /// A user workset (category `Worksets`, ADR 0020 §2.1).
+    Workset(super::workset::Workset),
 }
 
 impl ElementBody {
@@ -171,6 +173,7 @@ impl ElementBody {
             ElementBody::AnnotationTag(_) => "annotation_tag",
             ElementBody::AnnotationTagType(_) => "annotation_tag_type",
             ElementBody::ModelCurve(_) => "model_curve",
+            ElementBody::Workset(_) => "workset",
         }
     }
 }
@@ -206,6 +209,11 @@ pub struct Element {
     /// [`Element::pin_moved`]. Omitted from files when `false`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub pinned: bool,
+    /// The user workset (ADR 0020 §2.3), set only for elements whose
+    /// `workset_of` is a user workset in a workshared document. Omitted
+    /// from files when `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<ElementId>,
 }
 
 fn is_false(b: &bool) -> bool {

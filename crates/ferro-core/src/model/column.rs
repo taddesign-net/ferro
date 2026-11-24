@@ -203,6 +203,7 @@ mod tests {
             params: Default::default(),
             body: ElementBody::Column(c),
             pinned: false,
+            workset: None,
         };
         d.put(e.clone());
         (d, e)
@@ -313,6 +314,7 @@ mod tests {
                 is_building_storey: true,
             }),
             pinned: false,
+            workset: None,
         };
         d.put(lvl);
         e.level_id = Some(ElementId(2));

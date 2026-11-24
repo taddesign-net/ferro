@@ -56,10 +56,14 @@ pub enum Category {
     /// structure package, WP4). A body refines the IFC class by its kind
     /// (ADR 0015 §3).
     StructuralFoundation,
+    /// User worksets (ADR 0020 §2.1). Not IFC products: a workset is
+    /// exported as an `IfcGroup` of its elements; Revit has no category
+    /// for them (`WorksetTable`).
+    Worksets,
 }
 
 impl Category {
-    pub const ALL: [Category; 28] = [
+    pub const ALL: [Category; 29] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -88,6 +92,7 @@ impl Category {
         Category::Dimensions,
         Category::AnnotationTags,
         Category::StructuralFoundation,
+        Category::Worksets,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -123,6 +128,7 @@ impl Category {
             Category::Dimensions => "OST_Dimensions",
             Category::AnnotationTags => "OST_MultiCategoryTags",
             Category::StructuralFoundation => "OST_StructuralFoundation",
+            Category::Worksets => "WorksetTable",
         }
     }
 
@@ -162,6 +168,7 @@ impl Category {
                 "IfcAnnotation"
             }
             Category::StructuralFoundation => "IfcFooting",
+            Category::Worksets => "IfcGroup",
         }
     }
 
@@ -178,6 +185,7 @@ impl Category {
                 | Category::DesignOptions
                 | Category::RoomSeparationLines
                 | Category::ModelLines
+                | Category::Worksets
         ) && !self.is_annotation()
     }
 
@@ -215,6 +223,21 @@ impl Category {
                 | Category::TextNotes
                 | Category::Dimensions
                 | Category::AnnotationTags
+                | Category::Worksets
+        )
+    }
+
+    /// `true` for categories whose elements are drawn, so a view can hide
+    /// them (ADR 0021 §3): not materials, phases, views, design options or
+    /// worksets.
+    pub fn is_hideable(&self) -> bool {
+        !matches!(
+            self,
+            Category::Materials
+                | Category::Phases
+                | Category::Views
+                | Category::DesignOptions
+                | Category::Worksets
         )
     }
 }
@@ -243,7 +266,9 @@ mod tests {
             assert!(!s.is_empty() && s.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'));
             let back: Category = serde_json::from_value(serde_json::json!(s)).unwrap();
             assert_eq!(back, c);
-            assert!(c.revit_builtin().starts_with("OST_"), "{s}");
+            if c != Category::Worksets {
+                assert!(c.revit_builtin().starts_with("OST_"), "{s}");
+            }
             assert!(c.ifc_class().starts_with("Ifc"), "{s}");
         }
         let revit: BTreeSet<&str> = Category::ALL.iter().map(|c| c.revit_builtin()).collect();

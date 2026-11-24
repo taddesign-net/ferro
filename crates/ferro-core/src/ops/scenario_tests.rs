@@ -78,6 +78,9 @@ struct Fx {
     /// Room in the corner of `wall` / `wall2`, closed by `sep_lines`.
     room: ElementId,
     sep_lines: Vec<ElementId>,
+    /// Worksets "Workset1" (default, holds the model) and "Shell" (empty).
+    ws: ElementId,
+    ws2: ElementId,
     /// Text note "Note" in `view` (default "2.5 mm" type).
     text: ElementId,
     /// Model dimension from `wall`'s location start to its end.
@@ -323,6 +326,8 @@ impl Fx {
             "create_model_curve",
             json!({"curves": [{"start": p(6000.0, 0.0, 0.0), "end": p(6000.0, 4000.0, 0.0)}]}),
         ));
+        let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+        let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -372,6 +377,8 @@ impl Fx {
             dim,
             tag,
             mc,
+            ws,
+            ws2,
         }
     }
 
@@ -2172,6 +2179,17 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "create_relationship",
             json!({"kind": "drive", "elements": [f.mc, f.wall2]}),
         ),
+        // worksets (ADR 0020 §2)
+        ("create_workset", json!({"name": "Site"})),
+        (
+            "set_workset",
+            json!({"workset": f.ws2, "name": "Envelope", "visible_by_default": false, "is_default": true}),
+        ),
+        ("delete_workset", json!({"workset": f.ws2, "move_to": f.ws})),
+        (
+            "set_element_workset",
+            json!({"elements": [f.bx, f.wall], "workset": f.ws2}),
+        ),
     ]
 }
 
@@ -2257,6 +2275,7 @@ const PINNED_REFUSED: &[&str] = &[
     "delete_option_set",
     "delete_phase",
     "delete_view",
+    "delete_workset",
     "erase_faces",
     "mirror_elements",
     "move_elements",
@@ -2299,6 +2318,8 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
         "beam_type",
         "grid",
         "reference_plane",
+        "workset",
+        "move_to",
     ];
     let base = Fx::new();
     let all = base.all_ids();

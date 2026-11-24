@@ -307,6 +307,7 @@ mod tests {
             params: Default::default(),
             body: ElementBody::Beam(b),
             pinned: false,
+            workset: None,
         };
         (d, e)
     }

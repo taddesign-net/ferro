@@ -142,6 +142,7 @@ impl<'a> Transaction<'a> {
             params: BTreeMap::new(),
             body,
             pinned,
+            workset: None,
         });
         Ok(id)
     }
@@ -153,6 +154,7 @@ impl<'a> Transaction<'a> {
         e.id = self.work.alloc_id();
         e.uid = self.ids.next_uid();
         e.pinned = false;
+        e.workset = None;
         let new = e.id;
         self.work.put(e);
         Ok(new)
@@ -436,7 +438,10 @@ impl<'a> Transaction<'a> {
             .elements()
             .filter(|e| {
                 e.as_view().is_some_and(|v| {
-                    v.phase == Some(id) || v.hides(id) || v.design_options.contains(&id)
+                    v.phase == Some(id)
+                        || v.hides(id)
+                        || v.design_options.contains(&id)
+                        || v.workset_visibility.iter().any(|o| o.workset == id)
                 })
             })
             .map(|e| e.id)
@@ -446,6 +451,7 @@ impl<'a> Transaction<'a> {
                 if let ElementBody::View(v) = &mut e.body {
                     v.hidden_elements.retain(|h| *h != id);
                     v.design_options.retain(|h| *h != id);
+                    v.workset_visibility.retain(|o| o.workset != id);
                     if v.phase == Some(id) {
                         v.phase = None;
                     }
@@ -490,6 +496,43 @@ impl<'a> Transaction<'a> {
         }
     }
 
+    /// Step 0b of `finish` (ADR 0020 §2.3): in a workshared document every
+    /// element that takes a user workset and has none goes to the default
+    /// workset; elements that take a derived workset carry none. A
+    /// reference to something that is not a workset fails with
+    /// `ferro.model.invalid_workset`. Without worksets no element may have
+    /// one.
+    fn settle_worksets(&mut self) -> Result<(), CommandError> {
+        use crate::model::workset::takes_user_workset;
+        let default = self.work.default_workset();
+        let mut fix: Vec<(ElementId, Option<ElementId>)> = Vec::new();
+        for e in self.work.elements() {
+            let wanted = match (takes_user_workset(e), e.workset, default) {
+                (false, None, _) | (true, None, None) => continue,
+                (false, Some(_), _) => None,
+                (true, None, Some(d)) => Some(d),
+                (true, Some(w), _) => {
+                    if self.work.get(w).and_then(|x| x.as_workset()).is_none() {
+                        return Err(CommandError::new(
+                            "ferro.model.invalid_workset",
+                            format!("{} names {w}, which is not a workset", e.label()),
+                        )
+                        .on(e.id));
+                    }
+                    continue;
+                }
+            };
+            fix.push((e.id, wanted));
+        }
+        for (id, w) in fix {
+            if let Some(mut e) = self.work.get(id).cloned() {
+                e.workset = w;
+                self.work.put(e);
+            }
+        }
+        Ok(())
+    }
+
     pub fn warn(&mut self, f: Failure) {
         self.warnings.push(f);
     }
@@ -528,6 +571,9 @@ impl<'a> Transaction<'a> {
         errors.extend(self.pinned_layer_failures());
         if !errors.is_empty() {
             return Err(errors);
+        }
+        if let Err(e) = self.settle_worksets() {
+            return Err(vec![e.into_failure()]);
         }
 
         // 1. Levels whose elevation changed move their dependent Forms.

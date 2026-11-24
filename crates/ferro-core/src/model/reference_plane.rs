@@ -122,6 +122,7 @@ mod tests {
             params: Default::default(),
             body: ElementBody::ReferencePlane(r.clone()),
             pinned: false,
+            workset: None,
         };
         reference_plane_issues(&e, &r)
             .iter()

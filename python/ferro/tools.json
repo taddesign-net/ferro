@@ -24,6 +24,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -108,6 +112,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -155,6 +163,10 @@
           },
           "relative_to_level": {
             "type": "boolean"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -214,6 +226,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -434,6 +450,10 @@
               "normal"
             ],
             "type": "object"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -606,6 +626,10 @@
             "maxItems": 3,
             "minItems": 2,
             "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -1364,6 +1388,10 @@
               }
             },
             "type": "object"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -1773,6 +1801,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -1839,6 +1871,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -2067,6 +2103,10 @@
           "wall_type": {
             "description": "Wall type id",
             "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -2150,6 +2190,10 @@
           },
           "wall_type": {
             "description": "Wall type id",
+            "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
             "type": "integer"
           }
         },
@@ -2250,6 +2294,10 @@
           },
           "wall_type": {
             "description": "Wall type id",
+            "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
             "type": "integer"
           }
         },
@@ -2383,6 +2431,10 @@
             },
             "minItems": 3,
             "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -2444,6 +2496,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -2812,6 +2868,10 @@
             "maximum": 360,
             "minimum": 3,
             "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -3122,6 +3182,131 @@
         "type": "object"
       },
       "name": "intersect_forms"
+    },
+    {
+      "description": "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "visible_by_default": {
+            "description": "Shown in views that do not override it (default true)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_workset"
+    },
+    {
+      "description": "Rename a workset, change visible_by_default, or make it the default (is_default: true; exactly one workset is the default).",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "visible_by_default": {
+            "type": "boolean"
+          },
+          "workset": {
+            "description": "Workset id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workset"
+        ],
+        "type": "object"
+      },
+      "name": "set_workset"
+    },
+    {
+      "description": "Delete a workset. Its elements move to `move_to` first (required when it has elements). The default workset cannot be deleted until another is made default. Fails with ferro.model.workset_in_use.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "move_to": {
+            "description": "Workset that takes its elements",
+            "type": "integer"
+          },
+          "workset": {
+            "description": "Workset id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workset"
+        ],
+        "type": "object"
+      },
+      "name": "delete_workset"
+    },
+    {
+      "description": "Move elements to a user workset (Revit Workset parameter). Views, view annotation, families, types, materials and phases belong to derived worksets and are refused (ferro.model.workset_not_user). Hosted elements do not follow their host.",
+      "inputSchema": {
+        "properties": {
+          "elements": {
+            "description": "Element ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "workset": {
+            "description": "Workset id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "elements",
+          "workset"
+        ],
+        "type": "object"
+      },
+      "name": "set_element_workset"
+    },
+    {
+      "description": "User worksets in order: [{workset, name, default, visible_by_default, kind, elements}] (elements = how many belong to it); empty when the project is not workshared.",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_worksets"
     },
     {
       "description": "Create a construction phase (Revit Phase), appended at the end or inserted before `before`. Phases are ordered; elements are created / demolished in phases. Dates are YYYY-MM-DD. Returns {element, phases}.",
@@ -3736,6 +3921,10 @@
               "shape"
             ],
             "type": "object"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -3966,6 +4155,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -4179,6 +4372,10 @@
               "shape"
             ],
             "type": "object"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -4395,6 +4592,10 @@
             ],
             "type": "string"
           },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
+          },
           "y_justification": {
             "description": "Where the section sits across the curve, looking from start to end (default center)",
             "enum": [
@@ -4604,6 +4805,10 @@
             "maxItems": 3,
             "minItems": 2,
             "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [],
@@ -4795,6 +5000,10 @@
             "minItems": 3,
             "type": "array"
           },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
+          },
           "x_dir": {
             "description": "In-plane x direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
             "items": {
@@ -4978,12 +5187,54 @@
             ],
             "type": "object"
           },
+          "crop_region": {
+            "description": "Plan and section views: crop rectangle in the view plane, mm (plan: model x / y)",
+            "properties": {
+              "max": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "min": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "crop_view": {
+            "description": "Plan and section views: clip to the crop region (needs crop_region)",
+            "type": "boolean"
+          },
           "depth": {
             "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
             "type": [
               "number",
               "string"
             ]
+          },
+          "detail_level": {
+            "description": "Revit detail level (default medium)",
+            "enum": [
+              "coarse",
+              "medium",
+              "fine"
+            ],
+            "type": "string"
           },
           "display_style": {
             "enum": [
@@ -4993,6 +5244,13 @@
               "hidden_line"
             ],
             "type": "string"
+          },
+          "hide_categories": {
+            "description": "Categories to hide in the view (e.g. walls, furniture); not views, phases, materials, design_options, worksets",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "in_design_option": {
             "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
@@ -5028,8 +5286,14 @@
             ],
             "type": "string"
           },
+          "scale": {
+            "description": "The n of the view scale 1:n (default 100)",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
           "section_box": {
-            "description": "3D views: only what is inside is drawn (stored; not drawn by the app yet)",
+            "description": "3D views: only what is inside is drawn while section_box_active",
             "properties": {
               "max": {
                 "description": "Highest corner [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
@@ -5064,6 +5328,10 @@
               "object",
               "null"
             ]
+          },
+          "section_box_active": {
+            "description": "3D views: whether the stored section_box limits the view; false keeps the box (Revit Section Box check box)",
+            "type": "boolean"
           },
           "section_plane": {
             "description": "Cutting plane: geometry on the side the normal points to is not drawn",
@@ -5101,6 +5369,17 @@
               "object",
               "null"
             ]
+          },
+          "show_crop_region": {
+            "description": "Plan and section views: draw the crop region frame (needs crop_region)",
+            "type": "boolean"
+          },
+          "unhide_categories": {
+            "description": "Categories to show again",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "view_range": {
             "description": "Plan views (Revit View Range), offsets from the level; view_depth ≤ bottom ≤ cut_height ≤ top",
@@ -5147,6 +5426,37 @@
               "view_3d",
               "plan_view",
               "section_view"
+            ],
+            "type": "string"
+          },
+          "workset_visibility": {
+            "description": "Replaces the view's workset overrides: [{workset, shown}]; a workset left out uses its visible_by_default",
+            "items": {
+              "properties": {
+                "shown": {
+                  "type": "boolean"
+                },
+                "workset": {
+                  "description": "Workset id",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "workset",
+                "shown"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "worksharing_display": {
+            "description": "Colour elements by worksharing data (worksets in phase 1)",
+            "enum": [
+              "off",
+              "worksets",
+              "checkout_status",
+              "owners",
+              "model_updates"
             ],
             "type": "string"
           }
@@ -5224,12 +5534,54 @@
             ],
             "type": "object"
           },
+          "crop_region": {
+            "description": "Plan and section views: crop rectangle in the view plane, mm (plan: model x / y)",
+            "properties": {
+              "max": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "min": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "crop_view": {
+            "description": "Plan and section views: clip to the crop region (needs crop_region)",
+            "type": "boolean"
+          },
           "depth": {
             "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
             "type": [
               "number",
               "string"
             ]
+          },
+          "detail_level": {
+            "description": "Revit detail level (default medium)",
+            "enum": [
+              "coarse",
+              "medium",
+              "fine"
+            ],
+            "type": "string"
           },
           "display_style": {
             "enum": [
@@ -5251,6 +5603,13 @@
             "description": "Elements to hide in the view",
             "items": {
               "type": "integer"
+            },
+            "type": "array"
+          },
+          "hide_categories": {
+            "description": "Categories to hide in the view (e.g. walls, furniture); not views, phases, materials, design_options, worksets",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -5284,8 +5643,14 @@
             ],
             "type": "string"
           },
+          "scale": {
+            "description": "The n of the view scale 1:n (default 100)",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
           "section_box": {
-            "description": "3D views: only what is inside is drawn (stored; not drawn by the app yet)",
+            "description": "3D views: only what is inside is drawn while section_box_active",
             "properties": {
               "max": {
                 "description": "Highest corner [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
@@ -5320,6 +5685,10 @@
               "object",
               "null"
             ]
+          },
+          "section_box_active": {
+            "description": "3D views: whether the stored section_box limits the view; false keeps the box (Revit Section Box check box)",
+            "type": "boolean"
           },
           "section_plane": {
             "description": "Cutting plane: geometry on the side the normal points to is not drawn",
@@ -5358,6 +5727,10 @@
               "null"
             ]
           },
+          "show_crop_region": {
+            "description": "Plan and section views: draw the crop region frame (needs crop_region)",
+            "type": "boolean"
+          },
           "unhide": {
             "description": "Elements to show again",
             "items": {
@@ -5367,6 +5740,13 @@
           },
           "unhide_all": {
             "type": "boolean"
+          },
+          "unhide_categories": {
+            "description": "Categories to show again",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "view": {
             "description": "View id",
@@ -5411,6 +5791,37 @@
               "view_depth"
             ],
             "type": "object"
+          },
+          "workset_visibility": {
+            "description": "Replaces the view's workset overrides: [{workset, shown}]; a workset left out uses its visible_by_default",
+            "items": {
+              "properties": {
+                "shown": {
+                  "type": "boolean"
+                },
+                "workset": {
+                  "description": "Workset id",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "workset",
+                "shown"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "worksharing_display": {
+            "description": "Colour elements by worksharing data (worksets in phase 1)",
+            "enum": [
+              "off",
+              "worksets",
+              "checkout_status",
+              "owners",
+              "model_updates"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -5515,6 +5926,10 @@
           "values": {
             "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
             "type": "object"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -5623,6 +6038,10 @@
           "values": {
             "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
             "type": "object"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -5742,6 +6161,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -5943,6 +6366,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [],
@@ -6132,6 +6559,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6297,6 +6728,10 @@
               "object",
               "null"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6460,6 +6895,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6616,6 +7055,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6802,6 +7245,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -6868,6 +7315,10 @@
               "right"
             ],
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [],
@@ -6993,6 +7444,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7098,6 +7553,10 @@
             },
             "minItems": 2,
             "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7308,6 +7767,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7617,6 +8080,10 @@
               "model"
             ],
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -7907,6 +8374,10 @@
           },
           "text_override": {
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [],
@@ -8181,6 +8652,10 @@
               "number",
               "string"
             ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -8451,6 +8926,10 @@
           "tagged": {
             "description": "Element to tag",
             "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -8484,6 +8963,10 @@
           },
           "view": {
             "description": "View id",
+            "type": "integer"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
             "type": "integer"
           }
         },
@@ -8766,6 +9249,10 @@
           "tagged_category": {
             "description": "Category tagged, e.g. doors",
             "type": "string"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [
@@ -9136,6 +9623,10 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
           }
         },
         "required": [],

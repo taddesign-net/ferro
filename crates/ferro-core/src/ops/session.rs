@@ -258,25 +258,85 @@ impl Session {
             self.ids.as_mut(),
         );
         let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
-        let (after, changed, warnings) = tx.finish()?;
+        let done = tx.finish()?;
+        Ok(self.land(&name, done, output, vec![cmd], ctx))
+    }
+
+    /// Run a command and put the elements it creates that take a user
+    /// workset into `workset` (ADR 0020 §2.5: the user's active workset),
+    /// in the same transaction and undo step. The journal records the
+    /// command followed by the `set_element_workset` it implies, so a
+    /// replay lands the same. With nothing created it is [`execute`].
+    ///
+    /// Fails with the command's own failures and those of
+    /// `set_element_workset` (`ferro.model.invalid_workset` when
+    /// `workset` is not a workset).
+    ///
+    /// [`execute`]: Session::execute
+    pub fn execute_in_workset(
+        &mut self,
+        workset: crate::model::ElementId,
+        cmd: AnyCommand,
+        ctx: &ExecContext,
+    ) -> Result<Outcome, Vec<Failure>> {
+        use super::workset_commands::SetElementWorkset;
+        use crate::model::workset::takes_user_workset;
+        let name = cmd.name().to_string();
+        let mut tx = Self::transaction(
+            &self.kernel,
+            &self.cut_cache,
+            &name,
+            &self.doc,
+            self.ids.as_mut(),
+        );
+        let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
+        let created: Vec<_> = tx
+            .doc()
+            .elements()
+            .filter(|e| !self.doc.contains(e.id) && takes_user_workset(e))
+            .map(|e| e.id)
+            .collect();
+        let mut cmds = vec![cmd];
+        if !created.is_empty() {
+            let set = SetElementWorkset {
+                elements: created,
+                workset,
+            };
+            super::commands::Command::execute(&set, &mut tx).map_err(|e| vec![e.into_failure()])?;
+            cmds.push(AnyCommand::SetElementWorkset(set));
+        }
+        let done = tx.finish()?;
+        Ok(self.land(&name, done, output, cmds, ctx))
+    }
+
+    /// Make a finished transaction the current document: one undo step and
+    /// journal entry, or part of the open group.
+    fn land(
+        &mut self,
+        name: &str,
+        (after, changed, warnings): (Document, DocumentChanged, Vec<Failure>),
+        output: CommandOutput,
+        cmds: Vec<AnyCommand>,
+        ctx: &ExecContext,
+    ) -> Outcome {
         let before = std::mem::replace(&mut self.doc, after);
         match &mut self.group {
-            Some(g) => g.commands.push(cmd),
+            Some(g) => g.commands.extend(cmds),
             None => {
                 self.redo.clear();
                 self.undo.push(Step {
-                    name: name.clone(),
+                    name: name.to_string(),
                     before,
                     after: self.doc.clone(),
                 });
-                self.record(&name, ctx, vec![cmd], changed.clone());
+                self.record(name, ctx, cmds, changed.clone());
             }
         }
-        Ok(Outcome {
+        Outcome {
             output,
             changed,
             warnings,
-        })
+        }
     }
 
     /// Run a command inside a design option (ADR 0006, "edit in option"):

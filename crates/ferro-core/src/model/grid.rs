@@ -175,6 +175,7 @@ mod tests {
             params: Default::default(),
             body: ElementBody::Grid(g.clone()),
             pinned: false,
+            workset: None,
         }
     }
 

@@ -381,6 +381,39 @@ broken change set).
   groups back as worksets.
 - **BCF** (later, Q-I5) may name the workset of a topic's elements.
 
+### 11. Implementation notes (wave 3, M7-15.1.1–.1.3, .1.5, .1.6 part)
+
+- **Default workset in the body.** `Workset` is `{order,
+  visible_by_default, is_default}`: `set_workset {is_default}` needs the
+  default stored; the commands keep exactly one default (the first workset
+  until another is made default).
+- **Assignment at commit.** `Transaction::finish` fills `Element.workset`
+  with the default workset for every element that takes a user workset and
+  has none (new elements, elements an `apply_changes` brings in), clears it
+  on derived ones and refuses dangling references
+  (`ferro.model.invalid_workset`). Commands therefore never need to name a
+  workset to stay valid.
+- **Active workset without a field on every command.** Rule §2.5 is kept
+  in effect but not by adding `workset` to ~60 command structs: the app
+  runs creating commands with `Session::execute_in_workset`, which records
+  the command followed by the `set_element_workset {elements, workset}` it
+  implies in one journal entry and undo step (explicit and replayable).
+  Agents and scripts pass `workset` on creating tools; the tool layer
+  strips it and calls `execute_in_workset`
+  (`ferro_tools::with_default_workset` adds the app's active workset when a
+  call names none). Inside a design option `workset` is ignored (the
+  layer's new elements take the default; editing them later is a normal
+  `set_element_workset`).
+- **`workset_visibility` is a list.** Stored as `[{workset, shown}]`
+  sorted by workset, so the workset references are walked like other
+  element references (uids in files and changes) without map keys.
+- **Revit category.** `Category::Worksets` has no `OST_` value
+  (`revit_builtin` returns `WorksetTable`); no Revit operation is built for
+  workset elements.
+- **Not in this step:** open / closed worksets (§2.7, needs the local
+  copy table), the Worksets dialog and Properties › Workset combo, IFC /
+  Revit mapping (§10), worksharing display colours in the viewport.
+
 ## Alternatives considered
 
 - **Central as a shared `.fro` (SQLite) opened by every user.** Simplest,
