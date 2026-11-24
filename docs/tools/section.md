@@ -34,8 +34,10 @@ No command preview (`preview()` returns None); the section applies on click
 and the command ends. The plane is then drawn as SketchUp's section plane
 object (tinted rectangle, accent border, four corner arrows to the kept
 side, centre grip); clicking it shows it in Properties with Flip / Clear /
-Hide. View → *Section Box* adds or removes a Revit section box with six
-face grips (`ui/section_grip.rs`; ADR 0010 amendment §6).
+Hide. View → *Section Box* adds a Revit section box with six face grips
+(`ui/section_grip.rs`; ADR 0010 amendment §6); pressed again it turns the
+box off and keeps it (`View.section_box_active`), and on again restores
+the same box (ADR 0021 §3).
 
 ## Never / pitfalls
 - A section is view data: never cut model geometry for it.

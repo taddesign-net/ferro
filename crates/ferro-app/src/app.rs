@@ -415,6 +415,9 @@ pub struct FerroApp {
     pub(crate) search: crate::ui::command_search::SearchState,
     /// Undo steps made since editing was entered (Cancel undoes them).
     pub(crate) edit_steps: usize,
+    /// Meshes of a transform tool's result, drawn as a ghost beside the
+    /// unchanged original (ADR 0017 amendment), and the ghosted elements.
+    pub(crate) ghost: crate::ui::viewport::GhostPreview,
     /// What the last frame drew dimmed while a command was active.
     pub(crate) dimmed: crate::ui::options_bar::Dimmed,
     /// Screen rect of the Options Bar in the last frame (points).
@@ -527,6 +530,7 @@ impl FerroApp {
             tool_options: ToolOptions::default(),
             search: Default::default(),
             edit_steps: 0,
+            ghost: Default::default(),
             dimmed: Default::default(),
             options_bar_rect: None,
         };
@@ -1302,7 +1306,9 @@ impl FerroApp {
             && self.section_grip.box_drag.is_none()
         {
             self.axis_lock = None;
-            if self.command_active() || self.tool.is_active() || !self.vcb.is_empty() {
+            if self.tool.cancel_pending() {
+                self.vcb.clear();
+            } else if self.command_active() || self.tool.is_active() || !self.vcb.is_empty() {
                 self.end_command();
             } else if self.editing.is_some() {
                 if self.sub_sel.is_empty() || self.editing_form().is_none() {

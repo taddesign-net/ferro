@@ -30,7 +30,18 @@ Not a drawing tool; no Tab.
 - Double-click anything else drawn (door, window, untyped wall…) →
   `EditState::Element`: selected with its grips and Properties, the rest
   ghosted.
-- Only the edited element (or the type's instances) can be picked.
+- Only the edited element (or the type's instances) can be picked; faces
+  and edges of other elements are not picked by tools (their points still
+  snap), so tools act on the edited element only.
+- The edited element (the Form, the element, or the instance
+  double-clicked in Type editing) is emphasised: stronger accent tint and
+  a thick accent outline (`emphasized`, `SceneCache::emphasis`); the
+  type's other instances keep the lighter selection tint.
+- Push/Pull is enabled in every editing state (semantic push / pull on
+  walls, floors, openings). For a parametric wall or floor the banner has
+  *Edit freely* (`free_target`, `edit_freely`: `set_geometry_source`
+  direct), which switches to Form editing of the same element, where
+  every drawing tool works; *Cancel* undoes it with the rest.
 - Esc or *Finish* (check mark) leaves; *Cancel* leaves and undoes every
   step made while editing (`edit_steps`).
 
@@ -46,7 +57,9 @@ Form editing: sub-element picking (0.5 mm).
 ## Commands emitted
 `set_wall_type` / `set_floor_type` (layers, name; ADR 0018),
 `set_parameter` (type comments), `create_*_type` (Duplicate),
-`set_element_type` (Swap); Form editing emits the drawing tools' commands.
+`set_element_type` (Swap); `set_geometry_source` (*Edit freely*); Form
+editing emits the drawing tools' commands; Push/Pull emits
+`push_pull_face` (semantic on walls / floors / openings).
 
 ## Failures surfaced
 The commands' codes: `ferro.model.invalid_structure` (no layers, total
@@ -55,7 +68,8 @@ under 0.5 mm, negative layer), `ferro.model.duplicate_name`,
 `ferro.model.wrong_type`, parameter codes.
 
 ## Preview / feedback
-Ghosting via `ghost_alpha`, banner, highlighted instances.
+Ghosting via `ghost_alpha`, banner, highlighted instances, the edited
+element emphasised.
 
 ## Never / pitfalls
 - Editing state is app state, never in the `Document`.
@@ -73,7 +87,11 @@ correct, Esc leaves. Apply layers keeps the type id
 `type_editing_flow -- --ignored`).
 `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored`
 (a real double-click on a wall and on a Form: editing entered, ghost map
-non-empty, Esc / Finish leave).
+non-empty, Esc / Finish leave);
+`ux_edited_element_is_emphasised_and_edits_freely` (emphasis set only on
+the double-clicked wall, Push/Pull enabled, other elements' faces not
+picked, *Edit freely* → Form editing, Cancel restores the wall);
+`scene::tests::the_edited_element_is_tinted_more_than_the_selection`.
 
 ## Gaps vs free-3D principle
 Edit the type's geometry in place (layer thickness by dragging a layer

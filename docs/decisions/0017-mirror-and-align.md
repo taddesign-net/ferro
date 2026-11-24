@@ -144,3 +144,49 @@ is an element id in `subtract_forms` / `unite_forms` / `intersect_forms`.
 - Scenario tests cover both commands (pins included: `PINNED_REFUSED`).
 - ADR 0010 §10 (Mirror / Align shown disabled) is superseded for these two
   tools. D-register entry: D-86.
+
+## 2026-11-24 amendment: ghost preview, confirmation, highlights, edge direction
+
+Owner feedback after wave 2: the moved element jumped to the result while
+hovering, picked faces and edges were not shown, and an Align to an edge
+had a fixed direction. No command changes; the app's tools change.
+
+1. **Ghost preview.** Move, Rotate, Scale, Mirror and Align no longer draw
+   the previewed document in place of the model. The model stays as
+   committed; the elements the preview changes or adds are drawn on top as
+   a *ghost preview* (glossary): translucent accent faces and accent edges
+   (`ui/viewport.rs` `GhostPreview`, `GHOST_FACE`, `GHOST_EDGE`). The
+   preview is still the command run on a copy (preview = execute, D-72).
+2. **Confirmation (Mirror, Align).** Once Mirror's axis is set (an edge
+   click, the second point, or a typed angle) and once Align's target is
+   picked, the ghost stays and the tool waits: a click anywhere or Enter
+   commits the one command; Esc drops the pending result and goes back
+   one pick (the axis, the target) without ending the command; a second
+   Esc ends it. Copy (Ctrl or the option) is read when the axis is set and
+   again at the confirming click. Align's typed offset updates the waiting
+   ghost. Move, Rotate and Scale keep their one-click commit.
+3. **Highlights.** While Align runs, the face (accent tint) or edge (thick
+   accent line) or corner (dot) under the cursor that would be picked is
+   highlighted, and the picked reference and target stay highlighted
+   (thicker) until the command commits. Mirror's *Pick axis* highlights
+   the edge under the cursor and the set axis. An orange arrow shows
+   Align's motion from the target to where it lands.
+4. **Edge reference direction (Revit).** An edge reference no longer means
+   "the vertical plane through the edge". The app sends `align_elements`
+   a face-style reference `{point, normal}` whose normal is the
+   perpendicular from the target to the edge's line
+   (`tools::align_edge_normal`): only the part across a target edge
+   counts (it slides along itself); in a plan or elevation (the view looks
+   along an axis) the perpendicular stays in that work plane; in other 3D
+   views a horizontal edge moves the target horizontally when it can, else
+   along the 3D perpendicular; a target face perpendicular to the edge
+   slides along its own normal. A vertical edge is therefore a valid
+   reference in the app. The command's own `direction` rule (§2.1) is
+   unchanged for agents.
+
+Tests: `tools::tests::align_edge_direction_is_the_perpendicular_from_the_target`,
+`align_edge_direction_degenerate_and_tolerance_edge`,
+`align_to_an_edge_moves_the_target_edge_onto_it_in_plan`, the updated
+`mirror_*` / `align_*` tool tests, and the headless
+`ux_mirror_shows_a_ghost_until_confirmed`,
+`ux_align_highlights_references_and_ghosts_the_result`.

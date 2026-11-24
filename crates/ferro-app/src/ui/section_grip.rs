@@ -295,19 +295,20 @@ impl FerroApp {
         self.section_grip.box_drag.as_ref().map(|d| d.now)
     }
 
-    /// The section box to draw and cut with: the active 3D view's, unless
-    /// the section indicator's Hide is on.
+    /// The section box to draw and cut with: the active 3D view's while it
+    /// is on, unless the section indicator's Hide is on.
     pub(crate) fn shown_section_box(&self) -> Option<BoundingBox3> {
         self.section_state()
-            .filter(|s| s.shown)
+            .filter(|s| s.shown && s.box_active)
             .and_then(|s| s.section_box)
     }
 
-    /// View > Section Box: add a box around the selection (or the whole
-    /// model) with a 5 % margin, or remove the active view's box. One
+    /// View > Section Box (Revit check box): turn the active view's box
+    /// off keeping its extents, turn a kept box back on, or add a box
+    /// around the selection (or the whole model) with a 5 % margin. One
     /// `set_view` step.
     pub(crate) fn toggle_section_box(&mut self) {
-        if self.section_state().and_then(|s| s.section_box).is_some() {
+        if self.section_state().is_some_and(|s| s.box_active && s.section_box.is_some()) {
             if self.set_section_box_active(false) {
                 self.say(
                     "Section box off; it keeps its extents for when you turn it on again",

@@ -103,7 +103,7 @@ const SELECT_FIRST: &str = "Select elements first";
 
 /// Disabled reason of drawing tools outside a Form with a selection.
 pub const DRAW_GATE: &str =
-    "Draws when nothing is selected or inside a Form being edited (double-click a Form)";
+    "Draws when nothing is selected or inside a Form being edited (double-click a Form, or Edit freely in the banner of an edited wall or floor)";
 
 fn ok_if(cond: bool, why: &'static str) -> Result<(), &'static str> {
     if cond {
@@ -276,7 +276,9 @@ impl AppCommand {
     pub fn is_on(self, app: &FerroApp) -> bool {
         use AppCommand as C;
         match self {
-            C::SectionBox => app.section_state().and_then(|s| s.section_box).is_some(),
+            C::SectionBox => app
+                .section_state()
+                .is_some_and(|s| s.box_active && s.section_box.is_some()),
             C::Parallel => app.camera.parallel,
             C::ShowVoids => app.show_voids,
             C::DisplayStyle(s) => app.display_style() == s,
@@ -462,7 +464,7 @@ impl RegistryEntry {
 fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
     if let Some(k) = t.tool() {
         let running = app.tool.kind == k;
-        let gate = !tool_strip::is_drawing_tool(k) || tool_strip::drawing_enabled(app);
+        let gate = tool_strip::tool_drawable(app, k);
         return (ok_if(running || gate, DRAW_GATE), running);
     }
     let any = !app.selection.is_empty();

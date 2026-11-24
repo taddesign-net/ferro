@@ -133,7 +133,15 @@ Rules:
   `section_box` round the visible elements' bounds plus 5 % per side, as
   Revit does.
 - The default `section_box_active: true` keeps today's files meaning the
-  same: a stored box was active.
+  same: a stored box was active. It is saved only when off.
+- *Integration note (wave 3, owner feedback "Section Box must remember
+  where it was cutting"):* `section_box_active` was built ahead of the
+  rest of M7-16.2 on `m7/w3-edit-ux`, with exactly the name, default and
+  meaning above. The ribbon's *Section Box* (and later control 11) toggles
+  it with one `set_view`: off keeps the box, on restores it; only a 3D
+  view without a box gets the 5 % auto box. *Clear section* still removes
+  plane and box. The section plane has no such flag: its *Hide* stays app
+  state (the plane is kept while hidden).
 - Combination: the design option picker writes `View.design_options`. The
   app's combination (app state today, `app/design_options.rs`) moves into
   the view, as ADR 0006 *Consequences* already plans; the option being

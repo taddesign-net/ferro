@@ -611,6 +611,14 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app ux_type_to_search -- --ignored` and `cargo test -p ferro-app command_search` pass; on screen, typing "wa" lists Wall first and "MI" lists Mirror and runs it (ADR 0017)
   - [x] M7-11.5 Double-click edits any element (Revit Edit Group): Form / Type / element editing, the rest ghosted, banner with Finish and Cancel, only the edited element pickable; the double-click is read before grips and never starts a window @agent-ux-commands
     - accept: `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored` passes; on screen, double-clicking a wall ghosts the rest and shows the banner, Esc leaves
+  - [x] M7-11.6 Editing is free and direct (owner wave 3 item 2): the edited element emphasised (stronger tint, thick outline) above the type's other instances; tools pick faces / edges of the edited element only; Push/Pull in every editing state; banner *Edit freely* (`set_geometry_source` direct → Form editing) (ADR 0010 amendment §6 (g)) @agent-edit-ux · branch `m7/w3-edit-ux`
+    - accept: `cargo test -p ferro-app ux_edited_element_is_emphasised_and_edits_freely -- --ignored` and `the_edited_element_is_tinted_more_than_the_selection` pass
+  - [x] M7-11.7 Section Box remembers its extents (owner item 3): `View.section_box_active` (ADR 0021 §3, built ahead of M7-16.2 with the same name and meaning), toggle off keeps the box, on restores it, one `set_view` each @agent-edit-ux · branch `m7/w3-edit-ux`
+    - accept: `cargo test -p ferro-core section_box` and `cargo test -p ferro-app ux_section_box_grip_drag_and_undo -- --ignored` pass
+  - [x] M7-11.8 Align like Revit (owner item 4): hovered and picked faces / edges / corners highlighted; edge references aligned along the perpendicular from the target (work plane in plan / elevation), motion arrow (ADR 0017 amendment) @agent-edit-ux · branch `m7/w3-edit-ux`
+    - accept: `cargo test -p ferro-app align_` passes; `ux_align_highlights_references_and_ghosts_the_result -- --ignored` passes
+  - [x] M7-11.9 Ghost preview (owner item 4): Move, Rotate, Scale, Mirror, Align draw the result as a translucent ghost with the original in place; Mirror and Align wait for a confirming click or Enter, Esc goes back one pick (ADR 0017 amendment) @agent-edit-ux · branch `m7/w3-edit-ux`
+    - accept: `cargo test -p ferro-app ux_mirror_shows_a_ghost_until_confirmed -- --ignored` passes (no document change before Enter)
 
 - [x] **M7-10 AI panel** (ADR 0010, second amendment): the AI Console becomes a chat @agent-ai-panel · branch `m7/ai-panel`
   - [x] M7-10.1 Chat view: bubbles (user right, Ferro AI left with the logo), Markdown subset, streaming, tool steps with JSON and element links, inline proposal Accept / Reject, Copy / Retry, times on hover, suggested prompts @agent-ai-panel

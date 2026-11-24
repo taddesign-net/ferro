@@ -272,6 +272,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 
 - const `EDGE`
 - const `SELECT`
+- const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, drawn over the model.
 - const `CUT` — Section cut lines.
 - const `DEMOLISHED` — Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 - const `DEMOLISHED_EDGE`
@@ -355,8 +356,15 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `DrawPlane::is_horizontal`
 - struct `ToolState`
 - fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
+- enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
+- fn `align_edge_normal`
 - fn `ToolState::new`
 - fn `ToolState::is_active`
+- fn `ToolState::awaiting_confirm` — A Mirror or Align result waits as a ghost for a click or Enter (ADR 0017 amendment).
+- fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
+- fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
+- fn `ToolState::marks` — Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
+- fn `ToolState::align_arrow` — Align's motion (target point → where it lands, mm), drawn as an arrow.
 - fn `ToolState::cancel` — Drop the picks in progress (keeps the last push distance and the options).
 - fn `ToolState::preset_pivot` — Rotate about `centre` (the selection's centre, Options Bar *Centre
 - fn `ToolState::backspace`
@@ -373,6 +381,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
+- fn `ToolState::confirm` — Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
 
@@ -706,6 +715,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 - const `WIDTH` — Width of the strip, points.
 - fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
 - fn `drawing_enabled` — Drawing tools are enabled while a Form is edited or nothing is selected.
+- fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
 - fn `tool_strip` — Draw the Tool Strip into `ui` (the left side of the Viewport tab).
@@ -735,6 +745,9 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `finish` — Leave editing, keeping the changes.
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
+- fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
+- fn `free_target` — The one edited parametric wall or floor that the banner's *Edit freely* would freeze.
+- fn `edit_freely` — Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
 - fn `banner` — The banner at the top centre of the viewport while something is
 - fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
 - fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
@@ -782,6 +795,11 @@ View tabs (glossary): a tab bar above the viewport with one tab per open View, a
 
 The viewport (Viewport dock tab): navigation, snapping, selection, tool interaction, offscreen rendering and screen-space overlays.
 
+- const `GHOST_FACE` — Ghost faces of a transform tool's result (accent, translucent).
+- const `GHOST_EDGE` — Ghost edges of a transform tool's result.
+- struct `GhostPreview` — Ghost preview (ADR 0017 amendment): a transform tool's result drawn translucent over the unchanged model.
+- fn `GhostPreview::show` — Show the elements of `preview` that differ from `base`.
+- fn `GhostPreview::clear` — Nothing is ghosted.
 
 ### `ferro_app::ui::windows`
 

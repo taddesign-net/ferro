@@ -881,7 +881,8 @@ impl FerroApp {
 
     /// Section box on / off for the bar: the stored box limits the view.
     pub(crate) fn section_box_on(&self) -> bool {
-        self.section_state().and_then(|s| s.section_box).is_some()
+        self.section_state()
+            .is_some_and(|s| s.box_active && s.section_box.is_some())
     }
 
     /// Turn the active 3D view's stored section box on or off without

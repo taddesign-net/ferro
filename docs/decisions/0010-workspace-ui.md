@@ -203,6 +203,17 @@ of §3 and §5.
    double-click is read from the raw pointer before edit handles and
    section grips, so they cannot swallow it, and it never starts a
    selection window.
+   *Wave 3 addition (owner feedback):* the edited element (the Form, the
+   element, or in Type editing the instance double-clicked) is drawn with
+   a stronger accent tint and a thick accent outline, so it stands out
+   from the type's other instances (lighter tint). Faces and edges of
+   elements outside the edit are not picked (their points still snap), so
+   tools act on the edited element only. Push/Pull works in every editing
+   state (semantic push / pull resizes a wall, floor or opening). For a
+   parametric wall or floor the banner offers *Edit freely*
+   (`set_geometry_source` direct, D-76), which switches to Form editing of
+   the same element, where every drawing tool works; *Cancel* undoes the
+   freeze with the rest of the edit.
    (h) **Section display.** The section plane is drawn as SketchUp's
    section plane object: a translucent accent rectangle and border in the
    scene (depth-tested), a faint border on top, four corner arrows
@@ -213,8 +224,9 @@ of §3 and §5.
    live and writes one `set_view` on release (Esc cancels). Elements are
    cut by the box in the shader and show cut edges like the plane. View →
    *Section Box* adds a box around the selection (or the model) with a
-   5 % margin, or removes it; *Clear section* removes plane and box. No
-   new command: only `set_view`.
+   5 % margin; pressed again it turns the box off and keeps it, and on
+   again restores it (`View.section_box_active`, ADR 0021 §3); *Clear
+   section* removes plane and box. No new command: only `set_view`.
 7. **View Control Bar** (owner direction 2026-11-24). Revit's View Control
    Bar sits at the bottom of the *Viewport* dock tab, under the viewport: scale, detail level, display
    style, crop, temporary hide / isolate, reveal hidden elements, section

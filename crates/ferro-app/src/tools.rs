@@ -625,8 +625,16 @@ pub struct ToolState {
     solid_target: Option<ElementId>,
     /// Align: the picked reference.
     align_ref: Option<AlignReference>,
+    /// Align: what to highlight for the picked reference.
+    align_mark: Option<RefMark>,
+    /// Align: the picked target (element, reference, highlight), waiting
+    /// for the confirming click or Enter.
+    align_target: Option<(ElementId, AlignReference, RefMark)>,
     /// Align: offset from the reference typed in the VCB (mm).
     align_offset: f64,
+    /// Mirror: the axis picked (start, end, copy), waiting for the
+    /// confirming click or Enter.
+    mirror_set: Option<(Point3, Point3, bool)>,
     /// The Options Bar values this command uses.
     pub opts: ToolOptions,
 }
@@ -732,35 +740,119 @@ fn edge_at(doc: &Document, s: &SnapResult) -> Option<(Point3, Point3)> {
         .map(|(_, a, b)| (a, b))
 }
 
-/// An align reference from a snap: a face gives its normal, an edge its
-/// direction (a vertical edge is no reference), a corner a bare point
-/// (targets only).
-fn align_ref_at(doc: &Document, s: &SnapResult, target: bool) -> Option<AlignReference> {
-    s.element?;
+/// A face, edge or point reference of Align or Mirror, to highlight.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RefMark {
+    /// A face of an element (tinted with the accent).
+    Face(ElementId, FaceId),
+    /// An edge or axis between two points (mm), drawn as a thick line.
+    Edge(Point3, Point3),
+    /// A corner (targets only), drawn as a dot.
+    Point(Point3),
+}
+
+/// An align reference from a snap and what to highlight: a face gives its
+/// normal, an edge its direction (at least 1 mm long), a corner a bare
+/// point (targets only).
+fn align_pick_at(
+    doc: &Document,
+    s: &SnapResult,
+    target: bool,
+) -> Option<(AlignReference, RefMark)> {
+    let element = s.element?;
     match s.kind {
-        SnapKind::OnFace => Some(AlignReference {
-            point: s.point,
-            normal: Some(s.normal?.as_vec()),
-            direction: None,
-        }),
+        SnapKind::OnFace => Some((
+            AlignReference {
+                point: s.point,
+                normal: Some(s.normal?.as_vec()),
+                direction: None,
+            },
+            s.face
+                .map(|f| RefMark::Face(element, f))
+                .unwrap_or(RefMark::Point(s.point)),
+        )),
         SnapKind::OnEdge | SnapKind::Midpoint => {
             let (a, b) = edge_at(doc, s)?;
-            if !target && plan_len(a, b) < 1.0 {
+            if a.distance_to(b) < 1.0 {
                 return None;
             }
-            Some(AlignReference {
+            Some((
+                AlignReference {
+                    point: s.point,
+                    normal: None,
+                    direction: Some(b - a),
+                },
+                RefMark::Edge(a, b),
+            ))
+        }
+        SnapKind::Endpoint if target => Some((
+            AlignReference {
                 point: s.point,
                 normal: None,
-                direction: Some(b - a),
-            })
-        }
-        SnapKind::Endpoint if target => Some(AlignReference {
-            point: s.point,
-            normal: None,
-            direction: None,
-        }),
+                direction: None,
+            },
+            RefMark::Point(s.point),
+        )),
         _ => None,
     }
+}
+
+/// `v` without its component along the unit vector `u`.
+fn perp(v: Vec3, u: Vec3) -> Vec3 {
+    v - u * v.dot(u)
+}
+
+/// Unit normal of the Align plane through edge `rp` + t·`d` (mm) for `target`; `None` if `d` is zero.
+//
+// Revit Align: the perpendicular from the target to the edge's line, so
+// there is no fixed vector. In a plan or elevation (`view` along an axis)
+// it stays in that work plane; in other 3D views a horizontal edge moves
+// the target horizontally when it can, else along the perpendicular. A
+// target edge only moves across itself; a target face perpendicular to the
+// edge slides along its own normal.
+pub fn align_edge_normal(
+    rp: Point3,
+    d: Vec3,
+    target: &AlignReference,
+    view: Option<Vec3>,
+) -> Option<Vec3> {
+    use ferro_core::math::tol::{ANGLE_TOL, VERTEX_TOL};
+    let du = d.normalize()?.as_vec();
+    if let Some(n) = target
+        .normal
+        .and_then(|n| n.normalize())
+        .map(|n| n.as_vec())
+    {
+        if n.dot(du).abs() <= ANGLE_TOL {
+            return Some(n);
+        }
+    }
+    let mut w = perp(rp - target.point, du);
+    // A target edge slides along itself: only the part across it moves.
+    if let Some(t) = target.direction.and_then(|t| t.normalize()) {
+        w = perp(w, t.as_vec());
+    }
+    let axis_view = view
+        .and_then(|v| v.normalize())
+        .map(|v| v.as_vec())
+        .filter(|v| v.x.abs().max(v.y.abs()).max(v.z.abs()) >= 0.999);
+    if let Some(v) = axis_view {
+        w = perp(perp(w, v), du);
+    } else if du.z.abs() <= ANGLE_TOL {
+        let h = Vec3::new(w.x, w.y, 0.0);
+        if h.length() > VERTEX_TOL {
+            w = h;
+        }
+    }
+    if w.length() > VERTEX_TOL {
+        return w.normalize().map(|u| u.as_vec());
+    }
+    // Already on the line: any plane through it gives no motion.
+    Vec3::Z
+        .cross(du)
+        .normalize()
+        .or_else(|| du.cross(Vec3::X).normalize())
+        .map(|u| u.as_vec())
 }
 
 fn is_form(doc: &Document, e: ElementId) -> bool {
@@ -852,7 +944,10 @@ impl ToolState {
             section: None,
             solid_target: None,
             align_ref: None,
+            align_mark: None,
+            align_target: None,
             align_offset: 0.0,
+            mirror_set: None,
             opts: ToolOptions::default(),
         }
     }
@@ -871,6 +966,82 @@ impl ToolState {
             || self.solid_target.is_some()
             || self.align_ref.is_some()
             || (self.kind == ToolKind::Mirror && !self.move_elems.is_empty())
+            || self.mirror_set.is_some()
+    }
+
+    /// A Mirror or Align result waits as a ghost for a click or Enter (ADR 0017 amendment).
+    pub fn awaiting_confirm(&self) -> bool {
+        self.mirror_set.is_some() || self.align_target.is_some()
+    }
+
+    /// Esc on a waiting result: drop it, back one pick; `false` if none waited.
+    pub fn cancel_pending(&mut self) -> bool {
+        if self.mirror_set.take().is_some() {
+            self.pivot = None;
+            return true;
+        }
+        self.align_target.take().is_some()
+    }
+
+    /// The preview is drawn as a ghost beside the unchanged original (transform tools).
+    pub fn ghosts_preview(&self) -> bool {
+        matches!(
+            self.kind,
+            ToolKind::Move
+                | ToolKind::Rotate
+                | ToolKind::Scale
+                | ToolKind::Mirror
+                | ToolKind::Align
+        )
+    }
+
+    /// Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
+    pub fn marks(&self, ctx: &ToolCtx) -> Vec<(RefMark, bool)> {
+        let mut v = Vec::new();
+        match self.kind {
+            ToolKind::Align => {
+                if let Some(m) = self.align_mark {
+                    v.push((m, true));
+                }
+                if let Some((_, _, m)) = self.align_target {
+                    v.push((m, true));
+                } else if let Some(m) = ctx
+                    .snap
+                    .and_then(|s| align_pick_at(ctx.doc, &s, self.align_ref.is_some()))
+                    .map(|(_, m)| m)
+                {
+                    v.push((m, false));
+                }
+            }
+            ToolKind::Mirror => {
+                if let Some((a, b, _)) = self.mirror_set {
+                    v.push((RefMark::Edge(a, b), true));
+                } else if self.pivot.is_none() && !self.opts.mirror_draw {
+                    if let Some(s) = ctx.snap.filter(|s| s.kind == SnapKind::OnEdge) {
+                        if let Some((a, b)) =
+                            edge_at(ctx.doc, &s).filter(|(a, b)| plan_len(*a, *b) >= 1.0)
+                        {
+                            v.push((RefMark::Edge(a, b), false));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        v
+    }
+
+    /// Align's motion (target point → where it lands, mm), drawn as an arrow.
+    pub fn align_arrow(&self, ctx: &ToolCtx) -> Option<(Point3, Point3)> {
+        if self.kind != ToolKind::Align {
+            return None;
+        }
+        let Some(AnyCommand::AlignElements(a)) = self.preview(ctx) else {
+            return None;
+        };
+        let v = a.vector().ok()?;
+        let p = a.target_reference.point;
+        (v.length() > ferro_core::math::tol::VERTEX_TOL).then_some((p, p + v))
     }
 
     /// Drop the picks in progress (keeps the last push distance and the options).
@@ -1215,10 +1386,20 @@ impl ToolState {
                 })
             }
             ToolKind::Mirror => {
+                if let Some((a, b, copy)) = self.mirror_set {
+                    let mut c = self.mirror_cmd(ctx, a, b);
+                    if let AnyCommand::MirrorElements(m) = &mut c {
+                        m.copy = copy || ctx.copy;
+                    }
+                    return Some(c);
+                }
                 let (a, b) = self.mirror_axis(ctx)?;
                 Some(self.mirror_cmd(ctx, a, b))
             }
             ToolKind::Align => {
+                if self.align_target.is_some() {
+                    return self.align_pending_cmd(ctx);
+                }
                 let s = ctx.snap?;
                 self.align_cmd(ctx, &s)
             }
@@ -1409,11 +1590,13 @@ impl ToolState {
             ToolKind::Scale if self.pivot.is_none() => "Click the fixed point to scale about (selected Forms, or the one under the cursor).",
             ToolKind::Scale if self.reference.is_none() => "Click a reference point.",
             ToolKind::Scale => "Move to scale, click, or type a factor (e.g. 2 or 0.5) and press Enter.",
+            ToolKind::Mirror if self.mirror_set.is_some() => "Check the mirrored ghost: click or press Enter to confirm, Esc to pick the axis again.",
             ToolKind::Mirror if self.move_elems.is_empty() => "Select elements first, or click the element to mirror. Hold Ctrl to keep the original (copy).",
             ToolKind::Mirror if self.pivot.is_none() && self.opts.mirror_draw => "Click the first point of the axis (Ctrl copies).",
             ToolKind::Mirror if self.pivot.is_none() => "Click an edge to mirror about it, or click the first point of the axis (Ctrl copies).",
             ToolKind::Mirror => "Click the second point of the axis, or type its angle (e.g. 45) and press Enter. Ctrl copies.",
             ToolKind::Align if self.align_ref.is_none() => "Click the reference: an edge or a face that stays.",
+            ToolKind::Align if self.align_target.is_some() => "Check the aligned ghost: click or press Enter to confirm, Esc to pick the target again. Type an offset to change the gap.",
             ToolKind::Align if self.opts.multiple => "Click the edge or face of each element to align; the reference stays. Type an offset and press Enter first to keep a gap.",
             ToolKind::Align => "Click the edge or face of the element to align (Ctrl keeps the reference). Type an offset and press Enter first to keep a gap.",
             ToolKind::Eraser => "Click an element to delete it.",
@@ -1488,6 +1671,9 @@ impl ToolState {
     }
 
     pub fn click(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
+        if self.awaiting_confirm() {
+            return self.confirm(ctx);
+        }
         let Some(s) = ctx.snap else {
             return ToolEvent::None;
         };
@@ -1833,26 +2019,28 @@ impl ToolState {
                     None => ToolEvent::None,
                 }
             }
-            ToolKind::Align => match self.align_ref {
-                None => match align_ref_at(ctx.doc, &s, false) {
-                    Some(r) => {
+            ToolKind::Align => match (self.align_ref, self.align_target) {
+                (None, _) => match align_pick_at(ctx.doc, &s, false) {
+                    Some((r, m)) => {
                         self.align_ref = Some(r);
+                        self.align_mark = Some(m);
                         ToolEvent::None
                     }
-                    None => ToolEvent::Message(
-                        "Pick a face, or an edge that is not vertical, as the reference.".into(),
-                    ),
+                    None => ToolEvent::Message("Pick a face or an edge as the reference.".into()),
                 },
-                Some(_) => match self.align_cmd(ctx, &s) {
-                    Some(c) => {
-                        if !ctx.copy && !self.opts.multiple {
-                            self.align_ref = None;
-                            self.align_offset = 0.0;
+                (Some(_), None) => {
+                    let Some(element) = s.element else {
+                        return ToolEvent::None;
+                    };
+                    match align_pick_at(ctx.doc, &s, true) {
+                        Some((r, m)) => {
+                            self.align_target = Some((element, r, m));
+                            ToolEvent::None
                         }
-                        ToolEvent::Commit(c)
+                        None => ToolEvent::None,
                     }
-                    None => ToolEvent::None,
-                },
+                }
+                (Some(_), Some(_)) => ToolEvent::None,
             },
             ToolKind::Rotate | ToolKind::Scale => match (self.pivot, self.reference) {
                 (None, _) => {
@@ -1919,24 +2107,77 @@ impl ToolState {
         .into()
     }
 
+    /// The axis is set: the mirrored ghost shows and waits for the
+    /// confirming click or Enter.
     fn commit_mirror(&mut self, ctx: &ToolCtx, a: Point3, b: Point3) -> ToolEvent {
-        let c = self.mirror_cmd(ctx, a, b);
-        self.pivot = None;
-        self.move_elems.clear();
+        if self.move_elems.is_empty() {
+            self.move_elems = self.mirror_elems(ctx);
+        }
+        self.mirror_set = Some((a, b, ctx.copy || self.opts.copy));
+        ToolEvent::None
+    }
+
+    /// Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
+    pub fn confirm(&mut self, ctx: &ToolCtx) -> ToolEvent {
+        if let Some((a, b, copy)) = self.mirror_set.take() {
+            let mut c = self.mirror_cmd(ctx, a, b);
+            if let AnyCommand::MirrorElements(m) = &mut c {
+                m.copy = copy || ctx.copy;
+            }
+            self.pivot = None;
+            self.move_elems.clear();
+            return ToolEvent::Commit(c);
+        }
+        let Some(c) = self.align_pending_cmd(ctx) else {
+            return ToolEvent::None;
+        };
+        self.align_target = None;
+        if !ctx.copy && !self.opts.multiple {
+            self.align_ref = None;
+            self.align_mark = None;
+            self.align_offset = 0.0;
+        }
         ToolEvent::Commit(c)
+    }
+
+    /// The Align command for the target waiting for confirmation.
+    fn align_pending_cmd(&self, ctx: &ToolCtx) -> Option<AnyCommand> {
+        let (element, target, _) = self.align_target?;
+        self.align_command(ctx, element, target)
     }
 
     /// Align the element under `s` (its picked edge, face or corner) to
     /// the picked reference.
     fn align_cmd(&self, ctx: &ToolCtx, s: &SnapResult) -> Option<AnyCommand> {
-        let reference = self.align_ref?;
         let element = s.element?;
-        let target_reference = align_ref_at(ctx.doc, s, true)?;
+        let (target, _) = align_pick_at(ctx.doc, s, true)?;
+        self.align_command(ctx, element, target)
+    }
+
+    /// `align_elements` moving `element` so `target` lies on the picked
+    /// reference. An edge reference becomes the plane through the edge
+    /// perpendicular to the way from the target to it
+    /// ([`align_edge_normal`]).
+    fn align_command(
+        &self,
+        ctx: &ToolCtx,
+        element: ElementId,
+        target: AlignReference,
+    ) -> Option<AnyCommand> {
+        let mut reference = self.align_ref?;
+        if let Some(d) = reference.direction {
+            let n = align_edge_normal(reference.point, d, &target, Some(ctx.ray.dir.as_vec()))?;
+            reference = AlignReference {
+                point: reference.point,
+                normal: Some(n),
+                direction: None,
+            };
+        }
         Some(
             AlignElements {
                 elements: vec![element],
                 reference,
-                target_reference,
+                target_reference: target,
                 offset: Length::from_mm(self.align_offset),
                 lock: false,
             }
@@ -2064,6 +2305,9 @@ impl ToolState {
 
     /// Enter pressed with typed text (value control box).
     pub fn typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
+        if text.trim().is_empty() && self.awaiting_confirm() {
+            return Ok(self.confirm(ctx));
+        }
         if text.trim().is_empty() {
             return Ok(if self.kind.is_chain() {
                 self.close_chain(ctx, false)
@@ -2457,7 +2701,18 @@ mod tests {
             true,
         );
         assert!(t.measurement(&c).contains("90"));
-        match t.click(&c, false) {
+        assert!(matches!(t.click(&c, false), ToolEvent::None));
+        assert!(
+            t.awaiting_confirm(),
+            "the ghost waits for a confirming click"
+        );
+        let away = ctx_at(
+            s.doc(),
+            &none,
+            snap(p(9000.0, 9000.0), SnapKind::Ground, None),
+            false,
+        );
+        match t.click(&away, false) {
             ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
                 assert_eq!(m.elements, [bx]);
                 assert!(m.copy, "Ctrl copies");
@@ -2483,13 +2738,20 @@ mod tests {
         );
         let c = ctx_at(s.doc(), &sel, e, false);
         assert!(matches!(t.preview(&c), Some(AnyCommand::MirrorElements(_))));
-        match t.click(&c, false) {
-            ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
+        assert_eq!(t.marks(&c).len(), 1, "the hovered edge is highlighted");
+        assert!(matches!(t.click(&c, false), ToolEvent::None));
+        // Esc drops the axis and keeps the command; the edge picks again.
+        assert!(t.cancel_pending());
+        assert!(!t.awaiting_confirm() && t.is_active());
+        assert!(matches!(t.click(&c, false), ToolEvent::None));
+        assert!(matches!(t.marks(&c)[..], [(RefMark::Edge(..), true)]));
+        match t.typed("", &c) {
+            Ok(ToolEvent::Commit(AnyCommand::MirrorElements(m))) => {
                 let a = m.axis.expect("axis");
                 assert!((a.start.x - 1000.0).abs() < 1e-9 && (a.end.x - 1000.0).abs() < 1e-9);
                 assert!(!m.copy);
             }
-            _ => panic!("expected a mirror"),
+            _ => panic!("Enter confirms the mirror"),
         }
         // A vertical edge has no axis in plan: it starts a drawn axis instead.
         let v = snap(
@@ -2522,6 +2784,7 @@ mod tests {
         assert!(matches!(t.click(&c, false), ToolEvent::None));
         assert!(t.pivot.is_some());
         let end = snap(Point3::new(1000.0, 2000.0, 1000.0), SnapKind::Ground, None);
+        t.click(&ctx_at(s.doc(), &sel, end, false), false);
         match t.click(&ctx_at(s.doc(), &sel, end, false), false) {
             ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
                 assert!(m.copy, "the Copy option copies without Ctrl");
@@ -2548,6 +2811,7 @@ mod tests {
         face.normal = Some(UnitVec3::X);
         t.click(&ctx_at(s.doc(), &none, face, false), false);
         let edge = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
+        t.click(&ctx_at(s.doc(), &none, edge, false), false);
         assert!(matches!(
             t.click(&ctx_at(s.doc(), &none, edge, false), false),
             ToolEvent::Commit(AnyCommand::AlignElements(_))
@@ -2577,7 +2841,21 @@ mod tests {
         assert!(t.is_active());
         assert!(t.typed("50", &ctx_at(s.doc(), &none, face, false)).is_ok());
         let edge = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
-        match t.click(&ctx_at(s.doc(), &none, edge, false), false) {
+        let ec = ctx_at(s.doc(), &none, edge, false);
+        let marks = t.marks(&ec);
+        assert!(marks[0].1, "the picked reference stays highlighted");
+        assert!(
+            matches!(marks.last(), Some((RefMark::Edge(..), false))),
+            "the hovered target edge is highlighted: {marks:?}"
+        );
+        assert!(matches!(t.click(&ec, false), ToolEvent::None));
+        assert!(
+            t.awaiting_confirm(),
+            "the ghost waits; nothing is committed yet"
+        );
+        let (from, to) = t.align_arrow(&ec).expect("an arrow of the motion");
+        assert!((to.x - from.x - 1050.0).abs() < 1e-9);
+        match t.click(&ec, false) {
             ToolEvent::Commit(AnyCommand::AlignElements(a)) => {
                 assert_eq!(a.elements, [bx]);
                 assert!(!a.lock);
@@ -2711,5 +2989,140 @@ mod tests {
                 assert!(ToolState::new(k).prompt().contains("Esc: cancel"));
             }
         }
+    }
+
+    /// A target point with an optional face normal.
+    fn tr(point: Point3, normal: Option<Vec3>) -> AlignReference {
+        AlignReference {
+            point,
+            normal,
+            direction: None,
+        }
+    }
+
+    #[test]
+    fn align_edge_direction_is_the_perpendicular_from_the_target() {
+        let close = |v: Vec3, x: f64, y: f64, z: f64| {
+            (v.x - x).abs() < 1e-9 && (v.y - y).abs() < 1e-9 && (v.z - z).abs() < 1e-9
+        };
+        let plan = Some(-Vec3::Z);
+        // Plan: an edge along y at x = 0; a target at x = 500, higher up,
+        // moves only in plan (Revit: the work plane), towards the edge.
+        let n = align_edge_normal(
+            Point3::new(0.0, 0.0, 0.0),
+            Vec3::Y * 3.0,
+            &tr(Point3::new(500.0, 200.0, 2700.0), None),
+            plan,
+        )
+        .unwrap();
+        assert!(close(n, -1.0, 0.0, 0.0), "{n:?}");
+        // A diagonal edge at 30°: the normal is perpendicular to it.
+        let d = Vec3::new(30f64.to_radians().cos(), 30f64.to_radians().sin(), 0.0);
+        let n = align_edge_normal(
+            Point3::ORIGIN,
+            d,
+            &tr(Point3::new(0.0, 1000.0, 0.0), None),
+            plan,
+        )
+        .unwrap();
+        assert!(n.dot(d).abs() < 1e-12 && (n.length() - 1.0).abs() < 1e-12);
+        // 3D: a horizontal edge straight above the target aligns heights.
+        let n = align_edge_normal(
+            Point3::new(0.0, 0.0, 3000.0),
+            Vec3::X,
+            &tr(Point3::new(500.0, 0.0, 1000.0), None),
+            Some(Vec3::new(-1.0, -1.0, -1.0)),
+        )
+        .unwrap();
+        assert!(close(n, 0.0, 0.0, 1.0), "{n:?}");
+        // A vertical reference edge (refused before): horizontal motion.
+        let n = align_edge_normal(
+            Point3::new(1000.0, 0.0, 0.0),
+            Vec3::Z,
+            &tr(Point3::new(0.0, 0.0, 500.0), None),
+            Some(Vec3::new(-1.0, -1.0, -1.0)),
+        )
+        .unwrap();
+        assert!(close(n, 1.0, 0.0, 0.0), "{n:?}");
+        // A target face perpendicular to the edge slides along its normal.
+        let n = align_edge_normal(
+            Point3::ORIGIN,
+            Vec3::Y,
+            &tr(Point3::new(400.0, 300.0, 0.0), Some(Vec3::X * 2.0)),
+            None,
+        )
+        .unwrap();
+        assert!(close(n, 1.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn align_edge_direction_degenerate_and_tolerance_edge() {
+        use ferro_core::math::tol::VERTEX_TOL;
+        // Zero direction: no plane.
+        assert!(
+            align_edge_normal(Point3::ORIGIN, Vec3::ZERO, &tr(Point3::ORIGIN, None), None)
+                .is_none()
+        );
+        // Target on the line: a plane through it all the same (no motion).
+        let n = align_edge_normal(
+            Point3::ORIGIN,
+            Vec3::X,
+            &tr(Point3::new(700.0, 0.0, 0.0), None),
+            None,
+        )
+        .unwrap();
+        assert!(n.dot(Vec3::X).abs() < 1e-12);
+        let v =
+            align_edge_normal(Point3::ORIGIN, Vec3::Z, &tr(Point3::ORIGIN, None), None).unwrap();
+        assert!(v.dot(Vec3::Z).abs() < 1e-12, "vertical edge, target on it");
+        // Within VERTEX_TOL of the line counts as on it; twice off does not.
+        let near = align_edge_normal(
+            Point3::ORIGIN,
+            Vec3::X,
+            &tr(Point3::new(0.0, VERTEX_TOL * 0.5, 0.0), None),
+            Some(-Vec3::Z),
+        )
+        .unwrap();
+        let off = align_edge_normal(
+            Point3::ORIGIN,
+            Vec3::X,
+            &tr(Point3::new(0.0, VERTEX_TOL * 2.0, 0.0), None),
+            Some(-Vec3::Z),
+        )
+        .unwrap();
+        assert!(near.dot(Vec3::X).abs() < 1e-12);
+        assert!((off.y + 1.0).abs() < 1e-12, "{off:?}");
+        // A target face not perpendicular to the edge is not used.
+        let n = align_edge_normal(
+            Point3::ORIGIN,
+            Vec3::Y,
+            &tr(Point3::new(400.0, 0.0, 0.0), Some(Vec3::Y)),
+            Some(-Vec3::Z),
+        )
+        .unwrap();
+        assert!((n.x + 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn align_to_an_edge_moves_the_target_edge_onto_it_in_plan() {
+        let (s, bx) = box_session();
+        let none = HashSet::new();
+        let mut t = ToolState::new(ToolKind::Align);
+        // Reference: the vertical edge at (1000, 1000) of the box itself.
+        let r = snap(
+            Point3::new(1000.0, 1000.0, 500.0),
+            SnapKind::OnEdge,
+            Some(bx),
+        );
+        let mut c = ctx_at(s.doc(), &none, r, false);
+        t.click(&c, false);
+        // Target: the box's top edge along y at x = 0 (plan view ray).
+        let e = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
+        c.snap = Some(e);
+        let Some(AnyCommand::AlignElements(a)) = t.preview(&c) else {
+            panic!("a ghost of the align");
+        };
+        let v = a.vector().expect("parallel");
+        assert!((v.x - 1000.0).abs() < 1e-9 && v.y.abs() < 1e-9 && v.z.abs() < 1e-9);
     }
 }

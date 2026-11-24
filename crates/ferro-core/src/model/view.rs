@@ -186,10 +186,14 @@ pub enum ViewType {
     View3D {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         section_plane: Option<SectionPlane>,
-        /// Revit *Section Box*: only what is inside is drawn (stored; the
-        /// app does not draw it yet).
+        /// Revit *Section Box*: only what is inside is drawn while
+        /// `section_box_active` is on.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         section_box: Option<BoundingBox3>,
+        /// Whether `section_box` limits the view (Revit *Section Box* check
+        /// box). Off keeps the box, so turning it on restores it.
+        #[serde(default = "yes", skip_serializing_if = "is_yes")]
+        section_box_active: bool,
     },
     /// A plan of the element's level (Revit `ViewPlan`), cut at
     /// `view_range.cut_height` above it.
@@ -200,6 +204,14 @@ pub enum ViewType {
         section_plane: SectionPlane,
         depth: Length,
     },
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(b: &bool) -> bool {
+    *b
 }
 
 impl ViewType {
@@ -734,11 +746,16 @@ mod tests {
             ViewType::View3D {
                 section_plane: None,
                 section_box: None,
+                section_box_active: true,
             },
             ViewCamera::default_3d(),
         );
         let j = serde_json::to_value(&v).unwrap();
         assert_eq!(j["view_type"]["type"], "view_3d");
+        assert!(
+            j["view_type"].get("section_box_active").is_none(),
+            "the default (active) is left out, so old files read the same"
+        );
         assert_eq!(j["display_style"], "shaded");
         assert!(j.get("hidden_elements").is_none(), "empty lists left out");
         assert!(j.get("phase_filter").is_none(), "default filter left out");

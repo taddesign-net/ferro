@@ -19,6 +19,13 @@ pub use ferro_scene::same_doc;
 
 pub const EDGE: [f32; 4] = [0.08, 0.09, 0.11, 1.0];
 pub const SELECT: [f32; 4] = [0.18, 0.45, 0.95, 1.0];
+/// Thick outline of the element being edited, drawn over the model.
+pub const EMPHASIS_OUTLINE: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(20, 80, 220);
+/// Share of the accent in the faces of a selected element and of the
+/// element being edited (stronger, so it stands out from its type's other
+/// instances).
+const SELECT_TINT: f32 = 0.3;
+const EMPHASIS_TINT: f32 = 0.55;
 /// Section cut lines.
 pub const CUT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// Demolished / temporary faces (translucent) and their dashed edges (M5-23).
@@ -49,6 +56,7 @@ type StyleKey = (u64, bool, bool, bool);
 struct Chunk {
     revision: u64,
     selected: bool,
+    emphasis: bool,
     phase: Option<PhaseStatus>,
     void: bool,
     /// Ghost opacity bits (`f32::to_bits`), if ghosted.
@@ -64,6 +72,7 @@ struct ListKey {
     revision: u64,
     style: StyleKey,
     selection: Vec<ElementId>,
+    emphasis: Vec<ElementId>,
     hidden: Vec<ElementId>,
     phase: Vec<(ElementId, PhaseStatus)>,
     voids: Vec<ElementId>,
@@ -114,6 +123,8 @@ pub struct SceneCache {
     /// Hidden elements drawn magenta while Reveal Hidden Elements is on
     /// (ADR 0021 §5). View state.
     pub revealed: HashSet<ElementId>,
+    /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
+    pub emphasis: HashSet<ElementId>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -144,6 +155,7 @@ impl SceneCache {
             revision: self.scene.revision(),
             style,
             selection: sorted(selection),
+            emphasis: sorted(&self.emphasis),
             hidden,
             phase: {
                 let mut v: Vec<(ElementId, PhaseStatus)> =
@@ -176,7 +188,8 @@ impl SceneCache {
         self.lines.clear();
         let mut translucent = Vec::new();
         for r in scene.records() {
-            let selected = selection.contains(&r.element);
+            let emphasis = self.emphasis.contains(&r.element);
+            let selected = emphasis || selection.contains(&r.element);
             let phase = self.phase.get(&r.element).copied();
             let void = self.voids.contains(&r.element);
             let ghost = self
@@ -187,6 +200,7 @@ impl SceneCache {
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
                     && c.selected == selected
+                    && c.emphasis == emphasis
                     && c.phase == phase
                     && c.void == void
                     && c.ghost == ghost
@@ -199,7 +213,7 @@ impl SceneCache {
                         chunk(
                             r,
                             m,
-                            selected,
+                            (selected, emphasis),
                             origin,
                             (self.xray, self.wireframe, self.hidden_line),
                             phase,
@@ -296,7 +310,7 @@ impl SceneCache {
 fn chunk(
     r: &DrawRecord,
     m: &SharedMesh,
-    selected: bool,
+    (selected, emphasis): (bool, bool),
     origin: Point3,
     (xray, wireframe, hidden_line): (bool, bool, bool),
     phase: Option<PhaseStatus>,
@@ -331,10 +345,11 @@ fn chunk(
         _ => r.color,
     };
     let color = if selected {
+        let k = if emphasis { EMPHASIS_TINT } else { SELECT_TINT };
         [
-            c[0] * 0.7 + 0.3 * SELECT[0],
-            c[1] * 0.7 + 0.3 * SELECT[1],
-            c[2] * 0.7 + 0.3 * SELECT[2],
+            c[0] * (1.0 - k) + k * SELECT[0],
+            c[1] * (1.0 - k) + k * SELECT[1],
+            c[2] * (1.0 - k) + k * SELECT[2],
             c[3],
         ]
     } else {
@@ -408,6 +423,7 @@ fn chunk(
     Chunk {
         revision: r.revision,
         selected,
+        emphasis,
         phase,
         void,
         ghost: ghost.map(f32::to_bits),
@@ -706,6 +722,33 @@ mod tests {
         c.ghost.clear();
         c.update(s.doc(), Point3::ORIGIN, &none);
         assert!(c.tris.iter().all(|v| v.color[3] > 0.99));
+    }
+
+    #[test]
+    fn the_edited_element_is_tinted_more_than_the_selection() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        let both: HashSet<ElementId> = ids.iter().copied().collect();
+        c.update(s.doc(), Point3::ORIGIN, &both);
+        let blue = |c: &SceneCache, i: usize| {
+            let n = c.tris.len() / 2;
+            let v = c.tris[i * n].color;
+            v[2] - (v[0] + v[1]) / 2.0
+        };
+        assert!(
+            (blue(&c, 0) - blue(&c, 1)).abs() < 1e-6,
+            "both selected alike"
+        );
+        c.emphasis.insert(ids[0]);
+        c.update(s.doc(), Point3::ORIGIN, &both);
+        assert_eq!(c.rebuilt, 1, "only the emphasised chunk");
+        assert!(blue(&c, 0) > blue(&c, 1) + 0.05, "stronger tint");
+        // Emphasis alone (Form editing clears the selection) still tints.
+        c.update(s.doc(), Point3::ORIGIN, &HashSet::new());
+        assert!(blue(&c, 0) > blue(&c, 1) + 0.05);
+        c.emphasis.clear();
+        c.update(s.doc(), Point3::ORIGIN, &HashSet::new());
+        assert!((blue(&c, 0) - blue(&c, 1)).abs() < 1e-6);
     }
 
     #[test]
