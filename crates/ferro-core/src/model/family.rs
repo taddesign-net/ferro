@@ -84,7 +84,8 @@ pub struct FamilyError {
 }
 
 impl FamilyError {
-    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
+    /// A problem with this code and message.
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         FamilyError {
             code,
             message: message.into(),
@@ -110,13 +111,14 @@ impl std::fmt::Display for FamilyError {
 impl std::error::Error for FamilyError {}
 
 /// `true` for categories that can hold a loadable family placed with
-/// `place_family_instance` (ADR 0013 §1): doors, windows, furniture and
-/// generic models in this version.
+/// `place_family_instance` (ADR 0013 §1): doors, windows, furniture,
+/// generic models and the MEP fittings, accessories, terminals and
+/// sprinklers of ADR 0019 §2.
 pub fn is_loadable(category: Category) -> bool {
     matches!(
         category,
         Category::Doors | Category::Windows | Category::Furniture | Category::GenericModels
-    )
+    ) || super::mep::fitting::is_mep_loadable(category)
 }
 
 /// `true` for categories whose families are only the look of a Profile
@@ -490,6 +492,9 @@ pub struct FamilyDefinition {
     /// Reserved for a general constraint solver (ADR 0013 §2.8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub constraints: Option<Value>,
+    /// Connectors and part type (ADR 0019 §4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mep: Option<super::mep::FamilyMep>,
 }
 
 /// A named type of the type catalog with its type parameter values, keyed
@@ -632,12 +637,13 @@ impl FamilyDefinition {
                 }
             }
         }
-        Ok(())
+        super::mep::fitting::validate_mep(self)
     }
 }
 
-/// A family parameter key: a built-in `ferro.family.*` key, or any
-/// dotted `snake_case` key outside `ferro.` (two parts or more).
+/// A family parameter key: a built-in `ferro.family.*` or shared MEP
+/// `ferro.mep.*` key (ADR 0019 §8), or any dotted `snake_case` key outside
+/// `ferro.` (two parts or more).
 pub fn valid_family_key(key: &str) -> bool {
     let parts: Vec<&str> = key.split('.').collect();
     let snake = parts.len() >= 2
@@ -646,7 +652,10 @@ pub fn valid_family_key(key: &str) -> bool {
                 && p.chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         });
-    snake && (!key.starts_with("ferro.") || key.starts_with("ferro.family."))
+    snake
+        && (!key.starts_with("ferro.")
+            || key.starts_with("ferro.family.")
+            || key.starts_with("ferro.mep."))
 }
 
 // ------------------------------------------------------------- values
@@ -1045,6 +1054,24 @@ fn coord(
         }
     }
     expr_value(e, Dim::LENGTH, values)
+}
+
+/// [`coord`] for other modules: a plane name or a length along `axis`.
+pub(crate) fn coord_value(
+    e: &Expr,
+    axis: Axis,
+    planes: &BTreeMap<String, (Axis, f64)>,
+    values: &BTreeMap<String, Evaluated>,
+) -> Result<f64, FamilyError> {
+    coord(e, axis, planes, values)
+}
+
+/// An angle value (radians, or a formula with a unit).
+pub(crate) fn angle_value(
+    e: &Expr,
+    values: &BTreeMap<String, Evaluated>,
+) -> Result<f64, FamilyError> {
+    expr_value(e, Dim::ANGLE, values)
 }
 
 // -------------------------------------------------------------- forms

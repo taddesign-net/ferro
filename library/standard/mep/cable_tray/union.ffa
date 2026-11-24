@@ -1,0 +1,118 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "5f5199bc-f0ac-818c-94c3-1b15c784f149",
+    "name": "Ferro Cable Tray Union",
+    "category": "cable_tray_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.mep.width",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.mep.height",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 100.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "collar",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-[Width] * 0.6",
+            "-[Height] * 0.6"
+          ],
+          [
+            "[Width] * 0.6",
+            "-[Height] * 0.6"
+          ],
+          [
+            "[Width] * 0.6",
+            "[Height] * 0.6"
+          ],
+          [
+            "[Width] * 0.6 - 2mm",
+            "[Height] * 0.6"
+          ],
+          [
+            "[Width] * 0.6 - 2mm",
+            "-[Height] * 0.6 + 2mm"
+          ],
+          [
+            "-[Width] * 0.6 + 2mm",
+            "-[Height] * 0.6 + 2mm"
+          ],
+          [
+            "-[Width] * 0.6 + 2mm",
+            "[Height] * 0.6"
+          ],
+          [
+            "-[Width] * 0.6",
+            "[Height] * 0.6"
+          ]
+        ],
+        "start": "-[Width] / 4",
+        "end": "[Width] / 4"
+      }
+    ],
+    "mep": {
+      "part_type": "union",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "cable_tray",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "cable_tray",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

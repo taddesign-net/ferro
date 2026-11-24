@@ -112,6 +112,10 @@ Rules:
 | `Form` classified as Walls / Floors | `DirectShape` with that category, or a native element after `convert` |
 | `Location::Point / Curve` | `LocationPoint / LocationCurve` |
 | Internal Origin / PBP / SP | same |
+| `MepCurve` + type (ADR 0019 §11) | `Pipe.Create` / `Duct.Create` / `CableTray.Create` / `Conduit.Create` / `FlexPipe.Create` / `FlexDuct.Create` with the type matched by name and the size parameters; insulation / lining via `PipeInsulation` / `DuctInsulation` / `DuctLining` (`mep_curve` operation) |
+| MEP fitting | Mapped family, else `NewElbowFitting` / `NewTeeFitting` / `NewCrossFitting` / `NewTransitionFitting` / `NewUnionFitting` on the connected curves (`ferro.revit.fitting_substituted`) (`mep_fitting`) |
+| MEP connection row | `Connector.ConnectTo` (`mep_connection`) |
+| `MepSystemType` / `MepSystem` | `PipingSystemType` / `MechanicalSystemType` by name or created; `NewPipingSystem` / `NewMechanicalSystem` (`mep_system_type`, `mep_system`) |
 | Length mm | feet (convert at the C# / FFI edge only) |
 
 Rules (ADR 0002):
@@ -138,6 +142,13 @@ Rules (ADR 0002):
 | `Levels` | `IfcBuildingStorey` |
 | `Doors`, `Windows` | `IfcDoor`, `IfcWindow` |
 | `Forms` (unclassified) | `IfcBuildingElementProxy` |
+| `PipeCurves` / `FlexPipeCurves` | `IfcPipeSegment` (`RIGIDSEGMENT` / `FLEXIBLESEGMENT`) + `Qto_PipeSegmentBaseQuantities` (ADR 0019 §10) |
+| `DuctCurves` / `FlexDuctCurves` | `IfcDuctSegment` (`RIGIDSEGMENT` / `FLEXIBLESEGMENT`) + `Qto_DuctSegmentBaseQuantities` |
+| `CableTrays` / `Conduits` | `IfcCableCarrierSegment` (`CABLETRAYSEGMENT` / `CONDUITSEGMENT`) |
+| `PipeFittings` / `DuctFittings` | `IfcPipeFitting` / `IfcDuctFitting` (`BEND`, `JUNCTION`, `TRANSITION`, `CONNECTOR`, `USERDEFINED` + ObjectType `CAP`) |
+| `CableTrayFittings` / `ConduitFittings` | `IfcCableCarrierFitting` (`BEND`, `TEE`, `CROSS`, `REDUCER`, `USERDEFINED`) |
+| Connectors / MEP connections | `IfcDistributionPort` nested by `IfcRelNests` (GlobalId from element uid + index) / `IfcRelConnectsPorts` (row uid) |
+| `PipingSystems` / `DuctSystems` / `ElectricalSystems` | `IfcDistributionSystem` / `IfcDistributionCircuit` with members by `IfcRelAssignsToGroup`, served building by `IfcRelServicesBuildings` |
 | `StructuralColumns`, `StructuralFraming` | `IfcColumn`, `IfcBeam` (braces `IfcMember`, ADR 0015 §3) |
 | `RoomSeparationLines`, `ModelLines` | not exported (model lines optionally `IfcAnnotation`, ADR 0014 §4.1) |
 | `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation`, only when asked (ADR 0016 §7) |

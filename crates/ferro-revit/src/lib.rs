@@ -14,12 +14,16 @@
 
 mod envelope;
 mod import;
+mod mep;
 mod plan;
 
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
     import, ImportReport, RevitCurve, RevitFloor, RevitLayer, RevitLevel, RevitOpening,
     RevitSnapshot, RevitType, RevitWall,
+};
+pub use mep::{
+    OpConnectorRef, OpMepConnection, OpMepCurve, OpMepFitting, OpMepSystem, OpMepSystemType,
 };
 pub use plan::{plan, RevitOp, RevitRecord, RevitState};
 

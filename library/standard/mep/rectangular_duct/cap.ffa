@@ -1,0 +1,86 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "67fcf12a-ce4d-8b95-b021-3b47b630d491",
+    "name": "Ferro Rectangular Duct Cap",
+    "category": "duct_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.mep.width",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.mep.height",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "end",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "[Height] * 0.5"
+          ],
+          [
+            "-[Width] * 0.5",
+            "[Height] * 0.5"
+          ]
+        ],
+        "start": 0.0,
+        "end": "[Width] / 4"
+      }
+    ],
+    "mep": {
+      "part_type": "cap",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

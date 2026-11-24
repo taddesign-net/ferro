@@ -12,6 +12,7 @@ use super::design_option_commands::*;
 use super::family_commands::*;
 use super::form_commands::*;
 use super::geometry_source::*;
+use super::mep_commands::*;
 use super::mirror_align_commands::*;
 use super::parameter_commands::*;
 use super::phase_commands::*;
@@ -320,6 +321,7 @@ pub(super) fn transform_elements(
     t: &Transform,
 ) -> Result<(), CommandError> {
     let set: BTreeSet<ElementId> = ids.iter().copied().collect();
+    let before = tx.doc().clone();
     let dz = t.apply(Point3::ORIGIN).z;
     for id in ids {
         let e = tx.element(*id)?.clone();
@@ -481,6 +483,17 @@ pub(super) fn transform_elements(
                 *m = m.transformed(t)?;
                 Ok(())
             }
+            ElementBody::MepCurve(c) => {
+                c.curve = c.curve.transformed(t)?;
+                Ok(())
+            }
+            ElementBody::MepCurveType(_)
+            | ElementBody::MepSystem(_)
+            | ElementBody::MepSystemType(_) => Err(CommandError::new(
+                "ferro.model.not_movable",
+                "MEP types and systems have no location",
+            )
+            .on(e.id)),
             ElementBody::Wall(w) => {
                 w.curve = match w.curve.transformed(t)? {
                     crate::geom::Curve::Line(l) => {
@@ -524,7 +537,8 @@ pub(super) fn transform_elements(
             }
         })?;
     }
-    Ok(())
+    // Connected MEP elements follow (ADR 0019 §7.6).
+    super::mep_commands::follow(tx, ids, &before)
 }
 
 /// Move elements by a vector (mm).
@@ -938,6 +952,37 @@ any_command!(
     SetAnnotationTagType,
     CreateModelCurve,
     SetModelCurve,
+    CreatePipe,
+    SetPipe,
+    CreatePipeType,
+    SetPipeType,
+    CreateDuct,
+    SetDuct,
+    CreateDuctType,
+    SetDuctType,
+    CreateCableTray,
+    SetCableTray,
+    CreateCableTrayType,
+    SetCableTrayType,
+    CreateConduit,
+    SetConduit,
+    CreateConduitType,
+    SetConduitType,
+    CreateFlexPipe,
+    SetFlexPipe,
+    CreateFlexPipeType,
+    SetFlexPipeType,
+    CreateFlexDuct,
+    SetFlexDuct,
+    CreateFlexDuctType,
+    SetFlexDuctType,
+    ConnectMep,
+    CreateMepCaps,
+    RegenerateMepFittings,
+    CreateMepSystemType,
+    SetMepSystemType,
+    CreateMepSystem,
+    SetMepSystem,
 );
 
 impl AnyCommand {

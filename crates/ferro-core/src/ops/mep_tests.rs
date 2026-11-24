@@ -1,0 +1,764 @@
+//! MEP (ADR 0019) through the tool path: curve bodies and sizes, automatic
+//! fittings at nodes, follow on move, slopes, connections, caps, systems
+//! and the built-in fitting families. The every-command checks (undo /
+//! redo, pins, ids) are in `scenario_tests`.
+
+use super::scenario_common_tests::*;
+use super::*;
+use crate::math::{tol, Point3};
+use crate::model::mep::{self, connectors_of, FittingPartType};
+use crate::model::{Category, ElementBody, ElementId};
+use serde_json::{json, Value};
+
+fn level(s: &mut Session) -> ElementId {
+    id(&run(
+        s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ))
+}
+
+fn ids(v: &Value) -> Vec<ElementId> {
+    serde_json::from_value(v.clone()).unwrap_or_default()
+}
+
+fn pipe(s: &mut Session, args: Value) -> (Vec<ElementId>, Vec<ElementId>, Vec<Failure>) {
+    let o = run(s, "create_pipe", args);
+    (
+        ids(&o.output["curves"]),
+        ids(&o.output["fittings"]),
+        o.warnings,
+    )
+}
+
+fn fittings_of(s: &Session) -> Vec<ElementId> {
+    s.doc()
+        .elements()
+        .filter(|e| mep::fitting::part_type_of(s.doc(), e).is_some())
+        .map(|e| e.id)
+        .collect()
+}
+
+fn part(s: &Session, id: ElementId) -> Option<FittingPartType> {
+    mep::fitting::part_type_of(s.doc(), s.doc().get(id)?)
+}
+
+fn angle_of(s: &Session, id: ElementId) -> f64 {
+    s.doc()
+        .get(id)
+        .and_then(|e| e.params.get(mep::keys::ANGLE))
+        .and_then(|v| v.as_quantity())
+        .map(|q| q.1)
+        .unwrap_or(f64::NAN)
+}
+
+fn curve(s: &Session, id: ElementId) -> mep::MepCurve {
+    match &s.doc().get(id).expect("curve").body {
+        ElementBody::MepCurve(c) => c.clone(),
+        _ => panic!("{id} is not a curve"),
+    }
+}
+
+fn connections(s: &Session) -> usize {
+    s.doc()
+        .relationships()
+        .filter(|r| r.connectors.is_some())
+        .count()
+}
+
+fn has_code(w: &[Failure], code: &str) -> bool {
+    w.iter().any(|f| f.code == code)
+}
+
+// ------------------------------------------------------------- mep_curve
+
+#[test]
+fn mep_curve_basic_pipe_body_volume() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 3000.0), p(3000.0, 0.0, 3000.0)], "size": {"diameter": 50}}),
+    );
+    assert_eq!((c.len(), f.len()), (1, 0));
+    let g = geometry(&s, c[0]);
+    assert!(g.is_closed());
+    // DN 50 steel: outer 60.3 mm, a 24-gon.
+    let r: f64 = 60.3 / 2.0;
+    let n = mep::curve::ROUND_FACETS as f64;
+    let area = 0.5 * n * r * r * (std::f64::consts::TAU / n).sin();
+    let v = area * 3000.0;
+    assert!(
+        (g.volume() - v).abs() <= v * tol::QUANTITY_REL_TOL * 10.0,
+        "{}",
+        g.volume()
+    );
+    let cs = connectors_of(s.doc(), s.doc().get(c[0]).expect("pipe"));
+    assert_eq!(cs.len(), 2);
+    assert!(cs[0].origin.is_almost_equal(Point3::new(0.0, 0.0, 3000.0)));
+    assert!(cs[0].direction.as_vec().x < -0.99 && cs[1].direction.as_vec().x > 0.99);
+}
+
+#[test]
+fn mep_curve_sizes_round_up_or_fail() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, _, w) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)], "size": {"diameter": 47}}),
+    );
+    assert!(has_code(&w, "ferro.mep.size_rounded"), "{w:?}");
+    assert_eq!(curve(&s, c[0]).size, mep::MepSize::Round { diameter: 50.0 });
+    expect_code(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)], "size": {"diameter": 400}}),
+        "ferro.mep.size_out_of_range",
+    );
+    expect_code(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)], "size": {"diameter": 0}}),
+        "ferro.mep.size_out_of_range",
+    );
+    expect_code(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.2, 0.0, 0.0)]}),
+        "ferro.mep.curve_too_short",
+    );
+    expect_code(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0)]}),
+        "ferro.mep.invalid_curve",
+    );
+    expect_code(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)], "size": {"width": 100, "height": 50}}),
+        "ferro.mep.invalid_curve",
+    );
+}
+
+#[test]
+fn mep_curve_rigid_arc_and_reversed_ends_fail() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)]}),
+    );
+    let doc = s.doc().clone();
+    let mut e = doc.get(c[0]).expect("pipe").clone();
+    let arc = crate::geom::Arc::from_three_points(
+        Point3::ORIGIN,
+        Point3::new(500.0, 200.0, 0.0),
+        Point3::new(1000.0, 0.0, 0.0),
+    )
+    .expect("arc");
+    if let ElementBody::MepCurve(m) = &mut e.body {
+        m.curve = crate::geom::Curve::Arc(arc);
+    }
+    let ElementBody::MepCurve(m) = &e.body else {
+        unreachable!()
+    };
+    let (r, _) = mep::curve::mep_curve_body(&doc, &e, m);
+    assert_eq!(r.unwrap_err().code, "ferro.mep.invalid_curve");
+}
+
+#[test]
+fn ducts_trays_and_conduits_build_their_sections() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let duct = run(
+        &mut s,
+        "create_duct",
+        json!({"level": l, "points": [p(0.0, 0.0, 3000.0), p(4000.0, 0.0, 3000.0)], "size": {"width": 400, "height": 200}}),
+    );
+    let d = ids(&duct.output["curves"])[0];
+    let g = geometry(&s, d);
+    assert!((g.volume() - 400.0 * 200.0 * 4000.0).abs() < 1.0);
+    let bb = g.bounding_box().expect("bbox");
+    assert!((bb.max.z - 3100.0).abs() < 1e-6 && (bb.max.y - 200.0).abs() < 1e-6);
+    let round = run(
+        &mut s,
+        "create_duct",
+        json!({"level": l, "points": [p(0.0, 2000.0, 3000.0), p(4000.0, 2000.0, 3000.0)], "size": {"diameter": 250}}),
+    );
+    let rd = ids(&round.output["curves"])[0];
+    assert_eq!(s.doc().get(rd).unwrap().category, Category::DuctCurves);
+    let tray = run(
+        &mut s,
+        "create_cable_tray",
+        json!({"level": l, "points": [p(0.0, 4000.0, 3000.0), p(4000.0, 4000.0, 3000.0)]}),
+    );
+    let t = ids(&tray.output["curves"])[0];
+    let tg = geometry(&s, t);
+    assert!(tg.is_closed() && tg.volume() < 300.0 * 100.0 * 4000.0 * 0.2);
+    let conduit = run(
+        &mut s,
+        "create_conduit",
+        json!({"level": l, "points": [p(0.0, 6000.0, 0.0), p(0.0, 6000.0, 3000.0)], "size": {"diameter": 25}}),
+    );
+    let k = ids(&conduit.output["curves"])[0];
+    assert!(geometry(&s, k).is_closed(), "a vertical conduit builds");
+    expect_code(
+        &mut s,
+        "create_cable_tray",
+        json!({"points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)], "system_type": 1}),
+        "ferro.mep.domain_mismatch",
+    );
+}
+
+// ------------------------------------------------------- resolve_node
+
+#[test]
+fn resolve_node_l_gets_one_elbow_at_its_angle() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, w) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    assert!(w.is_empty(), "{w:?}");
+    assert_eq!((c.len(), f.len()), (2, 1));
+    assert_eq!(part(&s, f[0]), Some(FittingPartType::Elbow));
+    assert!((angle_of(&s, f[0]) - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    assert_eq!(connections(&s), 2);
+    // Both pipes stop at the elbow's connectors.
+    let e = s.doc().get(f[0]).unwrap();
+    let ec = connectors_of(s.doc(), e);
+    let p0 = connectors_of(s.doc(), s.doc().get(c[0]).unwrap());
+    assert!(p0[1].origin.is_almost_equal(ec[0].origin));
+    assert!(p0[1].origin.x < 2000.0 - 10.0);
+    let bb = geometry(&s, f[0]).bounding_box().expect("elbow body");
+    assert!(bb.max.x > 1990.0 && bb.max.y > 0.0);
+    // 45°.
+    let (_, f45, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 5000.0, 0.0), p(2000.0, 5000.0, 0.0), p(3000.0, 6000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    assert_eq!(f45.len(), 1);
+    assert!((angle_of(&s, f45[0]) - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
+}
+
+#[test]
+fn resolve_node_collinear_sizes_get_a_transition() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(4000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    // In line, one size: a direct row, no fitting.
+    assert_eq!((f.len(), connections(&s)), (0, 1));
+    let o = run(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "size": {"diameter": 32}}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let fits = fittings_of(&s);
+    assert_eq!(fits.len(), 1);
+    assert_eq!(part(&s, fits[0]), Some(FittingPartType::Transition));
+    let tc = connectors_of(s.doc(), s.doc().get(fits[0]).unwrap());
+    // Larger side first.
+    assert!(tc[0].shape.nominal() > tc[1].shape.nominal());
+}
+
+#[test]
+fn resolve_node_tee_cross_and_too_many() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)]}),
+    );
+    let hub = json!({"element": a[0], "connector": 0});
+    let (b, f2, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 2000.0, 0.0)], "start": hub}),
+    );
+    assert_eq!(f2.len(), 1);
+    assert_eq!(part(&s, f2[0]), Some(FittingPartType::Elbow));
+    let hub = json!({"element": b[0], "connector": 0});
+    let (_, f3, w3) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(-2000.0, 0.0, 0.0)], "start": hub.clone()}),
+    );
+    assert!(w3.is_empty(), "{w3:?}");
+    assert_eq!(part(&s, f3[0]), Some(FittingPartType::Tee));
+    assert_eq!(fittings_of(&s).len(), 1, "the elbow became a tee");
+    // The main is the in-line pair: the branch is connector 2.
+    let tee = f3[0];
+    let branch = mep::resolve::connected_to(s.doc(), tee, 2);
+    assert_eq!(branch, vec![(b[0], 0)]);
+    let (_, f4, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, -2000.0, 0.0)], "start": hub.clone()}),
+    );
+    assert_eq!(part(&s, f4[0]), Some(FittingPartType::Cross));
+    let o = run(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, 2000.0)], "start": hub}),
+    );
+    assert!(
+        has_code(&o.warnings, "ferro.mep.too_many_connections"),
+        "{:?}",
+        o.warnings
+    );
+    assert!(has_code(&o.warnings, "ferro.mep.no_fitting"));
+}
+
+#[test]
+fn resolve_node_branch_onto_a_body_splits_it() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(4000.0, 0.0, 0.0)]}),
+    );
+    let (_, f, w) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(1500.0, 2000.0, 0.0), p(1500.0, 0.0, 0.0)], "end": {"element": a[0]}}),
+    );
+    assert!(w.is_empty(), "{w:?}");
+    let tee: Vec<ElementId> = f
+        .iter()
+        .copied()
+        .filter(|x| part(&s, *x) == Some(FittingPartType::Tee))
+        .collect();
+    assert_eq!(tee.len(), 1);
+    let pipes = s
+        .doc()
+        .elements()
+        .filter(|e| matches!(e.body, ElementBody::MepCurve(_)))
+        .count();
+    assert_eq!(pipes, 3);
+    assert!((curve(&s, a[0]).curve.end().x - 1500.0).abs() < 1e-9);
+}
+
+#[test]
+fn resolve_node_without_an_elbow_rule_warns_and_commits() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = id(&run(
+        &mut s,
+        "create_pipe_type",
+        json!({"name": "Bare", "routing": {}}),
+    ));
+    let o = run(
+        &mut s,
+        "create_pipe",
+        json!({"type": t, "level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)]}),
+    );
+    assert!(
+        has_code(&o.warnings, "ferro.mep.no_fitting"),
+        "{:?}",
+        o.warnings
+    );
+    assert_eq!(ids(&o.output["curves"]).len(), 2);
+    assert!(fittings_of(&s).is_empty());
+}
+
+#[test]
+fn resolve_node_same_command_same_uids() {
+    let run_once = || {
+        let mut s = kernel_session();
+        let l = level(&mut s);
+        let (_, f, _) = pipe(
+            &mut s,
+            json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0), p(0.0, 2000.0, 1000.0)]}),
+        );
+        f.iter()
+            .map(|x| s.doc().get(*x).unwrap().uid)
+            .collect::<Vec<_>>()
+    };
+    let a = run_once();
+    assert_eq!(a.len(), 2);
+    assert_eq!(a, run_once());
+}
+
+#[test]
+fn moving_the_middle_of_a_u_moves_both_elbows_in_one_step() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 2000.0, 0.0), p(3000.0, 2000.0, 0.0), p(3000.0, 0.0, 0.0)]}),
+    );
+    assert_eq!((c.len(), f.len()), (3, 2));
+    let before = snapshot(&s);
+    let at =
+        |s: &Session, id: ElementId| s.doc().get(id).unwrap().as_family_instance().unwrap().point;
+    let (e0, e1) = (at(&s, f[0]), at(&s, f[1]));
+    let o = run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [c[1]], "vector": {"x": 0, "y": 500, "z": 0}}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    assert!(at(&s, f[0]).is_almost_equal(e0 + crate::math::Vec3::new(0.0, 500.0, 0.0)));
+    assert!(at(&s, f[1]).is_almost_equal(e1 + crate::math::Vec3::new(0.0, 500.0, 0.0)));
+    assert!((curve(&s, c[0]).curve.length() - 2500.0).abs() < 1e-6);
+    assert!((curve(&s, c[2]).curve.length() - 2500.0).abs() < 1e-6);
+    assert_eq!(fittings_of(&s), f, "the elbows keep their elements");
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "one undo step");
+}
+
+#[test]
+fn sloped_run_drops_one_percent() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let slope = (0.01f64).atan();
+    let o = run(
+        &mut s,
+        "create_pipe",
+        json!({"level": l, "points": [p(0.0, 0.0, 3000.0), p(4000.0, 0.0, 3000.0), p(4000.0, 3000.0, 3000.0), p(8000.0, 3000.0, 3000.0)],
+               "slope": slope, "slope_direction": "down"}),
+    );
+    let c = ids(&o.output["curves"]);
+    let f = ids(&o.output["fittings"]);
+    assert_eq!((c.len(), f.len()), (3, 2), "{:?}", o.warnings);
+    let end = curve(&s, c[2]).curve.end().z;
+    assert!(
+        (end - (3000.0 - 0.01 * 11000.0)).abs() <= tol::VERTEX_TOL,
+        "{end}"
+    );
+    let before = s.doc().clone();
+    s.undo().expect("undo");
+    s.redo().expect("redo");
+    assert_eq!(
+        serde_json::to_string(s.doc()).unwrap(),
+        serde_json::to_string(&before).unwrap()
+    );
+}
+
+// ----------------------------------------------------------- connections
+
+#[test]
+fn connector_in_use_and_caps() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (a, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0)]}),
+    );
+    let (b, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(4000.0, 0.0, 0.0)], "start": {"element": a[0], "connector": 1}}),
+    );
+    assert_eq!(connections(&s), 1);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(2000.0, 0.0, 0.0), p(2000.0, 0.0, 2000.0)]}),
+    );
+    // Joining a third end turns the node into a tee.
+    run(
+        &mut s,
+        "connect_mep",
+        json!({"a": {"element": c[0], "connector": 0}, "b": {"element": b[0], "connector": 0}}),
+    );
+    assert_eq!(fittings_of(&s).len(), 1);
+    let o = run(&mut s, "create_mep_caps", json!({"elements": [a[0], c[0]]}));
+    let caps = ids(&o.output["fittings"]);
+    assert_eq!(caps.len(), 2);
+    assert!(caps
+        .iter()
+        .all(|x| part(&s, *x) == Some(FittingPartType::Cap)));
+    // A capped end is taken.
+    let cap = caps[0];
+    let doc = s.doc().clone();
+    let row = crate::model::Relationship {
+        uid: crate::model::Uid(42),
+        kind: crate::model::RelationshipKind::Connect,
+        elements: vec![a[0], cap],
+        phase: None,
+        connectors: Some([0, 0]),
+    };
+    assert_eq!(
+        row.validate(&doc).unwrap_err().code,
+        "ferro.mep.connector_in_use"
+    );
+    let bad = crate::model::Relationship {
+        elements: vec![cap, a[0]],
+        connectors: Some([7, 0]),
+        ..row
+    };
+    assert_eq!(
+        bad.validate(&doc).unwrap_err().code,
+        "ferro.mep.not_a_connector"
+    );
+}
+
+#[test]
+fn regenerate_mep_fittings_reapplies_routing() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)]}),
+    );
+    let t = s.doc().get(c[0]).unwrap().type_id.unwrap();
+    run(
+        &mut s,
+        "set_pipe_type",
+        json!({"curve_type": t, "routing": {}}),
+    );
+    assert_eq!(fittings_of(&s), f, "type edits keep fittings");
+    let o = run(
+        &mut s,
+        "regenerate_mep_fittings",
+        json!({"elements": [c[0]]}),
+    );
+    assert!(has_code(&o.warnings, "ferro.mep.no_fitting"));
+    assert!(fittings_of(&s).is_empty());
+}
+
+// --------------------------------------------------------------- systems
+
+fn fixture_family() -> Value {
+    json!({
+        "family": {
+            "uid": "01934d2c-0000-7000-8000-00000000f1a0",
+            "name": "Fixture", "category": "generic_models", "host": "level", "version": 1,
+            "parameters": [
+                {"name": "Outlet", "key": "ferro.mep.diameter", "scope": "type",
+                 "data_type": {"quantity": "length"}, "default": 50}
+            ],
+            "forms": [{"name": "bowl", "kind": "extrusion", "normal": "z",
+                       "profile": [[-200, -200], [200, -200], [200, 200], [-200, 200]], "start": 100, "end": 500}],
+            "mep": {"connectors": [
+                {"name": "outlet", "domain": "piping", "shape": "round", "origin": [0, 0, 0],
+                 "direction": "-z", "size": {"diameter": "Outlet"}, "flow": "out", "classification": "sanitary"}
+            ]}
+        },
+        "types": [{"name": "Standard"}]
+    })
+}
+
+fn place_fixture(s: &mut Session, l: ElementId, x: f64) -> ElementId {
+    let fam = s
+        .doc()
+        .elements()
+        .find(|e| e.as_family().is_some_and(|f| f.family.name == "Fixture"))
+        .map(|e| e.id);
+    if fam.is_none() {
+        run(s, "load_family", json!({"family": fixture_family()}));
+    }
+    let t = s
+        .doc()
+        .elements()
+        .find(|e| e.as_family_type().is_some() && e.category == Category::GenericModels)
+        .map(|e| e.id)
+        .expect("fixture type");
+    id(&run(
+        s,
+        "place_family_instance",
+        json!({"type": t, "point": p(x, 0.0, 0.0), "level": l}),
+    ))
+}
+
+#[test]
+fn mep_system_lists_members_and_stops_at_other_equipment() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let sink = place_fixture(&mut s, l, 0.0);
+    let wc = place_fixture(&mut s, l, 3000.0);
+    let other = place_fixture(&mut s, l, 6000.0);
+    let (a, fa, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, -1000.0), p(3000.0, 0.0, -1000.0), p(3000.0, 0.0, 0.0)],
+               "start": {"element": sink}, "end": {"element": wc}}),
+    );
+    assert_eq!((a.len(), fa.len()), (3, 2));
+    let (b, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(6000.0, 0.0, 0.0), p(6000.0, 0.0, -500.0), p(1500.0, 0.0, -500.0), p(1500.0, 0.0, -1000.0)],
+               "start": {"element": other}, "end": {"element": a[1]}}),
+    );
+    assert_eq!(b.len(), 3);
+    let st = id(&run(
+        &mut s,
+        "create_mep_system_type",
+        json!({"name": "Sanitary", "classification": "sanitary"}),
+    ));
+    let o = run(
+        &mut s,
+        "create_mep_system",
+        json!({"system_type": st, "elements": [sink, wc]}),
+    );
+    let sys = id(&o);
+    assert_eq!(o.output["name"], "SAN 1");
+    let m = mep::system::membership(s.doc());
+    let members = m.members.get(&sys).cloned().unwrap_or_default();
+    for e in [sink, wc].iter().chain(&a).chain(&fa) {
+        assert!(members.contains(e), "{e} missing from {members:?}");
+    }
+    assert!(
+        !members.contains(&other),
+        "non-seed equipment bounds the system"
+    );
+    // Curves took the system type.
+    assert_eq!(curve(&s, a[0]).system_type, Some(st));
+    // A second system reaching the same pipes overlaps; the lower uid wins.
+    let o2 = run(
+        &mut s,
+        "create_mep_system",
+        json!({"system_type": st, "elements": [other], "apply_to_curves": false}),
+    );
+    let sys2 = id(&o2);
+    assert!(
+        has_code(&o2.warnings, "ferro.mep.systems_overlap"),
+        "{:?}",
+        o2.warnings
+    );
+    let m = mep::system::membership(s.doc());
+    assert_eq!(m.system_of.get(&a[1]), Some(&sys));
+    let _ = sys2;
+    // Deleting every seed keeps the system with a warning.
+    let o = run(&mut s, "delete_elements", json!({"elements": [sink, wc]}));
+    assert!(
+        has_code(&o.warnings, "ferro.mep.system_empty"),
+        "{:?}",
+        o.warnings
+    );
+    assert!(s.doc().contains(sys));
+}
+
+#[test]
+fn mep_system_seeds_of_another_domain_fail() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let sink = place_fixture(&mut s, l, 0.0);
+    let st = id(&run(
+        &mut s,
+        "create_mep_system_type",
+        json!({"name": "Supply", "classification": "supply_air"}),
+    ));
+    assert_eq!(s.doc().get(st).unwrap().category, Category::DuctSystems);
+    expect_code(
+        &mut s,
+        "create_mep_system",
+        json!({"system_type": st, "elements": [sink]}),
+        "ferro.mep.domain_mismatch",
+    );
+    expect_code(
+        &mut s,
+        "create_mep_system_type",
+        json!({"name": "X", "classification": "sanitary", "category": "duct_systems"}),
+        "ferro.mep.domain_mismatch",
+    );
+}
+
+// --------------------------------------------------- family_connectors
+
+#[test]
+fn family_connectors_elbow_flexes_to_its_angle() {
+    use crate::model::family::FamilyInputs;
+    use crate::model::ParameterDataType;
+    let pkg = mep::fitting::builtin_fitting("pipe", FittingPartType::Elbow).expect("elbow");
+    let def = &pkg.family;
+    def.validate().expect("valid");
+    let angle_key = def.parameter("Angle").expect("angle").key.clone();
+    assert!(matches!(
+        def.parameter("Angle").unwrap().data_type,
+        ParameterDataType::Quantity(_)
+    ));
+    let mut inputs = FamilyInputs::default();
+    inputs.instance_values.insert(
+        angle_key,
+        crate::model::ParamValue::Quantity {
+            spec: crate::math::QuantitySpec::Angle,
+            value: 30f64.to_radians(),
+        },
+    );
+    let local = mep::fitting::local_directions(def, &inputs).expect("connectors");
+    let d = local[1].1.as_vec();
+    let want = crate::math::Vec3::new(30f64.to_radians().cos(), 30f64.to_radians().sin(), 0.0);
+    assert!((d - want).length() < tol::ANGLE_TOL);
+    // c2 lies on its own axis through the origin.
+    let o = local[1].0.to_vec();
+    assert!(o.cross(want).length() < tol::VERTEX_TOL);
+    // Three connectors on an elbow are refused.
+    let mut bad = def.clone();
+    if let Some(m) = &mut bad.mep {
+        let extra = m.connectors[0].clone();
+        m.connectors.push(crate::model::mep::FamilyConnector {
+            name: "c3".into(),
+            ..extra
+        });
+    }
+    assert_eq!(bad.validate().unwrap_err().code, "ferro.family.mep_invalid");
+    let mut none = def.clone();
+    none.mep = None;
+    assert_eq!(
+        none.validate().unwrap_err().code,
+        "ferro.family.mep_invalid"
+    );
+}
+
+#[test]
+fn builtin_fittings_regenerate_at_their_size_ends() {
+    use crate::model::family::{self, DetailLevel, FamilyInputs};
+    for (set, p, text) in mep::fitting::BUILTIN_FITTINGS {
+        let pkg = family::builtin(text).unwrap_or_else(|| panic!("{set}/{p} parses"));
+        let def = &pkg.family;
+        def.validate().unwrap_or_else(|e| panic!("{set}/{p}: {e}"));
+        assert_eq!(
+            def.uid,
+            crate::model::Uid::from_name(&format!("ferro.mep.fitting.{set}.{p}")),
+            "{set}/{p} uid"
+        );
+        let sizes: &[f64] = if set.contains("duct") || *set == "cable_tray" {
+            &[50.0, 2000.0]
+        } else {
+            &[15.0, 300.0]
+        };
+        for size in sizes {
+            let mut inputs = FamilyInputs::default();
+            for prm in &def.parameters {
+                let is_size = prm.formula.is_none() && prm.key != mep::keys::ANGLE;
+                if is_size {
+                    inputs.instance_values.insert(
+                        prm.key.clone(),
+                        crate::model::ParamValue::Quantity {
+                            spec: crate::math::QuantitySpec::Length,
+                            value: *size,
+                        },
+                    );
+                }
+            }
+            let b = family::regenerate_family(def, &inputs, DetailLevel::Fine, None)
+                .unwrap_or_else(|e| panic!("{set}/{p} at {size}: {e}"));
+            assert!(b.body.face_count() > 0, "{set}/{p} at {size}");
+            let cs = mep::fitting::local_directions(def, &inputs).expect("connectors");
+            assert!(!cs.is_empty());
+        }
+    }
+}
+
+#[test]
+fn resolve_node_elbow_between_sizes_chains_a_transition() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let (c, f, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(2000.0, 0.0, 0.0), p(2000.0, 2000.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let o = expect_ok(
+        &mut s,
+        "set_pipe",
+        json!({"id": c[1], "size": {"diameter": 32}}),
+    );
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let fits = fittings_of(&s);
+    assert_eq!(fits.len(), 2);
+    assert!(fits.contains(&f[0]), "the elbow keeps its element");
+    let parts: Vec<_> = fits.iter().map(|x| part(&s, *x)).collect();
+    assert!(parts.contains(&Some(FittingPartType::Transition)));
+    assert_eq!(connections(&s), 3);
+}

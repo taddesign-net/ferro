@@ -800,7 +800,21 @@
               "generic_models",
               "structural_columns",
               "structural_framing",
-              "structural_foundation"
+              "structural_foundation",
+              "pipe_curves",
+              "flex_pipe_curves",
+              "pipe_fittings",
+              "pipe_accessories",
+              "duct_curves",
+              "flex_duct_curves",
+              "duct_fittings",
+              "duct_accessories",
+              "air_terminals",
+              "cable_trays",
+              "cable_tray_fittings",
+              "conduits",
+              "conduit_fittings",
+              "sprinklers"
             ],
             "type": "string"
           },
@@ -4898,6 +4912,3920 @@
         "type": "object"
       },
       "name": "set_reference_plane"
+    },
+    {
+      "description": "Create a pipe run (Revit Pipe) through `points`: one curve per segment, and at every inner node the fitting the type's routing preferences give (elbow at the angle between the curves, transition between two sizes in line, tee where a curve ends on another, none and a direct connection for two curves of one size in line). `start` / `end` connect the first / last node to a connector or onto another curve's body. A node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "Connect the last node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "horizontal_justification": {
+            "description": "Which edge of the body the drawn points are on, looking along the run (default center)",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "description": "Two points or more, model coordinates (z is the absolute height); one curve per segment, fittings at every inner node",
+            "items": {
+              "description": "Node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "roll": {
+            "description": "Rotation of a rectangular section about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "slope": {
+            "description": "Slope of the run: \"1%\", \"1:100\" or degrees (number or \"0.5°\"); recomputes the z of every point after the first along the plan distance",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "slope_direction": {
+            "description": "Default down",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "type": "string"
+          },
+          "start": {
+            "description": "Connect the first node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "system_type": {
+            "description": "MEP system type id (piping for pipes, duct for ducts)",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Curve type id (default: the category's default type, created on demand with the built-in fittings)",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "description": "Default middle",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_pipe"
+    },
+    {
+      "description": "Change one pipe: move its start / end nodes, size, type, justification, roll, insulation or lining. Connected fittings move with a moved end, the curves beyond them stretch, and the fittings at both ends are re-resolved (resized, or a transition added). Omitted fields keep their value. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "New end node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "horizontal_justification": {
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Curve id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Lining (ducts): {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "roll": {
+            "description": "Section rotation about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start": {
+            "description": "New start node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "system_type": {
+            "description": "MEP system type id",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Curve type id",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_pipe"
+    },
+    {
+      "description": "Create a pipe type (Revit PipeType), or duplicate `from_type`; given fields replace the copy's. Names are unique per category. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_pipe_type"
+    },
+    {
+      "description": "Edit a pipe type in place (Revit Edit Type): same id, its curves regenerate. Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "curve_type": {
+            "description": "Type id",
+            "type": "integer"
+          },
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curve_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_pipe_type"
+    },
+    {
+      "description": "Create a duct run (Revit Duct) through `points`: one curve per segment, and at every inner node the fitting the type's routing preferences give (elbow at the angle between the curves, transition between two sizes in line, tee where a curve ends on another, none and a direct connection for two curves of one size in line). `start` / `end` connect the first / last node to a connector or onto another curve's body. A node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "Connect the last node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "horizontal_justification": {
+            "description": "Which edge of the body the drawn points are on, looking along the run (default center)",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "description": "Two points or more, model coordinates (z is the absolute height); one curve per segment, fittings at every inner node",
+            "items": {
+              "description": "Node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "roll": {
+            "description": "Rotation of a rectangular section about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "slope": {
+            "description": "Slope of the run: \"1%\", \"1:100\" or degrees (number or \"0.5°\"); recomputes the z of every point after the first along the plan distance",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "slope_direction": {
+            "description": "Default down",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "type": "string"
+          },
+          "start": {
+            "description": "Connect the first node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "system_type": {
+            "description": "MEP system type id (piping for pipes, duct for ducts)",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Curve type id (default: the category's default type, created on demand with the built-in fittings)",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "description": "Default middle",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_duct"
+    },
+    {
+      "description": "Change one duct: move its start / end nodes, size, type, justification, roll, insulation or lining. Connected fittings move with a moved end, the curves beyond them stretch, and the fittings at both ends are re-resolved (resized, or a transition added). Omitted fields keep their value. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "New end node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "horizontal_justification": {
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Curve id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Lining (ducts): {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "roll": {
+            "description": "Section rotation about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start": {
+            "description": "New start node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "system_type": {
+            "description": "MEP system type id",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Curve type id",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_duct"
+    },
+    {
+      "description": "Create a duct type (Revit DuctType), or duplicate `from_type`; given fields replace the copy's. Names are unique per category. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_duct_type"
+    },
+    {
+      "description": "Edit a duct type in place (Revit Edit Type): same id, its curves regenerate. Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "curve_type": {
+            "description": "Type id",
+            "type": "integer"
+          },
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curve_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_duct_type"
+    },
+    {
+      "description": "Create a cable tray run (Revit CableTray) through `points`: one curve per segment, and at every inner node the fitting the type's routing preferences give (elbow at the angle between the curves, transition between two sizes in line, tee where a curve ends on another, none and a direct connection for two curves of one size in line). `start` / `end` connect the first / last node to a connector or onto another curve's body. A node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "Connect the last node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "horizontal_justification": {
+            "description": "Which edge of the body the drawn points are on, looking along the run (default center)",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "description": "Two points or more, model coordinates (z is the absolute height); one curve per segment, fittings at every inner node",
+            "items": {
+              "description": "Node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "roll": {
+            "description": "Rotation of a rectangular section about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "slope": {
+            "description": "Slope of the run: \"1%\", \"1:100\" or degrees (number or \"0.5°\"); recomputes the z of every point after the first along the plan distance",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "slope_direction": {
+            "description": "Default down",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "type": "string"
+          },
+          "start": {
+            "description": "Connect the first node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "description": "Curve type id (default: the category's default type, created on demand with the built-in fittings)",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "description": "Default middle",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_cable_tray"
+    },
+    {
+      "description": "Change one cable tray: move its start / end nodes, size, type, justification, roll, insulation or lining. Connected fittings move with a moved end, the curves beyond them stretch, and the fittings at both ends are re-resolved (resized, or a transition added). Omitted fields keep their value. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "New end node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "horizontal_justification": {
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Curve id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Lining (ducts): {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "roll": {
+            "description": "Section rotation about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start": {
+            "description": "New start node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": {
+            "description": "Curve type id",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_cable_tray"
+    },
+    {
+      "description": "Create a cable tray type (Revit CableTrayType), or duplicate `from_type`; given fields replace the copy's. Names are unique per category. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_cable_tray_type"
+    },
+    {
+      "description": "Edit a cable tray type in place (Revit Edit Type): same id, its curves regenerate. Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "curve_type": {
+            "description": "Type id",
+            "type": "integer"
+          },
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curve_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_cable_tray_type"
+    },
+    {
+      "description": "Create a conduit run (Revit Conduit) through `points`: one curve per segment, and at every inner node the fitting the type's routing preferences give (elbow at the angle between the curves, transition between two sizes in line, tee where a curve ends on another, none and a direct connection for two curves of one size in line). `start` / `end` connect the first / last node to a connector or onto another curve's body. A node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "Connect the last node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "horizontal_justification": {
+            "description": "Which edge of the body the drawn points are on, looking along the run (default center)",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "description": "Two points or more, model coordinates (z is the absolute height); one curve per segment, fittings at every inner node",
+            "items": {
+              "description": "Node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "roll": {
+            "description": "Rotation of a rectangular section about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "slope": {
+            "description": "Slope of the run: \"1%\", \"1:100\" or degrees (number or \"0.5°\"); recomputes the z of every point after the first along the plan distance",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "slope_direction": {
+            "description": "Default down",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "type": "string"
+          },
+          "start": {
+            "description": "Connect the first node to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "description": "Curve type id (default: the category's default type, created on demand with the built-in fittings)",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "description": "Default middle",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_conduit"
+    },
+    {
+      "description": "Change one conduit: move its start / end nodes, size, type, justification, roll, insulation or lining. Connected fittings move with a moved end, the curves beyond them stretch, and the fittings at both ends are re-resolved (resized, or a transition added). Omitted fields keep their value. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "New end node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "horizontal_justification": {
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Curve id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Lining (ducts): {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "roll": {
+            "description": "Section rotation about the axis, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start": {
+            "description": "New start node [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": {
+            "description": "Curve type id",
+            "type": "integer"
+          },
+          "vertical_justification": {
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_conduit"
+    },
+    {
+      "description": "Create a conduit type (Revit ConduitType), or duplicate `from_type`; given fields replace the copy's. Names are unique per category. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_conduit_type"
+    },
+    {
+      "description": "Edit a conduit type in place (Revit Edit Type): same id, its curves regenerate. Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "curve_type": {
+            "description": "Type id",
+            "type": "integer"
+          },
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curve_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_conduit_type"
+    },
+    {
+      "description": "Create one flex pipe (Revit FlexPipe) interpolated through `points`, optional end tangents, connected at `start` / `end`. Returns {element, fittings}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "Connect the end to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "end_tangent": {
+            "description": "Direction at the end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "description": "The curve is interpolated through these points",
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start": {
+            "description": "Connect the start to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "start_tangent": {
+            "description": "Direction at the start (give both tangents or neither) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "system_type": {
+            "description": "MEP system type id",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Flex curve type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_flex_pipe"
+    },
+    {
+      "description": "Change a flex pipe: new points (and tangents), size, type or system type. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "end_tangent": {
+            "description": "End direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "id": {
+            "description": "Flex curve id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start_tangent": {
+            "description": "Start direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "system_type": {
+            "description": "MEP system type id",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_flex_pipe"
+    },
+    {
+      "description": "Create a flex pipe type, or duplicate `from_type`. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_flex_pipe_type"
+    },
+    {
+      "description": "Edit a flex pipe type in place. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "curve_type": {
+            "description": "Type id",
+            "type": "integer"
+          },
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curve_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_flex_pipe_type"
+    },
+    {
+      "description": "Create one flex duct (Revit FlexDuct) interpolated through `points`, optional end tangents, connected at `start` / `end`. Returns {element, fittings}.",
+      "inputSchema": {
+        "properties": {
+          "end": {
+            "description": "Connect the end to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "end_tangent": {
+            "description": "Direction at the end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Reference level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "description": "The curve is interpolated through these points",
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start": {
+            "description": "Connect the start to: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "start_tangent": {
+            "description": "Direction at the start (give both tangents or neither) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "system_type": {
+            "description": "MEP system type id",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Flex curve type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_flex_duct"
+    },
+    {
+      "description": "Change a flex duct: new points (and tangents), size, type or system type. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "end_tangent": {
+            "description": "End direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "id": {
+            "description": "Flex curve id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "start_tangent": {
+            "description": "Start direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "system_type": {
+            "description": "MEP system type id",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_flex_duct"
+    },
+    {
+      "description": "Create a flex duct type, or duplicate `from_type`. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_flex_duct_type"
+    },
+    {
+      "description": "Edit a flex duct type in place. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "curve_type": {
+            "description": "Type id",
+            "type": "integer"
+          },
+          "default_size": {
+            "description": "Section size, lengths in mm or with units: {diameter} (round; pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width, height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in the type's list rounds up to the next listed one (warning ferro.mep.size_rounded).",
+            "properties": {
+              "diameter": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "height": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "oval": {
+                "properties": {
+                  "height": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "width": {
+                    "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "width": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "insulation": {
+            "description": "Default insulation: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "lining": {
+            "description": "Default duct lining: {thickness, material?}",
+            "properties": {
+              "material": {
+                "type": "integer"
+              },
+              "thickness": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "thickness"
+            ],
+            "type": "object"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "routing": {
+            "description": "Routing preferences: {elbow, junction, cross, transition, union, cap: [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose nominal size range fits wins; a group with no rule leaves the node without a fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family type of the matching part type (ferro.mep.routing_invalid otherwise). Omitted on create: the built-in fittings (no union).",
+            "type": "object"
+          },
+          "segments": {
+            "description": "Size lists (Revit pipe segments): [{material, schedule, sizes: [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units. Pipes and conduits store the nominal size; inner / outer give the body.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "shape": {
+            "description": "Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval; flex ducts: round | rectangular; cable trays: ladder | channel | solid_bottom | trough",
+            "enum": [
+              "round",
+              "rectangular",
+              "oval",
+              "ladder",
+              "channel",
+              "solid_bottom",
+              "trough"
+            ],
+            "type": "string"
+          },
+          "standard": {
+            "description": "Conduit standard name (EMT, IMC, …)",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curve_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_flex_duct_type"
+    },
+    {
+      "description": "Connect two MEP elements (Revit Connect Into): coincident compatible connectors get a connection row; two curve ends at one point get the node's fitting (elbow, tee…); a curve end on another curve's body splits it and gets a tee; a curve end on the axis of a fitting or equipment connector moves onto it. Connections are stored as connect relationships with connector indices (list_relationships shows them); delete_relationship disconnects without moving anything. Fails with ferro.mep.cannot_connect (with the failing rule: domain, shape, size, position, direction), not_a_connector, connector_in_use. Returns {fittings} (or {relationship, fittings} between two family connectors).",
+      "inputSchema": {
+        "properties": {
+          "a": {
+            "description": "First element: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "b": {
+            "description": "Second element: {element, connector?}. A curve has connectors 0 (start) and 1 (end); a family's are numbered in its definition order; omitted = the nearest open one, or the body of a curve (it is split and gets a tee).",
+            "properties": {
+              "connector": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "element": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element"
+            ],
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "type": "object"
+      },
+      "name": "connect_mep"
+    },
+    {
+      "description": "Cap open curve ends (Revit Cap Open Ends) with each curve type's cap rule; `elements` empty = every open curve end. Ends without a cap rule warn ferro.mep.no_fitting. Returns {fittings}.",
+      "inputSchema": {
+        "properties": {
+          "elements": {
+            "description": "Curve ids (default all)",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_mep_caps"
+    },
+    {
+      "description": "Re-apply routing preferences at the nodes of these curves or fittings: their fittings are replaced by what the curve types give now (after set_<noun>_type changed the routing). Returns {fittings}.",
+      "inputSchema": {
+        "properties": {
+          "elements": {
+            "description": "Curve or fitting ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "elements"
+        ],
+        "type": "object"
+      },
+      "name": "regenerate_mep_fittings"
+    },
+    {
+      "description": "Create an MEP system type (Revit Piping / Mechanical / Electrical System Type). The category follows the classification: piping (supply_hydronic, return_hydronic, domestic_hot_water, domestic_cold_water, sanitary, vent, storm, fire_protection_wet / dry / pre_action / other, other_pipe), duct (supply_air, return_air, exhaust_air, other_air) or electrical (power, lighting, data, communication, telephone, security, fire_alarm, nurse_call, controls). `material` gives the system colour. Fails with ferro.mep.domain_mismatch (a category that does not fit), ferro.model.duplicate_name. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "abbreviation": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "piping_systems",
+              "duct_systems",
+              "electrical_systems"
+            ],
+            "type": "string"
+          },
+          "classification": {
+            "type": "string"
+          },
+          "ifc_predefined": {
+            "description": "IfcDistributionSystemEnum override, e.g. CHILLEDWATER",
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id (system colour)",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "classification"
+        ],
+        "type": "object"
+      },
+      "name": "create_mep_system_type"
+    },
+    {
+      "description": "Edit an MEP system type in place (the classification stays in its category). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "abbreviation": {
+            "type": "string"
+          },
+          "classification": {
+            "type": "string"
+          },
+          "ifc_predefined": {
+            "type": "string"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "mep_system_type": {
+            "description": "System type id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mep_system_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_mep_system_type"
+    },
+    {
+      "description": "Create a system (Revit Create System) of `system_type` seeded by `elements` (terminals, fixtures, equipment with a connector of the type's domain). Members are derived: every curve, fitting and accessory connected to a seed, stopping at equipment that is not a seed. An element reached by two systems belongs to the first (warning ferro.mep.systems_overlap). Default name `<abbreviation> <n>`; apply_to_curves (default true) writes the system type on member curves. Fails with ferro.mep.not_a_connector, domain_mismatch. Returns {element, name}.",
+      "inputSchema": {
+        "properties": {
+          "apply_to_curves": {
+            "type": "boolean"
+          },
+          "base_equipment": {
+            "description": "Equipment the system starts from",
+            "type": "integer"
+          },
+          "elements": {
+            "description": "Seed element ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "system_type": {
+            "description": "System type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "system_type",
+          "elements"
+        ],
+        "type": "object"
+      },
+      "name": "create_mep_system"
+    },
+    {
+      "description": "Edit a system: rename, add / remove seeds, base equipment, system type; apply_to_curves (default true). A system without seeds stays with warning ferro.mep.system_empty. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "add": {
+            "description": "Seeds to add",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "apply_to_curves": {
+            "type": "boolean"
+          },
+          "base_equipment": {
+            "description": "Base equipment",
+            "type": "integer"
+          },
+          "id": {
+            "description": "System id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "remove": {
+            "description": "Seeds to remove",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "system_type": {
+            "description": "System type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "set_mep_system"
     },
     {
       "description": "Relationship rows, all or those linking `element`: [{relationship, kind, elements, phase}].",

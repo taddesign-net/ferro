@@ -184,7 +184,31 @@ impl<'a> Transaction<'a> {
             kind,
             elements,
             phase,
+            connectors: None,
         };
+        self.put_relationship(r)
+    }
+
+    /// Add an MEP connection row (ADR 0019 §5): a `connect` row joining
+    /// connector `ia` of `a` to connector `ib` of `b`. Fails with the codes
+    /// of [`Relationship::validate`].
+    pub fn add_connection(
+        &mut self,
+        a: ElementId,
+        ia: u32,
+        b: ElementId,
+        ib: u32,
+    ) -> Result<Uid, CommandError> {
+        let r = Relationship {
+            uid: self.ids.next_uid(),
+            kind: RelationshipKind::Connect,
+            elements: vec![a, b],
+            phase: None,
+            connectors: Some([ia, ib]),
+        };
+        if let Err((code, m)) = crate::model::mep::check_connection(&r, &self.work, true) {
+            return Err(CommandError::new(code, m).on(a));
+        }
         self.put_relationship(r)
     }
 
@@ -307,6 +331,7 @@ impl<'a> Transaction<'a> {
         }
         self.work.remove(id);
         self.forget_in_views(id);
+        super::mep_commands::forget_deleted(self, id)?;
         self.detach_dimensions(id);
         let elevation = target.as_level().map(|l| l.elevation.mm());
         for other in self.work.element_ids() {
@@ -742,8 +767,9 @@ impl<'a> Transaction<'a> {
     /// row (cutter or target, before or after) was added, changed or
     /// deleted.
     fn cuts_touched(&self, pre: &DocumentChanged) -> bool {
-        // `cut` and `join` rows (M5-5.2) both reshape at regeneration.
-        let is_cut = |r: &&Relationship| r.kind.shapes_geometry();
+        // `cut` and `join` rows (M5-5.2) both reshape at regeneration, and
+        // MEP connections move curve ends (ADR 0019 §7.4).
+        let is_cut = |r: &&Relationship| r.kind.shapes_geometry() || r.connectors.is_some();
         let rows: Vec<&Relationship> = self
             .base
             .relationships()

@@ -431,6 +431,24 @@ impl FerroApp {
                         ui.label(if m.is_closed() { "yes" } else { "no" });
                         ui.end_row();
                     }
+                    ElementBody::MepCurve(c) => {
+                        let doc = self.doc().clone();
+                        let (ends, _) = ferro_core::model::mep::curve::effective_ends(&doc, &e, c);
+                        ui.label("Size");
+                        ui.label(c.size.label());
+                        ui.end_row();
+                        ui.label("Length");
+                        ui.label(units::length(&u, ends[0].distance_to(ends[1])));
+                        ui.end_row();
+                        if let Some(st) = c.system_type.and_then(|s| doc.get(s)) {
+                            ui.label("System type");
+                            ui.label(st.label());
+                            ui.end_row();
+                        }
+                    }
+                    ElementBody::MepCurveType(_)
+                    | ElementBody::MepSystem(_)
+                    | ElementBody::MepSystemType(_) => {}
                 }
                 if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
                     ui.label("Surface area");

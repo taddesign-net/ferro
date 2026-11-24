@@ -433,6 +433,16 @@ pub enum RevitOp {
         #[serde(default, skip_serializing_if = "is_false")]
         pinned: bool,
     },
+    /// An MEP system type (ADR 0019 §11).
+    MepSystemType(crate::mep::OpMepSystemType),
+    /// A pipe, duct, cable tray, conduit or flex curve (ADR 0019 §11).
+    MepCurve(crate::mep::OpMepCurve),
+    /// A fitting joining curves (ADR 0019 §11).
+    MepFitting(crate::mep::OpMepFitting),
+    /// A connection row (ADR 0019 §11).
+    MepConnection(crate::mep::OpMepConnection),
+    /// An MEP system (ADR 0019 §11).
+    MepSystem(crate::mep::OpMepSystem),
 }
 
 impl RevitOp {
@@ -460,6 +470,11 @@ impl RevitOp {
             | RevitOp::FootprintRoof { uid, .. }
             | RevitOp::ExtrusionRoof { uid, .. }
             | RevitOp::Ceiling { uid, .. } => uid,
+            RevitOp::MepSystemType(o) => &o.uid,
+            RevitOp::MepCurve(o) => &o.uid,
+            RevitOp::MepFitting(o) => &o.uid,
+            RevitOp::MepConnection(o) => &o.uid,
+            RevitOp::MepSystem(o) => &o.uid,
         }
     }
 
@@ -486,6 +501,11 @@ impl RevitOp {
             | RevitOp::FootprintRoof { signature, .. }
             | RevitOp::ExtrusionRoof { signature, .. }
             | RevitOp::Ceiling { signature, .. } => Some(signature),
+            RevitOp::MepSystemType(o) => Some(&mut o.signature),
+            RevitOp::MepCurve(o) => Some(&mut o.signature),
+            RevitOp::MepFitting(o) => Some(&mut o.signature),
+            RevitOp::MepConnection(o) => Some(&mut o.signature),
+            RevitOp::MepSystem(o) => Some(&mut o.signature),
         }
     }
 
@@ -524,6 +544,11 @@ impl RevitOp {
             | RevitOp::FootprintRoof { signature, .. }
             | RevitOp::ExtrusionRoof { signature, .. }
             | RevitOp::Ceiling { signature, .. } => signature,
+            RevitOp::MepSystemType(o) => &o.signature,
+            RevitOp::MepCurve(o) => &o.signature,
+            RevitOp::MepFitting(o) => &o.signature,
+            RevitOp::MepConnection(o) => &o.signature,
+            RevitOp::MepSystem(o) => &o.signature,
         }
     }
 }
@@ -997,6 +1022,13 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
+            // Fittings, MEP curves, their types and systems are planned by
+            // `mep::mep_ops` (ADR 0019 §11).
+            ElementBody::FamilyInstance(_) if crate::mep::is_fitting(doc, e) => continue,
+            ElementBody::MepCurve(_)
+            | ElementBody::MepCurveType(_)
+            | ElementBody::MepSystem(_)
+            | ElementBody::MepSystemType(_) => continue,
             // Other instances go as shapes of their category.
             ElementBody::FamilyInstance(fi) => {
                 let Ok(m) = body_mesh(&fi.geometry) else {
@@ -1260,6 +1292,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     // Join rows (M5-5.2), after every element they name.
     let (joins, join_not_sent) = join_ops(doc);
     groups[7] = joins;
+    // MEP after every element its rows name (ADR 0019 §11).
+    groups[7].extend(crate::mep::mep_ops(doc, &level_uid));
 
     let records: HashMap<&str, &RevitRecord> = state
         .elements
@@ -1706,6 +1740,11 @@ mod tests {
                 RevitOp::FootprintRoof { .. }
                 | RevitOp::ExtrusionRoof { .. }
                 | RevitOp::Ceiling { .. } => "floor",
+                RevitOp::MepSystemType(_)
+                | RevitOp::MepCurve(_)
+                | RevitOp::MepFitting(_)
+                | RevitOp::MepConnection(_)
+                | RevitOp::MepSystem(_) => "direct_shape",
             })
             .collect();
         let mut sorted = kinds.clone();
@@ -2052,6 +2091,98 @@ mod tests {
         let text = serde_json::to_string(&ops).unwrap();
         assert!(
             text.contains("\"op\":\"room\"") && text.contains("\"op\":\"room_separation_line\"")
+        );
+    }
+
+    /// ADR 0019 §11: an L pipe run plans its system type, two pipes, one
+    /// elbow fitting with both curves, two connections and the system, in
+    /// that order; an unchanged model plans nothing.
+    #[test]
+    fn mep_plan_orders_types_curves_fittings_connections_systems() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output
+        };
+        let st = run(
+            "create_mep_system_type",
+            json!({"name": "Sanitary", "classification": "sanitary"}),
+        )["element"]
+            .clone();
+        let pipes = run(
+            "create_pipe",
+            json!({"points": [{"x": 0, "y": 20000, "z": 2500}, {"x": 3048, "y": 20000, "z": 2500}, {"x": 3048, "y": 23048, "z": 2500}],
+                "size": {"diameter": 50}, "system_type": st}),
+        )["curves"]
+            .clone();
+        run(
+            "create_mep_system",
+            json!({"system_type": st, "elements": [pipes[0]]}),
+        );
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let kinds: Vec<&str> = ops
+            .iter()
+            .filter_map(|o| match o {
+                RevitOp::MepSystemType(_) => Some("type"),
+                RevitOp::MepCurve(_) => Some("curve"),
+                RevitOp::MepFitting(_) => Some("fitting"),
+                RevitOp::MepConnection(_) => Some("connection"),
+                RevitOp::MepSystem(_) => Some("system"),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "type",
+                "curve",
+                "curve",
+                "fitting",
+                "connection",
+                "connection",
+                "system"
+            ]
+        );
+        let fitting = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::MepFitting(f) => Some(f),
+                _ => None,
+            })
+            .expect("fitting");
+        assert_eq!(fitting.part_type, "elbow");
+        assert!(fitting.connected.iter().all(|c| c.is_some()));
+        let curve = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::MepCurve(c) => Some(c),
+                _ => None,
+            })
+            .expect("curve");
+        assert_eq!(curve.kind, "pipe");
+        assert!((curve.points[1][0] - 10.0).abs() < 1e-9, "feet");
+        let text = serde_json::to_string(&ops).unwrap();
+        assert!(text.contains("\"op\":\"mep_curve\"") && text.contains("\"op\":\"mep_fitting\""));
+        let state = RevitState {
+            elements: ops
+                .iter()
+                .filter(|o| !o.uid().is_empty())
+                .map(|o| RevitRecord {
+                    ferro_uid: o.uid().to_string(),
+                    unique_id: o.uid().to_string(),
+                    signature: o.signature().to_string(),
+                })
+                .collect(),
+        };
+        let again = plan(s.doc(), &state, None);
+        assert!(
+            !again.iter().any(|o| matches!(
+                o,
+                RevitOp::MepCurve(_) | RevitOp::MepFitting(_) | RevitOp::MepConnection(_)
+            )),
+            "unchanged MEP plans nothing"
         );
     }
 

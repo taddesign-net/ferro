@@ -1,0 +1,137 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "ce387cfb-6a2d-862c-b07b-28324e2d913b",
+    "name": "Ferro Pipe Transition",
+    "category": "pipe_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      },
+      {
+        "name": "Nominal diameter 2",
+        "key": "family.nominal_diameter_2",
+        "uid": "cc4ed39c-2dfa-89e8-b012-de4dbd206ac8",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      },
+      {
+        "name": "Length",
+        "key": "family.length",
+        "uid": "f3027ce8-91a0-87f7-8b32-c28ff2ef2e3b",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max(abs([Nominal diameter] - [Nominal diameter 2]) * 1.5, 25mm)"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Nominal diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Nominal diameter] * 0.5"
+            ]
+          }
+        ],
+        "top_profile": [
+          {
+            "at": [
+              "[Nominal diameter 2] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Nominal diameter 2] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Nominal diameter 2] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Nominal diameter 2] * 0.5"
+            ]
+          }
+        ],
+        "start": "-Length / 2",
+        "end": "Length / 2"
+      }
+    ],
+    "mep": {
+      "part_type": "transition",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-Length / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "Length / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "diameter": "Nominal diameter 2"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

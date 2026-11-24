@@ -1,0 +1,214 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "019be359-5b41-83ec-8079-d66f29f37099",
+    "name": "Ferro Rectangular Duct Cross",
+    "category": "duct_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.mep.width",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.mep.height",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Branch width",
+        "key": "family.branch_width",
+        "uid": "e929fdc0-7f5d-87b6-bb04-de84d719994a",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Branch height",
+        "key": "family.branch_height",
+        "uid": "1d4d97f0-0b51-8e26-9f61-32db9292d69d",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Leg",
+        "key": "family.leg",
+        "uid": "e5cdf5d5-eb1c-8070-b9ac-3008cd503a3f",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max([Width], [Branch width])"
+      }
+    ],
+    "forms": [
+      {
+        "name": "run",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "[Height] * 0.5"
+          ],
+          [
+            "-[Width] * 0.5",
+            "[Height] * 0.5"
+          ]
+        ],
+        "start": "-Leg",
+        "end": "Leg"
+      },
+      {
+        "name": "branch",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-[Branch width] * 0.5",
+            "-[Branch height] * 0.5"
+          ],
+          [
+            "[Branch width] * 0.5",
+            "-[Branch height] * 0.5"
+          ],
+          [
+            "[Branch width] * 0.5",
+            "[Branch height] * 0.5"
+          ],
+          [
+            "-[Branch width] * 0.5",
+            "[Branch height] * 0.5"
+          ]
+        ],
+        "start": "[Width] / 2 + 0.5mm",
+        "end": "Leg"
+      },
+      {
+        "name": "branch_2",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-[Branch width] * 0.5",
+            "-[Branch height] * 0.5"
+          ],
+          [
+            "[Branch width] * 0.5",
+            "-[Branch height] * 0.5"
+          ],
+          [
+            "[Branch width] * 0.5",
+            "[Branch height] * 0.5"
+          ],
+          [
+            "-[Branch width] * 0.5",
+            "[Branch height] * 0.5"
+          ]
+        ],
+        "start": "-Leg",
+        "end": "-([Width] / 2 + 0.5mm)"
+      }
+    ],
+    "mep": {
+      "part_type": "cross",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c3",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            "Leg",
+            0.0
+          ],
+          "direction": "+y",
+          "size": {
+            "width": "Branch width",
+            "height": "Branch height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c4",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            "-Leg",
+            0.0
+          ],
+          "direction": "-y",
+          "size": {
+            "width": "Branch width",
+            "height": "Branch height"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

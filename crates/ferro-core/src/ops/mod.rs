@@ -31,6 +31,7 @@ pub mod ceiling_commands;
 pub mod curve_commands;
 pub mod datum_commands;
 pub mod family_commands;
+pub mod mep_commands;
 pub mod railing_commands;
 pub mod roof_commands;
 pub mod room_commands;
@@ -93,5 +94,7 @@ mod curve_tests;
 mod envelope_tests;
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod mep_tests;
 #[cfg(test)]
 mod structure_tests;

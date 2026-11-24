@@ -66,12 +66,13 @@ impl GenIssue {
 
 /// `true` for warnings that stay warnings on an element placed in the same
 /// transaction (code checks and derived spatial results, as Revit's
-/// warnings): stairs too steep, rooms not enclosed or redundant.
+/// warnings): stairs too steep, rooms not enclosed or redundant, and MEP
+/// warnings (ADR 0019: a pipe placed without a fitting still commits).
 pub fn stays_warning(code: &str) -> bool {
     matches!(
         code,
         "ferro.stair.too_steep" | "ferro.room.not_enclosed" | "ferro.room.redundant"
-    )
+    ) || code.starts_with("ferro.mep.")
 }
 
 /// Result of [`regenerate`]: new geometry for elements whose geometry changed.
@@ -882,6 +883,10 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::Beam(_)
             | ElementBody::Grid(_)
             | ElementBody::ReferencePlane(_)
+            | ElementBody::MepCurve(_)
+            | ElementBody::MepCurveType(_)
+            | ElementBody::MepSystem(_)
+            | ElementBody::MepSystemType(_)
     )
 }
 
@@ -1081,6 +1086,16 @@ fn generate_full(
                 }
                 Err(i) => out.issues.push(i),
             },
+            ElementBody::MepCurve(c) => {
+                let (r, warnings) = super::mep::curve::mep_curve_body(doc, e, c);
+                out.issues.extend(warnings);
+                match r {
+                    Ok(body) => {
+                        out.bodies.insert(e.id, body);
+                    }
+                    Err(i) => out.issues.push(i),
+                }
+            }
             ElementBody::Grid(g) => out.issues.extend(super::grid::grid_issues(e, g)),
             ElementBody::ReferencePlane(r) => out
                 .issues
@@ -1091,6 +1106,14 @@ fn generate_full(
     super::stair::generate_stairs(doc, &mut out.bodies, &mut out.issues);
     super::railing::generate_railings(doc, &mut out.bodies, &mut out.issues);
     super::room::generate_rooms(doc, &mut out.bodies, &mut out.issues);
+    if doc
+        .elements()
+        .any(|e| matches!(e.body, ElementBody::MepSystem(_)))
+    {
+        let m = super::mep::system::membership(doc);
+        out.issues
+            .extend(super::mep::system::system_issues(doc, &m));
+    }
 
     // Other family instances, on the bodies generated above.
     for e in doc.elements() {
@@ -1314,6 +1337,7 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::RoomSeparationLine(l) => l.geometry = body,
         ElementBody::Column(c) => c.geometry = body,
         ElementBody::Beam(b) => b.geometry = body,
+        ElementBody::MepCurve(c) => c.geometry = body,
         _ => {}
     }
 }

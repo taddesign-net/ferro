@@ -125,6 +125,16 @@ pub enum ElementBody {
     /// A model line: a chain of curves (category `ModelLines`, ADR 0014
     /// §4.1).
     ModelCurve(super::model_curve::ModelCurve),
+    /// A pipe, duct, cable tray, conduit, flex pipe or flex duct (ADR 0019
+    /// §7.1; the category says which).
+    MepCurve(super::mep::MepCurve),
+    /// A type of an MEP curve category (ADR 0019 §7.1).
+    MepCurveType(super::mep::MepCurveType),
+    /// An MEP system (category `piping_systems`, `duct_systems` or
+    /// `electrical_systems`, ADR 0019 §6).
+    MepSystem(super::mep::MepSystem),
+    /// An MEP system type (ADR 0019 §6).
+    MepSystemType(super::mep::MepSystemType),
 }
 
 impl ElementBody {
@@ -171,6 +181,10 @@ impl ElementBody {
             ElementBody::AnnotationTag(_) => "annotation_tag",
             ElementBody::AnnotationTagType(_) => "annotation_tag_type",
             ElementBody::ModelCurve(_) => "model_curve",
+            ElementBody::MepCurve(_) => "mep_curve",
+            ElementBody::MepCurveType(_) => "mep_curve_type",
+            ElementBody::MepSystem(_) => "mep_system",
+            ElementBody::MepSystemType(_) => "mep_system_type",
         }
     }
 }
@@ -326,6 +340,7 @@ impl Element {
             ElementBody::Railing(r) => Some(&r.geometry),
             ElementBody::Room(r) => Some(&r.geometry),
             ElementBody::RoomSeparationLine(l) => Some(&l.geometry),
+            ElementBody::MepCurve(c) => Some(&c.geometry),
             _ => None,
         }
     }
@@ -342,6 +357,7 @@ impl Element {
             ElementBody::Roof(_) | ElementBody::Ceiling(_) => Some(GeometrySource::Parametric),
             ElementBody::Stair(_) | ElementBody::Railing(_) => Some(GeometrySource::Parametric),
             ElementBody::ModelCurve(_) => Some(GeometrySource::Direct),
+            ElementBody::MepCurve(_) => Some(GeometrySource::Parametric),
             _ => None,
         }
     }
@@ -363,6 +379,8 @@ impl Element {
                 | ElementBody::TextNoteType(_)
                 | ElementBody::DimensionType(_)
                 | ElementBody::AnnotationTagType(_)
+                | ElementBody::MepCurveType(_)
+                | ElementBody::MepSystemType(_)
         )
     }
     pub fn as_wall(&self) -> Option<&Wall> {

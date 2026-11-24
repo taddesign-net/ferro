@@ -1,0 +1,195 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "b08992a6-2381-87c1-a2bc-ab83e852e86a",
+    "name": "Ferro Round Duct Elbow",
+    "category": "duct_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Angle",
+        "key": "ferro.mep.angle",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "angle"
+        },
+        "default": 1.5707963267948966,
+        "min": 0.0175,
+        "max": 3.0
+      },
+      {
+        "name": "Radius",
+        "key": "family.bend_radius",
+        "uid": "ee4d7b6a-6dba-8819-9d4e-7cdc499c8988",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max([Nominal diameter], [Nominal diameter] * 30° / Angle)"
+      },
+      {
+        "name": "Take off",
+        "key": "family.take_off",
+        "uid": "c0a4be1c-0ffe-8663-a5e1-b0b31824992b",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "Radius * tan(Angle / 2)"
+      },
+      {
+        "name": "Cuff",
+        "key": "family.cuff",
+        "uid": "6f81bc28-004d-8f51-8968-c7fba1743802",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "[Nominal diameter] / 4"
+      },
+      {
+        "name": "Leg",
+        "key": "family.leg",
+        "uid": "f6233906-0114-8033-b576-fc924e721eba",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "[Take off] + Cuff"
+      }
+    ],
+    "forms": [
+      {
+        "name": "bend",
+        "kind": "sweep",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Nominal diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Nominal diameter] * 0.5"
+            ]
+          }
+        ],
+        "path": [
+          [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 0 / 6)",
+            "Radius - Radius * cos(Angle * 0 / 6)",
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 1 / 6)",
+            "Radius - Radius * cos(Angle * 1 / 6)",
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 2 / 6)",
+            "Radius - Radius * cos(Angle * 2 / 6)",
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 3 / 6)",
+            "Radius - Radius * cos(Angle * 3 / 6)",
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 4 / 6)",
+            "Radius - Radius * cos(Angle * 4 / 6)",
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 5 / 6)",
+            "Radius - Radius * cos(Angle * 5 / 6)",
+            0.0
+          ],
+          [
+            "-[Take off] + Radius * sin(Angle * 6 / 6)",
+            "Radius - Radius * cos(Angle * 6 / 6)",
+            0.0
+          ],
+          [
+            "Leg * cos(Angle)",
+            "Leg * sin(Angle)",
+            0.0
+          ]
+        ]
+      }
+    ],
+    "mep": {
+      "part_type": "elbow",
+      "angle": "Angle",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            "Leg * cos(Angle)",
+            "Leg * sin(Angle)",
+            0.0
+          ],
+          "direction": {
+            "in_plane": "xy",
+            "angle": "Angle"
+          },
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}
