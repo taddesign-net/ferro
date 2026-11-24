@@ -36,6 +36,9 @@ pub mod ceiling;
 pub mod roof;
 pub mod slab;
 // wave1 WP6 circulation and rooms
+pub mod railing;
+pub mod room;
+pub mod stair;
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
 
@@ -67,5 +70,8 @@ pub use ceiling::{Ceiling, CeilingType};
 pub use roof::{Roof, RoofEdge, RoofShape, RoofType};
 pub use slab::Slope;
 // wave1 WP6 circulation and rooms
+pub use railing::{Railing, RailingSide, RailingType};
+pub use room::{Room, RoomSeparationLine};
+pub use stair::{RunLocationLine, Stair, StairLanding, StairRun, StairType};
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves

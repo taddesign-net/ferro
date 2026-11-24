@@ -1,0 +1,19 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "l2", "tool": "create_level", "args": {"name": "Level 2", "elevation": "3m"}},
+  {"id": "w", "tool": "create_walls", "args": {"points": [[0, 0], [0, "8m"], ["10m", "8m"], ["10m", 0]],
+    "closed": true, "level": {"$ref": "l1.result.element"}, "top_level": {"$ref": "l2.result.element"}}},
+  {"id": "st", "tool": "create_stair", "args": {"runs": [
+      {"start": ["1m", "1m"], "end": ["3m", "1m"], "width": "1.2m"},
+      {"start": ["3.6m", "1.6m"], "end": ["3.6m", "3.6m"], "width": "1.2m"}],
+    "level": {"$ref": "l1.result.element"}, "top_level": {"$ref": "l2.result.element"}}},
+  {"tool": "create_railing", "args": {"host": {"$ref": "st.result.element"}, "side": "right"}},
+  {"tool": "create_room_separation_lines", "args": {"points": [["6m", 0], ["6m", "8m"]],
+    "level": {"$ref": "l1.result.element"}}},
+  {"id": "r1", "tool": "create_room", "args": {"point": ["8m", "4m"], "level": {"$ref": "l1.result.element"},
+    "top_level": {"$ref": "l2.result.element"}, "name": "Office", "number": "101"}},
+  {"tool": "create_room", "args": {"point": ["2m", "6m"], "level": {"$ref": "l1.result.element"},
+    "name": "Hall", "number": "102"}},
+  {"tool": "set_stair", "args": {"stair": {"$ref": "st.result.element"}, "riser_count": 18}},
+  {"tool": "set_room", "args": {"room": {"$ref": "r1.result.element"}, "number": "101A"}}
+]

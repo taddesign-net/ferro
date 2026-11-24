@@ -22,6 +22,9 @@ use super::family_commands::*;
 use super::ceiling_commands::*;
 use super::roof_commands::*;
 // wave1 WP6 circulation and rooms
+use super::railing_commands::*;
+use super::room_commands::*;
+use super::stair_commands::*;
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
 use super::{CommandError, Transaction};
@@ -410,6 +413,47 @@ pub(super) fn transform_elements(
                 Ok(())
             }
             // wave1 WP6 circulation and rooms
+            ElementBody::StairType(_) | ElementBody::RailingType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::Stair(s) => {
+                for r in &mut s.runs {
+                    r.path = super::stair_commands::transform_path(&r.path, t, true)?;
+                }
+                for l in &mut s.landings {
+                    if let crate::model::StairLanding::Outline { outline } = l {
+                        super::stair_commands::transform_plan(outline, t);
+                    }
+                }
+                s.base_offset = Length::from_mm(s.base_offset.mm() + dz);
+                if let crate::model::bim::WallTop::Level { offset, .. } = &mut s.top {
+                    *offset = Length::from_mm(offset.mm() + dz);
+                }
+                Ok(())
+            }
+            // A hosted railing follows its host.
+            ElementBody::Railing(_) if e.host_id.is_some() => Ok(()),
+            ElementBody::Railing(r) => {
+                r.rail = super::stair_commands::transform_path(&r.rail, t, false)?;
+                Ok(())
+            }
+            ElementBody::Room(r) => {
+                let q = t.apply(Point3::new(r.point.x, r.point.y, 0.0));
+                r.point = crate::math::Point2::new(q.x, q.y);
+                r.base_offset = Length::from_mm(r.base_offset.mm() + dz);
+                if let crate::model::bim::WallTop::Level { offset, .. } = &mut r.upper_limit {
+                    *offset = Length::from_mm(offset.mm() + dz);
+                }
+                Ok(())
+            }
+            ElementBody::RoomSeparationLine(l) => {
+                let c =
+                    super::stair_commands::transform_path(std::slice::from_ref(&l.curve), t, true)?;
+                if let Some(c) = c.into_iter().next() {
+                    l.curve = c;
+                }
+                Ok(())
+            }
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
             ElementBody::Wall(w) => {
@@ -837,6 +881,15 @@ any_command!(
     CreateCeiling,
     SetCeiling,
     // wave1 WP6 circulation and rooms
+    CreateStairType,
+    CreateStair,
+    SetStair,
+    CreateRailingType,
+    CreateRailing,
+    SetRailing,
+    CreateRoom,
+    SetRoom,
+    CreateRoomSeparationLines,
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
 );

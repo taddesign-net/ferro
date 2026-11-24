@@ -750,6 +750,19 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)")
             }
             // wave1 WP6 circulation and rooms
+            ElementBody::Stair(st) => {
+                // The flights, landings and stringers carry the geometry
+                // (aggregated below, ADR 0015 §3).
+                let kind = stair_predefined_type(st);
+                format!("IFCSTAIR({guid},$,{name},$,$,#{pl},$,$,{kind})")
+            }
+            ElementBody::Railing(_) => {
+                format!("IFCRAILING({guid},$,{name},$,$,#{pl},#{shape},$,.GUARDRAIL.)")
+            }
+            ElementBody::Room(rm) => format!(
+                "IFCSPACE({guid},$,{},$,$,#{pl},#{shape},{name},.ELEMENT.,.SPACE.,$)",
+                s(&rm.number)
+            ),
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
             _ => {
@@ -1038,6 +1051,82 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         ));
     }
 
+    // Stairs (ADR 0015 §3): each flight, landing and stringer is a product
+    // with its own body, aggregated by the IfcStair. Rooms: one
+    // IfcRelSpaceBoundary per exported bounding element (derived).
+    for e in doc.elements() {
+        let Some(&whole) = ifc_of.get(&e.id) else {
+            continue;
+        };
+        match &e.body {
+            ElementBody::Stair(st) => {
+                let Ok(lay) = ferro_core::model::stair::stair_layout(doc, e, st) else {
+                    continue;
+                };
+                let mut parts = Vec::new();
+                for (k, (part, body)) in ferro_core::model::stair::stair_parts(doc, e, &lay)
+                    .into_iter()
+                    .enumerate()
+                {
+                    let Some(shape) = tessellated_shape(&mut w, body_ctx, &body)? else {
+                        continue;
+                    };
+                    let pl = w.placement(None, 0.0);
+                    let guid = s(&derived(&format!("stairpart:{}:{k}", e.uid)));
+                    use ferro_core::model::stair::StairPart;
+                    parts.push(w.add(match part {
+                        StairPart::Run(i) => {
+                            let r = &lay.runs[i];
+                            format!(
+                                "IFCSTAIRFLIGHT({guid},$,{},$,$,#{pl},#{shape},$,{},{},{},{},{})",
+                                s(&format!("Run {}", i + 1)),
+                                r.risers,
+                                r.risers.saturating_sub(1),
+                                f(lay.riser_height),
+                                f(r.tread),
+                                if r.centre.len() == 2 {
+                                    ".STRAIGHT."
+                                } else {
+                                    ".CURVED."
+                                }
+                            )
+                        }
+                        StairPart::Landing(i) => format!(
+                            "IFCSLAB({guid},$,{},$,$,#{pl},#{shape},$,.LANDING.)",
+                            s(&format!("Landing {}", i + 1))
+                        ),
+                        StairPart::Stringer(i, right) => format!(
+                            "IFCMEMBER({guid},$,{},$,$,#{pl},#{shape},$,.STRINGER.)",
+                            s(&format!(
+                                "Stringer {} {}",
+                                i + 1,
+                                if right { "right" } else { "left" }
+                            ))
+                        ),
+                    }));
+                }
+                if !parts.is_empty() {
+                    w.add(format!(
+                        "IFCRELAGGREGATES({},$,$,$,#{whole},({}))",
+                        s(&derived(&format!("stairparts:{}", e.uid))),
+                        ids(&parts)
+                    ));
+                }
+            }
+            ElementBody::Room(_) => {
+                for b in ferro_core::model::room::room_bounds(doc, e.id) {
+                    let Some(&el) = ifc_of.get(&b) else { continue };
+                    let uid = doc.get(b).map(|x| x.uid).unwrap_or(Uid(0));
+                    w.add(format!(
+                        "IFCRELSPACEBOUNDARY({},$,$,$,#{whole},#{el},$,.PHYSICAL.,.NOTDEFINED.)",
+                        s(&derived(&format!("bounds:{}:{uid}", e.uid)))
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+
     for (t, elems) in &by_type {
         let (it, _) = type_of[t];
         let uid = doc.get(*t).map(|e| e.uid).unwrap_or(Uid(0));
@@ -1117,6 +1206,56 @@ fn status_pset(
         "IFCRELDEFINESBYPROPERTIES({},$,$,$,(#{id}),#{ps})",
         s(&derived(&format!("relstatus:{}", e.uid)))
     ));
+}
+
+/// IFC4 `IfcStairTypeEnum` of a stair from its runs.
+fn stair_predefined_type(st: &ferro_core::model::Stair) -> &'static str {
+    let curved = st.runs.iter().any(|r| {
+        r.path
+            .iter()
+            .any(|c| !matches!(c, ferro_core::geom::Curve::Line(_)))
+    });
+    match (st.runs.len(), curved) {
+        (1, true) => ".SPIRAL_STAIR.",
+        (1, false) => ".STRAIGHT_RUN_STAIR.",
+        (2, false) => ".TWO_STRAIGHT_RUN_STAIR.",
+        _ => ".NOTDEFINED.",
+    }
+}
+
+/// A body as an `IfcProductDefinitionShape` with one triangulated face
+/// set; `None` for an empty body.
+fn tessellated_shape(
+    w: &mut Writer,
+    body_ctx: usize,
+    body: &ferro_core::topo::Body,
+) -> Result<Option<usize>, IoError> {
+    let mesh = body_mesh(body).map_err(|err| IoError::new("ferro.io.mesh", err.to_string()))?;
+    if mesh.indices.is_empty() {
+        return Ok(None);
+    }
+    let pts: Vec<String> = mesh
+        .positions
+        .iter()
+        .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
+        .collect();
+    let tris: Vec<String> = mesh
+        .indices
+        .iter()
+        .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
+        .collect();
+    let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+    let closed = if body.is_closed() { ".T." } else { ".F." };
+    let faces = w.add(format!(
+        "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
+        tris.join(",")
+    ));
+    let rep = w.add(format!(
+        "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','Tessellation',(#{faces}))"
+    ));
+    Ok(Some(
+        w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))")),
+    ))
 }
 
 #[cfg(test)]
@@ -1262,6 +1401,69 @@ pub(crate) mod tests {
         assert_eq!(export_ifc_phase(doc, Some(phases[1]), None).unwrap(), ifc);
         // Deterministic.
         assert_eq!(export_ifc(doc, None).unwrap(), ifc);
+    }
+
+    fn exec(s: &mut Session, name: &str, args: serde_json::Value) -> serde_json::Value {
+        s.execute(
+            AnyCommand::from_tool(name, &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+        .output["element"]
+            .clone()
+    }
+
+    #[test]
+    fn stairs_railings_and_rooms_export_their_classes() {
+        let mut s = house();
+        let st = exec(
+            &mut s,
+            "create_stair",
+            json!({"runs": [
+                {"start": {"x": 20000.0, "y": 0.0, "z": 0.0}, "end": {"x": 22000.0, "y": 0.0, "z": 0.0}},
+                {"start": {"x": 22600.0, "y": 600.0, "z": 0.0}, "end": {"x": 22600.0, "y": 2600.0, "z": 0.0}}],
+                "height": 3000}),
+        );
+        exec(&mut s, "create_railing", json!({"host": st}));
+        exec(
+            &mut s,
+            "create_room_separation_lines",
+            json!({"points": [{"x": 30000.0, "y": 0.0, "z": 0.0}, {"x": 34000.0, "y": 0.0, "z": 0.0}, {"x": 34000.0, "y": 3000.0, "z": 0.0}, {"x": 30000.0, "y": 3000.0, "z": 0.0}], "closed": true}),
+        );
+        exec(
+            &mut s,
+            "create_room",
+            json!({"point": {"x": 32000.0, "y": 1500.0, "z": 0.0}, "number": "007", "name": "Lab"}),
+        );
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert!(ifc.contains(".TWO_STRAIGHT_RUN_STAIR."));
+        assert_eq!(ifc.matches("IFCSTAIRFLIGHT(").count(), 2);
+        assert!(ifc.contains(".LANDING.)"));
+        assert!(ifc.contains("IFCRAILING("));
+        assert!(ifc.contains("IFCSPACE(") && ifc.contains("'007'") && ifc.contains("'Lab'"));
+        // Separation lines are not products: no boundary rows.
+        assert!(!ifc.contains("IFCRELSPACEBOUNDARY("));
+        let stair = ifc
+            .lines()
+            .find(|x| x.contains("IFCSTAIR("))
+            .and_then(|x| x.split('=').next())
+            .unwrap()
+            .to_string();
+        assert!(ifc
+            .lines()
+            .any(|x| x.contains("IFCRELAGGREGATES(") && x.contains(&format!("{stair},("))));
+    }
+
+    #[test]
+    fn rooms_bounded_by_walls_get_space_boundaries() {
+        let mut s = house();
+        exec(
+            &mut s,
+            "create_room",
+            json!({"point": {"x": 1000.0, "y": 1000.0, "z": 0.0}, "level": 1}),
+        );
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert_eq!(ifc.matches("IFCRELSPACEBOUNDARY(").count(), 4);
     }
 
     #[test]

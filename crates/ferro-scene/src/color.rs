@@ -44,6 +44,11 @@ fn category_color(c: Category) -> [f32; 4] {
         Category::Furniture => [0.74, 0.63, 0.50, 1.0],
         Category::Doors => [0.62, 0.45, 0.30, 1.0],
         Category::Windows => [0.62, 0.78, 0.90, 1.0],
+        Category::Stairs => [0.78, 0.76, 0.72, 1.0],
+        Category::Railings => [0.45, 0.47, 0.50, 1.0],
+        // Rooms are volumes to see through, as Revit's room fill.
+        Category::Rooms => [0.55, 0.75, 0.95, 0.18],
+        Category::RoomSeparationLines => [0.20, 0.45, 0.85, 1.0],
         _ => [0.90, 0.90, 0.88, 1.0],
     }
 }

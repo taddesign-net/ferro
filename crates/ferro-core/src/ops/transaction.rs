@@ -306,7 +306,8 @@ impl<'a> Transaction<'a> {
         for other in self.work.element_ids() {
             let e = self.work.get(other).expect("listed");
             let top_ref = matches!(&e.body, ElementBody::Wall(w)
-                if matches!(w.top, WallTop::Level { level, .. } if level == id));
+                if matches!(w.top, WallTop::Level { level, .. } if level == id))
+                || crate::model::stair::top_refers_to(&e.body, id);
             if e.level_id == Some(id) || top_ref {
                 let mut e = e.clone();
                 // Keep walls where they are: resolve heights before the
@@ -339,6 +340,9 @@ impl<'a> Transaction<'a> {
                     (&mut e.body, elevation, e.level_id == Some(id))
                 {
                     f.offset = crate::math::Length::from_mm(z + f.offset.mm());
+                }
+                if let Some(z) = elevation {
+                    crate::model::stair::keep_in_place(&self.work, &mut e, id, z);
                 }
                 if e.level_id == Some(id) {
                     e.level_id = None;
@@ -546,7 +550,8 @@ impl<'a> Transaction<'a> {
             for issue in regen.issues {
                 // A wall or opening placed in this very transaction that
                 // does not fit is an error, not a warning.
-                let fresh = pre.added.contains(&issue.element);
+                let fresh =
+                    pre.added.contains(&issue.element) && !generate::stays_warning(issue.code);
                 let f = if issue.is_error || fresh {
                     Failure::error(issue.code, issue.message, vec![issue.element])
                 } else {
@@ -850,6 +855,11 @@ impl<'a> Transaction<'a> {
                         .filter_map(|fid| b.face_area(fid).ok())
                         .sum();
                     set(keys::AREA, ParamValue::Area(up));
+                }
+            }
+            ElementBody::Stair(_) | ElementBody::Railing(_) | ElementBody::Room(_) => {
+                for (k, v) in crate::model::stair::circulation_params(&self.work, &snapshot) {
+                    set(k, v);
                 }
             }
             _ => {}

@@ -132,7 +132,9 @@ Rules (ADR 0002):
 | `Floors` | `IfcSlab` (`FLOOR`) |
 | `Roofs` | `IfcRoof` (`HIP_ROOF`, `GABLE_ROOF`, `SHED_ROOF`, `FLAT_ROOF`), aggregating one `IfcSlab` (`ROOF`) per roof plane (ADR 0015 §3) |
 | `Ceilings` | `IfcCovering` (`CEILING`) |
-| `Rooms` | `IfcSpace` |
+| `Rooms` | `IfcSpace` (Name = number, LongName = name) + one `IfcRelSpaceBoundary` per exported bounding element |
+| `Stairs` | `IfcStair` aggregating `IfcStairFlight`s, `IfcSlab` `LANDING`s and `IfcMember` `STRINGER`s (`IfcRelAggregates`, ADR 0015 §3) |
+| `Railings` | `IfcRailing` `GUARDRAIL` |
 | `Levels` | `IfcBuildingStorey` |
 | `Doors`, `Windows` | `IfcDoor`, `IfcWindow` |
 | `Forms` (unclassified) | `IfcBuildingElementProxy` |

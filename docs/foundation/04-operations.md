@@ -86,6 +86,16 @@ element and writes only those whose geometry changed. Straight walls sharing an
 end point are mitred; openings cut their host. The dependency graph replaces
 this global pass when models grow.
 
+Wave 1 (ADR 0015 §5): stairs, then railings (a hosted railing reads its
+stair or floor), then rooms and room separation lines regenerate in the same
+pass, rooms last since they read the new bodies of the elements that bound
+them. A problem of an element placed in the transaction is an error, except
+`ferro.stair.too_steep`, `ferro.room.not_enclosed` and
+`ferro.room.redundant`, which stay warnings as in Revit
+(`generate::stays_warning`). Deleting a level keeps stairs, rooms and free
+railings in place, as walls: a base on it becomes an offset, a top on it a
+height.
+
 ## 4.5 Failures
 
 Commands and regeneration report problems as `Failure`s, not panics:
@@ -134,7 +144,7 @@ to the table of its area, as the ADR proposes them:
 | Families (ADR 0013) | Regeneration (errors: a command that makes a type or instance fail rolls back): `ferro.family.formula_syntax`, `ferro.family.formula_units`, `ferro.family.formula_invalid`, `ferro.family.parameter_cycle`, `ferro.family.plane_cycle`, `ferro.family.unknown_reference`, `ferro.family.invalid_profile`, `ferro.family.empty_form`, `ferro.family.value_out_of_range`, `ferro.family.invalid_definition`. Commands: `ferro.family.category_not_loadable`, `ferro.family.name_conflict`, `ferro.family.duplicate_type_name`, `ferro.family.not_a_family`, `ferro.family.host_required`, `ferro.family.wrong_host`. Warnings: `ferro.family.host_lost` (face host gone: orphaned in place; work plane gone: back to its level), `ferro.family.parameter_dropped` (reload removed a parameter with values). Files (`.ffa`): `ferro.family.unsupported_version`, `ferro.family.invalid_definition`. Rectangle host cuts reuse `ferro.opening.outside_host`, `too_small`, `too_tall`, `overlap`, `curved_host`; `forms` host cuts and family voids without a kernel warn `ferro.kernel.unavailable` |
 | Structure and datums (ADR 0015 §5) | |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | `ferro.floor.slope_edge` (the slope edge does not exist or is shorter than 0.5 mm; `Slope::through`: no horizontal outline edge), `ferro.roof.open_footprint` (under 3 points, no area, or edge settings not one per edge), `ferro.roof.self_intersecting`, `ferro.roof.concave_footprint` (until a straight skeleton lands), `ferro.roof.no_slope` (a slope-defining edge outside 0°–89°), `ferro.roof.profile_closed`, `ferro.roof.zero_depth`, `ferro.roof.thin`, `ferro.ceiling.open_outline`, `ferro.ceiling.slope_edge`, `ferro.ceiling.thin`, `ferro.model.not_a_roof`, `ferro.model.not_a_ceiling`, `ferro.wall.attach_outside` (warning: a wall attached to a roof is not under it everywhere and keeps its own top). Reused: `ferro.geom.degenerate` (slope steeper than 89°, negative overhang, `cut_off` not above the base, both or neither of `points` / `profile`), `ferro.geom.short_curve` (an edge under 0.5 mm, also where roof planes would meet in one), `ferro.geom.not_planar`, `ferro.geom.self_intersecting_profile`, `ferro.geom.offset_too_large` (thickness folds an extrusion profile) |
-| Circulation and rooms (ADR 0015 §5) | |
+| Circulation and rooms (ADR 0015 §5) | `ferro.stair.no_height` (top not above base), `ferro.stair.too_steep` (warning: riser above the type's max or tread below its min), `ferro.stair.run_overlap` (runs overlap in plan with under 2000 mm headroom), `ferro.stair.invalid_run` (no run, run under 0.5 mm long or wide, more landings than gaps, landing outline under 3 points), `ferro.stair.too_few_risers` (fewer risers than runs), `ferro.railing.too_short` (rail under 0.5 mm or 2 points), `ferro.railing.no_host` (the host is gone or cannot host a railing; a warning at regeneration), `ferro.room.not_enclosed` (warning), `ferro.room.redundant` (warning), `ferro.model.not_a_stair`, `ferro.model.not_a_railing`, `ferro.model.not_a_room`; room separation lines use `ferro.geom.short_curve` |
 | Annotation (ADR 0016) | |
 | Model curves (ADR 0014 §4) | |
 
