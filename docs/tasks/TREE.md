@@ -338,7 +338,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
-  - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
+  - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md), [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
   - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
   - [ ] M7-7.7 Free 3D methods: circulation and spatial ([catalog](../catalog/revit-elements.md#circulation))

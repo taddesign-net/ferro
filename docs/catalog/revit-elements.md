@@ -14,11 +14,13 @@ Legend:
 ## Free 3D drawing grammar
 
 Shared by every drawing tool. Builds on D-60 (inference, typed values) and D-72
-(tool state machine). Rows below list only element-specific methods.
+(tool state machine). Spec: [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md),
+which wins where this table is shorter; its §9 / §10 fix the wall and floor
+Tab order. Rows below list only element-specific methods.
 
 | Input | Meaning |
 |---|---|
-| Click | A 3D point from inference (D-60 order; datums snap too). No fixed `WorkPlane` needed (today's tools still project: ADR needed). |
+| Click | A 3D point from inference (D-60 order; datums snap too). No fixed `WorkPlane` needed: an inferred `DrawPlane` (ADR 0012 §3). |
 | Shift (hold) | Lock the inferred direction (axis, parallel, perpendicular, or face plane). |
 | ← → ↑ / ↓ | Lock red / green / blue axis; ↓ parallel/perpendicular to the last edge. |
 | Typing (VCB) | At any time, no focus: `3000`, `a,b`, `*n` / `/n` array, `<45` angle, `[x,y,z]` absolute, `<dx,dy,dz>` relative, named field `h=3000`. Enter applies. |
@@ -157,4 +159,4 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 2. **`Forms` → `OST_Mass`** collides with real masses; map real masses separately or `Forms` → OST_GenericModel.
 3. **Model:** sloped/3D `Floor` (plane fit, shape points); `OpeningKind` wall / shaft / vertical / by-face / dormer; wall profile edit and slanted/tapered section; system bodies for roof, ceiling, column, stair, railing, room; loadable family model ([../families/README.md](../families/README.md), M7-7.3).
 4. **Proposed commands** (fix names in spec first): create_grid, create_reference_plane, create_roof, create_ceiling, create_column, create_beam, create_brace, create_foundation, create_stair, create_railing, create_ramp, create_room, create_curtain_grid, create_mullion, create_shaft, create_toposolid, place_family_instance, create_dimension, create_tag, create_text_note.
-5. **Tool contract (D-72 amendment):** Tab method cycling, ✓ by cursor, double-click finish, auto-close, Planar mode, elevation and host inference (grammar above) into the `ferro-snap` / tools spec.
+5. **Tool contract (D-72 amendment):** done in [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md) (code: M7-7.4).

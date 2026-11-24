@@ -50,11 +50,14 @@ None at tool level; core `bim_tests`, `join_tests`. Needed: chain open,
 closed, typed length, Backspace.
 
 ## Gaps vs free-3D principle
-Target methods: [catalog: Basic wall](../catalog/revit-elements.md#walls-and-wall-hosted).
+Target methods: [ADR 0012 §9](../decisions/0012-free-3d-drawing-grammar.md#9-wall-methods-tab-order)
+(Tab order and keys), [catalog: Basic wall](../catalog/revit-elements.md#walls-and-wall-hosted).
 Tool-specific gaps:
 1. Base z is flattened to the level; infer `level` + `base_offset` from the
-   clicked z, and a top snapped to a level sets the top constraint.
+   clicked z, and a top snapped to a level sets the top constraint (ADR 0012 §8).
 2. Only the chain method exists; no Tab, no ✓ / double-click end, no chain
-   from an existing wall end.
+   from an existing wall end (ADR 0012 §6, §7, §9).
 3. `create_wall` / `create_arc_wall` are not reachable from the tool.
 4. No options bar: type, height, location line, offsets, top level (M6-13).
+5. `wall.vertical_sketch` and sloped bases need a wall model change (element
+   ADR 0015 or later); refuse with text until then.
