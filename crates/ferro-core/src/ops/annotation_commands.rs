@@ -440,7 +440,7 @@ pub struct CreateTextNote {
     #[serde(default)]
     pub text_note_type: Option<ElementId>,
     #[serde(default)]
-    pub facing: TextFacing,
+    pub facing: Box<TextFacing>,
     #[serde(default)]
     pub align: TextAlign,
     #[serde(default)]
@@ -471,7 +471,7 @@ impl Command for CreateTextNote {
             content: clean_content(&self.content).map_err(ae)?,
             scope: self.scope,
             origin: self.origin,
-            facing: self.facing,
+            facing: *self.facing,
             align: self.align,
             width: self.width,
             leaders: self.leaders.clone(),
@@ -507,7 +507,7 @@ pub struct SetTextNote {
     #[serde(default)]
     pub origin: Option<Point3>,
     #[serde(default)]
-    pub facing: Option<TextFacing>,
+    pub facing: Option<Box<TextFacing>>,
     #[serde(default)]
     pub align: Option<TextAlign>,
     #[serde(
@@ -555,8 +555,8 @@ impl Command for SetTextNote {
         if let Some(o) = self.origin {
             n.origin = o;
         }
-        if let Some(f) = self.facing {
-            n.facing = f;
+        if let Some(f) = &self.facing {
+            n.facing = **f;
         }
         if let Some(a) = self.align {
             n.align = a;
@@ -790,13 +790,20 @@ pub struct CreateDimension {
     #[serde(default = "model_scope")]
     pub scope: AnnotationScope,
     #[serde(default)]
-    pub normal: Option<Vec3>,
+    pub normal: Option<Box<Vec3>>,
     #[serde(default)]
-    pub direction: Option<Vec3>,
+    pub direction: Option<Box<Vec3>>,
     #[serde(default)]
     pub offset: Length,
     #[serde(default)]
     pub dimension_type: Option<ElementId>,
+    #[serde(flatten)]
+    pub text: Box<DimensionText>,
+}
+
+/// The text fields of `create_dimension` (and its name).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct DimensionText {
     #[serde(default)]
     pub text_override: Option<String>,
     #[serde(default)]
@@ -844,21 +851,21 @@ impl Command for CreateDimension {
             kind: self.kind,
             references: resolve_references(tx, &refs)?,
             scope: self.scope,
-            normal: self.normal.unwrap_or(Vec3::Z),
-            direction: self.direction,
+            normal: self.normal.as_deref().copied().unwrap_or(Vec3::Z),
+            direction: self.direction.as_deref().copied(),
             offset: self.offset,
-            text_override: self.text_override.clone(),
-            prefix: self.prefix.clone().unwrap_or_default(),
-            suffix: self.suffix.clone().unwrap_or_default(),
-            format: self.format,
-            height: self.height,
+            text_override: self.text.text_override.clone(),
+            prefix: self.text.prefix.clone().unwrap_or_default(),
+            suffix: self.text.suffix.clone().unwrap_or_default(),
+            format: self.text.format,
+            height: self.text.height,
         };
         d.validate(basis).map_err(ae)?;
         let values = d.values();
         let level = scope_level(tx, self.scope, d.points()[0]);
         let id = tx.create(
             Category::Dimensions,
-            self.name.clone(),
+            self.text.name.clone(),
             level,
             ElementBody::Dimension(d),
         )?;
@@ -892,17 +899,25 @@ pub struct SetDimension {
     pub offset: Option<Length>,
     #[serde(default)]
     pub dimension_type: Option<ElementId>,
+    #[serde(flatten)]
+    pub text: Box<DimensionTextPatch>,
+}
+
+/// The text fields of `set_dimension`: a missing key keeps the value,
+/// `null` clears `text_override`, `height` and each `format` field.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct DimensionTextPatch {
     #[serde(
         default,
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
     pub text_override: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<TextFormatPatch>,
     #[serde(
         default,
@@ -948,19 +963,20 @@ impl Command for SetDimension {
         if let Some(o) = self.offset {
             d.offset = o;
         }
-        if let Some(t) = &self.text_override {
+        let text = &self.text;
+        if let Some(t) = &text.text_override {
             d.text_override = t.clone();
         }
-        if let Some(p) = &self.prefix {
+        if let Some(p) = &text.prefix {
             d.prefix = p.clone();
         }
-        if let Some(s) = &self.suffix {
+        if let Some(s) = &text.suffix {
             d.suffix = s.clone();
         }
-        if let Some(p) = &self.format {
+        if let Some(p) = &text.format {
             p.apply(&mut d.format);
         }
-        if let Some(h) = self.height {
+        if let Some(h) = text.height {
             d.height = h;
         }
         let ty = match ty {
@@ -1165,7 +1181,7 @@ pub struct CreateAnnotationTag {
     #[serde(default)]
     pub head: Option<Point3>,
     #[serde(default)]
-    pub facing: TextFacing,
+    pub facing: Box<TextFacing>,
     #[serde(default)]
     pub leader: bool,
     #[serde(default)]
@@ -1199,7 +1215,7 @@ impl Command for CreateAnnotationTag {
             tagged: e.id,
             scope: self.scope,
             head,
-            facing: self.facing,
+            facing: *self.facing,
             leader: self.leader,
             end: self.end,
             elbow: self.elbow,
@@ -1297,7 +1313,7 @@ pub struct SetAnnotationTag {
     #[serde(default)]
     pub head: Option<Point3>,
     #[serde(default)]
-    pub facing: Option<TextFacing>,
+    pub facing: Option<Box<TextFacing>>,
     #[serde(default)]
     pub leader: Option<bool>,
     #[serde(
@@ -1344,8 +1360,8 @@ impl Command for SetAnnotationTag {
         if let Some(h) = self.head {
             t.head = h;
         }
-        if let Some(f) = self.facing {
-            t.facing = f;
+        if let Some(f) = &self.facing {
+            t.facing = **f;
         }
         if let Some(l) = self.leader {
             t.leader = l;

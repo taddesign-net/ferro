@@ -365,6 +365,15 @@ The AI Console (glossary, ADR 0010 §9): the terminal-styled dock panel for chat
 - fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
 - fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
 
+### `ferro_app::ui::annotation_overlay`
+
+Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper text keeps a constant screen size (1 paper mm = 1 mm on screen at 100 % UI scale); model text scales with the camera; `plane` facing text is rotated to its projected baseline.
+
+- const `POINTS_PER_MM` — Screen points per paper millimetre at 100 % UI scale (96 dpi).
+- fn `install_fonts` — Register the bundled faces, each as its own font family (once per
+- fn `face` — The family of the bundled face for bold / italic.
+- fn `property_rows` — Read-only Properties rows of an annotation element: the shown text,
+
 ### `ferro_app::ui::dock`
 
 The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can be dragged to any side, stacked, split, floated, closed and reopened from *View → Panels*. The layout is saved in the app settings (`dock_layout`) and *View → Reset layout* restores the default.
@@ -949,6 +958,31 @@ Global tolerances (D-06). Never compare `f64` with `==`; use these.
 Model layer (Foundation Spec ch. 3): the `Document` and its `Element`s.
 
 
+### `ferro_core::model::annotation_tag`
+
+Annotation tags (ADR 0016 §6, Revit `IndependentTag` / `RoomTag`): a label showing data of one tagged element, drawn with an [`AnnotationTagType`]. The label is derived ([`tag_label`]), never stored. A tag is deleted with its tagged element.
+
+- const `LABEL_NAME` — Label key for the element's name.
+- const `LABEL_TYPE_NAME` — Label key for the name of the element's type.
+- enum `TagFrame` — The frame drawn around a tag label.
+- struct `TagLabelPart` — One value of a tag label: a key (`name`, `type_name` or a parameter key,
+- fn `TagLabelPart::key` — A part showing `key` with no prefix or suffix.
+- struct `AnnotationTagType` — An annotation tag type (system type; category `AnnotationTags`): the
+- fn `AnnotationTagType::default_for` — The default type for `target` (ADR 0016 §6): mark for doors, windows
+- fn `AnnotationTagType::validate` — Fails with `ferro.annotation.invalid_text_height`, or
+- fn `default_type_name` — Name of the default tag type for `target`, e.g. `"Doors Tag"`.
+- struct `AnnotationTag` — An annotation tag (category `AnnotationTags`).
+- fn `AnnotationTag::points` — Placement points: head, then elbow and end when set.
+- fn `AnnotationTag::validate` — Fails with `ferro.annotation.invalid_text_frame`,
+- fn `AnnotationTag::transform` — Apply a rigid transform to the head, leader points and facing.
+- fn `is_taggable_category` — `true` for categories whose elements can be tagged: elements placed in
+- fn `is_taggable` — `true` when `e` can be tagged: a placed element of a taggable category.
+- fn `tag_anchor` — Where a tag on `e` points by default: the centre of its bounding box;
+- fn `tags_of` — Tags of `element`: they are deleted with it.
+- fn `label_value` — The value of label key `key` on `e`: `name`, `type_name`, else the
+- fn `tag_label` — The label a tag shows (derived): each part's prefix + value + suffix,
+- fn `annotation_tag_type` — The tag type of `tag`, if it has one.
+
 ### `ferro_core::model::bim`
 
 BIM element data (Foundation Spec ch. 3, D-41, D-70): system family types with compound structures, walls, floors and hosted openings. `Material` lives in `model::material` and is re-exported here. Geometry is derived by regeneration (`model::generate`) and stored on the element as a cache; parameters are the source of truth.
@@ -1056,6 +1090,36 @@ Design options (ADR 0006 §Design options, M5-23.9): option sets, options as lay
 - fn `layer_from_edit` — The layer that turns `base` into `edited` (both seen in the same
 - fn `stale_layers` — Open options whose layer no longer applies to the shared model, each
 - fn `check_design_options` — Structural rules of option sets: every option is hosted by an option
+
+### `ferro_core::model::dimension`
+
+Dimensions (ADR 0003 §2, ADR 0016 §5): a measured distance or angle between [`DimensionReference`]s, drawn with a [`DimensionType`].
+
+- const `WALL_ANCHORS` — Anchors of a wall: location curve ends, finish faces and core faces
+- const `DATUM_ANCHORS` — Anchor of a level or grid: its datum.
+- const `OPENING_ANCHORS` — Anchors of a door or window: centre and the edges towards the host
+- enum `DimensionKind` — What a dimension measures.
+- enum `DimensionReference` — A witness point of a dimension: a free point or an element anchor.
+- fn `DimensionReference::at` — The current witness point, mm.
+- fn `DimensionReference::element` — The referenced element, for an element reference.
+- struct `DimensionType` — A dimension type (system type, Revit `DimensionType`; category
+- fn `DimensionType::new` — The bundled font at this height and basis, ticks, 2 mm gap and
+- fn `DimensionType::validate` — Fails with `ferro.annotation.invalid_text_height` (height) or
+- const `DEFAULT_DIMENSION_TYPES` — Default dimension types created on first use: name, height (mm), basis.
+- struct `Dimension` — A dimension (category `Dimensions`).
+- fn `Dimension::points` — Witness points, mm, in reference order.
+- fn `Dimension::unit_normal` — The unit plane normal, `None` when zero or not finite.
+- fn `Dimension::values` — Measured values, derived: one distance (mm) per consecutive pair of
+- fn `Dimension::segments` — The dimension line of each segment (aligned, linear): its two ends,
+- fn `Dimension::label` — The text of segment `i`: the override, else prefix + value in the
+- fn `Dimension::validate` — Every rule of ADR 0016 §5 on the stored references: count for the
+- fn `Dimension::transform` — Apply a rigid transform to the free points and the plane; element
+- fn `anchors_for` — Anchor names accepted on element `e`, by its body.
+- fn `resolve_anchor` — The point of `anchor` on `element` now (mm), or `None` when the element
+- struct `LostReference` — A dimension reference whose anchor could not be resolved.
+- fn `refresh` — Re-read every element anchor of every dimension (regeneration). Returns
+- fn `dimensions_referencing` — Dimensions referencing `element`.
+- fn `detach` — The dimension with every reference to `element` turned into a point at
 
 ### `ferro_core::model::document`
 
@@ -1281,6 +1345,56 @@ Quantities of a wall / floor type derived from its `CompoundStructure` and the a
 - fn `StructureQuantities::from_type` — Quantities of a wall type (heat flow horizontal) or floor type (heat
 - fn `StructureQuantities::is_complete` — `true` if every quantity could be computed.
 
+### `ferro_core::model::text_note`
+
+Text notes (ADR 0016 §3) and the annotation data shared by text notes, dimensions and annotation tags (§2): [`AnnotationScope`], [`TextFacing`], [`TextFormat`], [`TextSizeBasis`] and [`Leader`].
+
+- const `MAX_TEXT_CHARS` — Most characters in a text note's content (after trimming trailing
+- const `MAX_LEADERS` — Most leaders on one text note.
+- const `PAPER_HEIGHT_MM` — Paper text height limits, mm (inclusive).
+- const `MODEL_HEIGHT_MM` — Model text height limits, mm (inclusive): 1 mm to 100 m.
+- struct `AnnotationError` — A refused annotation value: a stable `ferro.annotation.*` (or
+- fn `AnnotationError::new` — An error with this code and message.
+- enum `AnnotationScope` — Where an annotation element lives (ADR 0016 §2): in one view (Revit
+- fn `AnnotationScope::view` — The owner view of a view-scope annotation.
+- fn `AnnotationScope::default_basis` — The default size basis: paper for view scope, model for model scope.
+- enum `TextFacing` — How a text faces the viewer: always upright towards the screen, or lying
+- fn `TextFacing::validate` — Fails with `ferro.annotation.invalid_text_frame` when `x_dir` or `up`
+- fn `TextFacing::transformed` — The facing after a rigid transform: a plane frame turns with it, a
+- enum `HorizontalAlign` — Horizontal alignment: which side of the text box is at the origin.
+- enum `VerticalAlign` — Vertical alignment: which edge of the text box is at the origin.
+- struct `TextAlign` — Which point of the text box is at the origin (Revit Horizontal /
+- enum `TextCase` — The case shown (a display transform; content is never rewritten).
+- struct `TextFormat` — Bold, italic, underline and case of a whole text.
+- struct `TextFormatOverride` — Per-element overrides of a type's [`TextFormat`]; unset fields come from
+- fn `TextFormatOverride::resolve` — The format shown: each set override, else the type's value.
+- fn `TextFormatOverride::is_empty` — `true` when nothing is overridden.
+- enum `TextSizeBasis` — What a text height means: printed mm (constant screen size until views
+- enum `LeaderSide` — The side of the text a leader leaves from.
+- struct `Leader` — A line from a text to what it points at (Revit `Leader`): a free end
+- enum `Arrowhead` — The mark at a leader end or a dimension line end.
+- enum `TextBackground` — Whether the text box hides what is behind it.
+- const `DEFAULT_FONT` — Font name the app always has (bundled); unknown names fall back to it.
+- struct `TextNoteType` — A text note type (system type, Revit `TextNoteType`; category
+- fn `TextNoteType::new` — A type with the bundled font, this height and basis, no format.
+- const `DEFAULT_PAPER_TYPES` — Paper types every document gets on first use (ISO 3098 heights): name
+- const `DEFAULT_MODEL_TYPE` — The model-basis type used by default for model text: name and height in
+- struct `TextNote` — A text note (Revit `TextNote`, category `TextNotes`).
+- fn `display_text` — The string shown for `content` in `case`: Unicode case mapping for upper
+- fn `clean_content` — `content` with trailing whitespace trimmed. Fails with
+- fn `check_height` — Fails with `ferro.annotation.invalid_text_height` when `height` is
+- fn `check_width` — Fails with `ferro.annotation.invalid_text_width` when a wrap width is
+- fn `check_leaders` — Fails with `ferro.annotation.too_many_leaders` (more than
+- fn `check_extent` — Fails with `ferro.model.out_of_extent` when a point is not finite or
+- fn `TextNote::validate` — Every rule of ADR 0016 §3 on this body (content, frame, width,
+- fn `TextNote::points` — Placement points: origin, then each leader's elbow and end.
+- fn `TextNote::transform` — Apply a rigid transform: origin and leader points move, a plane
+- fn `text_note_type` — The text note type of `e` (a text note), if it has one.
+- fn `view_annotation` — Elements whose annotation scope names `view`: they are deleted with it.
+- fn `annotation_scope` — The scope of an annotation element (text note, dimension, tag).
+- fn `annotation_points` — Placement points of an annotation element (what a move moves), or
+- fn `level_for_z` — The level of a model annotation at height `z` (ADR 0012 §8): the highest
+
 ### `ferro_core::model::view`
 
 Views as elements (D-33, M5-22): `View3D`, `PlanView` and `SectionView`.
@@ -1320,6 +1434,27 @@ Views as elements (D-33, M5-22): `View3D`, `PlanView` and `SectionView`.
 
 Operations layer (Foundation Spec ch. 4): the only way to change a `Document` (D-17).
 
+
+### `ferro_core::ops::annotation_commands`
+
+Annotation commands (ADR 0016 §4): text notes, dimensions, annotation tags and their system types (type edits follow ADR 0018: the type keeps its id and uid, omitted fields keep their value).
+
+- struct `TextFormatPatch` — Changes to a [`TextFormatOverride`]: a value sets the override, `null`
+- struct `CreateTextNoteType` — Create a text note type (ADR 0016 §3.1). `size_basis` defaults to paper.
+- struct `SetTextNoteType` — Edit a text note type in place (ADR 0018): omitted fields keep their
+- struct `CreateTextNote` — Create a text note (ADR 0016 §3). `scope` is `{"view": id}` or
+- struct `SetTextNote` — Change a text note (ADR 0016 §4). Omitted fields keep their value;
+- struct `CreateDimensionType` — Create a dimension type (ADR 0016 §5.4). `size_basis` defaults to paper.
+- struct `SetDimensionType` — Edit a dimension type in place (ADR 0018). Fails as
+- struct `CreateDimension` — Create a dimension (ADR 0003 §2, ADR 0016 §5). Either `references`
+- struct `DimensionText` — The text fields of `create_dimension` (and its name).
+- struct `SetDimension` — Change a dimension (ADR 0016 §5). Omitted fields keep their value;
+- struct `DimensionTextPatch` — The text fields of `set_dimension`: a missing key keeps the value,
+- struct `CreateAnnotationTagType` — Create an annotation tag type (ADR 0016 §6). `label` defaults to the
+- struct `SetAnnotationTagType` — Edit an annotation tag type in place (ADR 0018); its tagged category
+- struct `CreateAnnotationTag` — Create an annotation tag on one element (ADR 0016 §6). `head` defaults
+- struct `CreateAnnotationTags` — Tag every untagged element of `categories` in a view (Revit *Tag All*),
+- struct `SetAnnotationTag` — Change an annotation tag: head, leader (`end` / `elbow`, `null` clears),
 
 ### `ferro_core::ops::bim_commands`
 
@@ -1932,6 +2067,16 @@ Display scene derived from a `Document` snapshot (ADR 0004 §6).
 - fn `DisplayScene::section_segments` — Section cut: segments (model coordinates) where the plane through
 - fn `same_doc` — Cheap identity check: same version, same elements, every element shares
 
+### `ferro_scene::annotation`
+
+Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text note, a dimension or an annotation tag. Pure data: the shown string (after `display_text`), format, height and basis, anchors and model-space polylines. No GPU or font types; the app measures and draws the text.
+
+- struct `AnnotationText` — One block of text to draw: its anchor and lines (as shown).
+- struct `AnnotationMark` — An end mark (arrowhead, tick, dot) at `at`, pointing along `dir`.
+- struct `AnnotationRecord` — What to draw for one annotation element. Derived data, never saved.
+- fn `annotation_records` — Records of every annotation element of `doc`, ordered by id.
+- fn `annotation_record` — The record of one element, or `None` when it is not annotation.
+
 ### `ferro_scene::color`
 
 Display colour of an element (the compiled material, for now a colour).
@@ -1996,6 +2141,11 @@ Shared tool surface (D-17, D-44) for MCP and Ferro Link: every kernel command is
 - fn `phase_quantities_with` — [`phase_quantities`] with the session's kernel: phased cuts count the
 - fn `call` — Run a command or read-only tool against a session. Ok = JSON result,
 - fn `file_tools` — File tools offered by a standalone tool host (ferro-mcp without an open app).
+
+### `ferro_tools::annotation`
+
+Annotation tools (ADR 0016): text notes, dimensions, annotation tags and their types. Schemas, nested unit conversion and summaries.
+
 
 ### `ferro_tools::design_option`
 

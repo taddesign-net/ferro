@@ -305,8 +305,8 @@ need for collaboration and documentation (phases and design options landed,
 §3.10, §3.11). They are **reserved names**: do not use
 them for anything else. Sheets, title blocks and view scale are
 intentionally left to Revit. Annotation inside Ferro's own views and model
-(text notes, dimensions, annotation tags) is in scope since ADR 0016 (D-85);
-its chapter text lands with M7-7.13.2.
+(text notes, dimensions, annotation tags) is in scope since ADR 0016 (D-85),
+§3.14.
 
 ## 3.10 Phases (ADR 0006, D-77)
 
@@ -401,7 +401,7 @@ Its `ViewType` is one of:
 Every view carries a `ViewCamera` (eye, target, up, perspective / parallel,
 vertical field of view; mm and radians), a `DisplayStyle` (shaded, X-ray,
 wireframe, hidden line), `hidden_elements` (sorted, unique; only elements
-with geometry and levels), `hidden_tags`, an optional `phase` (none = the
+with geometry, levels and annotation, §3.14), `hidden_tags`, an optional `phase` (none = the
 last phase), a `PhaseFilter`, and a reserved `design_options` list for the
 combination shown (ADR 0006; empty until design options land). View names
 are unique (`ferro.model.duplicate_name`).
@@ -420,7 +420,8 @@ usual `not_found`, `not_a_level`, `not_a_phase`, `invalid_name`.
 options are element references: ids in memory, uids in files and in the
 change format (`model::change::visit_element_refs`). Deleting an element
 removes it from every view in the same transaction, silently. Deleting a
-level deletes its plan views (Revit behaviour). A phase used only by views
+level deletes its plan views, and deleting a view deletes its view
+annotation (Revit behaviour, §3.14). A phase used only by views
 is not *in use*: deleting it clears those views' phase (they show the last
 phase); `delete_phase` with `merge_into` moves views to the phase merged
 into, like elements.
@@ -544,3 +545,77 @@ Rules:
    `Element.Pinned` (unpinning while it applies an operation); the Revit
    snapshot reports `pinned` and an import makes Ferro's pins follow
    Revit's. IFC: not exported.
+
+## 3.14 Annotation (ADR 0016, D-85)
+
+Text notes, dimensions and annotation tags belong to Ferro's own views and
+model. Sheets, title blocks and view scale stay with Revit. Annotation has
+no solid, no materials and no phases (`ferro.model.not_phased`); it can be
+pinned, hidden per view and moved like other elements.
+
+| Body | Category | Revit | Type body |
+|---|---|---|---|
+| `TextNote` (`text_note`) | `text_notes` | `TextNote` | `TextNoteType` (`text_note_type`) |
+| `Dimension` (`dimension`) | `dimensions` | `Dimension` | `DimensionType` (`dimension_type`) |
+| `AnnotationTag` (`annotation_tag`) | `annotation_tags` | `IndependentTag`, `RoomTag` | `AnnotationTagType` (`annotation_tag_type`) |
+
+**Scope.** Every annotation element has an `AnnotationScope`: `{"view": id}`
+(Revit `OwnerViewId`: shown only in that view, deleted with it) or `"model"`
+(every view; its `level_id` comes from the ADR 0012 elevation rule: the
+highest level at or below its first point). The owner view is an element
+reference (ids in memory, uids in files and changes).
+
+**Text notes.** `content` (UTF-8, `\n` line breaks, 1 to 4096 characters
+after trimming trailing whitespace), `origin` (mm), `facing` (`camera`, or
+`plane {x_dir, up}`), `align` (horizontal left / center / right, vertical
+top / middle / bottom; default top left), optional wrap `width`, up to 16
+`leaders` (`end`, optional `elbow`, `side`), `format` overrides and a
+`height` override. A `TextNoteType` holds `font` (default the bundled
+"Noto Sans"), `height`, `size_basis` (`paper`: printed mm, constant screen
+size until views have a scale, 0.5 to 100 mm; `model`: real mm, 1 mm to
+100 m), `format` (`bold`, `italic`, `underline`, `case`), `leader_arrowhead`
+(`arrow`, `dot`, `tick`, `none`) and `background`. Case is a display
+transform: `model::text_note::display_text(content, case)` gives the shown
+string (Unicode upper / lower, `title` capitalises each word); `content` is
+never rewritten. The document stores no text extent: core has no font
+metrics.
+
+**Dimensions.** `dimension_kind` (`aligned`, default; `linear` along a
+`direction`; `angular`: vertex then one point on each arm), `references`
+(`point {at}` or `element {element, anchor, at}`), `scope`, plane `normal`
+(default +Z), `offset` of the dimension line, `text_override`, `prefix`,
+`suffix`, `format` and `height` overrides. Anchors are stable names, never
+topological indices: wall `location_start`, `location_end`,
+`face_exterior`, `face_interior`, `core_exterior`, `core_interior` (points
+of the wall's start section at its base; straight walls only for faces);
+level and grid `datum`; door and window `center`, `edge_left`,
+`edge_right`. Regeneration re-reads every anchor; `at` keeps the last
+point, so a lost anchor keeps its position and warns
+`ferro.annotation.dimension_reference_lost`. Deleting a referenced element
+turns its references into points (same warning). The value is always
+derived (`Dimension::values`), shown in the project units. A
+`DimensionType` holds the text settings, `tick_mark`, `witness_gap` and
+`witness_extension`.
+
+**Annotation tags.** `tagged` (an element reference; the tag is deleted
+with it), `scope`, `head`, `facing`, `leader` with optional free `end` and
+`elbow`, `format` and `height` overrides. An `AnnotationTagType` names its
+`tagged_category`, a `label` (keys `name`, `type_name` or a parameter key
+read from the element, else its type, each with prefix and suffix), text
+settings and a `frame` (`none`, `box`, `circle`, `ellipse`). The label is
+derived, never stored; it shows `?` while every value is empty. Built-in
+keys `ferro.common.mark` (Revit `ALL_MODEL_MARK`) and
+`ferro.common.type_mark` (`ALL_MODEL_TYPE_MARK`, on the type) are the
+default labels (type mark for walls, name for rooms, mark otherwise).
+Types, materials, phases, views, design options, levels and annotation
+cannot be tagged.
+
+**Default types.** Documents start without annotation types. The first
+command that needs one creates it: text "2.5 mm", "3.5 mm", "5 mm"
+(paper) and "Model 250 mm" (model); dimensions "Linear 2.5 mm" (paper) and
+"Model 250 mm" (model); one tag type per tagged category ("Doors Tag"…).
+View annotation defaults to a paper type, model annotation to a model type.
+
+**Interop.** IFC exports no annotation by default (`IfcAnnotation` with
+`IfcTextLiteralWithExtent` when asked, ADR 0016 §7, still to build). The
+Revit plan does not send annotation yet.

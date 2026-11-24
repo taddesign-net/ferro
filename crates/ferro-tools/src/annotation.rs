@@ -251,3 +251,53 @@ pub(super) fn summary(doc: &Document, e: &Element, m: &mut Map<String, Value>) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
+    use ferro_core::{Document, Session};
+    use serde_json::json;
+
+    #[test]
+    fn nested_points_and_lengths_take_units() {
+        let args = json!({"content": "A", "scope": "model", "origin": [0, 0, "1m"],
+            "leaders": [{"end": ["2m", 0], "elbow": [500, 500, 0]}],
+            "facing": {"kind": "plane", "x_dir": [1, 0, 0], "up": [0, 0, 1]}});
+        let n = super::super::normalize(&args).expect("normalised");
+        assert_eq!(n["origin"]["z"], 1000.0);
+        assert_eq!(n["leaders"][0]["end"]["x"], 2000.0);
+        assert_eq!(n["facing"]["up"]["z"], 1.0);
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let cmd = AnyCommand::from_tool("create_text_note", &n).expect("command");
+        s.execute(cmd, &ExecContext::user()).expect("runs");
+        let d = super::super::normalize(
+            &json!({"references": [{"kind": "point", "at": ["1m", 0, 0]}],
+            "witness_gap": "2cm"}),
+        )
+        .expect("normalised");
+        assert_eq!(d["references"][0]["at"]["x"], 1000.0);
+        assert_eq!(d["witness_gap"], 20.0);
+    }
+
+    #[test]
+    fn every_annotation_tool_has_a_command() {
+        for t in [
+            super::create_text_note(),
+            super::set_text_note(),
+            super::create_text_note_type(),
+            super::set_text_note_type(),
+            super::create_dimension(),
+            super::set_dimension(),
+            super::create_dimension_type(),
+            super::set_dimension_type(),
+            super::create_annotation_tag(),
+            super::create_annotation_tags(),
+            super::set_annotation_tag(),
+            super::create_annotation_tag_type(),
+            super::set_annotation_tag_type(),
+        ] {
+            let name = t["name"].as_str().expect("name");
+            assert!(AnyCommand::NAMES.contains(&name), "{name}");
+        }
+    }
+}

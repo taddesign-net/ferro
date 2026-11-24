@@ -135,7 +135,7 @@ to the table of its area, as the ADR proposes them:
 | Structure and datums (ADR 0015 §5) | |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
 | Circulation and rooms (ADR 0015 §5) | |
-| Annotation (ADR 0016) | |
+| Annotation (ADR 0016) | `ferro.annotation.empty_text`, `text_too_long` (over 4096 characters), `invalid_text_height` (paper 0.5–100 mm, model 1 mm–100 m), `invalid_text_width` (a wrap width of `VERTEX_TOL` or less), `invalid_text_frame` (`x_dir` / `up` zero or parallel), `leader_too_short` (a leader point within `VERTEX_TOL` of the text or its elbow), `too_many_leaders` (over 16), `not_a_text_note`, `not_taggable` (types, materials, phases, views, design options, levels, annotation; a tag type of another category; no head and no geometry; a blank label key), `invalid_dimension` (too few or too many references for the kind, consecutive points within `VERTEX_TOL`, zero normal, linear without a direction in the plane, a direction on another kind, an unknown or unplaceable anchor, a negative witness gap or extension), `dimension_reference_lost` (warning: an anchor is gone or its element deleted; the last point is kept); plus `ferro.model.not_a_view`, `wrong_type`, `not_found`, `out_of_extent`, `pinned` |
 | Model curves (ADR 0014 §4) | |
 
 Script codes. `run_python` (ADR 0005 part 2, §6.2) reports these as the
@@ -250,3 +250,24 @@ Both move elements, so a pinned element refuses them (`ferro.model.pinned`,
 | `ferro.ops.not_parallel` | The align target face or edge is not parallel to the reference plane (`ANGLE_TOL`) |
 | `ferro.ops.lock_not_supported` | `align_elements` with `lock: true` (no constraints yet) |
 | `ferro.ops.nothing_selected` | `elements` is empty |
+
+## 4.11 Annotation (ADR 0016)
+
+| Command | What |
+|---|---|
+| `create_text_note {content, scope, origin, text_note_type?, facing?, align?, width?, leaders?, format?, height?, name?}` | A text note. Output: `element` |
+| `set_text_note {text_note, ...}` | Any field of `create_text_note`; `null` clears `width`, `height` and each `format` field. Output: `element` |
+| `create_text_note_type {name, height, size_basis?, font?, format?, leader_arrowhead?, background?}` / `set_text_note_type {text_note_type, ...}` | System type, edited in place per ADR 0018. Output: `element` (+ `instances`) |
+| `create_dimension {references \| start + end, kind?, scope?: model, normal?, direction?, offset?, dimension_type?, text_override?, prefix?, suffix?, format?, height?}` | A dimension; `start` + `end` is the ADR 0003 form. Output: `element`, `values` |
+| `set_dimension {dimension, ...}` | `null` clears `direction`, `text_override`, `height`, `format` fields. Output: `element`, `values` |
+| `create_dimension_type` / `set_dimension_type {dimension_type, ...}` | Text settings, `tick_mark`, `witness_gap`, `witness_extension` |
+| `create_annotation_tag {tagged, scope, head?, facing?, leader?, end?, elbow?, annotation_tag_type?, format?, height?}` | One tag; `head` defaults to the centre of the tagged element. Output: `element` |
+| `create_annotation_tags {view, categories, leader?}` | Revit *Tag All*: every untagged, visible element with geometry of the categories in the view, one transaction. Output: `elements` |
+| `set_annotation_tag {annotation_tag, ...}` | `null` clears `end`, `elbow`, `height`, `format` fields |
+| `create_annotation_tag_type {name, tagged_category, label?, height?, size_basis?, font?, format?, frame?}` / `set_annotation_tag_type {annotation_tag_type, ...}` | The tagged category never changes |
+
+`move_elements`, `rotate_elements` and `copy_elements` move origins, leader
+points, heads and point references (a `plane` facing turns; element
+references follow their elements). `mirror_elements` mirrors positions and
+keeps text readable (the baseline is reversed). `delete_elements` of a view
+deletes its view annotation, of a tagged element its tags.
