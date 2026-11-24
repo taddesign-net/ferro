@@ -15,14 +15,13 @@ background (white / black), 30 primary (TaD green), 10 accent.
 
 ## Decision
 
-1. **Logo.** An iron ingot in isometric view whose wide front face is the
-   element tile of iron (combining the block with option F-04): **Fe** cut
-   out of the front face, a small **26** in the back-left corner of the top
-   face (in its plane), one rust square in the front face's corner.
-   It is a list of marks in a 64-unit box in `ferro-app/src/logo.rs`,
-   painted with egui, rasterised for the window / Dock icon and written to
-   `brand/logo/*.svg` and `packaging/Ferro.icns` by `brand/make_icons.sh`.
-   Detail drops with size (26 from 48 px, e from 25 px).
+1. **Logo.** The isometric block of option F-01 (F cut out of the front
+   face, rust spot on the right face) with the atomic number of iron,
+   **26**, small in the corner of the top face, in cells of a 20 × 20 grid
+   in that face's plane; the 26 shows from 48 px. It is a list of marks in
+   a 64-unit box in `ferro-app/src/logo.rs`, painted with egui, rasterised
+   for the window / Dock icon and written to `brand/logo/*.svg` and
+   `packaging/Ferro.icns` by `brand/make_icons.sh`.
 2. **Accent: rust** (`#B84E24` light, `#E9774A` dark). It is what *ferro*
    (iron) turns into, sits opposite the green on the colour wheel, and
    reads as text on both backgrounds (5.1 and 6.3 : 1). Yellow was
@@ -46,9 +45,10 @@ background (white / black), 30 primary (TaD green), 10 accent.
 
 - Section-hatch F, push/pull F, element tile, rebar mesh F (shown to the
   owner side by side). The block was picked because it belongs with the TaD
-  mark; the owner then asked for F-04's element tile on its front face, so
-  it says *iron* without a story. A first cut with F and e on two faces was
-  rejected (hard to read).
+  mark; the owner then asked for F-04's element tile on it, so it says
+  *iron* without a story. Rejected on the way: F and e on two faces (hard
+  to read), a wide ingot with drawn letters (lost the F-01 shape), pixel
+  letters off the face grid (cells of different sizes).
 - A TOML token file: `serde_json` is already a dependency, TOML is not.
 
 ## Consequences

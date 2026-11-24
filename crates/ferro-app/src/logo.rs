@@ -1,13 +1,13 @@
-//! The Ferro logo (ADR 0010 §1, ADR 0011): an iron ingot in isometric view
-//! that is also the element tile of iron: **Fe** cut out of the front face,
-//! a small **26** in the corner of the top face, a rust spot in the front
-//! face's corner.
+//! The Ferro logo (ADR 0010 §1, ADR 0011): the isometric block of option
+//! F-01, an F cut out of the front (left) face and a rust spot on the right
+//! face, with the atomic number of iron, **26**, small in the corner of the
+//! top face, drawn in cells of a 20 × 20 grid in that face's plane.
 //!
 //! The drawing is a list of [`Mark`]s in a 64 × 64 box (y down), so the
 //! same shapes are painted with egui ([`paint_logo`]), rasterised for the
 //! window / Dock icon ([`app_icon`]) and written as SVG to `brand/logo/`
-//! (see `brand/README.md`). Detail drops with the drawn size, like the
-//! TaD mark: 26 from 48 px, e from 25 px, below that a bold F and the spot.
+//! (see `brand/README.md`). The 26 is drawn from 48 px; below that the mark
+//! is F-01 alone.
 
 use crate::theme::{self, LogoInks};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2};
@@ -16,8 +16,26 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 const BOX: f32 = 64.0;
 /// Drawn size (px) from which the top face shows 26.
 const FULL_PX: f32 = 48.0;
-/// Drawn size (px) up to which the small mark is used (bold F, no e).
-const SMALL_PX: f32 = 24.0;
+/// Cells per face edge (the grid the digits 26 are drawn on).
+pub const GRID: usize = 20;
+/// How far each digit cell grows past its grid square on every side
+/// (fraction of a cell), so neighbouring cells overlap without hairlines.
+const OVERLAP: f32 = 0.03;
+
+/// The F on the front face, as face regions (u0, u1, v0, v1).
+const F_STEM: [f32; 4] = [0.24, 0.42, 0.18, 0.84];
+const F_TOP: [f32; 4] = [0.24, 0.80, 0.18, 0.33];
+const F_ARM: [f32; 4] = [0.24, 0.68, 0.45, 0.59];
+/// The rust spot on the right face.
+const SPOT: [f32; 4] = [0.64, 0.86, 0.62, 0.84];
+
+/// Digit 2 (11 cells).
+const GLYPH_2: [&str; 5] = ["XXX", "..X", "XXX", "X..", "XXX"];
+/// Digit 6 (12 cells).
+const GLYPH_6: [&str; 5] = ["XXX", "X..", "XXX", "X.X", "XXX"];
+/// Where each digit's top-left cell sits: (column, row) on the top face.
+const AT_2: (usize, usize) = (2, 3);
+const AT_6: (usize, usize) = (6, 3);
 
 /// What the logo is drawn on; picks its [`LogoInks`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,140 +63,97 @@ impl Ground {
 pub enum Mark {
     /// A filled convex polygon.
     Fill(Vec<[f32; 2]>, Color32),
-    /// A round-capped polyline of the given width.
-    Line(Vec<[f32; 2]>, f32, Color32),
 }
 
-/// The block: an iron ingot in 30° isometric view, with a wide front face
-/// like the element tile of F-04. Front edge `A` (32 units), depth `B`
-/// (16 units), height 24 units.
-const TOP_LEFT: [f32; 2] = [11.2, 16.0];
-const A: [f32; 2] = [27.713, 16.0];
-const B: [f32; 2] = [13.856, -8.0];
-const H: f32 = 24.0;
-
-/// A plane of the block with its own 2D units: `(x, y)` → box point.
+/// A face of the cube: unit (u, v) on the face → box point. u runs along
+/// the face's reading direction, v down it (on the top face: towards the
+/// front). The faces are equal rhombi.
 #[derive(Clone, Copy)]
-struct Plane {
-    origin: [f32; 2],
-    x: [f32; 2],
-    y: [f32; 2],
+enum Face {
+    Left,
+    Right,
+    Top,
 }
 
-impl Plane {
-    /// The front face, 32 × 24 units, origin at its top-left corner,
-    /// x along the front edge, y down.
-    const FRONT: Plane = Plane {
-        origin: TOP_LEFT,
-        x: [A[0] / 32.0, A[1] / 32.0],
-        y: [0.0, 1.0],
-    };
-    /// The top face, 32 × 16 units, origin at its back-left corner, x
-    /// along the front edge (the reading direction), y towards the front.
-    const TOP: Plane = Plane {
-        origin: [TOP_LEFT[0] + B[0], TOP_LEFT[1] + B[1]],
-        x: [A[0] / 32.0, A[1] / 32.0],
-        y: [-B[0] / 16.0, -B[1] / 16.0],
-    };
-
-    fn at(self, x: f32, y: f32) -> [f32; 2] {
-        [
-            self.origin[0] + x * self.x[0] + y * self.y[0],
-            self.origin[1] + x * self.x[1] + y * self.y[1],
-        ]
+impl Face {
+    fn at(self, u: f32, v: f32) -> [f32; 2] {
+        match self {
+            Face::Left => [13.0 + 19.0 * u, 21.0 + 11.0 * u + 22.0 * v],
+            Face::Right => [32.0 + 19.0 * u, 32.0 - 11.0 * u + 22.0 * v],
+            Face::Top => [32.0 + 19.0 * u - 19.0 * v, 10.0 + 11.0 * u + 11.0 * v],
+        }
     }
 
-    fn rect(self, x0: f32, x1: f32, y0: f32, y1: f32) -> Vec<[f32; 2]> {
+    /// The face region `[u0, u1, v0, v1]`.
+    fn rect(self, [u0, u1, v0, v1]: [f32; 4]) -> Vec<[f32; 2]> {
         vec![
-            self.at(x0, y0),
-            self.at(x1, y0),
-            self.at(x1, y1),
-            self.at(x0, y1),
+            self.at(u0, v0),
+            self.at(u1, v0),
+            self.at(u1, v1),
+            self.at(u0, v1),
         ]
     }
 
-    fn map(self, pts: &[[f32; 2]]) -> Vec<[f32; 2]> {
-        pts.iter().map(|p| self.at(p[0], p[1])).collect()
+    /// The whole face.
+    fn outline(self) -> Vec<[f32; 2]> {
+        self.rect([0.0, 1.0, 0.0, 1.0])
+    }
+
+    /// Grid cell (`col`, `row`), grown by `grow` (fraction of a cell) on
+    /// every side.
+    fn cell(self, col: usize, row: usize, grow: f32) -> Vec<[f32; 2]> {
+        let n = GRID as f32;
+        let (c, r) = (col as f32, row as f32);
+        self.rect([
+            (c - grow) / n,
+            (c + 1.0 + grow) / n,
+            (r - grow) / n,
+            (r + 1.0 + grow) / n,
+        ])
     }
 }
 
-fn add(p: [f32; 2], q: [f32; 2]) -> [f32; 2] {
-    [p[0] + q[0], p[1] + q[1]]
+/// Push one mark per `X` of `rows`, with its top-left cell at `at` of
+/// `face`'s grid.
+fn glyph(m: &mut Vec<Mark>, face: Face, rows: &[&str], at: (usize, usize), c: Color32) {
+    for (j, line) in rows.iter().enumerate() {
+        for (i, ch) in line.chars().enumerate() {
+            if ch == 'X' {
+                m.push(Mark::Fill(face.cell(at.0 + i, at.1 + j, OVERLAP), c));
+            }
+        }
+    }
 }
 
-/// Points of a circular arc in plane units, angles in degrees (y down, so
-/// negative angles turn upwards).
-fn arc(cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<[f32; 2]> {
-    const N: usize = 28;
-    (0..=N)
-        .map(|i| {
-            let a = (a0 + (a1 - a0) * i as f32 / N as f32).to_radians();
-            [cx + r * a.cos(), cy + r * a.sin()]
-        })
-        .collect()
-}
-
-/// The glyph e beside the F, in front-face units.
-fn glyph_e() -> Vec<Vec<[f32; 2]>> {
-    let (cx, cy, r) = (19.6, 14.4, 4.6);
-    vec![
-        vec![[cx - r, cy], [cx + r, cy]],
-        arc(cx, cy, r, 0.0, -318.0),
-    ]
-}
-
-/// The small 26 in the back-left corner of the top face, in top-face units.
-fn glyphs_26() -> Vec<Vec<[f32; 2]>> {
-    let k = 8.0;
-    let at = |pts: Vec<[f32; 2]>| -> Vec<[f32; 2]> {
-        pts.iter()
-            .map(|p| [2.6 + p[0] * k, 0.6 + p[1] * k])
-            .collect()
-    };
-    let mut two = arc(0.27, 0.40, 0.13, -170.0, 35.0);
-    two.extend([[0.13, 0.74], [0.43, 0.74]]);
-    vec![
-        at(two),
-        at(arc(0.70, 0.60, 0.14, 0.0, 360.0)),
-        at(arc(0.86, 0.60, 0.30, -95.0, -180.0)),
-    ]
+/// Rough luminance (0–255), to pick the digit ink that stands out on the
+/// top face.
+fn luma(c: Color32) -> f32 {
+    0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32
 }
 
 /// The logo's marks with `inks`, for a drawing `px` pixels wide, back to
 /// front.
 pub fn marks(inks: &LogoInks, px: f32) -> Vec<Mark> {
-    let tl = TOP_LEFT;
-    let tr = add(tl, A);
-    let down = [0.0, H];
+    let l = Face::Left;
     let mut m = vec![
-        Mark::Fill(vec![tl, add(tl, B), add(tr, B), tr], inks.soft),
-        Mark::Fill(
-            vec![tr, add(tr, B), add(add(tr, B), down), add(tr, down)],
-            inks.deep,
-        ),
-        Mark::Fill(vec![tl, tr, add(tr, down), add(tl, down)], inks.ink),
+        Mark::Fill(Face::Top.outline(), inks.soft),
+        Mark::Fill(l.outline(), inks.ink),
+        Mark::Fill(Face::Right.outline(), inks.deep),
+        Mark::Fill(l.rect(F_STEM), inks.cut),
+        Mark::Fill(l.rect(F_TOP), inks.cut),
+        Mark::Fill(l.rect(F_ARM), inks.cut),
+        Mark::Fill(Face::Right.rect(SPOT), inks.accent),
     ];
-    let f = Plane::FRONT;
-    if px <= SMALL_PX {
-        // Bold F and a large spot: the e and 26 would be mush.
-        m.push(Mark::Fill(f.rect(6.0, 11.0, 4.0, 20.0), inks.cut));
-        m.push(Mark::Fill(f.rect(6.0, 18.0, 4.0, 9.0), inks.cut));
-        m.push(Mark::Fill(f.rect(6.0, 16.0, 10.5, 15.0), inks.cut));
-        m.push(Mark::Fill(f.rect(22.0, 28.5, 4.0, 10.5), inks.accent));
-        return m;
-    }
-    m.push(Mark::Fill(f.rect(4.0, 7.4, 5.0, 19.0), inks.cut));
-    m.push(Mark::Fill(f.rect(4.0, 12.5, 5.0, 8.4), inks.cut));
-    m.push(Mark::Fill(f.rect(4.0, 11.0, 10.6, 13.8), inks.cut));
-    for g in glyph_e() {
-        m.push(Mark::Line(f.map(&g), 2.8, inks.cut));
-    }
     if px >= FULL_PX {
-        for g in glyphs_26() {
-            m.push(Mark::Line(Plane::TOP.map(&g), 1.2, inks.ink));
-        }
+        let soft = luma(inks.soft);
+        let digit = if (luma(inks.ink) - soft).abs() >= (luma(inks.deep) - soft).abs() {
+            inks.ink
+        } else {
+            inks.deep
+        };
+        glyph(&mut m, Face::Top, &GLYPH_2, AT_2, digit);
+        glyph(&mut m, Face::Top, &GLYPH_6, AT_6, digit);
     }
-    m.push(Mark::Fill(f.rect(26.0, 29.6, 3.0, 6.6), inks.accent));
     m
 }
 
@@ -212,32 +187,20 @@ pub fn paint_on(painter: &egui::Painter, rect: Rect, ground: Ground) {
     let at = |p: &[f32; 2]| Pos2::new(r.min.x + p[0] * k, r.min.y + p[1] * k);
     let px = s * painter.ctx().pixels_per_point();
     for mark in marks(ground.inks(), px) {
-        match mark {
-            Mark::Fill(pts, c) => {
-                painter.add(Shape::convex_polygon(
-                    pts.iter().map(at).collect(),
-                    c,
-                    Stroke::NONE,
-                ));
-            }
-            Mark::Line(pts, w, c) => {
-                painter.add(Shape::line(
-                    pts.iter().map(at).collect(),
-                    Stroke::new(w * k, c),
-                ));
-            }
-        }
+        let Mark::Fill(pts, c) = mark;
+        painter.add(Shape::convex_polygon(
+            pts.iter().map(at).collect(),
+            c,
+            Stroke::NONE,
+        ));
     }
 }
 
 // ------------------------------------------------------------- raster
 
-/// Box-unit bounds of a mark, grown by half its line width.
+/// Box-unit bounds of a mark.
 fn bounds(m: &Mark) -> [f32; 4] {
-    let (pts, pad) = match m {
-        Mark::Fill(p, _) => (p, 0.0),
-        Mark::Line(p, w, _) => (p, w / 2.0),
-    };
+    let Mark::Fill(pts, _) = m;
     let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
     for p in pts {
         b = [
@@ -247,7 +210,7 @@ fn bounds(m: &Mark) -> [f32; 4] {
             b[3].max(p[1]),
         ];
     }
-    [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
+    b
 }
 
 /// Is `q` inside the convex polygon `pts` (either winding)?
@@ -260,23 +223,6 @@ fn in_convex(pts: &[[f32; 2]], q: [f32; 2]) -> bool {
         neg |= cross < 0.0;
     }
     !(pos && neg)
-}
-
-/// Is `q` within `w / 2` of the polyline `pts`?
-fn near_line(pts: &[[f32; 2]], w: f32, q: [f32; 2]) -> bool {
-    let r2 = (w / 2.0) * (w / 2.0);
-    pts.windows(2).any(|s| {
-        let (a, b) = (s[0], s[1]);
-        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-        let len2 = dx * dx + dy * dy;
-        let t = if len2 > 0.0 {
-            (((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let (ex, ey) = (a[0] + t * dx - q[0], a[1] + t * dy - q[1]);
-        ex * ex + ey * ey <= r2
-    })
 }
 
 /// Is `(x, y)` inside the rounded square at `min` of side `side`?
@@ -329,10 +275,9 @@ pub fn app_icon_rgba(size: u32) -> Vec<u8> {
                         if q[0] < b[0] || q[1] < b[1] || q[0] > b[2] || q[1] > b[3] {
                             continue;
                         }
-                        match m {
-                            Mark::Fill(p, mc) if in_convex(p, q) => c = *mc,
-                            Mark::Line(p, w, mc) if near_line(p, *w, q) => c = *mc,
-                            _ => {}
+                        let Mark::Fill(p, mc) = m;
+                        if in_convex(p, q) {
+                            c = *mc;
                         }
                     }
                     acc[0] += c.r() as f32;
@@ -392,15 +337,13 @@ pub fn svg(ground: Ground, px: f32) -> String {
     );
     let mut body = String::new();
     for m in marks(ground.inks(), px) {
-        let _ = match m {
-            Mark::Fill(p, c) => writeln!(body, "  <polygon points=\"{}\" fill=\"{}\"/>", points(&p), hex(c)),
-            Mark::Line(p, w, c) => writeln!(
-                body,
-                "  <polyline points=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{w}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
-                points(&p),
-                hex(c)
-            ),
-        };
+        let Mark::Fill(p, c) = m;
+        let _ = writeln!(
+            body,
+            "  <polygon points=\"{}\" fill=\"{}\"/>",
+            points(&p),
+            hex(c)
+        );
     }
     if ground == Ground::App {
         let _ = writeln!(
@@ -423,23 +366,48 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    /// Marks drawn in colour `c`, faces excluded.
+    fn count(m: &[Mark], c: Color32) -> usize {
+        m.iter()
+            .skip(3)
+            .filter(|Mark::Fill(_, mc)| *mc == c)
+            .count()
+    }
+
     #[test]
-    fn detail_drops_with_size() {
-        let lines = |px| {
-            marks(&theme::LOGO_LIGHT, px)
-                .iter()
-                .filter(|m| matches!(m, Mark::Line(..)))
-                .count()
+    fn f01_at_every_size_and_26_from_full_detail() {
+        let k = &theme::LOGO_LIGHT;
+        let digit = k.deep; // stands out more than `ink` on the light top face
+        for px in [0.0, 16.0, 32.0, FULL_PX, 64.0, 1024.0] {
+            let m = marks(k, px);
+            assert_eq!(count(&m, k.cut), 3, "F: stem, top bar, arm");
+            assert_eq!(count(&m, k.accent), 1, "one rust spot");
+            assert!(m.contains(&Mark::Fill(Face::Right.rect(SPOT), k.accent)));
+            let digits = if px >= FULL_PX { 11 + 12 } else { 0 };
+            assert_eq!(count(&m, digit), digits, "26 at {px} px");
+        }
+        // The 26 sits in the back corner, clear of the front edges.
+        assert!(AT_2.0 + GLYPH_2[0].len() < AT_6.0 + 1);
+        assert!(AT_6.0 + GLYPH_6[0].len() <= GRID / 2 && AT_2.1 + GLYPH_2.len() <= GRID / 2);
+    }
+
+    #[test]
+    fn digit_cells_are_equal_and_fit() {
+        let area = |p: &[[f32; 2]]| {
+            let mut s = 0.0;
+            for i in 0..p.len() {
+                let (a, b) = (p[i], p[(i + 1) % p.len()]);
+                s += a[0] * b[1] - b[0] * a[1];
+            }
+            (s / 2.0).abs()
         };
-        assert_eq!(lines(64.0), 5, "e (2 strokes) and 26 (3 strokes)");
-        assert_eq!(lines(FULL_PX), 5);
-        assert_eq!(lines(32.0), 2, "e only");
-        assert_eq!(lines(SMALL_PX), 0, "small mark: no strokes");
-        assert_eq!(lines(0.0), 0, "degenerate size still draws the small mark");
-        // The spot is always last and always the accent.
-        for px in [0.0, 16.0, 32.0, 64.0, 1024.0] {
-            let m = marks(&theme::LOGO_LIGHT, px);
-            assert!(matches!(m.last(), Some(Mark::Fill(_, c)) if *c == theme::LOGO_LIGHT.accent));
+        let one = area(&Face::Top.cell(0, 0, 0.0));
+        for (c, r) in [(0, 0), (3, 7), (GRID - 1, GRID - 1)] {
+            assert!((area(&Face::Top.cell(c, r, 0.0)) - one).abs() < 1e-3);
+        }
+        assert!((area(&Face::Top.outline()) - one * (GRID * GRID) as f32).abs() < 1e-2);
+        for (rows, (col, row)) in [(&GLYPH_2[..], AT_2), (&GLYPH_6[..], AT_6)] {
+            assert!(row + rows.len() <= GRID && rows.iter().all(|l| col + l.len() <= GRID));
         }
     }
 
@@ -465,15 +433,6 @@ mod tests {
             assert!(in_convex(p, [1.0, 0.5]), "on an edge counts as inside");
             assert!(!in_convex(p, [1.0 + 1e-4, 0.5]));
         }
-        assert!(
-            near_line(&[[0.0, 0.0], [0.0, 0.0]], 2.0, [0.9, 0.0]),
-            "zero-length segment is a dot"
-        );
-        assert!(!near_line(
-            &[[0.0, 0.0], [10.0, 0.0]],
-            2.0,
-            [5.0, 1.0 + 1e-4]
-        ));
     }
 
     #[test]

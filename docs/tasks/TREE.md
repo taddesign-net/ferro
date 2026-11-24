@@ -316,8 +316,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>* @lead
   - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection @lead
 - [x] **M7-2 Logo and Start screen** @lead @agent-workspace-ui · branch `m7/workspace-ui`
-  - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns` (Fe 26 iron ingot, ADR 0011) @lead
-    - accept: `cargo test -p ferro-app logo` passes; the app window / Dock shows the green tile with the Fe ingot; `brand/make_icons.sh` leaves `git status` clean
+  - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns` (F-01 block with 26, ADR 0011) @lead
+    - accept: `cargo test -p ferro-app logo` passes; the app window / Dock shows the green tile with the F-01 block and 26; `brand/make_icons.sh` leaves `git status` clean
   - [x] M7-2.2 Start screen: project templates, Open, recent projects; File → Home @agent-workspace-ui
     - note: no Windows `.ico` / Linux PNG yet; a template leaves one undo step
   - [x] M7-2.3 Theme (ADR 0011): `brand/tokens.json`, `ferro-app/src/theme`, egui visuals for light and dark, accent in ribbon / Tool Strip / icons; light mode by default @lead

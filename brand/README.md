@@ -19,17 +19,16 @@ folder. After a change run:
 brand/make_icons.sh
 ```
 
-## The logo: iron ingot Fe 26
+## The logo: F-01 block with 26
 
-An iron ingot in 30° isometric view (flat, no outlines, like the TaD mark)
-whose wide front face is the element tile of iron: **Fe** cut out of the
-front face, a small **26** (atomic number) in the back-left corner of the
-top face, drawn in that face's plane, and one rust square in the front
-face's top-right corner, the only accent. Detail by size:
+The isometric block of option F-01 (30°, flat, no outlines, like the TaD
+mark): an **F** cut out of the front (left) face, light top face, dark
+right face, and one **rust spot** on the right face, the only accent.
+The atomic number of iron, **26**, sits small in the back corner of the
+top face, in that face's plane, drawn in cells of a 20 × 20 grid.
 
-- **≥ 48 px:** Fe, 26, rust square.
-- **25–47 px:** Fe, rust square.
-- **≤ 24 px:** bold F and a large rust square.
+Detail by size: the 26 is drawn from 48 px; below that the mark is the
+block, the F and the spot.
 
 ## Colours: 60 : 30 : 10
 
