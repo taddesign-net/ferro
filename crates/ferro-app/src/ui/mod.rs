@@ -51,7 +51,7 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     app.palette_ui(&ctx);
     app.report_ui(&ctx);
     if app.show_start {
-        egui::CentralPanel::default().show(ui, |ui| start::start_screen(app, ui));
+        egui::CentralPanel::no_frame().show(ui, |ui| start::start_screen(app, ui));
         app.viewport_rect = None;
     } else {
         ribbon::update_contextual(app);

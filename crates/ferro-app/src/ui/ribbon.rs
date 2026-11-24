@@ -630,8 +630,9 @@ fn file_button(app: &mut FerroApp, ui: &mut egui::Ui) {
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_else(|| p.display().to_string());
                 if ui
-                    .button(name)
+                    .add_enabled(p.exists(), egui::Button::new(name))
                     .on_hover_text(p.display().to_string())
+                    .on_disabled_hover_text(format!("Not found: {}", p.display()))
                     .clicked()
                 {
                     ui.close();
