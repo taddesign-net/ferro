@@ -18,19 +18,23 @@ Tool Strip, Ribbon (Modify), radial menu (`ui/handles.rs`). Command:
 
 ## Click sequence
 Targets = selection; with nothing selected the first click picks the element
-under it. Then the axis per method; commit on the edge click or the second
-point. The command then ends (one-use, Revit); the prompt at the top of the
-viewport says what to click next.
+under it. Then the axis per method (the edge click or the second point):
+the mirrored ghost shows and the original stays; a click anywhere or Enter
+commits, Esc drops the axis (pick it again), a second Esc ends. The command
+then ends (one-use, Revit); the prompt at the top of the viewport says what
+to click next.
 
 ## Options Bar
 Copy (always keeps the original, `copy: true`), Axis: Pick / Draw
 (`ToolOptions::mirror_draw`).
 
 ## Typed values (VCB)
-After the first axis point: the axis angle in degrees (`45`), Enter commits.
+After the first axis point: the axis angle in degrees (`45`), Enter sets
+the axis; Enter again (or a click) commits.
 
 ## Modifiers
-Ctrl (or Alt) at the commit click keeps the original (`copy: true`).
+Ctrl (or Alt) when the axis is set, or at the confirming click, keeps the
+original (`copy: true`).
 
 ## Snaps / inference
 Shared snap; the first axis point is the anchor (axis locks with Shift).
@@ -43,9 +47,11 @@ Shared snap; the first axis point is the anchor (axis locks with Shift).
 `ferro.ops.mirror_plane_not_vertical`, `ferro.model.not_movable`.
 
 ## Preview / feedback
-Ghost of the mirrored result (the command run on a copy) while hovering an
-edge or the second point; rubber band from the first axis point; the angle
-in the value box.
+A ghost preview of the mirrored result (the command run on a copy,
+translucent accent, original in place) while hovering an edge or the
+second point and while it waits for confirmation; the edge under the
+cursor (*Pick axis*) and the set axis are highlighted with a thick accent
+line; rubber band from the first axis point; the angle in the value box.
 
 ## Never / pitfalls
 - Never emulate with `scale_elements` factor −1: walls must be reversed so
@@ -58,7 +64,8 @@ None yet.
 ## Tests / acceptance
 `ferro-core` `mirror_align_tests` (exterior side, doors, joins, floors, Form
 normals and ids, copy, pins, 0.005 / 0.01 / 0.02 mm axis, 30°, 5 km); app
-`tools::tests::mirror_*`.
+`tools::tests::mirror_*`; headless `ux_mirror_shows_a_ghost_until_confirmed`
+(no document change before Enter, Esc goes back to the axis).
 
 ## Gaps vs free-3D principle
 No 3-point (any 3D plane) method in the app yet (the command takes `plane`);

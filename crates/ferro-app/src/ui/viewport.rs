@@ -10,12 +10,99 @@ use crate::app::{design_options, failure_text, phases, FerroApp};
 use crate::camera::FrameCamera;
 use crate::render::{FrameData, Renderer, Vertex};
 use crate::scene::{self, line_vertex};
-use crate::tools::{pick_sub, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
+use crate::tools::{pick_sub, RefMark, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
 use crate::units;
 use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
+use ferro_core::algo::Mesh;
+use ferro_core::model::Document;
 use ferro_core::{ElementId, Point3};
 use ferro_snap::{snap, Projector, SnapKind, SnapResult, SnapScene, SnapSettings};
+use std::collections::HashMap;
+
+/// Ghost faces of a transform tool's result (accent, translucent).
+pub const GHOST_FACE: [f32; 4] = [0.18, 0.45, 0.95, 0.28];
+/// Ghost edges of a transform tool's result.
+pub const GHOST_EDGE: [f32; 4] = [0.10, 0.35, 0.90, 0.95];
+
+/// Ghost preview (ADR 0017 amendment): a transform tool's result drawn translucent over the unchanged model.
+#[derive(Default)]
+pub struct GhostPreview {
+    /// The previewed document of the last frame, to reuse meshes.
+    doc: Option<Document>,
+    /// Model-space mesh and edges of each ghosted element.
+    meshes: HashMap<ElementId, (Mesh, Vec<(Point3, Point3)>)>,
+    /// Elements the preview changes or adds, drawn as the ghost.
+    pub elements: Vec<ElementId>,
+    /// Align / Mirror references highlighted this frame (picked: `true`).
+    pub marks: Vec<(RefMark, bool)>,
+}
+
+impl GhostPreview {
+    /// Show the elements of `preview` that differ from `base`.
+    pub fn show(&mut self, base: &Document, preview: Document) {
+        let ids: Vec<ElementId> = preview
+            .elements()
+            .filter(|e| e.geometry().is_some() && !base.same_element(&preview, e.id))
+            .map(|e| e.id)
+            .collect();
+        let mut meshes = HashMap::new();
+        for id in &ids {
+            let kept = self
+                .doc
+                .as_ref()
+                .filter(|d| d.same_element(&preview, *id))
+                .and_then(|_| self.meshes.remove(id));
+            let m = kept.or_else(|| {
+                let body = preview.get(*id)?.geometry()?;
+                let mesh = ferro_core::algo::body_mesh(body).unwrap_or_default();
+                Some((mesh, ferro_scene::visible_edges(body)))
+            });
+            if let Some(m) = m {
+                meshes.insert(*id, m);
+            }
+        }
+        self.meshes = meshes;
+        self.elements = ids;
+        self.doc = Some(preview);
+    }
+
+    /// Nothing is ghosted.
+    pub fn clear(&mut self) {
+        if self.doc.is_some() || !self.elements.is_empty() {
+            *self = GhostPreview::default();
+        }
+    }
+
+    /// Ghost faces and edges, camera-relative through `rel`.
+    fn vertices(&self, rel: impl Fn(Point3) -> [f32; 3]) -> (Vec<Vertex>, Vec<Vertex>) {
+        let (mut tris, mut lines) = (Vec::new(), Vec::new());
+        for id in &self.elements {
+            let Some((m, edges)) = self.meshes.get(id) else {
+                continue;
+            };
+            for t in &m.indices {
+                for &i in t {
+                    let (Some(p), Some(n)) =
+                        (m.positions.get(i as usize), m.normals.get(i as usize))
+                    else {
+                        continue;
+                    };
+                    tris.push(Vertex {
+                        pos: rel(*p),
+                        normal: [n.x as f32, n.y as f32, n.z as f32],
+                        color: GHOST_FACE,
+                    });
+                }
+            }
+            for (a, b) in edges {
+                lines.push(line_vertex(rel(*a), GHOST_EDGE));
+                lines.push(line_vertex(rel(*b), GHOST_EDGE));
+            }
+        }
+        (tris, lines)
+    }
+}
 
 impl FerroApp {
     /// Model point the camera-relative render coordinates are taken from
@@ -203,6 +290,21 @@ impl FerroApp {
                 .and_then(|f| fc.project(f))
                 .map(|s| ((s[0] - p.x).powi(2) + (s[1] - p.y).powi(2)).sqrt());
         }
+        // While editing, faces, edges and elements of anything but the
+        // edited element (or the type's instances) are not picked; their
+        // points still snap.
+        let under_raw = snap_res.and_then(|s| s.element);
+        if self.editing.is_some() {
+            if let Some(s) = snap_res.as_mut() {
+                if s.element
+                    .is_some_and(|e| !super::type_edit::editable(self, e))
+                {
+                    s.element = None;
+                    s.face = None;
+                    s.normal = None;
+                }
+            }
+        }
         self.last_snap = snap_res;
 
         // Window (left→right: fully inside) / crossing (right→left: touching)
@@ -275,7 +377,7 @@ impl FerroApp {
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);
         let (mut sub_set, mut sub_toggle) = (None, None);
-        let (preview_cmd, hover_face, rubber, section_live) = {
+        let (preview_cmd, hover_face, rubber, section_live, marks, arrow) = {
             let tctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
                 snap: snap_res,
@@ -288,7 +390,7 @@ impl FerroApp {
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
             };
-            let under = snap_res.and_then(|s| s.element);
+            let under = under_raw;
             if double_click {
                 double_clicked = under;
             } else if !primary_free {
@@ -313,6 +415,8 @@ impl FerroApp {
                 self.tool.hover_face(&tctx),
                 self.tool.rubber_band(&tctx),
                 self.tool.section_preview(&tctx),
+                self.tool.marks(&tctx),
+                self.tool.align_arrow(&tctx),
             )
         };
         // While editing, only the edited element (or the type's instances)
@@ -405,12 +509,22 @@ impl FerroApp {
             None => self.doc().clone(),
         };
         let mut preview_err = None;
+        let mut ghosted = false;
         if let Some(cmd) = preview_cmd {
             match self.preview_here(&cmd) {
+                Ok((d, _)) if self.tool.ghosts_preview() => {
+                    let base = self.doc().clone();
+                    self.ghost.show(&base, d);
+                    ghosted = true;
+                }
                 Ok((d, _)) => display = d,
                 Err(f) => preview_err = Some(failure_text(&f)),
             }
         }
+        if !ghosted {
+            self.ghost.clear();
+        }
+        self.ghost.marks.clone_from(&marks);
         self.scene.section = section_live
             .or(self.section_drag_preview())
             .or(self.shown_section())
@@ -427,7 +541,12 @@ impl FerroApp {
         } else if !self.scene.ghost.is_empty() {
             self.scene.ghost.clear();
         }
-        // Type editing tints the edited type's instances like the selection.
+        // Type editing tints the edited type's instances like the selection;
+        // the edited element itself is emphasised more strongly.
+        let emphasis = super::type_edit::emphasized(self);
+        if self.scene.emphasis != emphasis {
+            self.scene.emphasis = emphasis;
+        }
         let tinted = super::type_edit::highlighted(self);
         self.scene
             .update(&display, origin, tinted.as_ref().unwrap_or(&self.selection));
@@ -452,7 +571,14 @@ impl FerroApp {
             forward,
             (self.camera.distance * 0.01).max(50.0),
         ));
-        if let Some((e, f)) = hover_face {
+        let (gt, gl) = self.ghost.vertices(rel);
+        otris.extend(gt);
+        olines.extend(gl);
+        let mark_faces = marks.iter().filter_map(|(m, picked)| match m {
+            RefMark::Face(e, f) => Some(((*e, *f), if *picked { 0.5 } else { 0.35 })),
+            _ => None,
+        });
+        for ((e, f), alpha) in hover_face.map(|h| (h, 0.35)).into_iter().chain(mark_faces) {
             if let Some(m) = self.scene.mesh(e) {
                 for t in scene::face_triangles(&m, f) {
                     let n = (t[1] - t[0])
@@ -465,7 +591,7 @@ impl FerroApp {
                         otris.push(Vertex {
                             pos: rel(q),
                             normal: [n.x as f32, n.y as f32, n.z as f32],
-                            color: [0.20, 0.45, 0.95, 0.35],
+                            color: [0.20, 0.45, 0.95, alpha],
                         });
                     }
                 }
@@ -704,6 +830,8 @@ impl FerroApp {
                 );
             }
         }
+        draw_marks(&painter, &fc, &marks, arrow);
+        self.emphasis_outline(&painter, &fc);
         self.pinned_markers(&painter, rect, &fc);
         self.wall_end_handles(&painter, &fc);
         resp.context_menu(|ui| {
@@ -793,5 +921,70 @@ impl FerroApp {
             egui::StrokeKind::Inside,
         );
         painter.galley(r.min + Vec2::new(12.0, 6.0), galley, theme.text);
+    }
+
+    /// A thick accent outline round the element being edited, so it
+    /// stands out from other instances of its type (lighter tint).
+    fn emphasis_outline(&self, painter: &egui::Painter, fc: &FrameCamera) {
+        for id in &self.scene.emphasis {
+            let Some((r, m)) = self.scene.scene.local_mesh(*id) else {
+                continue;
+            };
+            let off = r.offset;
+            for [a, b] in &m.edges {
+                let (Some(p), Some(q)) = (fc.project(*a + off), fc.project(*b + off)) else {
+                    continue;
+                };
+                painter.line_segment(
+                    [Pos2::new(p[0], p[1]), Pos2::new(q[0], q[1])],
+                    egui::Stroke::new(2.5, scene::EMPHASIS_OUTLINE),
+                );
+            }
+        }
+    }
+}
+
+/// Accent of the Align / Mirror reference highlight.
+const MARK: Color32 = Color32::from_rgb(40, 110, 240);
+/// Colour of the Align motion arrow.
+const ARROW: Color32 = Color32::from_rgb(230, 120, 20);
+
+/// Picked (thick) and hovered (thinner) Align / Mirror references and the
+/// Align motion arrow, in screen space so they read over the model.
+fn draw_marks(
+    painter: &egui::Painter,
+    fc: &FrameCamera,
+    marks: &[(RefMark, bool)],
+    arrow: Option<(Point3, Point3)>,
+) {
+    let at = |p: Point3| fc.project(p).map(|q| Pos2::new(q[0], q[1]));
+    for (m, picked) in marks {
+        let w = if *picked { 4.5 } else { 3.0 };
+        match m {
+            RefMark::Edge(a, b) => {
+                if let (Some(a), Some(b)) = (at(*a), at(*b)) {
+                    painter.line_segment([a, b], egui::Stroke::new(w, MARK));
+                }
+            }
+            RefMark::Point(p) => {
+                if let Some(p) = at(*p) {
+                    painter.circle_filled(p, w + 1.5, MARK);
+                }
+            }
+            RefMark::Face(..) => {}
+        }
+    }
+    if let Some((a, b)) = arrow {
+        if let (Some(a), Some(b)) = (at(a), at(b)) {
+            let d = b - a;
+            if d.length() > 4.0 {
+                let u = d.normalized();
+                let side = Vec2::new(-u.y, u.x) * 5.0;
+                let stroke = egui::Stroke::new(2.0, ARROW);
+                painter.line_segment([a, b], stroke);
+                painter.line_segment([b, b - u * 10.0 + side], stroke);
+                painter.line_segment([b, b - u * 10.0 - side], stroke);
+            }
+        }
     }
 }

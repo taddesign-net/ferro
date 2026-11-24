@@ -511,7 +511,7 @@ Its `ViewType` is one of:
 
 | `ViewType` | Revit | Cut |
 |---|---|---|
-| `view_3d` | `View3D` | optional `SectionPlane` and `SectionBox` (the box is stored, not drawn yet) |
+| `view_3d` | `View3D` | optional `SectionPlane` and `SectionBox`; `section_box_active` (default `true`) says whether the box limits the view, so turning it off keeps the box (Revit *Section Box*, ADR 0021 §3) |
 | `plan_view` | `ViewPlan` | horizontal plane at the level + `ViewRange.cut_height` (default 1200 mm); the level is the element's `level_id` |
 | `section_view` | `ViewSection` | its `SectionPlane`, showing `depth` mm beyond it (default 10 m; the far clip is not drawn yet) |
 

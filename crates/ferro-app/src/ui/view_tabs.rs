@@ -48,7 +48,9 @@ pub fn view_tabs(app: &mut FerroApp, ui: &mut egui::Ui) {
         bottom - 0.5,
         ui.visuals().widgets.noninteractive.bg_stroke,
     );
-    let section = app.section_state();
+    let section = app
+        .section_state()
+        .filter(|s| s.plane.is_some() || s.box_active);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if let Some(s) = section {
             if let Some(a) = section_chip(ui, &s) {
@@ -76,7 +78,7 @@ pub fn view_tabs(app: &mut FerroApp, ui: &mut egui::Ui) {
 fn section_chip(ui: &mut egui::Ui, s: &crate::app::views::SectionState) -> Option<TabAction> {
     let t = theme::of(ui);
     let mut action = None;
-    let what = match (s.plane.is_some(), s.section_box.is_some()) {
+    let what = match (s.plane.is_some(), s.section_box.is_some() && s.box_active) {
         (true, true) => "Section plane and box",
         (false, true) => "Section box",
         _ => "Section plane",

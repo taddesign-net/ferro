@@ -130,7 +130,7 @@ pub enum ViewTypeName {
 /// Create a view named `name` (unique among views).
 ///
 /// * `view_3d`: optional `camera` (default iso), `section_plane`,
-///   `section_box`.
+///   `section_box`, `section_box_active` (default `true`).
 /// * `plan_view`: `level` required; optional `view_range` (default cut
 ///   1200 mm) and `camera` (default: top-down over the origin).
 /// * `section_view`: `section_plane` required; optional `depth` (mm,
@@ -155,6 +155,8 @@ pub struct CreateView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section_box: Option<Box<BoundingBox3>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_box_active: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view_range: Option<Box<ViewRange>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depth: Option<Length>,
@@ -176,6 +178,7 @@ impl CreateView {
             camera: Some(Box::new(camera)),
             section_plane: None,
             section_box: None,
+            section_box_active: None,
             view_range: None,
             depth: None,
             display_style: None,
@@ -218,6 +221,10 @@ impl Command for CreateView {
             "section box",
         )?;
         only(
+            self.section_box_active.is_none() || is(ViewTypeName::View3D),
+            "section box",
+        )?;
+        only(
             self.depth.is_none() || is(ViewTypeName::SectionView),
             "depth",
         )?;
@@ -236,6 +243,7 @@ impl Command for CreateView {
                 ViewType::View3D {
                     section_plane: self.section_plane.as_deref().copied(),
                     section_box: self.section_box.as_deref().copied(),
+                    section_box_active: self.section_box_active.unwrap_or(true),
                 },
                 self.camera
                     .as_deref()
@@ -311,8 +319,9 @@ impl Command for CreateView {
 ///
 /// * `camera`, `display_style`, `phase`, `phase_filter`, `name`: any view.
 /// * `section_plane`: 3D views (`null` removes the cut) and section views
-///   (required, cannot be cleared); `section_box`: 3D views; `view_range`:
-///   plan views; `depth`: section views.
+///   (required, cannot be cleared); `section_box`, `section_box_active`
+///   (off keeps the box): 3D views; `view_range`: plan views; `depth`:
+///   section views.
 /// * `hide` adds elements to the view's hidden list, `unhide` removes them,
 ///   `unhide_all` empties it first; `hidden_tags` replaces the hidden tags.
 ///
@@ -341,6 +350,8 @@ pub struct SetView {
         skip_serializing_if = "Option::is_none"
     )]
     pub section_box: Option<Option<Box<BoundingBox3>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_box_active: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view_range: Option<Box<ViewRange>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -373,6 +384,7 @@ impl SetView {
             display_style: None,
             section_plane: None,
             section_box: None,
+            section_box_active: None,
             view_range: None,
             depth: None,
             hide: Vec::new(),
@@ -429,6 +441,14 @@ impl Command for SetView {
             }
             match &mut view.view_type {
                 ViewType::View3D { section_box, .. } => *section_box = b,
+                _ => return Err(no("section box")),
+            }
+        }
+        if let Some(on) = self.section_box_active {
+            match &mut view.view_type {
+                ViewType::View3D {
+                    section_box_active, ..
+                } => *section_box_active = on,
                 _ => return Err(no("section box")),
             }
         }

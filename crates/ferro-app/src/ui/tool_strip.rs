@@ -65,6 +65,13 @@ pub fn drawing_enabled(app: &FerroApp) -> bool {
     app.editing_form().is_some() || app.selection.is_empty()
 }
 
+/// Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
+pub fn tool_drawable(app: &FerroApp, k: ToolKind) -> bool {
+    !is_drawing_tool(k)
+        || drawing_enabled(app)
+        || (k == ToolKind::PushPull && app.editing.is_some())
+}
+
 /// Frame of the strip: the panel colour with a hairline on the right.
 pub fn frame(style: &egui::Style) -> egui::Frame {
     egui::Frame::new()
@@ -118,7 +125,6 @@ pub fn icon_button(
 
 /// Draw the Tool Strip into `ui` (the left side of the Viewport tab).
 pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
-    let draw_ok = drawing_enabled(app);
     let dim = super::options_bar::dim_now(app);
     app.dimmed.tool_strip = dim;
     let mut pick = None;
@@ -143,7 +149,7 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
                         }
                         Item::Tool(k) => {
                             let running = app.tool.kind == k;
-                            let enabled = running || (!dim && (!is_drawing_tool(k) || draw_ok));
+                            let enabled = running || (!dim && tool_drawable(app, k));
                             let key = app.keymap.label_for(Target::from_tool(k));
                             let tip = if key.is_empty() {
                                 k.label().to_string()

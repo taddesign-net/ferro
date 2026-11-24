@@ -406,11 +406,10 @@ fn tool_tip(app: &FerroApp, k: ToolKind) -> String {
 }
 
 fn tool_enabled(app: &FerroApp, k: ToolKind) -> bool {
-    !tool_strip::is_drawing_tool(k) || tool_strip::drawing_enabled(app)
+    tool_strip::tool_drawable(app, k)
 }
 
-const DRAW_GATE: &str =
-    "Draws when nothing is selected or inside a Form being edited (double-click a Form)";
+const DRAW_GATE: &str = "Draws when nothing is selected or inside a Form being edited (double-click a Form, or Edit freely in the banner of an edited wall or floor)";
 
 fn tool_large(app: &mut FerroApp, ui: &mut egui::Ui, k: ToolKind) {
     let on = tool_enabled(app, k);
@@ -1165,10 +1164,14 @@ fn view_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
         tool_large(app, ui, ToolKind::Section);
         let has = app.section.is_some();
         let clearable = app.section_state().is_some();
-        let boxed = app.section_state().and_then(|s| s.section_box).is_some();
+        let state = app.section_state();
+        let boxed = state.is_some_and(|s| s.section_box.is_some() && s.box_active);
+        let kept = state.is_some_and(|s| s.section_box.is_some() && !s.box_active);
         if large_button(ui, Icon::ViewIso, "Section Box", true, boxed)
             .on_hover_text(if boxed {
-                "Remove the section box of this 3D view"
+                "Turn the section box off (its extents are kept)"
+            } else if kept {
+                "Turn the section box back on where it was"
             } else {
                 "Add a section box around the selection (or the whole model), 5 % margin; drag its arrows to resize"
             })

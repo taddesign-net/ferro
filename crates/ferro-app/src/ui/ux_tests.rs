@@ -321,10 +321,22 @@ fn ux_section_box_grip_drag_and_undo() {
     h.app.undo();
     h.frames(1);
     assert_eq!(h.app.shown_section_box(), Some(b));
-    // Section Box again removes it.
+    // Section Box again turns it off and keeps its extents (Revit).
     h.app.toggle_section_box();
     h.frames(1);
     assert!(h.app.shown_section_box().is_none());
+    assert!(h.app.scene.section_box.is_none(), "the view is not cut");
+    let st = h.app.section_state().expect("the box is kept");
+    assert_eq!((st.section_box, st.box_active), (Some(b), false));
+    // On again: the same box, not a new default one.
+    h.app.toggle_section_box();
+    h.frames(1);
+    assert_eq!(h.app.shown_section_box(), Some(b));
+    // Undo goes back to off, with the box still kept.
+    h.app.undo();
+    h.frames(1);
+    assert!(h.app.shown_section_box().is_none());
+    assert_eq!(h.app.section_state().and_then(|s| s.section_box), Some(b));
 }
 
 /// A real double-click on a wall and on a Form enters editing and ghosts
@@ -413,4 +425,203 @@ fn ux_double_click_edits_any_element() {
     super::type_edit::finish(&mut h.app);
     h.frames(1);
     assert!(h.app.editing.is_none());
+}
+
+/// The id of the first element of the selection matching `f`.
+fn selected(h: &Harness, f: impl Fn(&ferro_core::Element) -> bool) -> ElementId {
+    *h.app
+        .selection
+        .iter()
+        .find(|id| h.app.doc().get(**id).is_some_and(&f))
+        .expect("a matching element in the selection")
+}
+
+/// Mirror (drawn axis): once the axis is set the mirrored result shows as
+/// a ghost and the original stays where it is; nothing is committed until
+/// Enter; Esc goes back to picking the axis (ADR 0017 amendment).
+#[test]
+#[ignore]
+fn ux_mirror_shows_a_ghost_until_confirmed() {
+    let mut h = Harness::new("mirror");
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+    ));
+    let bx = selected(&h, |e| e.as_form().is_some());
+    h.app.selection = std::iter::once(bx).collect();
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-2000.0, -3000.0, 0.0),
+        max: Point3::new(9000.0, 5000.0, 2000.0),
+    }));
+    h.app.tool_options.mirror_draw = true;
+    h.app.set_tool(ToolKind::Mirror);
+    h.frames(2);
+    let a = h.screen(Point3::new(5000.0, -2500.0, 0.0));
+    let b = h.screen(Point3::new(5000.0, 4500.0, 0.0));
+    h.click(a);
+    let before = h.app.doc().clone();
+    let undo = h.app.session.undo_name().map(str::to_string);
+    h.click(b);
+    h.frames(1);
+    assert!(
+        h.app.tool.awaiting_confirm(),
+        "the axis is set, not committed"
+    );
+    assert!(
+        ferro_scene::same_doc(&before, h.app.doc()),
+        "document unchanged"
+    );
+    assert_eq!(h.app.session.undo_name().map(str::to_string), undo);
+    assert_eq!(h.app.ghost.elements, [bx], "the mirrored box is a ghost");
+    assert!(
+        h.app
+            .scene
+            .scene
+            .document()
+            .is_some_and(|d| ferro_scene::same_doc(d, h.app.doc())),
+        "the original is drawn where it is"
+    );
+    // Esc: back to picking the axis, the command still runs.
+    h.key(Key::Escape);
+    h.frames(1);
+    assert!(!h.app.tool.awaiting_confirm());
+    assert_eq!(h.app.tool.kind, ToolKind::Mirror);
+    h.click(a);
+    h.click(b);
+    h.frames(1);
+    assert!(h.app.tool.awaiting_confirm());
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("mirror_elements"));
+    let moved = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
+    assert!(moved.min.x > 7000.0, "{moved:?}");
+    assert!(h.app.ghost.elements.is_empty());
+}
+
+/// Align: the face under the cursor is highlighted before and after it is
+/// picked; the target's result shows as a ghost with the original in
+/// place; a second click confirms.
+#[test]
+#[ignore]
+fn ux_align_highlights_references_and_ghosts_the_result() {
+    use crate::tools::RefMark;
+    let mut h = Harness::new("align");
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+    ));
+    let tall = selected(&h, |e| e.as_form().is_some());
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 3000, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
+    ));
+    let low = selected(&h, |e| e.as_form().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.app.set_tool(ToolKind::Align);
+    h.frames(2);
+    let ref_at = h.screen(Point3::new(1000.0, 1000.0, 2000.0));
+    h.step(vec![Event::PointerMoved(ref_at)]);
+    h.frames(1);
+    assert!(
+        matches!(h.app.ghost.marks[..], [(RefMark::Face(e, _), false)] if e == tall),
+        "the hovered face is highlighted: {:?}",
+        h.app.ghost.marks
+    );
+    h.click(ref_at);
+    let target_at = h.screen(Point3::new(4000.0, 1000.0, 1000.0));
+    h.step(vec![Event::PointerMoved(target_at)]);
+    h.frames(1);
+    let marks = h.app.ghost.marks.clone();
+    assert!(
+        matches!(marks.first(), Some((RefMark::Face(e, _), true)) if *e == tall),
+        "the picked reference stays highlighted: {marks:?}"
+    );
+    assert!(
+        matches!(marks.last(), Some((RefMark::Face(e, _), false)) if *e == low),
+        "{marks:?}"
+    );
+    assert_eq!(h.app.ghost.elements, [low], "a live ghost of the result");
+    let before = h.app.doc().clone();
+    h.click(target_at);
+    h.frames(1);
+    assert!(h.app.tool.awaiting_confirm());
+    assert!(ferro_scene::same_doc(&before, h.app.doc()), "not moved yet");
+    assert_eq!(h.app.ghost.elements, [low]);
+    h.click(target_at);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("align_elements"));
+    let b = h.app.doc().get(low).and_then(|e| e.bounding_box()).unwrap();
+    assert!((b.max.z - 2000.0).abs() < 1e-6, "{b:?}");
+}
+
+/// Editing a wall of a type: the wall is emphasised (stronger tint and
+/// outline) above the type's other instances; Push/Pull works on it;
+/// other elements' faces are not picked; *Edit freely* turns it into a
+/// Form edited in place, where every drawing tool works.
+#[test]
+#[ignore]
+fn ux_edited_element_is_emphasised_and_edits_freely() {
+    use super::tool_strip::tool_drawable;
+    use super::type_edit::{emphasized, free_target, highlighted};
+    let mut h = Harness::new("emph");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
+    ));
+    let w1 = selected(&h, |e| e.as_wall().is_some());
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 4000, 0], "end": [6000, 4000, 0]}),
+    ));
+    let w2 = selected(&h, |e| e.as_wall().is_some() && e.id != w1);
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 1000, "y": 7000, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+    ));
+    let other = selected(&h, |e| e.as_form().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let wb = h.app.doc().get(w1).and_then(|e| e.bounding_box()).unwrap();
+    let at = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
+    h.double_click(h.screen(at));
+    assert!(h.app.editing.is_some());
+    assert_eq!(emphasized(&h.app), std::iter::once(w1).collect());
+    assert_eq!(h.app.scene.emphasis, std::iter::once(w1).collect());
+    let tinted = highlighted(&h.app).expect("type editing tints instances");
+    assert!(tinted.contains(&w2) && tinted.contains(&w1));
+    assert!(
+        !h.app.scene.emphasis.contains(&w2),
+        "lighter than the edited one"
+    );
+    assert!(tool_drawable(&h.app, ToolKind::PushPull));
+    assert!(!tool_drawable(&h.app, ToolKind::Rectangle));
+    // Faces of elements outside the edit are not picked while editing.
+    let ob = h
+        .app
+        .doc()
+        .get(other)
+        .and_then(|e| e.bounding_box())
+        .unwrap();
+    let top = Point3::new(ob.center().x, ob.center().y, ob.max.z);
+    h.step(vec![Event::PointerMoved(h.screen(top))]);
+    h.frames(1);
+    let s = h.app.last_snap.expect("a snap on the box top");
+    assert!(s.element.is_none() && s.face.is_none(), "{s:?}");
+    // Edit freely.
+    assert_eq!(free_target(&h.app), Some(w1));
+    super::type_edit::edit_freely(&mut h.app, w1);
+    h.frames(1);
+    assert_eq!(h.app.editing, Some(EditState::Form(w1)));
+    assert!(h.app.doc().get(w1).is_some_and(|e| e.as_form().is_some()));
+    assert!(tool_drawable(&h.app, ToolKind::Rectangle));
+    assert_eq!(h.app.scene.emphasis, std::iter::once(w1).collect());
+    // Cancel undoes the freeze with the rest of the edit.
+    super::type_edit::cancel(&mut h.app);
+    h.frames(1);
+    assert!(h.app.doc().get(w1).is_some_and(|e| e.as_wall().is_some()));
+    assert!(h.app.scene.emphasis.is_empty());
 }

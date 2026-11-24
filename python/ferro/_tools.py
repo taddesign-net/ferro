@@ -3059,6 +3059,7 @@ def create_view(
     phase: Optional[int] = None,
     phase_filter: Optional[Literal["show_all", "show_complete", "show_new", "show_previous_and_demo", "show_previous_and_new", "show_demo_and_new", "no_overrides"]] = None,
     section_box: Optional[Dict[str, Any]] = None,
+    section_box_active: Optional[bool] = None,
     section_plane: Optional[Dict[str, Any]] = None,
     view_range: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -3085,8 +3086,11 @@ def create_view(
             graphics (default show_all). One of: show_all, show_complete, show_new,
             show_previous_and_demo, show_previous_and_new, show_demo_and_new,
             no_overrides. Optional.
-        section_box: 3D views: only what is inside is drawn (stored; not drawn by the
-            app yet). Optional.
+        section_box: 3D views: only what is inside is drawn while section_box_active is
+            on. Optional.
+        section_box_active: 3D views (Revit Section Box check box): whether section_box
+            limits the view; false keeps the box so true restores it (default true).
+            Optional.
         section_plane: Cutting plane: geometry on the side the normal points to is not
             drawn. Optional.
         view_range: Plan views (Revit View Range), offsets from the level; view_depth ≤
@@ -3112,6 +3116,8 @@ def create_view(
         args["phase_filter"] = phase_filter
     if section_box is not None:
         args["section_box"] = section_box
+    if section_box_active is not None:
+        args["section_box_active"] = section_box_active
     if section_plane is not None:
         args["section_plane"] = section_plane
     if view_range is not None:
@@ -3132,6 +3138,7 @@ def set_view(
     phase: Optional[int] = None,
     phase_filter: Optional[Literal["show_all", "show_complete", "show_new", "show_previous_and_demo", "show_previous_and_new", "show_demo_and_new", "no_overrides"]] = None,
     section_box: Optional[Dict[str, Any]] = None,
+    section_box_active: Optional[bool] = None,
     section_plane: Optional[Dict[str, Any]] = None,
     unhide: Optional[Sequence[int]] = None,
     unhide_all: Optional[bool] = None,
@@ -3161,8 +3168,11 @@ def set_view(
             graphics (default show_all). One of: show_all, show_complete, show_new,
             show_previous_and_demo, show_previous_and_new, show_demo_and_new,
             no_overrides. Optional.
-        section_box: 3D views: only what is inside is drawn (stored; not drawn by the
-            app yet). Optional.
+        section_box: 3D views: only what is inside is drawn while section_box_active is
+            on. Optional.
+        section_box_active: 3D views (Revit Section Box check box): whether section_box
+            limits the view; false keeps the box so true restores it (default true).
+            Optional.
         section_plane: Cutting plane: geometry on the side the normal points to is not
             drawn. Optional.
         unhide: Elements to show again. Optional.
@@ -3194,6 +3204,8 @@ def set_view(
         args["phase_filter"] = phase_filter
     if section_box is not None:
         args["section_box"] = section_box
+    if section_box_active is not None:
+        args["section_box_active"] = section_box_active
     if section_plane is not None:
         args["section_plane"] = section_plane
     if unhide is not None:

@@ -164,7 +164,8 @@ fn view_props(mut base: Value) -> Value {
     let common = json!({
         "camera": {"type":"object","description":"Camera; points in mm","properties":{"eye": point("Camera position"), "target": point("Point looked at"), "up": point("Up direction"), "projection": {"type":"string","enum":["perspective","parallel"]}, "fov_y": {"type":["number","string"],"description":"Vertical field of view, degrees (default 45)"}},"required":["eye","target","up"]},
         "section_plane": plane,
-        "section_box": {"type":["object","null"],"description":"3D views: only what is inside is drawn (stored; not drawn by the app yet)","properties":{"min": point("Lowest corner"), "max": point("Highest corner")},"required":["min","max"]},
+        "section_box": {"type":["object","null"],"description":"3D views: only what is inside is drawn while section_box_active is on","properties":{"min": point("Lowest corner"), "max": point("Highest corner")},"required":["min","max"]},
+        "section_box_active": {"type":"boolean","description":"3D views (Revit Section Box check box): whether section_box limits the view; false keeps the box so true restores it (default true)"},
         "view_range": {"type":"object","description":"Plan views (Revit View Range), offsets from the level; view_depth ≤ bottom ≤ cut_height ≤ top","properties":{"top": length(), "cut_height": length(), "bottom": length(), "view_depth": length()},"required":["top","cut_height","bottom","view_depth"]},
         "depth": length(),
         "display_style": {"type":"string","enum":["shaded","x_ray","wireframe","hidden_line"]},

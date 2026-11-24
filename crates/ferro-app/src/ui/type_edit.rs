@@ -405,6 +405,58 @@ pub fn highlighted(app: &FerroApp) -> Option<HashSet<ElementId>> {
     Some(set)
 }
 
+/// The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
+pub fn emphasized(app: &FerroApp) -> HashSet<ElementId> {
+    match app.editing {
+        None => HashSet::new(),
+        Some(EditState::Form(e)) | Some(EditState::Element(e)) => std::iter::once(e).collect(),
+        Some(EditState::Type { type_id, .. }) => app
+            .selection
+            .iter()
+            .copied()
+            .filter(|e| {
+                app.doc()
+                    .get(*e)
+                    .is_some_and(|x| x.type_id == Some(type_id))
+            })
+            .collect(),
+    }
+}
+
+/// The one edited parametric wall or floor that the banner's *Edit freely* would freeze.
+pub fn free_target(app: &FerroApp) -> Option<ElementId> {
+    let e = match app.editing? {
+        EditState::Form(_) => return None,
+        EditState::Element(e) => e,
+        EditState::Type { .. } => {
+            let picked = emphasized(app);
+            if picked.len() != 1 {
+                return None;
+            }
+            picked.into_iter().next()?
+        }
+    };
+    let el = app.doc().get(e)?;
+    matches!(el.body, ElementBody::Wall(_) | ElementBody::Floor(_)).then_some(e)
+}
+
+/// Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
+pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
+    let cmd = ferro_core::ops::geometry_source::SetGeometrySource {
+        element,
+        source: ferro_core::model::GeometrySource::Direct,
+    };
+    if app.run(cmd.into()) {
+        app.editing = Some(EditState::Form(element));
+        app.selection.clear();
+        app.sub_sel.clear();
+        app.say(
+            "Editing freely: draw on its faces, push / pull, move faces and edges; category, type and data stay; Esc to finish",
+            false,
+        );
+    }
+}
+
 /// The banner at the top centre of the viewport while something is
 /// edited: "Editing type <name> — changes apply to N elements · Finish" or
 /// "Editing Form <name> — Finish (Esc)". Its Finish button leaves.
@@ -435,6 +487,8 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     };
     let button = "Finish (Esc)";
     let cancel_label = "Cancel";
+    let free = free_target(app);
+    let free_label = "Edit freely";
     let font = egui::FontId::proportional(13.0);
     let text_w = ui
         .painter()
@@ -453,7 +507,16 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         .size()
         .x
         + 18.0;
-    let size = Vec2::new(text_w + button_w + cancel_w + 42.0, 30.0);
+    let free_w = if free.is_some() {
+        ui.painter()
+            .layout_no_wrap(free_label.to_string(), font.clone(), Color32::WHITE)
+            .size()
+            .x
+            + 24.0
+    } else {
+        0.0
+    };
+    let size = Vec2::new(text_w + free_w + button_w + cancel_w + 42.0, 30.0);
     let top = viewport_rect.top() + 10.0;
     let rect = egui::Rect::from_min_size(
         egui::pos2(viewport_rect.center().x - size.x / 2.0, top),
@@ -511,6 +574,25 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     );
     if resp.clicked() {
         finish(app);
+    }
+    if let Some(e) = free {
+        let f_rect = egui::Rect::from_min_size(
+            egui::pos2(b_rect.left() - free_w - 6.0, rect.top() + 4.0),
+            Vec2::new(free_w, rect.height() - 8.0),
+        );
+        let r = ui
+            .put(
+                f_rect,
+                egui::Button::new(RichText::new(free_label).color(theme.on_accent))
+                    .fill(theme.primary)
+                    .corner_radius(CornerRadius::same(11)),
+            )
+            .on_hover_text(
+                "Freeze this element's shape and edit it like a Form: draw on its faces, push / pull, move faces and edges (category, type and data stay; Properties › Make parametric goes back)",
+            );
+        if r.clicked() {
+            edit_freely(app, e);
+        }
     }
     let cancel = ui
         .put(

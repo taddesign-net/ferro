@@ -56,8 +56,10 @@ pub struct ViewState {
 pub struct SectionState {
     /// The view's section plane (mm, model coordinates), if any.
     pub plane: Option<SectionPlane>,
-    /// The view's section box (mm), if any.
+    /// The view's section box (mm), if any, kept while it is off.
     pub section_box: Option<BoundingBox3>,
+    /// Whether the section box limits the view (`View.section_box_active`).
+    pub box_active: bool,
     /// `false` while the indicator's Hide is on.
     pub shown: bool,
 }
@@ -464,7 +466,12 @@ impl FerroApp {
                 false
             }
             _ => {
-                let ok = self.edit_view(|c| c.section_box = Some(b.map(Box::new)));
+                let ok = self.edit_view(|c| {
+                    if b.is_some() {
+                        c.section_box_active = Some(true);
+                    }
+                    c.section_box = Some(b.map(Box::new));
+                });
                 if ok {
                     self.views.section_hidden = false;
                 }
@@ -473,12 +480,25 @@ impl FerroApp {
         }
     }
 
+    /// Turn the 3D view's section box on / off keeping its extents (one `set_view`).
+    pub(crate) fn set_section_box_active(&mut self, on: bool) -> bool {
+        let ok = self.edit_view(|c| c.section_box_active = Some(on));
+        if ok {
+            self.views.section_hidden = false;
+        }
+        ok
+    }
+
     /// The section indicator's state: `Some` while the active view is a 3D
     /// view (or the in-memory default) with a section plane or box.
     pub(crate) fn section_state(&self) -> Option<SectionState> {
-        let section_box = match self.views.loaded.as_ref().map(|v| &v.view_type) {
-            Some(ViewType::View3D { section_box, .. }) => *section_box,
-            None => None,
+        let (section_box, box_active) = match self.views.loaded.as_ref().map(|v| &v.view_type) {
+            Some(ViewType::View3D {
+                section_box,
+                section_box_active,
+                ..
+            }) => (*section_box, *section_box_active),
+            None => (None, true),
             Some(_) => return None,
         };
         if self.section.is_none() && section_box.is_none() {
@@ -487,6 +507,7 @@ impl FerroApp {
         Some(SectionState {
             plane: self.section,
             section_box,
+            box_active,
             shown: !self.views.section_hidden,
         })
     }
