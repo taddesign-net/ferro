@@ -54,7 +54,13 @@ const LENGTH_FIELDS: &[&str] = &[
     // wave1 WP8 kernel and model curves
 ];
 const POINT_FIELDS: &[&str] = &[
-    "origin", "center", "vector", "start", "end", "mid", "normal",
+    "origin",
+    "center",
+    "vector",
+    "start",
+    "end",
+    "mid",
+    "normal",
     // wave1 WP2 curves
     // wave1 WP3 families
     "point",

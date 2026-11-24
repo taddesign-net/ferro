@@ -2321,7 +2321,7 @@
       "name": "set_element_type"
     },
     {
-      "description": "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. Returns {element}.",
+      "description": "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. slope {edge, angle} tilts the top from one outline edge (Revit slope arrow; ferro.floor.slope_edge when the edge does not exist). Returns {element}.",
       "inputSchema": {
         "properties": {
           "floor_type": {
@@ -2382,6 +2382,30 @@
             },
             "minItems": 3,
             "type": "array"
+          },
+          "slope": {
+            "description": "The surface rises from outline edge `edge` (edge i runs from point i to the next; it stays at the element's height) at `angle`, into the outline; negative falls. null = flat.",
+            "properties": {
+              "angle": {
+                "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "edge": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "edge",
+              "angle"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2615,7 +2639,7 @@
       "name": "set_wall"
     },
     {
-      "description": "Change a floor's outline (points [x, y]), holes or offset. Omitted fields keep their value.",
+      "description": "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
       "inputSchema": {
         "properties": {
           "floor": {
@@ -2669,6 +2693,30 @@
             },
             "minItems": 3,
             "type": "array"
+          },
+          "slope": {
+            "description": "The surface rises from outline edge `edge` (edge i runs from point i to the next; it stays at the element's height) at `angle`, into the outline; negative falls. null = flat.",
+            "properties": {
+              "angle": {
+                "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "edge": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "edge",
+              "angle"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4365,6 +4413,3209 @@
         "type": "object"
       },
       "name": "get_family"
+    },
+    {
+      "description": "Create a roof type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom, each {function, thickness, material?}. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_roof_type"
+    },
+    {
+      "description": "Edit a roof type in place (layers from top to bottom), like set_floor_type: same id and uid, every roof of this type regenerates. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id (with thickness)",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roof_type": {
+            "description": "Roof type id",
+            "type": "integer"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "roof_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_roof_type"
+    },
+    {
+      "description": "Create a roof (Revit roof by footprint / by extrusion). By footprint: `points` [x, y] give a convex plan outline (e.g. the outer faces of the walls); every edge defines a slope (hip roof) unless `edges` sets defines_slope false for some (two opposite gable edges = gable roof, one sloped edge = shed, none = flat). The underside of each sloped plane passes through its edge at the roof base (level elevation + base_offset); the type thickness sits on top. overhang reaches past the edges; cut_off cuts the roof flat at that height above the base. By extrusion: `profile` points [x, y, z] (z above the roof base) in one vertical plane give the top of the roof as an open chain, swept from extrusion_start to extrusion_end along the horizontal normal on the right of the chain (first to last point). Defaults: slope 30 degrees, overhang 0, type \"Generic - 300mm\". Fails with ferro.roof.open_footprint, ferro.roof.self_intersecting, ferro.roof.concave_footprint (split into convex roofs), ferro.roof.no_slope, ferro.roof.profile_closed, ferro.roof.zero_depth, ferro.geom.not_planar, ferro.geom.short_curve. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "cut_off": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "edges": {
+            "description": "One entry per footprint edge (edge i runs from point i to the next). Omitted fields take the call's slope / overhang.",
+            "items": {
+              "properties": {
+                "defines_slope": {
+                  "description": "true (default) = a roof plane rises from this edge; false = a vertical gable end",
+                  "type": "boolean"
+                },
+                "overhang": {
+                  "description": "How far the roof reaches past the edge (length, not negative)",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "slope": {
+                  "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "extrusion_end": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "extrusion_start": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Base level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "overhang": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Footprint vertex (z ignored) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "profile": {
+            "items": {
+              "description": "Profile point [x, y, z] [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "roof_type": {
+            "description": "Optional roof type id",
+            "type": "integer"
+          },
+          "slope": {
+            "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_roof"
+    },
+    {
+      "description": "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "cut_off": {
+            "description": "Length, or null to remove",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "edges": {
+            "description": "One entry per footprint edge (edge i runs from point i to the next). Omitted fields take the call's slope / overhang.",
+            "items": {
+              "properties": {
+                "defines_slope": {
+                  "description": "true (default) = a roof plane rises from this edge; false = a vertical gable end",
+                  "type": "boolean"
+                },
+                "overhang": {
+                  "description": "How far the roof reaches past the edge (length, not negative)",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "slope": {
+                  "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "extrusion_end": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "extrusion_start": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "overhang": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Footprint vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "profile": {
+            "items": {
+              "description": "Profile point [x, y, z] [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "roof": {
+            "description": "Roof id",
+            "type": "integer"
+          },
+          "slope": {
+            "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "roof"
+        ],
+        "type": "object"
+      },
+      "name": "set_roof"
+    },
+    {
+      "description": "Create a ceiling type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_ceiling_type"
+    },
+    {
+      "description": "Edit a ceiling type in place (layers from top to bottom), like set_floor_type: same id and uid, every ceiling of this type regenerates. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "ceiling_type": {
+            "description": "Ceiling type id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id (with thickness)",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "ceiling_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_ceiling_type"
+    },
+    {
+      "description": "Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall faces), optional holes. Its underside sits at level elevation + offset (default 2700 mm) and it extends up by the type thickness (default type \"Generic - 25mm\"); slope tilts it from one outline edge. Fails with ferro.ceiling.open_outline, ferro.ceiling.slope_edge. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "ceiling_type": {
+            "description": "Optional ceiling type id",
+            "type": "integer"
+          },
+          "holes": {
+            "items": {
+              "items": {
+                "description": "Vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Vertex (z ignored) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "slope": {
+            "description": "The surface rises from outline edge `edge` (edge i runs from point i to the next; it stays at the element's height) at `angle`, into the outline; negative falls. null = flat.",
+            "properties": {
+              "angle": {
+                "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "edge": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "edge",
+              "angle"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_ceiling"
+    },
+    {
+      "description": "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "ceiling": {
+            "description": "Ceiling id",
+            "type": "integer"
+          },
+          "holes": {
+            "items": {
+              "items": {
+                "description": "Vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "slope": {
+            "description": "The surface rises from outline edge `edge` (edge i runs from point i to the next; it stays at the element's height) at `angle`, into the outline; negative falls. null = flat.",
+            "properties": {
+              "angle": {
+                "description": "Slope: degrees (30, \"30°\"), a ratio \"rise:run\" (\"1:2\") or a grade (\"50%\").",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "edge": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "edge",
+              "angle"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ceiling"
+        ],
+        "type": "object"
+      },
+      "name": "set_ceiling"
+    },
+    {
+      "description": "Create a stair type (Revit stair type): code limits max_riser (default 180 mm) and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm), landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth together). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "landing_thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "max_riser": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "min_tread": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "run_thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "stringer_depth": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "stringer_width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "tread_depth": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_stair_type"
+    },
+    {
+      "description": "Create a stair by component (Revit Stairs with runs and landings). Each run goes from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc) run. Runs climb in order from the level + base_offset to top_level + top_offset, or height (default 3 m). Risers: riser_count, or omitted / 0 = height / the type's max riser, rounded up; they are spread over the runs by length. Landings between runs are automatic, or landings[i] = {type: outline, outline: [[x,y],...]}. Warns ferro.stair.too_steep when a riser is above the type's max or a tread under its min. Returns {element, risers, riser_height_mm, runs: [{risers, tread_mm}]}. Fails with ferro.stair.invalid_run, no_height, too_few_risers, run_overlap.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "landings": {
+            "items": {
+              "properties": {
+                "outline": {
+                  "items": {
+                    "description": "Landing corner [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "enum": [
+                    "auto",
+                    "outline"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "level": {
+            "description": "Base level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "riser_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "properties": {
+                "end": {
+                  "description": "Run end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "location_line": {
+                  "enum": [
+                    "center",
+                    "left",
+                    "right"
+                  ],
+                  "type": "string"
+                },
+                "mid": {
+                  "description": "A point on a spiral run [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "start": {
+                  "description": "Run start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "width": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "stair_type": {
+            "description": "Stair type id",
+            "type": "integer"
+          },
+          "top_level": {
+            "description": "Top level id",
+            "type": "integer"
+          },
+          "top_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "type": "object"
+      },
+      "name": "create_stair"
+    },
+    {
+      "description": "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "landings": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "riser_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run_width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "runs": {
+            "items": {
+              "properties": {
+                "end": {
+                  "description": "Run end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "location_line": {
+                  "enum": [
+                    "center",
+                    "left",
+                    "right"
+                  ],
+                  "type": "string"
+                },
+                "mid": {
+                  "description": "A point on a spiral run [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "start": {
+                  "description": "Run start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "width": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "stair": {
+            "description": "Stair id",
+            "type": "integer"
+          },
+          "top_level": {
+            "description": "Top level id",
+            "type": "integer"
+          },
+          "top_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "stair"
+        ],
+        "type": "object"
+      },
+      "name": "set_stair"
+    },
+    {
+      "description": "Create a railing type: height of the top rail's top above the rail line it follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm) and baluster_spacing between centres (120 mm). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "baluster_spacing": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "baluster_width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "top_rail_diameter": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_railing_type"
+    },
+    {
+      "description": "Create a railing (top rail and balusters): along points (z relative to the level; closed closes the loop), or on a host: a stair (along its runs and landings) or a floor (around its edge), on side left / right (looking up the stair), offset in from the host's edge (default 50 mm). A hosted railing follows its host and is deleted with it. Returns {element}. Fails with ferro.railing.too_short or ferro.railing.no_host.",
+      "inputSchema": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "host": {
+            "description": "Stair or floor id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Rail point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "railing_type": {
+            "description": "Railing type id",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_railing"
+    },
+    {
+      "description": "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing.",
+      "inputSchema": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "host": {
+            "description": "Stair or floor id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "points": {
+            "items": {
+              "description": "Rail point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "railing": {
+            "description": "Railing id",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "railing"
+        ],
+        "type": "object"
+      },
+      "name": "set_railing"
+    },
+    {
+      "description": "Place a room at a point (z ignored) on a level (Revit Room): its boundary comes from the room-bounding walls, columns and room separation lines around the point (parameter ferro.element.room_bounding turns an element off) and follows them; area and volume are computed. Upper limit: top_level + top_offset, else height (default 3 m). A point in no closed region still makes the room, with the warning ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant. Returns {element, enclosed, area_mm2, bounded_by}.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Default Room",
+            "type": "string"
+          },
+          "number": {
+            "description": "Default: next number",
+            "type": "string"
+          },
+          "point": {
+            "description": "Placement point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "top_level": {
+            "description": "Upper limit level id",
+            "type": "integer"
+          },
+          "top_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "point"
+        ],
+        "type": "object"
+      },
+      "name": "create_room"
+    },
+    {
+      "description": "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name.",
+      "inputSchema": {
+        "properties": {
+          "base_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "point": {
+            "description": "Placement point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "room": {
+            "description": "Room id",
+            "type": "integer"
+          },
+          "top_level": {
+            "description": "Upper limit level id",
+            "type": "integer"
+          },
+          "top_offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "name": "set_room"
+    },
+    {
+      "description": "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
+      "inputSchema": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "create_room_separation_lines"
+    },
+    {
+      "description": "Place a text note (Revit Text, SketchUp text). content: plain text, \\n for new lines. Default type: \"2.5 mm\" paper text for view scope, \"Model 250 mm\" for model scope (created on first use). Format applies to the whole note. Returns {element}. Fails with ferro.annotation.empty_text, text_too_long (over 4096 characters), invalid_text_height (paper 0.5 to 100 mm, model 1 mm to 100 m), invalid_text_width, invalid_text_frame (x_dir / up zero or parallel), leader_too_short (an end within 0.01 mm of the text), too_many_leaders (over 16), ferro.model.not_a_view, ferro.model.wrong_type (not a text note type), ferro.model.out_of_extent.",
+      "inputSchema": {
+        "properties": {
+          "align": {
+            "description": "Which point of the text box is at origin (default top left).",
+            "properties": {
+              "horizontal": {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ],
+                "type": "string"
+              },
+              "vertical": {
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "content": {
+            "type": "string"
+          },
+          "facing": {
+            "description": "camera: upright, always facing the screen (default). plane: lying in the plane of x_dir (baseline) and up, e.g. on a face.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "camera",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              "up": {
+                "description": "Up direction of the letters [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "x_dir": {
+                "description": "Baseline direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "format": {
+            "description": "Whole-text format; unset fields come from the type.",
+            "properties": {
+              "bold": {
+                "type": "boolean"
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leaders": {
+            "description": "Leader lines from the text (Revit leaders): free end, optional elbow.",
+            "items": {
+              "properties": {
+                "elbow": {
+                  "description": "Elbow [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "end": {
+                  "description": "Arrow end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "side": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "auto"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "end"
+              ],
+              "type": "object"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "description": "Anchor point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "scope": {
+            "description": "Where it lives: {\"view\": view id} (shown only in that view, deleted with it; Revit view-specific) or \"model\" (3D, every view).",
+            "oneOf": [
+              {
+                "enum": [
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "view": {
+                    "description": "View id",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "text_note_type": {
+            "description": "Text note type id",
+            "type": "integer"
+          },
+          "width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "scope",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "name": "create_text_note"
+    },
+    {
+      "description": "Change a text note: any field of create_text_note; omitted fields keep their value; null clears width, height and each format field (e.g. {\"format\": {\"bold\": null}} = bold from the type). Moving goes through move_elements. Returns {element}. Also fails with ferro.annotation.not_a_text_note. Fails with ferro.annotation.empty_text, text_too_long (over 4096 characters), invalid_text_height (paper 0.5 to 100 mm, model 1 mm to 100 m), invalid_text_width, invalid_text_frame (x_dir / up zero or parallel), leader_too_short (an end within 0.01 mm of the text), too_many_leaders (over 16), ferro.model.not_a_view, ferro.model.wrong_type (not a text note type), ferro.model.out_of_extent.",
+      "inputSchema": {
+        "properties": {
+          "align": {
+            "description": "Which point of the text box is at origin (default top left).",
+            "properties": {
+              "horizontal": {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ],
+                "type": "string"
+              },
+              "vertical": {
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "content": {
+            "type": "string"
+          },
+          "facing": {
+            "description": "camera: upright, always facing the screen (default). plane: lying in the plane of x_dir (baseline) and up, e.g. on a face.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "camera",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              "up": {
+                "description": "Up direction of the letters [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "x_dir": {
+                "description": "Baseline direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "format": {
+            "description": "Whole-text format overrides; null clears one (the type's value applies), omitted keeps it.",
+            "properties": {
+              "bold": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "italic": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "underline": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Height override. Length: number = millimetres, or a string with units; null clears it.",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leaders": {
+            "description": "Leader lines from the text (Revit leaders): free end, optional elbow.",
+            "items": {
+              "properties": {
+                "elbow": {
+                  "description": "Elbow [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "end": {
+                  "description": "Arrow end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "side": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "auto"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "end"
+              ],
+              "type": "object"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "origin": {
+            "description": "Anchor point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "scope": {
+            "description": "Where it lives: {\"view\": view id} (shown only in that view, deleted with it; Revit view-specific) or \"model\" (3D, every view).",
+            "oneOf": [
+              {
+                "enum": [
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "view": {
+                    "description": "View id",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "text_note": {
+            "description": "Text note id",
+            "type": "integer"
+          },
+          "text_note_type": {
+            "description": "Text note type id",
+            "type": "integer"
+          },
+          "width": {
+            "description": "Wrap width. Length: number = millimetres, or a string with units; null clears it.",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text_note"
+        ],
+        "type": "object"
+      },
+      "name": "set_text_note"
+    },
+    {
+      "description": "Create a text note type (Revit TextNoteType): height, size basis (default paper), font (default the bundled Noto Sans), format, leader arrowhead, background. Returns {element}. Fails with ferro.model.invalid_name, duplicate_name, ferro.annotation.invalid_text_height.",
+      "inputSchema": {
+        "properties": {
+          "background": {
+            "enum": [
+              "opaque",
+              "transparent"
+            ],
+            "type": "string"
+          },
+          "font": {
+            "type": "string"
+          },
+          "format": {
+            "description": "Whole-text format; unset fields come from the type.",
+            "properties": {
+              "bold": {
+                "type": "boolean"
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leader_arrowhead": {
+            "enum": [
+              "arrow",
+              "dot",
+              "tick",
+              "none"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_basis": {
+            "description": "paper: height is the printed height (constant screen size until views have a scale). model: real height in the model.",
+            "enum": [
+              "paper",
+              "model"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "height"
+        ],
+        "type": "object"
+      },
+      "name": "create_text_note_type"
+    },
+    {
+      "description": "Edit a text note type in place (Revit Edit Type): same id and uid, every note of the type follows (one undo step). Omitted fields keep their value; format fields set or null to turn off. Returns {element, instances}. Fails with ferro.model.wrong_type, invalid_name, duplicate_name, ferro.annotation.invalid_text_height (also when a note's height override does not fit a new basis).",
+      "inputSchema": {
+        "properties": {
+          "background": {
+            "enum": [
+              "opaque",
+              "transparent"
+            ],
+            "type": "string"
+          },
+          "font": {
+            "type": "string"
+          },
+          "format": {
+            "description": "Whole-text format overrides; null clears one (the type's value applies), omitted keeps it.",
+            "properties": {
+              "bold": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "italic": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "underline": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leader_arrowhead": {
+            "enum": [
+              "arrow",
+              "dot",
+              "tick",
+              "none"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_basis": {
+            "description": "paper: height is the printed height (constant screen size until views have a scale). model: real height in the model.",
+            "enum": [
+              "paper",
+              "model"
+            ],
+            "type": "string"
+          },
+          "text_note_type": {
+            "description": "Text note type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text_note_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_text_note_type"
+    },
+    {
+      "description": "Create a dimension: either references (points or associative element anchors that follow the element) or start + end points. kind aligned (default: true distance), linear (along direction), angular. scope defaults to \"model\"; normal (the dimension plane) to +Z; offset moves the dimension line off the witness points. The value is always measured; text_override replaces it. When an anchor disappears later the dimension keeps its last points and warns ferro.annotation.dimension_reference_lost; deleting a referenced element turns its reference into a point. Returns {element, values} (mm, radians for angular). Fails with ferro.annotation.invalid_dimension (too few references, coincident points within 0.01 mm, zero normal, linear without direction, unknown anchor), invalid_text_height, ferro.model.not_a_view, not_found, wrong_type, out_of_extent.",
+      "inputSchema": {
+        "properties": {
+          "dimension_type": {
+            "description": "Dimension type id",
+            "type": "integer"
+          },
+          "direction": {
+            "description": "Measured direction (linear) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "end": {
+            "description": "Second witness point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "format": {
+            "description": "Whole-text format; unset fields come from the type.",
+            "properties": {
+              "bold": {
+                "type": "boolean"
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "aligned",
+              "linear",
+              "angular"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "normal": {
+            "description": "Dimension plane normal [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "references": {
+            "description": "Witness points in order: {\"kind\": \"point\", \"at\": [x, y, z]} or an associative {\"kind\": \"element\", \"element\": id, \"anchor\": name}. Anchors: wall location_start, location_end, face_exterior, face_interior, core_exterior, core_interior; level / grid datum; door / window center, edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3 (vertex, then one point on each arm).",
+            "items": {
+              "properties": {
+                "anchor": {
+                  "type": "string"
+                },
+                "at": {
+                  "description": "Witness point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "element": {
+                  "description": "Referenced element",
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "point",
+                    "element"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "Where it lives: {\"view\": view id} (shown only in that view, deleted with it; Revit view-specific) or \"model\" (3D, every view).",
+            "oneOf": [
+              {
+                "enum": [
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "view": {
+                    "description": "View id",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "start": {
+            "description": "First witness point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "text_override": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_dimension"
+    },
+    {
+      "description": "Change a dimension: any field of create_dimension except start / end; omitted fields keep their value; null clears direction, text_override, height and each format field. Returns {element, values}. Fails as create_dimension, plus ferro.model.wrong_type when it is not a dimension.",
+      "inputSchema": {
+        "properties": {
+          "dimension": {
+            "description": "Dimension id",
+            "type": "integer"
+          },
+          "dimension_type": {
+            "description": "Dimension type id",
+            "type": "integer"
+          },
+          "direction": {
+            "description": "Measured direction (linear) [x, y, z] in millimetres; null clears it.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "format": {
+            "description": "Whole-text format overrides; null clears one (the type's value applies), omitted keeps it.",
+            "properties": {
+              "bold": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "italic": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "underline": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Text height override. Length: number = millimetres, or a string with units; null clears it.",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "aligned",
+              "linear",
+              "angular"
+            ],
+            "type": "string"
+          },
+          "normal": {
+            "description": "Dimension plane normal [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "references": {
+            "description": "Witness points in order: {\"kind\": \"point\", \"at\": [x, y, z]} or an associative {\"kind\": \"element\", \"element\": id, \"anchor\": name}. Anchors: wall location_start, location_end, face_exterior, face_interior, core_exterior, core_interior; level / grid datum; door / window center, edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3 (vertex, then one point on each arm).",
+            "items": {
+              "properties": {
+                "anchor": {
+                  "type": "string"
+                },
+                "at": {
+                  "description": "Witness point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "element": {
+                  "description": "Referenced element",
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "point",
+                    "element"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "Where it lives: {\"view\": view id} (shown only in that view, deleted with it; Revit view-specific) or \"model\" (3D, every view).",
+            "oneOf": [
+              {
+                "enum": [
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "view": {
+                    "description": "View id",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "text_override": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dimension"
+        ],
+        "type": "object"
+      },
+      "name": "set_dimension"
+    },
+    {
+      "description": "Create a dimension type (Revit DimensionType): text height and basis, font, format, tick mark, witness-line gap and extension. Units and rounding come from the project units. Returns {element}. Fails with ferro.model.invalid_name, duplicate_name, ferro.annotation.invalid_text_height, invalid_dimension (negative gap or extension).",
+      "inputSchema": {
+        "properties": {
+          "font": {
+            "type": "string"
+          },
+          "format": {
+            "description": "Whole-text format; unset fields come from the type.",
+            "properties": {
+              "bold": {
+                "type": "boolean"
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_basis": {
+            "description": "paper: height is the printed height (constant screen size until views have a scale). model: real height in the model.",
+            "enum": [
+              "paper",
+              "model"
+            ],
+            "type": "string"
+          },
+          "tick_mark": {
+            "enum": [
+              "arrow",
+              "dot",
+              "tick",
+              "none"
+            ],
+            "type": "string"
+          },
+          "witness_extension": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "witness_gap": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "height"
+        ],
+        "type": "object"
+      },
+      "name": "create_dimension_type"
+    },
+    {
+      "description": "Edit a dimension type in place: same id and uid, every dimension of the type follows. Omitted fields keep their value. Returns {element, instances}. Fails as create_dimension_type, plus ferro.model.wrong_type.",
+      "inputSchema": {
+        "properties": {
+          "dimension_type": {
+            "description": "Dimension type id",
+            "type": "integer"
+          },
+          "font": {
+            "type": "string"
+          },
+          "format": {
+            "description": "Whole-text format overrides; null clears one (the type's value applies), omitted keeps it.",
+            "properties": {
+              "bold": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "italic": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "underline": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_basis": {
+            "description": "paper: height is the printed height (constant screen size until views have a scale). model: real height in the model.",
+            "enum": [
+              "paper",
+              "model"
+            ],
+            "type": "string"
+          },
+          "tick_mark": {
+            "enum": [
+              "arrow",
+              "dot",
+              "tick",
+              "none"
+            ],
+            "type": "string"
+          },
+          "witness_extension": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "witness_gap": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "dimension_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_dimension_type"
+    },
+    {
+      "description": "Tag one element (Revit Tag: door tag, room tag…): the label shows its data (default: Mark for doors / windows and most elements, Type Mark for walls, name for rooms); \"?\" while the value is empty. The tag is deleted with the element. head defaults to the centre of the element. Default type: one per category, created on first use. Returns {element}. Fails with ferro.annotation.not_taggable (types, materials, views, levels, annotation; a tag type of another category; no head and no geometry), leader_too_short, invalid_text_frame, invalid_text_height, ferro.model.not_a_view, wrong_type, not_found.",
+      "inputSchema": {
+        "properties": {
+          "annotation_tag_type": {
+            "description": "Annotation tag type id",
+            "type": "integer"
+          },
+          "elbow": {
+            "description": "Leader elbow [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "end": {
+            "description": "Leader end (default: the element) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "facing": {
+            "description": "camera: upright, always facing the screen (default). plane: lying in the plane of x_dir (baseline) and up, e.g. on a face.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "camera",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              "up": {
+                "description": "Up direction of the letters [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "x_dir": {
+                "description": "Baseline direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "format": {
+            "description": "Whole-text format; unset fields come from the type.",
+            "properties": {
+              "bold": {
+                "type": "boolean"
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "head": {
+            "description": "Label position [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leader": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scope": {
+            "description": "Where it lives: {\"view\": view id} (shown only in that view, deleted with it; Revit view-specific) or \"model\" (3D, every view).",
+            "oneOf": [
+              {
+                "enum": [
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "view": {
+                    "description": "View id",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "tagged": {
+            "description": "Element to tag",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tagged",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "name": "create_annotation_tag"
+    },
+    {
+      "description": "Tag All (Revit): tag every untagged element of the categories in a view, in one undo step; elements hidden in the view, already tagged in it or without geometry are skipped. Returns {elements} (the new tags). Fails with ferro.model.not_a_view, ferro.annotation.not_taggable.",
+      "inputSchema": {
+        "properties": {
+          "categories": {
+            "description": "Categories to tag, e.g. [\"doors\", \"windows\"]",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leader": {
+            "type": "boolean"
+          },
+          "view": {
+            "description": "View id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "view",
+          "categories"
+        ],
+        "type": "object"
+      },
+      "name": "create_annotation_tags"
+    },
+    {
+      "description": "Change a tag: head, leader (end / elbow; null clears), facing, scope, type, format. Omitted fields keep their value. Returns {element}. Fails as create_annotation_tag, plus ferro.model.wrong_type when it is not a tag.",
+      "inputSchema": {
+        "properties": {
+          "annotation_tag": {
+            "description": "Annotation tag id",
+            "type": "integer"
+          },
+          "annotation_tag_type": {
+            "description": "Annotation tag type id",
+            "type": "integer"
+          },
+          "elbow": {
+            "description": "Leader elbow [x, y, z] in millimetres; null clears it.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "end": {
+            "description": "Leader end [x, y, z] in millimetres; null clears it.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "facing": {
+            "description": "camera: upright, always facing the screen (default). plane: lying in the plane of x_dir (baseline) and up, e.g. on a face.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "camera",
+                  "plane"
+                ],
+                "type": "string"
+              },
+              "up": {
+                "description": "Up direction of the letters [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "x_dir": {
+                "description": "Baseline direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "format": {
+            "description": "Whole-text format overrides; null clears one (the type's value applies), omitted keeps it.",
+            "properties": {
+              "bold": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "italic": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "underline": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "head": {
+            "description": "Label position [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height": {
+            "description": "Text height override. Length: number = millimetres, or a string with units; null clears it.",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "leader": {
+            "type": "boolean"
+          },
+          "scope": {
+            "description": "Where it lives: {\"view\": view id} (shown only in that view, deleted with it; Revit view-specific) or \"model\" (3D, every view).",
+            "oneOf": [
+              {
+                "enum": [
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "view": {
+                    "description": "View id",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "annotation_tag"
+        ],
+        "type": "object"
+      },
+      "name": "set_annotation_tag"
+    },
+    {
+      "description": "Create an annotation tag type for one category: label keys with prefix / suffix (default as the category's default tag), text height (default 2.5 mm paper), format and frame. Returns {element}. Fails with ferro.model.invalid_name, duplicate_name, ferro.annotation.not_taggable (category or blank key), invalid_text_height.",
+      "inputSchema": {
+        "properties": {
+          "font": {
+            "type": "string"
+          },
+          "format": {
+            "description": "Whole-text format; unset fields come from the type.",
+            "properties": {
+              "bold": {
+                "type": "boolean"
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title"
+                ],
+                "type": "string"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "frame": {
+            "enum": [
+              "none",
+              "box",
+              "circle",
+              "ellipse"
+            ],
+            "type": "string"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "Label values in order: key = name, type_name or a parameter key (ferro.common.mark, ferro.common.type_mark…), read from the element, else its type; empty values are left out.",
+            "items": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "suffix": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_basis": {
+            "description": "paper: height is the printed height (constant screen size until views have a scale). model: real height in the model.",
+            "enum": [
+              "paper",
+              "model"
+            ],
+            "type": "string"
+          },
+          "tagged_category": {
+            "description": "Category tagged, e.g. doors",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tagged_category"
+        ],
+        "type": "object"
+      },
+      "name": "create_annotation_tag_type"
+    },
+    {
+      "description": "Edit an annotation tag type in place (its category stays): label, height, basis, font, format, frame. Omitted fields keep their value. Returns {element, instances}. Fails as create_annotation_tag_type, plus ferro.model.wrong_type.",
+      "inputSchema": {
+        "properties": {
+          "annotation_tag_type": {
+            "description": "Annotation tag type id",
+            "type": "integer"
+          },
+          "font": {
+            "type": "string"
+          },
+          "format": {
+            "description": "Whole-text format overrides; null clears one (the type's value applies), omitted keeps it.",
+            "properties": {
+              "bold": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "case": {
+                "description": "Case shown; the text itself is never rewritten",
+                "enum": [
+                  "as_typed",
+                  "upper",
+                  "lower",
+                  "title",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "italic": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "underline": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "frame": {
+            "enum": [
+              "none",
+              "box",
+              "circle",
+              "ellipse"
+            ],
+            "type": "string"
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "Label values in order: key = name, type_name or a parameter key (ferro.common.mark, ferro.common.type_mark…), read from the element, else its type; empty values are left out.",
+            "items": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "suffix": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_basis": {
+            "description": "paper: height is the printed height (constant screen size until views have a scale). model: real height in the model.",
+            "enum": [
+              "paper",
+              "model"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "annotation_tag_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_annotation_tag_type"
     },
     {
       "description": "Elements the user has selected in the Ferro app, with their summaries. Use it for requests like \"make the selected wall taller\".",
