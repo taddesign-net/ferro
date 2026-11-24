@@ -570,6 +570,36 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
 
+- [ ] **M7-16 View Control Bar** ([ADR 0021](../decisions/0021-view-control-bar.md); ADR 0010 amendment item 5)
+  - [x] M7-16.1 ADR 0021, glossary terms (View Control Bar, view scale, `DetailLevel`, `CropRegion`, hidden categories, temporary hide / isolate, reveal hidden elements, temporary view properties), catalog section, team docs @agent-viewbar · branch `m7/w3-viewbar`
+    - accept: `python3 scripts/lint.py` passes; ADR 0021 lists every control with its state kind (view / app)
+  - [ ] M7-16.2 bim-model: `View` fields `scale`, `detail_level` (`DetailLevel`), `crop_region` (`CropRegion`), `crop_view`, `show_crop_region`, `section_box_active` (view_3d), `hidden_categories`; `create_view` / `set_view` arguments incl. `hide_categories` / `unhide_categories`; validation (`invalid_view`, `not_hideable`); defaults for old files; spec 03 §3.11 and 04 (ADR 0021 §3)
+    - accept: `cargo test -p ferro-core view` passes (scale 0 / 1 / 100 000 / 100 001; crop region zero width and at `SHORT_CURVE_TOL`; crop field on a 3D view refused; `crop_view` without a region refused; hiding `views` refused; an old view JSON reads with the defaults and `section_box_active: true`)
+  - [ ] M7-16.3 interop: format decision for the new `View` fields (bump + migration test or additive note in Foundation 06) (blocked: M7-16.2)
+    - accept: a file saved before M7-16.2 opens unchanged; a round trip keeps every new field
+  - [ ] M7-16.4 ai-agents: `create_view` / `set_view` schemas with the new fields, `gen_python` (blocked: M7-16.2)
+    - accept: `cargo test -p ferro-mcp` and `python3 scripts/gen_python.py --check` pass; an agent sets `detail_level: fine` and reads it back with `get_element`
+  - [ ] M7-16.5 app-ui: `ui/view_control_bar.rs`: the 24 pt bar at the bottom of the Viewport dock tab, controls 1–13 and pickers 14–16 in Revit order, per view type enable / disable with reasons (ADR 0021 §1, §8); display style shared with the ribbon
+    - accept: `cargo test -p ferro-app view_control_bar` passes (each view type enables the §8 set; disabled controls have a reason); on screen: a plan view at 1:100, change to 1:50 → one undo step, the bar shows 1:50 after reopening the file
+  - [ ] M7-16.6 app-ui: icons of ADR 0021 §10 in `ui/icons.rs` (brand rules, no glyphs), with the icon sheet test
+    - accept: `cargo test -p ferro-app icons` passes; on screen, checked by a non-author: every bar icon is readable at 22 pt in light and dark mode
+  - [ ] M7-16.7 app-ui + viewport-render: temporary hide / isolate per View tab (element / category, add up, isolate replaces, new elements join an isolate, *Reset*, *Apply to view* → one `set_view`), cyan frame and label; not pickable, not snapped, out of the selection; keys `HH` `HI` `HC` `HR`, permanent hide on `EH` / `VH`, new keymap targets (ADR 0021 §4, §9)
+    - accept: `cargo test -p ferro-app temporary_hide` passes (isolate then create a wall: the wall shows; *Apply* writes one `set_view` and resets; no undo step before *Apply*; no re-mesh on hide); on screen: select a wall, `HI` → only it shows inside a cyan frame, `HR` → all back
+  - [ ] M7-16.8 app-ui + viewport-render: reveal hidden elements mode (magenta frame, hidden elements magenta and pickable, the rest ghosted; *Unhide element / category*, *Show tag*; phase-hidden and voids not revealed; leaves on Esc / tab switch), `RH` (ADR 0021 §5) (blocked: M7-16.2 for categories)
+    - accept: `cargo test -p ferro-app reveal_hidden` passes; on screen: hide a door, `RH` → the door draws magenta, select it, *Unhide element* → one undo step, the door shows after leaving the mode
+  - [ ] M7-16.9 app-ui: temporary view properties (copy edited without undo, purple frame, restore / apply with one `set_view`; *Temporarily apply template…* disabled with reason) (ADR 0021 §6)
+    - accept: `cargo test -p ferro-app temporary_view_properties` passes (three changes in the mode make no undo step; *Apply* makes exactly one)
+  - [ ] M7-16.10 viewport-render: crop region (clip with `crop_view`, frame and four edge grips with `show_crop_region`, auto region on first use) and section box (clip when active, frame and six face grips while selected or in the Section tool, auto box on first use; toggle keeps the box) (ADR 0021 §3, §9) (blocked: M7-16.2)
+    - accept: `cargo test -p ferro-app crop_region section_box` passes (toggling the section box off and on restores the same extents; dragging a grip is one `set_view` on release); on screen, checked by a non-author: a plan cropped to one room shows nothing outside it
+  - [ ] M7-16.11 viewport-render: `scale` drives paper-basis annotation (text, dimension ticks, tag frames) in plan, section and parallel 3D views; perspective keeps constant screen size; `detail_level` drives family detail visibility and layer drawing in cut (ADR 0021 §3, ADR 0016 §3.3) (blocked: M7-16.2, M7-7.13.7)
+    - accept: on screen: a 2.5 mm paper text in a plan at 1:100 measures 250 mm in the model with Tape, at 1:50 measures 125 mm; coarse shows a wall cut as one outline, medium shows its layers
+  - [ ] M7-16.12 app-ui: phase / phase filter and design option pickers at the bar's right; the combination moves from app state to `View.design_options`; *Edit option…* stays app state (ADR 0021 §1, §3) (blocked: M7-16.2)
+    - accept: `cargo test -p ferro-app design_options` passes; on screen: pick option B in view "3D View", switch to another view and back → B still shown; save, reopen → B still shown
+  - [ ] M7-16.13 app-ui: worksharing display menu and active workset picker, disabled with reason until worksharing lands; then wired per ADR 0020 (ADR 0021 §7) (blocked: ADR 0020 implementation)
+    - accept: in a non-workshared document both are disabled with "This project is not workshared"
+  - [ ] M7-16.14 qa-release: corpus file with every new `View` field; `ferro-cli check`; on-screen verification of .5–.12 by a non-author (blocked: M7-16.2–.12)
+    - accept: the corpus gate passes and the verifier ticks each on-screen line
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

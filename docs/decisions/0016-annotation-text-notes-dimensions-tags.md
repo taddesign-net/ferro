@@ -124,6 +124,9 @@ loadable families. It holds
   so paper text is drawn at a **constant screen size**: 1 paper mm = 1 mm
   on screen at 100 % UI scale. When view scale lands (with sheets, not in
   this ADR) the model height becomes paper × scale.
+  *Update (ADR 0021): views get a `scale`; plan, section and parallel 3D
+  views draw paper text at paper × scale, perspective views keep the
+  constant screen size.*
 - `model`: `height` is the real height in the model (mm); it gets smaller
   as the camera moves away.
 

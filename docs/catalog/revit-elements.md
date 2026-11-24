@@ -153,6 +153,32 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 | Group | OST_IOSModelGroups, OST_IOSDetailGroups | S | Create from selection, place, edit | Conflicts with D-71 (no group concept; Form types instead): resolve in ADR | N | P2 |
 | Assembly / part | OST_Assemblies, OST_Parts | S | From selection / split layered element | Parts: divide by drawing a 3D curve on the face | N | P2 |
 
+## View Control Bar
+
+Not elements: the controls Revit puts at the bottom of every view window,
+and where each one lives in Ferro. Spec: [ADR 0021](../decisions/0021-view-control-bar.md).
+**State:** *view* = saved in the `View`, changed by `set_view` (undo, agents);
+*app* = per open View tab, not saved, not undone.
+
+| Revit control | Revit API / setting | Ferro | State | Core · Cmd | Pri |
+|---|---|---|---|---|---|
+| Scale | `View.Scale` | `View.scale` (1 : *n*), menu of ISO 5455 scales + custom | view | N · set_view | P1 |
+| Detail Level | `View.DetailLevel` | `View.detail_level`: coarse / medium / fine (D-69) | view | N · set_view | P1 |
+| Visual Style | `View.DisplayStyle` | `View.display_style` (wireframe, hidden line, shaded, X-ray); realistic / consistent colours disabled until `RenderStyle` (D-49) | view | Y · set_view | P0 |
+| Sun Path, Shadows | `SunAndShadowSettings`, `View.ShadowIntensity` | shown disabled with reason (later ADR) | — | N | P2 |
+| Crop View, Show Crop Region | `View.CropBoxActive`, `View.CropBoxVisible`, `View.CropBox` | `View.crop_view`, `View.show_crop_region`, `View.crop_region` (plan / section) | view | N · set_view | P1 |
+| Temporary View Properties | `View.EnableTemporaryViewPropertiesMode` | copy of the view state edited without undo; restore or apply | app | — | P2 |
+| Temporary Hide/Isolate | `View.HideElementsTemporary`, `IsolateElementsTemporary`, `IsolateCategoriesTemporary`, `DisableTemporaryViewMode` | per View tab; cyan frame; `HH` `HI` `HC` `HR`; *Apply to view* → `set_view` | app | — | P0 |
+| Reveal Hidden Elements | `View.EnableRevealHiddenMode` | magenta mode; *Unhide element / category* → `set_view` (`RH`) | app | — | P0 |
+| Hide in View: Elements / Category | `View.HideElements`, `View.SetCategoryHidden` | `View.hidden_elements` (exists), `View.hidden_categories` (new); `EH`, `VH` | view | partial · set_view | P0 |
+| Section Box | `View3D.IsSectionBoxActive`, `SetSectionBox` | `section_box` (exists) + `section_box_active`; drawn with grips | view | partial · set_view | P0 |
+| Worksharing Display | `View.SetWorksharingDisplayMode` | menu per View tab (ADR 0020 names the modes) | app | N | P1 |
+| Analytical Model | `View.AreAnalyticalModelCategoriesHidden` | shown disabled with reason | — | N | P2 |
+| Active Workset (status bar) | `WorksetTable.SetActiveWorksetId` | picker at the bar's right (ADR 0020) | app | N | P1 |
+| Design Options (status bar) | `DesignOption.GetActiveDesignOptionId`, view *Visibility of design options* | combination picker → `View.design_options`; *Edit option* stays app state | view + app | partial · set_view | P1 |
+| Phase / Phase Filter (view properties) | `VIEW_PHASE`, `VIEW_PHASE_FILTER` | quick picker at the bar's right | view | Y · set_view | P0 |
+| Lock 3D View, Reveal Constraints, Highlight Displacement | `View3D.SaveOrientationAndLock`, … | not in ADR 0021 | — | N | P2 |
+
 ## Gaps: spec or ADR before code
 
 Items 1–4 are decided in [ADR 0015](../decisions/0015-revit-element-set.md) (categories, kinds, commands, waves), with families in ADR 0013, model lines in ADR 0014 and annotation in ADR 0016; item 5 in ADR 0012.
