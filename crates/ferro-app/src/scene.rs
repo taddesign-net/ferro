@@ -31,6 +31,12 @@ pub const EXISTING_EDGE: [f32; 4] = [0.45, 0.46, 0.48, 1.0];
 /// edges, so they stay visible and selectable but read as "not built".
 pub const VOID: [f32; 4] = [0.95, 0.62, 0.20, 0.15];
 pub const VOID_EDGE: [f32; 4] = [0.80, 0.45, 0.10, 1.0];
+/// Elements hidden in the view, drawn while Reveal Hidden Elements is on
+/// (ADR 0021 §5): translucent magenta faces and magenta edges.
+pub const REVEALED: [f32; 4] = [0.86, 0.12, 0.72, 0.45];
+pub const REVEALED_EDGE: [f32; 4] = [0.75, 0.0, 0.62, 1.0];
+/// Ghost opacity of shown elements while Reveal Hidden Elements is on.
+pub const REVEAL_GHOST: f32 = 0.18;
 /// Dash and gap of demolished edges, mm.
 const DASH_MM: f64 = 120.0;
 const GAP_MM: f64 = 80.0;
@@ -47,6 +53,7 @@ struct Chunk {
     void: bool,
     /// Ghost opacity bits (`f32::to_bits`), if ghosted.
     ghost: Option<u32>,
+    revealed: bool,
     tris: Vec<Vertex>,
     lines: Vec<Vertex>,
 }
@@ -61,6 +68,7 @@ struct ListKey {
     phase: Vec<(ElementId, PhaseStatus)>,
     voids: Vec<ElementId>,
     ghost: Vec<(ElementId, u32)>,
+    revealed: Vec<ElementId>,
 }
 
 /// What the cut lines were built for: scene revision, origin, hidden,
@@ -103,6 +111,9 @@ pub struct SceneCache {
     /// Ghosted elements and their opacity (0..1): drawn translucent and
     /// desaturated, after opaque ones (Type editing, ADR 0010 §8). View state.
     pub ghost: HashMap<ElementId, f32>,
+    /// Hidden elements drawn magenta while Reveal Hidden Elements is on
+    /// (ADR 0021 §5). View state.
+    pub revealed: HashSet<ElementId>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -150,6 +161,7 @@ impl SceneCache {
                 v.sort();
                 v
             },
+            revealed: sorted(&self.revealed),
         };
         if self.list_key.as_ref() == Some(&key) {
             return;
@@ -171,12 +183,14 @@ impl SceneCache {
                 .ghost
                 .get(&r.element)
                 .map(|a| a.clamp(0.0, 1.0).to_bits());
+            let revealed = self.revealed.contains(&r.element);
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
                     && c.selected == selected
                     && c.phase == phase
                     && c.void == void
                     && c.ghost == ghost
+                    && c.revealed == revealed
             });
             if !fresh {
                 if let Some(m) = scene.shared_mesh(r.mesh) {
@@ -191,6 +205,7 @@ impl SceneCache {
                             phase,
                             void,
                             ghost.map(f32::from_bits),
+                            revealed,
                         ),
                     );
                     self.rebuilt += 1;
@@ -202,6 +217,7 @@ impl SceneCache {
             // Translucent (demolished) faces go last so opaque faces behind
             // them are already drawn when they blend.
             if void
+                || revealed
                 || ghost.is_some()
                 || matches!(
                     phase,
@@ -286,6 +302,7 @@ fn chunk(
     phase: Option<PhaseStatus>,
     void: bool,
     ghost: Option<f32>,
+    revealed: bool,
 ) -> Chunk {
     // Local → camera-relative: add the record's offset, subtract the origin.
     let shift = r.offset - (origin - Point3::ORIGIN);
@@ -298,6 +315,7 @@ fn chunk(
         Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
     );
     let c = match phase {
+        _ if revealed => REVEALED,
         _ if void => VOID,
         _ if demolished => DEMOLISHED,
         Some(PhaseStatus::Existing) => {
@@ -322,7 +340,7 @@ fn chunk(
     } else {
         c
     };
-    let color = if hidden_line {
+    let color = if hidden_line && !revealed {
         [1.0, 1.0, 1.0, 1.0]
     } else {
         color
@@ -367,6 +385,7 @@ fn chunk(
         }
     }
     let edge = match (ghost, phase) {
+        _ if revealed => REVEALED_EDGE,
         (Some(a), _) => [EDGE[0], EDGE[1], EDGE[2], (a * 1.5).min(1.0) * 0.6],
         _ if selected => SELECT,
         _ if void => VOID_EDGE,
@@ -392,6 +411,7 @@ fn chunk(
         phase,
         void,
         ghost: ghost.map(f32::to_bits),
+        revealed,
         tris,
         lines,
     }

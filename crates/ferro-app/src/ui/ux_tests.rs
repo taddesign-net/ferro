@@ -321,7 +321,7 @@ fn ux_section_box_grip_drag_and_undo() {
     h.app.undo();
     h.frames(1);
     assert_eq!(h.app.shown_section_box(), Some(b));
-    // Section Box again removes it.
+    // Section Box again turns it off (the box is kept, ADR 0021 §3).
     h.app.toggle_section_box();
     h.frames(1);
     assert!(h.app.shown_section_box().is_none());
@@ -413,4 +413,164 @@ fn ux_double_click_edits_any_element() {
     super::type_edit::finish(&mut h.app);
     h.frames(1);
     assert!(h.app.editing.is_none());
+}
+
+/// Two 2 m boxes 5 m apart; returns their ids.
+fn two_boxes(h: &mut Harness) -> (ElementId, ElementId) {
+    let mut ids = Vec::new();
+    for x in [0, 5000] {
+        assert!(h.run(
+            "create_box",
+            json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+        ));
+        ids.push(h.app.session.doc().elements().map(|e| e.id).max().unwrap());
+    }
+    h.app.selection.clear();
+    h.frames(1);
+    (ids[0], ids[1])
+}
+
+/// The View Control Bar has a fixed height: toggling its controls never
+/// moves or resizes the viewport (ADR 0021 §1).
+#[test]
+#[ignore]
+fn ux_view_control_bar_keeps_the_viewport_rect() {
+    let mut h = Harness::new("vcb");
+    let (a, _) = two_boxes(&mut h);
+    let before = h.app.viewport_rect.expect("viewport drawn");
+    assert!(before.height() > 400.0);
+    h.app.selection.insert(a);
+    h.app.temporary_hide(true, false);
+    h.app.toggle_reveal_hidden();
+    h.app.set_view_scale(50);
+    h.app.toggle_section_box();
+    h.frames(2);
+    assert_eq!(
+        h.app.viewport_rect,
+        Some(before),
+        "the viewport did not move"
+    );
+    assert!(before.bottom() <= 900.0 - super::view_control_bar::HEIGHT);
+}
+
+/// Temporary hide / isolate is app state: hides add up, isolate replaces,
+/// nothing goes into undo; Apply to view is one `set_view`.
+#[test]
+#[ignore]
+fn ux_temporary_hide_isolate_and_apply() {
+    let mut h = Harness::new("thi");
+    let (a, b) = two_boxes(&mut h);
+    let steps = h.app.session.undo_name().map(str::to_string);
+    h.app.selection.insert(a);
+    h.app.temporary_hide(true, false);
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&b), "isolate hides the rest");
+    assert!(!h.app.scene.hidden.contains(&a));
+    assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
+    // New elements join the isolate.
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 9000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    ));
+    let c = h.app.session.doc().elements().map(|e| e.id).max().unwrap();
+    h.frames(2);
+    assert!(
+        !h.app.scene.hidden.contains(&c),
+        "what was just drawn shows"
+    );
+    h.app.reset_temporary_hide();
+    h.frames(1);
+    assert!(h.app.scene.hidden.is_empty());
+    // Hide element, then apply to the view.
+    h.app.selection.insert(b);
+    h.app.temporary_hide(false, false);
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&b));
+    assert!(!h.app.selection.contains(&b), "hidden leaves the selection");
+    h.app.apply_temporary_hide();
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("set_view"));
+    assert!(!h.app.temporary_view().is_active());
+    assert!(h.app.hidden.contains(&b), "now hidden in the view itself");
+}
+
+/// Reveal hidden elements draws view-hidden elements (magenta, pickable)
+/// and ghosts the rest; Unhide element is one `set_view`.
+#[test]
+#[ignore]
+fn ux_reveal_hidden_and_unhide() {
+    let mut h = Harness::new("rh");
+    let (a, b) = two_boxes(&mut h);
+    h.app.hide_in_view(vec![b]);
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&b));
+    h.app.toggle_reveal_hidden();
+    h.frames(1);
+    assert!(h.app.scene.revealed.contains(&b));
+    assert!(!h.app.scene.hidden.contains(&b), "drawn and pickable");
+    assert!(h.app.scene.ghost.contains_key(&a), "the rest is ghosted");
+    h.app.selection.insert(b);
+    h.app.unhide_selected(false);
+    h.frames(1);
+    assert!(!h.app.hidden.contains(&b));
+    h.app.toggle_reveal_hidden();
+    h.frames(1);
+    assert!(h.app.scene.revealed.is_empty() && h.app.scene.ghost.is_empty());
+}
+
+/// Section Box off keeps the extents; on again restores them (ADR 0021 §3).
+#[test]
+#[ignore]
+fn ux_section_box_toggle_remembers_the_box() {
+    let mut h = Harness::new("sbt");
+    two_boxes(&mut h);
+    h.app.toggle_section_box();
+    h.frames(1);
+    let b = h.app.shown_section_box().expect("a box");
+    h.app.toggle_section_box();
+    h.frames(1);
+    assert!(h.app.shown_section_box().is_none());
+    assert_eq!(h.app.parked_section_box(), Some(b));
+    h.app.toggle_section_box();
+    h.frames(1);
+    assert_eq!(h.app.shown_section_box(), Some(b), "back where it was");
+}
+
+/// Enable worksharing is one undo step; new elements go to the active
+/// workset; a workset hidden in the view hides its elements.
+#[test]
+#[ignore]
+fn ux_worksets_active_workset_and_visibility() {
+    let mut h = Harness::new("ws");
+    let (a, _) = two_boxes(&mut h);
+    h.app.enable_worksharing();
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("Enable worksharing"));
+    let ws: Vec<ElementId> = h
+        .app
+        .session
+        .doc()
+        .worksets()
+        .iter()
+        .map(|e| e.id)
+        .collect();
+    assert_eq!(ws.len(), 2);
+    assert_eq!(h.app.session.doc().get(a).unwrap().workset, Some(ws[0]));
+    h.app.set_active_workset(ws[1]);
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 9000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    ));
+    let c = h.app.session.doc().elements().map(|e| e.id).max().unwrap();
+    assert_eq!(h.app.session.doc().get(c).unwrap().workset, Some(ws[1]));
+    let shown = ferro_core::model::WorksetVisibility {
+        workset: ws[1],
+        shown: false,
+    };
+    assert!(h
+        .app
+        .edit_view(|v| v.settings.workset_visibility = Some(vec![shown])));
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&c));
+    assert!(!h.app.scene.hidden.contains(&a));
 }

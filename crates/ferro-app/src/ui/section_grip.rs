@@ -308,8 +308,17 @@ impl FerroApp {
     /// `set_view` step.
     pub(crate) fn toggle_section_box(&mut self) {
         if self.section_state().and_then(|s| s.section_box).is_some() {
-            if self.set_view_section_box(None) {
-                self.say("Section box removed (Undo puts it back)", false);
+            if self.set_section_box_active(false) {
+                self.say(
+                    "Section box off; it keeps its extents for when you turn it on again",
+                    false,
+                );
+            }
+            return;
+        }
+        if self.parked_section_box().is_some() {
+            if self.set_section_box_active(true) {
+                self.say("Section box on where it was", false);
             }
             return;
         }

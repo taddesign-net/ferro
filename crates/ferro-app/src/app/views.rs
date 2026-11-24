@@ -171,6 +171,7 @@ impl FerroApp {
     /// picks the document's first view, or the in-memory default.
     pub(crate) fn reset_views(&mut self) {
         self.views = ViewState::default();
+        self.reset_view_control();
         self.apply_default_view_state();
     }
 
@@ -476,8 +477,8 @@ impl FerroApp {
     /// The section indicator's state: `Some` while the active view is a 3D
     /// view (or the in-memory default) with a section plane or box.
     pub(crate) fn section_state(&self) -> Option<SectionState> {
-        let section_box = match self.views.loaded.as_ref().map(|v| &v.view_type) {
-            Some(ViewType::View3D { section_box, .. }) => *section_box,
+        let section_box = match self.views.loaded.as_ref() {
+            Some(v) if matches!(v.view_type, ViewType::View3D { .. }) => v.active_section_box(),
             None => None,
             Some(_) => return None,
         };
@@ -505,6 +506,18 @@ impl FerroApp {
     pub(crate) fn set_section_shown(&mut self, shown: bool) {
         if self.section_state().is_some() {
             self.views.section_hidden = !shown;
+        }
+    }
+
+    /// The active 3D view's stored section box while it is turned off
+    /// (`section_box_active` false); turning it on again restores it.
+    pub(crate) fn parked_section_box(&self) -> Option<BoundingBox3> {
+        match self.views.loaded.as_ref() {
+            Some(v) if !v.section_box_active => match v.view_type {
+                ViewType::View3D { section_box, .. } => section_box,
+                _ => None,
+            },
+            _ => None,
         }
     }
 

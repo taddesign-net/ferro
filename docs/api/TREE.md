@@ -108,6 +108,28 @@ Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the comman
 - fn `target_label` — Where a proposal's changes land, for its bar (ADR 0006): "into option:
 - fn `note_target` — Add `target` to a proposal's targets unless it is there.
 
+### `ferro_app::app::view_control`
+
+State behind the View Control Bar (ADR 0021): the app state of each View tab (temporary hide / isolate, reveal hidden elements) and the user's active workset (ADR 0020 §2.5), plus the bar's actions on view state, each one `set_view`.
+
+- struct `TemporaryView` — Temporary hide / isolate and reveal hidden elements of one View tab
+- fn `TemporaryView::is_active` — `true` while anything is temporarily hidden (the cyan frame).
+- fn `TemporaryView::hides` — `true` if `e` is temporarily hidden.
+- fn `TemporaryView::hide_elements` — Hide elements; hides add up.
+- fn `TemporaryView::hide_categories` — Hide categories; hides add up.
+- fn `TemporaryView::isolate_elements` — Show only `ids`; replaces the temporary state.
+- fn `TemporaryView::isolate_categories` — Show only elements of `cats`; replaces the temporary state.
+- fn `TemporaryView::reset` — *Reset temporary hide / isolate* (reveal mode stays as it is).
+- fn `TemporaryView::adopt` — Elements created while an isolate is active join it (ADR 0021 §4
+- fn `TemporaryView::forget_missing` — Drop elements that no longer exist.
+- fn `TemporaryView::unhide_element` — Unhide one temporarily hidden element (reveal mode's *Unhide
+- fn `TemporaryView::unhide_category` — Unhide a temporarily hidden category.
+- fn `TemporaryView::to_view` — *Apply hide / isolate to view*: what one `set_view` must hide so the
+- fn `is_hideable` — `true` for elements a view can hide (`set_view` `hide`): drawn in the
+- enum `HiddenBy` — Why an element is hidden in a view (reveal mode's label and actions).
+- struct `ViewControlState` — The View Control Bar's app state.
+- fn `auto_crop` — The crop region the app proposes: the view's elements plus 5 % per
+
 ### `ferro_app::app::views`
 
 Views in the app (D-33, M5-22): the screen shows the *active view*, an element of category `Views`; the Views panel creates, renames, switches and deletes views.
@@ -257,6 +279,9 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `EXISTING_EDGE`
 - const `VOID` — Voids (Forms that only cut, M5-5.3): faint translucent faces and dashed
 - const `VOID_EDGE`
+- const `REVEALED` — Elements hidden in the view, drawn while Reveal Hidden Elements is on
+- const `REVEALED_EDGE`
+- const `REVEAL_GHOST` — Ghost opacity of shown elements while Reveal Hidden Elements is on.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
@@ -713,6 +738,19 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `banner` — The banner at the top centre of the viewport while something is
 - fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
 - fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
+
+### `ferro_app::ui::view_control_bar`
+
+The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewport dock tab for the active View, in Revit's order: scale, detail level, display style, sun path, shadows, crop view, show crop region, temporary view properties, temporary hide / isolate, reveal hidden elements, section box, worksharing display, analytical model; then the phase, design option and active workset pickers at the right.
+
+- const `HEIGHT` — Height of the bar, points (ADR 0021 §1).
+- const `TEMPORARY_HIDE_FRAME` — Frame of the viewport while something is temporarily hidden (Revit
+- const `REVEAL_FRAME` — Frame of the viewport while hidden elements are revealed (Revit magenta).
+- const `SCALES` — View scales offered in the menu (Revit's list).
+- const `SUN_REASON` — Reasons shown on disabled controls (app-ui rule).
+- fn `frame` — The bar's frame.
+- fn `view_control_bar` — Draw the bar for the active View.
+- fn `frames` — The frames of the temporary modes over the viewport `rect` (ADR 0021
 
 ### `ferro_app::ui::view_cube`
 
@@ -1469,6 +1507,7 @@ BIM element data (Foundation Spec ch. 3, D-41, D-70): system family types with c
 - fn `Category::is_annotation` — Annotation categories (ADR 0016 §1): text notes, dimensions, tags.
 - fn `Category::is_datum` — Datums: levels, grids and reference planes (ADR 0008 §4). New datums
 - fn `Category::classifiable_form` — Categories a `Form` may be classified as (D-12).
+- fn `Category::is_hideable` — `true` for categories whose elements are drawn, so a view can hide
 
 ### `ferro_core::model::ceiling`
 
@@ -2327,8 +2366,18 @@ Views as elements (D-33, M5-22): `View3D`, `PlanView` and `SectionView`.
 - fn `PhaseFilter::is_default` — `true` for the default filter (left out of files).
 - fn `PhaseFilter::label` — Label for menus (Revit names).
 - fn `PhaseFilter::graphics` — How an element of status `s` is drawn under this filter. Pure and
+- enum `DetailLevel` — How much detail a view draws (Revit `ViewDetailLevel`, D-69).
+- fn `DetailLevel::is_default` — `true` for the default level (left out of files).
+- fn `DetailLevel::label` — Label for menus (Revit names).
+- struct `CropRegion` — A view's crop rectangle (Revit *Crop Region*, ADR 0021 §3.1), in mm in
+- fn `CropRegion::validate` — Check: finite and `min < max` on both axes by more than
+- const `DEFAULT_VIEW_SCALE` — Default view scale (1 : 100).
+- const `MAX_VIEW_SCALE` — Largest view scale (1 : 100 000).
 - struct `View` — A view (D-33): body of an element of category `Views`.
 - fn `View::new` — A view of type `view_type` with `camera`, default style (shaded for
+- fn `View::active_section_box` — The section box that limits drawing: the stored box while
+- fn `View::hides_category` — `true` if category `c` is hidden in this view.
+- fn `View::has_crop` — `true` when the view type has a crop region (plan and section views).
 - fn `View::cut_plane` — The plane cutting the view: a 3D view's optional plane, a section's
 - fn `View::hides` — `true` if `id` is hidden in this view by id (tags not included).
 - fn `validate_section_box` — Check a section box: finite corners and `min < max` by more than
@@ -2336,6 +2385,27 @@ Views as elements (D-33, M5-22): `View3D`, `PlanView` and `SectionView`.
 - fn `Element::as_view` — The view data, if this element is a view.
 - fn `Document::views` — The project's views, sorted by name (then id).
 - fn `Document::view_cut_plane` — The plane cutting view element `view` ([`View::cut_plane`], with a
+
+### `ferro_core::model::workset`
+
+Worksets (ADR 0020 §2, phase 1): the user worksets of a project and the workset every element belongs to.
+
+- struct `Workset` — A user workset (Revit user-created workset). Its name is the element's
+- enum `WorksetKind` — Kind of workset (Revit workset kinds). Only `User` worksets are
+- enum `WorksetRef` — The workset an element belongs to.
+- fn `WorksetRef::kind` — The kind of this workset.
+- enum `WorksharingDisplay` — How a view colours elements by worksharing data (Revit *Worksharing
+- fn `WorksharingDisplay::is_off` — `true` for the default mode (left out of files).
+- fn `WorksharingDisplay::needs_central` — `true` for the modes that read ownership from a central (phase 2).
+- fn `WorksharingDisplay::label` — Label for menus (Revit names).
+- struct `WorksetVisibility` — A view's override of one workset's visibility (Revit *Visibility /
+- fn `workset_of` — The workset `e` belongs to (ADR 0020 §2.2), the one place the rule is
+- fn `takes_user_workset` — `true` when `e` takes a user workset (`Element::workset` is set for it
+- fn `Element::as_workset` — The workset body, if this is a `Worksets` element.
+- fn `Document::worksets` — The user worksets in order (by `order`, then id). Empty in a
+- fn `Document::is_workshared` — `true` once the document has a user workset.
+- fn `Document::default_workset` — The default workset (the one marked `is_default`, else the first);
+- fn `Document::workset_shown_in` — Whether elements of workset `ws` are shown in view `view`: the
 
 ### `ferro_core::ops`
 
@@ -2687,6 +2757,7 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - fn `Session::redo_name`
 - fn `Session::replace_document` — Replace the document (open file); clears history and the cut cache.
 - fn `Session::execute` — Run one command as one transaction (or inside the open group).
+- fn `Session::execute_in_workset` — Run a command and put the elements it creates that take a user
 - fn `Session::execute_in_option` — Run a command inside a design option (ADR 0006, "edit in option"):
 - fn `Session::preview` — Evaluate a command on a copy without changing the session (tool
 - fn `Session::preview_on` — [`Session::preview`] on any document, e.g. one resolved for a
@@ -2766,12 +2837,22 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 
 View commands (D-33, M5-22): create, change and delete views. Each `NAME` is also the MCP tool name.
 
+- struct `ViewSettings` — The view fields of ADR 0021 §3 and ADR 0020 §2.6 / §2.8 that
 - enum `ViewTypeName` — Kind of view to create.
 - struct `CreateView` — Create a view named `name` (unique among views).
 - fn `CreateView::view_3d` — A command creating a 3D view with `camera` and nothing else set.
 - struct `SetView` — Change a view. Every field is optional; a missing field is left as it
 - fn `SetView::new` — A command changing nothing on `view` (set fields afterwards).
 - struct `DeleteView` — Delete a view. Same as `delete_elements` on it, but refuses other
+
+### `ferro_core::ops::workset_commands`
+
+Workset commands (ADR 0020 §2.4, phase 1): the user worksets of a project and the workset of each element. Each `NAME` is also the MCP tool name.
+
+- struct `CreateWorkset` — Create a user workset at the end of the list (Revit *Worksets › New*).
+- struct `SetWorkset` — Change a workset: `name`, `visible_by_default`, `is_default: true`
+- struct `DeleteWorkset` — Delete a workset, moving its elements to `move_to` first (Revit asks
+- struct `SetElementWorkset` — Move elements to a workset (Revit *Workset* parameter). Elements that
 
 ### `ferro_core::topo`
 
@@ -3274,6 +3355,9 @@ Inference engine (D-60): finds the point the user means under the cursor.
 Shared tool surface (D-17, D-44) for MCP and Ferro Link: every kernel command is a tool with the same name, plus read-only tools. Descriptions are written for an AI reader. User units are converted here, at the edge (D-01, D-02): lengths accept numbers (mm) or strings ("3m", "300cm", "10'"), angles are in degrees, points are [x, y, z] in mm.
 
 - fn `list` — Tool definitions (name, description, JSON schema) for commands and the
+- const `WORKSET_DOC` — Schema text of the `workset` argument of creating commands.
+- fn `creates_elements` — Whether the command tool `name` creates elements and so takes
+- fn `with_default_workset` — Apply the user's active workset (ADR 0020 §2.5): when `name` creates
 - const `IN_DESIGN_OPTION_DOC` — Schema text of the `in_design_option` argument (ADR 0006 implementation
 - const `SHARED` — Value of `in_design_option` naming the shared model explicitly.
 - fn `runs_in_design_option` — Whether the command tool `name` takes `in_design_option` (every command

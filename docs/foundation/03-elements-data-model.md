@@ -418,10 +418,10 @@ a command. Geometry is derived from location + parameters + type.
 ## 3.9 Out of scope for v1 (but reserved)
 
 Sheets are a Revit concept Ferro may need for documentation (phases,
-design options and views landed, §3.10–§3.12; worksets are decided in
-ADR 0020, chapter text with M7-15.1.2). `Sheet` is a **reserved name**: do
-not use it for anything else. Sheets, title blocks and view scale are
-intentionally left to Revit. Annotation inside Ferro's own views and model
+design options and views landed, §3.10–§3.12; worksets landed, §3.17).
+`Sheet` is a **reserved name**: do not use it for anything else. Sheets
+and title blocks are intentionally left to Revit (views carry a scale
+since ADR 0021, §3.11). Annotation inside Ferro's own views and model
 (text notes, dimensions, annotation tags) is in scope since ADR 0016 (D-85),
 §3.14.
 
@@ -511,7 +511,7 @@ Its `ViewType` is one of:
 
 | `ViewType` | Revit | Cut |
 |---|---|---|
-| `view_3d` | `View3D` | optional `SectionPlane` and `SectionBox` (the box is stored, not drawn yet) |
+| `view_3d` | `View3D` | optional `SectionPlane` and `SectionBox` (the box limits the view while `section_box_active`) |
 | `plan_view` | `ViewPlan` | horizontal plane at the level + `ViewRange.cut_height` (default 1200 mm); the level is the element's `level_id` |
 | `section_view` | `ViewSection` | its `SectionPlane`, showing `depth` mm beyond it (default 10 m; the far clip is not drawn yet) |
 
@@ -543,6 +543,25 @@ is not *in use*: deleting it clears those views' phase (they show the last
 phase); `delete_phase` with `merge_into` moves views to the phase merged
 into, like elements.
 
+**View Control Bar fields** (ADR 0021 §3, ADR 0020 §2.6 / §2.8), all
+optional in files and set by `create_view` / `set_view` under the same
+names: `scale` (the *n* of 1 : *n*, 1 to 100 000, default 100),
+`detail_level` (coarse / medium / fine, default medium), `crop_region`
+(`CropRegion {min, max}`, mm in the view plane, plan and section views;
+`min < max` by more than `SHORT_CURVE_TOL`), `crop_view` and
+`show_crop_region` (plan and section views; on needs a region),
+`section_box_active` (3D views, default true; off keeps the box),
+`hidden_categories` (sorted, unique; `set_view` takes `hide_categories` /
+`unhide_categories`; materials, phases, views, design options and
+worksets are refused with `ferro.model.not_hideable`),
+`workset_visibility` (a list of `{workset, shown}` overrides sorted by
+workset; absent = the workset's `visible_by_default`; `set_view` replaces
+the list; a non-workset is `ferro.model.invalid_workset`) and
+`worksharing_display` (`off`, `worksets`, `checkout_status`, `owners`,
+`model_updates`). A field the view type does not have is
+`ferro.model.invalid_view`. The overrides' worksets are element
+references (uids in files); deleting a workset drops its overrides.
+
 **Phase filters** (Revit names): show all (default), show complete, show
 new, show previous + demo, show previous + new, show demo + new, no
 overrides. `PhaseFilter::graphics(status)` gives normal / overridden /
@@ -558,6 +577,13 @@ step, so opening and looking never changes a file.
 
 **Interop.** Views are not IFC products and are not exported. They are not
 synced to Revit yet (Revit views need view family types; a later task).
+
+**App state of a View tab** (ADR 0021 §2, §4, §5): temporary hide /
+isolate (by element or category; hides add up, an isolate replaces; new
+elements join an isolate; *Apply to view* turns it into one `set_view`) and
+reveal hidden elements are never saved, never in undo and never seen by
+agents. The View Control Bar at the bottom of the Viewport tab writes view
+state through `set_view` and app state locally.
 
 ## 3.12 Design options (ADR 0006, D-32)
 
@@ -871,3 +897,46 @@ Rules:
    lining thickness / material are stored on curves (`set_<noun>`); a
    fitting stores its sizes and `ferro.mep.angle`. Length, slope and offsets
    are computed on read.
+
+## 3.17 Worksets (ADR 0020 §2, phase 1)
+
+A user `Workset` is an element of category `worksets` (Revit user
+workset; Revit has no category for it, `WorksetTable`) with body
+`{order, visible_by_default, is_default}`; its name is the element's
+`name`, unique ignoring case. Every element belongs to exactly one
+workset, derived by `model::workset::workset_of` (`WorksetRef`):
+
+| `WorksetKind` | Elements | Stored |
+|---|---|---|
+| `view` | a `View` and its view-scope annotation ("View: <name>") | no |
+| `family` | a `Family` and its `FamilyType`s ("Family: <name>") | no |
+| `standards` | other types, materials, phases, option sets and options, worksets ("Project Standards") | no |
+| `user` | everything else | `Element.workset` (a uid in files) |
+
+Rules:
+
+1. A document without worksets carries no workset data. The first
+   `create_workset` makes it workshared: that workset is the default and
+   takes every element that takes a user workset, in the same transaction.
+2. At every commit (`Transaction::finish`), an element that takes a user
+   workset and has none goes to the default workset; a derived one carries
+   none; a reference to a missing workset fails with
+   `ferro.model.invalid_workset`.
+3. Exactly one workset is the default (`set_workset {is_default: true}`
+   moves it). `delete_workset {move_to}` moves its elements first.
+4. The **active workset** is per user, app state: the session runs a
+   creating command with `Session::execute_in_workset`, which records the
+   command and the `set_element_workset` it implies as one journal entry
+   and undo step, so a replay lands the same. Agents and scripts pass
+   `workset` on creating commands (`ferro_tools::with_default_workset`
+   applies the app's active workset when they do not). Copies go to the
+   active workset, not the source's.
+5. Visibility: a workset is shown in a view unless the view's
+   `workset_visibility` hides it or, without an override, its
+   `visible_by_default` is false (§3.11). Hidden worksets are not drawn,
+   picked or snapped to; *Reveal hidden elements* shows them.
+
+Commands: `create_workset`, `set_workset`, `delete_workset`,
+`set_element_workset`; query `list_worksets`; `get_element` adds `workset`
+and `workset_ref` in a workshared document. Ownership, central models and
+open / closed worksets are phase 2 (ADR 0020 §3, §4).

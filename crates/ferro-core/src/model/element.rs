@@ -140,6 +140,8 @@ pub enum ElementBody {
     MepSystem(super::mep::MepSystem),
     /// An MEP system type (ADR 0019 §6).
     MepSystemType(super::mep::MepSystemType),
+    /// A user workset (category `Worksets`, ADR 0020 §2.1).
+    Workset(super::workset::Workset),
 }
 
 impl ElementBody {
@@ -192,6 +194,7 @@ impl ElementBody {
             ElementBody::MepCurveType(_) => "mep_curve_type",
             ElementBody::MepSystem(_) => "mep_system",
             ElementBody::MepSystemType(_) => "mep_system_type",
+            ElementBody::Workset(_) => "workset",
         }
     }
 }
@@ -227,6 +230,11 @@ pub struct Element {
     /// [`Element::pin_moved`]. Omitted from files when `false`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub pinned: bool,
+    /// The user workset (ADR 0020 §2.3), set only for elements whose
+    /// `workset_of` is a user workset in a workshared document. Omitted
+    /// from files when `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<ElementId>,
 }
 
 fn is_false(b: &bool) -> bool {

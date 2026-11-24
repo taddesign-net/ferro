@@ -165,12 +165,22 @@ fn view_props(mut base: Value) -> Value {
     let common = json!({
         "camera": {"type":"object","description":"Camera; points in mm","properties":{"eye": point("Camera position"), "target": point("Point looked at"), "up": point("Up direction"), "projection": {"type":"string","enum":["perspective","parallel"]}, "fov_y": {"type":["number","string"],"description":"Vertical field of view, degrees (default 45)"}},"required":["eye","target","up"]},
         "section_plane": plane,
-        "section_box": {"type":["object","null"],"description":"3D views: only what is inside is drawn (stored; not drawn by the app yet)","properties":{"min": point("Lowest corner"), "max": point("Highest corner")},"required":["min","max"]},
+        "section_box": {"type":["object","null"],"description":"3D views: only what is inside is drawn while section_box_active","properties":{"min": point("Lowest corner"), "max": point("Highest corner")},"required":["min","max"]},
         "view_range": {"type":"object","description":"Plan views (Revit View Range), offsets from the level; view_depth ≤ bottom ≤ cut_height ≤ top","properties":{"top": length(), "cut_height": length(), "bottom": length(), "view_depth": length()},"required":["top","cut_height","bottom","view_depth"]},
         "depth": length(),
         "display_style": {"type":"string","enum":["shaded","x_ray","wireframe","hidden_line"]},
         "phase": {"type":["integer","null"],"description":"Phase shown by the view (null = the last phase)"},
         "phase_filter": {"type":"string","enum":["show_all","show_complete","show_new","show_previous_and_demo","show_previous_and_new","show_demo_and_new","no_overrides"],"description":"Revit phase filter: which statuses are shown and with status graphics (default show_all)"},
+        "scale": {"type":"integer","minimum":1,"maximum":100000,"description":"The n of the view scale 1:n (default 100)"},
+        "detail_level": {"type":"string","enum":["coarse","medium","fine"],"description":"Revit detail level (default medium)"},
+        "crop_region": {"type":["object","null"],"description":"Plan and section views: crop rectangle in the view plane, mm (plan: model x / y)","properties":{"min": {"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}, "max": {"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}},"required":["min","max"]},
+        "crop_view": {"type":"boolean","description":"Plan and section views: clip to the crop region (needs crop_region)"},
+        "show_crop_region": {"type":"boolean","description":"Plan and section views: draw the crop region frame (needs crop_region)"},
+        "section_box_active": {"type":"boolean","description":"3D views: whether the stored section_box limits the view; false keeps the box (Revit Section Box check box)"},
+        "hide_categories": {"type":"array","items":{"type":"string"},"description":"Categories to hide in the view (e.g. walls, furniture); not views, phases, materials, design_options, worksets"},
+        "unhide_categories": {"type":"array","items":{"type":"string"},"description":"Categories to show again"},
+        "workset_visibility": {"type":"array","description":"Replaces the view's workset overrides: [{workset, shown}]; a workset left out uses its visible_by_default","items":{"type":"object","properties":{"workset": id("Workset id"), "shown": {"type":"boolean"}},"required":["workset","shown"]}},
+        "worksharing_display": {"type":"string","enum":["off","worksets","checkout_status","owners","model_updates"],"description":"Colour elements by worksharing data (worksets in phase 1)"},
     });
     if let (Some(b), Some(c)) = (base.as_object_mut(), common.as_object()) {
         for (k, v) in c {
@@ -299,6 +309,17 @@ pub fn list() -> Vec<Value> {
             json!({"target": id("Form to grow"), "other": id("Form to add"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
         tool("intersect_forms", "Intersect two Forms (solid boolean intersection): the target becomes what lies in both. Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Returns lineage and faces as unite_forms. Fails with ferro.kernel.empty_result when they do not overlap.",
             json!({"target": id("Form to trim"), "other": id("Form to intersect with"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
+        // Worksets (ADR 0020 §2).
+        tool("create_workset", "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",
+            json!({"name": {"type":"string"}, "visible_by_default": {"type":"boolean","description":"Shown in views that do not override it (default true)"}}), &["name"]),
+        tool("set_workset", "Rename a workset, change visible_by_default, or make it the default (is_default: true; exactly one workset is the default).",
+            json!({"workset": id("Workset id"), "name": {"type":"string"}, "visible_by_default": {"type":"boolean"}, "is_default": {"type":"boolean"}}), &["workset"]),
+        tool("delete_workset", "Delete a workset. Its elements move to `move_to` first (required when it has elements). The default workset cannot be deleted until another is made default. Fails with ferro.model.workset_in_use.",
+            json!({"workset": id("Workset id"), "move_to": id("Workset that takes its elements")}), &["workset"]),
+        tool("set_element_workset", "Move elements to a user workset (Revit Workset parameter). Views, view annotation, families, types, materials and phases belong to derived worksets and are refused (ferro.model.workset_not_user). Hosted elements do not follow their host.",
+            json!({"elements": ids("Element ids"), "workset": id("Workset id")}), &["elements", "workset"]),
+        tool("list_worksets", "User worksets in order: [{workset, name, default, visible_by_default, kind, elements}] (elements = how many belong to it); empty when the project is not workshared.",
+            json!({}), &[]),
         // Phases (ADR 0006).
         tool("create_phase", "Create a construction phase (Revit Phase), appended at the end or inserted before `before`. Phases are ordered; elements are created / demolished in phases. Dates are YYYY-MM-DD. Returns {element, phases}.",
             json!({"name": {"type":"string"}, "before": id("Optional phase to insert before"), "start_date": {"type":"string","description":"YYYY-MM-DD"}, "end_date": {"type":"string","description":"YYYY-MM-DD"}}), &["name"]),
@@ -421,12 +442,77 @@ pub fn list() -> Vec<Value> {
     ])
     .chain(model_curve_tail())
     .map(with_option_argument)
+    .map(with_workset_argument)
     .collect()
 }
 
 /// The model curve tools, listed after the others.
 fn model_curve_tail() -> Vec<Value> {
     model_curve::tools()
+}
+
+/// Command tools that create elements take an optional `workset`: the new
+/// elements go to that user workset (ADR 0020 §2.5).
+fn with_workset_argument(mut t: Value) -> Value {
+    if t["name"].as_str().is_some_and(creates_elements) {
+        if let Some(p) = t["inputSchema"]["properties"].as_object_mut() {
+            p.insert(
+                "workset".into(),
+                json!({"type": "integer", "description": WORKSET_DOC}),
+            );
+        }
+    }
+    t
+}
+
+/// Schema text of the `workset` argument of creating commands.
+pub const WORKSET_DOC: &str = "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared";
+
+/// Whether the command tool `name` creates elements and so takes
+/// `workset` (`create_*`, `place_*`, `copy_*`, `load_*` commands except
+/// those that create worksets, views, phases or option sets).
+pub fn creates_elements(name: &str) -> bool {
+    AnyCommand::NAMES.contains(&name)
+        && ["create_", "place_", "copy_", "mirror_"]
+            .iter()
+            .any(|p| name.starts_with(p))
+        && !matches!(
+            name,
+            "create_workset"
+                | "create_view"
+                | "create_phase"
+                | "create_option_set"
+                | "create_design_option"
+                | "create_relationship"
+        )
+}
+
+/// Apply the user's active workset (ADR 0020 §2.5): when `name` creates
+/// elements and `args` names no `workset`, the returned arguments name
+/// `active` (`None` leaves them unchanged: the default workset).
+pub fn with_default_workset(name: &str, args: &Value, active: Option<ElementId>) -> Value {
+    let mut args = args.clone();
+    if let (true, Some(w), Some(m)) = (creates_elements(name), active, args.as_object_mut()) {
+        if m.get("workset").is_none_or(Value::is_null) {
+            m.insert("workset".into(), json!(w.0));
+        }
+    }
+    args
+}
+
+/// `list_worksets`: the user worksets in order with their element counts.
+fn list_worksets(doc: &Document) -> Value {
+    let default = doc.default_workset();
+    let rows: Vec<Value> = doc
+        .worksets()
+        .iter()
+        .map(|e| {
+            let n = doc.elements().filter(|x| x.workset == Some(e.id)).count();
+            let vis = e.as_workset().is_none_or(|w| w.visible_by_default);
+            json!({"workset": e.id, "name": e.name, "default": default == Some(e.id), "visible_by_default": vis, "kind": "user", "elements": n})
+        })
+        .collect();
+    json!({"worksets": rows})
 }
 
 /// Every command tool takes an optional `in_design_option`: run it inside
@@ -889,6 +975,11 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("removed".into(), json!(c.removed));
                     m.insert("overridden".into(), json!(c.overridden));
                 }
+                ElementBody::Workset(w) => {
+                    m.insert("order".into(), json!(w.order));
+                    m.insert("visible_by_default".into(), json!(w.visible_by_default));
+                    m.insert("default".into(), json!(w.is_default));
+                }
                 ElementBody::Phase(p) => {
                     m.insert("order".into(), json!(doc.phase_index(e.id)));
                     m.insert("start_date".into(), json!(p.start_date));
@@ -903,6 +994,18 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("hidden_tags".into(), json!(v.hidden_tags));
                     m.insert("phase".into(), json!(v.phase));
                     m.insert("phase_filter".into(), json!(v.phase_filter));
+                    m.insert("scale".into(), json!(v.scale));
+                    m.insert("detail_level".into(), json!(v.detail_level));
+                    m.insert("hidden_categories".into(), json!(v.hidden_categories));
+                    m.insert("worksharing_display".into(), json!(v.worksharing_display));
+                    m.insert("workset_visibility".into(), json!(v.workset_visibility));
+                    if v.has_crop() {
+                        m.insert("crop_region".into(), json!(v.crop_region));
+                        m.insert("crop_view".into(), json!(v.crop_view));
+                        m.insert("show_crop_region".into(), json!(v.show_crop_region));
+                    } else {
+                        m.insert("section_box_active".into(), json!(v.section_box_active));
+                    }
                 }
                 ElementBody::Opening(o) => {
                     m.insert("host".into(), json!(e.host_id));
@@ -1136,6 +1239,10 @@ pub fn detail(doc: &Document, id: ElementId) -> Result<Value, String> {
         }
     }
     v["parameters"] = json!(e.params);
+    if doc.is_workshared() {
+        v["workset"] = json!(e.workset);
+        v["workset_ref"] = json!(ferro_core::model::workset::workset_of(e));
+    }
     // Quantities in display units, e.g. "0.8 W/(m·K)" (key order, deterministic).
     let shown: Map<String, Value> = e
         .params
@@ -1232,6 +1339,18 @@ pub fn call(
         let given = args
             .as_object_mut()
             .and_then(|o| o.remove("in_design_option"));
+        let workset = match args.as_object_mut().and_then(|o| o.remove("workset")) {
+            None | Some(Value::Null) => None,
+            Some(v) => match v.as_u64() {
+                Some(n) if creates_elements(name) => Some(ElementId(n)),
+                Some(_) => {
+                    return Some(err(format!(
+                        "{name} creates no elements; workset does not apply"
+                    )))
+                }
+                None => return Some(err(format!("workset must be a workset id, not {v}"))),
+            },
+        };
         // Not given or "shared": the shared model (hosts apply their own
         // default before calling, see `with_default_design_option`).
         let in_option = match design_option_argument(given.as_ref()) {
@@ -1272,11 +1391,14 @@ pub fn call(
             Ok(c) => c,
             Err(m) => return Some(err(m)),
         };
-        let result = match in_option {
-            Some(o) => {
+        let result = match (in_option, workset) {
+            (Some(o), _) => {
                 session.execute_in_option(o, &ferro_core::model::Combination::primary(), cmd, ctx)
             }
-            None => session.execute(cmd, ctx),
+            (None, Some(w)) if session.doc().is_workshared() => {
+                session.execute_in_workset(w, cmd, ctx)
+            }
+            (None, _) => session.execute(cmd, ctx),
         };
         return Some(match result {
             Ok(o) => Ok(
@@ -1315,6 +1437,7 @@ pub fn call(
         )
         .or_else(err),
         "list_relationships" => Ok(relationships(session.doc(), args)),
+        "list_worksets" => Ok(list_worksets(session.doc())),
         "get_family" => match args.get("family").and_then(Value::as_u64) {
             Some(id) => get_family(session.doc(), ElementId(id)).or_else(err),
             None => err("missing family".into()),
@@ -1764,6 +1887,57 @@ mod tests {
         assert_eq!(q["total"]["demolished"]["count"], 1);
         let d = detail(s.doc(), ElementId(b)).unwrap();
         assert!(d["phase_demolished"].is_u64(), "{d}");
+    }
+
+    #[test]
+    fn workset_argument_lands_new_elements_and_list_worksets_counts() {
+        let tools = list();
+        let wall = tools.iter().find(|t| t["name"] == "create_wall").unwrap();
+        assert!(wall["inputSchema"]["properties"]["workset"].is_object());
+        let mv = tools.iter().find(|t| t["name"] == "move_elements").unwrap();
+        assert!(mv["inputSchema"]["properties"]["workset"].is_null());
+        assert!(tools.iter().any(|t| t["name"] == "list_worksets"));
+        let mut s = session();
+        assert_eq!(
+            ok(&mut s, "list_worksets", json!({}))["worksets"],
+            json!([])
+        );
+        let w1 = ok(&mut s, "create_workset", json!({"name": "Workset1"}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let w2 = ok(&mut s, "create_workset", json!({"name": "Facade"}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let bx = json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"});
+        let a = ok(&mut s, "create_box", bx.clone())["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let args = with_default_workset("create_box", &bx, Some(ElementId(w2)));
+        assert_eq!(args["workset"], json!(w2));
+        let b = ok(&mut s, "create_box", args)["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let mut given = bx.clone();
+        given["workset"] = json!(w1);
+        let kept = with_default_workset("create_box", &given, Some(ElementId(w2)));
+        assert_eq!(kept["workset"], json!(w1), "an explicit workset is kept");
+        let ws = |id: u64| s.doc().get(ElementId(id)).unwrap().workset;
+        assert_eq!(ws(a), Some(ElementId(w1)), "default workset");
+        assert_eq!(ws(b), Some(ElementId(w2)), "active workset");
+        let l = ok(&mut s, "list_worksets", json!({}));
+        assert_eq!(l["worksets"][0]["default"], true);
+        assert_eq!(l["worksets"][1]["elements"], 1);
+        let d = ok(&mut s, "get_element", json!({"element": b}));
+        assert_eq!(d["workset"], json!(w2));
+        assert_eq!(d["workset_ref"]["kind"], "user");
+        let r = call(
+            &mut s,
+            &ExecContext::user(),
+            "move_elements",
+            &json!({"elements": [a], "vector": [1, 0, 0], "workset": w1}),
+        )
+        .expect("handled");
+        assert!(r.is_err(), "workset only on creating commands");
     }
 
     #[test]

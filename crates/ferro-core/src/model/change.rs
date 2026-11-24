@@ -24,13 +24,14 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Fields of an element that hold another element's id.
-pub const REF_FIELDS: [&str; 6] = [
+pub const REF_FIELDS: [&str; 7] = [
     "level_id",
     "type_id",
     "host_id",
     "design_option",
     "phase_created",
     "phase_demolished",
+    "workset",
 ];
 
 /// A failed diff or apply, with a stable code (`ferro.change.*`).
@@ -172,11 +173,21 @@ pub fn visit_element_refs<E>(
                 f(m, false)?;
             }
         }
-        // Views (M5-22): the view phase, hidden elements and the reserved
-        // design-option combination.
+        // Views (M5-22): the view phase, hidden elements, the reserved
+        // design-option combination and the workset overrides.
         if body.get("kind").and_then(Value::as_str) == Some("view") {
             if let Some(v) = body.get_mut("phase").filter(|v| !v.is_null()) {
                 f(v, false)?;
+            }
+            if let Some(items) = body
+                .get_mut("workset_visibility")
+                .and_then(Value::as_array_mut)
+            {
+                for o in items {
+                    if let Some(v) = o.get_mut("workset").filter(|v| !v.is_null()) {
+                        f(v, false)?;
+                    }
+                }
             }
             for list in ["hidden_elements", "design_options"] {
                 if let Some(items) = body.get_mut(list).and_then(Value::as_array_mut) {

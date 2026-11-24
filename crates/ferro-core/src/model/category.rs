@@ -90,10 +90,14 @@ pub enum Category {
     DuctSystems,
     /// Electrical systems and their types (ADR 0019 §6). Groups, not products.
     ElectricalSystems,
+    /// User worksets (ADR 0020 §2.1). Not IFC products: a workset is
+    /// exported as an `IfcGroup` of its elements; Revit has no category
+    /// for them (`WorksetTable`).
+    Worksets,
 }
 
 impl Category {
-    pub const ALL: [Category; 45] = [
+    pub const ALL: [Category; 46] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -139,6 +143,7 @@ impl Category {
         Category::PipingSystems,
         Category::DuctSystems,
         Category::ElectricalSystems,
+        Category::Worksets,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -191,6 +196,7 @@ impl Category {
             Category::PipingSystems => "OST_PipingSystem",
             Category::DuctSystems => "OST_DuctSystem",
             Category::ElectricalSystems => "OST_ElectricalCircuit",
+            Category::Worksets => "WorksetTable",
         }
     }
 
@@ -247,6 +253,7 @@ impl Category {
             Category::PipingSystems => "IfcDistributionSystem",
             Category::DuctSystems => "IfcDistributionSystem",
             Category::ElectricalSystems => "IfcDistributionCircuit",
+            Category::Worksets => "IfcGroup",
         }
     }
 
@@ -267,6 +274,7 @@ impl Category {
                 | Category::PipingSystems
                 | Category::DuctSystems
                 | Category::ElectricalSystems
+                | Category::Worksets
         ) && !self.is_annotation()
     }
 
@@ -307,6 +315,24 @@ impl Category {
                 | Category::PipingSystems
                 | Category::DuctSystems
                 | Category::ElectricalSystems
+                | Category::Worksets
+        )
+    }
+
+    /// `true` for categories whose elements are drawn, so a view can hide
+    /// them (ADR 0021 §3): not materials, phases, views, design options,
+    /// MEP systems or worksets.
+    pub fn is_hideable(&self) -> bool {
+        !matches!(
+            self,
+            Category::Materials
+                | Category::Phases
+                | Category::Views
+                | Category::DesignOptions
+                | Category::PipingSystems
+                | Category::DuctSystems
+                | Category::ElectricalSystems
+                | Category::Worksets
         )
     }
 }
@@ -335,7 +361,9 @@ mod tests {
             assert!(!s.is_empty() && s.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'));
             let back: Category = serde_json::from_value(serde_json::json!(s)).unwrap();
             assert_eq!(back, c);
-            assert!(c.revit_builtin().starts_with("OST_"), "{s}");
+            if c != Category::Worksets {
+                assert!(c.revit_builtin().starts_with("OST_"), "{s}");
+            }
             assert!(c.ifc_class().starts_with("Ifc"), "{s}");
         }
         let revit: BTreeSet<&str> = Category::ALL.iter().map(|c| c.revit_builtin()).collect();

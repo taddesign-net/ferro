@@ -793,6 +793,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Views are not synced to Revit yet (M5-22): Revit views need
             // view family types and sheets; a later task maps them.
             ElementBody::View(_) => continue,
+            // Worksets are mapped by the worksharing export (ADR 0020 §10),
+            // not as Revit elements.
+            ElementBody::Workset(_) => continue,
             ElementBody::Material(m) => (
                 0,
                 RevitOp::Material {

@@ -27,6 +27,7 @@ use super::room_commands::*;
 use super::stair_commands::*;
 use super::structure_commands::*;
 use super::view_commands::*;
+use super::workset_commands::*;
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
 use crate::geom::{polygon, Plane};
@@ -367,9 +368,10 @@ pub(super) fn transform_elements(
             | ElementBody::Phase(_)
             | ElementBody::View(_)
             | ElementBody::OptionSet(_)
-            | ElementBody::DesignOption(_) => Err(CommandError::new(
+            | ElementBody::DesignOption(_)
+            | ElementBody::Workset(_) => Err(CommandError::new(
                 "ferro.model.not_movable",
-                "types, materials, phases, views and design options have no location",
+                "types, materials, phases, views, design options and worksets have no location",
             )
             .on(e.id)),
             ElementBody::Family(_) | ElementBody::FamilyType(_) => Err(CommandError::new(
@@ -1008,6 +1010,10 @@ any_command!(
     SetMepSystemType,
     CreateMepSystem,
     SetMepSystem,
+    CreateWorkset,
+    SetWorkset,
+    DeleteWorkset,
+    SetElementWorkset,
 );
 
 impl AnyCommand {

@@ -102,6 +102,13 @@ impl FerroApp {
         moving.sort();
         moving.dedup();
         self.selection.retain(|id| !hidden.contains(id));
+        self.scene.revealed = if self.revealing() {
+            let mut r = self.view_hidden_elements();
+            r.retain(|id| !hidden.contains(id));
+            r
+        } else {
+            std::collections::HashSet::new()
+        };
         self.scene.hidden = hidden;
         let rebuild = match &self.snap_scene {
             Some((d, m, _)) => !scene::same_doc(d, self.doc()) || *m != moving,
@@ -424,6 +431,13 @@ impl FerroApp {
                 .filter_map(|e| super::type_edit::ghost_alpha(self, e.id).map(|a| (e.id, a)))
                 .collect();
             self.scene.ghost = ghost;
+        } else if !self.scene.revealed.is_empty() || self.revealing() {
+            let revealed = &self.scene.revealed;
+            self.scene.ghost = display
+                .elements()
+                .filter(|e| !revealed.contains(&e.id))
+                .map(|e| (e.id, crate::scene::REVEAL_GHOST))
+                .collect();
         } else if !self.scene.ghost.is_empty() {
             self.scene.ghost.clear();
         }
