@@ -24,7 +24,14 @@ for the same concept.
 | `Grid` | Named plan datum | Axis line |
 | `ReferencePlane` | Named alignment plane | Guide, Construction plane |
 | `ReferenceLine` / `ReferencePoint` | Alignment line / point (SketchUp guides) | Guide, Construction line, Construction point |
-| `Dimension` | Model distance annotation | Measure, Dim (as a type) |
+| `Dimension` | Distance or angle annotation, view or model scope, with point or associative `DimensionReference`s (ADR 0003, 0016) | Measure, Dim (as a type) |
+| `DimensionKind` / `DimensionReference` / `DimensionType` | aligned, linear, angular (radial, diameter, arc length later) / a witness point or an element plus a named stable anchor (`face_exterior`…) / tick, text and witness-line settings (Revit `DimensionType`; ADR 0016) | Dim style, Witness ref, Topological id (for this) |
+| `TextNote` / `TextNoteType` | Text annotation with optional leaders (Revit `TextNote`, `OST_TextNotes`) / its type: font, height, size basis, format (ADR 0016) | Label (for this), Text object, Text style (for the type) |
+| `AnnotationScope` | Where an annotation element lives: `view` (one `View`, Revit `OwnerViewId`) or `model` (3D, every view) (ADR 0016) | View-specific flag, Annotation mode |
+| `TextFormat` / `TextCase` | Bold, italic, underline and case of a whole text / case shown: `as_typed`, `upper`, `lower`, `title`; a display transform, content is never rewritten (ADR 0016) | Font style, Text style (for this), Caps mode |
+| `TextSizeBasis` | What a text height means: `paper` (printed mm; constant screen size until views have a scale) or `model` (real mm in the model) (ADR 0016) | Size mode, Screen text (as a type) |
+| `Leader` | Line from a text or tag to what it points at: end, optional elbow, side (Revit `Leader`) | Callout line, Arrow (as a type) |
+| `AnnotationTag` / `AnnotationTagType` | Annotation showing parameters of one tagged element (Revit `IndependentTag`, `RoomTag`; category `AnnotationTags`) / its label keys, frame and text settings (ADR 0016) | Tag (alone, for this: Tag is the user visibility tag of D-74), Label (for this), Marker |
 | `WorkPlane` | Active sketch plane | Sketch plane, Drawing plane |
 | `Form` | Geometry edited directly (geometry source `Direct`); any category, e.g. a free-form wall | Mass, Group, Blob, Mesh element |
 | `ProjectUnits` | How quantities are shown and typed in a project (display only) | Units settings, Display settings |
