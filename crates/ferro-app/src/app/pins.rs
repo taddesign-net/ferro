@@ -16,7 +16,7 @@ use ferro_snap::Projector;
 
 impl FerroApp {
     /// Pin or unpin the selection: one `set_pinned`, one undo step.
-    pub(super) fn pin_selection(&mut self, pinned: bool) {
+    pub(crate) fn pin_selection(&mut self, pinned: bool) {
         let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
         if ids.is_empty() {
             self.say(
@@ -40,7 +40,7 @@ impl FerroApp {
     }
 
     /// The "Pinned" row of the Properties grid, with its toggle.
-    pub(super) fn pinned_row(&mut self, ui: &mut egui::Ui, e: &Element) {
+    pub(crate) fn pinned_row(&mut self, ui: &mut egui::Ui, e: &Element) {
         ui.label("Pinned");
         let mut pinned = e.pinned;
         let text = if e.pinned { "yes (locked)" } else { "no" };
@@ -59,7 +59,7 @@ impl FerroApp {
     }
 
     /// Pin / Unpin entries of the viewport's context menu (right click).
-    pub(super) fn pin_menu(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn pin_menu(&mut self, ui: &mut egui::Ui) {
         let doc = self.doc();
         let any = |p: bool| {
             self.selection
@@ -85,7 +85,7 @@ impl FerroApp {
 
     /// "Pinned" next to every selected pinned element that has geometry,
     /// and a corner note naming them all (levels have no 3D marker).
-    pub(super) fn pinned_markers(
+    pub(crate) fn pinned_markers(
         &self,
         painter: &egui::Painter,
         rect: egui::Rect,

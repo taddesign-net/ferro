@@ -1,0 +1,386 @@
+//! The Properties panel: what the selection is and its editable
+//! parameters (name, category, type, comments, phases, pin).
+
+use crate::app::FerroApp;
+use crate::units;
+use eframe::egui::{self, Color32, RichText};
+use ferro_core::model::{keys, Category, ElementBody};
+use ferro_core::ops::commands::*;
+use ferro_core::{ElementId, ParamValue};
+
+impl FerroApp {
+    pub(crate) fn properties_ui(&mut self, ui: &mut egui::Ui) {
+        let u = self.doc().project().settings.units.clone();
+        if self.selection.is_empty() {
+            ui.label("Nothing selected.");
+            return;
+        }
+        if self.selection.len() > 1 {
+            ui.label(format!("{} elements selected", self.selection.len()));
+            if ui.button("Delete").clicked() {
+                self.delete_selection();
+            }
+            return;
+        }
+        let id = *self.selection.iter().next().expect("one");
+        let Some(e) = self.doc().get(id).cloned() else {
+            self.selection.clear();
+            return;
+        };
+        egui::Grid::new("props")
+            .num_columns(2)
+            .striped(true)
+            .show(ui, |ui| {
+                ui.label("Id");
+                ui.label(format!("{}  ·  {}", e.id, &e.uid.to_string()[..8]));
+                ui.end_row();
+
+                ui.label("Name");
+                let buf = match &mut self.name_edit {
+                    Some((i, s)) if *i == id => s,
+                    _ => {
+                        self.name_edit = Some((id, e.name.clone().unwrap_or_default()));
+                        &mut self.name_edit.as_mut().expect("set").1
+                    }
+                };
+                let r = ui.text_edit_singleline(buf);
+                if r.lost_focus() {
+                    let new = buf.trim().to_string();
+                    let new = (!new.is_empty()).then_some(new);
+                    if new != e.name {
+                        self.run(
+                            SetName {
+                                element: id,
+                                name: new,
+                            }
+                            .into(),
+                        );
+                    }
+                }
+                ui.end_row();
+
+                ui.label("Category");
+                if e.as_form().is_some() {
+                    let mut cat = e.category;
+                    egui::ComboBox::from_id_salt("cat")
+                        .selected_text(cat.to_string())
+                        .show_ui(ui, |ui| {
+                            for c in Category::ALL.iter().filter(|c| c.classifiable_form()) {
+                                ui.selectable_value(&mut cat, *c, c.to_string());
+                            }
+                        });
+                    if cat != e.category {
+                        self.run(
+                            SetCategory {
+                                element: id,
+                                category: cat,
+                            }
+                            .into(),
+                        );
+                    }
+                } else {
+                    ui.label(e.category.to_string());
+                }
+                ui.end_row();
+
+                if let Some(src) = e.geometry_source() {
+                    use ferro_core::model::GeometrySource;
+                    ui.label("Geometry");
+                    ui.horizontal(|ui| {
+                        let (label, other, button, tip) = match src {
+                            GeometrySource::Parametric => (
+                                "Parametric",
+                                GeometrySource::Direct,
+                                "Edit freely",
+                                "Freeze the shape so it can be edited like a SketchUp group; category, type and data stay",
+                            ),
+                            GeometrySource::Direct => (
+                                "Direct",
+                                GeometrySource::Parametric,
+                                "Make parametric",
+                                "Turn a plain wall or slab shape back into a parametric wall / floor",
+                            ),
+                        };
+                        ui.label(label);
+                        if ui.small_button(button).on_hover_text(tip).clicked() {
+                            self.run(
+                                ferro_core::ops::geometry_source::SetGeometrySource {
+                                    element: id,
+                                    source: other,
+                                }
+                                .into(),
+                            );
+                        }
+                    });
+                    ui.end_row();
+                }
+
+                if let Some(l) = e.level_id.and_then(|l| self.doc().get(l)) {
+                    ui.label("Level");
+                    ui.label(l.label());
+                    ui.end_row();
+                }
+                // Type: parametric walls / floors, and direct ones of that category.
+                let type_of = match (&e.body, e.category) {
+                    (ElementBody::Wall(_), _) | (ElementBody::Form(_), Category::Walls) => Some(true),
+                    (ElementBody::Floor(_), _) | (ElementBody::Form(_), Category::Floors) => Some(false),
+                    _ => None,
+                };
+                if let Some(is_wall) = type_of {
+                        let types: Vec<(ElementId, String)> = self
+                            .session
+                            .doc()
+                            .elements()
+                            .filter(|t| {
+                                if is_wall {
+                                    matches!(t.body, ElementBody::WallType(_))
+                                } else {
+                                    matches!(t.body, ElementBody::FloorType(_))
+                                }
+                            })
+                            .map(|t| (t.id, t.label()))
+                            .collect();
+                        let mut chosen = e.type_id;
+                        ui.label("Type");
+                        let current = chosen
+                            .and_then(|t| self.doc().get(t))
+                            .map(|t| t.label())
+                            .unwrap_or_default();
+                        egui::ComboBox::from_id_salt("type")
+                            .selected_text(current)
+                            .show_ui(ui, |ui| {
+                                for (tid, name) in &types {
+                                    ui.selectable_value(&mut chosen, Some(*tid), name);
+                                }
+                            });
+                        ui.end_row();
+                        if let (Some(t), true) = (chosen, chosen != e.type_id) {
+                            self.run(
+                                ferro_core::ops::bim_commands::SetElementType {
+                                    element: id,
+                                    element_type: t,
+                                }
+                                .into(),
+                            );
+                        }
+                }
+                match &e.body {
+                    ElementBody::Form(f) => {
+                        ui.label("Faces");
+                        ui.label(format!(
+                            "{}{}",
+                            f.body.face_count(),
+                            if f.body.is_closed() { "  (solid)" } else { "" }
+                        ));
+                        ui.end_row();
+                        if let Some(bb) = f.body.bounding_box() {
+                            let s = bb.size();
+                            ui.label("Size");
+                            ui.label(units::lengths(&u, &[s.x, s.y, s.z]));
+                            ui.end_row();
+                        }
+                    }
+                    ElementBody::Level(l) => {
+                        ui.label("Elevation");
+                        ui.label(units::length(&u, l.elevation.mm()));
+                        ui.end_row();
+                    }
+                    ElementBody::Wall(_) | ElementBody::Floor(_) => {
+                        for (k, label) in [
+                            (keys::LENGTH, "Length"),
+                            (keys::HEIGHT, "Height"),
+                            (keys::THICKNESS, "Thickness"),
+                        ] {
+                            if let Some(ParamValue::Length(l)) = e.param(k) {
+                                ui.label(label);
+                                ui.label(units::length(&u, l.mm()));
+                                ui.end_row();
+                            }
+                        }
+                        if let Some(ParamValue::Area(a)) = e.param(keys::AREA) {
+                            ui.label("Area");
+                            ui.label(units::area(&u, *a));
+                            ui.end_row();
+                        }
+                        if let Some(ParamValue::Volume(v)) = e.param(keys::VOLUME) {
+                            ui.label("Volume");
+                            ui.label(units::volume(&u, *v));
+                            ui.end_row();
+                        }
+                    }
+                    ElementBody::Opening(o) => {
+                        if let Some(h) = e.host_id.and_then(|h| self.doc().get(h)) {
+                            ui.label("Host");
+                            ui.label(h.label());
+                            ui.end_row();
+                        }
+                        ui.label("Size");
+                        ui.label(units::lengths(&u, &[o.width.mm(), o.height.mm()]));
+                        ui.end_row();
+                        ui.label("Sill");
+                        ui.label(units::length(&u, o.sill.mm()));
+                        ui.end_row();
+                    }
+                    ElementBody::WallType(ferro_core::model::bim::WallType { structure })
+                    | ElementBody::FloorType(ferro_core::model::bim::FloorType { structure }) => {
+                        ui.label("Thickness");
+                        ui.label(units::length(&u, structure.thickness()));
+                        ui.end_row();
+                        for l in &structure.layers {
+                            ui.label(format!("{:?}", l.function));
+                            let mat = l
+                                .material
+                                .and_then(|m| self.doc().get(m))
+                                .map(|m| m.label())
+                                .unwrap_or_else(|| "—".into());
+                            ui.label(format!("{}  {mat}", units::length(&u, l.thickness.mm())));
+                            ui.end_row();
+                        }
+                        self.type_quantities_ui(ui, id);
+                    }
+                    ElementBody::Material(m) => {
+                        ui.label("Colour");
+                        let [r, g, b] = m.color.map(|c| (c * 255.0).round() as u8);
+                        ui.colored_label(Color32::from_rgb(r, g, b), "■■■");
+                        ui.end_row();
+                    }
+                    ElementBody::View(v) => self.view_rows(ui, v),
+                    ElementBody::Phase(p) => {
+                        for (label, d) in [("Start", &p.start_date), ("End", &p.end_date)] {
+                            ui.label(label);
+                            ui.label(d.as_deref().unwrap_or("—"));
+                            ui.end_row();
+                        }
+                    }
+                    ElementBody::OptionSet(_) => {}
+                    ElementBody::DesignOption(o) => {
+                        ui.label("Status");
+                        ui.label(o.status.as_str());
+                        ui.end_row();
+                        ui.label("Changes");
+                        ui.label(o.changes.len().to_string());
+                        ui.end_row();
+                    }
+                }
+                if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
+                    ui.label("Surface area");
+                    ui.label(units::area(&u, *a));
+                    ui.end_row();
+                }
+                if let Some(ParamValue::Volume(v)) = e.param(keys::FORM_VOLUME) {
+                    ui.label("Volume");
+                    ui.label(units::volume(&u, *v));
+                    ui.end_row();
+                }
+                // Quantity parameters in display units (ADR 0004 §2), e.g.
+                // "0.8 W/(m·K)"; built-in ones are shown above.
+                for (k, p) in e
+                    .params
+                    .iter()
+                    .filter(|(k, p)| !k.starts_with("ferro.") && p.spec().is_some())
+                {
+                    ui.label(k.as_str());
+                    ui.label(match p.as_quantity() {
+                        Some((spec, v)) => units::quantity(&u, spec, v),
+                        None => p.display(),
+                    });
+                    ui.end_row();
+                }
+
+                self.element_phase_rows(ui, &e);
+                self.pinned_row(ui, &e);
+
+                ui.label("Comments");
+                let current = match e.param(keys::COMMENTS) {
+                    Some(ParamValue::Text(t)) => t.clone(),
+                    _ => String::new(),
+                };
+                let buf = match &mut self.comment_edit {
+                    Some((i, s)) if *i == id => s,
+                    _ => {
+                        self.comment_edit = Some((id, current.clone()));
+                        &mut self.comment_edit.as_mut().expect("set").1
+                    }
+                };
+                if ui.text_edit_singleline(buf).lost_focus() && *buf != current {
+                    let value = ParamValue::Text(buf.clone());
+                    self.run(
+                        SetParameter {
+                            element: id,
+                            key: keys::COMMENTS.into(),
+                            value,
+                        }
+                        .into(),
+                    );
+                }
+                ui.end_row();
+            });
+    }
+
+    /// Read-only quantities of a wall / floor type from its layer materials
+    /// (U-value, mass, GWP, cost per m²); "—" with the layers that lack data.
+    pub(crate) fn type_quantities_ui(&self, ui: &mut egui::Ui, id: ElementId) {
+        use ferro_core::model::structure_quantities::{StructureQuantities, StructureQuantity};
+        let Some(q) = StructureQuantities::from_type(self.doc(), id) else {
+            return;
+        };
+        let lacking = |what: StructureQuantity| -> String {
+            let layers: Vec<String> = q
+                .gaps
+                .iter()
+                .filter(|g| g.quantity == what)
+                .map(|g| format!("layer {}", g.layer + 1))
+                .collect();
+            format!("— (no data: {})", layers.join(", "))
+        };
+        let rows = [
+            (
+                "U-value",
+                StructureQuantity::UValue,
+                q.u_value_w_m2k.map(|v| {
+                    units::quantity(
+                        &self.doc().project().settings.units,
+                        ferro_core::math::QuantitySpec::UValue,
+                        v,
+                    )
+                }),
+            ),
+            (
+                "Mass",
+                StructureQuantity::Mass,
+                q.mass_kg_m2.map(|v| format!("{v:.1} kg/m²")),
+            ),
+            (
+                "GWP A1–A3",
+                StructureQuantity::Gwp,
+                q.gwp_a1_a3_kgco2e_m2.map(|v| format!("{v:.1} kg CO₂e/m²")),
+            ),
+            (
+                "Cost",
+                StructureQuantity::Cost,
+                q.cost_per_m2.map(|v| {
+                    units::cost_per_m2(
+                        v,
+                        q.currency.as_deref(),
+                        self.doc().project().settings.currency.as_deref(),
+                    )
+                }),
+            ),
+        ];
+        let mismatch = units::currency_mismatch(
+            q.currency.as_deref(),
+            self.doc().project().settings.currency.as_deref(),
+        );
+        for (label, what, value) in rows {
+            ui.label(label);
+            match value {
+                Some(v) if mismatch && what == StructureQuantity::Cost => ui
+                    .colored_label(Color32::from_rgb(200, 120, 0), v)
+                    .on_hover_text("The materials are priced in another currency than the project's; costs are not converted."),
+                Some(v) => ui.label(v),
+                None => ui.label(RichText::new(lacking(what)).weak()),
+            };
+            ui.end_row();
+        }
+    }
+}

@@ -1,0 +1,714 @@
+//! The viewport (Viewport dock tab): navigation, snapping, selection,
+//! tool interaction, offscreen rendering and screen-space overlays.
+//!
+//! Hooks for the M7 feature modules are called here: [`super::handles`]
+//! (before tools, may consume the pointer), [`super::type_edit`] (double
+//! click, ghosting) and [`super::view_cube`] (last, on top).
+
+use crate::app::{design_options, failure_text, phases, FerroApp};
+use crate::camera::FrameCamera;
+use crate::render::{FrameData, Renderer, Vertex};
+use crate::scene::{self, line_vertex};
+use crate::tools::{pick_sub, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
+use crate::units;
+use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
+use eframe::wgpu;
+use ferro_core::{ElementId, Point3};
+use ferro_snap::{snap, Projector, SnapKind, SnapResult, SnapScene, SnapSettings};
+
+impl FerroApp {
+    /// Model point the camera-relative render coordinates are taken from
+    /// (D-05): the camera target rounded to 10 m, on the ground.
+    pub(crate) fn view_origin(&self) -> Point3 {
+        Point3::new(
+            (self.camera.target.x / 10_000.0).round() * 10_000.0,
+            (self.camera.target.y / 10_000.0).round() * 10_000.0,
+            0.0,
+        )
+    }
+
+    /// The camera of the viewport occupying `rect` (screen points): use
+    /// `project(point) -> Option<[x, y]>` for screen positions and
+    /// `ray([x, y])` for picking rays. Edit handles and the View Cube use it.
+    pub(crate) fn frame_camera(&self, rect: Rect) -> FrameCamera {
+        FrameCamera::new(
+            &self.camera,
+            self.view_origin(),
+            [rect.min.x, rect.min.y, rect.width(), rect.height()],
+        )
+    }
+
+    /// Draw the viewport filling `ui` (the Viewport tab right of the Tool
+    /// Strip) and handle its input.
+    pub(crate) fn viewport(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let rect = ui.available_rect_before_wrap();
+        self.viewport_rect = Some(rect);
+        let resp = ui.allocate_rect(rect, Sense::click_and_drag());
+        // The rendered image goes into this slot, so everything painted
+        // after (edit handles, overlays, View Cube) lands on top of it.
+        let image_slot = ui.painter_at(rect).add(egui::Shape::Noop);
+        let ctx = ui.ctx().clone();
+        let ppp = ctx.pixels_per_point();
+        let origin = self.view_origin();
+
+        // Navigation (OrbitStyle): SketchUp = middle / right drag orbits,
+        // Shift pans; Revit = middle / right drag pans, Shift orbits.
+        // Scroll / pinch zoom towards the point under the cursor.
+        let revit = self.settings.orbit_style == crate::app_settings::OrbitStyle::Revit;
+        for b in [PointerButton::Middle, PointerButton::Secondary] {
+            if resp.dragged_by(b) {
+                let d = resp.drag_delta();
+                let shift = ctx.input(|i| i.modifiers.shift);
+                if shift != revit {
+                    self.camera
+                        .pan(d.x as f64, d.y as f64, rect.height() as f64);
+                } else {
+                    self.camera.orbit(d.x as f64, d.y as f64);
+                }
+            }
+        }
+        if resp.dragged_by(PointerButton::Primary) && ctx.input(|i| i.modifiers.alt) {
+            let d = resp.drag_delta();
+            self.camera.orbit(d.x as f64, d.y as f64);
+        }
+        if resp.hovered() {
+            let (scroll, zoom) = ctx.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let focus = self.last_snap.map(|s| s.point);
+            if scroll.abs() > 0.0 {
+                self.camera.zoom((scroll as f64 * 0.004).exp(), focus);
+            }
+            if (zoom - 1.0).abs() > 1e-4 {
+                self.camera.zoom(zoom as f64, focus);
+            }
+        }
+        let fc = self.frame_camera(rect);
+        // Edit handles first: when one takes the pointer, tools and
+        // picking ignore this frame's clicks and drags.
+        let handles_busy = super::handles::edit_handles(self, ui, rect);
+        let primary_free = !handles_busy;
+
+        // Snapping against the committed document (excluding moved elements).
+        let mut moving: Vec<ElementId> = self.tool.moving().to_vec();
+        let mut hidden = self.hidden_elements();
+        let phased = self.phase_display();
+        hidden.extend(phased.hidden.iter().copied());
+        self.scene.phase = phased.looks;
+        self.scene.voids = phases::voids(self.doc());
+        hidden.extend(phases::hidden_voids(
+            self.doc(),
+            &self.scene.voids,
+            &self.selection,
+            self.show_voids,
+        ));
+        moving.extend(hidden.iter().copied());
+        moving.sort();
+        moving.dedup();
+        self.selection.retain(|id| !hidden.contains(id));
+        self.scene.hidden = hidden;
+        let rebuild = match &self.snap_scene {
+            Some((d, m, _)) => !scene::same_doc(d, self.doc()) || *m != moving,
+            None => true,
+        };
+        if rebuild {
+            self.snap_scene = Some((
+                self.doc().clone(),
+                moving.clone(),
+                SnapScene::from_document(self.doc(), &moving),
+            ));
+        }
+        let hover = resp.hover_pos().or_else(|| {
+            ctx.input(|i| i.pointer.latest_pos())
+                .filter(|p| rect.contains(*p))
+        });
+        let level = self.level_info();
+        let mut snap_res = None;
+        let mut ray = fc.ray([rect.center().x, rect.center().y]);
+        let mut near_first = None;
+        if let Some(p) = hover {
+            ray = fc.ray([p.x, p.y]);
+            let settings = SnapSettings {
+                ground_z: level.map(|l| l.1).unwrap_or(0.0),
+                reference: self.ref_dir,
+                ..Default::default()
+            };
+            if let Some((_, _, sc)) = &self.snap_scene {
+                snap_res = snap(sc, &ray, [p.x, p.y], &fc, self.tool.anchor(), &settings);
+            }
+            if let Some(d) = snap_res.and_then(|s| s.edge_dir) {
+                self.ref_dir = Some(d);
+            }
+            // Inference locking: Shift keeps the axis currently inferred;
+            // arrow keys force one.
+            if ctx.input(|i| i.modifiers.shift) && self.tool.anchor().is_some() {
+                if self.shift_lock.is_none() {
+                    if let (Some(s), Some(a)) = (snap_res, self.tool.anchor()) {
+                        let lockable = matches!(
+                            s.kind,
+                            SnapKind::OnAxis(_) | SnapKind::Parallel | SnapKind::Perpendicular
+                        );
+                        if let (true, Some(d)) = (lockable, (s.point - a).normalize()) {
+                            self.shift_lock = Some((s.kind, d.as_vec()));
+                        }
+                    }
+                }
+            } else {
+                self.shift_lock = None;
+            }
+            let arrow = self.axis_lock.map(|axis| {
+                let d = match axis {
+                    ferro_snap::Axis::X => ferro_core::Vec3::X,
+                    ferro_snap::Axis::Y => ferro_core::Vec3::Y,
+                    ferro_snap::Axis::Z => ferro_core::Vec3::Z,
+                };
+                (SnapKind::OnAxis(axis), d)
+            });
+            if let (Some((kind, d)), Some(anchor)) = (arrow.or(self.shift_lock), self.tool.anchor())
+            {
+                // Closest point on the locked line to the cursor ray; a
+                // snapped point is projected onto the line instead.
+                let point = match snap_res.filter(|s| {
+                    !matches!(
+                        s.kind,
+                        SnapKind::Ground
+                            | SnapKind::OnFace
+                            | SnapKind::OnAxis(_)
+                            | SnapKind::Parallel
+                            | SnapKind::Perpendicular
+                    )
+                }) {
+                    Some(s) => anchor + d * (s.point - anchor).dot(d),
+                    None => {
+                        let r = ray.dir.as_vec();
+                        let w = ray.origin - anchor;
+                        let (dr, rr, dw, rw) = (d.dot(r), r.dot(r), d.dot(w), r.dot(w));
+                        let den = rr - dr * dr;
+                        let t = if den.abs() < 1e-9 {
+                            0.0
+                        } else {
+                            (rr * dw - dr * rw) / den
+                        };
+                        anchor + d * t
+                    }
+                };
+                snap_res = Some(SnapResult {
+                    point,
+                    kind,
+                    element: None,
+                    face: None,
+                    normal: None,
+                    edge_dir: None,
+                });
+            }
+            near_first = self
+                .tool
+                .polygon_first()
+                .and_then(|f| fc.project(f))
+                .map(|s| ((s[0] - p.x).powi(2) + (s[1] - p.y).powi(2)).sqrt());
+        }
+        self.last_snap = snap_res;
+
+        // Window (left→right: fully inside) / crossing (right→left: touching)
+        // selection with the Select tool.
+        let mut sel_rect: Option<(Rect, bool)> = None;
+        if self.tool.kind == ToolKind::Select && !ctx.input(|i| i.modifiers.alt) && primary_free {
+            if resp.drag_started_by(PointerButton::Primary) {
+                self.select_drag = ctx.input(|i| i.pointer.press_origin());
+            }
+            if let (Some(a), Some(b)) = (self.select_drag, hover) {
+                let r = Rect::from_two_pos(a, b);
+                let window = b.x >= a.x;
+                sel_rect = Some((r, window));
+                if resp.drag_stopped_by(PointerButton::Primary) {
+                    let mut picked = Vec::new();
+                    for e in self.doc().elements() {
+                        if self.scene.hidden.contains(&e.id) {
+                            continue;
+                        }
+                        let Some(m) = self.scene.mesh(e.id) else {
+                            continue;
+                        };
+                        let pts: Vec<Pos2> = m
+                            .positions
+                            .iter()
+                            .filter_map(|p| fc.project(*p))
+                            .map(|q| Pos2::new(q[0], q[1]))
+                            .collect();
+                        if pts.is_empty() {
+                            continue;
+                        }
+                        let hit = if window {
+                            pts.len() == m.positions.len() && pts.iter().all(|q| r.contains(*q))
+                        } else {
+                            let bb = Rect::from_points(&pts);
+                            pts.iter().any(|q| r.contains(*q)) || bb.intersects(r)
+                        };
+                        if hit {
+                            picked.push(e.id);
+                        }
+                    }
+                    if !ctx.input(|i| i.modifiers.shift) {
+                        self.selection.clear();
+                    }
+                    for id in picked {
+                        if !self.selection.insert(id) && ctx.input(|i| i.modifiers.shift) {
+                            self.selection.remove(&id);
+                        }
+                    }
+                    self.select_drag = None;
+                    sel_rect = None;
+                }
+            }
+            if !resp.dragged_by(PointerButton::Primary)
+                && !resp.drag_stopped_by(PointerButton::Primary)
+            {
+                self.select_drag = None;
+            }
+        }
+
+        // Tool interaction.
+        let shift = ctx.input(|i| i.modifiers.shift);
+        let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
+        let mut event = ToolEvent::None;
+        let (mut double_clicked, mut exit_edit) = (None, false);
+        let (mut sub_set, mut sub_toggle) = (None, None);
+        let (preview_cmd, hover_face, rubber, section_live) = {
+            let tctx = ToolCtx {
+                doc: design_options::view_doc(&self.session, &self.options),
+                snap: snap_res,
+                ray,
+                selection: &self.selection,
+                level,
+                copy,
+                near_first_px: near_first,
+                material: self.material,
+                editing: self.editing_form(),
+                sub: &self.sub_sel,
+            };
+            let under = snap_res.and_then(|s| s.element);
+            if !primary_free {
+                // An edit handle has the pointer.
+            } else if self.tool.kind == ToolKind::Select
+                && resp.double_clicked_by(PointerButton::Primary)
+            {
+                double_clicked = under;
+            } else if resp.double_clicked_by(PointerButton::Primary) {
+                event = self.tool.double_click(&tctx);
+            } else if let (ToolKind::Select, Some(e), true) = (
+                self.tool.kind,
+                self.editing_form(),
+                resp.clicked_by(PointerButton::Primary),
+            ) {
+                match snap_res.and_then(|s| pick_sub(self.doc(), e, &s)) {
+                    Some(p) if shift => sub_toggle = Some(p),
+                    Some(p) => sub_set = Some(p),
+                    None => exit_edit = true,
+                }
+            } else if resp.clicked_by(PointerButton::Primary) && !ctx.input(|i| i.modifiers.alt) {
+                event = self.tool.click(&tctx, shift);
+            }
+            if !self.tool.is_active() || self.vcb.is_empty() {
+                // live value
+            }
+            (
+                self.tool.preview(&tctx),
+                self.tool.hover_face(&tctx),
+                self.tool.rubber_band(&tctx),
+                self.tool.section_preview(&tctx),
+            )
+        };
+        if self.tool.is_active() && self.vcb.is_empty() {
+            // Nothing typed: show live measurement as a hint (handled in status bar).
+        }
+        if ctx.input(|i| i.key_pressed(Key::Enter))
+            && !ctx.egui_wants_keyboard_input()
+            && (self.tool.is_active() || self.tool.kind.is_chain() || !self.vcb.is_empty())
+        {
+            self.apply_vcb();
+        }
+        if !matches!(event, ToolEvent::None)
+            || (primary_free && resp.clicked_by(PointerButton::Primary))
+        {
+            self.axis_lock = None;
+        }
+        if let Some(e) = double_clicked {
+            super::type_edit::on_double_click(self, e);
+        }
+        if exit_edit {
+            self.editing = None;
+            self.sub_sel.clear();
+        }
+        if let Some(p) = sub_set {
+            self.sub_sel = vec![p];
+        }
+        if let Some(p) = sub_toggle {
+            if let Some(i) = self.sub_sel.iter().position(|x| *x == p) {
+                self.sub_sel.remove(i);
+            } else {
+                self.sub_sel.push(p);
+            }
+        }
+        match event {
+            ToolEvent::Commit(c) => {
+                self.run(c);
+            }
+            ToolEvent::Select(op) => match op {
+                SelectOp::Set(v) => self.selection = v.into_iter().collect(),
+                SelectOp::Toggle(e) => {
+                    if !self.selection.remove(&e) {
+                        self.selection.insert(e);
+                    }
+                }
+                SelectOp::Clear => self.selection.clear(),
+            },
+            ToolEvent::Message(m) => self.say(m, false),
+            ToolEvent::Section(p) => self.set_section(Some(p)),
+            ToolEvent::None => {}
+        }
+
+        // Document to display: the committed one (as seen in the view
+        // phase when phased cuts differ, M5-23.6, with demolished parts,
+        // M5-23.10), or the tool preview.
+        let mut display = match self.phase_cut_display() {
+            Some(shown) => {
+                phases::mark_parts(&shown.parts, &mut self.scene.hidden, &mut self.scene.phase);
+                shown.doc
+            }
+            None => self.doc().clone(),
+        };
+        let mut preview_err = None;
+        if let Some(cmd) = preview_cmd {
+            match self.preview_here(&cmd) {
+                Ok((d, _)) => display = d,
+                Err(f) => preview_err = Some(failure_text(&f)),
+            }
+        }
+        self.scene.section = section_live.or(self.section).map(|p| (p.point, p.normal));
+        self.scene.hidden_line = self.hidden_line;
+        // Ghosting while something is edited (Type editing, ADR 0010 §8).
+        if self.editing.is_some() {
+            let ghost: std::collections::HashMap<ElementId, f32> = display
+                .elements()
+                .filter_map(|e| super::type_edit::ghost_alpha(self, e.id).map(|a| (e.id, a)))
+                .collect();
+            self.scene.ghost = ghost;
+        } else if !self.scene.ghost.is_empty() {
+            self.scene.ghost.clear();
+        }
+        self.scene.update(&display, origin, &self.selection);
+
+        // Overlays: hovered face, rubber band, snap marker, grid.
+        let rel = |p: Point3| {
+            let v = p - origin;
+            [v.x as f32, v.y as f32, v.z as f32]
+        };
+        let mut otris: Vec<Vertex> = Vec::new();
+        let eye = self.camera.eye();
+        let forward = (self.camera.target - eye)
+            .normalize()
+            .map(|u| u.as_vec())
+            .unwrap_or(ferro_core::Vec3::Y);
+        let mut olines: Vec<Vertex> = self.scene.cut.clone();
+        olines.extend(scene::grid_lines(
+            origin,
+            self.camera.target,
+            (self.camera.distance * 1.2).clamp(10_000.0, 500_000.0),
+            eye,
+            forward,
+            (self.camera.distance * 0.01).max(50.0),
+        ));
+        if let Some((e, f)) = hover_face {
+            if let Some(m) = self.scene.mesh(e) {
+                for t in scene::face_triangles(&m, f) {
+                    let n = (t[1] - t[0])
+                        .cross(t[2] - t[0])
+                        .normalize()
+                        .map(|u| u.as_vec())
+                        .unwrap_or_default();
+                    for p in t {
+                        let q = p + n * 2.0;
+                        otris.push(Vertex {
+                            pos: rel(q),
+                            normal: [n.x as f32, n.y as f32, n.z as f32],
+                            color: [0.20, 0.45, 0.95, 0.35],
+                        });
+                    }
+                }
+            }
+        }
+        if let Some(e) = self.editing_form() {
+            let sel = [0.18f32, 0.45, 0.95];
+            if let Some(g) = display.get(e).and_then(|x| x.geometry()) {
+                for p in &self.sub_sel {
+                    match p {
+                        SubPick::Face(f) => {
+                            if let Some(m) = self.scene.mesh(e) {
+                                for t in scene::face_triangles(&m, *f) {
+                                    let n = (t[1] - t[0])
+                                        .cross(t[2] - t[0])
+                                        .normalize()
+                                        .map(|u| u.as_vec())
+                                        .unwrap_or_default();
+                                    for q in t {
+                                        otris.push(Vertex {
+                                            pos: rel(q + n * 2.0),
+                                            normal: [n.x as f32, n.y as f32, n.z as f32],
+                                            color: [sel[0], sel[1], sel[2], 0.45],
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        SubPick::Edge(x) => {
+                            if let Some((_, a, b)) = g.edges().find(|(id, _, _)| id == x) {
+                                olines.push(line_vertex(rel(a), [sel[0], sel[1], sel[2], 1.0]));
+                                olines.push(line_vertex(rel(b), [sel[0], sel[1], sel[2], 1.0]));
+                            }
+                        }
+                        SubPick::Vertex(_) => {}
+                    }
+                }
+            }
+        }
+        for (a, b) in rubber {
+            olines.push(line_vertex(rel(a), [0.05, 0.05, 0.05, 1.0]));
+            olines.push(line_vertex(rel(b), [0.05, 0.05, 0.05, 1.0]));
+        }
+
+        // Render offscreen and show as an image.
+        let size = [
+            (rect.width() * ppp).round().max(1.0) as u32,
+            (rect.height() * ppp).round().max(1.0) as u32,
+        ];
+        if let Some(rs) = frame.wgpu_render_state() {
+            let r = self
+                .renderer
+                .get_or_insert_with(|| Renderer::new(&rs.device));
+            let recreated = r.render(
+                &rs.device,
+                &rs.queue,
+                size,
+                &FrameData {
+                    view_proj: fc.view_proj,
+                    eye: rel(eye),
+                    scene_version: self.scene.version,
+                    scene_tris: &self.scene.tris,
+                    scene_lines: &self.scene.lines,
+                    overlay_tris: &otris,
+                    xray: self.scene.xray,
+                    clip: self.scene.section.map(|(p, n)| {
+                        let n = n.as_vec();
+                        [n.x as f32, n.y as f32, n.z as f32, n.dot(p - origin) as f32]
+                    }),
+                    hidden_line: self.hidden_line,
+                    overlay_lines: &olines,
+                    clear: [0.93, 0.94, 0.96],
+                },
+            );
+            if let Some(view) = r.output_view() {
+                let mut egui_r = rs.renderer.write();
+                match self.texture {
+                    Some(id) if recreated => egui_r.update_egui_texture_from_wgpu_texture(
+                        &rs.device,
+                        view,
+                        wgpu::FilterMode::Linear,
+                        id,
+                    ),
+                    Some(_) => {}
+                    None => {
+                        self.texture = Some(egui_r.register_native_texture(
+                            &rs.device,
+                            view,
+                            wgpu::FilterMode::Linear,
+                        ))
+                    }
+                }
+            }
+        }
+        let painter = ui.painter_at(rect);
+        if let Some(id) = self.texture {
+            painter.set(
+                image_slot,
+                egui::Shape::image(
+                    id,
+                    rect,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                ),
+            );
+        } else {
+            painter.set(
+                image_slot,
+                egui::Shape::rect_filled(rect, 0.0, Color32::from_gray(235)),
+            );
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "GPU renderer unavailable",
+                egui::FontId::proportional(16.0),
+                Color32::DARK_RED,
+            );
+        }
+
+        if let Some((r, window)) = sel_rect {
+            let (fill, stroke) = if window {
+                (
+                    Color32::from_rgba_unmultiplied(40, 90, 220, 30),
+                    Color32::from_rgb(40, 90, 220),
+                )
+            } else {
+                (
+                    Color32::from_rgba_unmultiplied(40, 170, 80, 30),
+                    Color32::from_rgb(40, 150, 70),
+                )
+            };
+            painter.rect_filled(r, 0.0, fill);
+            if window {
+                painter.rect_stroke(
+                    r,
+                    0.0,
+                    egui::Stroke::new(1.0, stroke),
+                    egui::StrokeKind::Inside,
+                );
+            } else {
+                for (a, b) in [
+                    (r.left_top(), r.right_top()),
+                    (r.right_top(), r.right_bottom()),
+                    (r.right_bottom(), r.left_bottom()),
+                    (r.left_bottom(), r.left_top()),
+                ] {
+                    painter.extend(egui::Shape::dashed_line(
+                        &[a, b],
+                        egui::Stroke::new(1.0, stroke),
+                        6.0,
+                        4.0,
+                    ));
+                }
+            }
+        }
+
+        // Snap marker and label (screen space).
+        if let Some(s) = snap_res {
+            if let Some(p) = fc.project(s.point) {
+                let p = Pos2::new(p[0], p[1]);
+                let (color, label) = match s.kind {
+                    SnapKind::Endpoint | SnapKind::Origin => (Color32::from_rgb(20, 160, 60), true),
+                    SnapKind::Midpoint => (Color32::from_rgb(0, 170, 200), true),
+                    SnapKind::OnEdge => (Color32::from_rgb(200, 30, 30), true),
+                    SnapKind::OnAxis(ferro_snap::Axis::X) => (Color32::from_rgb(220, 40, 40), true),
+                    SnapKind::OnAxis(ferro_snap::Axis::Y) => (Color32::from_rgb(40, 160, 60), true),
+                    SnapKind::OnAxis(ferro_snap::Axis::Z) => (Color32::from_rgb(40, 80, 220), true),
+                    SnapKind::Parallel | SnapKind::Perpendicular => {
+                        (Color32::from_rgb(200, 40, 200), true)
+                    }
+                    SnapKind::OnFace => (Color32::from_rgb(40, 60, 200), false),
+                    SnapKind::Ground => (Color32::GRAY, false),
+                };
+                painter.circle_stroke(p, 5.0, egui::Stroke::new(2.0, color));
+                if label && self.tool.kind != ToolKind::Select {
+                    painter.text(
+                        p + Vec2::new(10.0, -14.0),
+                        egui::Align2::LEFT_BOTTOM,
+                        s.kind.label(),
+                        egui::FontId::proportional(13.0),
+                        color,
+                    );
+                }
+            }
+        }
+        // Live measurement near the cursor while a tool is active.
+        if let Some(p) = hover {
+            let m = {
+                let tctx = ToolCtx {
+                    doc: self.doc(),
+                    snap: snap_res,
+                    ray,
+                    selection: &self.selection,
+                    level,
+                    copy,
+                    near_first_px: near_first,
+                    material: self.material,
+                    editing: self.editing_form(),
+                    sub: &self.sub_sel,
+                };
+                self.tool.measurement(&tctx)
+            };
+            let shown = if self.vcb.is_empty() {
+                m
+            } else {
+                format!("{} ⏎", self.vcb)
+            };
+            if self.tool.is_active() && !shown.is_empty() {
+                painter.text(
+                    p + Vec2::new(14.0, 10.0),
+                    egui::Align2::LEFT_TOP,
+                    shown,
+                    egui::FontId::monospace(13.0),
+                    Color32::from_gray(30),
+                );
+            }
+        }
+        self.pinned_markers(&painter, rect, &fc);
+        self.wall_end_handles(&painter, &fc);
+        resp.context_menu(|ui| {
+            self.pin_menu(ui);
+            self.join_menu(ui);
+        });
+        if let Some(e) = preview_err {
+            painter.text(
+                rect.left_bottom() + Vec2::new(10.0, -10.0),
+                egui::Align2::LEFT_BOTTOM,
+                e,
+                egui::FontId::proportional(13.0),
+                Color32::from_rgb(200, 40, 40),
+            );
+        }
+        if let Some(e) = self.editing_form() {
+            painter.text(
+                rect.left_top() + Vec2::new(10.0, 10.0),
+                egui::Align2::LEFT_TOP,
+                format!(
+                    "Editing {}  ·  Esc to finish",
+                    self.session
+                        .doc()
+                        .get(e)
+                        .map(|x| x.label())
+                        .unwrap_or_default()
+                ),
+                egui::FontId::proportional(13.0),
+                Color32::from_rgb(40, 90, 220),
+            );
+            if let Some(g) = self.doc().get(e).and_then(|x| x.geometry()) {
+                for p in &self.sub_sel {
+                    if let SubPick::Vertex(v) = p {
+                        if let Some(q) = g.point(*v).and_then(|q| fc.project(q)) {
+                            painter.circle_filled(
+                                Pos2::new(q[0], q[1]),
+                                4.0,
+                                Color32::from_rgb(40, 90, 220),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        // Workspace and view distance, bottom right (the View Cube owns
+        // the top right).
+        painter.text(
+            rect.right_bottom() + Vec2::new(-10.0, -8.0),
+            egui::Align2::RIGHT_BOTTOM,
+            format!(
+                "{}  ·  {} view",
+                self.workspace.label(),
+                units::length(&self.doc().project().settings.units, self.camera.distance)
+            ),
+            egui::FontId::proportional(12.0),
+            Color32::from_gray(90),
+        );
+
+        super::view_cube::view_cube(self, ui, rect);
+
+        if self.tool.is_active() || resp.hovered() {
+            ctx.request_repaint();
+        }
+    }
+}

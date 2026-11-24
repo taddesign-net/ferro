@@ -54,6 +54,8 @@ pub enum ToolKind {
 }
 
 impl ToolKind {
+    /// Every tool (tests check icons, shortcuts and labels against it).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub const ALL: [ToolKind; 26] = [
         ToolKind::Select,
         ToolKind::Line,
@@ -90,6 +92,7 @@ impl ToolKind {
         )
     }
     /// The solid tools: pick a target, then the other element.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn is_solid(self) -> bool {
         matches!(
             self,

@@ -43,7 +43,7 @@ fn wall_ends(doc: &ferro_core::Document, e: &Element) -> Option<[(Point3, WallJo
 
 impl FerroApp {
     /// The single selected wall, if the selection is exactly one wall.
-    fn selected_wall(&self) -> Option<ElementId> {
+    pub(crate) fn selected_wall(&self) -> Option<ElementId> {
         let mut it = self.selection.iter();
         let (Some(id), None) = (it.next(), it.next()) else {
             return None;
@@ -53,7 +53,7 @@ impl FerroApp {
 
     /// "Disallow join" / "Allow join" for each end of the selected wall, in
     /// the viewport's context menu.
-    pub(super) fn join_menu(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn join_menu(&mut self, ui: &mut egui::Ui) {
         let Some(id) = self.selected_wall() else {
             return;
         };
@@ -80,7 +80,7 @@ impl FerroApp {
 
     /// Square handles on the ends of selected walls; "no join" next to a
     /// disallowed end.
-    pub(super) fn wall_end_handles(&self, painter: &egui::Painter, fc: &dyn Projector) {
+    pub(crate) fn wall_end_handles(&self, painter: &egui::Painter, fc: &dyn Projector) {
         let doc = self.doc();
         let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
         ids.sort();

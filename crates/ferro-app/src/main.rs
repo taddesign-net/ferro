@@ -6,15 +6,18 @@
 
 mod ai;
 mod app;
+mod app_settings;
 mod camera;
 mod keymap;
 mod link;
+mod logo;
 mod material_editor;
 mod render;
 mod report;
 mod scene;
 mod settings_window;
 mod tools;
+mod ui;
 mod units;
 
 use eframe::egui;

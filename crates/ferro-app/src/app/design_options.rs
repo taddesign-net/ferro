@@ -79,7 +79,7 @@ pub fn view_doc<'a>(session: &'a ferro_core::Session, st: &'a DesignOptionsState
 
 impl FerroApp {
     /// The document the view shows: the combination, or the shared model.
-    pub(super) fn doc(&self) -> &Document {
+    pub(crate) fn doc(&self) -> &Document {
         self.options
             .view
             .as_ref()
@@ -87,13 +87,13 @@ impl FerroApp {
     }
 
     /// The option being edited, if any.
-    pub(super) fn editing_option(&self) -> Option<ElementId> {
+    pub(crate) fn editing_option(&self) -> Option<ElementId> {
         self.options.editing
     }
 
     /// Recompute the view document when the session document or the picks
     /// changed (cheap otherwise).
-    pub(super) fn refresh_view(&mut self) {
+    pub(crate) fn refresh_view(&mut self) {
         let doc = self.session.doc();
         if doc.option_sets().is_empty() {
             self.options = DesignOptionsState::default();
@@ -122,7 +122,7 @@ impl FerroApp {
     }
 
     /// Run a command: inside the edited option, or on the shared model.
-    pub(super) fn execute_here(&mut self, cmd: AnyCommand) -> Result<Outcome, Vec<Failure>> {
+    pub(crate) fn execute_here(&mut self, cmd: AnyCommand) -> Result<Outcome, Vec<Failure>> {
         let ctx = self.ctx();
         let r = match self
             .options
@@ -140,7 +140,7 @@ impl FerroApp {
     }
 
     /// Preview a command on the document the view shows.
-    pub(super) fn preview_here(
+    pub(crate) fn preview_here(
         &self,
         cmd: &AnyCommand,
     ) -> Result<(Document, CommandOutput), Vec<Failure>> {
@@ -148,7 +148,7 @@ impl FerroApp {
     }
 
     /// Status-line note while an option is edited or shown.
-    pub(super) fn option_status(&self, ui: &mut egui::Ui) {
+    pub(crate) fn option_status(&self, ui: &mut egui::Ui) {
         let doc = self.session.doc();
         if let Some(o) = self.options.editing.and_then(|o| doc.get(o)) {
             ui.label(
@@ -169,8 +169,7 @@ impl FerroApp {
 
     /// Side panel section: option sets, options, the combination shown,
     /// edit / primary / accept.
-    pub(super) fn design_options_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Design options");
+    pub(crate) fn design_options_ui(&mut self, ui: &mut egui::Ui) {
         let doc = self.session.doc().clone();
         let sets = doc.option_sets();
         let mut cmds: Vec<AnyCommand> = Vec::new();

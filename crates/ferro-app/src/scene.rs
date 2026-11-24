@@ -45,6 +45,8 @@ struct Chunk {
     selected: bool,
     phase: Option<PhaseStatus>,
     void: bool,
+    /// Ghost opacity bits (`f32::to_bits`), if ghosted.
+    ghost: Option<u32>,
     tris: Vec<Vertex>,
     lines: Vec<Vertex>,
 }
@@ -58,6 +60,7 @@ struct ListKey {
     hidden: Vec<ElementId>,
     phase: Vec<(ElementId, PhaseStatus)>,
     voids: Vec<ElementId>,
+    ghost: Vec<(ElementId, u32)>,
 }
 
 /// What the cut lines were built for: scene revision, origin, hidden, plane.
@@ -94,6 +97,9 @@ pub struct SceneCache {
     pub phase: HashMap<ElementId, PhaseStatus>,
     /// Voids, drawn translucent with dashed edges (M5-5.3). View state.
     pub voids: HashSet<ElementId>,
+    /// Ghosted elements and their opacity (0..1): drawn translucent and
+    /// desaturated, after opaque ones (Type editing, ADR 0010 §8). View state.
+    pub ghost: HashMap<ElementId, f32>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -132,6 +138,15 @@ impl SceneCache {
                 v
             },
             voids: sorted(&self.voids),
+            ghost: {
+                let mut v: Vec<(ElementId, u32)> = self
+                    .ghost
+                    .iter()
+                    .map(|(k, a)| (*k, a.clamp(0.0, 1.0).to_bits()))
+                    .collect();
+                v.sort();
+                v
+            },
         };
         if self.list_key.as_ref() == Some(&key) {
             return;
@@ -149,11 +164,16 @@ impl SceneCache {
             let selected = selection.contains(&r.element);
             let phase = self.phase.get(&r.element).copied();
             let void = self.voids.contains(&r.element);
+            let ghost = self
+                .ghost
+                .get(&r.element)
+                .map(|a| a.clamp(0.0, 1.0).to_bits());
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
                     && c.selected == selected
                     && c.phase == phase
                     && c.void == void
+                    && c.ghost == ghost
             });
             if !fresh {
                 if let Some(m) = scene.shared_mesh(r.mesh) {
@@ -167,6 +187,7 @@ impl SceneCache {
                             (self.xray, self.wireframe, self.hidden_line),
                             phase,
                             void,
+                            ghost.map(f32::from_bits),
                         ),
                     );
                     self.rebuilt += 1;
@@ -178,6 +199,7 @@ impl SceneCache {
             // Translucent (demolished) faces go last so opaque faces behind
             // them are already drawn when they blend.
             if void
+                || ghost.is_some()
                 || matches!(
                     phase,
                     Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
@@ -242,6 +264,7 @@ impl SceneCache {
 
 /// Vertices of one element: faces (unless wireframe) and visible edges,
 /// camera-relative to `origin` (D-05).
+#[allow(clippy::too_many_arguments)] // one flag per look; a struct would only rename them
 fn chunk(
     r: &DrawRecord,
     m: &SharedMesh,
@@ -250,6 +273,7 @@ fn chunk(
     (xray, wireframe, hidden_line): (bool, bool, bool),
     phase: Option<PhaseStatus>,
     void: bool,
+    ghost: Option<f32>,
 ) -> Chunk {
     // Local → camera-relative: add the record's offset, subtract the origin.
     let shift = r.offset - (origin - Point3::ORIGIN);
@@ -296,6 +320,21 @@ fn chunk(
     } else {
         color
     };
+    // Ghosted: mostly grey (desaturated, lightened) at the given opacity.
+    let color = match ghost {
+        Some(a) => {
+            let l = 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2];
+            let g = l * 0.4 + 0.6 * 0.85;
+            let k = 0.2;
+            [
+                color[0] * k + g * (1.0 - k),
+                color[1] * k + g * (1.0 - k),
+                color[2] * k + g * (1.0 - k),
+                a,
+            ]
+        }
+        None => color,
+    };
     let mut tris = Vec::new();
     if !wireframe {
         let mesh = &m.mesh;
@@ -315,11 +354,12 @@ fn chunk(
             }
         }
     }
-    let edge = match phase {
+    let edge = match (ghost, phase) {
+        (Some(a), _) => [EDGE[0], EDGE[1], EDGE[2], (a * 1.5).min(1.0) * 0.6],
         _ if selected => SELECT,
         _ if void => VOID_EDGE,
         _ if demolished => DEMOLISHED_EDGE,
-        Some(PhaseStatus::Existing) => EXISTING_EDGE,
+        (_, Some(PhaseStatus::Existing)) => EXISTING_EDGE,
         _ => EDGE,
     };
     let mut lines = Vec::with_capacity(m.edges.len() * 2);
@@ -339,6 +379,7 @@ fn chunk(
         selected,
         phase,
         void,
+        ghost: ghost.map(f32::to_bits),
         tris,
         lines,
     }
@@ -545,6 +586,31 @@ mod tests {
         assert_eq!(c.rebuilt, 3);
         assert!(c.tris.is_empty());
         assert_eq!(c.scene.revision(), rev);
+    }
+
+    #[test]
+    fn ghosted_elements_are_translucent_grey_and_drawn_last() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let n = c.tris.len();
+        c.ghost.insert(ids[0], 0.2);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.rebuilt, 1, "only the ghosted chunk");
+        assert_eq!(c.tris.len(), n);
+        // Ghosted faces come last, at the ghost opacity, and grey.
+        let last = c.tris.last().map(|v| v.color).unwrap_or_default();
+        assert!((last[3] - 0.2).abs() < 1e-6);
+        assert!((last[0] - last[1]).abs() < 0.2 && (last[1] - last[2]).abs() < 0.2);
+        assert!(c.tris[..n / 2].iter().all(|v| v.color[3] > 0.99));
+        // Out of range opacity is clamped; clearing restores the look.
+        c.ghost.insert(ids[0], 7.0);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert!(c.tris.iter().all(|v| v.color[3] <= 1.0));
+        c.ghost.clear();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert!(c.tris.iter().all(|v| v.color[3] > 0.99));
     }
 
     #[test]

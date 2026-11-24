@@ -310,11 +310,11 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 
 ## M7 Workspace UI: Revit + SketchUp shell (ADR 0010)
 
-- [ ] **M7-1 Shell** @lead
-  - [ ] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout
+- [x] **M7-1 Shell** @lead
+  - [x] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout
     - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
-  - [ ] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>*
-  - [ ] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection
+  - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>*
+  - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection
 - [ ] **M7-2 Logo and Start screen**
   - [ ] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
   - [ ] M7-2.2 Start screen: project templates, Open, recent projects; File → Home

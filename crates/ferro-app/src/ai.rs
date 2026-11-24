@@ -6,7 +6,6 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::path::PathBuf;
 
 /// Which wire format the endpoint speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,40 +39,25 @@ impl Default for AiSettings {
     }
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct SettingsFile {
-    #[serde(default)]
-    ai: Option<AiSettings>,
-}
-
-fn settings_path() -> Option<PathBuf> {
-    ferro_tools::link::ferro_dir().map(|d| d.join("settings.json"))
-}
-
 impl AiSettings {
     pub fn load() -> AiSettings {
-        settings_path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| serde_json::from_str::<SettingsFile>(&t).ok())
-            .and_then(|f| f.ai)
+        crate::app_settings::read_key("ai")
+            .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_default()
     }
 
+    /// Write the chat settings under the `ai` key (the app settings under
+    /// `app` stay).
     pub fn save(&self) -> Result<(), String> {
-        let p = settings_path().ok_or("no home folder")?;
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        let f = SettingsFile {
-            ai: Some(self.clone()),
-        };
-        let text = serde_json::to_string_pretty(&f).map_err(|e| e.to_string())?;
-        std::fs::write(&p, text).map_err(|e| e.to_string())?;
+        let v = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        let p = crate::app_settings::write_key("ai", v)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
         }
+        #[cfg(not(unix))]
+        let _ = p;
         Ok(())
     }
 
