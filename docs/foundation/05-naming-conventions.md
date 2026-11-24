@@ -109,6 +109,7 @@ for the same concept.
 | `ProfileShape` | Built-in parametric section of a profile type: `rectangle`, `circle`, `i`, `l`, `t`, `c`, `box`, `pipe`, `custom` (ADR 0015 §1) | Section (as a type), Cross-section, Profile family (for this) |
 | `Column` / `ColumnType` | Vertical profile element of category `columns` or `structural_columns`, base on a level, top a `WallTop`, optional slant / its type: profile and material (ADR 0015 §5) | Pillar, Pier |
 | `Beam` / `BeamType` | Profile element of category `structural_framing` along a 3D line or arc / its type: profile and material (ADR 0015 §5) | Girder, Joist (as a type), Member (for this) |
+| `Foundation` / `FoundationType` / `FoundationKind` | Footing or foundation slab of category `structural_foundation`: `isolated` (pad, Revit isolated foundation), `wall` (strip footing hosted by its wall, Revit wall foundation) or `slab` (Revit foundation slab) / its type: pad profile, thickness, width or heel / toe, slab layers, material (ADR 0015 §5) | Footer, Base (for this), Raft (as a type name), Pad (as a type name) |
 | `BeamUsage` | What a framing member does: `beam` (later `brace`; Revit `StructuralType`) | Framing type, Member kind |
 | z / y justification | Where a beam's section sits on its curve: `top`, `center`, `bottom` / `left`, `center`, `right` (Revit z- / y-justification) | Alignment, Offset mode, Anchor |
 | `GridExtent` | A grid's vertical extent: bottom and top elevations | Grid range, Grid height |
@@ -256,7 +257,7 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
 - Verbs of curves (ADR 0014): `trim` (remove the picked side at cutters:
   `trim_curves`), `extend` (`extend_curves`), `merge` (touching curves into
   one chain, Rhino Join: `merge_curves`; `join` stays a relationship),
-  `fillet`, `chamfer`, `blend`, `rebuild`, `divide` (reference points along
+  `fillet`, `chamfer`, `blend`, `rebuild`, `divide` (division points along
   curves: `divide_curves`).
 - Verb of MEP (ADR 0019): `connect` (join two MEP connectors, or a
   curve end onto a curve or equipment, Revit *Connect Into*:

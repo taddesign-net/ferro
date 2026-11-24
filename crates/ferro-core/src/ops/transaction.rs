@@ -345,6 +345,7 @@ impl<'a> Transaction<'a> {
                 }
                 if let Some(z) = elevation {
                     crate::model::column::release_level(&self.work, &mut e, id, z);
+                    crate::model::foundation::release_level(&mut e, id, z);
                 }
                 if let (ElementBody::Floor(f), Some(z), true) =
                     (&mut e.body, elevation, e.level_id == Some(id))

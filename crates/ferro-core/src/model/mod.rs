@@ -34,6 +34,7 @@ pub mod family;
 pub mod family_instance;
 pub mod family_type;
 pub mod formula;
+pub mod foundation;
 pub mod grid;
 pub mod model_curve;
 pub mod railing;
@@ -70,6 +71,7 @@ pub use dimension::{Dimension, DimensionKind, DimensionReference, DimensionType}
 pub use family::{Family, FamilyDefinition, FamilyHost, FamilyPackage};
 pub use family_instance::{FamilyInstance, HostReference};
 pub use family_type::FamilyType;
+pub use foundation::{Foundation, FoundationKind, FoundationType};
 pub use grid::{Grid, GridExtent};
 pub use model_curve::ModelCurve;
 pub use railing::{Railing, RailingSide, RailingType};

@@ -15,6 +15,7 @@
 //! | 6 | M5 | design options (ADR 0006): elements of category `design_options` with `{"kind":"option_set"}` / `{"kind":"design_option"}` bodies (layers in the change format); `design_option` stays `null` in files |
 //! | 7 | M5 | pins (ADR 0008): `"pinned": true` on pinned elements (omitted when false), `auto_pin_datums: true` in the project settings (omitted when false) |
 //! | 8 | M7 | wave 1 (ADRs 0013–0016, one shared bump): categories `structural_columns`, `structural_framing`, `room_separation_lines`, `model_lines`, `text_notes`, `dimensions`, `annotation_tags`, and the bodies, curves and relationship kinds of the wave 1 elements |
+//! | 9 | M7 | wave 3 (one shared bump): bodies `foundation` / `foundation_type` (ADR 0015 §5), `mirrored` on columns and beams (ADR 0017 §1.6; omitted when false) |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -27,13 +28,15 @@
 //! them on its next save, a loss of protection; the bump makes it refuse.
 //! Version 8 is needed because a format 7 reader refuses the new categories,
 //! bodies and curve variants; it also carries the rewrites of wave 1 (doors
-//! and windows to family instances, ADR 0013 §8).
+//! and windows to family instances, ADR 0013 §8). Version 9 is needed
+//! because a format 8 reader refuses the `foundation` bodies and would
+//! silently drop `mirrored` (unknown field) on its next save.
 
 use crate::IoError;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 8;
+pub const FORMAT_VERSION: u32 = 9;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
@@ -41,7 +44,7 @@ type Step = fn(&mut Value, &mut [Value]) -> Result<(), IoError>;
 
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
 const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
 ];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
@@ -84,6 +87,12 @@ fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
     // nothing to rewrite.
     // Model curves (kind `model_curve`, category `model_lines`) and `drive`
     // rows are new in 8; version 7 files have none. Nothing to rewrite.
+    Ok(())
+}
+
+/// 8 → 9: wave 3. Foundation bodies and the `mirrored` flag only add
+/// data; version 8 files have neither. Nothing to rewrite.
+fn v8_to_v9(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
     Ok(())
 }
 
@@ -298,6 +307,62 @@ mod file_tests {
             if let (Some(g0), Some(g1)) = (e.geometry(), b.geometry()) {
                 assert!((g0.volume() - g1.volume()).abs() < 1e-6, "{}", e.label());
             }
+        }
+    }
+
+    /// Format 9, wave 3: foundations of each kind and a mirrored column
+    /// round-trip with their tags and flag; a format 8 file loads with
+    /// neither.
+    #[test]
+    fn foundations_and_mirrored_columns_round_trip() {
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let doc = document_from_json(M4_HOUSE).unwrap();
+        assert!(!doc
+            .elements()
+            .any(|e| matches!(e.body, ferro_core::model::ElementBody::Foundation(_))));
+        let wall = doc
+            .elements()
+            .find(|e| e.as_wall().is_some())
+            .map(|e| e.id)
+            .expect("a wall");
+        let mut s = Session::new(doc, Box::new(SequentialIds::new(3_000)));
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output
+        };
+        run(
+            "create_foundation",
+            serde_json::json!({"kind": "isolated", "location": {"x": 30000, "y": 0, "z": 0}}),
+        );
+        run(
+            "create_foundation",
+            serde_json::json!({"kind": "wall", "wall": wall}),
+        );
+        run(
+            "create_foundation",
+            serde_json::json!({"kind": "slab", "outline": [{"x": 40000, "y": 0, "z": 0}, {"x": 44000, "y": 0, "z": 0}, {"x": 44000, "y": 3000, "z": 0}]}),
+        );
+        let col = run(
+            "create_column",
+            serde_json::json!({"location": {"x": 50000, "y": 0, "z": 0}, "height": 3000}),
+        )["element"]
+            .clone();
+        run(
+            "mirror_elements",
+            serde_json::json!({"elements": [col], "axis": {"start": {"x": 52000, "y": 0, "z": 0}, "end": {"x": 52000, "y": 1, "z": 0}}}),
+        );
+        let text = document_to_json(s.doc()).unwrap();
+        for tag in ["foundation_type", "foundation"] {
+            assert!(text.contains(&format!("\"kind\": \"{tag}\"")), "{tag}");
+        }
+        assert!(text.contains("\"mirrored\": true"));
+        let back = document_from_json(&text).unwrap();
+        assert_eq!(back.len(), s.doc().len());
+        for e in s.doc().elements() {
+            let b = back.elements().find(|x| x.uid == e.uid).expect("kept");
+            assert_eq!(b.body, e.body, "{}", e.label());
         }
     }
 

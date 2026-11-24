@@ -39,6 +39,18 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         build: structure::beam,
     },
     CreateEntry {
+        label: "Isolated footing (1500 x 1500)",
+        build: structure::isolated_footing,
+    },
+    CreateEntry {
+        label: "Wall foundation (under the first wall without one)",
+        build: structure::wall_foundation,
+    },
+    CreateEntry {
+        label: "Foundation slab (10 x 8 m)",
+        build: structure::foundation_slab,
+    },
+    CreateEntry {
         label: "Grid",
         build: structure::grid,
     },
@@ -175,9 +187,11 @@ fn annotation_tag(doc: &Document, _level: Option<ElementId>) -> Option<AnyComman
 }
 
 /// Defaults of the structure and datum entries (ADR 0015 §5): a 3 m column
-/// and a 6 m beam at the origin of the active level, a 20 m grid (named
-/// by the sequence) and a vertical reference plane.
+/// and a 6 m beam at the origin of the active level, footings and a
+/// foundation slab, a 20 m grid (named by the sequence) and a vertical
+/// reference plane.
 mod structure {
+    use ferro_core::model::ElementBody;
     use ferro_core::{AnyCommand, Document, ElementId};
     use serde_json::{json, Value};
 
@@ -203,6 +217,35 @@ mod structure {
         cmd(
             "create_beam",
             json!({"start": {"x": 0, "y": 0, "z": 3000}, "end": {"x": 6000, "y": 0, "z": 3000}, "level": level?}),
+        )
+    }
+
+    pub(super) fn isolated_footing(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_foundation",
+            json!({"kind": "isolated", "location": {"x": 0, "y": 0, "z": 0}, "level": level?}),
+        )
+    }
+
+    pub(super) fn wall_foundation(doc: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+        let has_one = |w: ElementId| {
+            doc.elements()
+                .any(|e| e.host_id == Some(w) && matches!(e.body, ElementBody::Foundation(_)))
+        };
+        let wall = doc
+            .elements()
+            .filter(|e| e.as_wall().is_some() && (level.is_none() || e.level_id == level))
+            .map(|e| e.id)
+            .find(|w| !has_one(*w))?;
+        cmd("create_foundation", json!({"kind": "wall", "wall": wall}))
+    }
+
+    pub(super) fn foundation_slab(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_foundation",
+            json!({"kind": "slab", "level": level?, "outline": [
+                {"x": 0, "y": 0, "z": 0}, {"x": 10000, "y": 0, "z": 0},
+                {"x": 10000, "y": 8000, "z": 0}, {"x": 0, "y": 8000, "z": 0}]}),
         )
     }
 

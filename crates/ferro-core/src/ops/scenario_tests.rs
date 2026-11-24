@@ -86,6 +86,12 @@ struct Fx {
     tag: ElementId,
     /// Model curve along `wall2`'s location line (ADR 0014 §4.1).
     mc: ElementId,
+    /// Model curve crossing `mc` at (6000, 2000) (curve edit cutters).
+    mc2: ElementId,
+    /// Model curve from `mc`'s end, (6000, 4000) to (7000, 4000).
+    mc3: ElementId,
+    /// Isolated footing on `l1` (default type).
+    pad: ElementId,
 }
 
 impl Fx {
@@ -323,6 +329,21 @@ impl Fx {
             "create_model_curve",
             json!({"curves": [{"start": p(6000.0, 0.0, 0.0), "end": p(6000.0, 4000.0, 0.0)}]}),
         ));
+        let mc2 = id(&run(
+            &mut s,
+            "create_model_curve",
+            json!({"curves": [{"start": p(5000.0, 2000.0, 0.0), "end": p(7000.0, 2000.0, 0.0)}]}),
+        ));
+        let mc3 = id(&run(
+            &mut s,
+            "create_model_curve",
+            json!({"curves": [{"start": p(6000.0, 4000.0, 0.0), "end": p(7000.0, 4000.0, 0.0)}]}),
+        ));
+        let pad = id(&run(
+            &mut s,
+            "create_foundation",
+            json!({"kind": "isolated", "location": p(-3000.0, -3000.0, 0.0), "level": l1}),
+        ));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -372,6 +393,9 @@ impl Fx {
             dim,
             tag,
             mc,
+            mc2,
+            mc3,
+            pad,
         }
     }
 
@@ -2172,6 +2196,52 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "create_relationship",
             json!({"kind": "drive", "elements": [f.mc, f.wall2]}),
         ),
+        // curve edits (ADR 0014 §7)
+        ("split_curves", json!({"curves": [f.mc], "params": [0.25]})),
+        // foundations (ADR 0015 §5)
+        (
+            "create_foundation_type",
+            json!({"name": "Pad 1200", "kind": "isolated", "profile": {"shape": "rectangle", "w": 1200, "d": 1200}, "thickness": 400}),
+        ),
+        (
+            "set_foundation_type",
+            json!({"foundation_type": type_of(f, f.pad), "thickness": 700}),
+        ),
+        ("create_foundation", json!({"kind": "wall", "wall": f.wall})),
+        (
+            "set_foundation",
+            json!({"foundation": f.pad, "offset": -300}),
+        ),
+        (
+            "trim_curves",
+            json!({"picks": [{"curve": f.mc, "point": p(6000.0, 3000.0, 0.0)}], "cutters": [f.mc2]}),
+        ),
+        (
+            "extend_curves",
+            json!({"curves": [f.mc], "curve_end": "end", "length": 500}),
+        ),
+        ("merge_curves", json!({"curves": [f.mc, f.mc3]})),
+        (
+            "fillet_curves",
+            json!({"curves": [f.mc, f.mc2], "radius": 300, "picks": [p(6000.0, 500.0, 0.0), p(5500.0, 2000.0, 0.0)]}),
+        ),
+        (
+            "chamfer_curves",
+            json!({"curves": [f.mc, f.mc2], "distance": 300, "picks": [p(6000.0, 500.0, 0.0), p(5500.0, 2000.0, 0.0)]}),
+        ),
+        (
+            "blend_curves",
+            json!({"first": {"curve": f.mc, "end": "end"}, "second": {"curve": f.mc2, "end": "end"}}),
+        ),
+        ("offset_curves", json!({"curves": [f.mc], "distance": 300})),
+        (
+            "rebuild_curves",
+            json!({"curves": [f.mc], "point_count": 5}),
+        ),
+        (
+            "divide_curves",
+            json!({"curves": [f.mc], "count": 4, "split": true}),
+        ),
     ]
 }
 
@@ -2258,6 +2328,7 @@ const PINNED_REFUSED: &[&str] = &[
     "delete_phase",
     "delete_view",
     "erase_faces",
+    "merge_curves",
     "mirror_elements",
     "move_elements",
     "rotate_elements",
@@ -2299,6 +2370,8 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
         "beam_type",
         "grid",
         "reference_plane",
+        "foundation",
+        "foundation_type",
     ];
     let base = Fx::new();
     let all = base.all_ids();

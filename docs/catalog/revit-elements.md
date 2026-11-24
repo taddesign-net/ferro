@@ -107,9 +107,9 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 | Brace | OST_StructuralFraming | L | Two points, start/end levels | Two points in 3D · Tab single / X pair / chevron | N | P2 |
 | Beam system | OST_StructuralFramingSystem | S | Automatic (click bounding beam) / Sketch; layout rule | 1 click inside beam-bounded bay · 2 loop. Typed spacing; direction from clicked edge | N | P2 |
 | Truss | OST_StructuralTruss | L | Two points, attach chords | Span 2 points, then height (VCB or 3rd click) · Tab top / bottom bearing | N | P2 |
-| Isolated foundation | OST_StructuralFoundation | L | Click, At Grids, At Columns | 1 click under column · 2 window over columns · 3 at grids | C | P1 |
-| Wall foundation | OST_StructuralFoundation | S | Pick walls | Click walls, chain | C | P1 |
-| Foundation slab | OST_StructuralFoundation | S | Structural floor sketch | As floor | C | P1 |
+| Isolated foundation | OST_StructuralFoundation | L | Click, At Grids, At Columns | 1 click under column · 2 window over columns · 3 at grids | Y · create_foundation (`kind: isolated`), set_foundation, create_foundation_type, set_foundation_type | P1 |
+| Wall foundation | OST_StructuralFoundation | S | Pick walls | Click walls, chain | Y · create_foundation (`kind: wall`), set_foundation | P1 |
+| Foundation slab | OST_StructuralFoundation | S | Structural floor sketch | As floor | Y · create_foundation (`kind: slab`), set_foundation | P1 |
 | Rebar, area/path reinforcement, fabric | OST_Rebar, OST_AreaRein, OST_PathRein, OST_FabricAreas | S/L | Host face, sketch or shape | Out of scope; reserved name only | N | P2 |
 
 ## Site

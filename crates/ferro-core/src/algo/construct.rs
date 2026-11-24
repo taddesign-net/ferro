@@ -25,6 +25,75 @@ pub fn curve_from_control_points(
     NurbsCurve::clamped_uniform(degree.min(points.len() - 1), points.to_vec())
 }
 
+/// A closed, periodic NURBS curve with `points` as its control polygon
+/// (Rhino Curve with Close): the uniform periodic B-spline of `degree` over
+/// the polygon, clamped at its seam so it starts and ends on the same point
+/// with matching derivatives up to `degree - 1`. The first point is not
+/// repeated (a repeated last point is dropped). The degree is lowered to
+/// `points.len() - 1` when there are too few points. Fails with
+/// `Degenerate` below three distinct points, `InvalidNurbs` for a degree
+/// outside 1–11 and `ShortCurve` below `SHORT_CURVE_TOL`.
+pub fn closed_curve_from_control_points(
+    points: &[Point3],
+    degree: usize,
+) -> Result<NurbsCurve, GeomError> {
+    if degree == 0 || degree > crate::geom::MAX_DEGREE {
+        return Err(GeomError::InvalidNurbs);
+    }
+    let mut pts = points.to_vec();
+    if pts.len() > 1 && pts[0].is_almost_equal(pts[pts.len() - 1]) {
+        pts.pop();
+    }
+    let n = pts.len();
+    if n < 3 {
+        return Err(GeomError::Degenerate);
+    }
+    let p = degree.min(n - 1);
+    // Unclamped uniform knots 0..n + 2p over the wrapped polygon; the
+    // closed curve is its part on [p, n + p].
+    let mut ctrl: Vec<Point3> = (0..n + p).map(|i| pts[i % n]).collect();
+    let mut knots: Vec<f64> = (0..=(n + 2 * p)).map(|k| k as f64).collect();
+    let (a, b) = (p as f64, (n + p) as f64);
+    for u in [a, b] {
+        for _ in 1..p {
+            insert_knot(&mut ctrl, &mut knots, p, u);
+        }
+    }
+    let first = knots.iter().position(|k| (*k - a).abs() < 0.5).unwrap_or(0);
+    let last = knots.iter().position(|k| (*k - b).abs() < 0.5).unwrap_or(0);
+    if first == 0 || last <= first {
+        return Err(GeomError::InvalidNurbs);
+    }
+    let cps = ctrl[first - 1..last].to_vec();
+    let mut ks = vec![a];
+    ks.extend_from_slice(&knots[first..last + p]);
+    ks.push(b);
+    let ks: Vec<f64> = ks.iter().map(|k| (k - a) / (b - a)).collect();
+    let w = vec![1.0; cps.len()];
+    NurbsCurve::from_parts(p, cps, w, ks)
+}
+
+/// Insert the knot `u` once into a non-rational B-spline (Boehm, The NURBS
+/// Book A5.1 with r = 1); `u` lies strictly inside the knot range.
+fn insert_knot(ctrl: &mut Vec<Point3>, knots: &mut Vec<f64>, p: usize, u: f64) {
+    let Some(k) = knots.windows(2).rposition(|w| w[0] <= u && u < w[1]) else {
+        return;
+    };
+    let s = knots.iter().filter(|x| (**x - u).abs() < 1e-12).count();
+    if k < p || s >= p {
+        return;
+    }
+    let mut out = Vec::with_capacity(ctrl.len() + 1);
+    out.extend_from_slice(&ctrl[..=k - p]);
+    for i in (k - p + 1)..=(k - s) {
+        let alpha = (u - knots[i]) / (knots[i + p] - knots[i]);
+        out.push(ctrl[i - 1] + (ctrl[i] - ctrl[i - 1]) * alpha);
+    }
+    out.extend_from_slice(&ctrl[k - s..]);
+    *ctrl = out;
+    knots.insert(k + 1, u);
+}
+
 /// One point of a handle curve (Rhino HandleCurve): the curve passes
 /// through `point`, arriving along `before` and leaving along `after`
 /// (the cubic Bezier control points on either side, mm).
@@ -573,5 +642,68 @@ mod tests {
             0.01,
         );
         assert_eq!(flat, Err(GeomError::Degenerate));
+    }
+    #[test]
+    fn closed_control_point_curve_is_closed_and_smooth_at_its_seam() {
+        let sq = [
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(1000.0, 0.0, 0.0),
+            Point3::new(1000.0, 1000.0, 0.0),
+            Point3::new(0.0, 1000.0, 0.0),
+        ];
+        for deg in [1usize, 2, 3, 5] {
+            let c = closed_curve_from_control_points(&sq, deg).expect("closed curve");
+            assert!(c.is_closed(), "degree {deg}");
+            assert_eq!(c.degree(), deg.min(3));
+            if c.degree() > 1 {
+                let d0 = *c.derivatives_at(0.0, 1).last().expect("derivative");
+                let d1 = *c.derivatives_at(1.0, 1).last().expect("derivative");
+                assert!((d0 - d1).length() < 1e-6 * d0.length(), "{d0:?} {d1:?}");
+            }
+            // A uniform periodic curve over a square is symmetric: its
+            // bounding box is centred on the square.
+            let bb = c.bounding_box();
+            assert!(((bb.min.x + bb.max.x) * 0.5 - 500.0).abs() < 1e-6);
+            assert!(((bb.min.y + bb.max.y) * 0.5 - 500.0).abs() < 1e-6);
+        }
+        // Degree 1 is the polygon itself.
+        let poly = closed_curve_from_control_points(&sq, 1).unwrap();
+        assert!((poly.length() - 4000.0).abs() < 1e-6);
+        // A repeated last point is dropped; too few points fail.
+        let mut rep = sq.to_vec();
+        rep.push(sq[0]);
+        assert!(closed_curve_from_control_points(&rep, 3).is_ok());
+        assert_eq!(
+            closed_curve_from_control_points(&sq[..2], 3).unwrap_err(),
+            GeomError::Degenerate
+        );
+        assert_eq!(
+            closed_curve_from_control_points(&sq, 0).unwrap_err(),
+            GeomError::InvalidNurbs
+        );
+    }
+
+    #[test]
+    fn closed_control_point_curve_tolerance_edges_and_far_away() {
+        for d in [0.005, 0.01, 0.02] {
+            let pts = [
+                Point3::new(0.0, 0.0, 0.0),
+                Point3::new(d, 0.0, 0.0),
+                Point3::new(d, d, 0.0),
+            ];
+            // Tiny polygons: a curve shorter than 0.5 mm is refused.
+            assert!(closed_curve_from_control_points(&pts, 2).is_err());
+        }
+        let x0 = 5_000_000.0;
+        let t = 30f64.to_radians();
+        let pts: Vec<Point3> = (0..6)
+            .map(|i| {
+                let a = i as f64 * TAU / 6.0 + t;
+                Point3::new(x0 + 2000.0 * a.cos(), 2000.0 * a.sin(), 100.0)
+            })
+            .collect();
+        let c = closed_curve_from_control_points(&pts, 3).unwrap();
+        assert!(c.is_closed());
+        assert!(c.start().distance_to(c.end()) < 1e-6);
     }
 }

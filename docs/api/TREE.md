@@ -636,7 +636,7 @@ The status bar (messages, value box, snap) and the AI proposal bar.
 
 ### `ferro_app::ui::structure_props`
 
-Properties rows of columns, beams, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units, and the type of a column or beam (a type swap is one `set_element_type`).
+Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units, and the type of a column, beam or foundation (a type swap is one `set_element_type`).
 
 
 ### `ferro_app::ui::tool_strip`
@@ -828,6 +828,7 @@ Chamfers between two curves and at the corners of a chain (Rhino Chamfer; ADR 00
 Curve construction (ADR 0014 §3): control-point curves, handle curves, arc and circle variants and the helix. Lengths in mm, angles in radians.
 
 - fn `curve_from_control_points` — A NURBS curve with `points` as its control points and clamped uniform
+- fn `closed_curve_from_control_points` — A closed, periodic NURBS curve with `points` as its control polygon
 - struct `CurveHandle` — One point of a handle curve (Rhino HandleCurve): the curve passes
 - fn `curve_from_handles` — A piecewise cubic Bezier curve through the handle points, one span per
 - fn `arc_from_start_end_point` — Arc from `start` to `end` through `on_arc` (Rhino Arc start-end-point).
@@ -937,6 +938,7 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 Merging touching curves into chains (Rhino Join, CloseCrv; ADR 0014 §3, §7: `join` stays a relationship, so curves are merged). Lengths in mm.
 
 - fn `merge_curves` — The curves merged into chains wherever an end meets another curve's
+- fn `merge_chains` — Chains merged end to end wherever an end meets another chain's end
 - fn `close_chain` — The chain closed with a line from its end to its start (Rhino
 
 ### `ferro_core::algo::mesh`
@@ -1210,6 +1212,7 @@ Built-in parametric section shapes of profile types (ADR 0015 §1): the cross-se
 - fn `ProfileShape::name` — Stable shape tag, as in files.
 - fn `ProfileShape::extent` — Bounding size `(width along u, depth along v)` in mm.
 - fn `ProfileShape::validate` — Check every dimension. Fails with `ferro.geom.degenerate` (a size
+- fn `ProfileShape::mirrored_u` — The section reflected across its v axis (u → −u; a mirrored column
 - fn `ProfileShape::profile` — The section on `plane`: `u` along the plane X axis, `v` along its Y
 
 ### `ferro_core::geom::surface`
@@ -1725,6 +1728,22 @@ Family formulas (ADR 0013 §2.3): numbers with an optional unit, parameter names
 - fn `Formula::names` — Parameter names the formula reads, in first-use order.
 - fn `Formula::constant` — The constant value when the formula reads no parameter.
 - fn `Formula::eval` — Evaluate with `lookup` giving each parameter's value.
+
+### `ferro_core::model::foundation`
+
+Foundations (ADR 0015 §5, category `structural_foundation`): isolated pad footings, wall (strip) footings hosted by their wall, and foundation slabs. Each hangs down from its top by its type's thickness; geometry is a regenerated cache.
+
+- enum `FoundationKind` — What a foundation is (Revit isolated footing, wall foundation,
+- fn `FoundationKind::name` — The stable name.
+- fn `default_pad_profile` — Default pad of an isolated footing type: 1500 × 1500 mm.
+- struct `FoundationType` — A foundation type (ADR 0015 §5). `kind` (saved as `foundation_kind`)
+- fn `FoundationType::default_of` — The default type of `kind`: a 1500 × 1500 × 500 pad, a 900 × 300
+- fn `FoundationType::depth` — Total depth (mm): the slab layers, else `thickness`.
+- struct `Foundation` — A foundation instance. Level = `Element::level_id`, type =
+- fn `Foundation::placement_points` — Points that place it (pins, ADR 0008): the location, or the outline.
+- fn `foundation_type` — The type of a foundation, or the default of its kind.
+- fn `foundation_body` — Build a foundation body. Fails with `ferro.foundation.zero_size` (a
+- fn `release_level` — Keep a foundation where it is when its level (at `elevation`, mm) is
 
 ### `ferro_core::model::generate`
 
@@ -2245,6 +2264,24 @@ Model curve commands (ADR 0014 §7, M7-7.11.6): `create_model_curve` and `set_mo
 - struct `CreateModelCurve` — Create a `ModelCurve` (category `ModelLines`, ADR 0014 §4.1) from
 - struct `SetModelCurve` — Replace a model curve's chain (grip and control-point edits) from
 
+### `ferro_core::ops::curve_edit_commands`
+
+Curve edit commands (ADR 0014 §7, M7-7.11.7) on model curves: split, trim, extend, merge, fillet, chamfer, blend, offset, rebuild and divide. Lengths are mm, points model coordinates; each `NAME` is also the MCP tool name.
+
+- struct `SplitCurves` — Split model curves (Rhino Split / Explode): at `params` (fractions of
+- struct `CurvePick` — One trim: the model curve and a point on the part to remove.
+- struct `TrimCurves` — Trim model curves (Rhino Trim): each pick removes the part of its curve
+- struct `ExtendCurves` — Extend model curves at `curve_end` (`start` or `end`; Rhino Extend):
+- struct `MergeCurves` — Merge touching model curves into chains (Rhino Join; `join` is a
+- struct `CurvePlane` — A plane for corner and offset commands: through `point` with `normal`.
+- struct `FilletCurves` — Fillet model curves (Rhino Fillet / FilletCorners): two curves are
+- struct `ChamferCurves` — Chamfer model curves (Rhino Chamfer): as [`FilletCurves`], with a line
+- struct `CurveEndRef` — One end of a model curve.
+- struct `BlendCurves` — Add a blend curve (Rhino BlendCrv) from the `first` curve end to the
+- struct `OffsetCurves` — Offset model curves on a plane (Rhino OffsetCrv): by `distance` mm
+- struct `RebuildCurves` — Rebuild model curves (Rhino Rebuild / SimplifyCrv): each curve of a
+- struct `DivideCurves` — Divide model curves (Rhino Divide / DivideByLength) into `count` parts
+
 ### `ferro_core::ops::datum_commands`
 
 Grid and reference plane commands (ADR 0015 §5): `create_grid`, `set_grid`, `create_reference_plane`, `set_reference_plane`. Lengths in mm; each `NAME` is also the MCP tool name.
@@ -2319,6 +2356,17 @@ SketchUp-style editing of Forms (milestone 4): drawing on faces, circles, offset
 - struct `SubtractForms` — Subtract one Form from another (solid boolean difference through the
 - struct `UniteForms` — Unite two Forms (solid boolean union through the geometry kernel, ADR
 - struct `IntersectForms` — Intersect two Forms (solid boolean intersection through the geometry
+
+### `ferro_core::ops::foundation_commands`
+
+Foundation commands (ADR 0015 §5): `create_foundation_type`, `set_foundation_type`, `create_foundation`, `set_foundation`. Lengths in mm, angles in radians; each `NAME` is also the MCP tool name.
+
+- fn `default_foundation_type_name` — Name of the type created on demand for `kind` when none is given.
+- struct `FoundationLayer` — A slab type's layers from tool input.
+- struct `CreateFoundationType` — Create a foundation type (ADR 0015 §5) of `kind`. Isolated: `profile`
+- struct `SetFoundationType` — Edit a foundation type in place (ADR 0018): it keeps its id, uid and
+- struct `CreateFoundation` — Create a foundation (ADR 0015 §5). Its kind is its type's, or `kind`
+- struct `SetFoundation` — Change a foundation; omitted fields keep their value: `location` and
 
 ### `ferro_core::ops::geometry_source`
 
@@ -3078,7 +3126,7 @@ Ferro Link (D-65): lets an agent drive the Ferro app that is open on the same co
 
 ### `ferro_tools::model_curve`
 
-Model curve tools (ADR 0014 §7, M7-7.11.6): `create_model_curve`, `set_model_curve`, the unit conversion of their point lists, and the summary fields of a model curve.
+Model curve tools (ADR 0014 §7, M7-7.11.6, M7-7.11.7): `create_model_curve`, `set_model_curve`, the ten curve edit tools, the unit conversion of their arguments, and the summary fields of a model curve.
 
 - fn `tools` — Tool definitions for model curves.
 - fn `normalize` — Convert the point lists of the model curve tools to mm (`curves`,
@@ -3092,8 +3140,8 @@ Model curve tools (ADR 0014 §7, M7-7.11.6): `create_model_curve`, `set_model_cu
 
 ### `ferro_tools::structure`
 
-Structure and datum tools (ADR 0015 §5, WP4): columns, beams, their types, grids and reference planes. Tool schemas, the unit conversion of their nested fields (profile sizes, extents, half sizes, `rotation` in degrees) and their summary fields.
+Structure and datum tools (ADR 0015 §5, WP4): columns, beams, foundations, their types, grids and reference planes. Tool schemas, the unit conversion of their nested fields (profile sizes, extents, half sizes, `rotation` in degrees) and their summary fields.
 
-- fn `tools` — Tool definitions for columns, beams, grids and reference planes.
+- fn `tools` — Tool definitions for columns, beams, foundations, grids and reference
 - fn `normalize` — Convert the nested user units of these tools: profile sizes and custom
-- fn `summarize` — Summary fields of a column, beam, their types, a grid or a reference
+- fn `summarize` — Summary fields of a column, beam, foundation, their types, a grid or a

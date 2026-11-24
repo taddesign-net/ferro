@@ -7,7 +7,8 @@ use crate::math::{tol, Angle, Point3};
 use std::f64::consts::TAU;
 
 /// Which end of a curve.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CurveEnd {
     /// Parameter 0.
     Start,
@@ -16,7 +17,8 @@ pub enum CurveEnd {
 }
 
 /// How a curve is continued past its end (Rhino Extend types).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ExtensionStyle {
     /// Straight along the end tangent.
     Line,

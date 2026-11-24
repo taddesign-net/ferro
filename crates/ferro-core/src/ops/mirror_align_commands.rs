@@ -351,6 +351,28 @@ fn mirror_elements(
                     }
                 }
             }
+            ElementBody::Foundation(_) if e.host_id.is_some() => {
+                // A wall foundation follows its wall.
+            }
+            ElementBody::Foundation(_) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                tx.modify(*id, |e| {
+                    if let ElementBody::Foundation(f) = &mut e.body {
+                        let q = m.apply(Point3::new(f.location.x, f.location.y, 0.0));
+                        f.location = Point3::new(q.x, q.y, 0.0);
+                        let r = f.rotation.rad();
+                        let u = m.apply_vec(Vec3::new(r.cos(), r.sin(), 0.0));
+                        f.rotation = Angle::from_rad(u.y.atan2(u.x));
+                        if !f.outline.is_empty() {
+                            f.outline = mirror_loop(&f.outline, m);
+                        }
+                        f.holes = f.holes.iter().map(|h| mirror_loop(h, m)).collect();
+                    }
+                    Ok(())
+                })?;
+            }
             ElementBody::ReferencePlane(_) => {
                 tx.modify(*id, |e| {
                     if let ElementBody::ReferencePlane(r) = &mut e.body {

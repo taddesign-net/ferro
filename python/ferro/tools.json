@@ -346,7 +346,7 @@
       "name": "rotate_elements"
     },
     {
-      "description": "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids. Walls, floors, doors and windows need a vertical plane (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
+      "description": "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids; columns and beams become mirrored instances (L / C sections reflected), stairs keep climbing and their railings change side; grids, rooms, ceilings, roofs, family instances, annotations and model curves are reflected. Only Forms, model curves, reference planes and annotations take a plane that is not vertical (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
       "inputSchema": {
         "properties": {
           "axis": {
@@ -3605,6 +3605,594 @@
         "type": "object"
       },
       "name": "diff_documents"
+    },
+    {
+      "description": "Create a foundation type (category structural_foundation) of `kind`. isolated: `profile` (the pad in plan, default 1.5 x 1.5 m rectangle) and `thickness` (default 500 mm). wall: `thickness` (default 300) and either `width` (bearing footing centred under the wall, default 900) or `heel` / `toe` (retaining footing reaching heel beyond the wall's interior face and toe beyond its exterior face). slab: `layers`, else one layer of `thickness` (default 300). Fails with ferro.foundation.zero_size (a size under 0.5 mm), ferro.floor.thin (slab layers), ferro.foundation.invalid_input (a size of another kind), ferro.model.duplicate_name. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "heel": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "isolated: pad footing (Revit isolated foundation); wall: strip footing under a wall; slab: foundation slab / raft",
+            "enum": [
+              "isolated",
+              "wall",
+              "slab"
+            ],
+            "type": "string"
+          },
+          "layers": {
+            "description": "Slab layers, top to bottom",
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "description": "Section shape (lengths in mm or with units): {shape: \"rectangle\", w, d} | {shape: \"circle\", d} | {shape: \"i\", h, b, tw, tf} (I / H) | {shape: \"l\" | \"t\" | \"c\" | \"box\", h, b, t} | {shape: \"pipe\", d, t} | {shape: \"custom\", outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w), v up (depth h / d), centred.",
+            "properties": {
+              "b": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "d": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "h": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "holes": {
+                "items": {
+                  "items": {
+                    "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "outer": {
+                "items": {
+                  "description": "Outline vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "i",
+                  "l",
+                  "t",
+                  "c",
+                  "box",
+                  "pipe",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tf": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tw": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "w": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "toe": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "create_foundation_type"
+    },
+    {
+      "description": "Edit a foundation type in place (Revit Edit Type): same id, uid and kind; its foundations regenerate. Omitted fields keep their value; `width` makes a wall footing bearing, `heel` / `toe` retaining. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "foundation_type": {
+            "description": "Foundation type id",
+            "type": "integer"
+          },
+          "heel": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "description": "Slab layers, top to bottom",
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "description": "Section shape (lengths in mm or with units): {shape: \"rectangle\", w, d} | {shape: \"circle\", d} | {shape: \"i\", h, b, tw, tf} (I / H) | {shape: \"l\" | \"t\" | \"c\" | \"box\", h, b, t} | {shape: \"pipe\", d, t} | {shape: \"custom\", outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w), v up (depth h / d), centred.",
+            "properties": {
+              "b": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "d": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "h": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "holes": {
+                "items": {
+                  "items": {
+                    "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                    "items": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "outer": {
+                "items": {
+                  "description": "Outline vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "i",
+                  "l",
+                  "t",
+                  "c",
+                  "box",
+                  "pipe",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tf": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "tw": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "w": {
+                "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "toe": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "foundation_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_foundation_type"
+    },
+    {
+      "description": "Create a foundation (category structural_foundation; IFC IfcFooting / IfcSlab BASESLAB). Its kind is its foundation_type's, else `kind` (a default type is made on demand). isolated: `location` (plan point) and `rotation` (degrees); top at level + offset, hanging down by the type thickness. wall: `wall` (the host: it follows the wall and is deleted with it); top at the wall's base + offset. slab: `outline` (+ `holes`); top at level + offset. Fails with ferro.foundation.invalid_input (no kind, or inputs of another kind), ferro.foundation.no_host (`wall` is not a wall), ferro.model.wrong_type. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "foundation_type": {
+            "description": "Foundation type id",
+            "type": "integer"
+          },
+          "holes": {
+            "items": {
+              "items": {
+                "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "isolated: pad footing (Revit isolated foundation); wall: strip footing under a wall; slab: foundation slab / raft",
+            "enum": [
+              "isolated",
+              "wall",
+              "slab"
+            ],
+            "type": "string"
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "location": {
+            "description": "Pad centre in plan [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "outline": {
+            "items": {
+              "description": "Outline vertex (z ignored) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "rotation": {
+            "description": "Pad rotation about Z, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "wall": {
+            "description": "Host wall id",
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_foundation"
+    },
+    {
+      "description": "Change a foundation; omitted fields keep their value: location / rotation (isolated), wall (wall foundation: move it to another wall), outline / holes (slab), offset. Swap its type with set_element_type (same kind). Moving a pinned foundation is refused (ferro.model.pinned).",
+      "inputSchema": {
+        "properties": {
+          "foundation": {
+            "description": "Foundation id",
+            "type": "integer"
+          },
+          "holes": {
+            "items": {
+              "items": {
+                "description": "Hole vertex [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "location": {
+            "description": "Pad centre in plan [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "outline": {
+            "items": {
+              "description": "Outline vertex (z ignored) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "rotation": {
+            "description": "Pad rotation about Z, degrees (number) or text with a unit (\"0.5rad\")",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "wall": {
+            "description": "Host wall id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "foundation"
+        ],
+        "type": "object"
+      },
+      "name": "set_foundation"
     },
     {
       "description": "Create a column type (Revit column family type): a section `profile` and an optional `material`, for `columns` (default) or `structural_columns`. Names are unique per category. Fails with ferro.geom.degenerate (a size under 0.5 mm, e.g. a zero flange), ferro.geom.invalid_profile (walls that leave no web or opening), ferro.model.duplicate_name. Returns {element}.",
@@ -9025,11 +9613,11 @@
       "name": "get_journal"
     },
     {
-      "description": "Create a model curve (Revit model line, category model_lines): visible 3D curve geometry, open or closed, planar or not, that can drive a wall's location (create_relationship kind drive). Give exactly one of `curves`, `through_points` or `control_points`. Points are 3D (z kept). `host`: the Form being edited when the curve is drawn in it (deleted with that Form). Returns {element, length_mm}. Fails with ferro.model.invalid_curve_input, ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.degenerate or ferro.model.nurbs_unsupported.",
+      "description": "Create a model curve (Revit model line, category model_lines): visible 3D curve geometry, open or closed, planar or not, that can drive a wall's location (create_relationship kind drive). Give exactly one of `curves`, `through_points` or `control_points`. Points are 3D (z kept). `host`: the Form being edited when the curve is drawn in it (deleted with that Form). Returns {element, length_mm}. Fails with ferro.model.invalid_curve_input, ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve, ferro.geom.degenerate (also two consecutive points within 0.01 mm) or ferro.geom.invalid_nurbs.",
       "inputSchema": {
         "properties": {
           "closed": {
-            "description": "through_points / control_points: close the curve back to the first point",
+            "description": "through_points / control_points: close the curve back to the first point (a closed control-point NURBS curve is periodic)",
             "type": "boolean"
           },
           "control_points": {
@@ -9098,7 +9686,7 @@
             "type": "array"
           },
           "degree": {
-            "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up (NURBS) fail with ferro.model.nurbs_unsupported until NURBS curves land.",
+            "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up give one NURBS curve (lowered to fit when there are few points).",
             "maximum": 11,
             "minimum": 1,
             "type": "integer"
@@ -9148,7 +9736,7 @@
       "inputSchema": {
         "properties": {
           "closed": {
-            "description": "through_points / control_points: close the curve back to the first point",
+            "description": "through_points / control_points: close the curve back to the first point (a closed control-point NURBS curve is periodic)",
             "type": "boolean"
           },
           "control_points": {
@@ -9217,7 +9805,7 @@
             "type": "array"
           },
           "degree": {
-            "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up (NURBS) fail with ferro.model.nurbs_unsupported until NURBS curves land.",
+            "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up give one NURBS curve (lowered to fit when there are few points).",
             "maximum": 11,
             "minimum": 1,
             "type": "integer"
@@ -9260,6 +9848,585 @@
         "type": "object"
       },
       "name": "set_model_curve"
+    },
+    {
+      "description": "Split model curves (Rhino Split / Explode): at `params` (fractions of each curve's length, 0..1 exclusive), at the points of the curve nearest `points`, or where the model curves `cutters` meet them; with none of these, a chain is split into its separate curves. Each curve keeps its first piece; the other pieces are new model curves. Returns {elements}.",
+      "inputSchema": {
+        "properties": {
+          "curves": {
+            "description": "Model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "cutters": {
+            "description": "Model curves that cut",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "params": {
+            "description": "Fractions of the length, e.g. [0.5]",
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "description": "Split point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "curves"
+        ],
+        "type": "object"
+      },
+      "name": "split_curves"
+    },
+    {
+      "description": "Trim model curves (Rhino Trim): for each pick, remove the part of its curve nearest the pick point, the parts being bounded by where the `cutters` (model curves) meet it. A curve left with nothing is deleted. Returns {elements, deleted}. Fails with ferro.geom.no_intersection when no cutter meets the curve.",
+      "inputSchema": {
+        "properties": {
+          "cutters": {
+            "description": "Model curves that cut",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "picks": {
+            "items": {
+              "properties": {
+                "curve": {
+                  "description": "Model curve id",
+                  "type": "integer"
+                },
+                "point": {
+                  "description": "A point on the part to remove [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "curve",
+                "point"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "picks",
+          "cutters"
+        ],
+        "type": "object"
+      },
+      "name": "trim_curves"
+    },
+    {
+      "description": "Extend model curves at `curve_end` (start or end; Rhino Extend): by `length`, or to the first of the model curves `boundaries` the extension meets. style: line (along the end tangent), arc (along the end curvature) or smooth (the curve's own continuation, default). An extension under 0.5 mm fails with ferro.geom.short_curve. Returns {elements}.",
+      "inputSchema": {
+        "properties": {
+          "boundaries": {
+            "description": "Model curves to extend to",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "curve_end": {
+            "enum": [
+              "start",
+              "end"
+            ],
+            "type": "string"
+          },
+          "curves": {
+            "description": "Model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "length": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "style": {
+            "enum": [
+              "line",
+              "arc",
+              "smooth"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "curves",
+          "curve_end"
+        ],
+        "type": "object"
+      },
+      "name": "extend_curves"
+    },
+    {
+      "description": "Combine touching model curves into chains (Rhino Join): ends within 0.01 mm are connected, curves reversed as needed. Each chain keeps the first of its curves; the others are deleted. Returns {elements, deleted}.",
+      "inputSchema": {
+        "properties": {
+          "curves": {
+            "description": "Model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curves"
+        ],
+        "type": "object"
+      },
+      "name": "merge_curves"
+    },
+    {
+      "description": "Fillet model curves (Rhino Fillet / FilletCorners): two curves are trimmed (lines extended if needed) and connected by an arc of `radius` at the corner nearest the `picks` (one point per curve, default each curve's middle); one curve gets every sharp corner filleted. radius 0 trims them to meet. join: true makes one curve. Returns {elements, deleted}. Fails with ferro.geom.fillet_too_large, ferro.geom.no_intersection or ferro.geom.not_planar.",
+      "inputSchema": {
+        "properties": {
+          "curves": {
+            "description": "One or two model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "join": {
+            "type": "boolean"
+          },
+          "picks": {
+            "items": {
+              "description": "Pick [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "plane": {
+            "description": "Fillet plane (default: the curves' plane)",
+            "properties": {
+              "normal": {
+                "description": "Normal [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "point": {
+                "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "radius": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curves",
+          "radius"
+        ],
+        "type": "object"
+      },
+      "name": "fillet_curves"
+    },
+    {
+      "description": "Chamfer model curves (Rhino Chamfer): as fillet_curves with a straight cut `distance` along the first curve and `second_distance` (default the same) along the second from their corner; one curve gets every sharp corner chamfered. Returns {elements, deleted}.",
+      "inputSchema": {
+        "properties": {
+          "curves": {
+            "description": "One or two model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "distance": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "join": {
+            "type": "boolean"
+          },
+          "picks": {
+            "items": {
+              "description": "Pick [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "second_distance": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "curves",
+          "distance"
+        ],
+        "type": "object"
+      },
+      "name": "chamfer_curves"
+    },
+    {
+      "description": "Add a smooth blend curve (Rhino BlendCrv) from one model curve end to another, tangent (g1) or tangent and curvature continuous (g2, default). bulges [a, b] (default [1, 1]) stretch it along each end tangent. Returns {element, length_mm}.",
+      "inputSchema": {
+        "properties": {
+          "bulges": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "continuity": {
+            "enum": [
+              "g1",
+              "g2"
+            ],
+            "type": "string"
+          },
+          "first": {
+            "properties": {
+              "curve": {
+                "description": "Model curve id",
+                "type": "integer"
+              },
+              "end": {
+                "enum": [
+                  "start",
+                  "end"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "curve",
+              "end"
+            ],
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "second": {
+            "properties": {
+              "curve": {
+                "description": "Model curve id",
+                "type": "integer"
+              },
+              "end": {
+                "enum": [
+                  "start",
+                  "end"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "curve",
+              "end"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "first",
+          "second"
+        ],
+        "type": "object"
+      },
+      "name": "blend_curves"
+    },
+    {
+      "description": "Offset model curves on a plane (Rhino OffsetCrv) into new model curves: `distance` positive to the left looking along the curve with the plane normal up (default plane: the curve's own, normal towards +Z; a straight curve uses the horizontal plane). both_sides offsets to both sides, cap closes an open curve's two offsets into one loop. corners: sharp (default), round or chamfer. Returns {elements}. Fails with ferro.geom.offset_too_large or ferro.geom.not_planar.",
+      "inputSchema": {
+        "properties": {
+          "both_sides": {
+            "type": "boolean"
+          },
+          "cap": {
+            "type": "boolean"
+          },
+          "corners": {
+            "enum": [
+              "sharp",
+              "round",
+              "chamfer"
+            ],
+            "type": "string"
+          },
+          "curves": {
+            "description": "Model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "distance": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "fit_tol": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "plane": {
+            "properties": {
+              "normal": {
+                "description": "Normal [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "point": {
+                "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "curves",
+          "distance"
+        ],
+        "type": "object"
+      },
+      "name": "offset_curves"
+    },
+    {
+      "description": "Rebuild model curves (Rhino Rebuild): each curve becomes a NURBS curve of `degree` (default 3) with `point_count` control points, ends kept; or simplify: true turns curves within fit_tol (default 0.01 mm) of a line or arc into that exact line or arc. Returns {elements, deviation_mm}.",
+      "inputSchema": {
+        "properties": {
+          "curves": {
+            "description": "Model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "degree": {
+            "maximum": 11,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "fit_tol": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "point_count": {
+            "minimum": 2,
+            "type": "integer"
+          },
+          "simplify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "curves"
+        ],
+        "type": "object"
+      },
+      "name": "rebuild_curves"
+    },
+    {
+      "description": "Divide model curves (Rhino Divide / DivideByLength) into `count` equal parts or every `length` from the start. Returns {points} (one list per curve, for snapping or arrays); split: true also splits the curves there (then also {elements}).",
+      "inputSchema": {
+        "properties": {
+          "count": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "curves": {
+            "description": "Model curve ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "length": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "split": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "curves"
+        ],
+        "type": "object"
+      },
+      "name": "divide_curves"
     },
     {
       "description": "Start a new empty project.",

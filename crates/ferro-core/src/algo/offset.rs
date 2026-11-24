@@ -12,7 +12,8 @@ use crate::math::{tol, Angle, Point3, Vec3};
 
 /// How offset pieces are joined where the original turns away from the
 /// offset side.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CornerStyle {
     /// The pieces' end tangents are extended until they meet.
     Sharp,

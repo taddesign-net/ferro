@@ -56,6 +56,66 @@ pub fn merge_curves(curves: &[Curve]) -> Result<Vec<CurveChain>, GeomError> {
     Ok(out)
 }
 
+/// Chains merged end to end wherever an end meets another chain's end
+/// within `VERTEX_TOL`, reversing chains as needed; closed chains are left
+/// alone. Same order rule as [`merge_curves`]. Each result lists the input
+/// indices it is made of, the seed first. Fails with `Degenerate` for no
+/// chains.
+pub fn merge_chains(chains: &[CurveChain]) -> Result<Vec<(CurveChain, Vec<usize>)>, GeomError> {
+    if chains.is_empty() {
+        return Err(GeomError::Degenerate);
+    }
+    let mut used = vec![false; chains.len()];
+    let mut out = Vec::new();
+    for i in 0..chains.len() {
+        if used[i] {
+            continue;
+        }
+        used[i] = true;
+        let mut curves: Vec<Curve> = chains[i].curves().to_vec();
+        let mut members = vec![i];
+        if !chains[i].is_closed() {
+            for at_end in [true, false] {
+                loop {
+                    let head = curves[0].start();
+                    let tail = curves[curves.len() - 1].end();
+                    if head.is_almost_equal(tail) {
+                        break;
+                    }
+                    let target = if at_end { tail } else { head };
+                    let found = (0..chains.len())
+                        .filter(|j| !used[*j] && !chains[*j].is_closed())
+                        .find_map(|j| {
+                            let c = &chains[j];
+                            let on = |p: crate::math::Point3| p.is_almost_equal(target);
+                            match (at_end, on(c.start()), on(c.end())) {
+                                (true, true, _) | (false, _, true) => Some((j, c.clone())),
+                                (true, false, true) | (false, true, false) => {
+                                    Some((j, c.reversed()))
+                                }
+                                _ => None,
+                            }
+                        });
+                    let Some((j, c)) = found else {
+                        break;
+                    };
+                    used[j] = true;
+                    members.push(j);
+                    if at_end {
+                        curves.extend(c.into_curves());
+                    } else {
+                        let mut v = c.into_curves();
+                        v.extend(curves);
+                        curves = v;
+                    }
+                }
+            }
+        }
+        out.push((CurveChain::from_curves(curves)?, members));
+    }
+    Ok(out)
+}
+
 /// The chain closed with a line from its end to its start (Rhino
 /// CloseCrv); an already closed chain comes back unchanged. Fails with
 /// `ShortCurve` when the gap is above `VERTEX_TOL` but below
@@ -143,5 +203,44 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(close_chain(&tiny), Err(GeomError::ShortCurve));
+    }
+    #[test]
+    fn chains_merge_as_wholes_and_closed_chains_stay() {
+        let l = |a: (f64, f64), b: (f64, f64)| {
+            Curve::Line(
+                Line::from_points(Point3::new(a.0, a.1, 0.0), Point3::new(b.0, b.1, 0.0)).unwrap(),
+            )
+        };
+        let ch = |cs: Vec<Curve>| CurveChain::from_curves(cs).unwrap();
+        let a = ch(vec![
+            l((0.0, 0.0), (1000.0, 0.0)),
+            l((1000.0, 0.0), (1000.0, 1000.0)),
+        ]);
+        let b = ch(vec![l((2000.0, 1000.0), (1000.0, 1000.0))]);
+        let sq = ch(vec![
+            l((5000.0, 0.0), (6000.0, 0.0)),
+            l((6000.0, 0.0), (6000.0, 1000.0)),
+            l((6000.0, 1000.0), (5000.0, 0.0)),
+        ]);
+        let c = ch(vec![l((-1000.0, 0.0), (0.0, 0.0))]);
+        let out = merge_chains(&[a, b, sq, c]).unwrap();
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].1, vec![0, 1, 3]);
+        assert_eq!(out[0].0.curves().len(), 4);
+        assert!(out[0]
+            .0
+            .start()
+            .is_almost_equal(Point3::new(-1000.0, 0.0, 0.0)));
+        assert!(out[0]
+            .0
+            .end()
+            .is_almost_equal(Point3::new(2000.0, 1000.0, 0.0)));
+        assert_eq!(out[1].1, vec![2]);
+        assert!(merge_chains(&[]).is_err());
+        for (gap, joined) in [(0.005, true), (0.02, false)] {
+            let x = ch(vec![l((0.0, 0.0), (1000.0, 0.0))]);
+            let y = ch(vec![l((1000.0 + gap, 0.0), (2000.0, 0.0))]);
+            assert_eq!(merge_chains(&[x, y]).unwrap().len() == 1, joined, "{gap}");
+        }
     }
 }

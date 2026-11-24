@@ -1,5 +1,5 @@
-//! Structure and datum tools (ADR 0015 §5, WP4): columns, beams, their
-//! types, grids and reference planes. Tool schemas, the unit conversion of
+//! Structure and datum tools (ADR 0015 §5, WP4): columns, beams,
+//! foundations, their types, grids and reference planes. Tool schemas, the unit conversion of
 //! their nested fields (profile sizes, extents, half sizes, `rotation` in
 //! degrees) and their summary fields.
 
@@ -42,10 +42,25 @@ fn half_size() -> Value {
     json!({"type": "object", "description": "Half sizes of the drawn rectangle along the plane's x and y (the plane itself is infinite)", "properties": {"u": length(), "v": length()}, "required": ["u", "v"]})
 }
 
-/// Tool definitions for columns, beams, grids and reference planes.
+/// Tool definitions for columns, beams, foundations, grids and reference
+/// planes.
 pub fn tools() -> Vec<Value> {
     let column_category = json!({"type": "string", "enum": ["columns", "structural_columns"], "description": "Architectural (default) or structural column"});
+    let kind = json!({"type": "string", "enum": ["isolated", "wall", "slab"], "description": "isolated: pad footing (Revit isolated foundation); wall: strip footing under a wall; slab: foundation slab / raft"});
+    let layers = json!({"type": "array", "description": "Slab layers, top to bottom", "items": {"type": "object", "properties": {"function": {"type": "string", "enum": ["structure", "substrate", "insulation", "finish", "membrane"]}, "thickness": length(), "material": id("Material id")}, "required": ["function", "thickness"]}});
+    let outline =
+        json!({"type": "array", "items": point("Outline vertex (z ignored)"), "minItems": 3});
+    let holes = json!({"type": "array", "items": {"type": "array", "items": point("Hole vertex")}});
     vec![
+        tool("create_foundation_type", "Create a foundation type (category structural_foundation) of `kind`. isolated: `profile` (the pad in plan, default 1.5 x 1.5 m rectangle) and `thickness` (default 500 mm). wall: `thickness` (default 300) and either `width` (bearing footing centred under the wall, default 900) or `heel` / `toe` (retaining footing reaching heel beyond the wall's interior face and toe beyond its exterior face). slab: `layers`, else one layer of `thickness` (default 300). Fails with ferro.foundation.zero_size (a size under 0.5 mm), ferro.floor.thin (slab layers), ferro.foundation.invalid_input (a size of another kind), ferro.model.duplicate_name. Returns {element}.",
+            json!({"name": {"type": "string"}, "kind": kind.clone(), "profile": profile(), "thickness": length(), "width": length(), "heel": length(), "toe": length(), "layers": layers.clone(), "material": id("Optional material id")}), &["name", "kind"]),
+        tool("set_foundation_type", "Edit a foundation type in place (Revit Edit Type): same id, uid and kind; its foundations regenerate. Omitted fields keep their value; `width` makes a wall footing bearing, `heel` / `toe` retaining. Returns {element, instances}.",
+            json!({"foundation_type": id("Foundation type id"), "name": {"type": "string"}, "profile": profile(), "thickness": length(), "width": length(), "heel": length(), "toe": length(), "layers": layers, "material": id("Material id")}), &["foundation_type"]),
+        tool("create_foundation", "Create a foundation (category structural_foundation; IFC IfcFooting / IfcSlab BASESLAB). Its kind is its foundation_type's, else `kind` (a default type is made on demand). isolated: `location` (plan point) and `rotation` (degrees); top at level + offset, hanging down by the type thickness. wall: `wall` (the host: it follows the wall and is deleted with it); top at the wall's base + offset. slab: `outline` (+ `holes`); top at level + offset. Fails with ferro.foundation.invalid_input (no kind, or inputs of another kind), ferro.foundation.no_host (`wall` is not a wall), ferro.model.wrong_type. Returns {element}.",
+            json!({"kind": kind, "foundation_type": id("Foundation type id"), "location": point("Pad centre in plan"), "rotation": angle("Pad rotation about Z"), "wall": id("Host wall id"),
+                "outline": outline.clone(), "holes": holes.clone(), "level": id("Level id"), "offset": length(), "name": {"type": "string"}}), &[]),
+        tool("set_foundation", "Change a foundation; omitted fields keep their value: location / rotation (isolated), wall (wall foundation: move it to another wall), outline / holes (slab), offset. Swap its type with set_element_type (same kind). Moving a pinned foundation is refused (ferro.model.pinned).",
+            json!({"foundation": id("Foundation id"), "location": point("Pad centre in plan"), "rotation": angle("Pad rotation about Z"), "wall": id("Host wall id"), "outline": outline, "holes": holes, "offset": length()}), &["foundation"]),
         tool("create_column_type", "Create a column type (Revit column family type): a section `profile` and an optional `material`, for `columns` (default) or `structural_columns`. Names are unique per category. Fails with ferro.geom.degenerate (a size under 0.5 mm, e.g. a zero flange), ferro.geom.invalid_profile (walls that leave no web or opening), ferro.model.duplicate_name. Returns {element}.",
             json!({"name": {"type": "string"}, "profile": profile(), "category": column_category.clone(), "material": id("Optional material id")}), &["name", "profile"]),
         tool("set_column_type", "Edit a column type in place (Revit Edit Type): same id and uid, its columns regenerate (one undo step). Omitted fields keep their value. Returns {element, instances}.",
@@ -88,6 +103,18 @@ pub(crate) fn normalize(obj: &mut Map<String, Value>) -> Result<(), String> {
         if let Some(v) = obj.get(f).cloned() {
             obj.insert(f.into(), crate::parse_point(&v, f)?);
         }
+    }
+    for f in ["heel", "toe"] {
+        if let Some(v) = obj.get(f).cloned() {
+            obj.insert(f.into(), json!(crate::parse_length(&v, f)?));
+        }
+    }
+    if let Some(Value::Array(pts)) = obj.get("outline").cloned() {
+        let conv = pts
+            .iter()
+            .map(|p| crate::parse_point(p, "outline"))
+            .collect::<Result<Vec<_>, _>>()?;
+        obj.insert("outline".into(), Value::Array(conv));
     }
     // `rotation` (degrees → radians) is converted by the shared angle
     // loop in `normalize`.
@@ -137,10 +164,49 @@ fn top_json(t: &WallTop) -> Value {
     json!(t)
 }
 
-/// Summary fields of a column, beam, their types, a grid or a reference
-/// plane (lengths in mm, angles in degrees). Other bodies add nothing.
+/// Summary fields of a column, beam, foundation, their types, a grid or a
+/// reference plane (lengths in mm, angles in degrees). Other bodies add
+/// nothing.
 pub(crate) fn summarize(doc: &Document, e: &Element, m: &mut Map<String, Value>) {
     match &e.body {
+        ElementBody::FoundationType(t) => {
+            m.insert("kind".into(), json!(t.kind));
+            if let Some(p) = &t.profile {
+                m.insert("profile".into(), json!(p));
+            }
+            m.insert("thickness_mm".into(), json!(t.depth()));
+            if t.kind == ferro_core::model::FoundationKind::Wall {
+                match t.width {
+                    Some(w) => m.insert("width_mm".into(), json!(w.mm())),
+                    None => {
+                        m.insert("heel_mm".into(), json!(t.heel.mm()));
+                        m.insert("toe_mm".into(), json!(t.toe.mm()))
+                    }
+                };
+            }
+            if let Some(s) = &t.structure {
+                m.insert("layers".into(), json!(s.layers));
+            }
+            m.insert("material".into(), json!(t.material));
+        }
+        ElementBody::Foundation(f) => {
+            m.insert("type".into(), json!(e.type_id));
+            m.insert("kind".into(), json!(f.kind));
+            m.insert("offset_mm".into(), json!(f.offset.mm()));
+            match f.kind {
+                ferro_core::model::FoundationKind::Isolated => {
+                    m.insert("location_mm".into(), json!([f.location.x, f.location.y]));
+                    m.insert("rotation_deg".into(), json!(round(f.rotation.deg())));
+                }
+                ferro_core::model::FoundationKind::Wall => {
+                    m.insert("wall".into(), json!(e.host_id));
+                }
+                ferro_core::model::FoundationKind::Slab => {
+                    m.insert("outline".into(), json!(f.outline));
+                    m.insert("holes".into(), json!(f.holes));
+                }
+            }
+        }
         ElementBody::ColumnType(t) => {
             m.insert("profile".into(), json!(t.profile));
             m.insert("material".into(), json!(t.material));
@@ -260,5 +326,48 @@ mod tests {
             list.contains("\"extent\":{\"bottom\":-1000.0,\"top\":12000.0}"),
             "{list}"
         );
+    }
+    #[test]
+    fn foundation_tools_take_user_units() {
+        let mut s = Session::new(Document::new("T"), Box::new(SequentialIds::new(1)));
+        let w = ok(
+            &mut s,
+            "create_wall",
+            json!({"start": [0, 0], "end": ["6m", 0], "height": "3m"}),
+        )["element"]
+            .clone();
+        let t = ok(
+            &mut s,
+            "create_foundation_type",
+            json!({"name": "Retaining", "kind": "wall", "heel": "60cm", "toe": "0.3m", "thickness": "40cm"}),
+        )["element"]
+            .clone();
+        let f = ok(
+            &mut s,
+            "create_foundation",
+            json!({"foundation_type": t, "wall": w}),
+        )["element"]
+            .clone();
+        let text = crate::detail(s.doc(), serde_json::from_value(f).unwrap())
+            .unwrap()
+            .to_string();
+        assert!(text.contains("\"kind\":\"wall\""), "{text}");
+        let pad = ok(
+            &mut s,
+            "create_foundation",
+            json!({"kind": "isolated", "location": ["10m", "2m"], "rotation": 45, "offset": "-20cm"}),
+        )["element"]
+            .clone();
+        let text = crate::detail(s.doc(), serde_json::from_value(pad).unwrap())
+            .unwrap()
+            .to_string();
+        assert!(text.contains("\"rotation_deg\":45.0"), "{text}");
+        assert!(text.contains("\"offset_mm\":-200.0"), "{text}");
+        let slab = ok(
+            &mut s,
+            "create_foundation",
+            json!({"kind": "slab", "outline": [[0, 0], ["4m", 0], ["4m", "3m"], [0, "3m"]]}),
+        );
+        assert!(slab["element"].is_number());
     }
 }

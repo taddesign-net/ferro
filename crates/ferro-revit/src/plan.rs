@@ -1023,9 +1023,14 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Profile types need the add-in's profile families; until it
             // carries them, columns and beams go as direct shapes of their
             // category (ADR 0004 §1.5 fallback) and the types are not sent.
-            ElementBody::ColumnType(_) | ElementBody::BeamType(_) => continue,
+            // Foundations go the same way until the add-in creates
+            // isolated footings, `WallFoundation`s and foundation slabs.
+            ElementBody::ColumnType(_)
+            | ElementBody::BeamType(_)
+            | ElementBody::FoundationType(_) => continue,
             ElementBody::Column(ferro_core::model::Column { geometry: g, .. })
-            | ElementBody::Beam(ferro_core::model::Beam { geometry: g, .. }) => {
+            | ElementBody::Beam(ferro_core::model::Beam { geometry: g, .. })
+            | ElementBody::Foundation(ferro_core::model::Foundation { geometry: g, .. }) => {
                 let Ok(m) = body_mesh(g) else { continue };
                 if m.indices.is_empty() {
                     continue;

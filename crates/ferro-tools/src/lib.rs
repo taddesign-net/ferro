@@ -941,6 +941,8 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 }
                 ElementBody::ColumnType(_)
                 | ElementBody::Column(_)
+                | ElementBody::FoundationType(_)
+                | ElementBody::Foundation(_)
                 | ElementBody::BeamType(_)
                 | ElementBody::Beam(_)
                 | ElementBody::Grid(_)

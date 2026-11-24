@@ -95,7 +95,7 @@ impl CurveChain {
         for (i, c) in self.curves.iter().enumerate() {
             let l = c.length();
             if left <= l || i + 1 == self.curves.len() {
-                return (i, (left / l).clamp(0.0, 1.0));
+                return (i, param_at_length(c, left.clamp(0.0, l), l));
             }
             left -= l;
         }
@@ -183,6 +183,27 @@ impl From<CurveLoop> for CurveChain {
             curves: l.curves().to_vec(),
         }
     }
+}
+
+/// Parameter of `c` at arc length `s` from its start (`l` its length):
+/// exact for lines and arcs, bisection on the exact length for NURBS.
+fn param_at_length(c: &Curve, s: f64, l: f64) -> f64 {
+    if l <= 0.0 {
+        return 0.0;
+    }
+    let Curve::Nurbs(_) = c else {
+        return (s / l).clamp(0.0, 1.0);
+    };
+    let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if c.length_between(0.0, mid) < s {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
 }
 
 #[cfg(test)]

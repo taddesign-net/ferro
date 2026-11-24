@@ -116,8 +116,8 @@ fn degenerate_inputs_fail_with_their_codes() {
             "ferro.geom.degenerate",
         ),
         (
-            json!({"through_points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0), p(2000.0, 500.0, 0.0)]}),
-            "ferro.model.nurbs_unsupported",
+            json!({"through_points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, 0.0), p(2000.0, 500.0, 0.0)]}),
+            "ferro.geom.degenerate",
         ),
         (
             json!({"control_points": [p(0.0, 0.0, 0.0), p(1000.0, 0.0, 0.0)], "degree": 0}),

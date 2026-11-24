@@ -125,6 +125,11 @@ pub enum ElementBody {
     /// A model line: a chain of curves (category `ModelLines`, ADR 0014
     /// §4.1).
     ModelCurve(super::model_curve::ModelCurve),
+    /// A foundation type (category `StructuralFoundation`, ADR 0015 §5).
+    FoundationType(super::foundation::FoundationType),
+    /// An isolated, wall or slab foundation (category
+    /// `StructuralFoundation`, ADR 0015 §5).
+    Foundation(super::foundation::Foundation),
 }
 
 impl ElementBody {
@@ -171,6 +176,8 @@ impl ElementBody {
             ElementBody::AnnotationTag(_) => "annotation_tag",
             ElementBody::AnnotationTagType(_) => "annotation_tag_type",
             ElementBody::ModelCurve(_) => "model_curve",
+            ElementBody::FoundationType(_) => "foundation_type",
+            ElementBody::Foundation(_) => "foundation",
         }
     }
 }
@@ -326,6 +333,7 @@ impl Element {
             ElementBody::Railing(r) => Some(&r.geometry),
             ElementBody::Room(r) => Some(&r.geometry),
             ElementBody::RoomSeparationLine(l) => Some(&l.geometry),
+            ElementBody::Foundation(f) => Some(&f.geometry),
             _ => None,
         }
     }
@@ -338,7 +346,9 @@ impl Element {
                 Some(GeometrySource::Parametric)
             }
             ElementBody::FamilyInstance(_) => Some(GeometrySource::Parametric),
-            ElementBody::Column(_) | ElementBody::Beam(_) => Some(GeometrySource::Parametric),
+            ElementBody::Column(_) | ElementBody::Beam(_) | ElementBody::Foundation(_) => {
+                Some(GeometrySource::Parametric)
+            }
             ElementBody::Roof(_) | ElementBody::Ceiling(_) => Some(GeometrySource::Parametric),
             ElementBody::Stair(_) | ElementBody::Railing(_) => Some(GeometrySource::Parametric),
             ElementBody::ModelCurve(_) => Some(GeometrySource::Direct),
@@ -356,6 +366,7 @@ impl Element {
                 | ElementBody::FamilyType(_)
                 | ElementBody::ColumnType(_)
                 | ElementBody::BeamType(_)
+                | ElementBody::FoundationType(_)
                 | ElementBody::RoofType(_)
                 | ElementBody::CeilingType(_)
                 | ElementBody::StairType(_)
@@ -493,6 +504,10 @@ impl Element {
             }
             (ElementBody::Beam(a), ElementBody::Beam(b)) => {
                 a.mirrored != b.mirrored
+                    || points_moved(&a.placement_points(), &b.placement_points())
+            }
+            (ElementBody::Foundation(a), ElementBody::Foundation(b)) => {
+                (a.rotation.rad() - b.rotation.rad()).abs() > crate::math::tol::ANGLE_TOL
                     || points_moved(&a.placement_points(), &b.placement_points())
             }
             (ElementBody::Grid(a), ElementBody::Grid(b)) => {

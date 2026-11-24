@@ -143,10 +143,11 @@ to the table of its area, as the ADR proposes them:
 | Curves (ADR 0014) | `ferro.geom.invalid_nurbs`, `ferro.geom.fit_failed`, `ferro.geom.no_intersection`, `ferro.geom.fillet_too_large` |
 | Families (ADR 0013) | Regeneration (errors: a command that makes a type or instance fail rolls back): `ferro.family.formula_syntax`, `ferro.family.formula_units`, `ferro.family.formula_invalid`, `ferro.family.parameter_cycle`, `ferro.family.plane_cycle`, `ferro.family.unknown_reference`, `ferro.family.invalid_profile`, `ferro.family.empty_form`, `ferro.family.value_out_of_range`, `ferro.family.invalid_definition`. Commands: `ferro.family.category_not_loadable`, `ferro.family.name_conflict`, `ferro.family.duplicate_type_name`, `ferro.family.not_a_family`, `ferro.family.host_required`, `ferro.family.wrong_host`. Warnings: `ferro.family.host_lost` (face host gone: orphaned in place; work plane gone: back to its level), `ferro.family.parameter_dropped` (reload removed a parameter with values). Files (`.ffa`): `ferro.family.unsupported_version`, `ferro.family.invalid_definition`. Rectangle host cuts reuse `ferro.opening.outside_host`, `too_small`, `too_tall`, `overlap`, `curved_host`; `forms` host cuts and family voids without a kernel warn `ferro.kernel.unavailable` |
 | Structure and datums (ADR 0015 §5) | `ferro.column.no_height`, `ferro.column.slant_too_flat`, `ferro.beam.too_short`, `ferro.beam.curve_unsupported`, `ferro.grid.too_short`, `ferro.grid.name_taken`, `ferro.reference_plane.degenerate`; profiles reuse `ferro.geom.degenerate` / `ferro.geom.invalid_profile` |
+| Foundations (ADR 0015 §5) | `ferro.foundation.zero_size` (a thickness, width or pad under 0.5 mm, a negative heel / toe), `ferro.foundation.no_host` (a wall foundation without a wall), `ferro.foundation.invalid_input` (no kind, inputs missing or belonging to another kind); slabs reuse `ferro.floor.thin` |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | `ferro.floor.slope_edge` (the slope edge does not exist or is shorter than 0.5 mm; `Slope::through`: no horizontal outline edge), `ferro.roof.open_footprint` (under 3 points, no area, or edge settings not one per edge), `ferro.roof.self_intersecting`, `ferro.roof.concave_footprint` (until a straight skeleton lands), `ferro.roof.no_slope` (a slope-defining edge outside 0°–89°), `ferro.roof.profile_closed`, `ferro.roof.zero_depth`, `ferro.roof.thin`, `ferro.ceiling.open_outline`, `ferro.ceiling.slope_edge`, `ferro.ceiling.thin`, `ferro.model.not_a_roof`, `ferro.model.not_a_ceiling`, `ferro.wall.attach_outside` (warning: a wall attached to a roof is not under it everywhere and keeps its own top). Reused: `ferro.geom.degenerate` (slope steeper than 89°, negative overhang, `cut_off` not above the base, both or neither of `points` / `profile`), `ferro.geom.short_curve` (an edge under 0.5 mm, also where roof planes would meet in one), `ferro.geom.not_planar`, `ferro.geom.self_intersecting_profile`, `ferro.geom.offset_too_large` (thickness folds an extrusion profile) |
 | Circulation and rooms (ADR 0015 §5) | `ferro.stair.no_height` (top not above base), `ferro.stair.too_steep` (warning: riser above the type's max or tread below its min), `ferro.stair.run_overlap` (runs overlap in plan with under 2000 mm headroom), `ferro.stair.invalid_run` (no run, run under 0.5 mm long or wide, more landings than gaps, landing outline under 3 points), `ferro.stair.too_few_risers` (fewer risers than runs), `ferro.railing.too_short` (rail under 0.5 mm or 2 points), `ferro.railing.no_host` (the host is gone or cannot host a railing; a warning at regeneration), `ferro.room.not_enclosed` (warning), `ferro.room.redundant` (warning), `ferro.model.not_a_stair`, `ferro.model.not_a_railing`, `ferro.model.not_a_room`; room separation lines use `ferro.geom.short_curve` |
 | Annotation (ADR 0016) | `ferro.annotation.empty_text`, `text_too_long` (over 4096 characters), `invalid_text_height` (paper 0.5–100 mm, model 1 mm–100 m), `invalid_text_width` (a wrap width of `VERTEX_TOL` or less), `invalid_text_frame` (`x_dir` / `up` zero or parallel), `leader_too_short` (a leader point within `VERTEX_TOL` of the text or its elbow), `too_many_leaders` (over 16), `not_a_text_note`, `not_taggable` (types, materials, phases, views, design options, levels, annotation; a tag type of another category; no head and no geometry; a blank label key), `invalid_dimension` (too few or too many references for the kind, consecutive points within `VERTEX_TOL`, zero normal, linear without a direction in the plane, a direction on another kind, an unknown or unplaceable anchor, a negative witness gap or extension), `dimension_reference_lost` (warning: an anchor is gone or its element deleted; the last point is kept); plus `ferro.model.not_a_view`, `wrong_type`, `not_found`, `out_of_extent`, `pinned` |
-| Model curves (ADR 0014 §4) | `ferro.model.invalid_curve_input` (not exactly one of `curves`, `through_points`, `control_points`), `ferro.model.nurbs_unsupported` (a curve of degree 2 or more before `NurbsCurve` exists), `ferro.model.not_a_model_curve`; warnings `ferro.model.drive_removed` (a driven wall's curve was edited directly; the row is removed), `ferro.model.drive_unsupported` (the driving chain cannot be a wall's location curve; the wall keeps its last curve) |
+| Model curves (ADR 0014 §4) | `ferro.model.invalid_curve_input` (not exactly one of `curves`, `through_points`, `control_points`), `ferro.model.nurbs_unsupported` (retired: no longer raised since NURBS input landed; kept as a stable string), `ferro.model.not_a_model_curve`; warnings `ferro.model.drive_removed` (a driven wall's curve was edited directly; the row is removed), `ferro.model.drive_unsupported` (the driving chain cannot be a wall's location curve; the wall keeps its last curve) |
 
 Script codes. `run_python` (ADR 0005 part 2, §6.2) reports these as the
 first failure; failures of the script's last failed tool call follow:
@@ -295,14 +296,48 @@ references follow their elements). `mirror_elements` mirrors positions and
 keeps text readable (the baseline is reversed). `delete_elements` of a view
 deletes its view annotation, of a tagged element its tags.
 
+Foundation commands (ADR 0015 §5): `create_foundation_type {name, kind,
+profile?, thickness?, width? | heel?, toe?, layers?, material?}`,
+`set_foundation_type {foundation_type, …}` (in place, ADR 0018),
+`create_foundation {kind? | foundation_type?, location? + rotation?
+(isolated) | wall? (wall) | outline? + holes? (slab), level?, offset?,
+name?}` and `set_foundation {foundation, location?, rotation?, wall?,
+outline?, holes?, offset?}`. Output: `element` (type edits also
+`instances`).
+
 ## 4.12 Model curves (ADR 0014 §4, §7)
 
 | Command | What |
 |---|---|
-| `create_model_curve {curves? \| through_points? \| control_points?, degree?: 3, closed?: false, level?, host?, name?}` | Create a `ModelCurve` (§3.8). `curves`: exact curves end to end, each `{start, end}` (a line) or `{start, mid, end}` (the arc through `mid`). `through_points` (interpolated) / `control_points` with `degree`: degree 1 is the polyline through the points (`closed` adds the closing segment); degree 2 and up fail `ferro.model.nurbs_unsupported` until M7-7.11.1. Points are 3D, mm. `host`: the Form being edited (`ferro.model.not_a_form` otherwise). Output: `element`, `length_mm` |
+| `create_model_curve {curves? \| through_points? \| control_points?, degree?: 3, closed?: false, level?, host?, name?}` | Create a `ModelCurve` (§3.8). `curves`: exact curves end to end, each `{start, end}` (a line) or `{start, mid, end}` (the arc through `mid`). `through_points` (interpolated) / `control_points` with `degree`: degree 1 is the polyline through the points (`closed` adds the closing segment); degree 2 and up give one NURBS curve (interpolated, or control points; `closed` control points give a periodic curve), the degree lowered to fit few points. Points are 3D, mm. `host`: the Form being edited (`ferro.model.not_a_form` otherwise). Output: `element`, `length_mm` |
 | `set_model_curve {model_curve, curves? \| through_points? \| control_points?, degree?, closed?, reverse?: false}` | Replace the chain (as `create_model_curve`) and / or reverse it. Walls it drives follow in the same transaction. Output: `element`, `length_mm` |
 
 Chains fail with `ferro.geom.loop_not_connected` (a joint farther apart
 than `VERTEX_TOL`), `ferro.geom.short_curve` (a curve shorter than
 `SHORT_CURVE_TOL`) and `ferro.geom.degenerate` (no curve, collinear arc
-points, a degree outside 1 to 11, too few points, beyond 10 km).
+points, a degree outside 1 to 11, too few points, consecutive points
+within `VERTEX_TOL`, beyond 10 km).
+
+Curve edits (ADR 0014 §7, M7-7.11.7) act on model curves. A command that
+cuts a curve keeps the element for the first piece (its relationships
+stay) and copies it for each other piece. Positions along a chain are
+fractions of its length or the nearest point to a given point.
+
+| Command | What |
+|---|---|
+| `split_curves {curves, params?, points?, cutters?}` | Split at fractions of the length, at the nearest points, or where cutter model curves meet them; with none of these, explode each chain into its curves. A closed curve cut k times gives k pieces. Output: `elements` |
+| `trim_curves {picks: [{curve, point}], cutters}` | Remove the part of each picked curve nearest its point, the parts bounded by the cutters. A curve left with nothing is deleted. Output: `elements`, `deleted` |
+| `extend_curves {curves, curve_end: start \| end, length? \| boundaries?, style?: smooth}` | Extend at one end by a length or to the first boundary curve met; `style` `line`, `arc` or `smooth`. Output: `elements` |
+| `merge_curves {curves}` | Combine curves whose ends meet within `VERTEX_TOL` into chains (Rhino Join); each chain keeps its first element, the others are deleted. Output: `elements`, `deleted` |
+| `fillet_curves {curves, radius, picks?, plane?, join?: false}` | Two curves: trim and add a tangent arc at the corner nearest the picks (default the curves' middles); one curve: fillet every sharp corner. `join` makes one curve. Output: `elements`, `deleted` |
+| `chamfer_curves {curves, distance, second_distance?, picks?, join?: false}` | As fillet, with a line `distance` / `second_distance` along the curves from the corner. Output: `elements`, `deleted` |
+| `blend_curves {first: {curve, end}, second: {curve, end}, continuity?: g2, bulges?: [1, 1]}` | A new model curve from one curve end to another, G1 (cubic) or G2 (quintic). Output: `element`, `length_mm` |
+| `offset_curves {curves, distance, plane?, both_sides?, cap?, corners?: sharp, fit_tol?: 0.01}` | New model curves offset on a plane (default: the curve's own, normal towards +Z; horizontal for a straight curve); positive is to the left. Output: `elements` |
+| `rebuild_curves {curves, point_count?, degree?: 3, simplify?: false, fit_tol?: 0.01}` | Each curve rebuilt as a NURBS curve with `point_count` control points, or simplified to an exact line or arc within `fit_tol`. Output: `elements`, `deviation_mm` |
+| `divide_curves {curves, count? \| length?, split?: false}` | Division points by count (ends included) or every `length`; `split` also splits there. Output: `points` (one list per curve), `elements` with `split` |
+
+They fail with `ferro.model.invalid_curve_input` (wrong argument
+combination), `ferro.model.not_a_model_curve`, `ferro.ops.nothing_selected`
+and the `ferro.geom.*` codes of the algorithms (`no_intersection`,
+`fillet_too_large`, `offset_too_large`, `fit_failed`, `not_planar`,
+`invalid_nurbs`, `short_curve`, `degenerate`).

@@ -41,8 +41,8 @@ pub use bounded_area::{bounded_area, BoundedArea};
 pub use chamfer::{chamfer_chain_corners, chamfer_curves};
 pub use construct::{
     arc_from_start_end_point, arc_tangent_from, circle_from_three_points,
-    circle_tangent_tangent_radius, curve_from_control_points, curve_from_handles, helix_from_axis,
-    CurveHandle, HelixFit, TangentCircle,
+    circle_tangent_tangent_radius, closed_curve_from_control_points, curve_from_control_points,
+    curve_from_handles, helix_from_axis, CurveHandle, HelixFit, TangentCircle,
 };
 pub use divide::{divide_by_count, divide_by_length, param_at_length};
 pub use extend::{extend_curve_by_length, extend_curve_to_boundary, CurveEnd, ExtensionStyle};
@@ -51,7 +51,7 @@ pub use interpolate::{interpolate_closed, interpolate_points};
 pub use intersect::{
     intersect_curve_curve, intersect_curve_plane, CurveIntersection, CurvePlaneIntersection,
 };
-pub use merge::{close_chain, merge_curves};
+pub use merge::{close_chain, merge_chains, merge_curves};
 pub use offset::{offset_chain, offset_chain_both_sides, offset_curve, CornerStyle, Offset};
 pub use rebuild::{rebuild_curve, simplify_curve, Rebuilt};
 pub use split::{split_chain, split_curve, split_curve_by_curves, CurvePiece};

@@ -34,7 +34,7 @@ use ferro_core::model::bim::{CompoundStructure, OpeningKind};
 use ferro_core::model::structure_quantities::StructureQuantities;
 use ferro_core::model::{generate, join};
 use ferro_core::model::{
-    keys, Category, Document, Element, ElementBody, ElementId, ParamValue, Uid,
+    keys, Category, Document, Element, ElementBody, ElementId, FoundationKind, ParamValue, Uid,
 };
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -749,6 +749,19 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             ElementBody::Beam(_) => {
                 format!("IFCBEAM({guid},$,{name},$,$,#{pl},#{shape},$,.BEAM.)")
             }
+            // Foundations (ADR 0015 §3): footings refine to their
+            // PredefinedType, a foundation slab is a base slab.
+            ElementBody::Foundation(fd) => match fd.kind {
+                FoundationKind::Isolated => {
+                    format!("IFCFOOTING({guid},$,{name},$,$,#{pl},#{shape},$,.PAD_FOOTING.)")
+                }
+                FoundationKind::Wall => {
+                    format!("IFCFOOTING({guid},$,{name},$,$,#{pl},#{shape},$,.STRIP_FOOTING.)")
+                }
+                FoundationKind::Slab => {
+                    format!("IFCSLAB({guid},$,{name},$,$,#{pl},#{shape},$,.BASESLAB.)")
+                }
+            },
             ElementBody::Roof(r) => envelope::roof_entity(&guid, &name, pl, r),
             ElementBody::Ceiling(_) => {
                 format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)")
@@ -853,11 +866,21 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 "Qto_BeamBaseQuantities",
                 vec![("Length", Some(b.curve.length()))],
             ),
+            ElementBody::Foundation(fd) => {
+                let depth = g.bounding_box().map(|bb| bb.max.z - bb.min.z);
+                if fd.kind == FoundationKind::Slab {
+                    ("Qto_SlabBaseQuantities", vec![("Depth", depth)])
+                } else {
+                    ("Qto_FootingBaseQuantities", vec![("Height", depth)])
+                }
+            }
             _ => ("", vec![]),
         };
         // Profile elements carry no volume parameter: the body gives it.
         let volume = match &e.body {
-            ElementBody::Column(_) | ElementBody::Beam(_) if g.is_closed() => {
+            ElementBody::Column(_) | ElementBody::Beam(_) | ElementBody::Foundation(_)
+                if g.is_closed() =>
+            {
                 Some(g.volume() / 1e9)
             }
             _ => volume,
@@ -1434,6 +1457,40 @@ pub(crate) mod tests {
         let text = export_ifc(s.doc(), None).unwrap();
         assert!(text.contains("IFCBEAM("), "beam class");
         assert!(text.contains("'B1'"));
+    }
+
+    /// ADR 0015 §3 / §5: footings export as `IfcFooting` with their
+    /// PredefinedType and a foundation slab as an `IfcSlab` `BASESLAB`, with
+    /// quantities.
+    #[test]
+    fn foundations_export_as_footings_and_base_slabs() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let wall = s
+            .doc()
+            .elements()
+            .find(|e| e.as_wall().is_some())
+            .map(|e| e.id)
+            .expect("a wall");
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        };
+        run(
+            "create_foundation",
+            json!({"kind": "isolated", "location": {"x": 50000, "y": 0, "z": 0}, "name": "F1"}),
+        );
+        run("create_foundation", json!({"kind": "wall", "wall": wall}));
+        run(
+            "create_foundation",
+            json!({"kind": "slab", "outline": [{"x": 60000, "y": 0, "z": 0}, {"x": 64000, "y": 0, "z": 0}, {"x": 64000, "y": 3000, "z": 0}]}),
+        );
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(text.contains(".PAD_FOOTING.)"), "pad footing");
+        assert!(text.contains(".STRIP_FOOTING.)"), "strip footing");
+        assert!(text.contains(".BASESLAB.)"), "base slab");
+        assert!(text.contains("'Qto_FootingBaseQuantities'"));
+        assert!(text.contains("'F1'"));
     }
 
     /// ADR 0015 §5 (WP4): columns, beams with their quantities, grids as
