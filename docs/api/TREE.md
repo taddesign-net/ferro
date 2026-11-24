@@ -113,6 +113,7 @@ Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the comman
 Views in the app (D-33, M5-22): the screen shows the *active view*, an element of category `Views`; the Views panel creates, renames, switches and deletes views.
 
 - struct `ViewState` — View state of the app (not saved itself: views are elements).
+- struct `ViewTab` — One View tab: the view, its label and its short type label.
 - fn `camera_to_view` — The app's orbit camera as a view camera (eye / target / up, mm).
 - fn `camera_from_view` — A view camera as the app's orbit camera. Pitch is limited to ±1.55 rad
 - fn `same_camera` — `true` if two cameras are the same within the tolerances (VERTEX_TOL on
@@ -287,6 +288,10 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - const `LOGO_DARK` — Logo on a dark ground.
 - const `LOGO_APP` — Logo on the green app tile ([`APP_TILE`]).
 - const `APP_TILE` — Fill of the app icon tile (TaD Sage, the same in both modes).
+- struct `IconInks` — The colours of Ribbon and Tool Strip icons on one ground (see
+- const `ICON_LIGHT` — Icons on a light ground.
+- const `ICON_DARK` — Icons on a dark ground.
+- fn `icon_inks` — The icon inks for `dark_mode`.
 - fn `for_mode` — The theme for `dark_mode`.
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
@@ -367,7 +372,8 @@ The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can b
 - enum `DockPanel` — A panel of the Dock (glossary: Dock / dock panel). The serde names are
 - fn `DockPanel::title` — Tab title (UI label, glossary term).
 - struct `DockLayout` — The dock tree and the requests queued for it.
-- fn `default_layout` — The default layout (ADR 0010 §5): viewport in the centre; a right
+- const `LAYOUT_VERSION` — Version of [`default_layout`]; a saved layout of another version is replaced once.
+- fn `default_layout` — The default layout: panels column left, viewport centre, AI Console over Messages right.
 - fn `DockLayout::from_settings` — The saved layout from the app settings, or the default.
 - fn `DockLayout::is_open` — Whether `p` is a tab somewhere in the tree.
 - fn `open_panel` — Show `p` (open it beside its default neighbours if closed) and make it
@@ -393,7 +399,8 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - const `RED` — Red accent (delete, demolish).
 - enum `Icon` — An icon of the Ribbon or the Tool Strip (some are there for the M7
 - fn `Icon::of_tool` — The icon of a tool.
-- fn `paint` — Draw `icon` into `rect` (square-fitted) with stroke colour `fg`.
+- fn `paint` — Draw `icon` into `rect` (square-fitted) in the brand icon colours of the
+- fn `paint_mono` — Draw `icon` into `rect` in shades of `color` only (icons on an accent
 
 ### `ferro_app::ui::materials`
 
@@ -418,21 +425,25 @@ The Properties panel: what the selection is and its editable parameters (name, c
 
 ### `ferro_app::ui::ribbon`
 
-The Ribbon (glossary, ADR 0010 §3): the logo, the File (application) button, a quick-access row, and tabs of grouped buttons with their caption beneath (Revit). While the selection is non-empty a contextual *Modify | <Category>* tab is added and selected.
+The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the logo, the File (application) button, the Quick Access Toolbar and the project name centred; the tab row; and the ribbon panel of grouped buttons with their caption beneath. While the selection is non-empty a contextual *Modify | <Category>* tab is added and selected.
 
+- const `QUICK_ROW` — Height of the Quick Access row, points.
+- const `TAB_ROW` — Height of the tab row, points.
+- const `PANEL` — Height of the ribbon panel (groups and captions), points.
+- const `HEIGHT` — The whole Ribbon's fixed height, points.
 - enum `RibbonTab` — A tab of the Ribbon.
 - fn `RibbonTab::label` — Tab label.
 - struct `RibbonState` — Which tab is shown, and what to go back to when the contextual tab
 - fn `update_contextual` — Select the contextual tab when the selection becomes non-empty, and go
 - fn `contextual_label` — *Modify | <Category>*: the selection's category, or "Multi-Select".
-- fn `frame` — The Ribbon's panel frame.
+- fn `frame` — The Ribbon's panel frame (no vertical margin: the rows have fixed
 - fn `large_button` — A large Ribbon button: 28 pt icon over its label. Disabled buttons
 - fn `small_button` — A small Ribbon button (icon and label on one line), stacked three
 - fn `large_dropdown` — A large button that opens a menu below it.
 - fn `small_dropdown` — A small button that opens a menu below it.
 - fn `stack` — Up to three small buttons stacked in one column of a group.
 - fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
-- fn `ribbon` — Draw the Ribbon (top panel).
+- fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
 ### `ferro_app::ui::start`
@@ -506,6 +517,14 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
+
+### `ferro_app::ui::view_tabs`
+
+View tabs (glossary): a tab bar above the viewport with one tab per open View, as Revit's document tabs. A click shows the view, × closes its tab, + creates a 3D view. The open tabs are app state only.
+
+- const `HEIGHT` — Height of the View tab bar, points.
+- fn `frame` — The bar's frame.
+- fn `view_tabs` — Draw the View tab bar.
 
 ### `ferro_app::ui::viewport`
 

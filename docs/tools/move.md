@@ -1,0 +1,56 @@
+# Move
+
+Purpose: move, copy or stretch elements (or Form sub-elements) by a 3D
+vector. Team: drawing-tools. Shortcut: M, MV. Status: ok. Code:
+`ferro-app/src/tools.rs` (`ToolKind::Move`, `start_paste`), `app.rs`
+(copy array VCB). Shared mechanics:
+[README](README.md#shared-mechanics-every-tool-today).
+
+## Input methods (Tab cycle)
+Move, copy (Ctrl), stretch (in Form editing), paste (Ctrl+V). No Tab.
+
+## Click sequence
+- First click = base (raw 3D snap point) and targets: the selection, else
+  the element under the cursor; only elements with geometry.
+- Second click = destination; commit if ≥ 1 mm.
+- In Form editing the first click picks the sub-selection (or the vertex /
+  edge / face under the cursor) → stretch.
+- Ctrl+V starts a Move-copy from a base (`start_paste`, always copies).
+
+## Typed values (VCB)
+Distance along base→cursor. After a copy: `5x`, `x5`, `*5` (n copies) or
+`/5` (divide) undoes and reruns `copy_elements` with `count`.
+
+## Modifiers
+Ctrl/Cmd = copy. Shift / arrows lock the direction; ↑ Z works.
+
+## Snaps / inference
+Shared snap, raw 3D, anchor = base. Moving elements are excluded.
+
+## Commands emitted
+`move_elements`, `copy_elements`, `move_geometry`.
+
+## Failures surfaced
+`ferro.model.pinned`, `ferro.ops.invalid_count`, `ferro.ops.nothing_selected`,
+`ferro.algo.collapse`, `ferro.geom.degenerate`, `ferro.geom.not_planar`
+(faces stay flat), `ferro.topo.not_found`.
+
+## Preview / feedback
+Live command preview.
+
+## Never / pitfalls
+- `ToolCtx.copy` doc says "Ctrl / Alt": stale. Copy is Ctrl/Cmd; Alt is
+  navigation.
+- Never move a pinned element by bypassing the transaction.
+
+## Lessons
+- Raw 3D points are why Move already feels free; other tools should copy
+  this model, not the plane projection.
+
+## Tests / acceptance
+None at tool level; core covers the commands.
+
+## Gaps vs free-3D principle
+Closest to the principle already. Add: typed vector `[x,y,z]` /
+`<dx,dy,dz>`; constrain along an edge or a face; amend the last distance or
+array count after commit; Tab: move · copy · stretch.

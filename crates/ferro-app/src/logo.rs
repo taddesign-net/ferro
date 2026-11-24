@@ -362,7 +362,7 @@ pub fn svg(ground: Ground, px: f32) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::path::PathBuf;
 
@@ -520,8 +520,12 @@ mod tests {
         }
     }
 
-    /// A minimal PNG encoder (RGBA8, stored deflate blocks), test-only.
     fn png(n: u32, rgba: &[u8]) -> Vec<u8> {
+        png_wh(n, n, rgba)
+    }
+
+    /// A minimal PNG encoder (RGBA8, stored deflate blocks), test-only.
+    pub(crate) fn png_wh(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
         fn crc32(data: &[u8]) -> u32 {
             let mut c = 0xFFFF_FFFFu32;
             for &b in data {
@@ -544,7 +548,7 @@ mod tests {
             out.extend(crc32(&body).to_be_bytes());
         }
         let mut raw = Vec::new();
-        for row in rgba.chunks((n * 4) as usize) {
+        for row in rgba.chunks((w * 4) as usize) {
             raw.push(0);
             raw.extend_from_slice(row);
         }
@@ -565,8 +569,8 @@ mod tests {
         z.extend(((b << 16) | a).to_be_bytes());
         let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
         let mut ihdr = Vec::new();
-        ihdr.extend(n.to_be_bytes());
-        ihdr.extend(n.to_be_bytes());
+        ihdr.extend(w.to_be_bytes());
+        ihdr.extend(h.to_be_bytes());
         ihdr.extend([8, 6, 0, 0, 0]);
         chunk(&mut out, b"IHDR", &ihdr);
         chunk(&mut out, b"IDAT", &z);

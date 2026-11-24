@@ -83,6 +83,7 @@ for the same concept.
 | Tool Strip | The vertical icon column of drawing and modify tools left of the viewport (SketchUp tool palette, ADR 0010) | Toolbox, Tool palette, Sidebar |
 | Dock / dock panel | The app's rearrangeable panel layout (`egui_dock`) / one panel in it: Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages (ADR 0010) | Pane, Widget, Window (for a docked panel) |
 | Project Browser | The dock panel listing project, levels, views, phases, design options and tags (Revit Project Browser) | Outliner, Tree view, Navigator |
+| View tab | A tab above the viewport for an open View, as in Revit document tabs; clicking it shows that view, × closes it (app state, not saved; ADR 0010 amendment) | Document tab, Viewport tab |
 | View Cube | The clickable cube at the viewport's top right that turns the camera to standard views and holds the orbit settings (Revit ViewCube) | Nav cube, Gizmo, Orientation widget |
 | `OrbitStyle` | How mouse buttons orbit / pan the camera: `revit` or `sketchup` (an app setting) | Navigation mode, Camera mode |
 | Theme | The app's brand colours for light and dark mode, split 60 background / 30 primary (TaD Sage) / 10 accent (rust); source `brand/tokens.json`, code `ferro-app/src/theme` (ADR 0011) | Skin, Colour scheme, Style (for this), Palette (for this) |

@@ -1,0 +1,160 @@
+# Revit element catalog
+
+Every Revit element, how Revit creates it, and how Ferro creates it in free 3D.
+Principle: clone each Revit element and its Revit creation methods, then add
+SketchUp-style free methods where every point snaps in 3D. Status at commit `6c59d8f`.
+
+Legend:
+- **Sys/Load:** S system · L loadable (`.ffa`, D-43) · IP in-place (a `Form`) · Ad adaptive.
+- **Core:** **Y** category + body exist · **C** category only (a `Form` can be classified into it) · **N** missing: spec change / ADR first.
+- **Cmd:** existing command (= MCP tool) or `—`. Proposed names: [§ Gaps](#gaps-spec-or-adr-before-code).
+- **Pri:** P0 must · P1 next · P2 niche/later.
+- **Methods:** numbered in Tab order. Method 1 or the method marked *Revit* is the Revit-classic way, always available.
+
+## Free 3D drawing grammar
+
+Shared by every drawing tool. Builds on D-60 (inference, typed values) and D-72
+(tool state machine). Rows below list only element-specific methods.
+
+| Input | Meaning |
+|---|---|
+| Click | A 3D point from inference (D-60 order; datums snap too). No fixed `WorkPlane` needed (today's tools still project: ADR needed). |
+| Shift (hold) | Lock the inferred direction (axis, parallel, perpendicular, or face plane). |
+| ← → ↑ / ↓ | Lock red / green / blue axis; ↓ parallel/perpendicular to the last edge. |
+| Typing (VCB) | At any time, no focus: `3000`, `a,b`, `*n` / `/n` array, `<45` angle, `[x,y,z]` absolute, `<dx,dy,dz>` relative, named field `h=3000`. Enter applies. |
+| ✓ by cursor / double-click / click first point / Enter on empty VCB | Finish. Region elements **auto-close** the loop. |
+| Tab | Next method of the tool. Picked points are kept when the next method can use them. |
+| Ctrl / Alt | Variant (from centre, symmetric, copy) / flip side (location line, exterior face, extrusion direction). Today Alt + click is viewport navigation (`ui/viewport.rs`); using Alt as a tool modifier must not break that. |
+| Esc / Backspace | Cancel tool / undo last pick (D-72). |
+| Elevation inferred | `level` = highest `Level` at or below the lowest picked Z; `offset` = Z − level elevation. Top = next level up when height ≥ level-to-level height − tol, else unconnected. |
+| Host inferred | Face under the first click: wall face → wall-hosted; floor/roof/ceiling face → face-hosted; `Form` face → work-plane face; empty → inferred level. |
+| Planar mode | After 3 non-collinear points of a region, the plane is fixed; later picks project onto it (translucent preview). Non-planar → fit plane or warn with a `Failure`, never silent. |
+| Curves | Every sketch method uses the curve toolset in [rhino-curves.md](rhino-curves.md); planar results become host boundaries, non-planar ones become paths. |
+
+## Architecture
+
+### Walls and wall-hosted
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Basic wall | OST_Walls | S | Line, Rect, Polygon, Circle, arcs (start-end-radius, centre-ends, tangent, fillet), Pick Lines, Pick Faces; Height/Depth, Location Line, Chain, Offset; Edit Profile; Attach Top/Base | 1 *Revit* chain (base Z from 1st point, height from type or `h=`) · 2 free vertical: points on any 3D plane, base follows sloped ground · 3 three points: length then height (Alt: height first) · 4 two diagonal points (vertical rectangle) · 5 rect/polygon/circle/arc loop · 6 pick edges/curves · 7 pick face. Top snapped to a level → top constraint = that level. `t=` location offset | Y · create_wall, create_walls, create_arc_wall, set_wall, set_wall_height | P0 |
+| Stacked wall | OST_Walls | S | As basic wall, Stacked type | As basic wall; type defines stack | N | P2 |
+| Curtain wall | OST_Walls | S | As wall with Curtain type; grid layout from type; Automatically Embed | As basic wall + pick face | N | P1 |
+| Curtain system | OST_CurtaSystem | S | By Face: pick faces, Create System | 1 pick faces (multi, ✓) · 2 loop on a face | N | P2 |
+| Curtain grid | OST_CurtainGrids* | S | All / One Segment / All Except Picked; snaps mid, thirds, levels, grids | Click panel face (mid, thirds, level, grid, typed distance) · Tab all / one / all-except · Shift U↔V · `*n` divide | N | P1 |
+| Mullion | OST_CurtainWallMullions | S (profile L) | Grid Line / Segment / All Grid Lines | Tab segment / line / all empty · click or window grid edges | N | P1 |
+| Curtain panel | OST_CurtainWallPanels | S/L | Tab-select panel, swap type | Click panel, swap type; door/window panel drops in | N | P1 |
+| Wall sweep / reveal | OST_Cornices / OST_Reveals | S (profile L) | Pick wall face, horizontal/vertical | Click wall face · Shift horizontal↔vertical · `h=` · chain across walls | N | P2 |
+| Wall opening | OST_SWallRectOpening | S | Pick wall, rectangle in elevation | 1 two diagonal points on wall face · 2 `w,h` then sill point | N (`OpeningKind` door/window only) | P1 |
+| Door | OST_Doors | L | Click on wall (plan/elev/3D); Space flips; Tag on Placement | 1 *Revit* hover wall face, click; temp dims, type `500` from corner · 2 two points on face (w × h) · 3 centred between walls (Ctrl). Space hand, Alt swing | Y · create_opening, set_opening | P0 |
+| Window | OST_Windows | L | As door; Sill Height; wall or roof host | As door + `s=900` sill · Tab single / array along wall (`*n`) | Y · create_opening, set_opening | P0 |
+
+### Floors, ceilings, roofs, openings
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Floor | OST_Floors | S | Sketch boundary (Line/Rect/Polygon/Circle/Arcs/Pick Lines/Pick Walls), Slope Arrow, Span Direction; Floor by Face; Modify Sub Elements | 1 **point-to-point 3D**, auto-close; equal Z → flat at that Z (level + offset); else plane fit → slope · 2 pick walls: click inside bounded area (Alt core↔finish) · 3 rect / polygon / circle · 4 pick face · 5 pick edges. First point on a wall top → floor top at that Z | Y flat only · create_floor, set_floor, create_floor_type | P0 |
+| Slab edge | OST_EdgeSlab | S (profile L) | Pick floor/roof edges | Click edges, Shift-click chain · Tab top / bottom / edge | N | P2 |
+| Ceiling | OST_Ceilings | S | Automatic (click in room) / Sketch; Slope arrow | 1 click room (`h=2700` from level) · 2 point-to-point 3D · 3 rect · 4 pick face | C | P1 |
+| Roof by footprint | OST_Roofs | S | Sketch footprint or Pick Walls; slope per edge, Overhang, slope arrow | 1 pick walls (one click takes the chain; `o=600`, `s=30°` or `1:2`) · 2 point-to-point 3D footprint (Z = eave, snap wall top) · 3 rect. Edge glyph toggles slope/gable; Tab presets hip / gable / mono / flat | C | P0 |
+| Roof by extrusion | OST_Roofs | S | Work plane, open profile, extrusion start/end | 1 open profile on any vertical plane, push depth (VCB) · 2 two eave points + ridge point | C | P1 |
+| Roof by face | OST_Roofs | S | Pick mass/generic faces | Pick faces, ✓ | C | P2 |
+| Roof soffit / fascia / gutter | OST_RoofSoffit / OST_Fascia / OST_Gutter | S (profile L) | Sketch or pick roof edges / walls | Soffit: roof edge + wall face auto-fill, or loop · fascia/gutter: click edges, chain; Alt flips profile | N | P2 |
+| Shaft opening | OST_ShaftOpening | S | Sketch in plan, base/top constraints | 1 rect/polygon on floor face, height to next level or VCB · 2 three-point box · 3 pick existing edge, extend | N | P1 |
+| Vertical / by-face opening | OST_FloorOpening, OST_RoofOpening, OST_CeilingOpening | S | Vertical / By Face sketch | Loop on host face · Tab vertical ↔ normal-to-face | N | P1 |
+| Dormer opening | OST_RoofOpening | S | Pick roof then bounding elements | Click roof then bounding elements, or loop on roof face | N | P2 |
+
+### Circulation
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Stair by component | OST_Stairs (+ Runs, Landings, StringerCarriage) | S | Run (Straight, Full-Step / Centre-Ends Spiral, L/U Winder, Sketch), Landing, Support; Automatic Landing | 1 **bottom → top in 3D**: ΔZ gives rise and riser count, vector gives direction · 2 straight run, live riser count, auto landing per segment · 3 L / U / winder presets · 4 spiral (centre, radius, angle; helix path) · 5 sketch boundary + risers. `n=18`, `w=1200` | C | P1 |
+| Stair by sketch | OST_Stairs | S | Boundary / Riser / Path sketch | Method 5 above | C | P2 |
+| Railing | OST_StairsRailing (+ TopRail, HandRail, Baluster) | S | Sketch Path / Place on Stair/Ramp; Pick New Host | 1 point-to-point 3D path, follows slopes · 2 click stair / ramp / slab edge · 3 pick edge chain. Alt inside↔outside. Balusters = divide + array along curve | C | P1 |
+| Ramp | OST_Ramps | S | Run / Boundary / Riser sketch | 1 bottom → top in 3D, length from max slope, warn if exceeded · 2 run with auto landings · 3 sketch | N | P2 |
+
+### Loadable families
+
+Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Face / Face / Work Plane hosting. Ferro: click on any face, host and level from the click; Space rotates 90°, typed angle; Tab free / along wall (back snaps to wall) / array (`*n`). Library: [../families/README.md](../families/README.md).
+
+| Element | OST | S/L | Ferro specifics | Core · Cmd | Pri |
+|---|---|---|---|---|---|
+| Furniture | OST_Furniture | L | Common rule | C | P0 |
+| Furniture system | OST_FurnitureSystems | L | Common rule | N | P2 |
+| Casework | OST_Casework | L | Along wall by default; `*n` fills a typed run length | N | P1 |
+| Plumbing fixture / equipment | OST_PlumbingFixtures / OST_PlumbingEquipment | L | Host inferred: wall vs floor | N | P1 |
+| Mechanical, lighting, electrical, specialty equipment | OST_MechanicalEquipment, OST_LightingFixtures, OST_ElectricalFixtures, OST_ElectricalEquipment, OST_SpecialityEquipment | L | Ceiling hover hosts on ceiling | N | P2 |
+| Entourage, planting, signage, food service, medical, AV, vertical circulation | OST_Entourage, OST_Planting, OST_Signage, OST_FoodServiceEquipment, OST_MedicalEquipment, OST_AudioVisualDevices, OST_VerticalCirculation | L | Common rule | N | P2 |
+| Generic model | OST_GenericModel | L/IP/Ad | Common rule; a `Form` classified `GenericModels` works today | C · set_category | P0 |
+| Duct / pipe / cable tray / conduit | OST_DuctCurves, OST_PipeCurves, OST_CableTray, OST_Conduit | S | Point-to-point 3D, auto elbows. Deferred (MEP needs ADR) | N | P2 |
+
+### Spatial
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Room | OST_Rooms (+ OST_RoomSeparationLines) | S | Click inside bounded region; Place All; separators | 1 click inside walls · 2 all rooms on level (Ctrl) · 3 point-to-point boundary (draws separator). Level from click Z, upper limit next level | C | P1 |
+| Area | OST_Areas (+ OST_AreaSchemeLines) | S | Area plan, boundary (Apply Area Rules), click | As room in an area-plan view · Tab click / boundary | N | P2 |
+| Space (MEP) | OST_MEPSpaces | S | Click, or from linked rooms | As room | N | P2 |
+
+## Structure
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Architectural column | OST_Columns | L | Place in plan, Height/Depth, rotate after | 1 *Revit* click: base inferred level, top next level · 2 two points vertical (base, top) · 3 at grid intersections (window). Space rotates 90° | C | P0 |
+| Structural column | OST_StructuralColumns | L | Vertical (single, At Grids, At Columns) / Slanted (2 clicks, levels + offsets) | 1 single click · 2 slanted: 2 points in 3D, `<angle` · 3 at grids (window) · 4 inside architectural column | N | P1 |
+| Beam | OST_StructuralFraming | L | Line / Arc / Pick Lines / On Grids; 3D Snapping, Chain | 1 two points in 3D (slope follows points) · 2 chain · 3 on grids (window) · 4 pick edges · 5 arc / any curve. Alt z-justification, Ctrl rotate section | N | P1 |
+| Brace | OST_StructuralFraming | L | Two points, start/end levels | Two points in 3D · Tab single / X pair / chevron | N | P2 |
+| Beam system | OST_StructuralFramingSystem | S | Automatic (click bounding beam) / Sketch; layout rule | 1 click inside beam-bounded bay · 2 loop. Typed spacing; direction from clicked edge | N | P2 |
+| Truss | OST_StructuralTruss | L | Two points, attach chords | Span 2 points, then height (VCB or 3rd click) · Tab top / bottom bearing | N | P2 |
+| Isolated foundation | OST_StructuralFoundation | L | Click, At Grids, At Columns | 1 click under column · 2 window over columns · 3 at grids | N | P1 |
+| Wall foundation | OST_StructuralFoundation | S | Pick walls | Click walls, chain | N | P1 |
+| Foundation slab | OST_StructuralFoundation | S | Structural floor sketch | As floor | N | P1 |
+| Rebar, area/path reinforcement, fabric | OST_Rebar, OST_AreaRein, OST_PathRein, OST_FabricAreas | S/L | Host face, sketch or shape | Out of scope; reserved name only | N | P2 |
+
+## Site
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Toposolid | OST_Toposolid | S | Sketch, import CAD/points, sub-elements, Subdivide, Excavate, Graded Region | 1 point-to-point 3D boundary, points keep Z (surface from the start) · 2 click interior points (`z=`) · 3 import points/CAD (ferro-io) · 4 subdivide: loop drapes on surface · 5 excavate: pick elements | N | P1 |
+| Topography (legacy), building pad | OST_Topography, OST_BuildingPad | S | Points / import; pad; subregion | Imported as toposolid | N | P2 |
+| Site / parking component | OST_Site, OST_Parking | L | Hosted on topography | Click terrain, Z drapes · Tab single / array along edge (`*n`) | N | P2 |
+| Roads, hardscape | OST_Roads, OST_Hardscape | L/S | Loadable families or subdivisions | Point-to-point draped loop | N | P2 |
+| Property line | OST_SiteProperty | S | Sketch / distances and bearings | 1 points · 2 typed bearings table | N | P2 |
+| Project base / survey point | OST_ProjectBasePoint, OST_SharedBasePoint | S | Always present; move / Specify Coordinates | Via site location | partial · set_site_location | P1 |
+
+## Datums and annotation
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Level | OST_Levels | S | Line or Pick Lines in elevation/section; Make Plan View, Offset | 1 click any 3D point → elevation = Z · 2 typed elevation · 3 offset from picked level (`+3000`, `*n`) · 4 pick face. Plan view made by default, Ctrl skips | Y · create_level, set_level_elevation | P0 |
+| Grid | OST_Grids | S | Line, Arc, Pick Lines, Multi-Segment | 1 two points (projected to plan) · 2 arc 3 points · 3 multi-segment · 4 pick edge · 5 array: pick grid, `*n` + spacing. Auto names 1,2,3 / A,B,C; extent lowest→highest level | C | P0 |
+| Reference plane | OST_CLines | S | Line / Pick Lines in work plane | 1 two points + view direction · 2 three points (3D plane) · 3 pick face (Alt offset) · 4 point + axis key normal | C | P1 |
+| Dimension | OST_Dimensions | — | Aligned, Linear, Angular, Radial, Diameter, Arc Length; Entire Walls; temp → permanent | Tab aligned / linear / angular / radial / arc · click refs, then line · whole-wall pick includes openings · 3D dims on inferred plane (ADR 0003) | N | P1 |
+| Spot elevation / coordinate / slope | OST_SpotElevations, OST_SpotCoordinates, OST_SpotSlopes | — | Click face/edge | Click point; value from Z / XY | N | P2 |
+| Tags | OST_WallTags, OST_DoorTags, OST_WindowTags, OST_RoomTags, OST_MultiCategoryTags, OST_MaterialTags, OST_KeynoteTags | L | By Category, Tag All, on placement | Hover + click · Ctrl Tag All in view | N | P1 |
+| Text note | OST_TextNotes | — | Click or box, leaders | Click and type; drag for box | N | P2 |
+| Detail line / item / region | OST_Lines, OST_DetailComponents, OST_InsulationLines | S/L | Sketch tools; Repeating Detail, Insulation (2 points); Filled/Masking Region | Curve toolset view-locked · 2 points for repeating · loop as floor | N | P2 |
+| Section / elevation / callout | OST_Sections, OST_Elev, OST_Callouts | — | Section 2 points + depth; elevation marker; callout rect | Section 2 points then depth (VCB) · Tab building / wall section. Section tool exists (cuts views) | partial · create_view | P1 |
+| Scope box | OST_VolumeOfInterest | — | Two points in plan + height | Three-point box | N | P2 |
+| Revision cloud, matchline | OST_RevisionClouds, OST_Matchline | — | Sketch / pick | — | N | P2 |
+
+## Massing and generic
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| In-place family / mass | any / OST_Mass | IP | Model In-Place: Extrusion, Blend, Revolve, Sweep, Swept Blend, Void; Create Form | A `Form` (D-12) + set_category; all SketchUp tools | Y · create_box, push_pull_face, set_category, … | P0 |
+| Conceptual mass | OST_Mass | L/IP | Create Form from profiles/points, Divide Surface, adaptive | `Form` + loft / sweep / revolve ([rhino-curves.md](rhino-curves.md) §4) | partial (`Forms` → OST_Mass collides with real masses) | P1 |
+| Mass floor | OST_MassFloor | S | Tick levels, then Floor by Face | Select `Form`, click levels to slice (Ctrl all), then floor pick face | N | P1 |
+| Adaptive component | OST_GenericModel | Ad | Place points 1..n on faces/lines; repeater | Click n 3D points in order · Tab single / array along divided curve | N | P2 |
+| Model line | OST_Lines | S | Line, Rect, Polygon, Circle, Arcs, Spline, Ellipse, Pick Lines on work plane | Full curve toolset in 3D, no fixed plane | partial (Line tool makes `Form` edges) | P0 |
+| Model text | OST_GenericModel | S | Type text, place on work plane | Click face; Shift baseline direction; `d=` depth | N | P2 |
+| Group | OST_IOSModelGroups, OST_IOSDetailGroups | S | Create from selection, place, edit | Conflicts with D-71 (no group concept; Form types instead): resolve in ADR | N | P2 |
+| Assembly / part | OST_Assemblies, OST_Parts | S | From selection / split layered element | Parts: divide by drawing a 3D curve on the face | N | P2 |
+
+## Gaps: spec or ADR before code
+
+1. **Categories** (D-14 / D-40 list is fixed): structural (columns, framing, foundation, truss), curtain (panels, mullions, grids, systems), openings (shaft, vertical, by-face), ramps, casework, plumbing / equipment, areas, spaces, toposolid, site, parking, model lines, mass floors, assemblies, parts, annotation set (dimensions, tags, text notes, detail items, scope boxes).
+2. **`Forms` → `OST_Mass`** collides with real masses; map real masses separately or `Forms` → OST_GenericModel.
+3. **Model:** sloped/3D `Floor` (plane fit, shape points); `OpeningKind` wall / shaft / vertical / by-face / dormer; wall profile edit and slanted/tapered section; system bodies for roof, ceiling, column, stair, railing, room; loadable family model ([../families/README.md](../families/README.md), M7-7.3).
+4. **Proposed commands** (fix names in spec first): create_grid, create_reference_plane, create_roof, create_ceiling, create_column, create_beam, create_brace, create_foundation, create_stair, create_railing, create_ramp, create_room, create_curtain_grid, create_mullion, create_shaft, create_toposolid, place_family_instance, create_dimension, create_tag, create_text_note.
+5. **Tool contract (D-72 amendment):** Tab method cycling, ✓ by cursor, double-click finish, auto-close, Planar mode, elevation and host inference (grammar above) into the `ferro-snap` / tools spec.

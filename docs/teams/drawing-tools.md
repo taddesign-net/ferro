@@ -1,0 +1,54 @@
+# drawing-tools
+
+Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
+
+## Owns
+- `crates/ferro-snap/**`
+- `crates/ferro-app/src/tools.rs`
+- `crates/ferro-app/src/ui/handles.rs`
+- `crates/ferro-app/src/ui/tool_strip.rs`: the behaviour. Its layout belongs to [app-ui](app-ui.md).
+
+## Read first
+- D-60 (snap priority), D-72 (tool contract), D-73 (semantic push-pull).
+- ADR 0010 §4 and §7; ADR 0003 §1 (reference lines, snapping).
+- The per-element methods in [`docs/catalog/`](../catalog/) and the [tool briefs](../tools/).
+
+## Rules
+- Tool contract is D-72; snap order is D-60. Today's mechanics: [tool briefs § shared mechanics](../tools/README.md#shared-mechanics-every-tool-today).
+- A tool ends in exactly one named command; preview = that command run on a copy, so preview = execute.
+- Snap tolerance is in screen pixels, never mixed with model tolerances. `ferro-snap` stays pure and deterministic.
+- Every element gets the Revit way plus several free 3D methods, cycled by Tab. The target grammar and per-element methods live in [the catalog](../catalog/revit-elements.md#free-3d-drawing-grammar); do not restate them here or in briefs.
+- The tool converts 3D picks into the command's terms (level + offset, `Point2` outline). A new command shape, such as a sloped floor, needs a [bim-model](bim-model.md) ADR.
+- Update the tool's brief in the same PR as its code.
+
+## Never
+- Mutate the document from a tool or grip, except through one command on release.
+- Pick with ad-hoc code that bypasses `ferro-snap`.
+- Put model logic in the app.
+
+## Lessons
+- a7d9285: in a plan view, a top corner and the corner below it share a pixel, so drawing from a roof corner started at z=0. Same-kind candidates within 0.5 px now prefer the one nearer the camera. Test: `in_plan_view_the_nearer_of_two_coincident_corners_wins`.
+- M5-15.11: faces ranked above directions meant an axis inference could never win. Directions now rank above faces (SketchUp's order).
+- a63024a: pinned elements get no grips. Each wall end has one marker, not an old square drawn over the grip.
+- e8af9b2: grips run existing commands with a live ghost (`set_wall`, `set_floor`, `move_elements`, `scale_elements`). Esc cancels a drag first.
+- M5-10.6 (open): picking still reads the document rather than the `DisplayScene`. That change is [viewport-render](viewport-render.md)'s.
+
+## Interfaces
+- [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.
+- Rhino-style curves: `Curve` types from core-geometry (M5-9.1); offset, fillet and blend from [kernel](kernel.md).
+- [viewport-render](viewport-render.md): picking.
+- [app-ui](app-ui.md): ribbon and tool strip enablement, keymap.
+- [ai-agents](ai-agents.md): the same command as an MCP tool, so a human and an agent produce the same history.
+
+## Done
+- [ ] A `ferro-snap` scenario test for each new inference.
+- [ ] Unit tests for the tool's geometry helpers, including degenerate input.
+- [ ] An on-screen acceptance line in TREE: what was clicked and what resulted, checked by a non-author.
+- [ ] The equivalent MCP tool exists.
+
+## Verify
+```
+cargo test -p ferro-snap --test scenarios
+cargo test -p ferro-app tools
+cargo test -p ferro-app -- --ignored
+```

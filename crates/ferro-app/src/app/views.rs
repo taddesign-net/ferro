@@ -41,6 +41,19 @@ pub struct ViewState {
     loaded: Option<View>,
     /// Name typed for the active view.
     rename: Option<(ElementId, String)>,
+    /// The View tabs: open views in tab order (app state, never saved).
+    open: Vec<ElementId>,
+}
+
+/// One View tab: the view, its label and its short type label.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewTab {
+    /// The view element.
+    pub view: ElementId,
+    /// The view's name.
+    pub label: String,
+    /// "3D", "Plan" or "Section".
+    pub kind: &'static str,
 }
 
 /// The app's orbit camera as a view camera (eye / target / up, mm).
@@ -167,7 +180,12 @@ impl FerroApp {
     pub(crate) fn sync_view(&mut self) {
         let doc = self.session.doc();
         let is_view = |id: ElementId| doc.get(id).and_then(|e| e.as_view()).is_some();
+        self.views.open.retain(|v| is_view(*v));
+        let open = &self.views.open;
         let active = self.views.active.filter(|v| is_view(*v)).or_else(|| {
+            if let Some(first) = open.first() {
+                return Some(*first);
+            }
             let views = doc.views();
             views
                 .iter()
@@ -178,6 +196,11 @@ impl FerroApp {
         if active != self.views.active {
             self.views.active = active;
             self.views.rename = None;
+        }
+        if let Some(id) = active {
+            if !self.views.open.contains(&id) {
+                self.views.open.push(id);
+            }
         }
         let Some(id) = active else {
             if self.views.loaded.take().is_some() {
@@ -463,6 +486,71 @@ impl FerroApp {
         self.sync_view();
     }
 
+    /// The View tabs, in order (empty while only the in-memory default view exists).
+    pub(crate) fn view_tabs(&self) -> Vec<ViewTab> {
+        let doc = self.session.doc();
+        self.views
+            .open
+            .iter()
+            .filter_map(|id| {
+                let e = doc.get(*id)?;
+                Some(ViewTab {
+                    view: *id,
+                    label: e.label(),
+                    kind: type_label(&e.as_view()?.view_type),
+                })
+            })
+            .collect()
+    }
+
+    /// The active view element (`None` = the in-memory default 3D view).
+    pub(crate) fn active_view(&self) -> Option<ElementId> {
+        self.views.active
+    }
+
+    /// Name of the view on screen.
+    pub(crate) fn active_view_label(&self) -> String {
+        self.views
+            .active
+            .and_then(|id| self.session.doc().get(id))
+            .map(|e| e.label())
+            .unwrap_or_else(|| "3D View".into())
+    }
+
+    /// Show view `id` (a click on its View tab or in the Project Browser).
+    pub(crate) fn activate_view(&mut self, id: ElementId) {
+        self.switch_view(id);
+    }
+
+    /// Close the View tab of `id` (the last tab stays); the active one passes to a neighbour.
+    pub(crate) fn close_view_tab(&mut self, id: ElementId) {
+        let Some(i) = self.views.open.iter().position(|v| *v == id) else {
+            return;
+        };
+        if self.views.open.len() < 2 {
+            return;
+        }
+        if self.views.active == Some(id) {
+            let open = &self.views.open;
+            let next = open
+                .get(i + 1)
+                .or_else(|| i.checked_sub(1).and_then(|j| open.get(j)))
+                .copied();
+            if let Some(next) = next {
+                self.switch_view(next);
+            }
+        }
+        self.views.open.retain(|v| *v != id);
+    }
+
+    /// Create a 3D view from the screen (`create_view`) and show it in a new View tab.
+    pub(crate) fn new_3d_view(&mut self) {
+        let name = unique_view_name(self.session.doc(), "3D View");
+        if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
+            self.switch_view(v);
+        }
+    }
+
     /// Side panel section: the views of the project.
     pub(crate) fn views_ui(&mut self, ui: &mut egui::Ui) {
         let doc = self.session.doc();
@@ -531,10 +619,7 @@ impl FerroApp {
                 .on_hover_text("New 3D view from what is on screen")
                 .clicked()
             {
-                let name = unique_view_name(self.session.doc(), "3D View");
-                if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
-                    self.switch_view(v);
-                }
+                self.new_3d_view();
             }
             let level = self.level_info();
             if ui

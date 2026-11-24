@@ -1,0 +1,51 @@
+# kernel
+
+The solidcore seam: booleans, cuts, curved geometry.
+
+## Owns
+- `crates/ferro-kernel/**`
+- `crates/ferro-core/src/algo/{kernel,kernel_result,snap_body}.rs`
+- `crates/ferro-core/src/ops/kernel_tests.rs`
+- `spikes/kernel-eval/**`, `docs/review/kernel-spike.md`
+
+## Read first
+- [ADR 0007](../decisions/0007-kernel-solidcore.md), including its notes.
+- Foundation 04 §4.9.
+- D-25, D-30, D-53, D-78.
+- [Review: SolidCraft and SolidWorks](../review/2026-11-solidcraft-solidworks.md) §6.1.
+
+## Rules
+- solidcore is a dependency of `ferro-kernel` only, pinned to a git revision.
+- `ferro-core` sees only `trait Kernel` (`Send + Sync`), injected as `Option<Arc<dyn Kernel>>`.
+- With no kernel, kernel commands fail with `ferro.kernel.unavailable`, and cut regeneration gives a warning. Never an error or a panic.
+- Results map per-face history to Ferro persistent ids. Pre-snap and merge use the D-06 tolerances. Output is deterministic.
+- OCCT may be used only as a test oracle.
+- Boolean verbs are `subtract`, `unite` and `intersect`. `cut` and `join` are `RelationshipKind`s, not booleans.
+
+## Never
+- Call solidcore from any other crate.
+- Store kernel caches in the `Document`.
+- Use truck or monstertruck: they failed the coplanar, flush and 0.001 mm cases and give no history (spike).
+- Guess lineage from geometry.
+
+## Lessons
+- M5-5.6, eab2de2: every transaction a session builds must get the kernel. Option edits, previews and resolved combinations had lost their cuts.
+- M5-5.7: `CutCache` is session state. A document regenerated with or without the cache must be identical.
+- M5-19 (SolidCraft): lineage comes from the kernel's history. A lost reference is reported, never silently re-attached.
+
+## Interfaces
+- [core-geometry](core-geometry.md): the `Body` and `Surface` types.
+- [bim-model](bim-model.md): `model::cut`, `model::join`, `generate::regenerate_with`.
+- [qa-release](qa-release.md): the corpus scripts `booleans`, `cuts` and `unite`.
+
+## Done
+- [ ] Corpus fingerprints are unchanged, or re-blessed with the reason stated in the PR.
+- [ ] Basic, degenerate and tolerance-edge tests (0.001 / 0.01 / 0.02 mm, 30°, 5 km).
+- [ ] The boolean-identity fuzz passes once M5-17.2 exists.
+
+## Verify
+```
+cargo test -p ferro-kernel
+cargo test -p ferro-core kernel
+cargo test -p ferro-cli --test corpus
+```

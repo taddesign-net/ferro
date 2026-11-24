@@ -323,13 +323,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-2.3 Theme (ADR 0011): `brand/tokens.json`, `ferro-app/src/theme`, egui visuals for light and dark, accent in ribbon / Tool Strip / icons; light mode by default @lead
     - accept: `cargo test -p ferro-app theme` passes (tokens equal, contrast ≥ 4.5); with macOS in dark mode the app still opens light
 - [x] **M7-3 View Cube and orbit style** @agent-workspace-ui · branch `m7/workspace-ui`
-  - [x] M7-3.1 Clickable faces / edges / corners with animation, home
-  - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
+  - [x] M7-3.1 Clickable faces / edges / corners with animation, home @agent-workspace-ui
+  - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved @agent-workspace-ui
     - note: orbit style and Home are saved; Perspective / Parallel is camera state, not saved
 - [x] **M7-4 Edit handles** (ArchiCAD pet palette) @agent-workspace-ui · branch `m7/workspace-ui`
-  - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
+  - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands @agent-workspace-ui
     - note: Mirror is shown disabled until M7-7.1; text bold / italic / case wait for a text element
-  - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
+  - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release @agent-workspace-ui
 - [x] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: Apply layers re-creates the type (new uid) until core has `set_wall_type` / `set_floor_type`; door / window types need an opening-types ADR
 - [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`
@@ -338,6 +338,27 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
+  - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
+  - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
+  - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
+  - [ ] M7-7.7 Free 3D methods: circulation and spatial ([catalog](../catalog/revit-elements.md#circulation))
+  - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
+  - [ ] M7-7.9 Free 3D methods: site ([catalog](../catalog/revit-elements.md#site))
+  - [ ] M7-7.10 Free 3D methods: datums and annotation ([catalog](../catalog/revit-elements.md#datums-and-annotation))
+  - [ ] M7-7.11 Rhino P0 curve tools, after the Curves ADR ([catalog](../catalog/rhino-curves.md))
+  - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md))
+
+- [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
+  - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout
+    - accept: `cargo test -p ferro-app dock` passes; with a `settings.json` from the old default the app opens in the new layout
+  - [x] M7-8.2 Ribbon rows as Revit: Quick Access row (logo, File, Open / Save / Undo / Redo / Measure / Section, project and view name centred), tab row, ribbon panel @agent-layout
+    - accept: the app opens with the three rows; the Quick Access buttons work
+  - [x] M7-8.3 Fixed ribbon height (145 pt in all; panel 92 pt); groups that do not fit scroll horizontally @agent-layout
+    - accept: `cargo test -p ferro-app viewport_does_not_move_with_the_ribbon -- --ignored` passes (viewport rect equal with and without a selection at 1440 and 1024 wide)
+    - note: groups scroll; collapsing them into dropdowns as Revit is not done
+  - [x] M7-8.4 View tabs above the viewport: click activates the view, × closes, Project Browser adds or focuses, + creates a 3D view (`create_view`); open tabs are app state @agent-layout
+    - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
+    - note: all tabs share one camera and renderer; switching restores the view's saved camera
 
 ## Later (from the foundation review)
 

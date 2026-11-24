@@ -53,6 +53,9 @@ pub struct AppSettings {
     /// `None` = the default layout.
     #[serde(default)]
     pub dock_layout: Option<Value>,
+    /// Default-layout version `dock_layout` was saved from (`dock::LAYOUT_VERSION`).
+    #[serde(default)]
+    pub dock_layout_version: u32,
     /// Most recent first, at most [`MAX_RECENT`].
     #[serde(default)]
     pub recent_projects: Vec<RecentProject>,
