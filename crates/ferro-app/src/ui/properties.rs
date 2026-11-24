@@ -298,6 +298,31 @@ impl FerroApp {
                     // wave1 WP3 families
                     // wave1 WP4 structure and datums
                     // wave1 WP5 envelope
+                    ElementBody::Roof(_) | ElementBody::Ceiling(_) => {
+                        for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")] {
+                            if let Some(ParamValue::Length(l)) = e.param(k) {
+                                ui.label(label);
+                                ui.label(units::length(&u, l.mm()));
+                                ui.end_row();
+                            }
+                        }
+                        if let Some(ParamValue::Area(a)) = e.param(keys::AREA) {
+                            ui.label("Area");
+                            ui.label(units::area(&u, *a));
+                            ui.end_row();
+                        }
+                        if let Some(ParamValue::Volume(v)) = e.param(keys::VOLUME) {
+                            ui.label("Volume");
+                            ui.label(units::volume(&u, *v));
+                            ui.end_row();
+                        }
+                    }
+                    ElementBody::RoofType(ferro_core::model::RoofType { structure })
+                    | ElementBody::CeilingType(ferro_core::model::CeilingType { structure }) => {
+                        ui.label("Thickness");
+                        ui.label(units::length(&u, structure.thickness()));
+                        ui.end_row();
+                    }
                     // wave1 WP6 circulation and rooms
                     // wave1 WP7 annotation
                     // wave1 WP8 kernel and model curves

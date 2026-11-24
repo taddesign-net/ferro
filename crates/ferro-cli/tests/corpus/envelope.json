@@ -1,0 +1,26 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "l2", "tool": "create_level", "args": {"name": "Level 2", "elevation": "3m"}},
+  {"tool": "set_project_name", "args": {"name": "Corpus envelope"}},
+  {"id": "w", "tool": "create_walls", "args": {"points": [[0, 0], [0, "6m"], ["8m", "6m"], ["8m", 0]], "closed": true,
+    "level": {"$ref": "l1.result.element"}, "top_level": {"$ref": "l2.result.element"}}},
+  {"id": "rt", "tool": "create_roof_type", "args": {"name": "Tiles 250", "layers": [
+    {"function": "finish", "thickness": 30}, {"function": "structure", "thickness": 220}]}},
+  {"id": "hip", "tool": "create_roof", "args": {"points": [["-100mm", "-100mm"], ["8.1m", "-100mm"], ["8.1m", "6.1m"], ["-100mm", "6.1m"]],
+    "level": {"$ref": "l2.result.element"}, "slope": "30°", "overhang": "600mm", "roof_type": {"$ref": "rt.result.element"}, "name": "Hip"}},
+  {"tool": "set_roof", "args": {"roof": {"$ref": "hip.result.element"},
+    "edges": [{}, {"defines_slope": false}, {}, {"defines_slope": false}]}},
+  {"tool": "set_roof", "args": {"roof": {"$ref": "hip.result.element"}, "slope": "1:2"}},
+  {"id": "shed", "tool": "create_roof", "args": {"points": [["12m", 0], ["16m", 0], ["16m", "3m"], ["12m", "3m"]],
+    "level": {"$ref": "l1.result.element"}, "base_offset": "2.4m", "slope": "10%",
+    "edges": [{}, {"defines_slope": false}, {"defines_slope": false}, {"defines_slope": false}]}},
+  {"id": "barrel", "tool": "create_roof", "args": {"profile": [["20m", 0, 0], ["20m", "1m", "600mm"], ["20m", "3m", "900mm"], ["20m", "5m", "600mm"], ["20m", "6m", 0]],
+    "extrusion_start": 0, "extrusion_end": "8m", "level": {"$ref": "l2.result.element"}}},
+  {"id": "ct", "tool": "create_ceiling_type", "args": {"name": "Gypsum 12.5", "thickness": "12.5mm"}},
+  {"id": "c", "tool": "create_ceiling", "args": {"points": [["100mm", "100mm"], ["7.9m", "100mm"], ["7.9m", "5.9m"], ["100mm", "5.9m"]],
+    "level": {"$ref": "l1.result.element"}, "offset": "2.7m", "ceiling_type": {"$ref": "ct.result.element"}}},
+  {"tool": "set_ceiling", "args": {"ceiling": {"$ref": "c.result.element"}, "slope": {"edge": 0, "angle": 5}}},
+  {"id": "f", "tool": "create_floor", "args": {"points": [["12m", "5m"], ["16m", "5m"], ["16m", "9m"], ["12m", "9m"]],
+    "level": {"$ref": "l1.result.element"}, "slope": {"edge": 0, "angle": "2°"}}},
+  {"tool": "mirror_elements", "args": {"elements": [{"$ref": "shed.result.element"}], "axis": {"start": ["18m", 0], "end": ["18m", "1m"]}, "copy": true}}
+]

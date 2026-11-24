@@ -133,7 +133,7 @@ to the table of its area, as the ADR proposes them:
 | Curves (ADR 0014) | `ferro.geom.invalid_nurbs`, `ferro.geom.fit_failed`, `ferro.geom.no_intersection`, `ferro.geom.fillet_too_large` |
 | Families (ADR 0013) | |
 | Structure and datums (ADR 0015 §5) | |
-| Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
+| Envelope: floors, roofs, ceilings (ADR 0015 §5) | `ferro.floor.slope_edge` (the slope edge does not exist or is shorter than 0.5 mm; `Slope::through`: no horizontal outline edge), `ferro.roof.open_footprint` (under 3 points, no area, or edge settings not one per edge), `ferro.roof.self_intersecting`, `ferro.roof.concave_footprint` (until a straight skeleton lands), `ferro.roof.no_slope` (a slope-defining edge outside 0°–89°), `ferro.roof.profile_closed`, `ferro.roof.zero_depth`, `ferro.roof.thin`, `ferro.ceiling.open_outline`, `ferro.ceiling.slope_edge`, `ferro.ceiling.thin`, `ferro.model.not_a_roof`, `ferro.model.not_a_ceiling`, `ferro.wall.attach_outside` (warning: a wall attached to a roof is not under it everywhere and keeps its own top). Reused: `ferro.geom.degenerate` (slope steeper than 89°, negative overhang, `cut_off` not above the base, both or neither of `points` / `profile`), `ferro.geom.short_curve` (an edge under 0.5 mm, also where roof planes would meet in one), `ferro.geom.not_planar`, `ferro.geom.self_intersecting_profile`, `ferro.geom.offset_too_large` (thickness folds an extrusion profile) |
 | Circulation and rooms (ADR 0015 §5) | |
 | Annotation (ADR 0016) | |
 | Model curves (ADR 0014 §4) | |

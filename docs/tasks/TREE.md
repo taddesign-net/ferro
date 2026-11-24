@@ -391,14 +391,18 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.5.8 Wall opening (`wall_openings`, `OpeningKind` `wall_rect`) · wave C · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcOpeningElement` voids the wall
   - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
-    - [ ] M7-7.6.1 Floor: free 3D methods and slope (`create_floor` / `set_floor` `slope`) · wave A · ADR 0015 §5
+    - [x] M7-7.6.1 Floor: free 3D methods and slope (`create_floor` / `set_floor` `slope`) · wave A · ADR 0015 §5 @agent-envelope
       - accept: 3 points at different Z give a floor sloped through them (`ferro.floor.slope_edge` on a bad edge); Revit gets `Floor.Create` with slope
-    - [ ] M7-7.6.2 Ceiling (`create_ceiling`, `set_ceiling`, `create_ceiling_type`) · wave A · ADR 0015 §5
+      - done (core): `Slope` on floors, `Slope::through` (3D outline → slope, `ferro.floor.slope_edge` without a horizontal edge), Revit `floor` op `slope`; the free 3D floor tool that calls it is WP1
+    - [x] M7-7.6.2 Ceiling (`create_ceiling`, `set_ceiling`, `create_ceiling_type`) · wave A · ADR 0015 §5 @agent-envelope
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: click in a room, `h=2700` ✓ → ceiling
-    - [ ] M7-7.6.3 Roof by footprint (`create_roof`, `set_roof`, `create_roof_type`; walls `attach`) · wave A · ADR 0015 §5
+      - done: core, MCP, Python, format 8, IFC `IfcCovering` `CEILING`, Revit `ceiling` op, corpus `envelope`; on screen: palette entry "Ceiling (2700)" (inside the level's walls); click-in-room method is WP1
+    - [x] M7-7.6.3 Roof by footprint (`create_roof`, `set_roof`, `create_roof_type`; walls `attach`) · wave A · ADR 0015 §5 @agent-envelope
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: pick walls, `o=600 s=30°` ✓ → hip roof, Tab → gable; IFC `IfcRoof`
-    - [ ] M7-7.6.4 Roof by extrusion (`RoofShape` extrusion) · wave A · ADR 0015 §5
+      - done: core (convex footprints; concave → `ferro.roof.concave_footprint` until a straight skeleton), walls `attach` (top follows the underside), MCP, Python, format 8, IFC `IfcRoof` + one `IfcSlab` `ROOF` per plane, Revit `footprint_roof` op and wall `attach_top_uid`, corpus `envelope`; on screen: palette entry "Roof (hip, 30°)" over the level's walls, `set_roof` `edges` turns hip ↔ gable; pick-walls method and Tab presets are WP1; add-in handlers are interop
+    - [x] M7-7.6.4 Roof by extrusion (`RoofShape` extrusion) · wave A · ADR 0015 §5 @agent-envelope
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+      - done: `RoofShape::Extrusion` (open polyline profile in a vertical plane), IFC parts per segment, Revit `extrusion_roof` op, palette entry "Roof by extrusion (gable)"; curved profiles wait for ADR 0014 curve chains
     - [ ] M7-7.6.5 Slab edge (`slab_edges`) · wave B · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
     - [ ] M7-7.6.6 Shaft opening (`shaft_openings`) · wave C · ADR 0015 §5

@@ -97,8 +97,12 @@ Rules:
 | `FamilyType` | `ElementType` / `FamilySymbol` |
 | `WallType` / `FloorType` + `CompoundStructure` | Duplicated basic `WallType` / `FloorType` with `SetCompoundStructure`; layer functions map to `MaterialFunctionAssignment` |
 | `Material` | `Material` (name, colour); `thermal` → Thermal asset, `physical` → Structural asset (`PropertySetElement`, SI converted with `UnitUtils`) |
-| `Wall` | `Wall.Create` (+ `WALL_KEY_REF_PARAM`, `WALL_HEIGHT_TYPE` / `WALL_USER_HEIGHT_PARAM`, `WALL_TOP_OFFSET`); exterior on the left in both |
-| `Floor` | `Floor.Create` with curve loops; `FLOOR_HEIGHTABOVELEVEL_PARAM` |
+| `Wall` | `Wall.Create` (+ `WALL_KEY_REF_PARAM`, `WALL_HEIGHT_TYPE` / `WALL_USER_HEIGHT_PARAM`, `WALL_TOP_OFFSET`); exterior on the left in both; an `attach` row to a roof → `Wall.AddAttachment(roof, Top)` |
+| `Floor` | `Floor.Create` with curve loops; `FLOOR_HEIGHTABOVELEVEL_PARAM`; a `Slope` becomes the slope arrow and slope of `Floor.Create` |
+| `RoofType` / `CeilingType` + `CompoundStructure` | Duplicated basic roof / compound ceiling type with `SetCompoundStructure` |
+| `Roof` (footprint) | `NewFootPrintRoof`, then per footprint curve `set_DefinesSlope` / `set_SlopeAngle` / `set_Overhang`; `ROOF_LEVEL_OFFSET_PARAM` |
+| `Roof` (extrusion) | `NewExtrusionRoof` on a `ReferencePlane` through the profile, extrusion start / end |
+| `Ceiling` | `Ceiling.Create` with curve loops (and slope arrow); `CEILING_HEIGHTABOVELEVEL_PARAM` |
 | `Opening` (door / window) | `FamilyInstance` of the first loaded door / window family, type duplicated per size, hosted by the wall |
 | `Family` / `FamilyType` / `FamilyInstance` | Mapped Revit family (`revit.family_name`) or a family built by the add-in; `FamilySymbol`; `FamilyInstance` on its host (ADR 0013 §10) |
 | `Parameter` (built-in) | `BuiltInParameter` where one exists, otherwise shared parameter |
@@ -126,7 +130,8 @@ Rules (ADR 0002):
 |---|---|
 | `Walls` | `IfcWall` |
 | `Floors` | `IfcSlab` (`FLOOR`) |
-| `Roofs` | `IfcRoof` / `IfcSlab` (`ROOF`) |
+| `Roofs` | `IfcRoof` (`HIP_ROOF`, `GABLE_ROOF`, `SHED_ROOF`, `FLAT_ROOF`), aggregating one `IfcSlab` (`ROOF`) per roof plane (ADR 0015 §3) |
+| `Ceilings` | `IfcCovering` (`CEILING`) |
 | `Rooms` | `IfcSpace` |
 | `Levels` | `IfcBuildingStorey` |
 | `Doors`, `Windows` | `IfcDoor`, `IfcWindow` |
@@ -138,9 +143,10 @@ Rules (ADR 0002):
 `Category::ifc_product_by_default` says which categories export as products.
 
 `Uid` maps to `IfcGloballyUniqueId` (base64-compressed form of the same UUID).
-Types map to `IfcWallType` / `IfcSlabType` with `IfcMaterialLayerSet`;
+Types map to `IfcWallType` / `IfcSlabType` / `IfcRoofType` / `IfcCoveringType` with `IfcMaterialLayerSet`;
 openings to `IfcOpeningElement` + `IfcRelVoidsElement` + `IfcRelFillsElement`;
-quantities to `Qto_WallBaseQuantities` / `Qto_SlabBaseQuantities`; the uid
+quantities to `Qto_WallBaseQuantities` / `Qto_SlabBaseQuantities` /
+`Qto_RoofBaseQuantities` / `Qto_CoveringBaseQuantities`; the uid
 also to `Pset_FerroCommon.FerroUid`. Material assets become
 `IfcMaterialProperties`: `Pset_MaterialCommon.MassDensity`,
 `Pset_MaterialThermal` (`ThermalConductivity`, `SpecificHeatCapacity`),
@@ -148,7 +154,8 @@ also to `Pset_FerroCommon.FerroUid`. Material assets become
 `ThermalExpansionCoefficient`) and `Pset_FerroMaterial` for the rest
 (strengths, emissivity, solar absorptance, vapour resistance, GWP per stage,
 EPD source, price); a complete U-value becomes
-`Pset_WallCommon` / `Pset_SlabCommon.ThermalTransmittance` on the type. SI
+`Pset_WallCommon` / `Pset_SlabCommon` / `Pset_RoofCommon` /
+`Pset_CoveringCommon.ThermalTransmittance` on the type. SI
 derived units are declared only when such data exists. Geometry is `IfcTriangulatedFaceSet`
 in millimetres.
 

@@ -141,6 +141,11 @@ pub enum RevitOp {
         /// The same for the end (`DisallowWallJoinAtEnd(wall, 1)`).
         #[serde(default, skip_serializing_if = "is_false")]
         disallow_join_end: bool,
+        /// `Wall.AddAttachment(roof, AttachmentLocation.Top)`: the roof the
+        /// wall's top is attached to (an `attach` row). Omitted when none,
+        /// so unattached walls keep their signature.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attach_top_uid: Option<String>,
         /// Phase names for `PHASE_CREATED` / `PHASE_DEMOLISHED` (looked up
         /// by name in Revit). Omitted when the element has no phases, so
         /// unphased elements keep their signature.
@@ -177,6 +182,11 @@ pub enum RevitOp {
         level_uid: String,
         loops: Vec<Vec<[f64; 3]>>,
         offset: f64,
+        /// `Floor.Create(…, slopeArrow, slope)`: the top rises from outline
+        /// edge `slope.edge` (of the first loop as sent). Omitted when flat,
+        /// so flat floors keep their signature.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slope: Option<crate::envelope::OpSlope>,
         /// Phase names for `PHASE_CREATED` / `PHASE_DEMOLISHED` (looked up
         /// by name in Revit). Omitted when the element has no phases, so
         /// unphased elements keep their signature.
@@ -268,6 +278,93 @@ pub enum RevitOp {
         #[serde(default, skip_serializing_if = "is_false")]
         pinned: bool,
     },
+    /// Duplicate a basic roof type and set its compound structure (layers
+    /// top to bottom).
+    RoofType {
+        uid: String,
+        signature: String,
+        name: String,
+        layers: Vec<OpLayer>,
+        exterior_shells: usize,
+        interior_shells: usize,
+    },
+    /// Duplicate a compound ceiling type and set its structure.
+    CeilingType {
+        uid: String,
+        signature: String,
+        name: String,
+        layers: Vec<OpLayer>,
+        exterior_shells: usize,
+        interior_shells: usize,
+    },
+    /// `NewFootPrintRoof(footprint, level, type)` at the level elevation,
+    /// then `ROOF_LEVEL_OFFSET_PARAM` = `base_offset` and, per footprint
+    /// model curve in `footprint` order, `set_DefinesSlope`,
+    /// `set_SlopeAngle` (the add-in sends `tan(slope)`) and `set_Overhang`.
+    /// `cut_off` (feet above the base) is sent as
+    /// `ROOF_UPTO_LEVEL_OFFSET_PARAM` over the base level.
+    FootprintRoof {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        type_uid: String,
+        level_uid: String,
+        /// Counter-clockwise loop at the level elevation, feet.
+        footprint: Vec<[f64; 3]>,
+        edges: Vec<crate::envelope::OpRoofEdge>,
+        base_offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cut_off: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `NewExtrusionRoof(profile, plane, level, type, start, end)`: the
+    /// add-in makes a `ReferencePlane` through `profile` (an open chain in a
+    /// vertical plane, feet, absolute z) whose normal is `normal`; `start`
+    /// and `end` are measured along it.
+    ExtrusionRoof {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        type_uid: String,
+        level_uid: String,
+        profile: Vec<[f64; 3]>,
+        normal: [f64; 3],
+        start: f64,
+        end: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `Ceiling.Create(loops, type, level, slopeArrow, slope)`, then
+    /// `CEILING_HEIGHTABOVELEVEL_PARAM` = `offset`. First loop is the
+    /// outline (counter-clockwise), then holes (clockwise), at the level
+    /// elevation. With `slope`, the add-in draws the slope arrow square to
+    /// outline edge `slope.edge`, into the outline.
+    Ceiling {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        type_uid: String,
+        level_uid: String,
+        loops: Vec<Vec<[f64; 3]>>,
+        offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slope: Option<crate::envelope::OpSlope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
 }
 
 impl RevitOp {
@@ -285,7 +382,12 @@ impl RevitOp {
             | RevitOp::SiteLocation { uid, .. }
             | RevitOp::DirectShape { uid, .. }
             | RevitOp::JoinGeometry { uid, .. }
-            | RevitOp::Phase { uid, .. } => uid,
+            | RevitOp::Phase { uid, .. }
+            | RevitOp::RoofType { uid, .. }
+            | RevitOp::CeilingType { uid, .. }
+            | RevitOp::FootprintRoof { uid, .. }
+            | RevitOp::ExtrusionRoof { uid, .. }
+            | RevitOp::Ceiling { uid, .. } => uid,
         }
     }
 
@@ -302,7 +404,12 @@ impl RevitOp {
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
-            | RevitOp::Phase { signature, .. } => Some(signature),
+            | RevitOp::Phase { signature, .. }
+            | RevitOp::RoofType { signature, .. }
+            | RevitOp::CeilingType { signature, .. }
+            | RevitOp::FootprintRoof { signature, .. }
+            | RevitOp::ExtrusionRoof { signature, .. }
+            | RevitOp::Ceiling { signature, .. } => Some(signature),
         }
     }
 
@@ -331,7 +438,12 @@ impl RevitOp {
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
-            | RevitOp::Phase { signature, .. } => signature,
+            | RevitOp::Phase { signature, .. }
+            | RevitOp::RoofType { signature, .. }
+            | RevitOp::CeilingType { signature, .. }
+            | RevitOp::FootprintRoof { signature, .. }
+            | RevitOp::ExtrusionRoof { signature, .. }
+            | RevitOp::Ceiling { signature, .. } => signature,
         }
     }
 }
@@ -341,11 +453,11 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// Rounded feet (1e-9 ft ≈ 0.3 nm) so signatures ignore float noise.
-fn r(x: f64) -> f64 {
+pub(crate) fn r(x: f64) -> f64 {
     (x * 1e9).round() / 1e9
 }
 
-fn p3(x: f64, y: f64, z: f64) -> [f64; 3] {
+pub(crate) fn p3(x: f64, y: f64, z: f64) -> [f64; 3] {
     [r(ft(x)), r(ft(y)), r(ft(z))]
 }
 
@@ -400,7 +512,7 @@ fn location_line(l: LocationLine) -> i32 {
     }
 }
 
-fn signed_area(pts: &[Point2]) -> f64 {
+pub(crate) fn signed_area(pts: &[Point2]) -> f64 {
     let mut a = 0.0;
     for (i, p) in pts.iter().enumerate() {
         let q = pts[(i + 1) % pts.len()];
@@ -537,7 +649,11 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         e.level_id.is_none()
             && matches!(
                 e.body,
-                ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Opening(_)
+                ElementBody::Wall(_)
+                    | ElementBody::Floor(_)
+                    | ElementBody::Opening(_)
+                    | ElementBody::Roof(_)
+                    | ElementBody::Ceiling(_)
             )
     });
     let level_uid = |e: &Element| {
@@ -661,6 +777,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         location_line: location_line(w.location_line),
                         disallow_join_start: w.join_start == WallJoin::Disallow,
                         disallow_join_end: w.join_end == WallJoin::Disallow,
+                        attach_top_uid: ferro_core::model::roof::attached_roof(doc, e.id)
+                            .and_then(|(r, _)| uid_of(r)),
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,
@@ -681,6 +799,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 };
                 let mut loops = vec![ring(&f.outer, true)];
                 loops.extend(f.holes.iter().map(|h| ring(h, false)));
+                let slope = f
+                    .slope
+                    .map(|s| crate::envelope::op_slope(&s, &f.outer, signed_area(&f.outer) > 0.0));
                 (
                     4,
                     RevitOp::Floor {
@@ -691,6 +812,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         level_uid: level_uid(e),
                         loops,
                         offset: r(ft(f.offset.mm())),
+                        slope,
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,
@@ -751,6 +873,64 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // wave1 WP3 families
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::RoofType(t) => {
+                let (layers, exterior_shells, interior_shells) = layers(&t.structure, &uid_of);
+                (
+                    2,
+                    RevitOp::RoofType {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        layers,
+                        exterior_shells,
+                        interior_shells,
+                    },
+                )
+            }
+            ElementBody::CeilingType(t) => {
+                let (layers, exterior_shells, interior_shells) = layers(&t.structure, &uid_of);
+                (
+                    2,
+                    RevitOp::CeilingType {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        layers,
+                        exterior_shells,
+                        interior_shells,
+                    },
+                )
+            }
+            ElementBody::Roof(rf) => {
+                let Some(type_uid) = e.type_id.and_then(uid_of) else {
+                    continue;
+                };
+                let common = crate::envelope::Common {
+                    uid,
+                    name,
+                    type_uid,
+                    level_uid: level_uid(e),
+                    phase_created: phase_name(e.phase_created),
+                    phase_demolished: phase_name(e.phase_demolished),
+                    pinned: e.pinned,
+                };
+                (4, crate::envelope::roof_op(rf, level_z(e), common))
+            }
+            ElementBody::Ceiling(c) => {
+                let Some(type_uid) = e.type_id.and_then(uid_of) else {
+                    continue;
+                };
+                let common = crate::envelope::Common {
+                    uid,
+                    name,
+                    type_uid,
+                    level_uid: level_uid(e),
+                    phase_created: phase_name(e.phase_created),
+                    phase_demolished: phase_name(e.phase_demolished),
+                    pinned: e.pinned,
+                };
+                (4, crate::envelope::ceiling_op(c, level_z(e), common))
+            }
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -819,7 +999,15 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     // a cut on them (M5-5.3) is not sent, and the user is told.
     let natively_cut = doc
         .elements()
-        .filter(|e| matches!(e.body, ElementBody::Wall(_) | ElementBody::Floor(_)))
+        .filter(|e| {
+            matches!(
+                e.body,
+                ElementBody::Wall(_)
+                    | ElementBody::Floor(_)
+                    | ElementBody::Roof(_)
+                    | ElementBody::Ceiling(_)
+            )
+        })
         .filter(|e| !ferro_core::model::cut::cuts_of(doc, e.id).is_empty())
         .count();
     if join_not_sent > 0 {
@@ -1215,6 +1403,10 @@ mod tests {
                 RevitOp::JoinGeometry { .. } => "join_geometry",
                 RevitOp::Delete { .. } => "delete",
                 RevitOp::Warning { .. } => "warning",
+                RevitOp::RoofType { .. } | RevitOp::CeilingType { .. } => "floor_type",
+                RevitOp::FootprintRoof { .. }
+                | RevitOp::ExtrusionRoof { .. }
+                | RevitOp::Ceiling { .. } => "floor",
             })
             .collect();
         let mut sorted = kinds.clone();

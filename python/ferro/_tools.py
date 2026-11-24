@@ -1320,10 +1320,12 @@ def create_floor(
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
     offset: Optional[Length] = None,
+    slope: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its
-    top sits at level elevation + offset; it extends down by the type thickness. Returns
-    {element}.
+    top sits at level elevation + offset; it extends down by the type thickness. slope
+    {edge, angle} tilts the top from one outline edge (Revit slope arrow;
+    ferro.floor.slope_edge when the edge does not exist). Returns {element}.
 
     Args:
         points: List of points [x, y, z] in millimetres. Each: Vertex (z ignored).
@@ -1338,6 +1340,9 @@ def create_floor(
         name: Text. Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1355,6 +1360,8 @@ def create_floor(
         args["name"] = name
     if offset is not None:
         args["offset"] = offset
+    if slope is not None:
+        args["slope"] = slope
     return _call("create_floor", args)
 
 
@@ -1531,9 +1538,10 @@ def set_floor(
     in_design_option: Optional[Any] = None,
     offset: Optional[Length] = None,
     points: Optional[Sequence[Point]] = None,
+    slope: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Change a floor's outline (points [x, y]), holes or offset. Omitted fields keep
-    their value.
+    """Change a floor's outline (points [x, y]), holes, offset or slope (null = flat).
+    Omitted fields keep their value.
 
     Args:
         floor: Floor id.
@@ -1546,6 +1554,9 @@ def set_floor(
             Optional.
         points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=3.
             Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1559,6 +1570,8 @@ def set_floor(
         args["offset"] = offset
     if points is not None:
         args["points"] = points
+    if slope is not None:
+        args["slope"] = slope
     return _call("set_floor", args)
 
 
@@ -2576,6 +2589,436 @@ def delete_view(*, view: ElementId, in_design_option: Optional[Any] = None) -> D
     return _call("delete_view", args)
 
 
+def create_roof_type(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a roof type: one layer of `thickness` (+ optional material id) or `layers`
+    listed from top to bottom, each {function, thickness, material?}. Returns {element}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_roof_type", args)
+
+
+def set_roof_type(
+    *,
+    roof_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a roof type in place (layers from top to bottom), like set_floor_type: same
+    id and uid, every roof of this type regenerates. Returns {element, instances}.
+
+    Args:
+        roof_type: Roof type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"roof_type": roof_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_roof_type", args)
+
+
+def create_roof(
+    *,
+    base_offset: Optional[Length] = None,
+    cut_off: Optional[Length] = None,
+    edges: Optional[Sequence[Dict[str, Any]]] = None,
+    extrusion_end: Optional[Length] = None,
+    extrusion_start: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    overhang: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    profile: Optional[Sequence[Point]] = None,
+    roof_type: Optional[ElementId] = None,
+    slope: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a roof (Revit roof by footprint / by extrusion). By footprint: `points`
+    [x, y] give a convex plan outline (e.g. the outer faces of the walls); every edge
+    defines a slope (hip roof) unless `edges` sets defines_slope false for some (two
+    opposite gable edges = gable roof, one sloped edge = shed, none = flat). The
+    underside of each sloped plane passes through its edge at the roof base (level
+    elevation + base_offset); the type thickness sits on top. overhang reaches past the
+    edges; cut_off cuts the roof flat at that height above the base. By extrusion:
+    `profile` points [x, y, z] (z above the roof base) in one vertical plane give the
+    top of the roof as an open chain, swept from extrusion_start to extrusion_end along
+    the horizontal normal on the right of the chain (first to last point). Defaults:
+    slope 30 degrees, overhang 0, type "Generic - 300mm". Fails with
+    ferro.roof.open_footprint, ferro.roof.self_intersecting,
+    ferro.roof.concave_footprint (split into convex roofs), ferro.roof.no_slope,
+    ferro.roof.profile_closed, ferro.roof.zero_depth, ferro.geom.not_planar,
+    ferro.geom.short_curve. Returns {element}.
+
+    Args:
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        cut_off: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        edges: One entry per footprint edge (edge i runs from point i to the next).
+            Omitted fields take the call's slope / overhang.. Each item:
+            {defines_slope?: bool, overhang?: length mm, slope?: length mm}. Optional.
+        extrusion_end: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        extrusion_start: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Base level id. Optional.
+        name: Text. Optional.
+        overhang: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Footprint vertex (z
+            ignored). minItems=3. Optional.
+        profile: List of points [x, y, z] in millimetres. Each: Profile point.
+            minItems=2. Optional.
+        roof_type: Optional roof type id. Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if cut_off is not None:
+        args["cut_off"] = cut_off
+    if edges is not None:
+        args["edges"] = edges
+    if extrusion_end is not None:
+        args["extrusion_end"] = extrusion_end
+    if extrusion_start is not None:
+        args["extrusion_start"] = extrusion_start
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if overhang is not None:
+        args["overhang"] = overhang
+    if points is not None:
+        args["points"] = points
+    if profile is not None:
+        args["profile"] = profile
+    if roof_type is not None:
+        args["roof_type"] = roof_type
+    if slope is not None:
+        args["slope"] = slope
+    return _call("create_roof", args)
+
+
+def set_roof(
+    *,
+    roof: ElementId,
+    base_offset: Optional[Length] = None,
+    cut_off: Optional[Any] = None,
+    edges: Optional[Sequence[Dict[str, Any]]] = None,
+    extrusion_end: Optional[Length] = None,
+    extrusion_start: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    overhang: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    profile: Optional[Sequence[Point]] = None,
+    slope: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a roof; omitted fields keep their value. points replaces the footprint
+    (edge settings kept when the count matches, else every edge slopes); edges replaces
+    the edge settings (e.g. [{}, {"defines_slope": false}, {}, {"defines_slope": false}]
+    turns a hip into a gable); slope sets every slope-defining edge; overhang sets every
+    edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit
+    a roof by extrusion. Returns {element}.
+
+    Args:
+        roof: Roof id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        cut_off: Length, or null to remove. Optional.
+        edges: One entry per footprint edge (edge i runs from point i to the next).
+            Omitted fields take the call's slope / overhang.. Each item:
+            {defines_slope?: bool, overhang?: length mm, slope?: length mm}. Optional.
+        extrusion_end: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        extrusion_start: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        overhang: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Footprint vertex.
+            minItems=3. Optional.
+        profile: List of points [x, y, z] in millimetres. Each: Profile point.
+            minItems=2. Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"roof": roof}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if cut_off is not None:
+        args["cut_off"] = cut_off
+    if edges is not None:
+        args["edges"] = edges
+    if extrusion_end is not None:
+        args["extrusion_end"] = extrusion_end
+    if extrusion_start is not None:
+        args["extrusion_start"] = extrusion_start
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if overhang is not None:
+        args["overhang"] = overhang
+    if points is not None:
+        args["points"] = points
+    if profile is not None:
+        args["profile"] = profile
+    if slope is not None:
+        args["slope"] = slope
+    return _call("set_roof", args)
+
+
+def create_ceiling_type(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a ceiling type: one layer of `thickness` (+ optional material id) or
+    `layers` listed from top to bottom. Returns {element}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_ceiling_type", args)
+
+
+def set_ceiling_type(
+    *,
+    ceiling_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a ceiling type in place (layers from top to bottom), like set_floor_type:
+    same id and uid, every ceiling of this type regenerates. Returns {element,
+    instances}.
+
+    Args:
+        ceiling_type: Ceiling type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"ceiling_type": ceiling_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_ceiling_type", args)
+
+
+def create_ceiling(
+    *,
+    points: Sequence[Point],
+    ceiling_type: Optional[ElementId] = None,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    slope: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall
+    faces), optional holes. Its underside sits at level elevation + offset (default 2700
+    mm) and it extends up by the type thickness (default type "Generic - 25mm"); slope
+    tilts it from one outline edge. Fails with ferro.ceiling.open_outline,
+    ferro.ceiling.slope_edge. Returns {element}.
+
+    Args:
+        points: List of points [x, y, z] in millimetres. Each: Vertex (z ignored).
+            minItems=3.
+        ceiling_type: Optional ceiling type id. Optional.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if ceiling_type is not None:
+        args["ceiling_type"] = ceiling_type
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if slope is not None:
+        args["slope"] = slope
+    return _call("create_ceiling", args)
+
+
+def set_ceiling(
+    *,
+    ceiling: ElementId,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    offset: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    slope: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat).
+    Omitted fields keep their value. Returns {element}.
+
+    Args:
+        ceiling: Ceiling id.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=3.
+            Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"ceiling": ceiling}
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if offset is not None:
+        args["offset"] = offset
+    if points is not None:
+        args["points"] = points
+    if slope is not None:
+        args["slope"] = slope
+    return _call("set_ceiling", args)
+
+
 def get_selection() -> Dict[str, Any]:
     """Elements the user has selected in the Ferro app, with their summaries. Use it for
     requests like "make the selected wall taller".
@@ -2929,6 +3372,14 @@ TOOL_NAMES = (
     "create_view",
     "set_view",
     "delete_view",
+    "create_roof_type",
+    "set_roof_type",
+    "create_roof",
+    "set_roof",
+    "create_ceiling_type",
+    "set_ceiling_type",
+    "create_ceiling",
+    "set_ceiling",
     "get_selection",
     "select_elements",
     "get_document_version",

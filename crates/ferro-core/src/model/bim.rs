@@ -174,6 +174,10 @@ pub struct Floor {
     pub holes: Vec<Vec<Point2>>,
     #[serde(default)]
     pub offset: Length,
+    /// The top rises from one outline edge (Revit slope arrow, ADR 0015
+    /// §5); omitted from files when flat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<super::slab::Slope>,
     #[serde(default)]
     pub geometry: Body,
 }

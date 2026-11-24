@@ -887,6 +887,7 @@ fn set_floor(floor: ElementId, points: Vec<Point2>) -> AnyCommand {
         points: Some(points),
         holes: None,
         offset: None,
+        slope: None,
     }
     .into()
 }

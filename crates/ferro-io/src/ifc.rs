@@ -40,6 +40,8 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
+mod envelope;
+
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
 /// IFC GlobalId (22 characters) of a 128-bit uid.
@@ -589,6 +591,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let (class, predefined, st) = match &e.body {
             ElementBody::WallType(t) => ("IFCWALLTYPE", ".STANDARD.", &t.structure),
             ElementBody::FloorType(t) => ("IFCSLABTYPE", ".FLOOR.", &t.structure),
+            ElementBody::RoofType(t) => ("IFCROOFTYPE", ".NOTDEFINED.", &t.structure),
+            ElementBody::CeilingType(t) => ("IFCCOVERINGTYPE", ".CEILING.", &t.structure),
             _ => continue,
         };
         let ls = layer_set(&mut w, &e.label(), st);
@@ -597,10 +601,11 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let u_value = StructureQuantities::from_type(doc, e.id).and_then(|q| q.u_value_w_m2k);
         let psets = match u_value {
             Some(u) if has_material_data => {
-                let pset_name = if class == "IFCWALLTYPE" {
-                    "Pset_WallCommon"
-                } else {
-                    "Pset_SlabCommon"
+                let pset_name = match class {
+                    "IFCWALLTYPE" => "Pset_WallCommon",
+                    "IFCROOFTYPE" => "Pset_RoofCommon",
+                    "IFCCOVERINGTYPE" => "Pset_CoveringCommon",
+                    _ => "Pset_SlabCommon",
                 };
                 let p = w.add(format!(
                     "IFCPROPERTYSINGLEVALUE('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)",
@@ -722,6 +727,10 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             // wave1 WP3 families
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
+            ElementBody::Roof(r) => envelope::roof_entity(&guid, &name, pl, r),
+            ElementBody::Ceiling(_) => {
+                format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)")
+            }
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
@@ -741,6 +750,9 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         };
         let entity_class = entity.split('(').next().unwrap_or_default().to_string();
         let id = w.add(entity);
+        if matches!(e.body, ElementBody::Roof(_)) {
+            envelope::roof_parts(&mut w, doc, e, id, body_ctx, Some(style))?;
+        }
         ifc_of.insert(e.id, id);
         class_of.insert(e.id, entity_class.clone());
         let host_container = match &e.body {
@@ -790,6 +802,11 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 "Qto_SlabBaseQuantities",
                 vec![("Depth", lenp(keys::THICKNESS))],
             ),
+            ElementBody::Roof(_) => ("Qto_RoofBaseQuantities", vec![]),
+            ElementBody::Ceiling(_) => (
+                "Qto_CoveringBaseQuantities",
+                vec![("Width", lenp(keys::THICKNESS))],
+            ),
             _ => ("", vec![]),
         };
         if !qto.is_empty() {
@@ -817,8 +834,13 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 ));
             }
         }
-        // Layer usage on the wall / slab instance.
-        if let Some((_, ls)) = e.type_id.and_then(|t| type_of.get(&t)) {
+        // Layer usage on the wall / slab instance (a roof's layers are on its
+        // type: its geometry is in the aggregated slabs).
+        if let Some((_, ls)) = e
+            .type_id
+            .and_then(|t| type_of.get(&t))
+            .filter(|_| !matches!(e.body, ElementBody::Roof(_)))
+        {
             let (dir, offset) = match &e.body {
                 ElementBody::Wall(wl) => {
                     let off = generate::wall_layout(doc, e, wl)
@@ -1080,7 +1102,7 @@ fn status_pset(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
     use ferro_core::Session;
