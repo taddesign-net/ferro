@@ -63,7 +63,8 @@ struct ListKey {
     ghost: Vec<(ElementId, u32)>,
 }
 
-/// What the cut lines were built for: scene revision, origin, hidden, plane.
+/// What the cut lines were built for: scene revision, origin, hidden,
+/// plane and box bits.
 type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>);
 
 #[derive(Default)]
@@ -88,7 +89,9 @@ pub struct SceneCache {
     pub hidden_line: bool,
     /// Section plane (point, normal of the side cut away). View state only.
     pub section: Option<(Point3, UnitVec3)>,
-    /// Where the section plane cuts faces (drawn over everything else).
+    /// Section box (Revit): only what is inside is drawn. View state only.
+    pub section_box: Option<BoundingBox3>,
+    /// Where the section plane and box cut faces (drawn over everything else).
     pub cut: Vec<Vertex>,
     /// Chunks rebuilt by the last `update` (for tests and diagnostics).
     pub rebuilt: usize,
@@ -224,32 +227,41 @@ impl SceneCache {
     }
 
     fn update_cut(&mut self, origin: Point3, style: &StyleKey, hidden: &[ElementId]) {
-        let plane: Vec<u64> = self
-            .section
-            .map(|(p, n)| {
+        let planes = cut_planes(self.section, self.section_box);
+        let bits: Vec<u64> = planes
+            .iter()
+            .flat_map(|(p, n)| {
                 let n = n.as_vec();
                 [p.x, p.y, p.z, n.x, n.y, n.z]
-                    .into_iter()
-                    .map(f64::to_bits)
-                    .collect()
             })
-            .unwrap_or_default();
-        let key = (self.scene.revision(), style.0, hidden.to_vec(), plane);
+            .map(f64::to_bits)
+            .collect();
+        let key = (self.scene.revision(), style.0, hidden.to_vec(), bits);
         if self.cut_key.as_ref() == Some(&key) {
             return;
         }
         self.cut.clear();
-        if let Some((p, n)) = self.section {
-            let rel = |q: Point3| {
-                let v = q - origin;
-                [v.x as f32, v.y as f32, v.z as f32]
-            };
+        let rel = |q: Point3| {
+            let v = q - origin;
+            [v.x as f32, v.y as f32, v.z as f32]
+        };
+        for (k, (p, n)) in planes.iter().enumerate() {
             for (a, b) in self
                 .scene
-                .section_segments(p, n, |e| self.hidden.contains(&e))
+                .section_segments(*p, *n, |e| self.hidden.contains(&e))
             {
-                self.cut.push(line_vertex(rel(a), CUT));
-                self.cut.push(line_vertex(rel(b), CUT));
+                // Keep the part inside every other cut (the box's other
+                // faces, the plane).
+                let others: Vec<(Point3, UnitVec3)> = planes
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != k)
+                    .map(|(_, q)| *q)
+                    .collect();
+                if let Some((a, b)) = clip_to_kept(a, b, &others) {
+                    self.cut.push(line_vertex(rel(a), CUT));
+                    self.cut.push(line_vertex(rel(b), CUT));
+                }
             }
         }
         self.cut_key = Some(key);
@@ -406,6 +418,56 @@ fn dashes(a: Point3, b: Point3) -> Vec<(Point3, Point3)> {
             (a + d * s, a + d * (s + on))
         })
         .collect()
+}
+
+/// The cuts of a view: its section plane, then the six faces of its
+/// section box (each as a point and the normal of the side cut away).
+pub fn cut_planes(
+    plane: Option<(Point3, UnitVec3)>,
+    section_box: Option<BoundingBox3>,
+) -> Vec<(Point3, UnitVec3)> {
+    let mut v: Vec<(Point3, UnitVec3)> = plane.into_iter().collect();
+    if let Some(b) = section_box {
+        v.extend([
+            (b.min, -UnitVec3::X),
+            (b.max, UnitVec3::X),
+            (b.min, -UnitVec3::Y),
+            (b.max, UnitVec3::Y),
+            (b.min, -UnitVec3::Z),
+            (b.max, UnitVec3::Z),
+        ]);
+    }
+    v
+}
+
+/// The part of segment `a`–`b` on the kept side of every cut (within
+/// `VERTEX_TOL`), or `None` when nothing of it is kept.
+pub fn clip_to_kept(a: Point3, b: Point3, cuts: &[(Point3, UnitVec3)]) -> Option<(Point3, Point3)> {
+    use ferro_core::math::tol::VERTEX_TOL;
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    let d = b - a;
+    for (p, n) in cuts {
+        let n = n.as_vec();
+        // Signed distance beyond the cut at t: s0 + t * ds (kept when <= tol).
+        let s0 = n.dot(a - *p) - VERTEX_TOL;
+        let ds = n.dot(d);
+        if ds.abs() < 1e-12 {
+            if s0 > 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let t = -s0 / ds;
+        if ds > 0.0 {
+            t1 = t1.min(t);
+        } else {
+            t0 = t0.max(t);
+        }
+        if t0 > t1 {
+            return None;
+        }
+    }
+    Some((a + d * t0, a + d * t1))
 }
 
 /// An edge vertex (drawn over its faces).
@@ -579,6 +641,19 @@ mod tests {
         assert_eq!(c.version, v);
         assert_eq!(c.cut.len(), 2 * 8 * 2);
 
+        // A section box whose top is at the same height cuts the same lines
+        // (its other faces miss the model), again without a rebuild.
+        c.section = None;
+        c.section_box = Some(BoundingBox3 {
+            min: Point3::new(-1e5, -1e5, -1e5),
+            max: Point3::new(1e5, 1e5, 1500.0),
+        });
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        assert_eq!(c.version, v);
+        assert_eq!(c.rebuilt, 0);
+        assert_eq!(c.cut.len(), 2 * 8 * 2);
+        c.section_box = None;
+
         // A style change rebuilds every chunk, but re-meshes nothing.
         let rev = c.scene.revision();
         c.wireframe = true;
@@ -702,5 +777,67 @@ mod tests {
         c.update(s.doc(), Point3::ORIGIN, &sel);
         let hide = t.elapsed();
         println!("ferro-app vertex lists, 2,000 boxes: full {full:?}, selection change {select:?}, hide one {hide:?}");
+    }
+
+    #[test]
+    fn clip_to_kept_trims_segments_to_every_cut() {
+        let cuts = cut_planes(
+            None,
+            Some(BoundingBox3 {
+                min: Point3::new(0.0, 0.0, 0.0),
+                max: Point3::new(1000.0, 1000.0, 1000.0),
+            }),
+        );
+        assert_eq!(cuts.len(), 6);
+        // Across the box: trimmed to its faces (plus the tolerance).
+        let (a, b) = clip_to_kept(
+            Point3::new(-500.0, 500.0, 500.0),
+            Point3::new(1500.0, 500.0, 500.0),
+            &cuts,
+        )
+        .unwrap();
+        assert!(
+            a.x.abs() < 0.02 && (b.x - 1000.0).abs() < 0.02,
+            "{a:?} {b:?}"
+        );
+        // Wholly outside: nothing.
+        assert!(clip_to_kept(
+            Point3::new(2000.0, 0.0, 0.0),
+            Point3::new(3000.0, 0.0, 0.0),
+            &cuts
+        )
+        .is_none());
+        // With a plane too, the plane trims further.
+        let mut both = cut_planes(Some((Point3::new(400.0, 0.0, 0.0), UnitVec3::X)), None);
+        both.extend(cuts.iter().copied());
+        let (_, b) = clip_to_kept(
+            Point3::new(-500.0, 500.0, 500.0),
+            Point3::new(1500.0, 500.0, 500.0),
+            &both,
+        )
+        .unwrap();
+        assert!((b.x - 400.0).abs() < 0.02, "{b:?}");
+    }
+
+    #[test]
+    fn clip_to_kept_degenerate_and_tolerance_edge() {
+        use ferro_core::math::tol::VERTEX_TOL;
+        let cut = [(Point3::new(0.0, 0.0, 1000.0), UnitVec3::Z)];
+        // A zero-length segment: kept or not as a point.
+        let p = Point3::new(1.0, 1.0, 10.0);
+        assert_eq!(clip_to_kept(p, p, &cut), Some((p, p)));
+        let q = Point3::new(1.0, 1.0, 2000.0);
+        assert!(clip_to_kept(q, q, &cut).is_none());
+        // A segment lying on the cut is kept (the cut lines themselves).
+        let a = Point3::new(0.0, 0.0, 1000.0);
+        let b = Point3::new(10.0, 0.0, 1000.0);
+        assert_eq!(clip_to_kept(a, b, &cut), Some((a, b)));
+        // Within VERTEX_TOL beyond: kept; clearly beyond: dropped.
+        let z = 1000.0 + VERTEX_TOL * 0.5;
+        assert!(clip_to_kept(Point3::new(0.0, 0.0, z), Point3::new(5.0, 0.0, z), &cut).is_some());
+        let z = 1000.0 + VERTEX_TOL * 2.0;
+        assert!(clip_to_kept(Point3::new(0.0, 0.0, z), Point3::new(5.0, 0.0, z), &cut).is_none());
+        // No cuts: unchanged.
+        assert_eq!(clip_to_kept(a, q, &[]), Some((a, q)));
     }
 }

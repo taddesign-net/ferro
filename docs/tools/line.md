@@ -17,6 +17,10 @@ One method: point chain. No Tab.
   `imprint_face` (closed=false) at once.
 - Empty Enter → `close_chain(false)`. Backspace pops a point.
 
+## Options Bar
+Chain: keep Line after a chain is finished (closed, split or Enter);
+otherwise the command ends.
+
 ## Typed values (VCB)
 Length along the cursor direction from the last point; error "move the
 cursor to set a direction" when there is none.

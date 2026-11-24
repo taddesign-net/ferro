@@ -13,6 +13,11 @@ One method: pivot, reference, angle. No Tab.
 - Reference direction (≥ 1 mm).
 - Angle: plan only (atan2 on XY), snaps to 15° within 1.5°.
 
+## Options Bar
+Angle (Enter in the field or *Rotate* applies it, needs a centre), Centre
+at selection (on by default: with a selection the centre click is skipped,
+`preset_pivot`), Multiple.
+
 ## Typed values (VCB)
 Angle (`parse_angle`, degrees). Commits about the pivot even before a
 reference is picked.

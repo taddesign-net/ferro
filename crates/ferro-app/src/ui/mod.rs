@@ -9,6 +9,8 @@
 //! | module | what |
 //! |---|---|
 //! | [`ribbon`] | Quick Access row, tabs, fixed-height panel, contextual *Modify \| <Category>* |
+//! | [`options_bar`] | Options Bar under the Ribbon: the running command and its options |
+//! | [`command_search`] | type-to-search popup, command line and the shared command catalogue |
 //! | [`tool_strip`] | SketchUp vertical tool column in the Viewport tab |
 //! | [`dock`] | `DockPanel`, the dock tree, saving / restoring the layout |
 //! | [`viewport`] | the 3D view: navigation, snapping, tools, rendering |
@@ -21,18 +23,20 @@
 //! | [`start`] | Start screen (M7-2) |
 //! | [`view_cube`] | View Cube (M7-3) |
 //! | [`view_tabs`] | View tabs above the viewport, section indicator |
-//! | [`section_grip`] | the section plane's outline and drag grip in the viewport |
+//! | [`section_grip`] | the section plane and section box in the viewport, with their grips |
 //! | [`handles`] | Edit handles (M7-4) |
 //! | [`type_edit`] | `EditState`, double-click, Type panel, ghosting (M7-5) |
 //! | [`ai_console`] | AI Console panel (M7-6) |
 //! | [`icons`] | vector icons shared by Ribbon and Tool Strip |
 
 pub mod ai_console;
+pub mod command_search;
 pub mod dock;
 pub mod handles;
 pub mod icons;
 pub mod materials;
 pub mod messages;
+pub mod options_bar;
 pub mod project_browser;
 pub mod properties;
 pub mod ribbon;
@@ -45,6 +49,9 @@ pub mod view_cube;
 pub mod view_tabs;
 pub mod viewport;
 pub mod windows;
+
+#[cfg(test)]
+mod ux_tests;
 
 use crate::app::FerroApp;
 use eframe::egui;
@@ -64,11 +71,17 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
             .exact_size(ribbon::HEIGHT)
             .frame(ribbon::frame(ui.style()))
             .show(ui, |ui| ribbon::ribbon(app, ui));
+        egui::Panel::top("options_bar")
+            .resizable(false)
+            .exact_size(options_bar::HEIGHT)
+            .frame(options_bar::frame(ui.style()))
+            .show(ui, |ui| options_bar::options_bar(app, ui));
         if app.proposal.is_some() {
             egui::Panel::top("proposal").show(ui, |ui| app.proposal_bar(ui));
         }
         egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| dock::show(app, ui, frame));
+        command_search::popup(app, &ctx);
     }
     app.windows(&ctx);
     ai_console::chat_settings_window(app, &ctx);

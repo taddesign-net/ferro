@@ -8,6 +8,9 @@ struct Globals {
     clip: vec4<f32>,
     // x = 1: flat white faces (hidden line).
     style: vec4<f32>,
+    // Section box (w = 1 when on): fragments outside it are cut away.
+    box_min: vec4<f32>,
+    box_max: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -26,6 +29,9 @@ struct VOut {
 };
 
 fn cut(p: vec3<f32>) -> bool {
+    if (g.box_min.w > 0.5) {
+        if (any(p < g.box_min.xyz) || any(p > g.box_max.xyz)) { return true; }
+    }
     return dot(g.clip.xyz, p) > g.clip.w;
 }
 

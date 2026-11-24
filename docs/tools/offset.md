@@ -13,6 +13,10 @@ One method. No Tab.
 - Move inward: distance = 2D distance from the cursor to the outer loop
   (rounded to mm). Click commits.
 
+## Options Bar
+Distance (when on, one click on a face commits `offset_face` with it),
+Multiple.
+
 ## Typed values (VCB)
 Distance.
 

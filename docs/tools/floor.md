@@ -12,6 +12,10 @@ One method: point chain on the active level plane. No Tab.
 - Click within 10 px of the first point with ≥ 3 points → commit.
 - Empty Enter → commit. Backspace pops a vertex.
 
+## Options Bar
+Type (floor type or Default), Offset from level → `create_floor`
+`floor_type` / `offset`. The command ends after one floor.
+
 ## Typed values (VCB)
 Edge length along the cursor direction from the last point.
 

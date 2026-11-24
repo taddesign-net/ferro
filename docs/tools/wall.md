@@ -13,6 +13,13 @@ One method: chain on the active level plane. No Tab.
 - Click within 10 px of the first point with ≥ 3 points → commit closed.
 - Enter → commit open chain (≥ 2 points). Backspace pops a point.
 - Hint: draw clockwise, exterior on the left.
+- After the commit the command ends (ADR 0010 amendment §6) unless *Chain*
+  is ticked in the Options Bar.
+
+## Options Bar
+Type (wall type or Default), Height (off = the type's default), Location
+line, Offset (lateral, positive = exterior / left of the drawing direction,
+`offset_polyline`, mitred corners), Chain.
 
 ## Typed values (VCB)
 Segment length along the cursor direction.
@@ -24,8 +31,9 @@ Shift / arrows lock the run direction.
 Shared snap; anchor = last point; z flattened to the level.
 
 ## Commands emitted
-`create_walls` (level = active level, `wall_type` None, height None = 3 m,
-offsets 0, default `LocationLine`). Grips → `set_wall`, `move_elements`;
+`create_walls` (level = active level, `wall_type` / `height` /
+`location_line` from the Options Bar, points moved by its Offset, base and
+top offsets 0). Grips → `set_wall`, `move_elements`;
 join state → `set_wall` `join_start` / `join_end`.
 
 ## Failures surfaced

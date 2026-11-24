@@ -2,7 +2,6 @@
 //! About and *Connect an AI agent*.
 
 use crate::app::FerroApp;
-use crate::keymap::Target;
 use eframe::egui::{self, Key, RichText, Vec2};
 
 impl FerroApp {
@@ -94,13 +93,19 @@ impl FerroApp {
         }
     }
 
-    /// Ctrl+K: type a tool name or shortcut, Enter runs the first match.
+    /// Ctrl+K: the command palette. The same catalogue and matching as
+    /// type-to-search ([`super::command_search`]); Enter runs the first match.
     pub(crate) fn palette_ui(&mut self, ctx: &egui::Context) {
         let Some(mut q) = self.palette.take() else {
             return;
         };
         let mut open = true;
         let mut run = None;
+        let hits = super::command_search::rank(
+            super::command_search::catalogue(self),
+            &q,
+            super::command_search::MAX_RESULTS * 2,
+        );
         egui::Window::new("Command palette")
             .collapsible(false)
             .resizable(false)
@@ -108,51 +113,30 @@ impl FerroApp {
             .show(ctx, |ui| {
                 let r = ui.add(
                     egui::TextEdit::singleline(&mut q)
-                        .hint_text("tool name or shortcut, e.g. wall or WA")
+                        .hint_text("tool, command, view, level or element, e.g. wall or WA")
                         .desired_width(320.0),
                 );
                 r.request_focus();
-                let needle = q.trim().to_lowercase();
-                // Built-in targets, then plugin commands (ADR 0009).
-                let label = |t: &Target| match t {
-                    Target::Plugin(i) => self
-                        .plugins
-                        .slot(*i)
-                        .map(|s| s.label.clone())
-                        .unwrap_or_default(),
-                    t => t.label().to_string(),
-                };
-                let hits: Vec<Target> = Target::ALL
-                    .into_iter()
-                    .chain(self.plugins.targets().map(|(t, _)| t))
-                    .filter(|t| {
-                        needle.is_empty()
-                            || label(t).to_lowercase().contains(&needle)
-                            || self
-                                .keymap
-                                .keys_for(*t)
-                                .iter()
-                                .any(|k| k.to_lowercase() == needle)
-                    })
-                    .collect();
-                for t in &hits {
-                    let label = format!("{:<16} {}", label(t), self.keymap.label_for(*t));
-                    if ui
-                        .selectable_label(false, RichText::new(label).monospace())
-                        .clicked()
-                    {
-                        run = Some(*t);
+                for e in &hits {
+                    let label = format!("{:<28} {:>4}  {}", e.label, e.shortcut(), e.kind.label());
+                    let text = if e.enabled() {
+                        RichText::new(label).monospace()
+                    } else {
+                        RichText::new(label).monospace().weak()
+                    };
+                    if ui.selectable_label(false, text).clicked() {
+                        run = Some(e.action);
                     }
                 }
                 if ui.input(|i| i.key_pressed(Key::Enter)) {
-                    run = hits.first().copied();
+                    run = hits.first().map(|e| e.action);
                 }
                 if ui.input(|i| i.key_pressed(Key::Escape)) {
                     open = false;
                 }
             });
         match run {
-            Some(t) => self.run_target(t),
+            Some(a) => self.run_search_action(a),
             None if open => self.palette = Some(q),
             None => {}
         }

@@ -11,7 +11,7 @@ use crate::link::{self, LinkServer};
 use crate::material_editor::MaterialDraft;
 use crate::render::Renderer;
 use crate::scene::{self, SceneCache};
-use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolState};
+use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions, ToolState};
 use crate::ui::type_edit::EditState;
 use eframe::egui::{self, Key, Pos2, Rect, Vec2};
 use ferro_core::model::keys;
@@ -252,6 +252,16 @@ pub struct FerroApp {
     pub(crate) handles: crate::ui::handles::HandleState,
     /// The section plane's outline and grip in the viewport.
     pub(crate) section_grip: crate::ui::section_grip::SectionGripState,
+    /// Options Bar values, kept between commands.
+    pub(crate) tool_options: ToolOptions,
+    /// Type-to-search popup and command line.
+    pub(crate) search: crate::ui::command_search::SearchState,
+    /// Undo steps made since editing was entered (Cancel undoes them).
+    pub(crate) edit_steps: usize,
+    /// What the last frame drew dimmed while a command was active.
+    pub(crate) dimmed: crate::ui::options_bar::Dimmed,
+    /// Screen rect of the Options Bar in the last frame (points).
+    pub(crate) options_bar_rect: Option<Rect>,
 }
 
 /// One line of the Messages panel.
@@ -365,6 +375,11 @@ impl FerroApp {
             started: Instant::now(),
             handles: Default::default(),
             section_grip: Default::default(),
+            tool_options: ToolOptions::default(),
+            search: Default::default(),
+            edit_steps: 0,
+            dimmed: Default::default(),
+            options_bar_rect: None,
         };
         if let Some(p) = open {
             app.open_path(p);
@@ -527,6 +542,9 @@ impl FerroApp {
         });
         match result {
             Ok(o) => {
+                if self.editing.is_some() {
+                    self.edit_steps += 1;
+                }
                 if let Some(w) = o.warnings.first() {
                     self.say(format!("{name}: {}", w.message), false);
                 } else {
@@ -576,6 +594,9 @@ impl FerroApp {
         self.refresh_view();
         match undone {
             Some(c) => {
+                if self.editing.is_some() {
+                    self.edit_steps = self.edit_steps.saturating_sub(1);
+                }
                 self.say(c.transaction_name, false);
                 self.autosave();
             }
@@ -595,6 +616,9 @@ impl FerroApp {
         self.refresh_view();
         match redone {
             Some(c) => {
+                if self.editing.is_some() {
+                    self.edit_steps += 1;
+                }
                 self.say(c.transaction_name, false);
                 self.autosave();
             }
@@ -602,9 +626,57 @@ impl FerroApp {
         }
     }
 
+    /// Start command `k` (or go back to the idle selection for
+    /// `ToolKind::Select`), with the Options Bar values.
     pub(crate) fn set_tool(&mut self, k: ToolKind) {
         self.tool = ToolState::new(k);
+        self.tool.opts = self.tool_options.clone();
         self.vcb.clear();
+        self.search.close();
+        if k != ToolKind::Select {
+            self.section_grip.selected = false;
+        }
+        if k == ToolKind::Rotate && self.tool_options.centre && !self.selection.is_empty() {
+            let mut elems: Vec<ElementId> = self.selection.iter().copied().collect();
+            elems.sort();
+            let bb = elems
+                .iter()
+                .filter_map(|e| self.doc().get(*e).and_then(|x| x.bounding_box()))
+                .reduce(|a, b| a.union(b));
+            if let Some(bb) = bb {
+                self.tool.preset_pivot(elems, bb.center());
+            }
+        }
+    }
+
+    /// A command is running (any tool but the idle selection): the
+    /// Options Bar shows it and unrelated buttons are dimmed.
+    pub(crate) fn command_active(&self) -> bool {
+        self.tool.kind != ToolKind::Select
+    }
+
+    /// End the active command (Esc, right-click Cancel, Modify): back to
+    /// the idle selection. Picks in progress are dropped.
+    pub(crate) fn end_command(&mut self) {
+        if self.command_active() {
+            self.set_tool(ToolKind::Select);
+        } else {
+            self.tool.cancel();
+            self.vcb.clear();
+        }
+    }
+
+    /// After a command finished one use: it ends, unless its Chain or
+    /// Multiple option is ticked (Revit).
+    pub(crate) fn command_finished(&mut self) {
+        if !self.tool.kind.repeats(&self.tool.opts) {
+            self.set_tool(ToolKind::Select);
+        }
+    }
+
+    /// Copy the Options Bar values into the running command.
+    pub(crate) fn apply_tool_options(&mut self) {
+        self.tool.opts = self.tool_options.clone();
     }
 
     /// Tags of an element (`ferro.common.tags`).
@@ -759,8 +831,8 @@ impl FerroApp {
         self.active_level = None;
         self.camera = OrbitCamera::default();
         self.reset_views();
-        self.tool.cancel();
-        self.editing = None;
+        self.set_tool(ToolKind::Select);
+        crate::ui::type_edit::finish(self);
         self.show_start = false;
     }
 
@@ -1012,9 +1084,13 @@ impl FerroApp {
         if typing || cmd {
             return;
         }
-        // "Just type" a value while a tool is active (SketchUp VCB), or
+        // Letters open the type-to-search list (AutoCAD dynamic input).
+        if crate::ui::command_search::handle_keys(self, ctx) {
+            return;
+        }
+        // "Just type" a value while a command runs (SketchUp VCB), or
         // right after a Move-copy (arrays: 5x, /5).
-        if self.tool.is_active() || self.last_copy.is_some() {
+        if self.command_active() || self.last_copy.is_some() {
             let text: String = ctx.input(|i| {
                 i.events
                     .iter()
@@ -1026,7 +1102,7 @@ impl FerroApp {
             });
             // After a copy only array input is captured (5x, /5); other keys
             // stay tool shortcuts.
-            let array_only = !self.tool.is_active();
+            let array_only = !self.command_active();
             let text: String = if array_only {
                 text.chars()
                     .filter(|c| c.is_ascii_digit() || "xX*/".contains(*c))
@@ -1056,20 +1132,26 @@ impl FerroApp {
         if pressed(Key::ArrowDown) {
             self.axis_lock = None;
         }
-        // Esc first cancels an edit handle drag / radial menu.
-        if pressed(Key::Escape) && !crate::ui::handles::cancel(self) {
+        // Esc first cancels an edit handle drag / radial menu or a section
+        // grip drag; then it ends the command; then it leaves editing;
+        // then it clears the selection (so Esc twice always clears it).
+        if pressed(Key::Escape)
+            && !crate::ui::handles::cancel(self)
+            && self.section_grip.drag.is_none()
+            && self.section_grip.box_drag.is_none()
+        {
             self.axis_lock = None;
-            if self.tool.is_active() || !self.vcb.is_empty() {
-                self.tool.cancel();
-                self.vcb.clear();
+            if self.command_active() || self.tool.is_active() || !self.vcb.is_empty() {
+                self.end_command();
             } else if self.editing.is_some() {
                 if self.sub_sel.is_empty() || self.editing_form().is_none() {
-                    self.editing = None;
+                    crate::ui::type_edit::finish(self);
                 } else {
                     self.sub_sel.clear();
                 }
             } else {
                 self.selection.clear();
+                self.section_grip.selected = false;
             }
         }
         if pressed(Key::Backspace) {
@@ -1077,49 +1159,43 @@ impl FerroApp {
                 self.vcb.pop();
             } else if self.tool.kind.is_chain() && self.tool.is_active() {
                 self.tool.backspace();
-            } else {
+            } else if !self.command_active() {
                 self.delete_selection();
             }
         }
         // Shortcuts from the keymap: single keys and two-letter codes.
-        let (now, presses): (f64, Vec<(Key, bool)>) = ctx.input(|i| {
-            (
-                i.time,
-                i.events
-                    .iter()
-                    .filter_map(|e| match e {
-                        egui::Event::Key {
-                            key,
-                            pressed: true,
-                            repeat: false,
-                            modifiers,
-                            ..
-                        } if !modifiers.command && !modifiers.alt => Some((*key, modifiers.shift)),
-                        _ => None,
-                    })
-                    .collect(),
-            )
+        let presses: Vec<(Key, bool)> = ctx.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                        ..
+                    } if !modifiers.command && !modifiers.alt => Some((*key, modifiers.shift)),
+                    _ => None,
+                })
+                .collect()
         });
+        // Letters go to the type-to-search list; only named keys and
+        // Shift+letter bindings act here.
         for (key, shift) in presses {
             let name = key.name();
             let target = match key {
                 Key::Space => self.keys.named(&self.keymap, "SPACE"),
                 Key::Delete => self.keys.named(&self.keymap, "DELETE"),
-                _ if name.len() == 1 && name.chars().all(|c| c.is_ascii_alphabetic()) => {
-                    if shift {
-                        self.keys.named(&self.keymap, &format!("SHIFT+{name}"))
-                    } else {
-                        let c = name.chars().next().unwrap_or(' ');
-                        self.keys.letter(&self.keymap, c, now)
-                    }
+                _ if shift && name.len() == 1 && name.chars().all(|c| c.is_ascii_alphabetic()) => {
+                    self.keys.named(&self.keymap, &format!("SHIFT+{name}"))
                 }
                 _ => None,
             };
             if let Some(t) = target {
-                // Tools switch only when none is in the middle of a pick.
-                if t.tool().is_none() || !self.tool.is_active() {
-                    self.run_target(t);
+                if t == Target::Delete && self.command_active() {
+                    continue;
                 }
+                self.run_target(t);
             }
         }
     }
@@ -1127,6 +1203,7 @@ impl FerroApp {
     /// Do what a shortcut or the command palette asks.
     pub(crate) fn run_target(&mut self, t: Target) {
         match (t.tool(), t) {
+            (Some(ToolKind::Select), _) => self.end_command(),
             (Some(k), _) => self.set_tool(k),
             (None, Target::Hide) => self.hide_selection(),
             (None, Target::UnhideAll) => self.unhide_all_in_view(),
@@ -1232,18 +1309,27 @@ impl FerroApp {
         };
         match ev {
             Ok(ToolEvent::Commit(c)) => {
-                self.run(c);
+                if self.run(c) {
+                    self.command_finished();
+                }
             }
-            Ok(ToolEvent::Section(p)) => self.set_section(Some(p)),
+            Ok(ToolEvent::Section(p)) => {
+                self.set_section(Some(p));
+                self.command_finished();
+            }
             Ok(_) => {}
             Err(e) => self.say(e, true),
         }
     }
 
     pub(crate) fn tool_ctx_parts(&self) -> Option<(ferro_snap::Ray, Option<SnapResult>)> {
-        let s = self.last_snap?;
-        // Without a fresh cursor ray, aim from the camera at the last snap.
+        // Without a fresh cursor ray, aim from the camera at the last snap
+        // (or at the camera target when the cursor never was in the view).
         let eye = self.camera.eye();
+        let Some(s) = self.last_snap else {
+            let dir = (self.camera.target - eye).normalize()?;
+            return Some((ferro_snap::Ray { origin: eye, dir }, None));
+        };
         let dir = (s.point - eye).normalize()?;
         Some((ferro_snap::Ray { origin: eye, dir }, Some(s)))
     }

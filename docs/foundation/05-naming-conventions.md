@@ -85,7 +85,9 @@ for the same concept.
 | Project Browser | The dock panel listing project, levels, views, phases, design options and tags (Revit Project Browser) | Outliner, Tree view, Navigator |
 | View tab | A tab above the viewport for an open View, as in Revit document tabs; clicking it shows that view, × closes it (app state, not saved; ADR 0010 amendment) | Document tab, Viewport tab |
 | Section indicator | The chip at the right of the View tab bar while the active 3D view has a `SectionPlane` or `SectionBox`: "Section on" / "off", Hide / Show (app state) and Clear (`set_view`) (ADR 0010 amendment §5) | Clip badge, Cut badge |
-| Section grip | The drag grip on the active section plane's outline in the viewport; dragging it moves the plane along its normal, one `set_view` on release (Revit section box grips) | Clip handle, Section gizmo |
+| Section grip | A drag grip of the active view's cut in the viewport: the section plane's centre grip (moves it along its normal) or one of a `SectionBox`'s six face grips (moves that face); one `set_view` on release (Revit section box grips) | Clip handle, Section gizmo |
+| Options Bar | The fixed-height row under the Ribbon showing the running command and its options (type, height, chain, multiple…), or how selection works when no command runs (Revit Options Bar, ADR 0010 amendment §6) | Tool settings bar, Property bar |
+| Type-to-search | The list that opens next to the cursor when a letter is typed with no text field focused, with its command line in the status bar; it finds tools, commands, views, levels, elements and settings by name, shortcut or AutoCAD alias (AutoCAD dynamic input) | Omnibox, Quick search, Spotlight |
 | View Cube | The clickable cube at the viewport's top right that turns the camera to standard views and holds the orbit settings (Revit ViewCube) | Nav cube, Gizmo, Orientation widget |
 | `OrbitStyle` | How mouse buttons orbit / pan the camera: `revit` or `sketchup` (an app setting) | Navigation mode, Camera mode |
 | Theme | The app's brand colours for light and dark mode, split 60 background / 30 primary (TaD Sage) / 10 accent (rust); source `brand/tokens.json`, code `ferro-app/src/theme` (ADR 0011) | Skin, Colour scheme, Style (for this), Palette (for this) |
@@ -93,6 +95,7 @@ for the same concept.
 | Project template | A named recipe of commands that seeds a new `Document` (levels, types, settings) | Preset, Starter, Template file (for this) |
 | Edit handle | A screen-space control drawn on a selected element: the handle button that opens the radial menu, or a drag grip that runs a command on release (ArchiCAD pet palette, Revit grips) | Gizmo, Widget, Manipulator, Control point (for this) |
 | Type editing | The app state entered by double-clicking a typed element: its `FamilyType` is edited, its instances highlighted, everything else ghosted (Revit Edit Type) | Type mode, Family mode, Isolate (for this) |
+| Element editing | The app state entered by double-clicking an element that is neither a Form nor typed: it stays selected with its grips, everything else ghosted, only it can be picked; Finish or Cancel leaves (Revit Edit Group) | Isolate mode, Focus mode |
 | AI Console | The terminal-styled dock panel for chatting with an agent (replaces the AI chat window) | Chat window, Terminal (alone), Assistant panel |
 
 Adding a term requires adding it here first.

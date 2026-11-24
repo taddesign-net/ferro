@@ -1,5 +1,6 @@
-//! Double-click editing (ADR 0010 §8): Form editing and Type editing
-//! (glossary), the Type panel, the viewport banner and the ghosting hook.
+//! Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group):
+//! Form editing, Type editing and element editing (glossary), the Type
+//! panel, the viewport banner and the ghosting hook.
 //!
 //! - A double-click on a Form enters *Form editing* (drawing tools draw
 //!   into it, the rest of the model is faded, SketchUp group editing).
@@ -8,6 +9,13 @@
 //!   every type of the category as cards with an instance count and a
 //!   layer swatch, the edited type's instances are highlighted and every
 //!   other element is ghosted.
+//! - A double-click on any other element (a door, a window, an untyped
+//!   wall…) enters *element editing*: it stays selected with its grips,
+//!   everything else is ghosted.
+//!
+//! While editing only the edited element (or the type's instances) can be
+//! picked. The banner's Finish (or Esc) leaves; Cancel also undoes every
+//! step made since editing started.
 //!
 //! Every change is a command run through `FerroApp::run`: `set_name`,
 //! `set_parameter`, `set_element_type`, `create_wall_type` /
@@ -48,6 +56,9 @@ pub enum EditState {
         /// The edited type element.
         type_id: ElementId,
     },
+    /// Any other element edited in place: selected with its grips, the
+    /// rest ghosted.
+    Element(ElementId),
 }
 
 // ------------------------------------------------------------ pure helpers
@@ -125,8 +136,17 @@ pub fn instance_counts(doc: &Document) -> HashMap<ElementId, usize> {
 
 /// What double-clicking `element` edits: a Form → Form editing; a typed
 /// wall / floor → Type editing of its type; a wall / floor type itself →
-/// Type editing of it; anything else → `None`.
+/// Type editing of it; any other element drawn in the model → element
+/// editing; views, levels and missing ids → `None`.
 pub fn edit_target(doc: &Document, element: ElementId) -> Option<EditState> {
+    typed_target(doc, element).or_else(|| {
+        let e = doc.get(element)?;
+        (e.geometry().is_some() && !e.is_definition()).then_some(EditState::Element(element))
+    })
+}
+
+/// Form or Type editing for `element`, if it is a Form or typed.
+fn typed_target(doc: &Document, element: ElementId) -> Option<EditState> {
     let e = doc.get(element)?;
     if e.as_form().is_some() {
         return Some(EditState::Form(element));
@@ -201,12 +221,18 @@ fn plural(n: usize, one: &str) -> String {
 
 // ------------------------------------------------------------ entering
 
-/// The viewport calls this when `element` is double-clicked with the
-/// Select tool (the contextual tab's *Edit type / Edit Form* too). A Form
-/// enters Form editing; a wall / floor (or a type) enters Type editing;
-/// a door or window says that it has no type yet.
+/// The viewport calls this when `element` is double-clicked while no
+/// command runs (the contextual tab's *Edit type / Edit Form* too). A Form
+/// enters Form editing; a wall / floor (or a type) enters Type editing
+/// with the element selected; anything else enters element editing.
 pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
-    match edit_target(app.doc(), element) {
+    let target = edit_target(app.doc(), element);
+    if target.is_some() {
+        app.end_command();
+        app.edit_steps = 0;
+        app.section_grip.selected = false;
+    }
+    match target {
         Some(EditState::Form(e)) => {
             app.editing = Some(EditState::Form(e));
             app.sub_sel.clear();
@@ -216,19 +242,61 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
                 false,
             );
         }
-        Some(EditState::Type { category, type_id }) => enter_type(app, category, type_id),
-        None => {
-            let opening = app
+        Some(EditState::Type { category, type_id }) => {
+            enter_type(app, category, type_id);
+            if app
                 .doc()
                 .get(element)
-                .is_some_and(|e| matches!(e.body, ElementBody::Opening(_)));
-            if opening {
-                app.say(
-                    "Doors and windows have no types yet (opening types need their own ADR)",
-                    false,
-                );
+                .is_some_and(|e| e.type_id == Some(type_id))
+            {
+                app.selection = std::iter::once(element).collect();
             }
         }
+        Some(EditState::Element(e)) => {
+            app.editing = Some(EditState::Element(e));
+            app.sub_sel.clear();
+            app.selection = std::iter::once(e).collect();
+            let opening = app
+                .doc()
+                .get(e)
+                .is_some_and(|x| matches!(x.body, ElementBody::Opening(_)));
+            let name = app.doc().get(e).map(|x| x.label()).unwrap_or_default();
+            app.say(
+                if opening {
+                    format!("Editing {name}: grips and Properties act on it (doors and windows have no types yet); Esc to finish")
+                } else {
+                    format!("Editing {name}: grips and Properties act on it; Esc to finish")
+                },
+                false,
+            );
+        }
+        None => {}
+    }
+}
+
+/// Whether `element` may be picked while editing: the edited Form or
+/// element, or an instance of the edited type. Anything when not editing.
+pub fn editable(app: &FerroApp, element: ElementId) -> bool {
+    match app.editing {
+        None => true,
+        Some(EditState::Form(f)) | Some(EditState::Element(f)) => element == f,
+        Some(EditState::Type { type_id, .. }) => app
+            .doc()
+            .get(element)
+            .is_some_and(|e| e.type_id == Some(type_id)),
+    }
+}
+
+/// Leave editing and undo every step made since it started (the banner's
+/// Cancel, Revit Edit Group *Cancel*).
+pub fn cancel(app: &mut FerroApp) {
+    let n = std::mem::take(&mut app.edit_steps);
+    finish(app);
+    for _ in 0..n {
+        app.undo();
+    }
+    if n > 0 {
+        app.say(format!("Editing cancelled: {n} change(s) undone"), false);
     }
 }
 
@@ -251,22 +319,25 @@ pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
     }
 }
 
-/// Leave Form or Type editing.
+/// Leave editing, keeping the changes.
 pub fn finish(app: &mut FerroApp) {
     app.editing = None;
+    app.edit_steps = 0;
     app.sub_sel.clear();
 }
 
 /// Drop a Type editing state whose type no longer exists (undo, delete).
 fn validate(app: &mut FerroApp) {
-    if let Some(EditState::Type { category, type_id }) = app.editing {
-        if !app
+    let gone = match app.editing {
+        Some(EditState::Type { category, type_id }) => !app
             .doc()
             .get(type_id)
-            .is_some_and(|e| is_type_of(e, category))
-        {
-            app.editing = None;
-        }
+            .is_some_and(|e| is_type_of(e, category)),
+        Some(EditState::Form(e)) | Some(EditState::Element(e)) => !app.doc().contains(e),
+        None => false,
+    };
+    if gone {
+        finish(app);
     }
 }
 
@@ -277,11 +348,12 @@ fn validate(app: &mut FerroApp) {
 /// it normally. Consulted by the viewport only while `app.editing` is set.
 ///
 /// Type editing: instances of the edited type and selected elements are
-/// drawn normally, everything else at [`GHOST_TYPE`]. Form editing: the
-/// Form is drawn normally, the rest at [`GHOST_FORM`].
+/// drawn normally, everything else at [`GHOST_TYPE`]. Form and element
+/// editing: the edited element is drawn normally, the rest at
+/// [`GHOST_FORM`].
 pub fn ghost_alpha(app: &FerroApp, element: ElementId) -> Option<f32> {
     match app.editing? {
-        EditState::Form(f) => (element != f).then_some(GHOST_FORM),
+        EditState::Form(f) | EditState::Element(f) => (element != f).then_some(GHOST_FORM),
         EditState::Type { type_id, .. } => {
             let instance = app
                 .doc()
@@ -316,6 +388,10 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             "Editing Form {}  —",
             app.doc().get(e).map(|x| x.label()).unwrap_or_default()
         ),
+        Some(EditState::Element(e)) => format!(
+            "Editing {}  —",
+            app.doc().get(e).map(|x| x.label()).unwrap_or_default()
+        ),
         Some(EditState::Type { type_id, .. }) => {
             let n = instances_of(app.doc(), type_id).len();
             format!(
@@ -328,11 +404,8 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             )
         }
     };
-    let button = if matches!(app.editing, Some(EditState::Form(_))) {
-        "Finish (Esc)"
-    } else {
-        "Finish"
-    };
+    let button = "Finish (Esc)";
+    let cancel_label = "Cancel";
     let font = egui::FontId::proportional(13.0);
     let text_w = ui
         .painter()
@@ -344,8 +417,14 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         .layout_no_wrap(button.to_string(), font.clone(), Color32::WHITE)
         .size()
         .x
+        + 30.0;
+    let cancel_w = ui
+        .painter()
+        .layout_no_wrap(cancel_label.to_string(), font.clone(), Color32::WHITE)
+        .size()
+        .x
         + 18.0;
-    let size = Vec2::new(text_w + button_w + 34.0, 30.0);
+    let size = Vec2::new(text_w + button_w + cancel_w + 42.0, 30.0);
     let top = viewport_rect.top() + 10.0;
     let rect = egui::Rect::from_min_size(
         egui::pos2(viewport_rect.center().x - size.x / 2.0, top),
@@ -356,10 +435,11 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         return;
     }
     let painter = ui.painter_at(viewport_rect);
+    let theme = crate::theme::of(ui);
     painter.rect(
         rect,
         CornerRadius::same(15),
-        Color32::from_rgba_unmultiplied(28, 70, 130, 235),
+        theme.primary_deep.gamma_multiply(0.95),
         Stroke::new(1.0, accent),
         egui::StrokeKind::Inside,
     );
@@ -368,22 +448,61 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         egui::Align2::LEFT_CENTER,
         text,
         font.clone(),
-        Color32::WHITE,
+        theme.on_accent,
+    );
+    let c_rect = egui::Rect::from_min_size(
+        egui::pos2(rect.right() - cancel_w - 8.0, rect.top() + 4.0),
+        Vec2::new(cancel_w, rect.height() - 8.0),
     );
     let b_rect = egui::Rect::from_min_size(
-        egui::pos2(rect.right() - button_w - 8.0, rect.top() + 4.0),
+        egui::pos2(c_rect.left() - button_w - 6.0, rect.top() + 4.0),
         Vec2::new(button_w, rect.height() - 8.0),
     );
     let resp = ui
         .put(
             b_rect,
-            egui::Button::new(RichText::new(button).color(Color32::WHITE).strong())
-                .fill(accent)
-                .corner_radius(CornerRadius::same(11)),
+            egui::Button::new(
+                RichText::new(format!("    {button}"))
+                    .color(theme.on_accent)
+                    .strong(),
+            )
+            .fill(accent)
+            .corner_radius(CornerRadius::same(11)),
         )
-        .on_hover_text("Leave editing (Esc)");
+        .on_hover_text("Leave editing and keep the changes (Esc)");
+    // A check mark drawn as lines (the UI font may lack the glyph).
+    let c = egui::pos2(b_rect.left() + 13.0, b_rect.center().y);
+    painter.line(
+        vec![
+            c + Vec2::new(-4.0, 0.0),
+            c + Vec2::new(-1.0, 3.0),
+            c + Vec2::new(5.0, -4.0),
+        ],
+        Stroke::new(2.0, theme.on_accent),
+    );
     if resp.clicked() {
         finish(app);
+    }
+    let cancel = ui
+        .put(
+            c_rect,
+            egui::Button::new(RichText::new(cancel_label).color(theme.on_accent))
+                .fill(theme.primary)
+                .corner_radius(CornerRadius::same(11)),
+        )
+        .on_hover_text("Leave editing and undo the changes made while editing");
+    if cancel.clicked() {
+        self::cancel(app);
+    }
+}
+
+/// Bottom of the banner drawn by [`banner`] in a viewport whose top is
+/// `top`, or `top` when nothing is edited (the command prompt goes below).
+pub fn banner_bottom(app: &FerroApp, top: f32) -> f32 {
+    if app.editing.is_some() {
+        top + 44.0
+    } else {
+        top
     }
 }
 
@@ -1249,7 +1368,7 @@ mod tests {
                 type_id: ft
             })
         );
-        // A type itself, a Form, a door (no types yet), nothing.
+        // A type itself, a Form, a door (no types yet: element editing), nothing.
         assert_eq!(
             edit_target(doc, ft),
             Some(EditState::Type {
@@ -1258,7 +1377,7 @@ mod tests {
             })
         );
         assert_eq!(edit_target(doc, b), Some(EditState::Form(b)));
-        assert_eq!(edit_target(doc, d), None);
+        assert_eq!(edit_target(doc, d), Some(EditState::Element(d)));
         assert_eq!(edit_target(doc, ElementId(9999)), None);
     }
 

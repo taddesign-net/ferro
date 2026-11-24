@@ -455,6 +455,24 @@ impl FerroApp {
         }
     }
 
+    /// Set (or with `None` remove) the active 3D view's section box: one
+    /// `set_view` step. Plan and section views have none.
+    pub(crate) fn set_view_section_box(&mut self, b: Option<BoundingBox3>) -> bool {
+        match self.views.loaded.as_ref().map(|v| &v.view_type) {
+            Some(ViewType::PlanView { .. }) | Some(ViewType::SectionView { .. }) => {
+                self.say("Only 3D views have a section box", true);
+                false
+            }
+            _ => {
+                let ok = self.edit_view(|c| c.section_box = Some(b.map(Box::new)));
+                if ok {
+                    self.views.section_hidden = false;
+                }
+                ok
+            }
+        }
+    }
+
     /// The section indicator's state: `Some` while the active view is a 3D
     /// view (or the in-memory default) with a section plane or box.
     pub(crate) fn section_state(&self) -> Option<SectionState> {

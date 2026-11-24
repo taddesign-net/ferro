@@ -100,6 +100,13 @@ pub struct HandleState {
     swallow: bool,
 }
 
+impl HandleState {
+    /// A grip drag is in progress.
+    pub fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+}
+
 /// Cancel what the edit handles are doing (a drag, the radial menu, *Add
 /// point on edge*). Returns `true` when something was cancelled: the
 /// caller then does not treat Esc as "clear the selection".

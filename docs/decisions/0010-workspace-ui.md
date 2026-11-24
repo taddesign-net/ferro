@@ -146,3 +146,70 @@ of §3 and §5.
    entirely on the cut-away side, the status bar says so with a *Clear
    section* link; (d) Section leaves the Quick Access Toolbar (it was easy
    to click by mistake) and stays in the View and Massing ribbon tabs.
+6. **Command model, type-to-search, edit mode, section display** (M7-11).
+   The owner found tools that stay "held", a cut that hides like a cat, and
+   no visible double-click editing. Now:
+   (a) **Idle is selection.** There is no sticky Select tool: when no
+   command runs the viewport selects (click, window, crossing, Shift). The
+   Tool Strip loses its Select button; every Ribbon tab starts with a
+   *Select* group whose *Modify* button ends the running command (Revit).
+   (b) **Command lifecycle.** A command ends after one finished use and the
+   app goes back to selecting, unless its *Chain* (Wall, Line) or
+   *Multiple* (Move, Rotate, Scale, Offset, Push/Pull, Door, Window,
+   Eraser, Paint, Tape) option is ticked. Esc, right-click → *Cancel*, the
+   Options Bar's *Cancel* or *Modify* end any command; a second Esc clears
+   the selection.
+   (c) **Options Bar** (glossary). A row of fixed height (30 pt) directly
+   under the Ribbon, always reserved so the viewport never moves. While a
+   command runs it shows *Modify | <command>*, the options the tool
+   declares (`ToolKind::options`: Wall type / height / location line /
+   offset / chain; Floor type / offset from level; Move copy / constrain /
+   multiple; Rotate angle / centre at selection; Offset distance), *Finish*
+   for chains and *Cancel*; when idle it says how selection works. Option
+   values are app state, kept between commands, never saved.
+   (d) **Prompt.** A pill at the top of the viewport says what to do next
+   and which keys apply ("Click the start of the wall… · Esc: cancel"),
+   updated per step.
+   (e) **Dimming.** While a command runs every other Ribbon panel button,
+   the Quick Access buttons except Undo, every Tool Strip button but the
+   running one and the Properties, Type, Project Browser and Materials
+   panels are drawn disabled. The viewport, navigation, View tabs, the View
+   Cube, Undo, the Options Bar, the AI Console, Messages and Esc stay live.
+   (f) **Type-to-search** (AutoCAD dynamic input). With no text field
+   focused, a typed letter opens a list next to the cursor and a command
+   line in the status bar. It searches one catalogue, shared with the
+   command palette (Ctrl+K): tools, Ribbon commands, plugin commands,
+   views, levels, elements (by name or `#id`) and settings, matched by
+   name (prefix, word, substring, fuzzy subsequence), by keymap key and by
+   AutoCAD alias (L, PL, POL, C, A, REC, M, CO, RO, MI, AL, SC, O, E, DI,
+   EXT, SU, UNI, IN, Z, U, LA; TR, EX and F have no Ferro tool). ↑ / ↓
+   pick, Enter or Space runs, Esc closes, Backspace edits. Single letters
+   no longer start a tool at once: the letter's binding is listed first
+   and Enter / Space runs it. A Revit two-letter code typed within 0.8 s
+   still runs at once when no other command's name starts with those
+   letters (`WA` runs Wall, `RE` waits because of Rectangle). While a
+   command runs, digits, and letters typed after a digit (`4m`), go to the
+   value box; Space, Delete and Shift+letter bindings act at once.
+   (g) **Edit mode on double-click** (Revit Edit Group). A double-click on
+   any element while no command runs enters editing: a Form → Form
+   editing (drawing tools on it); a typed wall / floor → Type editing with
+   the element selected (grips, Type panel); anything else → *element
+   editing* (selected, grips, Properties). The edited element (or the
+   type's instances) is drawn normally, everything else ghosted. A banner
+   names it with *Finish* (check mark, Esc) and *Cancel* (also undoes every
+   step made while editing). Only the edited element can be picked. The
+   double-click is read from the raw pointer before edit handles and
+   section grips, so they cannot swallow it, and it never starts a
+   selection window.
+   (h) **Section display.** The section plane is drawn as SketchUp's
+   section plane object: a translucent accent rectangle and border in the
+   scene (depth-tested), a faint border on top, four corner arrows
+   pointing to the kept side; hover highlights it, a click selects it and
+   the Properties panel shows it with Flip / Clear / Hide. A 3D view's
+   `SectionBox` is drawn as Revit's: its 12 edges in the scene, faint
+   faces, and a triangle grip on each face; dragging a grip moves that face
+   live and writes one `set_view` on release (Esc cancels). Elements are
+   cut by the box in the shader and show cut edges like the plane. View →
+   *Section Box* adds a box around the selection (or the model) with a
+   5 % margin, or removes it; *Clear section* removes plane and box. No
+   new command: only `set_view`.

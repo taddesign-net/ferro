@@ -1,14 +1,24 @@
-//! The active 3D view's section plane in the viewport (Revit section box
-//! grips): a faint outline where the plane cuts the model's bounds and a
-//! grip with an arrow along the normal. Clicking the outline or the grip
-//! selects the plane; dragging the grip moves it along its normal, live,
-//! and writes it to the view on release (one `set_view` step). Esc cancels
-//! a drag or clears the selection.
+//! The active 3D view's section plane and section box in the viewport,
+//! drawn the way SketchUp and Revit draw them so a cut is never hidden.
+//!
+//! - **Section plane** (SketchUp section plane object): a translucent
+//!   tinted rectangle on the plane over the model's bounds, its border in
+//!   the accent colour, both drawn in the scene so depth reads right, a
+//!   faint overlay border on top, and SketchUp's four corner arrows pointing
+//!   to the kept side. Hovering highlights it; clicking the border, an
+//!   arrow or the grip selects it (the Properties panel then shows Flip /
+//!   Clear / Hide); dragging the centre grip moves it along its normal,
+//!   live, and writes it to the view on release (one `set_view` step).
+//! - **Section box** (Revit): its 12 edges in the scene, faint translucent
+//!   faces, and a triangle grip on each of the 6 faces. Dragging a grip
+//!   moves that face, live; release writes one `set_view`.
+//!
+//! Esc cancels a drag or clears the plane's selection.
 
 use crate::app::FerroApp;
 use crate::scene;
 use crate::tools::{SectionPlane, ToolKind};
-use eframe::egui::{self, CursorIcon, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use ferro_core::math::tol::VERTEX_TOL;
 use ferro_core::math::BoundingBox3;
 use ferro_core::{Document, Point3, UnitVec3, Vec3};
@@ -25,18 +35,42 @@ const MARGIN_SHARE: f64 = 0.05;
 /// …and by at least this much, mm.
 const MARGIN_MIN_MM: f64 = 200.0;
 
-/// Viewport state of the section plane's outline and grip (app state).
+/// Viewport state of the section plane and section box (app state).
 #[derive(Default)]
 pub struct SectionGripState {
     /// The plane was clicked: drawn stronger until Esc or a click elsewhere.
     pub(crate) selected: bool,
-    /// The grip being dragged.
+    /// The plane's grip being dragged.
     pub(crate) drag: Option<SectionDrag>,
+    /// A section box face grip being dragged.
+    pub(crate) box_drag: Option<BoxDrag>,
     /// Ignore the pointer until the button is released (after Esc in a drag).
     swallow: bool,
     /// Model bounds of the last document seen.
     bounds: Option<(Document, Option<BoundingBox3>)>,
+    /// Translucent triangles to draw in the scene this frame (model mm,
+    /// RGBA 0..1).
+    pub(crate) scene_tris: Vec<([Point3; 3], [f32; 4])>,
+    /// Lines to draw in the scene this frame (model mm, RGBA 0..1).
+    pub(crate) scene_lines: Vec<(Point3, Point3, [f32; 4])>,
 }
+
+/// A section box face drag in progress.
+pub(crate) struct BoxDrag {
+    /// The box when the drag started.
+    start: BoundingBox3,
+    /// The face: `axis * 2 + side` (side 0 = min, 1 = max).
+    face: usize,
+    /// Where the pointer ray met the face's normal line at the start, mm.
+    t0: f64,
+    /// The box under the pointer now (drawn and cutting live).
+    pub(crate) now: BoundingBox3,
+}
+
+/// Smallest size a box drag may leave on an axis, mm.
+const MIN_BOX_MM: f64 = 10.0;
+/// Side of a box face grip's triangle, points.
+const BOX_GRIP_PX: f32 = 11.0;
 
 /// A grip drag in progress.
 pub(crate) struct SectionDrag {
@@ -158,10 +192,154 @@ fn segment_distance(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     p.distance(a + ab * t)
 }
 
+/// The face `face` of `b` (`axis * 2 + side`): its centre and outward normal.
+pub fn box_face(b: &BoundingBox3, face: usize) -> (Point3, UnitVec3) {
+    let c = b.center();
+    let (axis, max) = (face / 2 % 3, face % 2 == 1);
+    let pick = |lo: f64, hi: f64| if max { hi } else { lo };
+    let (p, n) = match axis {
+        0 => (Point3::new(pick(b.min.x, b.max.x), c.y, c.z), UnitVec3::X),
+        1 => (Point3::new(c.x, pick(b.min.y, b.max.y), c.z), UnitVec3::Y),
+        _ => (Point3::new(c.x, c.y, pick(b.min.z, b.max.z)), UnitVec3::Z),
+    };
+    (p, if max { n } else { -n })
+}
+
+/// `b` with face `face` moved to coordinate `at` (mm on its axis), kept
+/// at least [`MIN_BOX_MM`] from the opposite face.
+pub fn box_with_face(b: &BoundingBox3, face: usize, at: f64) -> BoundingBox3 {
+    let mut r = *b;
+    let (axis, max) = (face / 2 % 3, face % 2 == 1);
+    let get = |p: &Point3| match axis {
+        0 => p.x,
+        1 => p.y,
+        _ => p.z,
+    };
+    let set = |p: &mut Point3, v: f64| match axis {
+        0 => p.x = v,
+        1 => p.y = v,
+        _ => p.z = v,
+    };
+    if max {
+        let v = at.max(get(&b.min) + MIN_BOX_MM);
+        set(&mut r.max, v);
+    } else {
+        let v = at.min(get(&b.max) - MIN_BOX_MM);
+        set(&mut r.min, v);
+    }
+    r
+}
+
+/// The 12 edges of `b`.
+pub fn box_edges(b: &BoundingBox3) -> [(Point3, Point3); 12] {
+    let c = corners(b);
+    [
+        (c[0], c[1]),
+        (c[2], c[3]),
+        (c[4], c[5]),
+        (c[6], c[7]),
+        (c[0], c[2]),
+        (c[1], c[3]),
+        (c[4], c[6]),
+        (c[5], c[7]),
+        (c[0], c[4]),
+        (c[1], c[5]),
+        (c[2], c[6]),
+        (c[3], c[7]),
+    ]
+}
+
+/// The 6 faces of `b` as corner loops, in `box_face` order.
+fn box_faces(b: &BoundingBox3) -> [[Point3; 4]; 6] {
+    let c = corners(b);
+    [
+        [c[0], c[2], c[6], c[4]],
+        [c[1], c[3], c[7], c[5]],
+        [c[0], c[1], c[5], c[4]],
+        [c[2], c[3], c[7], c[6]],
+        [c[0], c[1], c[3], c[2]],
+        [c[4], c[5], c[7], c[6]],
+    ]
+}
+
+/// A section box around `b`, grown by `share` of its size on every side
+/// (at least 100 mm, so a flat selection still gets a volume).
+pub fn fit_box(b: &BoundingBox3, share: f64) -> BoundingBox3 {
+    let s = b.size();
+    let m = |d: f64| (d * share).max(100.0);
+    let g = Vec3::new(m(s.x), m(s.y), m(s.z));
+    BoundingBox3 {
+        min: b.min - g,
+        max: b.max + g,
+    }
+}
+
+/// Colour as linear RGBA in 0..1 for the scene, with alpha `a`.
+fn rgba(c: Color32, a: f32) -> [f32; 4] {
+    [
+        c.r() as f32 / 255.0,
+        c.g() as f32 / 255.0,
+        c.b() as f32 / 255.0,
+        a,
+    ]
+}
+
 impl FerroApp {
     /// The section plane being dragged, which cuts the view live.
     pub(crate) fn section_drag_preview(&self) -> Option<SectionPlane> {
         self.section_grip.drag.as_ref().map(|d| d.now)
+    }
+
+    /// The section box being resized, which cuts the view live.
+    pub(crate) fn section_box_preview(&self) -> Option<BoundingBox3> {
+        self.section_grip.box_drag.as_ref().map(|d| d.now)
+    }
+
+    /// The section box to draw and cut with: the active 3D view's, unless
+    /// the section indicator's Hide is on.
+    pub(crate) fn shown_section_box(&self) -> Option<BoundingBox3> {
+        self.section_state()
+            .filter(|s| s.shown)
+            .and_then(|s| s.section_box)
+    }
+
+    /// View > Section Box: add a box around the selection (or the whole
+    /// model) with a 5 % margin, or remove the active view's box. One
+    /// `set_view` step.
+    pub(crate) fn toggle_section_box(&mut self) {
+        if self.section_state().and_then(|s| s.section_box).is_some() {
+            if self.set_view_section_box(None) {
+                self.say("Section box removed (Undo puts it back)", false);
+            }
+            return;
+        }
+        let picked = self
+            .selection
+            .iter()
+            .filter_map(|e| self.doc().get(*e).and_then(|x| x.bounding_box()))
+            .reduce(|a, b| a.union(b));
+        // Else what the view draws: elements with geometry, not hidden.
+        let shown = || {
+            self.doc()
+                .elements()
+                .filter(|e| {
+                    e.geometry().is_some()
+                        && !e.is_definition()
+                        && !self.scene.hidden.contains(&e.id)
+                })
+                .filter_map(|e| e.bounding_box())
+                .reduce(|a, b| a.union(b))
+        };
+        let Some(b) = picked.or_else(shown) else {
+            self.say("Nothing to put a section box around", true);
+            return;
+        };
+        if self.set_view_section_box(Some(fit_box(&b, 0.05))) {
+            self.say(
+                "Section box on: drag its arrows to resize; Section Box again removes it",
+                false,
+            );
+        }
     }
 
     /// Model bounds, recomputed only when the document changed.
@@ -178,11 +356,31 @@ impl FerroApp {
     }
 }
 
-/// Draw the active 3D view's section plane and handle its grip. Called by
-/// the viewport after the edit handles (`others_busy` = they have the
-/// pointer). Returns `true` while the outline or grip has the pointer, so
-/// tools and picking ignore it.
+/// Draw the active 3D view's section plane and section box and handle
+/// their grips. Called by the viewport after the edit handles
+/// (`others_busy` = they have the pointer). Returns `true` while one of
+/// them has the pointer, so tools and picking ignore it.
 pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_busy: bool) -> bool {
+    app.section_grip.scene_tris.clear();
+    app.section_grip.scene_lines.clear();
+    let down = ui.ctx().input(|i| i.pointer.primary_down());
+    if app.section_grip.swallow {
+        if !down {
+            app.section_grip.swallow = false;
+        }
+        return true;
+    }
+    let interactive = !others_busy
+        && app.tool.kind == ToolKind::Select
+        && !app.tool.is_active()
+        && app.editing.is_none();
+    let plane_busy = plane_part(app, ui, rect, interactive);
+    let box_busy = box_part(app, ui, rect, interactive && !plane_busy);
+    plane_busy || box_busy
+}
+
+/// The section plane: rectangle, corner arrows, grip. See the module docs.
+fn plane_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool) -> bool {
     let ctx = ui.ctx().clone();
     let (pointer, down, clicked, esc) = ctx.input(|i| {
         (
@@ -192,12 +390,6 @@ pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_bu
             i.key_pressed(egui::Key::Escape),
         )
     });
-    if app.section_grip.swallow {
-        if !down {
-            app.section_grip.swallow = false;
-        }
-        return true;
-    }
     let plane = app
         .section_state()
         .filter(|s| s.shown)
@@ -212,13 +404,10 @@ pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_bu
         app.section_grip.drag = None;
         return false;
     };
-    let interactive = !others_busy
-        && app.tool.kind == ToolKind::Select
-        && !app.tool.is_active()
-        && app.editing.is_none();
     let fc = app.frame_camera(rect);
     let painter = ui.painter_at(rect);
-    let accent = crate::theme::of_painter(&painter).accent;
+    let theme = crate::theme::of_painter(&painter);
+    let accent = theme.accent;
 
     // A drag owns the pointer until release; Esc cancels it.
     if let Some(d) = &mut app.section_grip.drag {
@@ -255,13 +444,29 @@ pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_bu
     let edges: Vec<(Pos2, Pos2)> = (0..4)
         .filter_map(|i| Some((pts[i]?, pts[(i + 1) % 4]?)))
         .collect();
+    // SketchUp's corner arrows: from each corner towards the kept side.
+    let reach = (app.camera.distance * 0.04).max(80.0);
+    let back = -shown.normal.as_vec();
+    let arrows: Vec<(Pos2, Vec2)> = o
+        .corners
+        .iter()
+        .filter_map(|c| {
+            let a = fc.project(*c)?;
+            let b = fc.project(*c + back * reach)?;
+            let (a, b) = (Pos2::new(a[0], a[1]), Pos2::new(b[0], b[1]));
+            Some((a, unit(b - a)?))
+        })
+        .collect();
     let edge_hot = interactive
         && !dragging
         && pointer.is_some_and(|p| {
             rect.contains(p)
-                && edges
+                && (edges
                     .iter()
                     .any(|(a, b)| segment_distance(p, *a, *b) <= EDGE_PICK_PX)
+                    || arrows
+                        .iter()
+                        .any(|(a, d)| segment_distance(p, *a, *a + *d * ARROW_PX) <= EDGE_PICK_PX))
         });
 
     // Grip at the centre, with an arrow towards the cut-away side.
@@ -323,42 +528,195 @@ pub fn section_grip(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, others_bu
                 ));
             }
         }
-        let fill = if hot {
-            accent
-        } else {
-            ui.visuals().extreme_bg_color
-        };
+        let fill = if hot { accent } else { theme.surface };
         painter.circle(c, GRIP_R, fill, stroke);
     }
 
     if edge_hot && clicked {
         app.section_grip.selected = true;
+        app.selection.clear();
     } else if interactive && clicked && !grip_hot && pointer.is_some_and(|p| rect.contains(p)) {
+        app.section_grip.selected = false;
+    }
+    if !app.selection.is_empty() && !edge_hot && !grip_hot {
         app.section_grip.selected = false;
     }
     if esc && !dragging {
         app.section_grip.selected = false;
     }
     let strong = app.section_grip.selected || edge_hot || grip_hot;
-    if pts.iter().all(|p| p.is_some()) {
-        let poly: Vec<Pos2> = pts.iter().flatten().copied().collect();
-        painter.add(Shape::convex_polygon(
-            poly,
-            accent.gamma_multiply(if strong { 0.10 } else { 0.05 }),
-            Stroke::NONE,
-        ));
+
+    // In the scene: the tinted rectangle and its border (depth-tested).
+    let c = o.corners;
+    let fill = rgba(accent, if strong { 0.22 } else { 0.12 });
+    app.section_grip.scene_tris.push(([c[0], c[1], c[2]], fill));
+    app.section_grip.scene_tris.push(([c[0], c[2], c[3]], fill));
+    let border = rgba(accent, 1.0);
+    for i in 0..4 {
+        app.section_grip
+            .scene_lines
+            .push((c[i], c[(i + 1) % 4], border));
     }
+    // On top: a faint border so the plane reads through the model, and the
+    // corner arrows.
     let edge_stroke = Stroke::new(
-        if strong { 1.5 } else { 1.0 },
-        accent.gamma_multiply(if strong { 0.9 } else { 0.45 }),
+        if strong { 2.0 } else { 1.0 },
+        accent.gamma_multiply(if strong { 0.9 } else { 0.4 }),
     );
     for (a, b) in &edges {
         painter.line_segment([*a, *b], edge_stroke);
+    }
+    let arrow_stroke = Stroke::new(if strong { 2.0 } else { 1.5 }, accent);
+    for (a, d) in &arrows {
+        let t = *a + *d * ARROW_PX;
+        painter.line_segment([*a, t], arrow_stroke);
+        let side = Vec2::new(-d.y, d.x) * 4.0;
+        painter.add(Shape::convex_polygon(
+            vec![t + *d * 6.0, t + side, t - side],
+            accent,
+            Stroke::NONE,
+        ));
     }
     if edge_hot {
         ctx.set_cursor_icon(CursorIcon::PointingHand);
     }
     dragging || grip_hot || edge_hot
+}
+
+/// The section box: edges, faint faces and the 6 face grips.
+fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool) -> bool {
+    let ctx = ui.ctx().clone();
+    let (pointer, down, esc) = ctx.input(|i| {
+        (
+            i.pointer.latest_pos(),
+            i.pointer.primary_down(),
+            i.key_pressed(egui::Key::Escape),
+        )
+    });
+    let Some(stored) = app.shown_section_box() else {
+        app.section_grip.box_drag = None;
+        return false;
+    };
+    let fc = app.frame_camera(rect);
+    let painter = ui.painter_at(rect);
+    let theme = crate::theme::of_painter(&painter);
+    let accent = theme.accent;
+
+    if let Some(d) = &mut app.section_grip.box_drag {
+        ctx.set_cursor_icon(CursorIcon::Grabbing);
+        let (c, n) = box_face(&d.start, d.face);
+        if let Some(t) = pointer
+            .map(|p| fc.ray([p.x, p.y]))
+            .and_then(|r| along_normal(c, n, &r))
+        {
+            // Along the outward normal: back to the axis coordinate.
+            let nv = n.as_vec();
+            let axis_coord = nv.x * c.x + nv.y * c.y + nv.z * c.z;
+            let sign = nv.x + nv.y + nv.z;
+            d.now = box_with_face(&d.start, d.face, (axis_coord + (t - d.t0)) * sign);
+        }
+        if esc {
+            app.section_grip.box_drag = None;
+            app.section_grip.swallow = down;
+        } else if !down {
+            if let Some(d) = app.section_grip.box_drag.take() {
+                let moved = d.now.min.distance_to(d.start.min) > VERTEX_TOL
+                    || d.now.max.distance_to(d.start.max) > VERTEX_TOL;
+                if moved && app.set_view_section_box(Some(d.now)) {
+                    app.say("Section box resized (Undo puts it back)", false);
+                }
+            }
+        }
+        ctx.request_repaint();
+    }
+    let dragging = app.section_grip.box_drag.as_ref().map(|d| d.face);
+    let shown = app.section_box_preview().unwrap_or(stored);
+
+    // In the scene: the 12 edges. On top: faint faces.
+    let edge = rgba(accent, 1.0);
+    for (a, b) in box_edges(&shown) {
+        app.section_grip.scene_lines.push((a, b, edge));
+    }
+    for f in box_faces(&shown) {
+        let q: Option<Vec<Pos2>> = f
+            .iter()
+            .map(|p| fc.project(*p).map(|s| Pos2::new(s[0], s[1])))
+            .collect();
+        if let Some(q) = q {
+            painter.add(Shape::convex_polygon(
+                q.clone(),
+                accent.gamma_multiply(0.04),
+                Stroke::NONE,
+            ));
+            painter.add(Shape::closed_line(
+                q,
+                Stroke::new(1.0, accent.gamma_multiply(0.35)),
+            ));
+        }
+    }
+    // Face grips: Revit's triangle arrows, pointing out of each face.
+    let reach = (app.camera.distance * 0.05).max(100.0);
+    let mut busy = dragging.is_some();
+    for face in 0..6 {
+        let (c, n) = box_face(&shown, face);
+        let (Some(a), Some(b)) = (fc.project(c), fc.project(c + n.as_vec() * reach)) else {
+            continue;
+        };
+        let a = Pos2::new(a[0], a[1]);
+        let Some(dir) = unit(Pos2::new(b[0], b[1]) - a) else {
+            continue;
+        };
+        if !rect.shrink(4.0).contains(a) {
+            continue;
+        }
+        let tip = a + dir * (BOX_GRIP_PX + 6.0);
+        let base = a + dir * 4.0;
+        let side = Vec2::new(-dir.y, dir.x) * (BOX_GRIP_PX * 0.6);
+        let tri = vec![tip, base + side, base - side];
+        let mut hot = dragging == Some(face);
+        if interactive && dragging.is_none() {
+            let area = Rect::from_points(&tri).expand(4.0);
+            let resp = ui
+                .interact(
+                    area,
+                    ui.scope_id().with(("section_box_grip", face)),
+                    Sense::drag(),
+                )
+                .on_hover_cursor(CursorIcon::Grab)
+                .on_hover_text("Section box: drag to move this face");
+            hot |= resp.hovered() || resp.dragged();
+            if resp.drag_started() {
+                let t0 = resp
+                    .interact_pointer_pos()
+                    .or(pointer)
+                    .map(|p| fc.ray([p.x, p.y]))
+                    .and_then(|r| along_normal(c, n, &r));
+                match t0 {
+                    Some(t0) => {
+                        app.section_grip.box_drag = Some(BoxDrag {
+                            start: stored,
+                            face,
+                            t0,
+                            now: stored,
+                        });
+                    }
+                    None => app.say("Turn the view to drag this face", false),
+                }
+            }
+        }
+        busy |= hot;
+        let fill = if hot {
+            accent
+        } else {
+            accent.gamma_multiply(0.85)
+        };
+        painter.add(Shape::convex_polygon(
+            tri,
+            fill,
+            Stroke::new(1.0, theme.surface),
+        ));
+    }
+    busy
 }
 
 #[cfg(test)]
@@ -495,5 +853,47 @@ mod tests {
             dir: d,
         };
         assert!(along_normal(c, UnitVec3::Y, &near).is_some());
+    }
+
+    #[test]
+    fn box_faces_move_and_keep_a_minimum_size() {
+        let b = bb([0.0, 0.0, 0.0], [1000.0, 2000.0, 3000.0]);
+        let (c, n) = box_face(&b, 1);
+        assert!(c.is_almost_equal(Point3::new(1000.0, 1000.0, 1500.0)));
+        assert_eq!(n, UnitVec3::X);
+        let (c, n) = box_face(&b, 4);
+        assert!(c.is_almost_equal(Point3::new(500.0, 1000.0, 0.0)));
+        assert_eq!(n, -UnitVec3::Z);
+        // Moving the +X face out, the -Y face in.
+        let m = box_with_face(&b, 1, 1500.0);
+        assert_eq!((m.min.x, m.max.x), (0.0, 1500.0));
+        let m = box_with_face(&b, 2, 500.0);
+        assert_eq!((m.min.y, m.max.y), (500.0, 2000.0));
+        // Past the opposite face: stops MIN_BOX_MM short of it.
+        let m = box_with_face(&b, 1, -50.0);
+        assert!((m.max.x - MIN_BOX_MM).abs() < 1e-9, "{m:?}");
+        let m = box_with_face(&b, 5, 0.0);
+        assert!((m.max.z - MIN_BOX_MM).abs() < 1e-9, "{m:?}");
+        // Exactly at the minimum is allowed.
+        let m = box_with_face(&b, 0, 1000.0 - MIN_BOX_MM);
+        assert!((m.min.x - (1000.0 - MIN_BOX_MM)).abs() < 1e-9);
+        assert_eq!(box_edges(&b).len(), 12);
+        for (a, e) in box_edges(&b) {
+            let d = e - a;
+            let axes = [d.x, d.y, d.z].iter().filter(|v| v.abs() > 0.0).count();
+            assert_eq!(axes, 1, "edges run along one axis");
+        }
+    }
+
+    #[test]
+    fn fit_box_adds_the_margin_and_a_volume_to_flat_bounds() {
+        let b = fit_box(&bb([0.0, 0.0, 0.0], [10_000.0, 4000.0, 3000.0]), 0.05);
+        assert!((b.min.x + 500.0).abs() < 1e-9 && (b.max.x - 10_500.0).abs() < 1e-9);
+        assert!((b.min.y + 200.0).abs() < 1e-9, "5 % of 4000");
+        // Flat or empty bounds still get 100 mm on each side.
+        let f = fit_box(&bb([0.0, 0.0, 0.0], [1000.0, 1000.0, 0.0]), 0.05);
+        assert!((f.max.z - 100.0).abs() < 1e-9 && (f.min.z + 100.0).abs() < 1e-9);
+        let p = fit_box(&bb([5.0, 5.0, 5.0], [5.0, 5.0, 5.0]), 0.05);
+        assert!(ferro_core::model::view::validate_section_box(&p).is_ok());
     }
 }

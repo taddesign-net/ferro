@@ -17,6 +17,11 @@ Move, copy (Ctrl), stretch (in Form editing), paste (Ctrl+V). No Tab.
   edge / face under the cursor) → stretch.
 - Ctrl+V starts a Move-copy from a base (`start_paste`, always copies).
 
+## Options Bar
+Copy (always `copy_elements`), Constrain (keep the vector's largest
+component: X, Y or Z, `tools::constrained`), Multiple (stay in Move after a
+placement; otherwise the command ends).
+
 ## Typed values (VCB)
 Distance along base→cursor. After a copy: `5x`, `x5`, `*5` (n copies) or
 `/5` (divide) undoes and reruns `copy_elements` with `count`.
