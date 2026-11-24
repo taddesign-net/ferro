@@ -8,7 +8,7 @@
 //!
 //! | module | what |
 //! |---|---|
-//! | [`ribbon`] | File button, tabs, groups, contextual *Modify \| <Category>* |
+//! | [`ribbon`] | Quick Access row, tabs, fixed-height panel, contextual *Modify \| <Category>* |
 //! | [`tool_strip`] | SketchUp vertical tool column in the Viewport tab |
 //! | [`dock`] | `DockPanel`, the dock tree, saving / restoring the layout |
 //! | [`viewport`] | the 3D view: navigation, snapping, tools, rendering |
@@ -20,6 +20,7 @@
 //! | [`windows`] | floating windows: palette, report, about, agents… |
 //! | [`start`] | Start screen (M7-2) |
 //! | [`view_cube`] | View Cube (M7-3) |
+//! | [`view_tabs`] | View tabs above the viewport |
 //! | [`handles`] | Edit handles (M7-4) |
 //! | [`type_edit`] | `EditState`, double-click, Type panel, ghosting (M7-5) |
 //! | [`ai_console`] | AI Console panel (M7-6) |
@@ -39,6 +40,7 @@ pub mod status;
 pub mod tool_strip;
 pub mod type_edit;
 pub mod view_cube;
+pub mod view_tabs;
 pub mod viewport;
 pub mod windows;
 
@@ -56,6 +58,8 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     } else {
         ribbon::update_contextual(app);
         egui::Panel::top("ribbon")
+            .resizable(false)
+            .exact_size(ribbon::HEIGHT)
             .frame(ribbon::frame(ui.style()))
             .show(ui, |ui| ribbon::ribbon(app, ui));
         if app.proposal.is_some() {
@@ -106,11 +110,14 @@ mod tests {
         app.new_document();
         assert!(!app.show_start);
         frames(&mut app, 3);
-        // The viewport gets most of the window, right of the Tool Strip.
+        // The viewport gets most of the window, between the left panel
+        // column and the AI Console, below the Ribbon and the View tabs.
         let vr = app.viewport_rect.unwrap_or(egui::Rect::NOTHING);
         eprintln!("viewport rect {vr:?}");
-        assert!(vr.width() > 900.0 && vr.height() > 450.0, "{vr:?}");
-        assert!(vr.left() >= tool_strip::WIDTH, "{vr:?}");
+        assert!(vr.width() > 750.0 && vr.height() > 450.0, "{vr:?}");
+        assert!(vr.left() >= 200.0 + tool_strip::WIDTH, "{vr:?}");
+        assert!(vr.right() <= 1440.0 - 200.0, "{vr:?}");
+        assert!(vr.top() >= ribbon::HEIGHT + view_tabs::HEIGHT, "{vr:?}");
         for t in ribbon::RibbonTab::FIXED {
             app.ribbon.tab = t;
             frames(&mut app, 2);
@@ -142,6 +149,123 @@ mod tests {
         assert!(dock::DockPanel::ALL.iter().all(|p| app.dock.is_open(*p)));
         app.show_start = true;
         frames(&mut app, 2);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// The Ribbon has a fixed height: selecting an element (which adds the
+    /// contextual tab) or showing any tab never moves the viewport, at a
+    /// wide and a narrow window. Ignored like `ui_smoke`.
+    #[test]
+    #[ignore]
+    fn viewport_does_not_move_with_the_ribbon() {
+        let home = std::env::temp_dir().join(format!("ferro-ui-ribbon-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&home);
+        std::env::set_var("FERRO_HOME", &home);
+        for width in [1440.0, 1024.0] {
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            let mut frame = eframe::Frame::_new_kittest();
+            let input = || egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(width, 900.0),
+                )),
+                ..Default::default()
+            };
+            let mut frames = |app: &mut FerroApp, n: usize| {
+                for _ in 0..n {
+                    let mut out = ctx.run_ui(input(), |ui| app.ui(ui, &mut frame));
+                    out.textures_delta.clear();
+                }
+            };
+            app.new_document();
+            frames(&mut app, 3);
+            let before = app.viewport_rect;
+            assert!(before.is_some());
+            let _ = app.run(
+                ferro_core::ops::commands::CreateBox {
+                    origin: ferro_core::Point3::ORIGIN,
+                    width: ferro_core::Length::from_mm(1000.0),
+                    depth: ferro_core::Length::from_mm(1000.0),
+                    height: ferro_core::Length::from_mm(1000.0),
+                    level: None,
+                    name: None,
+                }
+                .into(),
+            );
+            frames(&mut app, 3);
+            assert!(!app.selection.is_empty());
+            assert_eq!(app.ribbon.tab, ribbon::RibbonTab::Contextual);
+            assert_eq!(app.viewport_rect, before, "selection at width {width}");
+            for t in ribbon::RibbonTab::FIXED {
+                app.ribbon.tab = t;
+                frames(&mut app, 2);
+                assert_eq!(app.viewport_rect, before, "{t:?} at width {width}");
+            }
+            app.selection.clear();
+            frames(&mut app, 2);
+            assert_eq!(app.viewport_rect, before, "no selection at width {width}");
+        }
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// View tabs: + creates and shows a 3D view in a new tab, a click
+    /// switches, × closes (the last tab stays). Ignored like `ui_smoke`.
+    #[test]
+    #[ignore]
+    fn view_tabs_open_switch_and_close() {
+        let home = std::env::temp_dir().join(format!("ferro-ui-tabs-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&home);
+        std::env::set_var("FERRO_HOME", &home);
+        let ctx = egui::Context::default();
+        let mut app = FerroApp::with_context(&ctx, None);
+        let mut frame = eframe::Frame::_new_kittest();
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1440.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        let mut frames = |app: &mut FerroApp, n: usize| {
+            for _ in 0..n {
+                let mut out = ctx.run_ui(input(), |ui| app.ui(ui, &mut frame));
+                out.textures_delta.clear();
+            }
+        };
+        app.new_document();
+        frames(&mut app, 2);
+        assert!(app.view_tabs().is_empty());
+        app.new_3d_view();
+        frames(&mut app, 1);
+        app.new_3d_view();
+        frames(&mut app, 1);
+        let tabs = app.view_tabs();
+        assert_eq!(tabs.len(), 2, "{tabs:?}");
+        let (a, b) = (tabs[0].view, tabs[1].view);
+        assert_eq!(app.active_view(), Some(b));
+        app.camera.yaw += 0.5;
+        app.activate_view(a);
+        frames(&mut app, 1);
+        assert_eq!(app.active_view(), Some(a));
+        app.close_view_tab(a);
+        frames(&mut app, 1);
+        assert_eq!(app.active_view(), Some(b));
+        assert_eq!(app.view_tabs().len(), 1);
+        app.close_view_tab(b);
+        assert_eq!(app.view_tabs().len(), 1, "the last tab stays");
+        // Opening a view elsewhere (Project Browser) adds its tab again.
+        app.activate_view(a);
+        frames(&mut app, 1);
+        let views: Vec<_> = app.view_tabs().iter().map(|t| t.view).collect();
+        assert_eq!(views, vec![b, a]);
+        // Undoing the view's creation drops its tab.
+        app.undo();
+        app.undo();
+        frames(&mut app, 1);
+        let views: Vec<_> = app.view_tabs().iter().map(|t| t.view).collect();
+        assert_eq!(views, vec![a]);
+        assert_eq!(app.active_view(), Some(a));
         let _ = std::fs::remove_dir_all(&home);
     }
 }
