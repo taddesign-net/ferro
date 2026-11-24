@@ -434,10 +434,6 @@ fn tool_small(app: &mut FerroApp, ui: &mut egui::Ui, k: ToolKind) {
     }
 }
 
-fn pending_small(ui: &mut egui::Ui, icon: Icon, label: &str, why: &str) {
-    small_button(ui, icon, label, false, false).on_disabled_hover_text(why);
-}
-
 /// Revit-style Copy: the selection follows the cursor; click to place.
 fn copy_selection(app: &mut FerroApp) {
     let mut v: Vec<ElementId> = app.selection.iter().copied().collect();
@@ -834,16 +830,31 @@ fn architecture_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
         tool_large(app, ui, ToolKind::Door);
         tool_large(app, ui, ToolKind::Window);
         stack(ui, |ui| {
-            for (icon, label) in [
-                (Icon::Roof, "Roof"),
-                (Icon::Column, "Column"),
-                (Icon::Stair, "Stair"),
-            ] {
-                pending_small(ui, icon, label, "Arrives in milestone 3");
+            for k in [ToolKind::Roof, ToolKind::Ceiling, ToolKind::Column] {
+                tool_small(app, ui, k);
+            }
+        });
+        stack(ui, |ui| {
+            for k in [ToolKind::Beam, ToolKind::Stair, ToolKind::Railing] {
+                tool_small(app, ui, k);
             }
         });
     });
-    group(ui, "Datum", |ui| level_dropdown(app, ui));
+    group(ui, "Room", |ui| tool_large(app, ui, ToolKind::Room));
+    group(ui, "Datum", |ui| {
+        tool_large(app, ui, ToolKind::Level);
+        stack(ui, |ui| {
+            tool_small(app, ui, ToolKind::Grid);
+            tool_small(app, ui, ToolKind::ReferencePlane);
+        });
+        level_dropdown(app, ui);
+    });
+    group(ui, "Annotate", |ui| {
+        stack(ui, |ui| {
+            tool_small(app, ui, ToolKind::TextNote);
+            tool_small(app, ui, ToolKind::Dimension);
+        });
+    });
     group(ui, "Renovation", |ui| {
         stack(ui, |ui| app.renovation_toolbar(ui))
     });
@@ -864,8 +875,8 @@ fn level_dropdown(app: &mut FerroApp, ui: &mut egui::Ui) {
     large_dropdown(
         ui,
         Icon::Level,
-        "Level",
-        "Create a level",
+        "Levels",
+        "Create a level by name and elevation",
         PopupCloseBehavior::CloseOnClickOutside,
         |ui| {
             ui.set_min_width(220.0);

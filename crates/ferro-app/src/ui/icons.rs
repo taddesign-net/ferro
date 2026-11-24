@@ -62,6 +62,14 @@ pub enum Icon {
     Column,
     Stair,
     Level,
+    Beam,
+    Grid,
+    ReferencePlane,
+    Ceiling,
+    Railing,
+    Room,
+    Text,
+    Dimension,
     Subtract,
     Unite,
     Intersect,
@@ -138,6 +146,18 @@ impl Icon {
             ToolKind::JoinGeometry => Icon::Join,
             ToolKind::UnjoinGeometry => Icon::Unjoin,
             ToolKind::SwitchJoinOrder => Icon::SwitchJoin,
+            ToolKind::Level => Icon::Level,
+            ToolKind::Column => Icon::Column,
+            ToolKind::Beam => Icon::Beam,
+            ToolKind::Grid => Icon::Grid,
+            ToolKind::ReferencePlane => Icon::ReferencePlane,
+            ToolKind::Roof => Icon::Roof,
+            ToolKind::Ceiling => Icon::Ceiling,
+            ToolKind::Stair => Icon::Stair,
+            ToolKind::Railing => Icon::Railing,
+            ToolKind::Room => Icon::Room,
+            ToolKind::TextNote => Icon::Text,
+            ToolKind::Dimension => Icon::Dimension,
         }
     }
 }
@@ -618,6 +638,49 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.fill(&[(15.0, 11.0), (21.0, 5.5), (21.0, 16.5)], new);
             pen.closed(&[(15.0, 11.0), (21.0, 5.5), (21.0, 16.5)], 1.0, ln);
         }
+        Icon::Beam => {
+            let o = Pen::fit((12.0, 13.0), 16.0, 3.0, 4.0);
+            pen.block(o, [0.0; 3], [16.0, 3.0, 4.0]);
+        }
+        Icon::Grid => {
+            pen.dashed(&[(7.0, 6.0), (7.0, 21.0)], 1.0, ln);
+            pen.dashed(&[(3.0, 15.0), (21.0, 15.0)], 1.0, ln);
+            pen.circle((7.0, 4.0), 2.6, 1.2, ln);
+            pen.circle((19.0, 15.0), 2.6, 1.2, new);
+        }
+        Icon::ReferencePlane => {
+            pen.dashed(&[(4.0, 20.0), (20.0, 4.0)], 1.4, new);
+            pen.line(&[(2.0, 22.0), (5.0, 19.0)], 1.4, ln);
+            pen.line(&[(19.0, 5.0), (22.0, 2.0)], 1.4, ln);
+        }
+        Icon::Ceiling => {
+            let o = Pen::fit((12.0, 9.0), 14.0, 14.0, 1.5);
+            pen.block(o, [0.0; 3], [14.0, 14.0, 1.5]);
+            pen.dashed(&[(4.0, 20.0), (20.0, 20.0)], 1.0, ln);
+        }
+        Icon::Railing => {
+            pen.line(&[(3.0, 8.0), (21.0, 8.0)], 1.8, ln);
+            for x in [5.0, 10.0, 15.0, 20.0] {
+                pen.line(&[(x, 8.0), (x, 20.0)], 1.0, ln);
+            }
+            pen.line(&[(2.0, 20.0), (22.0, 20.0)], 1.0, new);
+        }
+        Icon::Room => {
+            pen.rect(3.0, 4.0, 21.0, 20.0, 1.8, ln);
+            pen.line(&[(8.0, 12.0), (16.0, 12.0)], 1.0, new);
+            pen.line(&[(12.0, 8.0), (12.0, 16.0)], 1.0, new);
+        }
+        Icon::Text => {
+            pen.line(&[(5.0, 5.0), (19.0, 5.0)], 2.2, ln);
+            pen.line(&[(12.0, 5.0), (12.0, 20.0)], 2.2, ln);
+            pen.line(&[(9.0, 20.0), (15.0, 20.0)], 1.2, new);
+        }
+        Icon::Dimension => {
+            pen.line(&[(3.0, 6.0), (3.0, 18.0)], 1.0, ln);
+            pen.line(&[(21.0, 6.0), (21.0, 18.0)], 1.0, ln);
+            pen.arrow((12.0, 12.0), (3.5, 12.0), 1.2, 1.6, new);
+            pen.arrow((12.0, 12.0), (20.5, 12.0), 1.2, 1.6, new);
+        }
         Icon::Subtract | Icon::Unite | Icon::Intersect => {
             let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 10.0);
             let (slab, h) = (12.0, 4.0);
@@ -999,7 +1062,7 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 68] = [
+    const ALL: [Icon; 76] = [
         Icon::Select,
         Icon::Line,
         Icon::Rectangle,
@@ -1068,6 +1131,14 @@ mod tests {
         Icon::NewConstruction,
         Icon::EditType,
         Icon::Orbit,
+        Icon::Beam,
+        Icon::Grid,
+        Icon::ReferencePlane,
+        Icon::Ceiling,
+        Icon::Railing,
+        Icon::Room,
+        Icon::Text,
+        Icon::Dimension,
     ];
 
     #[test]

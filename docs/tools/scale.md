@@ -1,7 +1,7 @@
 # Scale
 
 Purpose: scale Forms uniformly about a fixed point. Team: drawing-tools. Shortcut:
-S, RE. Status: partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Scale`).
+S, RE. Status: partial. Code: `ferro-app/src/tools/mod.rs` (`ToolKind::Scale`).
 Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)

@@ -1,64 +1,61 @@
 # Floor
 
-Purpose: draw a `Floor` from an outline. Team: drawing-tools. Shortcut: SB. Status:
-partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Floor`), grips in
-`ui/handles.rs`. Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
+Purpose: draw a `Floor`. Team: drawing-tools. Shortcut: SB. Status:
+partial. Code: `ferro-app/src/tools/elements.rs` (`FLOOR` methods), engine
+in `tools/method.rs`, grips in `ui/handles.rs`. Shared mechanics:
+[README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)
-One method: point chain on the active level plane. No Tab.
+The six methods of [ADR 0012 §10](../decisions/0012-free-3d-drawing-grammar.md#10-floor-methods-tab-order):
+`floor.points` (default), `floor.sketch`, `floor.pick_walls`,
+`floor.rectangle`, `floor.pick_face`, `floor.pick_edges`.
 
 ## Click sequence
-- Each click adds a vertex; points are projected onto the level plane.
-- Click within 10 px of the first point with ≥ 3 points → commit.
-- Empty Enter → commit. Backspace pops a vertex.
+- `floor.points`: picks keep their z; three points off a line turn on
+  Planar mode (the plane is drawn translucent); ✓, double-click, empty Enter
+  or a click on the first point finish and auto-close.
+- `floor.sketch`: today's tool, picks on the active level.
+- `floor.pick_walls`: one click inside walls; the outline is the walls'
+  inner faces at the click's level (`algo::bounded_area`).
+- `floor.rectangle`: two corners at the first pick's height.
+- `floor.pick_face` / `floor.pick_edges`: pick, then finish.
 
 ## Options Bar
-Type (floor type or Default), Offset from level → `create_floor`
-`floor_type` / `offset`. The command ends after one floor.
+Method menu, Type, Offset from level (added to the inferred offset).
 
 ## Typed values (VCB)
-Edge length along the cursor direction from the last point.
-
-## Modifiers
-Shift / arrows lock the direction from the last point.
+ADR 0012 §5; `width,depth` for the rectangle.
 
 ## Snaps / inference
-Shared snap; anchor = last point. Snap z is discarded.
+Level and offset from the outline's z (ADR 0012 §8). A tilted planar
+outline with a horizontal edge becomes `slope` (`Slope::through`, ADR 0015
+§5); without one it is refused with `ferro.floor.slope_edge`.
 
 ## Commands emitted
-`create_floor`: points → `Point2(x, y)` (z dropped), `level` = active level,
-`offset` = 0 always, `floor_type` None, no holes. Grips → `set_floor`.
+`create_floor` (one per picked face).
 
 ## Failures surfaced
-`ferro.geom.degenerate` (collinear), `ferro.geom.self_intersecting_profile`,
-`ferro.geom.invalid_profile`, `ferro.model.not_a_level`, `ferro.model.wrong_type`.
+Preview refusals: no area, slope without a horizontal edge, edges that do
+not close, non-horizontal loop or face, a click outside walls.
 
 ## Preview / feedback
-Preview from 3 points (cursor counts as one).
+From 3 picks (the cursor counts); the closing edge is drawn.
 
 ## Never / pitfalls
-- Never drop z silently once 3D input lands: map it to `level` + `offset`.
-- Do not add slope by hacking `offset`; `Floor` is flat `Point2` + offset.
-  A sloped floor needs a model change (ADR).
+- Never drop z silently: it maps to `level` + `offset`, or to `slope`.
+- Circles and arc edges wait for curved floor outlines (ADR 0014 §4.3).
 
 ## Lessons
-- Double-click does **not** finish: the first click of the pair adds a
-  point, then `double_click()` returns None. Finish logic must swallow it.
+- In an iso view, a click straight below the last pick infers the blue Z
+  axis: the pick goes down, the outline is vertical and is refused.
 
 ## Tests / acceptance
-None at tool level; core `bim_tests`, `scenario_tests`. Needed: a test
-driving `click`/`typed`/`preview` to a committed `create_floor`.
+`floor_points_on_a_box_top_take_its_height_and_level`,
+`floor_points_tilted_with_a_horizontal_edge_gets_a_slope`,
+`floor_sketch_and_rectangle_on_the_level`, `floor_pick_walls_takes_the_inner_faces`,
+`floor_pick_face_and_edges_on_a_box_top`, `backspace_leaves_planar_mode_and_esc_clears_the_picks`.
 
 ## Gaps vs free-3D principle
-Target methods: [ADR 0012 §10](../decisions/0012-free-3d-drawing-grammar.md#10-floor-methods-tab-order)
-(Tab order and keys), [catalog: Floor](../catalog/revit-elements.md#floors-ceilings-roofs-openings)
-(the owner's own example). Tool-specific gaps:
-1. Points are projected and z dropped; use the 3D point and infer `level` +
-   `offset` from it (ADR 0012 §8). Today's behaviour becomes `floor.sketch`.
-2. Planar but tilted points become the floor `slope` of ADR 0015 §5 (wave A,
-   ADR 0012 §3); until then, and for non-coplanar points, warn with a
-   `Failure`, never flatten silently.
-3. No ✓ button, no double-click finish, no Tab (ADR 0012 §6, §7); holes, arc
-   edges (ADR 0014) and the type picker are missing.
-4. `floor.pick_walls` needs a bounded-area helper in `ferro-core` `algo`
-   (core-geometry).
+1. `floor.pick_walls`: Alt for core faces, Shift-click single walls, arc walls.
+2. `floor.rectangle` with Ctrl for a rotated rectangle.
+3. Holes in sketched outlines; arc edges (ADR 0014).

@@ -357,3 +357,34 @@ lands. It is never faked with a different command.
   in the same shape.
 - No file-format, command or MCP change. Agents keep calling the same
   commands, and the history of a human and an agent stays identical.
+
+## Amendment (2026-11-24, M7-7.4 build)
+
+What the first implementation (`ferro-app/src/tools/method.rs`,
+`tools/elements.rs`, `ferro_snap::{draw_plane, level_infer, vcb}`) fixed
+where §2-§11 left a choice:
+
+- **Shape (§2).** `DrawingMethod::plane` is a slice: one `PlaneRule` per
+  pick index, the last one repeating (`wall.length_height` is `[H, H, V]`).
+  A method also lists `prompts`, one per pick index. `PickTarget` has
+  `Edges` and `Faces`; a "click inside" method (`floor.pick_walls`,
+  `room.click`) is `Fixed(1)`. `PlaneRule` lives in `ferro_snap::draw_plane`
+  and the app re-exports it.
+- **Several commands (§1, §2).** `build` returns a list. It has more than
+  one command only when one use places several elements: one wall per
+  picked edge or face, one floor per picked face, one column per grid
+  intersection, one beam per chain segment, one level per `*n` step. They
+  commit as one undo group (`ToolEvent::CommitAll`, `FerroApp::run_all`),
+  all or none, so the history holds the same named commands an agent
+  would call.
+- **Level typing (§5).** For the Level tool a bare length before any pick
+  is the height above the top level, and `*n` repeats it (`3000 *4`).
+- **Finish (§6).** egui counts a quick third click after a pick as a
+  triple click; the viewport takes a double or a triple click as the
+  double-click finish.
+- **Not yet wired:** rule 2 (Shift on a face; Shift keeps its axis-lock
+  meaning), amending a commit with a value typed right after it, and
+  `WorkPlane` elements under rule 3 (the active level is used).
+- **Shortcuts.** Level LV (Revit's LL would break L L = Line twice),
+  Dimension DM (DI is Tape), Column CL, Beam BM, Grid GR, Reference Plane
+  RP, Roof RF, Ceiling CE, Stair ST, Railing RA, Room RM, Text TX.

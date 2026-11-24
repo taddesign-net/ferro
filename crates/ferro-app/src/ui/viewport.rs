@@ -160,7 +160,21 @@ impl FerroApp {
                 };
                 (SnapKind::OnAxis(axis), d)
             });
-            if let (Some((kind, d)), Some(anchor)) = (arrow.or(self.shift_lock), self.tool.anchor())
+            let edge = match (self.edge_lock, self.ref_dir) {
+                (Some(SnapKind::Parallel), Some(r)) => Some((SnapKind::Parallel, r.as_vec())),
+                (Some(SnapKind::Perpendicular), Some(r)) => {
+                    let p = ferro_core::Vec3::Z.cross(r.as_vec());
+                    let p = if p.length() > 1e-9 {
+                        p
+                    } else {
+                        ferro_core::Vec3::X
+                    };
+                    Some((SnapKind::Perpendicular, p))
+                }
+                _ => None,
+            };
+            if let (Some((kind, d)), Some(anchor)) =
+                (arrow.or(edge).or(self.shift_lock), self.tool.anchor())
             {
                 // Closest point on the locked line to the cursor ray; a
                 // snapped point is projected onto the line instead.
@@ -270,12 +284,19 @@ impl FerroApp {
         }
 
         // Tool interaction.
+        // A quick third click after a pick counts as a triple click in egui;
+        // for a drawing method it is the same finish gesture.
+        let raw_double = ctx.input(|i| {
+            (i.pointer.button_double_clicked(PointerButton::Primary)
+                || i.pointer.button_triple_clicked(PointerButton::Primary))
+                && i.pointer.interact_pos().is_some_and(|p| rect.contains(p))
+        });
         let shift = ctx.input(|i| i.modifiers.shift);
         let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);
         let (mut sub_set, mut sub_toggle) = (None, None);
-        let (preview_cmd, hover_face, rubber, section_live) = {
+        let (preview_cmd, hover_face, rubber, section_live, refusal) = {
             let tctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
                 snap: snap_res,
@@ -293,7 +314,9 @@ impl FerroApp {
                 double_clicked = under;
             } else if !primary_free {
                 // An edit handle has the pointer.
-            } else if resp.double_clicked_by(PointerButton::Primary) {
+            } else if resp.double_clicked_by(PointerButton::Primary)
+                || (self.tool.kind.has_methods() && raw_double)
+            {
                 event = self.tool.double_click(&tctx);
             } else if let (ToolKind::Select, Some(e), true) = (
                 self.tool.kind,
@@ -313,6 +336,7 @@ impl FerroApp {
                 self.tool.hover_face(&tctx),
                 self.tool.rubber_band(&tctx),
                 self.tool.section_preview(&tctx),
+                self.tool.refusal(&tctx),
             )
         };
         // While editing, only the edited element (or the type's instances)
@@ -346,6 +370,7 @@ impl FerroApp {
             || (primary_free && resp.clicked_by(PointerButton::Primary))
         {
             self.axis_lock = None;
+            self.edge_lock = None;
         }
         if let Some(e) = double_clicked {
             super::type_edit::on_double_click(self, e);
@@ -369,6 +394,11 @@ impl FerroApp {
         match event {
             ToolEvent::Commit(c) => {
                 if self.run(c) {
+                    self.command_finished();
+                }
+            }
+            ToolEvent::CommitAll(cmds) => {
+                if self.run_all(cmds) {
                     self.command_finished();
                 }
             }
@@ -404,7 +434,7 @@ impl FerroApp {
             }
             None => self.doc().clone(),
         };
-        let mut preview_err = None;
+        let mut preview_err = refusal;
         if let Some(cmd) = preview_cmd {
             match self.preview_here(&cmd) {
                 Ok((d, _)) => display = d,
@@ -452,6 +482,37 @@ impl FerroApp {
             forward,
             (self.camera.distance * 0.01).max(50.0),
         ));
+        // Planar mode (ADR 0012 §3): the fixed plane, translucent, around
+        // the picks.
+        if let Some(pl) = self.tool.planar() {
+            let loc: Vec<ferro_core::Point2> = self
+                .tool
+                .picks()
+                .iter()
+                .map(|p| pl.to_local(p.point))
+                .collect();
+            let (mut lo, mut hi) = (loc[0], loc[0]);
+            for q in &loc {
+                lo = ferro_core::Point2::new(lo.x.min(q.x), lo.y.min(q.y));
+                hi = ferro_core::Point2::new(hi.x.max(q.x), hi.y.max(q.y));
+            }
+            let pad = ((hi - lo).length() * 0.15).max(300.0);
+            let c = |x: f64, y: f64| pl.to_world(ferro_core::Point2::new(x, y));
+            let quad = [
+                c(lo.x - pad, lo.y - pad),
+                c(hi.x + pad, lo.y - pad),
+                c(hi.x + pad, hi.y + pad),
+                c(lo.x - pad, hi.y + pad),
+            ];
+            let n = pl.normal().as_vec();
+            for i in [0, 1, 2, 0, 2, 3] {
+                otris.push(Vertex {
+                    pos: rel(quad[i]),
+                    normal: [n.x as f32, n.y as f32, n.z as f32],
+                    color: [0.95, 0.55, 0.15, 0.18],
+                });
+            }
+        }
         if let Some((e, f)) = hover_face {
             if let Some(m) = self.scene.mesh(e) {
                 for t in scene::face_triangles(&m, f) {
@@ -704,6 +765,7 @@ impl FerroApp {
                 );
             }
         }
+        self.finish_button(ui, rect, &fc);
         self.pinned_markers(&painter, rect, &fc);
         self.wall_end_handles(&painter, &fc);
         resp.context_menu(|ui| {
@@ -769,6 +831,30 @@ impl FerroApp {
 
         if self.tool.is_active() || resp.hovered() {
             ctx.request_repaint();
+        }
+    }
+
+    /// The finish button (ADR 0012 §6): a ✓ about 24 px from the last pick
+    /// while a chain or element-pick method has enough picks.
+    fn finish_button(&mut self, ui: &mut egui::Ui, rect: Rect, fc: &FrameCamera) {
+        if !self.tool.can_finish() {
+            return;
+        }
+        let Some(q) = self.tool.picks().last().and_then(|p| fc.project(p.point)) else {
+            return;
+        };
+        let at = Pos2::new(q[0] + 24.0, q[1] - 24.0)
+            .clamp(rect.min + Vec2::splat(14.0), rect.max - Vec2::splat(14.0));
+        let r = Rect::from_center_size(at, Vec2::splat(24.0));
+        let theme = crate::theme::of_painter(ui.painter());
+        let b = egui::Button::new(egui::RichText::new("✓").strong().color(theme.accent));
+        if ui
+            .put(r, b)
+            .on_hover_text("Finish (double-click, or Enter)")
+            .clicked()
+        {
+            self.vcb.clear();
+            self.apply_vcb();
         }
     }
 

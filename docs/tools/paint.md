@@ -1,7 +1,7 @@
 # Paint
 
 Purpose: set an element's `Material`. Team: drawing-tools. Shortcut: B, PT.
-Status: partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Paint`),
+Status: partial. Code: `ferro-app/src/tools/mod.rs` (`ToolKind::Paint`),
 `ui/materials.rs`. Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

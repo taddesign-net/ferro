@@ -2,7 +2,7 @@
 
 Purpose: solid booleans between two Forms through the `Kernel` seam (ADR
 0007). Team: drawing-tools. Shortcut: SU / UN / IN. Status: ok. Code:
-`ferro-app/src/tools.rs` (`ToolKind::Subtract`, `Unite`, `Intersect`).
+`ferro-app/src/tools/mod.rs` (`ToolKind::Subtract`, `Unite`, `Intersect`).
 Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)

@@ -4,7 +4,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 
 ## Owns
 - `crates/ferro-snap/**`
-- `crates/ferro-app/src/tools.rs`
+- `crates/ferro-app/src/tools/**`
 - `crates/ferro-app/src/ui/handles.rs`
 - `crates/ferro-app/src/ui/tool_strip.rs`: the behaviour. Its layout belongs to [app-ui](app-ui.md).
 - Since ADR 0019: the MEP routing tools (pipe, duct, cable tray, conduit, flex) and connector snapping (`+` glyphs) in `ferro-snap`.
@@ -33,6 +33,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - a63024a: pinned elements get no grips. Each wall end has one marker, not an old square drawn over the grip.
 - e8af9b2: grips run existing commands with a live ghost (`set_wall`, `set_floor`, `move_elements`, `scale_elements`). Esc cancels a drag first.
 - M5-10.6 (open): picking still reads the document rather than the `DisplayScene`. That change is [viewport-render](viewport-render.md)'s.
+- M7-7.4: egui reports a quick third click after a pick as a triple click, not a double click; method tools take either as the finish gesture. Test: `ux_free3d_tab_finish_button_and_double_click`.
+- M7-7.4: an app-side refusal returned from `typed` was dropped silently by `apply_vcb`; it now shows as an error message.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

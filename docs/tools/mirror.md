@@ -2,7 +2,7 @@
 
 Purpose: mirror elements across a plane, optionally keeping the original.
 Team: drawing-tools. Shortcut: MM (Revit), MI (AutoCAD alias, type-to-search). Status: partial (M7-7.1). Code:
-`tools.rs` `ToolKind::Mirror` (`mirror_axis`, `mirror_cmd`, `edge_at`),
+`tools/mod.rs` `ToolKind::Mirror` (`mirror_axis`, `mirror_cmd`, `edge_at`),
 Tool Strip, Ribbon (Modify), radial menu (`ui/handles.rs`). Command:
 `mirror_elements` ([ADR 0017](../decisions/0017-mirror-and-align.md),
 [04 §4.10](../foundation/04-operations.md)). Shared mechanics:

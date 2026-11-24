@@ -2,7 +2,7 @@
 
 Purpose: move, copy or stretch elements (or Form sub-elements) by a 3D
 vector. Team: drawing-tools. Shortcut: M, MV. Status: ok. Code:
-`ferro-app/src/tools.rs` (`ToolKind::Move`, `start_paste`), `app.rs`
+`ferro-app/src/tools/mod.rs` (`ToolKind::Move`, `start_paste`), `app.rs`
 (copy array VCB). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

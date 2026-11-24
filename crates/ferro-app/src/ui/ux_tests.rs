@@ -414,3 +414,54 @@ fn ux_double_click_edits_any_element() {
     h.frames(1);
     assert!(h.app.editing.is_none());
 }
+
+/// Free 3D drawing (ADR 0012): Tab switches the method and the tool
+/// reopens on it, the ✓ next to the last pick finishes a floor, a
+/// double-click finishes a wall chain.
+#[test]
+#[ignore]
+fn ux_free3d_tab_finish_button_and_double_click() {
+    let mut h = Harness::new("free3d");
+    let rect = h.app.viewport_rect.expect("viewport");
+    let at = |dx: f32, dy: f32| rect.center() + Vec2::new(dx, dy);
+    // Floor: point to point, then the ✓ button.
+    h.app.set_tool(ToolKind::Floor);
+    h.frames(1);
+    assert_eq!(h.app.tool.method().map(|m| m.key), Some("floor.points"));
+    for p in [at(-100.0, -60.0), at(100.0, -60.0), at(-100.0, 60.0)] {
+        h.click(p);
+    }
+    assert!(h.app.tool.can_finish());
+    let last = h.app.tool.picks().last().map(|p| p.point).expect("a pick");
+    let tick = h.screen(last) + Vec2::new(24.0, -24.0);
+    h.click(tick);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("create_floor"));
+    // Wall: Tab to the rectangle, two corners, and the tool remembers it.
+    h.app.selection.clear();
+    h.app.set_tool(ToolKind::Wall);
+    h.frames(1);
+    h.key(Key::Tab);
+    assert_eq!(h.app.tool.method().map(|m| m.key), Some("wall.rectangle"));
+    h.click(at(-150.0, 80.0));
+    h.click(at(-20.0, 160.0));
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("create_walls"));
+    h.app.selection.clear();
+    h.app.set_tool(ToolKind::Wall);
+    assert_eq!(h.app.tool.method().map(|m| m.key), Some("wall.rectangle"));
+    // Shift+Tab back to the chain; a double-click finishes it.
+    h.step(vec![Event::Key {
+        key: Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::SHIFT,
+    }]);
+    assert_eq!(h.app.tool.method().map(|m| m.key), Some("wall.chain"));
+    h.click(at(40.0, 100.0));
+    h.click(at(160.0, 100.0));
+    h.double_click(at(160.0, 180.0));
+    assert_eq!(h.app.session.undo_name(), Some("create_walls"));
+    assert!(!h.app.tool.is_active());
+}
