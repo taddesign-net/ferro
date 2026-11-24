@@ -20,7 +20,6 @@
 //! Nothing here mutates the document except through [`FerroApp::run`].
 
 use super::icons::{self, Icon};
-use super::tool_strip::MIRROR_PENDING;
 use crate::app::FerroApp;
 use crate::keymap::Target;
 use crate::tools::ToolKind;
@@ -518,8 +517,11 @@ fn menu_items(app: &FerroApp, ids: &[ElementId]) -> Vec<MenuItem> {
         },
         MenuItem {
             icon: Icon::Mirror,
-            tip: MIRROR_PENDING.into(),
-            enabled: false,
+            tip: format!(
+                "Mirror{}: click an edge, or two points of the axis; Ctrl keeps the original",
+                key(Target::Mirror)
+            ),
+            enabled: true,
             action: MenuAction::Mirror,
         },
         MenuItem {
@@ -620,7 +622,13 @@ fn apply(app: &mut FerroApp, a: MenuAction, corner: Point3) {
             app.set_tool(ToolKind::Rotate);
             app.say("Rotate: click the centre of rotation", false);
         }
-        MenuAction::Mirror => app.say(MIRROR_PENDING, false),
+        MenuAction::Mirror => {
+            app.set_tool(ToolKind::Mirror);
+            app.say(
+                "Mirror: click an edge or two points of the axis (Ctrl copies)",
+                false,
+            );
+        }
         MenuAction::Delete => app.delete_selection(),
         MenuAction::Pin(p) => app.pin_selection(p),
         MenuAction::AddPoint(f) => {

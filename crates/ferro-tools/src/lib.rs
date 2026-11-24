@@ -174,6 +174,17 @@ pub fn list() -> Vec<Value> {
             json!({"elements": ids("Element ids"), "vector": point("Displacement")}), &["elements", "vector"]),
         tool("rotate_elements", "Rotate elements about a vertical axis through `center`. Angle in degrees, counter-clockwise positive.",
             json!({"elements": ids("Element ids"), "center": point("Axis point"), "angle": {"type":"number","description":"Degrees"}}), &["elements", "center", "angle"]),
+        tool("mirror_elements", "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids. Walls, floors, doors and windows need a vertical plane (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
+            json!({"elements": ids("Element ids"),
+                   "axis": {"type":"object","description":"Mirror axis in plan","properties":{"start": point("Axis start"), "end": point("Axis end")},"required":["start","end"]},
+                   "plane": {"type":"object","description":"Mirror plane","properties":{"point": point("A point on the plane"), "normal": point("Plane normal (any length)")},"required":["point","normal"]},
+                   "copy": {"type":"boolean","description":"Keep the originals and mirror copies (default false)"}}), &["elements"]),
+        tool("align_elements", "Align elements to a reference (Revit Align): translate them along the reference plane's normal so the target edge / face / point lies on it, plus `offset`. A reference is {point, normal} (a face or datum plane) or {point, direction} (an edge: the vertical plane through it). target_reference is {point, normal} (must be parallel to the reference plane), {point, direction} (must lie parallel to it) or {point}. Fails with ferro.ops.not_parallel, ferro.ops.invalid_reference, ferro.ops.lock_not_supported (lock must be false: Ferro has no constraints yet), ferro.model.pinned. Returns {elements, vector, distance} in mm.",
+            json!({"elements": ids("Element ids to move"),
+                   "reference": {"type":"object","description":"What stays: a face / plane (normal) or an edge (direction)","properties":{"point": point("A point on the reference"), "normal": point("Face normal"), "direction": point("Edge direction")},"required":["point"]},
+                   "target_reference": {"type":"object","description":"The edge, face or point of the elements that moves onto the reference","properties":{"point": point("A point on the target"), "normal": point("Face normal"), "direction": point("Edge direction")},"required":["point"]},
+                   "offset": length(),
+                   "lock": {"type":"boolean","description":"Must be false (no constraints yet)"}}), &["elements", "reference", "target_reference"]),
         tool("copy_elements", "Copy elements offset by a vector; count > 1 makes a linear array. Returns new ids.",
             json!({"elements": ids("Element ids"), "vector": point("Offset per copy"), "count": {"type":"integer","minimum":1,"maximum":1000}}), &["elements", "vector"]),
         tool("delete_elements", "Delete elements. References from other elements are cleared with a warning.",
@@ -445,11 +456,19 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         }
         obj.insert("layers".into(), Value::Array(conv));
     }
-    // Views (M5-22): points, lengths and the field of view inside the
-    // nested camera / cut objects.
+    // Views (M5-22), mirror and align (ADR 0017): points, lengths and the
+    // field of view inside nested objects.
     for (key, lengths, points) in [
         ("camera", &[][..], &["eye", "target", "up"][..]),
         ("section_plane", &[][..], &["point", "normal"][..]),
+        ("plane", &[][..], &["point", "normal"][..]),
+        ("axis", &[][..], &["start", "end"][..]),
+        ("reference", &[][..], &["point", "normal", "direction"][..]),
+        (
+            "target_reference",
+            &[][..],
+            &["point", "normal", "direction"][..],
+        ),
         ("section_box", &[][..], &["min", "max"][..]),
         (
             "view_range",
@@ -1113,6 +1132,34 @@ mod tests {
             .find(|t| t["name"] == "set_pinned")
             .expect("schema");
         assert_eq!(t["inputSchema"]["required"], json!(["elements", "pinned"]));
+    }
+
+    /// ADR 0017 through the tool surface: nested points take user units.
+    #[test]
+    fn mirror_and_align_take_metres_in_nested_points() {
+        let mut s = session();
+        let o = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let bx = o["result"]["element"].clone();
+        let r = ok(
+            &mut s,
+            "mirror_elements",
+            json!({"elements": [bx], "axis": {"start": ["2m", 0], "end": ["2m", "1m"]}}),
+        );
+        assert_eq!(r["result"]["elements"], json!([bx]));
+        let r = ok(
+            &mut s,
+            "align_elements",
+            json!({"elements": [bx], "reference": {"point": ["5m", 0, 0], "normal": [1, 0, 0]},
+                   "target_reference": {"point": ["4m", 0, 0], "normal": [-1, 0, 0]}, "offset": "10cm"}),
+        );
+        assert!((r["result"]["distance"].as_f64().expect("distance") - 1100.0).abs() < 1e-9);
+        for name in ["mirror_elements", "align_elements"] {
+            assert!(list().iter().any(|t| t["name"] == name), "{name}");
+        }
     }
 
     #[test]

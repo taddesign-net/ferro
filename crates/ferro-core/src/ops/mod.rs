@@ -16,6 +16,7 @@ mod failure;
 pub mod form_commands;
 pub mod geometry_source;
 pub mod material_commands;
+pub mod mirror_align_commands;
 pub mod parameter_commands;
 pub mod phase_commands;
 pub mod pin_commands;
@@ -50,6 +51,8 @@ mod join_tests;
 mod kernel_tests;
 #[cfg(test)]
 mod material_tests;
+#[cfg(test)]
+mod mirror_align_tests;
 #[cfg(test)]
 mod phase_tests;
 #[cfg(test)]

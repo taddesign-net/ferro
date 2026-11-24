@@ -12,6 +12,7 @@ use ferro_core::model::{keys, Document, ElementId, ParamValue};
 use ferro_core::ops::bim_commands::*;
 use ferro_core::ops::commands::*;
 use ferro_core::ops::form_commands::*;
+use ferro_core::ops::mirror_align_commands::*;
 use ferro_core::topo::{EdgeId, FaceId, VertexId};
 use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
@@ -30,6 +31,10 @@ pub enum ToolKind {
     Move,
     Rotate,
     Scale,
+    /// Mirror (ADR 0017): pick an axis edge, or two axis points.
+    Mirror,
+    /// Align (ADR 0017): pick a reference edge / face, then a target.
+    Align,
     Eraser,
     Paint,
     Tape,
@@ -56,7 +61,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 26] = [
+    pub const ALL: [ToolKind; 28] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -68,6 +73,8 @@ impl ToolKind {
         ToolKind::Move,
         ToolKind::Rotate,
         ToolKind::Scale,
+        ToolKind::Mirror,
+        ToolKind::Align,
         ToolKind::Eraser,
         ToolKind::Paint,
         ToolKind::Tape,
@@ -126,6 +133,8 @@ impl ToolKind {
             ToolKind::Move => "Move",
             ToolKind::Rotate => "Rotate",
             ToolKind::Scale => "Scale",
+            ToolKind::Mirror => "Mirror",
+            ToolKind::Align => "Align",
             ToolKind::Eraser => "Eraser",
             ToolKind::Paint => "Paint",
             ToolKind::Wall => "Wall",
@@ -409,6 +418,10 @@ pub struct ToolState {
     section: Option<SectionPlane>,
     /// Solid tools: the target picked first.
     solid_target: Option<ElementId>,
+    /// Align: the picked reference.
+    align_ref: Option<AlignReference>,
+    /// Align: offset from the reference typed in the VCB (mm).
+    align_offset: f64,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -481,6 +494,54 @@ fn on_face_boundary(doc: &Document, element: ElementId, f: FaceId, p: Point3) ->
                 (a + ab * t).distance_to(p) <= 1.0
             })
         })
+}
+
+/// Length of `a`-`b` in plan (mm).
+fn plan_len(a: Point3, b: Point3) -> f64 {
+    ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt()
+}
+
+/// The edge of the snapped element under the snap point (within 0.5 mm).
+fn edge_at(doc: &Document, s: &SnapResult) -> Option<(Point3, Point3)> {
+    let body = doc.get(s.element?)?.geometry()?;
+    body.edges()
+        .find(|(_, a, b)| {
+            let ab = *b - *a;
+            let t = ((s.point - *a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
+            (*a + ab * t).distance_to(s.point) <= 0.5
+        })
+        .map(|(_, a, b)| (a, b))
+}
+
+/// An align reference from a snap: a face gives its normal, an edge its
+/// direction (a vertical edge is no reference), a corner a bare point
+/// (targets only).
+fn align_ref_at(doc: &Document, s: &SnapResult, target: bool) -> Option<AlignReference> {
+    s.element?;
+    match s.kind {
+        SnapKind::OnFace => Some(AlignReference {
+            point: s.point,
+            normal: Some(s.normal?.as_vec()),
+            direction: None,
+        }),
+        SnapKind::OnEdge | SnapKind::Midpoint => {
+            let (a, b) = edge_at(doc, s)?;
+            if !target && plan_len(a, b) < 1.0 {
+                return None;
+            }
+            Some(AlignReference {
+                point: s.point,
+                normal: None,
+                direction: Some(b - a),
+            })
+        }
+        SnapKind::Endpoint if target => Some(AlignReference {
+            point: s.point,
+            normal: None,
+            direction: None,
+        }),
+        _ => None,
+    }
 }
 
 fn is_form(doc: &Document, e: ElementId) -> bool {
@@ -571,6 +632,8 @@ impl ToolState {
             tape: None,
             section: None,
             solid_target: None,
+            align_ref: None,
+            align_offset: 0.0,
         }
     }
 
@@ -586,6 +649,8 @@ impl ToolState {
             || self.move_base.is_some()
             || self.pivot.is_some()
             || self.solid_target.is_some()
+            || self.align_ref.is_some()
+            || (self.kind == ToolKind::Mirror && !self.move_elems.is_empty())
     }
 
     pub fn cancel(&mut self) {
@@ -609,6 +674,7 @@ impl ToolState {
             k if k.is_chain() => self.poly.last().copied(),
             ToolKind::Move => self.move_base,
             ToolKind::Rotate | ToolKind::Scale => self.reference.or(self.pivot),
+            ToolKind::Mirror => self.pivot,
             _ => None,
         }
     }
@@ -909,6 +975,14 @@ impl ToolState {
                     .into()
                 })
             }
+            ToolKind::Mirror => {
+                let (a, b) = self.mirror_axis(ctx)?;
+                Some(self.mirror_cmd(ctx, a, b))
+            }
+            ToolKind::Align => {
+                let s = ctx.snap?;
+                self.align_cmd(ctx, &s)
+            }
             ToolKind::Scale => {
                 let f = self.scale_factor(ctx)?;
                 ((f - 1.0).abs() > 1e-4).then(|| {
@@ -1048,6 +1122,11 @@ impl ToolState {
                 .scale_factor(ctx)
                 .map(|f| format!("{f:.3}"))
                 .unwrap_or_default(),
+            ToolKind::Mirror => self
+                .mirror_axis(ctx)
+                .map(|(a, b)| crate::units::angle(units, (b.y - a.y).atan2(b.x - a.x)))
+                .unwrap_or_default(),
+            ToolKind::Align if self.align_ref.is_some() => m(self.align_offset),
             _ => String::new(),
         }
     }
@@ -1062,6 +1141,8 @@ impl ToolState {
             ToolKind::PushPull | ToolKind::Move | ToolKind::Offset => "Distance",
             ToolKind::Rotate => "Angle",
             ToolKind::Scale => "Scale",
+            ToolKind::Mirror => "Angle",
+            ToolKind::Align => "Offset",
             _ => "Value",
         }
     }
@@ -1089,6 +1170,11 @@ impl ToolState {
             ToolKind::Scale if self.pivot.is_none() => "Click the fixed point to scale about (selected Forms, or the one under the cursor).",
             ToolKind::Scale if self.reference.is_none() => "Click a reference point.",
             ToolKind::Scale => "Move to scale, click, or type a factor (e.g. 2 or 0.5) and press Enter.",
+            ToolKind::Mirror if self.move_elems.is_empty() => "Select elements first, or click the element to mirror. Hold Ctrl to keep the original (copy).",
+            ToolKind::Mirror if self.pivot.is_none() => "Click an edge to mirror about it, or click the first point of the axis (Ctrl copies).",
+            ToolKind::Mirror => "Click the second point of the axis, or type its angle (e.g. 45) and press Enter. Ctrl copies.",
+            ToolKind::Align if self.align_ref.is_none() => "Click the reference: an edge or a face that stays.",
+            ToolKind::Align => "Click the edge or face of the element to align (Ctrl keeps the reference). Type an offset and press Enter first to keep a gap.",
             ToolKind::Eraser => "Click an element to delete it.",
             ToolKind::Arc if self.arc.is_empty() => "Click the start of the arc (on a face's edge to round a corner).",
             ToolKind::Arc if self.arc.len() == 1 => "Click the end of the arc.",
@@ -1450,6 +1536,53 @@ impl ToolState {
                     None => ToolEvent::None,
                 },
             },
+            ToolKind::Mirror => {
+                if self.move_elems.is_empty() {
+                    let elems = self.targets(ctx, &s, false);
+                    if elems.is_empty() {
+                        return ToolEvent::None;
+                    }
+                    self.move_elems = elems;
+                    if ctx.selection.is_empty() {
+                        return ToolEvent::None;
+                    }
+                }
+                if self.pivot.is_none() {
+                    if s.kind == SnapKind::OnEdge {
+                        let edge = edge_at(ctx.doc, &s).filter(|(a, b)| plan_len(*a, *b) >= 1.0);
+                        if let Some((a, b)) = edge {
+                            return self.commit_mirror(ctx, a, b);
+                        }
+                    }
+                    self.pivot = Some(s.point);
+                    return ToolEvent::None;
+                }
+                match self.mirror_axis(ctx) {
+                    Some((a, b)) => self.commit_mirror(ctx, a, b),
+                    None => ToolEvent::None,
+                }
+            }
+            ToolKind::Align => match self.align_ref {
+                None => match align_ref_at(ctx.doc, &s, false) {
+                    Some(r) => {
+                        self.align_ref = Some(r);
+                        ToolEvent::None
+                    }
+                    None => ToolEvent::Message(
+                        "Pick a face, or an edge that is not vertical, as the reference.".into(),
+                    ),
+                },
+                Some(_) => match self.align_cmd(ctx, &s) {
+                    Some(c) => {
+                        if !ctx.copy {
+                            self.align_ref = None;
+                            self.align_offset = 0.0;
+                        }
+                        ToolEvent::Commit(c)
+                    }
+                    None => ToolEvent::None,
+                },
+            },
             ToolKind::Rotate | ToolKind::Scale => match (self.pivot, self.reference) {
                 (None, _) => {
                     let elems = self.targets(ctx, &s, self.kind == ToolKind::Scale);
@@ -1476,6 +1609,68 @@ impl ToolState {
                 },
             },
         }
+    }
+
+    /// Mirror axis under the cursor: the first point to the cursor, or the
+    /// hovered edge before the first point. `None` when shorter than 1 mm in
+    /// plan or no elements are picked.
+    fn mirror_axis(&self, ctx: &ToolCtx) -> Option<(Point3, Point3)> {
+        if self.mirror_elems(ctx).is_empty() {
+            return None;
+        }
+        let s = ctx.snap?;
+        let (a, b) = match self.pivot {
+            Some(a) => (a, s.point),
+            None if s.kind == SnapKind::OnEdge => edge_at(ctx.doc, &s)?,
+            None => return None,
+        };
+        (plan_len(a, b) >= 1.0).then_some((a, b))
+    }
+
+    /// Elements to mirror: those picked, else the selection.
+    fn mirror_elems(&self, ctx: &ToolCtx) -> Vec<ElementId> {
+        if !self.move_elems.is_empty() {
+            return self.move_elems.clone();
+        }
+        let mut v: Vec<ElementId> = ctx.selection.iter().copied().collect();
+        v.sort();
+        v.retain(|e| ctx.doc.get(*e).is_some_and(|x| x.geometry().is_some()));
+        v
+    }
+
+    fn mirror_cmd(&self, ctx: &ToolCtx, start: Point3, end: Point3) -> AnyCommand {
+        MirrorElements {
+            elements: self.mirror_elems(ctx),
+            plane: None,
+            axis: Some(MirrorAxis { start, end }),
+            copy: ctx.copy,
+        }
+        .into()
+    }
+
+    fn commit_mirror(&mut self, ctx: &ToolCtx, a: Point3, b: Point3) -> ToolEvent {
+        let c = self.mirror_cmd(ctx, a, b);
+        self.pivot = None;
+        self.move_elems.clear();
+        ToolEvent::Commit(c)
+    }
+
+    /// Align the element under `s` (its picked edge, face or corner) to
+    /// the picked reference.
+    fn align_cmd(&self, ctx: &ToolCtx, s: &SnapResult) -> Option<AnyCommand> {
+        let reference = self.align_ref?;
+        let element = s.element?;
+        let target_reference = align_ref_at(ctx.doc, s, true)?;
+        Some(
+            AlignElements {
+                elements: vec![element],
+                reference,
+                target_reference,
+                offset: Length::from_mm(self.align_offset),
+                lock: false,
+            }
+            .into(),
+        )
     }
 
     fn walls_cmd(&self, ctx: &ToolCtx, points: Vec<Point3>, closed: bool) -> AnyCommand {
@@ -1605,6 +1800,23 @@ impl ToolState {
                     }
                     .into(),
                 ));
+            }
+            ToolKind::Mirror => {
+                let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
+                    .ok_or("type the axis angle, e.g. 45 or 45°")?;
+                let a = self
+                    .pivot
+                    .ok_or("click the first point of the axis first")?;
+                let b = a + Vec3::new(rad.cos(), rad.sin(), 0.0) * 1000.0;
+                return Ok(self.commit_mirror(ctx, a, b));
+            }
+            ToolKind::Align => {
+                if self.align_ref.is_none() {
+                    return Err("click the reference first".into());
+                }
+                let vals = crate::units::parse_lengths(&ctx.doc.project().settings.units, text)?;
+                self.align_offset = vals[0];
+                return Ok(ToolEvent::None);
             }
             ToolKind::Scale => {
                 let f: f64 = text
@@ -1878,6 +2090,167 @@ mod tests {
         ));
         let t = ToolState::new(ToolKind::JoinGeometry);
         assert!(t.hint().contains("wins"));
+    }
+
+    /// A context with a snap at `point` of `kind` on `element`.
+    fn ctx_at<'a>(
+        doc: &'a Document,
+        sel: &'a HashSet<ElementId>,
+        snap: SnapResult,
+        copy: bool,
+    ) -> ToolCtx<'a> {
+        ToolCtx {
+            doc,
+            snap: Some(snap),
+            ray: Ray {
+                origin: Point3::new(0.0, 0.0, 10_000.0),
+                dir: -UnitVec3::Z,
+            },
+            selection: sel,
+            level: None,
+            copy,
+            near_first_px: None,
+            material: None,
+            editing: None,
+            sub: &[],
+        }
+    }
+
+    fn snap(point: Point3, kind: SnapKind, element: Option<ElementId>) -> SnapResult {
+        SnapResult {
+            point,
+            kind,
+            element,
+            face: None,
+            normal: None,
+            edge_dir: None,
+        }
+    }
+
+    fn box_session() -> (ferro_core::Session, ElementId) {
+        use ferro_core::ops::{ExecContext, SequentialIds};
+        let mut s = ferro_core::Session::new(Document::new("T"), Box::new(SequentialIds::new(1)));
+        let args =
+            serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+        let cmd = AnyCommand::from_tool("create_box", &args).unwrap();
+        let o = s.execute(cmd, &ExecContext::user()).unwrap();
+        let id = serde_json::from_value::<ElementId>(o.output["element"].clone()).unwrap();
+        (s, id)
+    }
+
+    #[test]
+    fn mirror_picks_the_element_then_two_axis_points_and_ctrl_copies() {
+        let (s, bx) = box_session();
+        let none = HashSet::new();
+        let mut t = ToolState::new(ToolKind::Mirror);
+        let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
+        // Nothing selected: the first click picks the element under it.
+        let ev = t.click(
+            &ctx_at(
+                s.doc(),
+                &none,
+                snap(p(500.0, 500.0), SnapKind::OnFace, Some(bx)),
+                false,
+            ),
+            false,
+        );
+        assert!(matches!(ev, ToolEvent::None) && t.is_active());
+        t.click(
+            &ctx_at(
+                s.doc(),
+                &none,
+                snap(p(2000.0, 0.0), SnapKind::Ground, None),
+                false,
+            ),
+            false,
+        );
+        let c = ctx_at(
+            s.doc(),
+            &none,
+            snap(p(2000.0, 1000.0), SnapKind::Ground, None),
+            true,
+        );
+        assert!(t.measurement(&c).contains("90"));
+        match t.click(&c, false) {
+            ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
+                assert_eq!(m.elements, [bx]);
+                assert!(m.copy, "Ctrl copies");
+                let a = m.axis.expect("axis");
+                assert!(a.start.distance_to(p(2000.0, 0.0)) < 1e-9);
+                assert!(a.end.distance_to(p(2000.0, 1000.0)) < 1e-9);
+            }
+            _ => panic!("expected a mirror"),
+        }
+        assert!(!t.is_active());
+    }
+
+    #[test]
+    fn mirror_about_a_picked_edge_with_a_selection() {
+        let (s, bx) = box_session();
+        let sel: HashSet<ElementId> = [bx].into_iter().collect();
+        let mut t = ToolState::new(ToolKind::Mirror);
+        // On the box's top edge x = 1000: one click mirrors about it.
+        let e = snap(
+            Point3::new(1000.0, 400.0, 1000.0),
+            SnapKind::OnEdge,
+            Some(bx),
+        );
+        let c = ctx_at(s.doc(), &sel, e, false);
+        assert!(matches!(t.preview(&c), Some(AnyCommand::MirrorElements(_))));
+        match t.click(&c, false) {
+            ToolEvent::Commit(AnyCommand::MirrorElements(m)) => {
+                let a = m.axis.expect("axis");
+                assert!((a.start.x - 1000.0).abs() < 1e-9 && (a.end.x - 1000.0).abs() < 1e-9);
+                assert!(!m.copy);
+            }
+            _ => panic!("expected a mirror"),
+        }
+        // A vertical edge has no axis in plan: it starts a drawn axis instead.
+        let v = snap(
+            Point3::new(1000.0, 1000.0, 500.0),
+            SnapKind::OnEdge,
+            Some(bx),
+        );
+        assert!(matches!(
+            t.click(&ctx_at(s.doc(), &sel, v, false), false),
+            ToolEvent::None
+        ));
+        assert!(t.pivot.is_some());
+    }
+
+    #[test]
+    fn align_picks_a_reference_face_then_a_target_edge() {
+        let (s, bx) = box_session();
+        let none = HashSet::new();
+        let mut t = ToolState::new(ToolKind::Align);
+        // A bare corner is no reference.
+        let corner = snap(Point3::new(0.0, 0.0, 0.0), SnapKind::Endpoint, Some(bx));
+        assert!(matches!(
+            t.click(&ctx_at(s.doc(), &none, corner, false), false),
+            ToolEvent::Message(_)
+        ));
+        let mut face = snap(
+            Point3::new(1000.0, 500.0, 500.0),
+            SnapKind::OnFace,
+            Some(bx),
+        );
+        face.normal = Some(UnitVec3::X);
+        t.click(&ctx_at(s.doc(), &none, face, false), false);
+        assert!(t.is_active());
+        assert!(t.typed("50", &ctx_at(s.doc(), &none, face, false)).is_ok());
+        let edge = snap(Point3::new(0.0, 500.0, 1000.0), SnapKind::OnEdge, Some(bx));
+        match t.click(&ctx_at(s.doc(), &none, edge, false), false) {
+            ToolEvent::Commit(AnyCommand::AlignElements(a)) => {
+                assert_eq!(a.elements, [bx]);
+                assert!(!a.lock);
+                assert!((a.offset.mm() - 50.0).abs() < 1e-9);
+                assert!(a.target_reference.direction.is_some());
+                let v = a.vector().expect("parallel");
+                assert!((v.x - 1050.0).abs() < 1e-9);
+            }
+            _ => panic!("expected an align"),
+        }
+        assert!(!t.is_active(), "without Ctrl the reference is dropped");
     }
 
     #[test]

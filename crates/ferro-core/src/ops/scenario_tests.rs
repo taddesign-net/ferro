@@ -1706,6 +1706,20 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"elements": [f.bx, f.wall, f.l1], "pinned": true}),
         ),
         ("set_project_name", json!({"auto_pin_datums": true})),
+        // mirror and align (ADR 0017)
+        (
+            "mirror_elements",
+            json!({"elements": [f.bx, f.wall, f.door, f.floor, f.arc], "axis": {"start": p(-1000.0, 0.0, 0.0), "end": p(-1000.0, 10.0, 0.0)}}),
+        ),
+        (
+            "mirror_elements",
+            json!({"elements": [f.bx, f.wall, f.floor], "plane": {"point": p(-1000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)}, "copy": true}),
+        ),
+        (
+            "align_elements",
+            json!({"elements": [f.bx], "reference": {"point": p(13_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)},
+                   "target_reference": {"point": p(12_000.0, 500.0, 500.0), "normal": p(1.0, 0.0, 0.0)}}),
+        ),
     ]
 }
 
@@ -1785,12 +1799,14 @@ fn pinned_fixture_refuses_moves_and_deletes_only() {
 /// (`erase_faces` erases the sheet's only face, which deletes it;
 /// `subtract_forms` deletes its cutter; this `set_wall` drags an end.)
 const PINNED_REFUSED: &[&str] = &[
+    "align_elements",
     "delete_design_option",
     "delete_elements",
     "delete_option_set",
     "delete_phase",
     "delete_view",
     "erase_faces",
+    "mirror_elements",
     "move_elements",
     "rotate_elements",
     "set_level_elevation",

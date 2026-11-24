@@ -1,0 +1,14 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "w", "tool": "create_walls", "args": {"points": [[0, 0], ["6m", 0], ["6m", "4m"]],
+    "level": {"$ref": "l1.result.element"}, "height": "3m", "location_line": "finish_exterior"}},
+  {"id": "d", "tool": "create_opening", "args": {"wall": {"$ref": "w.result.elements.0"}, "kind": "door", "position": "1.5m"}},
+  {"id": "f", "tool": "create_floor", "args": {"points": [[0, 0], ["6m", 0], ["6m", "4m"], [0, "4m"]], "level": {"$ref": "l1.result.element"}}},
+  {"id": "b", "tool": "create_box", "args": {"origin": ["1m", "1m", 0], "width": "1m", "depth": "2m", "height": "1m"}},
+  {"id": "m", "tool": "mirror_elements", "args": {"elements": [{"$ref": "w.result.elements.0"}, {"$ref": "w.result.elements.1"}, {"$ref": "f.result.element"}, {"$ref": "b.result.element"}],
+    "axis": {"start": ["7m", 0], "end": ["7m", "1m"]}, "copy": true}},
+  {"tool": "mirror_elements", "args": {"elements": [{"$ref": "b.result.element"}], "plane": {"point": [0, 0, "2m"], "normal": [1, 0, 1]}}},
+  {"tool": "align_elements", "args": {"elements": [{"$ref": "m.result.elements.4"}],
+    "reference": {"point": ["14m", 0, 0], "normal": [1, 0, 0]},
+    "target_reference": {"point": ["13m", 0, 0], "direction": [0, 1, 0]}, "offset": "-500mm"}}
+]
