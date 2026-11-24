@@ -24,6 +24,21 @@ for the same concept.
 | Flex test | Regenerating a family for every type and for each parameter's `min` / `max` and reporting each `Failure` (Revit flexing) | Stress test, Validate (for this) |
 | Form type | A `Family` made of `fixed` forms with no parameters (D-71 component); placed as `FamilyInstance`s; *Make unique* copies it | Group, Block, Symbol, Component (as a type) |
 | Family library | The packaged (`library/`, app resources) and user (`~/.ferro/families/`) folders of `.ffa` files with their index, shown in the Library dock panel | Content browser, Asset library, Catalog (for this) |
+| `Connector` | A connection point of an MEP element (Revit `Connector`, IFC `IfcDistributionPort`): index, domain, shape and size, origin, outward direction, flow direction, optional fixed system classification; derived at regeneration from an MEP curve's ends or a family's `mep` block, never an element (ADR 0019 §3) | Port (as a type), Socket, Connection point, Endpoint (for this) |
+| `ConnectorDomain` / `ConnectorShape` / `FlowDirection` | `piping`, `duct`, `electrical`, `cable_tray`, `conduit` / `round {diameter}`, `rectangular {width, height}`, `oval {width, height}`, `none` / `in`, `out`, `bidirectional` (Revit `Domain`, `ConnectorProfileType`, `FlowDirectionType`; ADR 0019) | Discipline (for this), PortShape, FlowSide |
+| MEP connection | A `connect` `Relationship` between two MEP elements carrying `connectors: [a, b]`, the connector indices it joins; the only stored MEP connectivity (ADR 0019 §5) | Link (for this), Pipe joint, Connection (alone) |
+| `MepCurve` / `MepCurveType` | The one body of pipes, ducts, cable trays, conduits, flex pipes and flex ducts (category decides which; Revit `MEPCurve`): a drawn line (flex: an interpolated curve) between two nodes, an `MepSize`, system type, justification / its type: shape, segments, routing preferences (Revit `MEPCurveType`; ADR 0019 §7) | MepRun, Run (for this), Pipe segment (as a type), Duct object |
+| `MepSize` | An MEP curve's size: nominal `diameter`, `{width, height}` or `oval {width, height}`, mm | Dimension (for this), Gauge |
+| Segment (MEP) | A row of an MEP curve type: material, schedule, the list of `{nominal, inner, outer}` sizes and the size range it covers (Revit `PipeSegment`) | Size table, Pipe schedule (as a type), SegmentTable |
+| Routing preference | An MEP curve type's ordered rules per group (`elbow`, `junction`, `cross`, `transition`, `union`, `cap`) of `{family_type, min, max}`; the first rule whose size range fits wins (Revit routing preferences; ADR 0019 §7.3) | Fitting table, Routing rule set, Fitting preset |
+| Fitting | A `FamilyInstance` of `pipe_fittings`, `duct_fittings`, `cable_tray_fittings` or `conduit_fittings` whose family has a `FittingPartType`; placed by automatic fitting or by hand (ADR 0019) | Joint, Coupling (for this), Fitting element (as a type) |
+| `FittingPartType` | What a fitting does: `elbow`, `tee`, `wye`, `cross`, `transition`, `union`, `cap`, `tap`, `offset`, `multiport` (Revit `PartType`) | Fitting kind, Fitting type (for this: that is its `FamilyType`) |
+| Node / effective end (MEP) | A point where MEP elements meet (curve end, fitting, family connector) / where a curve's body actually ends: the connector origin of what it is connected to, else its drawn end (ADR 0019 §7.4) | Junction (for this), Vertex (for this), Trimmed end |
+| Automatic fitting | The deterministic rule set that chooses, sizes and places the fitting at a node after an MEP command (`model::mep::resolve_node`; ADR 0019 §7.5) | Auto-join, Fitting solver, Auto-route (that is Generate Layout, deferred) |
+| `MepSystem` / `MepSystemType` | A named MEP system (Revit `PipingSystem`, `MechanicalSystem`, `ElectricalSystem`; categories `piping_systems`, `duct_systems`, `electrical_systems`): system type, seeds, base equipment; members derived by walking MEP connections / its type: classification, abbreviation, graphics (ADR 0019 §6) | Network (as a type), Circuit (for a piping or duct system), Service, PipeSystem |
+| `SystemClassification` | What an MEP system carries: `supply_air`, `return_air`, `exhaust_air`, `supply_hydronic`, `domestic_cold_water`, `sanitary`, `vent`, `fire_protection_wet`, `power`, `lighting`… (Revit `MEPSystemClassification`; ADR 0019 §6) | Service type, System kind, Medium |
+| Network (MEP) | A connected component of MEP elements through MEP connections within one domain; derived, never stored | Graph (as a type), Run (for this) |
+| System Browser | The dock panel listing MEP systems by domain and type, their members and unassigned elements (Revit *System Browser*; ADR 0019 §13) | System tree, MEP navigator |
 | `Parameter` | Typed data on an element | Property, Attribute, Tag, Field |
 | `ParameterDefinition` | What a parameter key means (data type, group, binding, mapping), with a `Uid` (Revit shared parameter) | ParamDef, Schema, Field definition |
 | `QuantitySpec` | Physical quantity of a value (length, density, U-value…), Revit `SpecTypeId` | UnitType, Measure (as a type), Dimension (for this) |
@@ -91,7 +106,7 @@ for the same concept.
 | `RenovationStatus` | Simple-mode choice existing / demolish / new, mapped to the first and last phase (ArchiCAD renovation status) | Phase type, Status (alone) |
 | `PhaseQuantities` | Volumes and areas per category split by `PhaseStatus` in one phase | Phase schedule, Demolition list |
 | `Relationship` | A row of the document's relationship table: a `Uid`, a `RelationshipKind` and the linked elements in kind order (ADR 0004 §5) | Link, Association, Connection (alone), Constraint |
-| `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect`, `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
+| `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect` (with connector indices between MEP elements, ADR 0019 §5), `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
 | `View` (`View3D`, `PlanView`, `SectionView`) | An element of category `Views` (Revit `View`, `OST_Views`, D-33): camera, cut, display style, hidden elements / tags, phase and phase filter; `ViewType` says which kind | Viewport, Camera (as an element), Scene (for this), Sheet |
 | `ViewCamera` | A view's eye, target, up direction, projection (perspective / parallel) and vertical field of view | Viewpoint, Eye (as a type) |
 | `SectionPlane` / `SectionBox` | A plane cutting a view (a point and the normal of the side cut away) / a 3D view's box limiting what is drawn (Revit *Section Box*) | Clip plane, Cutting plane (as a type), Crop box (for this) |
@@ -191,6 +206,10 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   one chain, Rhino Join: `merge_curves`; `join` stays a relationship),
   `fillet`, `chamfer`, `blend`, `rebuild`, `divide` (reference points along
   curves: `divide_curves`).
+- Verb of MEP (ADR 0019): `connect` (join two MEP connectors, or a
+  curve end onto a curve or equipment, Revit *Connect Into*:
+  `connect_mep`). `regenerate` is used as a command verb only for
+  `regenerate_mep_fittings` (re-apply routing preferences at nodes).
 - Verbs of scripts (ADR 0005): `run` (start a script: `run_python`),
   `cancel` (stop a running script and roll it back: `cancel_python`).
 - Plural noun when the command takes many ids (`delete_elements`).

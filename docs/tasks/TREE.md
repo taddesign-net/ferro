@@ -570,6 +570,45 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
 
+- [ ] **M7-14 MEP** ([ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md): connectors, connections, pipes, ducts, cable trays, conduits, flex, automatic fittings, systems; calculation, electrical circuits and auto-route stay out, §1)
+  - [x] M7-14.1 ADR 0019, glossary terms, catalog § MEP, team ownership · coordinator @agent-mep · branch `m7/w3-mep`
+    - accept: `python3 scripts/lint.py` passes; glossary has `Connector`, `MepCurve`, `MepSystem`, `FittingPartType` and the verb `connect`
+  - [ ] M7-14.2 Spec: Foundation 03 (§3.8 `connect` rows with `connectors`; MEP bodies), 04 §4.5 (`ferro.mep.*`, `ferro.family.mep_invalid`), 06 (IFC ports and systems, Revit MEP) · coordinator (blocked: M7-14.1)
+    - accept: every code of ADR 0019 §9 is listed in 04 §4.5; `python3 scripts/lint.py` passes
+  - [ ] M7-14.3 bim-model: `Connector`, `ConnectorDomain`, `ConnectorShape`, `FlowDirection`, compatibility rule; `Relationship.connectors` with validation (`connector_in_use`, `cannot_connect`, `connection_broken`); categories `PipeCurves` … `ElectricalSystems` added with their first element (ADR 0019 §2, §3, §5) · bim-model (blocked: M7-14.2)
+    - accept: `cargo test -p ferro-core mep::connector` passes: compatible pair at 0° / 30° / 45° and 5 km out; size off by `VERTEX_TOL` ± ε accepted / refused; rectangular with swapped axes accepted; a second row on one connector fails `ferro.mep.connector_in_use`; a non-MEP `connect` row without indices loads unchanged
+  - [ ] M7-14.4 families: `mep` block in family definitions (connectors bound to planes, `size` linked parameters, `part_type`, angle parameter), `ferro.family.mep_invalid`; connectors regenerate with the instance transform (ADR 0019 §4) · families (blocked: M7-7.3, M7-14.3)
+    - accept: `cargo test -p ferro-core family_connectors` passes: a 90° elbow family flexed to 30° moves `c2` onto the 30° direction within `ANGLE_TOL`; an elbow with 3 connectors fails `ferro.family.mep_invalid`; reload matches connectors by name
+  - [ ] M7-14.5 families: built-in fitting families per domain and part type (pipe, round and rectangular duct, tray, conduit: elbow, tee, tap, cross, transition, union, cap) compiled into core and mirrored in `library/` with the same `uid` (ADR 0019 §4) · families (blocked: M7-14.4)
+    - accept: a test keeps the compiled and library copies identical; every built-in fitting passes flex all at its size range ends
+  - [ ] M7-14.6 bim-model: `MepCurve` + `MepCurveType` bodies (kinds `mep_curve`, `mep_curve_type`), segments and size rounding, routing preferences, effective ends, body generation (round, rectangular, oval, tray, conduit; coarse centre line), `ferro.mep.*` curve codes (ADR 0019 §7.1–§7.4) · bim-model (blocked: M7-14.3)
+    - accept: `cargo test -p ferro-core mep_curve` passes: basic pipe body volume within `QUANTITY_REL_TOL`; zero-length and reversed effective ends fail `ferro.mep.curve_too_short`; DN 47 rounds up to DN 50 with `ferro.mep.size_rounded`; above the largest size fails `ferro.mep.size_out_of_range`; a non-line rigid curve fails `ferro.mep.invalid_curve`
+  - [ ] M7-14.7 bim-model: automatic fittings `model::mep::resolve_node` (elbow, transition, union, tee / tap, cross, split onto a curve body, no-fitting warning) and follow (ADR 0019 §7.5, §7.6) · bim-model (blocked: M7-14.5, M7-14.6)
+    - accept: `cargo test -p ferro-core mep::resolve_node` passes: an L of two DN 50 pipes gets one elbow at 90° and a 45° one at 45°; collinear DN 50 / DN 32 gets a transition; a T gets a tee, main = collinear pair; 5 curves at a node warn `ferro.mep.too_many_connections`; a type with no elbow rule warns `ferro.mep.no_fitting` and still commits; the same command twice gives the same fitting uids; moving the middle pipe of a U moves both elbows and stretches both legs in one undo step
+  - [ ] M7-14.8 bim-model: commands `create_pipe` / `create_duct` / `create_cable_tray` / `create_conduit`, `set_…`, `create_flex_pipe` / `create_flex_duct` (+ `set_…`), the twelve type commands, `connect_mep`, `create_mep_caps`, `regenerate_mep_fittings`; `place_family_instance` `connect` argument (ADR 0019 §9, §12.3) · bim-model (blocked: M7-14.7)
+    - accept: every command is in `valid_calls_cover_every_command` and passes the full scenario set (lesson M5-15.1/.2) plus the pinned fixture; `create_pipe` with 4 points and `slope: 1%` down gives 3 pipes, 2 elbows and end z = start z − 1 % of the run length within `VERTEX_TOL`; undo restores the document byte-equal
+  - [ ] M7-14.9 bim-model: `MepSystem` + `MepSystemType` (kinds `mep_system`, `mep_system_type`), `SystemClassification`, derived membership walk, system warnings; `create_mep_system_type`, `set_mep_system_type`, `create_mep_system`, `set_mep_system` (ADR 0019 §6) · bim-model (blocked: M7-14.8)
+    - accept: `cargo test -p ferro-core mep_system` passes: a sink + WC + pipes seeded as `sanitary` lists every connected pipe and fitting and stops at non-seed equipment; two systems reaching one pipe warn `ferro.mep.systems_overlap` and the lower uid wins; deleting all seeds warns `ferro.mep.system_empty`
+  - [ ] M7-14.10 ai-agents: MCP schemas for M7-14.8 / .9 (sizes and slopes converted at the edge), `tools.json`, `gen_python` (blocked: M7-14.8)
+    - accept: `python3 scripts/gen_python.py --check` passes; an agent script creates a duct run from an AHU connector to two air terminals with `create_duct` + `connect_mep`
+  - [ ] M7-14.11 interop: format bump (`connectors` on rows, four body kinds, family `mep` block, Form `mep.connectors`) with a migration test (blocked: M7-14.6)
+    - accept: a v(n) file loads unchanged; a saved MEP model reopens byte-equal
+  - [ ] M7-14.12 interop: IFC segments, fittings, `IfcDistributionPort` nested by `IfcRelNests`, `IfcRelConnectsPorts`, `IfcDistributionSystem` / `IfcDistributionCircuit`, insulation as `IfcCovering` (ADR 0019 §10) (blocked: M7-14.9)
+    - accept: `cargo test -p ferro-io ifc_mep` passes; exporting twice is identical; port GlobalIds stay equal after an unrelated edit
+  - [ ] M7-14.13 interop: Revit `RevitOp`s for pipes, ducts, trays, conduits, flex; fittings (mapped family or `New*Fitting` with `ferro.revit.fitting_substituted`); `Connector.ConnectTo`; system types and systems; insulation / lining; import with connectors and `PartType` (ADR 0019 §11) (blocked: M7-14.9)
+    - accept: `cargo test -p ferro-revit mep_plan` passes; on Revit: an exported L-shaped pipe run shows one connected elbow and the system in the System Browser
+  - [ ] M7-14.14 drawing-tools: Pipe, Duct, Cable Tray, Conduit tools with methods 1–6 in Tab order, VCB `d=`, `w=,h=`, `o=`, `s=`, `t=`; flex tools; connector `+` glyph snapping; accessory snap-into-curve; preview shows the fittings; tool briefs `docs/tools/pipe.md`, `duct.md`, `cable-tray.md`, `conduit.md` (ADR 0019 §12) (blocked: M7-14.8, M7-7.4)
+    - accept: in the app, Pipe tool: click a WC outlet `+`, two points in 3D, double-click → one `create_pipe` in the journal with 2 elbows previewed and committed; typing `o=3000` mid-run adds a riser
+  - [ ] M7-14.15 viewport-render: MEP draw records: coarse centre lines with fitting symbols, medium / fine bodies, insulation shell, system colours, open-connector glyphs (ADR 0019 §7.1, §8) (blocked: M7-14.6)
+    - accept: 2 000 pipe segments with fittings keep the D-62 frame budget; switching detail level never re-meshes
+  - [ ] M7-14.16 app-ui: Systems ribbon tab (HVAC, Plumbing & Piping, Electrical), keymap codes `DT`, `PI`, `CT`, `CN`, `FD`, `FP`, `AT`, `ME`; Properties and Type panel for MEP curves with routing preferences editor; System Browser dock panel (ADR 0019 §13) (blocked: M7-14.9)
+    - accept: on screen: select two fixtures → Create System → System Browser lists the system with its members; edit an elbow rule in the Type panel → one `set_pipe_type`
+  - [ ] M7-14.17 families: MEP starter sets with connectors: valves and dampers, air terminals, sprinkler, AHU / fan coil, sink, WC, floor drain, lighting fixture, panel board; TCVN sizes where they apply (blocked: M7-14.5, M7-7.12.1)
+    - accept: every family passes the library gate (M7-7.12.11) and each connector connects to a pipe or duct of its size
+  - [ ] M7-14.18 qa-release: corpus script with a plumbing run, a duct run and a cable tray run, systems and fittings; `ferro-cli check`; verification by a non-author (blocked: M7-14.9)
+    - accept: corpus fingerprint stable across two runs; `ferro-cli check` clean
+  - note: later ADRs: MEP calculation (flow, velocity, pressure, sizing), electrical circuits and panels, Generate Layout, placeholders, fabrication parts (ADR 0019 §1)
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

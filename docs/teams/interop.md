@@ -7,6 +7,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - `crates/ferro-revit/**`
 - `crates/ferro-ffi/**`
 - `revit-addin/**`
+- Since ADR 0019: IFC distribution ports (`IfcDistributionPort`, `IfcRelConnectsPorts`), systems (`IfcDistributionSystem` / `IfcDistributionCircuit`) and the Revit MEP mapping (`Pipe` / `Duct` / `CableTray` / `Conduit` / flex, fittings, `Connector.ConnectTo`, system types).
 
 ## Read first
 - Foundation 06 §6.1, §6.3 and §6.4.
