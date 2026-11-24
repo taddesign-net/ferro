@@ -638,6 +638,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                             mid: Some(p3(m.x, m.y, lvl)),
                         }
                     }
+                    // Revit walls cannot follow splines; the arc-wall
+                    // approximation is M7-7.11.15 (ADR 0014 §9).
+                    Curve::Nurbs(_) => continue,
                 };
                 // A wall attached to a level follows it in Revit, so its
                 // height is not part of the operation (no needless updates).

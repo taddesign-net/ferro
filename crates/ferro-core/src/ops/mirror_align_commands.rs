@@ -154,6 +154,7 @@ fn plan_length(c: &Curve) -> f64 {
             ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt()
         }
         Curve::Arc(a) => a.length(),
+        Curve::Nurbs(n) => n.length(),
     }
 }
 

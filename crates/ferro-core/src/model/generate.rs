@@ -146,6 +146,7 @@ impl WallLayout {
                 Vec2::new(b.x - a.x, b.y - a.y).length()
             }
             Curve::Arc(a) => a.length(),
+            Curve::Nurbs(_) => self.curve.length(),
         }
     }
 }
@@ -788,6 +789,11 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
                 out.issues.append(&mut issues);
                 arc_wall(lay, *id)
             }
+            Curve::Nurbs(_) => Err(GenIssue::error(
+                "ferro.algo.unsupported",
+                "walls on NURBS location curves are not supported yet",
+                *id,
+            )),
         };
         match result {
             Ok(body) => {

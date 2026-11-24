@@ -685,7 +685,7 @@ Snap one operand to another at Ferro's tolerance before a kernel call (D-06): ke
 
 ### `ferro_core::geom`
 
-Geometry layer (Foundation Spec ch. 2): planes, bounded curves, curve loops, profiles and surfaces. Values only: no identity, no document.
+Geometry layer (Foundation Spec ch. 2): planes, bounded curves (lines, arcs, NURBS), curve chains and loops, profiles and surfaces. Values only: no identity, no document.
 
 
 ### `ferro_core::geom::arc`
@@ -699,11 +699,17 @@ Geometry layer (Foundation Spec ch. 2): planes, bounded curves, curve loops, pro
 - fn `Arc::radius`
 - fn `Arc::normal`
 - fn `Arc::sweep`
+- fn `Arc::start_angle` — Angle of the start point from the plane X axis.
 - fn `Arc::length`
 - fn `Arc::is_closed`
 - fn `Arc::point_at` — Point at normalised parameter `t` ∈ [0, 1].
 - fn `Arc::start`
 - fn `Arc::end`
+- fn `Arc::derivatives_at` — First and second derivatives with respect to `t` (mm per unit `t`).
+- fn `Arc::closest_param` — Parameter of the point nearest `p`, clamped to the arc (the nearer
+- fn `Arc::sub_arc` — The part between parameters `t0 < t1`. Fails with `Degenerate` when
+- fn `Arc::with_sweep` — The arc with its sweep changed to `sweep` (same start), e.g. to
+- fn `Arc::bounding_box` — Box of the exact NURBS control hull (contains the arc).
 - fn `Arc::reversed` — Same arc traversed the other way.
 - fn `Arc::tessellate` — Polyline approximation with segments subtending at most `max_angle`
 
@@ -711,19 +717,54 @@ Geometry layer (Foundation Spec ch. 2): planes, bounded curves, curve loops, pro
 
 - const `TESSELLATION_ANGLE` — Angular step used when curves are approximated by polylines (radians).
 - enum `Curve` — Any bounded curve. Revit: `Curve`.
+- trait `CurveGeom` — The D-09 curve interface (Foundation 02 §2.4), implemented by `Line`,
 - fn `Curve::start`
 - fn `Curve::end`
 - fn `Curve::length`
 - fn `Curve::point_at`
 - fn `Curve::reversed`
 - fn `Curve::is_closed`
-- fn `Curve::tessellate` — Polyline approximation including both ends.
-- fn `Curve::transformed` — Lines transform exactly; arcs are only defined under conformal transforms.
+- fn `Curve::length_between` — Arc length (mm) between parameters `t0` and `t1` (negative when
+- fn `Curve::derivatives_at` — Derivatives of orders 1..=`order` at `t`, index 0 the first (mm per
+- fn `Curve::tangent_at` — Unit tangent at `t`; `None` where the derivative vanishes.
+- fn `Curve::curvature_at` — Curvature (1/mm) at `t`.
+- fn `Curve::closest_param` — Parameter of the nearest point.
+- fn `Curve::closest_point` — Nearest point on the curve.
+- fn `Curve::split_at` — Split at `t` into two curves of the same kind. Fails with
+- fn `Curve::sub_curve` — The part between parameters `t0 < t1`, of the same kind. Fails with
+- fn `Curve::bounding_box` — Box that contains the curve (the control hull's for arcs and NURBS).
+- fn `Curve::to_nurbs` — Exact NURBS form: degree 1 for a line, rational quadratic (≤ 90° per
+- fn `Curve::tessellate` — Polyline approximation including both ends at the facet preset:
+- fn `Curve::tessellate_with` — Polyline approximation including both ends under `spec` (chord and
+- fn `Curve::plane` — The plane of a planar curve: an arc's own plane, a NURBS curve's
+- fn `Curve::transformed` — Lines and NURBS transform exactly under any affine transform; arcs
+- fn `plane_through_points` — Plane through a point set: the first point, the farthest from it and the
+
+### `ferro_core::geom::curve_chain`
+
+- struct `CurveChain` — Connected curves, open or closed, planar or not (Rhino polycurve,
+- fn `CurveChain::from_curves` — Validates that there is at least one curve (`Degenerate`) and that
+- fn `CurveChain::from_polyline` — Polyline through `points` (open; repeat the first point to close
+- fn `CurveChain::curves` — The curves in order.
+- fn `CurveChain::into_curves` — The curves, consuming the chain.
+- fn `CurveChain::start` — First point.
+- fn `CurveChain::end` — Last point.
+- fn `CurveChain::is_closed` — `true` when the last end meets the first start within `VERTEX_TOL`.
+- fn `CurveChain::length` — Total exact length (mm).
+- fn `CurveChain::locate` — The curve index and its own parameter at the fraction `s ∈ [0, 1]`
+- fn `CurveChain::point_at` — Point at the fraction `s ∈ [0, 1]` of the chain's length.
+- fn `CurveChain::reversed` — Same chain traversed the other way.
+- fn `CurveChain::transformed` — Every curve transformed (see `Curve::transformed`).
+- fn `CurveChain::bounding_box` — Box containing every curve.
+- fn `CurveChain::tessellate` — Polyline at the facet preset (see `Curve::tessellate`), shared
+- fn `CurveChain::tessellate_with` — Polyline under `spec`, shared joints listed once, both ends included.
+- fn `CurveChain::plane` — The plane of a planar chain. Fails with `Degenerate` when all curves
+- fn `CurveChain::to_loop` — The closed chain as a loop. Fails with `LoopNotClosed` when open.
 
 ### `ferro_core::geom::curve_loop`
 
 - enum `Orientation` — Winding of a loop seen from the side its plane normal points to.
-- struct `CurveLoop` — A closed, connected chain of curves. Revit: `CurveLoop`.
+- struct `CurveLoop` — A closed, connected chain of curves; it may be non-planar (a
 - fn `CurveLoop::from_curves` — Validates connectivity (each end meets the next start within
 - fn `CurveLoop::from_polygon` — Closed polygon through `points` (do not repeat the first point).
 - fn `CurveLoop::curves`
@@ -751,10 +792,47 @@ Geometry layer (Foundation Spec ch. 2): planes, bounded curves, curve loops, pro
 - fn `Line::length`
 - fn `Line::direction`
 - fn `Line::point_at` — Point at normalised parameter `t` ∈ [0, 1].
+- fn `Line::derivative` — First derivative with respect to `t`: `end - start`.
+- fn `Line::sub_line` — The part between parameters `t0 < t1`. Fails with `ShortCurve` below
 - fn `Line::closest_param` — Parameter of the closest point, clamped to [0, 1].
 - fn `Line::reversed`
 - fn `Line::transformed`
 - fn `Line::bounding_box`
+
+### `ferro_core::geom::nurbs`
+
+- const `MAX_DEGREE` — Highest degree a [`NurbsCurve`] may have (Rhino's maximum).
+- struct `NurbsCurve` — A NURBS curve (ADR 0014 §1): degree 1–11, control points (mm), one
+- fn `NurbsCurve::from_parts` — Validated constructor (ADR 0014 §1.2). Fails with `InvalidNurbs`
+- fn `NurbsCurve::clamped_uniform` — Non-rational curve with clamped uniform knots on [0, 1]. Fails as
+- fn `NurbsCurve::degree` — Degree (1–11).
+- fn `NurbsCurve::control_points` — Control points (mm).
+- fn `NurbsCurve::weights` — Weights, one per control point (all 1 for a non-rational curve).
+- fn `NurbsCurve::knots` — Full clamped knot vector.
+- fn `NurbsCurve::is_rational` — `true` when some weight differs from 1.
+- fn `NurbsCurve::domain` — Knot domain `[knots[degree], knots[n]]`.
+- fn `NurbsCurve::knot_params` — Normalised parameters of the distinct inner knots (span joints,
+- fn `NurbsCurve::point_at` — Point at normalised parameter `t` ∈ [0, 1] (clamped).
+- fn `NurbsCurve::start` — First point.
+- fn `NurbsCurve::end` — Last point.
+- fn `NurbsCurve::is_closed` — `true` when the ends meet within `VERTEX_TOL`.
+- fn `NurbsCurve::derivatives_at` — Derivatives of orders 1..=`order` with respect to the normalised
+- fn `NurbsCurve::length` — Arc length (mm), adaptive Gauss–Legendre per knot span.
+- fn `NurbsCurve::length_between` — Arc length (mm) between normalised parameters `t0` and `t1`
+- fn `NurbsCurve::closest_param` — Normalised parameter of the point nearest `p`: samples on every knot
+- fn `NurbsCurve::closest_param_near` — Like [`NurbsCurve::closest_param`] but searching only from the
+- fn `NurbsCurve::reversed` — Same curve traversed the other way.
+- fn `NurbsCurve::transformed` — Exact image under any affine transform. Fails with `ShortCurve` when
+- fn `NurbsCurve::bounding_box` — Box of the control hull (contains the curve).
+- fn `NurbsCurve::split_at` — Split at normalised parameter `t` by knot insertion (A5.1). Fails with
+- fn `NurbsCurve::sub_curve` — The part between normalised parameters `t0 < t1`. Fails with
+- fn `NurbsCurve::elevated` — The same shape at a higher `degree` (Bezier decomposition and
+- fn `NurbsCurve::joined` — Joined with `other`, which must start where this curve ends (within
+- fn `NurbsCurve::from_line` — Exact NURBS of a line: degree 1, two control points.
+- fn `NurbsCurve::from_arc` — Exact rational quadratic NURBS of an arc, at most 90° per span
+- fn `find_span` — Knot span index of `u` for `n` control points of degree `p`
+- fn `basis_ders` — Basis functions and their derivatives up to `nd` (capped at `p`) at `u`
+- fn `uniform_knots` — Clamped uniform knots on [0, 1] for `n` control points.
 
 ### `ferro_core::geom::plane`
 
@@ -816,6 +894,12 @@ Exact geometric predicates (D-53). Every topological decision (left / right, ins
 - enum `Surface` — The exact surface carried by a B-rep face (D-39). v1: `Plane` and `Cylinder`;
 - fn `Surface::normal_at`
 - fn `Surface::is_planar`
+
+### `ferro_core::geom::tessellate`
+
+- struct `TessellationSpec` — How a curve is split into segments (ADR 0014 §2): a segment is split
+- fn `tessellate_arc` — Arc split by both the angle and the chord rule, both ends included.
+- fn `tessellate_nurbs` — Adaptive subdivision of a NURBS curve: every span starts with
 
 ### `ferro_core::math`
 

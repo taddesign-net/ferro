@@ -9,7 +9,8 @@ pub enum Orientation {
     Clockwise,
 }
 
-/// A closed, connected chain of curves. Revit: `CurveLoop`.
+/// A closed, connected chain of curves; it may be non-planar (a
+/// `Profile`'s loops may not). Revit: `CurveLoop`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CurveLoop {
     curves: Vec<Curve>,
