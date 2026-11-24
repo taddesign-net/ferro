@@ -331,7 +331,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - note: Mirror enabled by M7-7.1; text bold / italic / case wait for a text element
   - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release @agent-workspace-ui
 - [x] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner) @agent-workspace-ui · branch `m7/workspace-ui`
-  - note: Apply layers re-creates the type (new uid) until core has `set_wall_type` / `set_floor_type`; door / window types need an opening-types ADR
+  - note: Apply layers / Rename / Properties layer thickness edit the type in place with `set_wall_type` / `set_floor_type` (ADR 0018, branch `m7/w1-type-edit`); door / window types need an opening-types ADR
 - [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: `/agents` lists agents that called Ferro Link this session, not live connections; history not kept across restarts
 - [~] **M7-7 Core follow-ups (need their own ADR)** · note: Mirror / Align done (M7-7.1, M7-7.2); ADRs 0012–0018 accepted in wave 1 · elements: ADR 0015 (waves A / B / C; groups deferred, D-71)

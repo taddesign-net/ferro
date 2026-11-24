@@ -267,6 +267,20 @@ class SdkTest(unittest.TestCase):
             ferro.tools.set_name(element=5, name="North")
         self.assertEqual(f.requests[-1]["tool"], "set_name")
 
+    def test_type_set_edits_the_type_in_place(self):
+        f = self.fake(answers={
+            "get_element": {"id": 2, "uid": "u2", "category": "walls", "body": "wall_type", "layers": []},
+            "set_wall_type": {"result": {"element": 2, "instances": 3}},
+        })
+        doc = ferro.connect(home=f.home)
+        wt = doc.get(2)
+        self.assertIsInstance(wt, ferro.WallType)
+        r = wt.set(name="Ext 340", layers=[{"function": "structure", "thickness": "34cm"}])
+        self.assertEqual(r["result"], {"element": 2, "instances": 3})
+        self.assertEqual(f.requests[-1]["tool"], "set_wall_type")
+        self.assertEqual(f.requests[-1]["args"], {"wall_type": 2, "name": "Ext 340",
+                                                  "layers": [{"function": "structure", "thickness": "34cm"}]})
+
     def test_timeout(self):
         f = self.fake(delay=threading.Event())
         lk = link.Link(f.port, "secret", timeout=0.3)

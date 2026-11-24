@@ -227,19 +227,49 @@ impl FerroApp {
                     }
                     ElementBody::WallType(ferro_core::model::bim::WallType { structure })
                     | ElementBody::FloorType(ferro_core::model::bim::FloorType { structure }) => {
+                        let category = if matches!(e.body, ElementBody::FloorType(_)) {
+                            Category::Floors
+                        } else {
+                            Category::Walls
+                        };
                         ui.label("Thickness");
                         ui.label(units::length(&u, structure.thickness()));
                         ui.end_row();
-                        for l in &structure.layers {
+                        let mut edited = None;
+                        for (i, l) in structure.layers.iter().enumerate() {
                             ui.label(format!("{:?}", l.function));
                             let mat = l
                                 .material
                                 .and_then(|m| self.doc().get(m))
                                 .map(|m| m.label())
                                 .unwrap_or_else(|| "—".into());
-                            ui.label(format!("{}  {mat}", units::length(&u, l.thickness.mm())));
+                            ui.horizontal(|ui| {
+                                if let Some(mm) = layer_thickness_edit(ui, &u, id, i, l.thickness.mm()) {
+                                    let mut layers = structure.layers.clone();
+                                    layers[i].thickness = ferro_core::Length::from_mm(mm);
+                                    edited = Some(layers);
+                                }
+                                ui.label(mat);
+                            });
                             ui.end_row();
                         }
+                        if let Some(layers) = edited {
+                            self.run(crate::ui::type_edit::set_type_cmd(
+                                category,
+                                id,
+                                None,
+                                Some(layers),
+                            ));
+                        }
+                        ui.label("");
+                        if ui
+                            .button("Edit type…")
+                            .on_hover_text("Open the Type panel: layers, materials, name; every instance follows")
+                            .clicked()
+                        {
+                            crate::ui::type_edit::enter_type(self, category, id);
+                        }
+                        ui.end_row();
                         self.type_quantities_ui(ui, id);
                     }
                     ElementBody::Material(m) => {
@@ -386,4 +416,29 @@ impl FerroApp {
             ui.end_row();
         }
     }
+}
+
+/// Thickness field of layer `i` of type `type_id` (mm). Returns the new
+/// value once the edit is finished (drag released or value typed), so a
+/// drag is one `set_*_type` and one undo step.
+fn layer_thickness_edit(
+    ui: &mut egui::Ui,
+    u: &ferro_core::model::project_settings::ProjectUnits,
+    type_id: ElementId,
+    i: usize,
+    current: f64,
+) -> Option<f64> {
+    let key = egui::Id::unique(("ferro_prop_layer_thickness", type_id, i));
+    let mut mm: f64 = ui.ctx().data(|d| d.get_temp(key)).unwrap_or(current);
+    let r = units::length_drag(ui, u, &mut mm);
+    let mm = mm.max(0.0);
+    if r.dragged() {
+        ui.ctx().data_mut(|d| d.insert_temp(key, mm));
+        return None;
+    }
+    if !(r.drag_stopped() || r.changed()) {
+        return None;
+    }
+    ui.ctx().data_mut(|d| d.remove::<f64>(key));
+    ((mm - current).abs() > ferro_core::math::tol::VERTEX_TOL).then_some(mm)
 }

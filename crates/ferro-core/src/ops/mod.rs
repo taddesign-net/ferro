@@ -68,4 +68,6 @@ mod scenario_tests;
 #[cfg(test)]
 mod stress_tests;
 #[cfg(test)]
+mod type_edit_tests;
+#[cfg(test)]
 mod view_tests;

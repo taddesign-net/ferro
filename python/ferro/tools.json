@@ -1846,6 +1846,146 @@
       "name": "create_floor_type"
     },
     {
+      "description": "Edit a wall type in place (Revit Edit Type): it keeps its id and uid, and every wall of this type regenerates (one undo step). Omitted fields keep their value. Give either `layers` (the full new list, exterior face to interior face) or `thickness` (+ optional material id) for one layer, not both. Fails with ferro.model.wrong_type, ferro.model.invalid_structure (no layers, both given, negative layer, total under 0.5 mm), ferro.model.not_a_material, ferro.model.invalid_name, ferro.model.duplicate_name. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id (with thickness)",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "wall_type": {
+            "description": "Wall type id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "wall_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_wall_type"
+    },
+    {
+      "description": "Edit a floor type in place (layers from top to bottom), like set_wall_type: same id and uid, every floor of this type regenerates. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "floor_type": {
+            "description": "Floor type id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "layers": {
+            "items": {
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "finish",
+                    "membrane"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material id",
+                  "type": "integer"
+                },
+                "thickness": {
+                  "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "function",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "material": {
+            "description": "Optional material id (with thickness)",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "floor_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_floor_type"
+    },
+    {
       "description": "Create a straight wall from start to end (z ignored; the base is the level elevation + base_offset). The exterior face is on the LEFT of the direction of travel, so draw outer walls clockwise seen from above (as in Revit). Height: top_level (+ top_offset), else height (default 3 m). Default type \"Generic - 200mm\". Returns {element}.",
       "inputSchema": {
         "properties": {

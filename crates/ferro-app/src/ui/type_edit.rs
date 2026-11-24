@@ -9,12 +9,10 @@
 //!   layer swatch, the edited type's instances are highlighted and every
 //!   other element is ghosted.
 //!
-//! Every change is a command run through `FerroApp::run`: `set_name`,
-//! `set_parameter`, `set_element_type`, `create_wall_type` /
-//! `create_floor_type`. There is no command that edits a type's layers in
-//! place yet, so *Apply layers* re-creates the type with the new layers and
-//! moves its instances to it in one undo step (the type keeps its name and
-//! its parameters, but gets a new id).
+//! Every change is a command run through `FerroApp::run`:
+//! `set_wall_type` / `set_floor_type` (rename, layers; the type keeps its
+//! id and uid, ADR 0018), `set_parameter`, `set_element_type`,
+//! `create_wall_type` / `create_floor_type` (Duplicate).
 
 use crate::app::FerroApp;
 use crate::ui::dock::{open_panel, DockPanel};
@@ -23,8 +21,10 @@ use crate::units;
 use eframe::egui::{self, Color32, CornerRadius, Margin, RichText, Sense, Stroke, Vec2};
 use ferro_core::model::bim::{CompoundLayer, CompoundStructure, LayerFunction};
 use ferro_core::model::{keys, Category, Document, Element, ElementBody};
-use ferro_core::ops::bim_commands::{CreateFloorType, CreateWallType, SetElementType};
-use ferro_core::ops::commands::{AnyCommand, DeleteElements, SetName, SetParameter};
+use ferro_core::ops::bim_commands::{
+    CreateFloorType, CreateWallType, SetElementType, SetFloorType, SetWallType,
+};
+use ferro_core::ops::commands::{AnyCommand, SetParameter};
 use ferro_core::{ElementId, ParamValue};
 use std::collections::{HashMap, HashSet};
 
@@ -186,6 +186,35 @@ fn create_type_cmd(category: Category, name: String, layers: Vec<CompoundLayer>)
             thickness: None,
             material: None,
             layers: Some(layers),
+        }
+        .into()
+    }
+}
+
+/// `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
+/// and / or layers).
+pub fn set_type_cmd(
+    category: Category,
+    type_id: ElementId,
+    name: Option<String>,
+    layers: Option<Vec<CompoundLayer>>,
+) -> AnyCommand {
+    if category == Category::Floors {
+        SetFloorType {
+            floor_type: type_id,
+            name,
+            thickness: None,
+            material: None,
+            layers,
+        }
+        .into()
+    } else {
+        SetWallType {
+            wall_type: type_id,
+            name,
+            thickness: None,
+            material: None,
+            layers,
         }
         .into()
     }
@@ -705,7 +734,7 @@ fn edited_body(
         }
         if ui
             .selectable_label(draft.rename.is_some(), "Rename")
-            .on_hover_text("Rename this type (set_name)")
+            .on_hover_text("Rename this type (set_wall_type / set_floor_type)")
             .clicked()
         {
             draft.rename = match draft.rename {
@@ -865,8 +894,8 @@ fn edited_body(
     if changed {
         ui.horizontal(|ui| {
             let tip = format!(
-                "Re-create the type with these layers and move its {} to it, in one undo step \
-                 (no command edits a type's layers in place yet)",
+                "Edit the type in place (set_wall_type / set_floor_type): its {} \
+                 regenerate, one undo step",
                 plural(count, "instance")
             );
             if ui
@@ -1005,11 +1034,12 @@ fn rename(app: &mut FerroApp, category: Category, type_id: ElementId, name: &str
     run_group(
         app,
         "Rename type",
-        vec![SetName {
-            element: type_id,
-            name: Some(name.to_string()),
-        }
-        .into()],
+        vec![set_type_cmd(
+            category,
+            type_id,
+            Some(name.to_string()),
+            None,
+        )],
     );
 }
 
@@ -1056,93 +1086,28 @@ fn swap_to(app: &mut FerroApp, type_id: ElementId, elements: &[ElementId]) {
     }
 }
 
-/// Re-create `type_id` with `layers` under the same name and parameters
-/// and move its instances to the new type, in one undo step.
+/// Give `type_id` new `layers` in place (`set_wall_type` /
+/// `set_floor_type`): it keeps its id, uid, name and parameters, and its
+/// instances regenerate, in one undo step.
 fn apply_layers(
     app: &mut FerroApp,
     category: Category,
     type_id: ElementId,
     layers: Vec<CompoundLayer>,
 ) {
-    if app.python.is_some() {
-        app.say("Wait for the running script to finish", true);
-        return;
-    }
-    let Some(old) = app.doc().get(type_id).cloned() else {
+    let Some(base) = app.doc().get(type_id).map(|e| e.label()) else {
         return;
     };
-    let instances = instances_of(app.doc(), type_id);
-    let base = old.label();
-    let temp = unique_type_name(app.doc(), category, &format!("{base} (edited)"));
-    let keep = app.selection.clone();
-    let opened = app.session.begin_group("Edit type", app.ctx());
-    let mut ok = app.run(create_type_cmd(category, temp.clone(), layers));
-    let new = if ok {
-        type_named(app.doc(), category, &temp)
-    } else {
-        None
-    };
-    ok &= new.is_some();
-    if let Some(new) = new {
-        let params: Vec<AnyCommand> = old
-            .params
-            .iter()
-            .filter(|(k, _)| keys::is_valid(k) && !keys::is_read_only(k))
-            .map(|(k, v)| {
-                SetParameter {
-                    element: new,
-                    key: k.clone(),
-                    value: v.clone(),
-                }
-                .into()
-            })
-            .collect();
-        let swaps = instances.iter().map(|i| {
-            SetElementType {
-                element: *i,
-                element_type: new,
-            }
-            .into()
-        });
-        let rest: Vec<AnyCommand> = params
-            .into_iter()
-            .chain(swaps)
-            .chain([
-                DeleteElements {
-                    elements: vec![type_id],
-                }
-                .into(),
-                SetName {
-                    element: new,
-                    name: old.name.clone(),
-                }
-                .into(),
-            ])
-            .collect();
-        ok = ok && rest.into_iter().all(|c| app.run(c));
-    }
-    if opened {
-        if ok {
-            app.session.end_group();
-        } else {
-            app.session.cancel_group();
-        }
-        app.refresh_view();
-    }
-    app.selection = keep;
-    match (ok, new) {
-        (true, Some(new)) => {
-            enter_type(app, category, new);
-            app.say(
-                format!(
-                    "Type {base} updated: {} changed",
-                    plural(instances.len(), "element")
-                ),
-                false,
-            );
-        }
-        _ if !opened => {}
-        _ => app.say(format!("Type {base} not changed"), true),
+    let n = instances_of(app.doc(), type_id).len();
+    if run_group(
+        app,
+        "Edit type",
+        vec![set_type_cmd(category, type_id, None, Some(layers))],
+    ) {
+        app.say(
+            format!("Type {base} updated: {} changed", plural(n, "element")),
+            false,
+        );
     }
 }
 
@@ -1279,41 +1244,37 @@ mod tests {
     }
 
     #[test]
-    fn re_created_type_keeps_name_and_instances() {
-        // The command sequence of `apply_layers`, run in one group.
-        let (mut s, [thick, _, w1, w2, ..]) = project();
+    fn edited_type_keeps_id_uid_and_instances() {
+        // The commands of `apply_layers` and `rename`.
+        let (mut s, [thick, _, w1, w2, ft, f, ..]) = project();
+        let uid = s.doc().get(thick).map(|e| e.uid);
+        let layers = vec![
+            CompoundLayer {
+                function: LayerFunction::Finish,
+                thickness: ferro_core::Length::from_mm(20.0),
+                material: None,
+            },
+            CompoundLayer {
+                function: LayerFunction::Structure,
+                thickness: ferro_core::Length::from_mm(200.0),
+                material: None,
+            },
+        ];
         let ctx = ExecContext::user();
-        assert!(s.begin_group("Edit type", ctx.clone()));
-        let new = run(
-            &mut s,
-            "create_wall_type",
-            json!({"name":"Wall 300 (edited)","layers":[
-                {"function":"finish","thickness":20},
-                {"function":"structure","thickness":200},
-                {"function":"finish","thickness":20}]}),
-        );
-        for w in [w1, w2] {
-            run(
-                &mut s,
-                "set_element_type",
-                json!({"element":w,"element_type":new}),
-            );
-        }
-        s.execute(
-            DeleteElements {
-                elements: vec![thick],
-            }
-            .into(),
-            &ctx,
-        )
-        .expect("type no longer used");
-        run(&mut s, "set_name", json!({"element":new,"name":"Wall 300"}));
-        s.end_group();
+        let edit = set_type_cmd(Category::Walls, thick, None, Some(layers));
+        s.execute(edit, &ctx).expect("layers");
+        let rename = set_type_cmd(Category::Walls, thick, Some("Wall 220".into()), None);
+        s.execute(rename, &ctx).expect("rename");
+        let floor = set_type_cmd(Category::Floors, ft, Some("Slab 2".into()), None);
+        s.execute(floor, &ctx).expect("floor rename");
         let doc = s.doc();
-        assert_eq!(type_named(doc, Category::Walls, "Wall 300"), Some(new));
-        assert_eq!(instances_of(doc, new), vec![w1, w2]);
-        let st = doc.get(new).and_then(structure_of).expect("structure");
-        assert!((st.thickness() - 240.0).abs() < 1e-9);
+        assert_eq!(type_named(doc, Category::Walls, "Wall 220"), Some(thick));
+        assert_eq!(doc.get(thick).map(|e| e.uid), uid);
+        assert_eq!(instances_of(doc, thick), vec![w1, w2]);
+        let st = doc.get(thick).and_then(structure_of).expect("structure");
+        assert!((st.thickness() - 220.0).abs() < 1e-9);
+        assert_eq!(type_named(doc, Category::Floors, "Slab 2"), Some(ft));
+        assert_eq!(instances_of(doc, ft), vec![f]);
     }
 
     /// The whole app headless (no GPU): double-click a wall, ghosting and
@@ -1396,21 +1357,35 @@ mod tests {
                 },
             ],
         );
-        let a2 = type_named(app.doc(), Category::Walls, "A").expect("A again");
-        assert_ne!(a2, a);
-        assert_eq!(instances_of(app.doc(), a2), walls_a);
+        let thick = |app: &FerroApp| {
+            app.doc()
+                .get(a)
+                .and_then(structure_of)
+                .map(|s| s.thickness())
+                .unwrap_or_default()
+        };
+        assert_eq!(type_named(app.doc(), Category::Walls, "A"), Some(a));
+        assert!((thick(&app) - 265.0).abs() < 1e-9);
+        assert_eq!(instances_of(app.doc(), a), walls_a);
         assert_eq!(
             app.editing,
             Some(EditState::Type {
                 category: Category::Walls,
-                type_id: a2
+                type_id: a
             })
         );
         frames(&mut app, 2);
         app.undo();
         frames(&mut app, 2);
-        assert_eq!(instances_of(app.doc(), a), walls_a, "one undo step");
-        assert_eq!(app.editing, None, "the edited type is gone after undo");
+        assert!((thick(&app) - 200.0).abs() < 1e-9, "one undo step");
+        assert_eq!(
+            app.editing,
+            Some(EditState::Type {
+                category: Category::Walls,
+                type_id: a
+            }),
+            "the type survives undo, so editing goes on"
+        );
 
         // Duplicate, then swap the B wall to the copy.
         enter_type(&mut app, Category::Walls, a);

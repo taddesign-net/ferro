@@ -634,6 +634,36 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             json!({"name": "F0", "thickness": 0}),
             "ferro.model.invalid_structure",
         ),
+        (
+            "set_wall_type",
+            json!({"wall_type": ft, "thickness": 100}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": 9999, "thickness": 100}),
+            "ferro.model.not_found",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": wt, "layers": []}),
+            "ferro.model.invalid_structure",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": wt, "thickness": 0.49}),
+            "ferro.model.invalid_structure",
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": wt, "thickness": 100}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": ft, "name": "  "}),
+            "ferro.model.invalid_name",
+        ),
         // walls
         (
             "create_wall",
@@ -1197,6 +1227,10 @@ fn tolerance_edges_accept_just_above_the_limit() {
             json!({"name": "Thin", "thickness": 0.51}),
         ),
         (
+            "set_floor_type",
+            json!({"floor_type": f.ft, "thickness": 0.51}),
+        ),
+        (
             "offset_face",
             json!({"element": bx, "face": top, "distance": 0.51}),
         ),
@@ -1538,6 +1572,17 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "create_floor_type",
             json!({"name": "Deck", "layers": [{"function": "finish", "thickness": 20}, {"function": "structure", "thickness": 180}]}),
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": f.wt, "name": "Ext 340", "layers": [
+                {"function": "finish", "thickness": 20, "material": f.mat},
+                {"function": "structure", "thickness": 300, "material": f.mat},
+                {"function": "finish", "thickness": 20}]}),
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": f.ft, "thickness": 300, "material": f.mat}),
         ),
         (
             "create_wall",
