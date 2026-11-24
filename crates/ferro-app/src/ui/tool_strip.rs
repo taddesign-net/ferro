@@ -6,11 +6,12 @@
 //! enabled when no command runs. Drawing tools are enabled when a Form is
 //! being edited or nothing is selected (drawing then creates a Form), as in
 //! Revit's in-place mass editor. While a command runs every button but its
-//! own is dimmed.
+//! own is dimmed. The buttons come from the command registry
+//! (`registry::TOOL_STRIP`, ADR 0022).
 
 use super::icons::{self, Icon};
+use super::registry;
 use crate::app::FerroApp;
-use crate::keymap::Target;
 use crate::tools::ToolKind;
 use eframe::egui::{self, Color32, CornerRadius, Margin, Sense, Stroke, Vec2};
 
@@ -18,34 +19,6 @@ use eframe::egui::{self, Color32, CornerRadius, Margin, Sense, Stroke, Vec2};
 pub const WIDTH: f32 = 40.0;
 /// Side of one button, points.
 const BUTTON: f32 = 32.0;
-
-/// One entry of the strip.
-#[derive(Debug, Clone, Copy)]
-enum Item {
-    Tool(ToolKind),
-    Gap,
-}
-
-/// Modify tools, then drawing tools.
-const ITEMS: [Item; 17] = [
-    Item::Tool(ToolKind::Move),
-    Item::Tool(ToolKind::Rotate),
-    Item::Tool(ToolKind::Scale),
-    Item::Tool(ToolKind::Mirror),
-    Item::Tool(ToolKind::Align),
-    Item::Tool(ToolKind::Offset),
-    Item::Tool(ToolKind::Eraser),
-    Item::Tool(ToolKind::Paint),
-    Item::Tool(ToolKind::Tape),
-    Item::Gap,
-    Item::Tool(ToolKind::Line),
-    Item::Tool(ToolKind::Rectangle),
-    Item::Tool(ToolKind::Circle),
-    Item::Tool(ToolKind::Arc),
-    Item::Tool(ToolKind::Polygon),
-    Item::Tool(ToolKind::PushPull),
-    Item::Gap,
-];
 
 /// Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
 pub fn is_drawing_tool(k: ToolKind) -> bool {
@@ -116,9 +89,21 @@ pub fn icon_button(
     resp
 }
 
+/// A thin separator line between strip sections.
+fn gap(ui: &mut egui::Ui) {
+    ui.add_space(3.0);
+    let w = ui.available_width();
+    let (r, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
+    ui.painter().hline(
+        r.x_range().shrink(6.0),
+        r.center().y,
+        ui.visuals().widgets.noninteractive.bg_stroke,
+    );
+    ui.add_space(3.0);
+}
+
 /// Draw the Tool Strip into `ui` (the left side of the Viewport tab).
 pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
-    let draw_ok = drawing_enabled(app);
     let dim = super::options_bar::dim_now(app);
     app.dimmed.tool_strip = dim;
     let mut pick = None;
@@ -127,56 +112,33 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.0);
             ui.vertical_centered(|ui| {
-                for item in ITEMS {
-                    match item {
-                        Item::Gap => {
-                            ui.add_space(3.0);
-                            let w = ui.available_width();
-                            let (r, _) =
-                                ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
-                            ui.painter().hline(
-                                r.x_range().shrink(6.0),
-                                r.center().y,
-                                ui.visuals().widgets.noninteractive.bg_stroke,
-                            );
-                            ui.add_space(3.0);
-                        }
-                        Item::Tool(k) => {
-                            let running = app.tool.kind == k;
-                            let enabled = running || (!dim && (!is_drawing_tool(k) || draw_ok));
-                            let key = app.keymap.label_for(Target::from_tool(k));
-                            let tip = if key.is_empty() {
-                                k.label().to_string()
-                            } else {
-                                format!("{} ({key})", k.label())
-                            };
-                            let r = icon_button(
-                                ui,
-                                Icon::of_tool(k),
-                                app.tool.kind == k,
-                                enabled,
-                                BUTTON,
-                            );
-                            let r = if enabled {
-                                r.on_hover_text(tip)
-                            } else if dim {
-                                r.on_hover_text(format!(
-                                    "{tip} — finish or cancel the running command first (Esc)"
-                                ))
-                            } else {
-                                r.on_hover_text(format!(
-                                    "{tip} — draws when nothing is selected or inside a Form being edited (double-click a Form)"
-                                ))
-                            };
-                            if r.clicked() && !running {
-                                pick = Some(k);
-                            }
-                        }
+                for item in registry::TOOL_STRIP {
+                    let Some(e) = item.and_then(registry::get) else {
+                        gap(ui);
+                        continue;
+                    };
+                    let st = e.state(app);
+                    let running = st.on;
+                    let enabled = running || (!dim && st.enabled.is_ok());
+                    let tip = e.tooltip(app);
+                    let r = icon_button(ui, e.icon, running, enabled, BUTTON);
+                    let r = if enabled {
+                        r.on_hover_text(tip)
+                    } else if dim {
+                        r.on_hover_text(format!(
+                            "{tip} — finish or cancel the running command first (Esc)"
+                        ))
+                    } else {
+                        let why = st.enabled.err().unwrap_or_default();
+                        r.on_hover_text(format!("{tip} — {why}"))
+                    };
+                    if r.clicked() && !running {
+                        pick = Some(e);
                     }
                 }
             });
         });
-    if let Some(k) = pick {
-        app.set_tool(k);
+    if let Some(e) = pick {
+        registry::invoke(app, e);
     }
 }

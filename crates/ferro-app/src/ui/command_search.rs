@@ -4,7 +4,8 @@
 //! edits. The list comes from [`catalogue`], which the command palette
 //! (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views,
 //! levels, elements and settings, matched by name, by keymap shortcut and
-//! by AutoCAD alias ([`ALIASES`]).
+//! by AutoCAD alias ([`aliases`]). Built-in entries come from the command
+//! registry (ADR 0022).
 //!
 //! A Revit two-letter code typed within [`SEQUENCE_WINDOW_S`] still runs at
 //! once when no other command's name starts with those letters (`WA` runs
@@ -13,9 +14,10 @@
 //! While a command waits for a value, digits and anything typed after a
 //! digit go to the value box, not here.
 
+pub use super::registry::AppCommand;
+use super::registry::{self, Run};
 use crate::app::FerroApp;
-use crate::app_settings::OrbitStyle;
-use crate::keymap::{KeyScheme, Target, SEQUENCE_WINDOW_S};
+use crate::keymap::{Target, SEQUENCE_WINDOW_S};
 use eframe::egui::{self, Key, Modifiers, Pos2, RichText, Vec2};
 use ferro_core::ElementId;
 
@@ -47,34 +49,6 @@ impl EntryKind {
             EntryKind::Element => "element",
         }
     }
-}
-
-/// An app command reachable from the Ribbon that is not a keymap target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AppCommand {
-    Copy,
-    Paste,
-    SelectAll,
-    Undo,
-    Redo,
-    Save,
-    Open,
-    NewProject,
-    Home,
-    SectionBox,
-    ClearSection,
-    PlanSection,
-    FlipSection,
-    New3dView,
-    ProjectSettings,
-    ResetLayout,
-    ShowVoids,
-    Parallel,
-    About,
-    ConnectAgent,
-    Palette,
-    KeyScheme(KeyScheme),
-    Orbit(OrbitStyle),
 }
 
 /// What running an entry does.
@@ -132,125 +106,38 @@ impl Entry {
     }
 }
 
-/// AutoCAD command aliases, mapped only to what Ferro has (TR, EX and F
-/// have no Ferro tool and are left out; F stays SketchUp's Offset key).
-pub const ALIASES: &[(&str, SearchAction)] = &[
-    ("L", SearchAction::Target(Target::Line)),
-    ("PL", SearchAction::Target(Target::Line)),
-    ("POL", SearchAction::Target(Target::Polygon)),
-    ("C", SearchAction::Target(Target::Circle)),
-    ("A", SearchAction::Target(Target::Arc)),
-    ("REC", SearchAction::Target(Target::Rectangle)),
-    ("M", SearchAction::Target(Target::Move)),
-    ("CO", SearchAction::Command(AppCommand::Copy)),
-    ("CP", SearchAction::Command(AppCommand::Copy)),
-    ("RO", SearchAction::Target(Target::Rotate)),
-    ("MI", SearchAction::Target(Target::Mirror)),
-    ("MM", SearchAction::Target(Target::Mirror)),
-    ("AL", SearchAction::Target(Target::Align)),
-    ("SC", SearchAction::Target(Target::Scale)),
-    ("O", SearchAction::Target(Target::Offset)),
-    ("E", SearchAction::Target(Target::Eraser)),
-    ("DI", SearchAction::Target(Target::Tape)),
-    ("EXT", SearchAction::Target(Target::PushPull)),
-    ("SU", SearchAction::Target(Target::Subtract)),
-    ("UNI", SearchAction::Target(Target::Unite)),
-    ("IN", SearchAction::Target(Target::Intersect)),
-    ("Z", SearchAction::Target(Target::ZoomExtents)),
-    ("U", SearchAction::Command(AppCommand::Undo)),
-    ("LA", SearchAction::Command(AppCommand::ProjectSettings)),
-];
-
-/// The aliases of `action`.
-pub fn aliases_of(action: SearchAction) -> Vec<&'static str> {
-    ALIASES
+/// Every AutoCAD alias of the registry and what it runs.
+#[cfg(test)]
+pub fn aliases() -> Vec<(&'static str, SearchAction)> {
+    registry::ENTRIES
         .iter()
-        .filter(|(_, a)| *a == action)
-        .map(|(k, _)| *k)
+        .filter_map(|e| e.action().map(|a| (e, a)))
+        .flat_map(|(e, a)| e.aliases.iter().map(move |k| (*k, a)))
         .collect()
 }
 
-/// Every built-in command entry (no document content): tools, ribbon
-/// commands and settings.
+/// Every built-in command entry (no document content), generated from the
+/// command registry: tools, ribbon commands and settings.
 fn command_entries() -> Vec<Entry> {
-    use AppCommand as C;
-    let mut v: Vec<Entry> = Target::ALL
-        .into_iter()
-        .map(|t| {
-            let kind = if t.tool().is_some() {
-                EntryKind::Tool
-            } else {
-                EntryKind::Command
+    registry::ENTRIES
+        .iter()
+        .filter_map(|e| {
+            let action = e.action()?;
+            let kind = match e.run {
+                Run::Target(t) if t.tool().is_some() => EntryKind::Tool,
+                Run::App(
+                    AppCommand::ProjectSettings
+                    | AppCommand::ResetLayout
+                    | AppCommand::KeyScheme(_)
+                    | AppCommand::Orbit(_),
+                ) => EntryKind::Setting,
+                _ => EntryKind::Command,
             };
-            Entry::new(t.label(), kind, SearchAction::Target(t))
+            let mut entry = Entry::new(e.search_label(), kind, action);
+            entry.aliases = e.aliases.to_vec();
+            Some(entry)
         })
-        .collect();
-    // Palette entries that create elements with default parameters.
-    for i in 0..super::palette_create::ENTRIES.len() {
-        if let Ok(i) = u16::try_from(i) {
-            let t = Target::Create(i);
-            v.push(Entry::new(
-                t.label(),
-                EntryKind::Command,
-                SearchAction::Target(t),
-            ));
-        }
-    }
-    for (label, c) in [
-        ("Copy", C::Copy),
-        ("Paste", C::Paste),
-        ("Select all", C::SelectAll),
-        ("Undo", C::Undo),
-        ("Redo", C::Redo),
-        ("Save", C::Save),
-        ("Open", C::Open),
-        ("New project", C::NewProject),
-        ("Home (Start screen)", C::Home),
-        ("Section Box", C::SectionBox),
-        ("Clear section", C::ClearSection),
-        ("Plan section", C::PlanSection),
-        ("Flip section", C::FlipSection),
-        ("New 3D view", C::New3dView),
-        ("Show voids", C::ShowVoids),
-        ("Parallel projection", C::Parallel),
-        ("Command palette", C::Palette),
-        ("About Ferro", C::About),
-        ("Connect an AI agent", C::ConnectAgent),
-    ] {
-        v.push(Entry::new(
-            label,
-            EntryKind::Command,
-            SearchAction::Command(c),
-        ));
-    }
-    v.push(Entry::new(
-        "Project settings",
-        EntryKind::Setting,
-        SearchAction::Command(C::ProjectSettings),
-    ));
-    v.push(Entry::new(
-        "Reset layout",
-        EntryKind::Setting,
-        SearchAction::Command(C::ResetLayout),
-    ));
-    for s in KeyScheme::ALL {
-        v.push(Entry::new(
-            format!("Keyboard shortcuts: {}", s.label()),
-            EntryKind::Setting,
-            SearchAction::Command(C::KeyScheme(s)),
-        ));
-    }
-    for s in OrbitStyle::ALL {
-        v.push(Entry::new(
-            format!("Orbit style: {}", s.label()),
-            EntryKind::Setting,
-            SearchAction::Command(C::Orbit(s)),
-        ));
-    }
-    for e in &mut v {
-        e.aliases = aliases_of(e.action);
-    }
-    v
+        .collect()
 }
 
 /// The whole catalogue for `app`: commands with their keymap keys, plugin
@@ -443,7 +330,6 @@ impl FerroApp {
 
     /// Run a catalogue entry's action.
     pub(crate) fn run_search_action(&mut self, a: SearchAction) {
-        use AppCommand as C;
         match a {
             SearchAction::Target(t) => self.run_target(t),
             SearchAction::View(id) => self.activate_view(id),
@@ -456,62 +342,7 @@ impl FerroApp {
                 self.end_command();
                 self.selection = std::iter::once(id).collect();
             }
-            SearchAction::Command(c) => {
-                if !matches!(c, C::Undo | C::Redo) {
-                    self.end_command();
-                }
-                match c {
-                    C::Copy => {
-                        let mut v: Vec<ElementId> = self.selection.iter().copied().collect();
-                        v.sort();
-                        self.clipboard = v;
-                        self.paste();
-                    }
-                    C::Paste => self.paste(),
-                    C::SelectAll => {
-                        self.selection = self
-                            .doc()
-                            .elements()
-                            .filter(|e| e.geometry().is_some())
-                            .map(|e| e.id)
-                            .collect();
-                    }
-                    C::Undo => self.undo(),
-                    C::Redo => self.redo(),
-                    C::Save => self.save(),
-                    C::Open => self.open_dialog(),
-                    C::NewProject => self.new_document(),
-                    C::Home => self.show_start = true,
-                    C::SectionBox => self.toggle_section_box(),
-                    C::ClearSection => {
-                        self.clear_section();
-                    }
-                    C::PlanSection => self.plan_section(),
-                    C::FlipSection => {
-                        if let Some(mut p) = self.section {
-                            p.normal = -p.normal;
-                            self.set_section(Some(p));
-                        }
-                    }
-                    C::New3dView => self.new_3d_view(),
-                    C::ProjectSettings => {
-                        self.project_settings.get_or_insert_with(Default::default);
-                    }
-                    C::ResetLayout => super::dock::reset_layout(self),
-                    C::ShowVoids => self.show_voids = !self.show_voids,
-                    C::Parallel => self.camera.parallel = !self.camera.parallel,
-                    C::About => self.show_about = true,
-                    C::ConnectAgent => self.show_agents = true,
-                    C::Palette => self.palette = Some(String::new()),
-                    C::KeyScheme(s) => self.set_scheme(s),
-                    C::Orbit(s) => {
-                        self.settings.orbit_style = s;
-                        if let Err(e) = self.settings.save() {
-                            self.say(format!("Could not save the settings: {e}"), true);
-                        }
-                    }
-                }
-            }
+            SearchAction::Command(c) => self.run_app_command(c),
         }
     }
 }
@@ -730,7 +561,7 @@ fn tool_action(k: crate::tools::ToolKind) -> SearchAction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::keymap::Keymap;
+    use crate::keymap::{KeyScheme, Keymap};
     use crate::tools::ToolKind;
 
     fn cat() -> Vec<Entry> {
@@ -829,12 +660,13 @@ mod tests {
 
     #[test]
     fn alias_table_maps_only_to_what_ferro_has() {
-        let mut keys: Vec<&str> = ALIASES.iter().map(|(k, _)| *k).collect();
+        let all = aliases();
+        let mut keys: Vec<&str> = all.iter().map(|(k, _)| *k).collect();
         let n = keys.len();
         keys.sort();
         keys.dedup();
         assert_eq!(keys.len(), n, "an alias is listed twice");
-        for (k, a) in ALIASES {
+        for (k, a) in &all {
             assert!(k.chars().all(|c| c.is_ascii_uppercase()), "{k}");
             match a {
                 SearchAction::Target(t) => assert!(Target::ALL.contains(t), "{k}"),
@@ -844,11 +676,11 @@ mod tests {
         }
         for missing in ["TR", "EX", "F"] {
             assert!(
-                !ALIASES.iter().any(|(k, _)| *k == missing),
+                !all.iter().any(|(k, _)| *k == missing),
                 "{missing} has no Ferro tool"
             );
         }
-        let find = |k: &str| ALIASES.iter().find(|(a, _)| *a == k).map(|(_, x)| *x);
+        let find = |k: &str| all.iter().find(|(a, _)| *a == k).map(|(_, x)| *x);
         assert_eq!(find("L"), Some(tool_action(ToolKind::Line)));
         assert_eq!(find("RO"), Some(tool_action(ToolKind::Rotate)));
         assert_eq!(find("SC"), Some(tool_action(ToolKind::Scale)));

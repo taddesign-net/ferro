@@ -43,6 +43,7 @@ pub mod options_bar;
 pub mod palette_create;
 pub mod project_browser;
 pub mod properties;
+pub mod registry;
 pub mod ribbon;
 pub mod section_grip;
 pub mod start;

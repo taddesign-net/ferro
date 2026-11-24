@@ -77,6 +77,7 @@ pub enum Target {
 }
 
 impl Target {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub const ALL: [Target; 34] = [
         Target::Select,
         Target::Line,
@@ -157,6 +158,7 @@ impl Target {
     }
 
     /// The target that activates a tool.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn from_tool(k: ToolKind) -> Target {
         Target::ALL
             .into_iter()
@@ -195,13 +197,6 @@ pub enum KeyScheme {
 
 impl KeyScheme {
     pub const ALL: [KeyScheme; 3] = [KeyScheme::Ferro, KeyScheme::SketchUp, KeyScheme::Revit];
-    pub fn label(self) -> &'static str {
-        match self {
-            KeyScheme::SketchUp => "SketchUp",
-            KeyScheme::Revit => "Revit",
-            KeyScheme::Ferro => "Ferro (SketchUp + Revit codes)",
-        }
-    }
 }
 
 /// SketchUp defaults, plus Ferro's own keys for tools SketchUp has no key for.

@@ -1,7 +1,8 @@
 //! Elements the command palette creates with default parameters, for
 //! element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry
 //! builds one command from the document and the active level; the palette
-//! lists entries after the built-in targets (`Target::Create`).
+//! lists entries after the built-in targets (`Target::Create`), and each has
+//! its Ribbon button through the command registry (ADR 0022).
 
 use crate::app::FerroApp;
 use ferro_core::{AnyCommand, Document, ElementId};
@@ -12,6 +13,8 @@ mod envelope;
 /// returns `None` when the document cannot supply the defaults (no level,
 /// no host).
 pub(crate) struct CreateEntry {
+    /// Stable id, the same as its command registry entry's id.
+    pub id: &'static str,
     pub label: &'static str,
     pub build: fn(&Document, Option<ElementId>) -> Option<AnyCommand>,
 }
@@ -19,46 +22,57 @@ pub(crate) struct CreateEntry {
 /// Palette entries, in palette order.
 pub(crate) const ENTRIES: &[CreateEntry] = &[
     CreateEntry {
+        id: "place_basic_door",
         label: "Basic Door (load the family, then place in a wall)",
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, true),
     },
     CreateEntry {
+        id: "place_basic_window",
         label: "Basic Window (load the family, then place in a wall)",
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, false),
     },
     CreateEntry {
+        id: "column",
         label: "Column",
         build: structure::column,
     },
     CreateEntry {
+        id: "structural_column",
         label: "Structural column",
         build: structure::structural_column,
     },
     CreateEntry {
+        id: "beam",
         label: "Beam",
         build: structure::beam,
     },
     CreateEntry {
+        id: "grid",
         label: "Grid",
         build: structure::grid,
     },
     CreateEntry {
+        id: "reference_plane",
         label: "Reference plane",
         build: structure::reference_plane,
     },
     CreateEntry {
+        id: "roof_hip",
         label: "Roof (hip, 30°)",
         build: envelope::hip_roof,
     },
     CreateEntry {
+        id: "roof_extrusion",
         label: "Roof by extrusion (gable)",
         build: envelope::extrusion_roof,
     },
     CreateEntry {
+        id: "ceiling",
         label: "Ceiling (2700)",
         build: envelope::ceiling,
     },
     CreateEntry {
+        id: "stair",
         label: "Stair (straight, to the next level)",
         build: |doc, level| {
             let level = level?;
@@ -79,6 +93,7 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         },
     },
     CreateEntry {
+        id: "railing",
         label: "Railing (on the last stair, else a 3 m run)",
         build: |doc, level| {
             let stair = doc
@@ -96,6 +111,7 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         },
     },
     CreateEntry {
+        id: "room_separation",
         label: "Room separation lines (4 × 3 m rectangle)",
         build: |_, level| {
             let p = |x: f64, y: f64| serde_json::json!({"x": x, "y": y, "z": 0.0});
@@ -104,6 +120,7 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         },
     },
     CreateEntry {
+        id: "room",
         label: "Room (at 2 m, 2.5 m on the level)",
         build: |_, level| {
             let args =
@@ -112,18 +129,22 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         },
     },
     CreateEntry {
+        id: "text_note",
         label: "Text note",
         build: text_note,
     },
     CreateEntry {
+        id: "dimension",
         label: "Dimension",
         build: dimension,
     },
     CreateEntry {
+        id: "annotation_tag",
         label: "Annotation tag",
         build: annotation_tag,
     },
     CreateEntry {
+        id: "model_line",
         label: "Model line (5 m along X)",
         build: |doc, level| {
             let z = level_z(doc, level);
@@ -219,6 +240,14 @@ mod structure {
             json!({"origin": {"x": 0, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}}),
         )
     }
+}
+
+/// Index of the entry with stable id `id`.
+pub(crate) fn index_of(id: &str) -> Option<u16> {
+    ENTRIES
+        .iter()
+        .position(|e| e.id == id)
+        .and_then(|i| u16::try_from(i).ok())
 }
 
 /// Label of entry `i`; empty when there is no such entry.
