@@ -44,6 +44,52 @@ Elements, types, parameters, relationships, phases, options, views, pins, `Trans
 
   `valid_calls_cover_every_command` must list the new command.
 
+## Element recipe
+
+Every new element (ADR 0015) follows this recipe. Team order and hand-off are
+in the [teams README](README.md#splitting). The element's row in
+[ADR 0015 §5](../decisions/0015-revit-element-set.md#5-per-element-decisions)
+fixes its category, inputs, commands, relationships, IFC and Revit mapping.
+Each step names its owner team; each step is a leaf or a checklist line in
+the element's TREE leaf.
+
+1. **Spec** (coordinator): ADR 0015 row is complete (wave C: amend it first),
+   glossary row, 03 body, 04 commands and failure codes.
+2. **Core command** (bim-model): body and type in `model::<discipline>::<noun>`.
+   Add `create_<noun>` / `set_<noun>` / `create_<noun>_type` to `any_command!`.
+   Inputs are explicit level, offsets and host ids. No inference in core.
+3. **Generator** (bim-model): regeneration is deterministic and its geometry
+   is a cache. It reports failures with the ADR codes. If the element needs a
+   cut or a join, it goes through the kernel ([kernel](kernel.md)).
+4. **Tests** (bim-model): the generator gets basic, degenerate and
+   tolerance-edge tests. Each command gets the full scenario set (lesson
+   M5-15.1/.2) and the pinned fixture (ADR 0008). The command is added to
+   `valid_calls_cover_every_command`.
+5. **MCP tool** ([ai-agents](ai-agents.md)): a schema in `ferro-tools`, with
+   units converted only at that edge.
+6. **Python SDK** ([ai-agents](ai-agents.md)): `tools.json`, then
+   `python3 scripts/gen_python.py`.
+7. **File format** ([interop](interop.md)): a format bump, a migration test
+   and the body kind tag (ADR 0015 §4).
+8. **IFC** ([interop](interop.md)): the class and PredefinedType (ADR 0015
+   §2 / §3), `Qto_*` quantities, and an export test.
+9. **Revit** ([interop](interop.md)): a `RevitOp` in `ferro-revit/src/plan.rs`
+   and the add-in handler, or a DirectShape / family fallback where Revit
+   has no API.
+10. **Drawing methods** ([drawing-tools](drawing-tools.md)): the Revit-classic
+    method plus at least three free 3D methods from the catalog row, in Tab
+    order, on the ADR 0012 grammar. Each method ends in one command.
+11. **UI** ([app-ui](app-ui.md)): a ribbon button, Properties and the Type
+    panel, a keymap code.
+12. **Tool brief** (drawing-tools): `docs/tools/<noun>.md` and its row in the
+    tools index.
+13. **Catalog status**: set the Core column to **Y** and fill in the Cmd
+    column in [revit-elements.md](../catalog/revit-elements.md).
+14. **Corpus and check** ([qa-release](qa-release.md)): a corpus script, then
+    `ferro-cli check`, then `python3 scripts/api_tree.py`.
+15. **Families** ([families](families.md)): library content, if the element
+    is loadable or uses profile families.
+
 ## Interfaces
 - [ai-agents](ai-agents.md): a tool schema and Python SDK entry for every new command.
 - [interop](interop.md): every new saved field (a format bump).

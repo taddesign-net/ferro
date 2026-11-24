@@ -155,6 +155,8 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 
 ## Gaps: spec or ADR before code
 
+Items 1–4 are decided in [ADR 0015](../decisions/0015-revit-element-set.md) (categories, kinds, commands, waves); item 5 in ADR 0012.
+
 1. **Categories** (D-14 / D-40 list is fixed): structural (columns, framing, foundation, truss), curtain (panels, mullions, grids, systems), openings (shaft, vertical, by-face), ramps, casework, plumbing / equipment, areas, spaces, toposolid, site, parking, model lines, mass floors, assemblies, parts, annotation set (dimensions, tags, text notes, detail items, scope boxes).
 2. **`Forms` → `OST_Mass`** collides with real masses; map real masses separately or `Forms` → OST_GenericModel.
 3. **Model:** sloped/3D `Floor` (plane fit, shape points); `OpeningKind` wall / shaft / vertical / by-face / dormer; wall profile edit and slanted/tapered section; system bodies for roof, ceiling, column, stair, railing, room; loadable family model ([../families/README.md](../families/README.md), M7-7.3).
