@@ -334,17 +334,121 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - note: Apply layers re-creates the type (new uid) until core has `set_wall_type` / `set_floor_type`; door / window types need an opening-types ADR
 - [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: `/agents` lists agents that called Ferro Link this session, not live connections; history not kept across restarts
-- [ ] **M7-7 Core follow-ups (need their own ADR)** · note: not started; the UI shows Mirror / Align disabled until these land
+- [ ] **M7-7 Core follow-ups (need their own ADR)** · note: not started; the UI shows Mirror / Align disabled until these land · elements: ADR 0015 (waves A / B / C; groups deferred, D-71)
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
   - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
+    - [ ] M7-7.5.1 Basic wall: free 3D methods 2–7 (free vertical, 3-point, 2 diagonal points, loops, pick edges, pick face) · wave A · ADR 0015 §5
+      - accept: on screen: each Tab method ends in one `create_wall` / `create_walls`; a top snapped to a level sets `top = level`
+    - [ ] M7-7.5.2 Door / window: 2-point and centred methods, window array `*n` · wave A · ADR 0015 §5
+      - accept: on screen: two points on a wall face give width × height; `*3` makes 3 windows in one transaction
+    - [ ] M7-7.5.3 Curtain wall: curtain `WallType` kind, grid layout, `set_curtain_grid`, `set_mullions`, `set_curtain_panels`, embed; categories `curtain_panels`, `curtain_wall_mullions` · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcCurtainWall` aggregates `IfcPlate` / `IfcMember`
+    - [ ] M7-7.5.4 Stacked wall (`WallType` kind stacked) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.5.5 Wall profile edit, slanted / tapered cross-section · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.5.6 Curtain system (`curtain_systems`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.5.7 Wall sweep / reveal (`wall_sweeps`, `wall_reveals`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.5.8 Wall opening (`wall_openings`, `OpeningKind` `wall_rect`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcOpeningElement` voids the wall
   - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
-  - [ ] M7-7.7 Free 3D methods: circulation and spatial ([catalog](../catalog/revit-elements.md#circulation))
+    - [ ] M7-7.6.1 Floor: free 3D methods and slope (`set_floor` `slope`) · wave A · ADR 0015 §5
+      - accept: 3 points at different Z give a floor sloped through them (`ferro.floor.slope_edge` on a bad edge); Revit gets `Floor.Create` with slope
+    - [ ] M7-7.6.2 Ceiling (`create_ceiling`, `set_ceiling`, `create_ceiling_type`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: click in a room, `h=2700` ✓ → ceiling
+    - [ ] M7-7.6.3 Roof by footprint (`create_roof`, `set_roof`, `create_roof_type`; walls `attach`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: pick walls, `o=600 s=30°` ✓ → hip roof, Tab → gable; IFC `IfcRoof`
+    - [ ] M7-7.6.4 Roof by extrusion (`RoofShape` extrusion) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.6.5 Slab edge (`slab_edges`) · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.6.6 Shaft opening (`shaft_openings`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; one shaft cuts every floor in its level range
+    - [ ] M7-7.6.7 Floor / roof / ceiling / dormer openings (`floor_openings`, `roof_openings`, `ceiling_openings`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.6.8 Roof by face · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.6.9 Roof soffit / fascia / gutter · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+  - [ ] M7-7.7 Free 3D methods: circulation, loadable categories and spatial ([catalog](../catalog/revit-elements.md#circulation))
+    - [ ] M7-7.7.1 Stair by component (`create_stair`, `set_stair`, `create_stair_type`; runs, landings, supports as sub-parts) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: bottom then top click in 3D gives the riser count from ΔZ, `n=18` overrides; IFC `IfcStair` aggregates flights and landings
+    - [ ] M7-7.7.2 Railing (`create_railing`, `set_railing`, `create_railing_type`; hosted by stair / ramp / floor) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; a railing on a stair follows it after `set_stair`
+    - [ ] M7-7.7.3 Room and room separation lines (`create_room`, `set_room`, `create_room_separation_lines`; derived bounds) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; moving a wall updates the room area; an open region warns `ferro.room.not_enclosed`
+    - [ ] M7-7.7.4 Ramp (`create_ramp`, `set_ramp`, `create_ramp_type`; Revit DirectShape) · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.7.5 Stair by sketch (run `sketch`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.7.6 Area and area boundary lines · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.7.7 Space (MEP) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.7.8 Loadable categories: casework, plumbing, equipment, entourage… (ADR 0015 §2 wave C rows; placement by ADR 0013) · wave C · ADR 0015 §5
+      - accept: `Category::ALL` has them with Revit / IFC mapping tests; one library family of each places on its host
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
+    - [ ] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5
+      - accept: generator tests per shape incl. degenerate (zero flange) and tolerance edges
+    - [ ] M7-7.8.2 Architectural column (`create_column`, `set_column`, `create_column_type`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: click → base level, top next level; a window over grids places one per intersection
+    - [ ] M7-7.8.3 Structural column incl. slanted (category `structural_columns`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcColumn`; Revit `StructuralType.Column`
+    - [ ] M7-7.8.4 Beam (`create_beam`, `set_beam`, `create_beam_type`; category `structural_framing`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; two 3D points give a sloped beam; its ends `connect` to columns
+    - [ ] M7-7.8.5 Isolated foundation (`create_foundation` kind isolated; category `structural_foundation`) · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcFooting` `PAD_FOOTING`
+    - [ ] M7-7.8.6 Wall foundation (kind wall, hosted by its wall) · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; moving the wall moves its foundation
+    - [ ] M7-7.8.7 Foundation slab (kind slab) · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcSlab` `BASESLAB`
+    - [ ] M7-7.8.8 Brace (`BeamUsage` brace) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcMember` `BRACE`
+    - [ ] M7-7.8.9 Beam system (`structural_beam_systems`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.8.10 Truss (`structural_trusses`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
   - [ ] M7-7.9 Free 3D methods: site ([catalog](../catalog/revit-elements.md#site))
-  - [ ] M7-7.10 Free 3D methods: datums and annotation ([catalog](../catalog/revit-elements.md#datums-and-annotation))
+    - [ ] M7-7.9.1 Toposolid (`create_toposolid`, `set_toposolid`, `create_toposolid_type`) · wave B · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; points keep their Z; IFC `IfcGeographicElement` `TERRAIN`
+    - [ ] M7-7.9.2 Project base and survey point (`set_site_location` extended) · wave B · ADR 0015 §5
+      - accept: IFC `IfcMapConversion` and Revit `ProjectLocation` round-trip tests
+    - [ ] M7-7.9.3 Site / parking / planting categories and components (needs ADR 0013 placement) · wave B · ADR 0015 §5
+      - accept: `site`, `parking`, `planting` in `Category::ALL`; a tree placed on a toposolid drapes to its surface
+    - [ ] M7-7.9.4 Toposolid subdivision and excavation · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.9.5 Property line (`property_lines`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.9.6 Roads / hardscape (`roads`, `hardscape`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.9.7 Legacy topography and building pad imported as toposolid · wave C · ADR 0015 §5
+      - accept: Revit and IFC import tests
+  - [ ] M7-7.10 Free 3D methods: datums, annotation, massing and generic ([catalog](../catalog/revit-elements.md#datums-and-annotation))
+    - [ ] M7-7.10.1 Level: free 3D methods (click Z, typed, offset `*n`, pick face) · wave A · ADR 0015 §5
+      - accept: on screen: each Tab method ends in one `create_level`; `+3000 *4` makes 4 levels
+    - [ ] M7-7.10.2 Grid (`create_grid`, `set_grid`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; auto names 1, 2, 3 / A, B, C; a duplicate name fails `ferro.grid.name_taken`; IFC `IfcGrid`
+    - [ ] M7-7.10.3 Reference plane (`create_reference_plane`, `set_reference_plane`) · wave A · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; 3 points give a 3D plane; tools snap to it
+    - [ ] M7-7.10.4 Annotation elements: leaves come from ADR 0016 · wave A–C · ADR 0015 §5
+      - accept: the ADR 0016 leaves are listed here
+    - [ ] M7-7.10.5 Masses (`masses`); `Forms` export to Revit as `OST_GenericModel` · wave C · ADR 0015 §5
+      - accept: Revit plan tests for both mappings; release note
+    - [ ] M7-7.10.6 Model line (`model_lines`; name may move to ADR 0014) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.10.7 Mass floor (`mass_floors`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.10.8 Model text · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.10.9 Adaptive component (ADR 0013) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.10.10 Assemblies and parts (`assemblies`, `parts`) · wave C · ADR 0015 §5
+      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
   - [ ] M7-7.11 Rhino P0 curve tools, after the Curves ADR ([catalog](../catalog/rhino-curves.md))
   - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md))
 
