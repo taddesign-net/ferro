@@ -135,3 +135,9 @@ of §3 and §5.
    app state only, never part of the document. All View tabs share the one
    viewport camera and renderer: leaving a view stores its camera in it as
    before (one `set_view` step, only if the camera moved).
+5. **View Control Bar** (owner direction 2026-11-24). Revit's View Control Bar sits at the bottom of the
+   *Viewport* dock tab, under the viewport: scale, detail level, display
+   style, crop, temporary hide / isolate, reveal hidden elements, section
+   box, worksharing display, and the phase, design option and active
+   workset pickers. It adds view concepts (new `View` fields), so it is
+   specified in [ADR 0021](0021-view-control-bar.md).

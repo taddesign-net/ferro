@@ -9,7 +9,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
 
 ## Read first
 - Foundation 03, 04, and 05 (§5.5 verbs, §5.6 codes).
-- ADRs 0001, 0002 (T-joins), 0004, 0006, 0008, 0020 (worksets §2, `OwnershipCheck` §3.4).
+- ADRs 0001, 0002 (T-joins), 0004, 0006, 0008, 0020 (worksets §2, `OwnershipCheck` §3.4), 0021 §3 (new `View` fields).
 - D-12…D-18, D-24, D-26, D-32, D-33, D-41, D-70…D-73, D-76, D-77, D-79.
 
 ## Rules
