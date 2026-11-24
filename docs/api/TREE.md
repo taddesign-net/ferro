@@ -487,6 +487,11 @@ The Start screen (glossary, ADR 0010 §2; Revit Home / SketchUp Welcome): shown 
 The status bar (messages, value box, snap) and the AI proposal bar.
 
 
+### `ferro_app::ui::structure_props`
+
+Properties rows of columns, beams, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units, and the type of a column or beam (a type swap is one `set_element_type`).
+
+
 ### `ferro_app::ui::tool_strip`
 
 The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the left of the viewport, inside the Viewport dock tab.
@@ -1045,6 +1050,18 @@ Exact geometric predicates (D-53). Every topological decision (left / right, ins
 - fn `Profile::holes`
 - fn `Profile::area` — Net area (mm²): outer minus holes.
 
+### `ferro_core::geom::profile_shape`
+
+Built-in parametric section shapes of profile types (ADR 0015 §1): the cross-section of columns, beams and footings.
+
+- enum `ProfileShape` — A cross-section in its own frame: `u` across (width `b` / `w`), `v` up
+- struct `ProfileShapeError` — Why a [`ProfileShape`] cannot be built: the `ferro.geom.*` code of
+- fn `ProfileShapeError::code` — Stable failure code (`ferro.geom.degenerate`, `ferro.geom.invalid_profile`, ...).
+- fn `ProfileShape::name` — Stable shape tag, as in files.
+- fn `ProfileShape::extent` — Bounding size `(width along u, depth along v)` in mm.
+- fn `ProfileShape::validate` — Check every dimension. Fails with `ferro.geom.degenerate` (a size
+- fn `ProfileShape::profile` — The section on `plane`: `u` along the plane X axis, `v` along its Y
+
 ### `ferro_core::geom::surface`
 
 - struct `Cylinder` — An infinite circular cylinder (curved walls, round columns, barrel vaults).
@@ -1218,6 +1235,20 @@ Annotation tags (ADR 0016 §6, Revit `IndependentTag` / `RoomTag`): a label show
 - fn `tag_label` — The label a tag shows (derived): each part's prefix + value + suffix,
 - fn `annotation_tag_type` — The tag type of `tag`, if it has one.
 
+### `ferro_core::model::beam`
+
+Beams (ADR 0015 §5, category `structural_framing`): a 3D line or arc, its type's profile swept along it with the section kept upright. Geometry is a regenerated cache.
+
+- fn `default_beam_profile` — Profile of a beam with no type: 300 mm wide, 600 mm deep.
+- enum `BeamUsage` — What a framing member does (Revit `StructuralType`). Stable name `beam`.
+- enum `ZJustification` — Where the section sits vertically on the beam's curve (Revit
+- enum `YJustification` — Where the section sits across the curve (Revit y-justification), looking
+- struct `BeamType` — A beam type (ADR 0015 §1, Profile kind): the section and its material.
+- struct `Beam` — A beam instance. Reference level = `Element::level_id`, type =
+- fn `Beam::placement_points` — Points that place the beam: ends, and the middle of an arc.
+- fn `beam_profile` — Section of a beam from its type; the default profile without one.
+- fn `beam_body` — Build a beam body: its type's section, justified and rolled, swept along
+
 ### `ferro_core::model::bim`
 
 BIM element data (Foundation Spec ch. 3, D-41, D-70): system family types with compound structures, walls, floors and hosted openings. `Material` lives in `model::material` and is re-exported here. Geometry is derived by regeneration (`model::generate`) and stored on the element as a cache; parameters are the source of truth.
@@ -1281,6 +1312,23 @@ The change format (M5-26, F10 of the foundation review, D-34, D-55, ADR 0006): e
 - type `Partition` — Edits that apply (in order) and edits that do not, each with the reason.
 - fn `partition_applicable` — Split `changes` into those that apply to `doc` one after the other and
 - fn `conflicts` — Paths where `ours` and `theirs` disagree: both edit the same path with
+
+### `ferro_core::model::column`
+
+Columns (ADR 0015 §5): architectural (`columns`) and structural (`structural_columns`, optionally slanted), swept along their axis from the profile of their `ColumnType`. Geometry is a regenerated cache.
+
+- const `MIN_SLANT_ANGLE_DEG` — Smallest angle between a slanted column's axis and the horizontal
+- fn `default_column_profile` — Profile of a column with no type: a 400 × 400 mm rectangle.
+- struct `ColumnType` — A column type (ADR 0015 §1, Profile kind): the section and its material.
+- struct `ColumnSlant` — Top of a slanted column: its plan position (mm); the elevation comes
+- struct `Column` — A column instance. Base level = `Element::level_id`, type =
+- fn `Column::plan_points` — Plan points that place the column: base and, when slanted, top.
+- fn `column_profile` — Section of a column from its type; the default profile without one.
+- fn `column_axis` — Base and top points of a column's axis (mm). Fails with
+- fn `section_plane` — Section plane at `origin` normal to `axis`, its x axis `u_hint`
+- fn `column_body` — Build a column body: its type's section on the base plane (u along
+- fn `column_top_refers_to` — `true` when a column's top refers to `level`.
+- fn `release_level` — Keep a column where it is when `level` (at `elevation`, mm) is deleted:
 
 ### `ferro_core::model::cut`
 
@@ -1559,6 +1607,18 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `set_instance_location` — Write a derived family instance placement (used by `ops::Transaction`).
 - fn `point_on_wall` — Opening geometry helper for commands: plan point and wall-local frame of
 
+### `ferro_core::model::grid`
+
+Grids (ADR 0015 §5, D-16): named vertical datum planes through a line, an arc or a connected chain of them in plan. No body geometry.
+
+- struct `GridExtent` — Vertical extent of a grid: bottom and top elevations (mm).
+- struct `Grid` — A grid instance: `curves` is a connected chain (one curve for a plain
+- fn `Grid::length` — Plan length of the chain (mm).
+- fn `Grid::placement_points` — Points that place the grid: each curve's ends and arc middles.
+- fn `grid_issues` — Problems of a grid: `ferro.grid.too_short` (no curve or under 0.5 mm in
+- fn `grid_name_taken` — `true` when a grid other than `except` is named `name`.
+- fn `next_grid_name` — Name for a new grid (Revit): the successor of the last created grid's
+
 ### `ferro_core::model::ids`
 
 - struct `ElementId` — Document-local element id. Never reused within a document (D-13).
@@ -1713,6 +1773,17 @@ Railings (ADR 0015 §5, Revit `Railing`): a top rail and balusters along a rail.
 - fn `railing_body` — Regenerate a railing: top rail swept along the rail and balusters
 - fn `generate_railings` — Regenerate every railing of `doc` into `bodies`. A railing that lost
 - fn `railing_points` — Points that place a railing's own rail, for pin checks (empty for a
+
+### `ferro_core::model::reference_plane`
+
+Reference planes (ADR 0015 §5, D-16): named planes in 3D for alignment and as work planes. A datum: no body geometry, not exported to IFC.
+
+- struct `HalfSize` — Half sizes of the drawn rectangle along the plane's x and y axes (mm).
+- struct `ReferencePlane` — A reference plane: `origin` on it, unit `normal`, and the unit in-plane
+- fn `plane_frame` — Unit normal and unit in-plane x direction from a normal and an x hint
+- fn `ReferencePlane::plane` — The plane as a frame: x along `x_dir`, y = normal × x. Fails with
+- fn `ReferencePlane::corners` — Corners of the drawn rectangle, counter-clockwise about the normal.
+- fn `reference_plane_issues` — Problems of a reference plane: `ferro.reference_plane.degenerate` (zero
 
 ### `ferro_core::model::relationship`
 
@@ -2024,6 +2095,16 @@ Model curve commands (ADR 0014 §7, M7-7.11.6): `create_model_curve` and `set_mo
 - struct `CreateModelCurve` — Create a `ModelCurve` (category `ModelLines`, ADR 0014 §4.1) from
 - struct `SetModelCurve` — Replace a model curve's chain (grip and control-point edits) from
 
+### `ferro_core::ops::datum_commands`
+
+Grid and reference plane commands (ADR 0015 §5): `create_grid`, `set_grid`, `create_reference_plane`, `set_reference_plane`. Lengths in mm; each `NAME` is also the MCP tool name.
+
+- const `DEFAULT_REFERENCE_PLANE_HALF` — Half size of a reference plane given by origin and normal (mm).
+- struct `CreateGrid` — Create a grid (ADR 0015 §5): a line `start` → `end`, an arc through
+- struct `SetGrid` — Change a grid; omitted fields keep their value. New `start`/`end`
+- struct `CreateReferencePlane` — Create a reference plane (ADR 0015 §5): `origin`, `normal` and an
+- struct `SetReferencePlane` — Change a reference plane; omitted fields keep their value. A new
+
 ### `ferro_core::ops::design_option_commands`
 
 Design-option commands (ADR 0006 §Design options, M5-23.9) and the change-list command `apply_changes` (M5-26.2). Each `NAME` is also the MCP tool name.
@@ -2249,6 +2330,22 @@ Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`, `set_stair`.
 - struct `CreateStair` — Create a stair by component (Revit `StairsRun.CreateStraightRun` /
 - struct `SetStair` — Change a stair; omitted fields keep their value. `runs` replaces every
 
+### `ferro_core::ops::structure_commands`
+
+Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`, `create_column`, `set_column`, `create_beam_type`, `set_beam_type`, `create_beam`, `set_beam`. Lengths in mm, angles in radians; each `NAME` is also the MCP tool name.
+
+- const `DEFAULT_COLUMN_TYPE` — Name of the column type created on demand when none is given.
+- const `DEFAULT_BEAM_TYPE` — Name of the beam type created on demand when none is given.
+- const `DEFAULT_COLUMN_HEIGHT` — Default unconnected column height (mm).
+- struct `CreateColumnType` — Create a column type (ADR 0015 §5): a `profile` section and an optional
+- struct `SetColumnType` — Edit a column type in place (ADR 0018): it keeps its id and uid, and its
+- struct `CreateColumn` — Create a column (ADR 0015 §5). `location` is the base point in plan (z
+- struct `SetColumn` — Change a column; omitted fields keep their value. `height` makes the top
+- struct `CreateBeamType` — Create a beam type (ADR 0015 §5, category `structural_framing`): a
+- struct `SetBeamType` — Edit a beam type in place (ADR 0018); its beams regenerate. Omitted
+- struct `CreateBeam` — Create a beam (ADR 0015 §5, category `structural_framing`) from `start`
+- struct `SetBeam` — Change a beam; omitted fields keep their value. Points given replace
+
 ### `ferro_core::ops::transaction`
 
 - trait `IdSource` — Supplies new `Uid`s. The kernel never reads clocks or randomness itself
@@ -2462,7 +2559,7 @@ Phase 2 of ADR 0014 §5: sweeps, pipes, revolves, lofts and curve extrusions on 
 
 - const `FACET_CHORD` — The facet preset's chord (mm, ADR 0014 §2): how far a facet may stand
 - const `FACET_ANGLE` — The facet preset's angle (radians, 7.5°, as arcs are faceted in `geom`).
-- fn `sc_curve` — A Ferro curve as a solidcore sweep curve (exact: lines and arcs).
+- fn `sc_curve` — A Ferro curve as a solidcore sweep curve (exact: lines, arcs and NURBS,
 - struct `Facets` — The facets of a solidcore result, each triangle with its record face.
 - fn `facets` — Mesh `body` at the facet preset.
 - fn `solid_of` — Facets as a Ferro solid: points merged and coplanar facets joined at
@@ -2842,3 +2939,11 @@ Model curve tools (ADR 0014 §7, M7-7.11.6): `create_model_curve`, `set_model_cu
 `set_parameter` values at the edge (ADR 0004 §2): agents may give quantities with units, which are converted here to storage units (`ParamValue::Quantity`, SI; mm for length, rad for angle).
 
 - fn `param_value` — Convert an agent `set_parameter` value to the kernel's `ParamValue` JSON.
+
+### `ferro_tools::structure`
+
+Structure and datum tools (ADR 0015 §5, WP4): columns, beams, their types, grids and reference planes. Tool schemas, the unit conversion of their nested fields (profile sizes, extents, half sizes, `rotation` in degrees) and their summary fields.
+
+- fn `tools` — Tool definitions for columns, beams, grids and reference planes.
+- fn `normalize` — Convert the nested user units of these tools: profile sizes and custom
+- fn `summarize` — Summary fields of a column, beam, their types, a grid or a reference

@@ -876,6 +876,12 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::RailingType(_)
             | ElementBody::Room(_)
             | ElementBody::RoomSeparationLine(_)
+            | ElementBody::ColumnType(_)
+            | ElementBody::Column(_)
+            | ElementBody::BeamType(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Grid(_)
+            | ElementBody::ReferencePlane(_)
     )
 }
 
@@ -1062,6 +1068,23 @@ fn generate_full(
                 }
                 Err(i) => out.issues.push(i),
             },
+            // Structure and datums (ADR 0015 §5).
+            ElementBody::Column(c) => match super::column::column_body(doc, e, c) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Beam(b) => match super::beam::beam_body(doc, e, b) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Grid(g) => out.issues.extend(super::grid::grid_issues(e, g)),
+            ElementBody::ReferencePlane(r) => out
+                .issues
+                .extend(super::reference_plane::reference_plane_issues(e, r)),
             _ => {}
         }
     }
@@ -1289,6 +1312,8 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::Railing(r) => r.geometry = body,
         ElementBody::Room(r) => r.geometry = body,
         ElementBody::RoomSeparationLine(l) => l.geometry = body,
+        ElementBody::Column(c) => c.geometry = body,
+        ElementBody::Beam(b) => b.geometry = body,
         _ => {}
     }
 }

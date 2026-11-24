@@ -82,6 +82,9 @@ fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
     // wave1 WP2 curves
     // wave1 WP3 families
     // wave1 WP4 structure and datums
+    // Bodies `column_type`, `column`, `beam_type`, `beam`, `grid`,
+    // `reference_plane` and category `structural_foundation` are new:
+    // nothing to rewrite.
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
@@ -241,6 +244,68 @@ mod file_tests {
         let e = back.elements().find(|e| e.uid == uid).expect("column kept");
         assert_eq!(e.category, ferro_core::model::Category::StructuralColumns);
         assert_eq!(back.len(), s.doc().len());
+    }
+
+    /// Format 8, WP4 (ADR 0015 §5): columns, beams, their types, grids and
+    /// reference planes round-trip with their body kind tags; geometry is
+    /// regenerated on load.
+    #[test]
+    fn structure_and_datum_bodies_round_trip() {
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let mut s = Session::new(
+            document_from_json(M4_HOUSE).unwrap(),
+            Box::new(SequentialIds::new(2_000)),
+        );
+        let user = ExecContext::user();
+        for (name, args) in [
+            (
+                "create_column_type",
+                serde_json::json!({"name": "HEB 300", "category": "structural_columns",
+                    "profile": {"shape": "i", "h": 300, "b": 300, "tw": 11, "tf": 19}}),
+            ),
+            (
+                "create_column",
+                serde_json::json!({"location": {"x": 30000, "y": 0, "z": 0}, "height": 3000,
+                    "category": "structural_columns", "slant_top": {"x": 30500, "y": 0, "z": 0}}),
+            ),
+            (
+                "create_beam",
+                serde_json::json!({"start": {"x": 30000, "y": 0, "z": 3000}, "mid": {"x": 33000, "y": 1000, "z": 3000},
+                    "end": {"x": 36000, "y": 0, "z": 3000}, "z_justification": "center"}),
+            ),
+            (
+                "create_grid",
+                serde_json::json!({"points": [{"x": 0, "y": -2000, "z": 0}, {"x": 0, "y": 9000, "z": 0}, {"x": 3000, "y": 12000, "z": 0}],
+                    "extent": {"bottom": -500, "top": 9000}}),
+            ),
+            (
+                "create_reference_plane",
+                serde_json::json!({"points": [{"x": 0, "y": 0, "z": 0}, {"x": 4000, "y": 0, "z": 0}, {"x": 0, "y": 3000, "z": 3000}], "name": "Pitch"}),
+            ),
+        ] {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        }
+        let text = document_to_json(s.doc()).unwrap();
+        for tag in [
+            "column_type",
+            "column",
+            "beam_type",
+            "beam",
+            "grid",
+            "reference_plane",
+        ] {
+            assert!(text.contains(&format!("\"kind\": \"{tag}\"")), "{tag}");
+        }
+        let back = document_from_json(&text).unwrap();
+        assert_eq!(back.len(), s.doc().len());
+        for e in s.doc().elements() {
+            let b = back.elements().find(|x| x.uid == e.uid).expect("kept");
+            assert_eq!(b.body.kind(), e.body.kind());
+            if let (Some(g0), Some(g1)) = (e.geometry(), b.geometry()) {
+                assert!((g0.volume() - g1.volume()).abs() < 1e-6, "{}", e.label());
+            }
+        }
     }
 
     /// Pins round-trip in JSON and `.fro`; a format 6 file (written before

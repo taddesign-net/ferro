@@ -31,6 +31,10 @@ pub mod family_instance;
 pub mod family_type;
 pub mod formula;
 // wave1 WP4 structure and datums
+pub mod beam;
+pub mod column;
+pub mod grid;
+pub mod reference_plane;
 // wave1 WP5 envelope
 pub mod ceiling;
 pub mod roof;
@@ -69,6 +73,10 @@ pub use family::{Family, FamilyDefinition, FamilyHost, FamilyPackage};
 pub use family_instance::{FamilyInstance, HostReference};
 pub use family_type::FamilyType;
 // wave1 WP4 structure and datums
+pub use beam::{Beam, BeamType, BeamUsage, YJustification, ZJustification};
+pub use column::{Column, ColumnSlant, ColumnType};
+pub use grid::{Grid, GridExtent};
+pub use reference_plane::{HalfSize, ReferencePlane};
 // wave1 WP5 envelope
 pub use ceiling::{Ceiling, CeilingType};
 pub use roof::{Roof, RoofEdge, RoofShape, RoofType};

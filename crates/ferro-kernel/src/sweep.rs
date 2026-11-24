@@ -40,10 +40,12 @@ fn start_tangent(c: &Curve) -> Option<UnitVec3> {
     match c {
         Curve::Line(l) => Some(l.direction()),
         Curve::Arc(a) => arc_start_tangent(a),
+        Curve::Nurbs(_) => c.tangent_at(0.0),
     }
 }
 
-/// A Ferro curve as a solidcore sweep curve (exact: lines and arcs).
+/// A Ferro curve as a solidcore sweep curve (exact: lines, arcs and NURBS,
+/// whose control points go as Cartesian `[x, y, z, weight]`).
 pub(crate) fn sc_curve(c: &Curve) -> Result<ScCurve, KernelError> {
     Ok(match c {
         Curve::Line(l) => ScCurve::Line {
@@ -63,6 +65,16 @@ pub(crate) fn sc_curve(c: &Curve) -> Result<ScCurve, KernelError> {
                 end: a.sweep().rad(),
             }
         }
+        Curve::Nurbs(n) => ScCurve::Nurbs {
+            degree: n.degree(),
+            points: n
+                .control_points()
+                .iter()
+                .zip(n.weights())
+                .map(|(p, w)| [p.x, p.y, p.z, *w])
+                .collect(),
+            knots: n.knots().to_vec(),
+        },
     })
 }
 

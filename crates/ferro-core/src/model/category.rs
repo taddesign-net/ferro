@@ -52,10 +52,14 @@ pub enum Category {
     /// Tags of other elements (ADR 0016 §1). Annotation: no solid, no
     /// phases; exported to IFC only when asked.
     AnnotationTags,
+    /// Footings and foundation slabs (ADR 0015 §2, wave B; added with the
+    /// structure package, WP4). A body refines the IFC class by its kind
+    /// (ADR 0015 §3).
+    StructuralFoundation,
 }
 
 impl Category {
-    pub const ALL: [Category; 27] = [
+    pub const ALL: [Category; 28] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -83,6 +87,7 @@ impl Category {
         Category::TextNotes,
         Category::Dimensions,
         Category::AnnotationTags,
+        Category::StructuralFoundation,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -117,6 +122,7 @@ impl Category {
             Category::TextNotes => "OST_TextNotes",
             Category::Dimensions => "OST_Dimensions",
             Category::AnnotationTags => "OST_MultiCategoryTags",
+            Category::StructuralFoundation => "OST_StructuralFoundation",
         }
     }
 
@@ -155,6 +161,7 @@ impl Category {
             Category::TextNotes | Category::Dimensions | Category::AnnotationTags => {
                 "IfcAnnotation"
             }
+            Category::StructuralFoundation => "IfcFooting",
         }
     }
 
@@ -294,6 +301,13 @@ mod tests {
                 "OST_MultiCategoryTags",
                 "IfcAnnotation",
                 false,
+            ),
+            (
+                Category::StructuralFoundation,
+                "structural_foundation",
+                "OST_StructuralFoundation",
+                "IfcFooting",
+                true,
             ),
         ];
         for (c, s, revit, ifc, form) in rows {

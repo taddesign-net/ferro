@@ -620,18 +620,23 @@ impl Command for SetElementType {
                 | (ElementBody::Floor(_), ElementBody::FloorType(_))
                 | (ElementBody::Roof(_), ElementBody::RoofType(_))
                 | (ElementBody::Ceiling(_), ElementBody::CeilingType(_))
-        ) || matches!(
-            (&e.body, e.category, &t.body),
-            (
-                ElementBody::Form(_),
-                Category::Walls,
-                ElementBody::WallType(_)
-            ) | (
-                ElementBody::Form(_),
-                Category::Floors,
-                ElementBody::FloorType(_)
-            )
-        );
+                | (ElementBody::Beam(_), ElementBody::BeamType(_))
+        ) || (matches!(
+            (&e.body, &t.body),
+            (ElementBody::Column(_), ElementBody::ColumnType(_))
+        ) && e.category == t.category)
+            || matches!(
+                (&e.body, e.category, &t.body),
+                (
+                    ElementBody::Form(_),
+                    Category::Walls,
+                    ElementBody::WallType(_)
+                ) | (
+                    ElementBody::Form(_),
+                    Category::Floors,
+                    ElementBody::FloorType(_)
+                )
+            );
         if !ok {
             return Err(err(
                 "ferro.model.wrong_type",

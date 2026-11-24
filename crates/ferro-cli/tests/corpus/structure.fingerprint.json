@@ -1,0 +1,1308 @@
+{
+  "elements": {
+    "1": {
+      "body": "level",
+      "category": "levels",
+      "name": "Ground"
+    },
+    "10": {
+      "body": "column_type",
+      "category": "structural_columns",
+      "name": "Rectangular 400 x 400"
+    },
+    "11": {
+      "body": "column",
+      "bounding_box": [
+        [
+          4807.695,
+          5800.0,
+          -54.944
+        ],
+        [
+          6192.305,
+          6200.0,
+          3554.944
+        ]
+      ],
+      "category": "structural_columns",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 160000.0,
+          "face": 9,
+          "normal": [
+            0.275,
+            0.0,
+            -0.962
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 160000.0,
+          "face": 15,
+          "normal": [
+            -0.275,
+            0.0,
+            0.962
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1456021.978,
+          "face": 21,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1456021.978,
+          "face": 27,
+          "normal": [
+            0.962,
+            0.0,
+            0.275
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1456021.978,
+          "face": 33,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1456021.978,
+          "face": 39,
+          "normal": [
+            -0.962,
+            0.0,
+            -0.275
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 10,
+      "volume": 582408791.142
+    },
+    "12": {
+      "body": "column_type",
+      "category": "columns",
+      "name": "Rectangular 400 x 400"
+    },
+    "13": {
+      "body": "column",
+      "bounding_box": [
+        [
+          -200.0,
+          5800.0,
+          0.0
+        ],
+        [
+          200.0,
+          6200.0,
+          3000.0
+        ]
+      ],
+      "category": "columns",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 160000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 160000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 27,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 33,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 39,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 12,
+      "volume": 480000000.0
+    },
+    "14": {
+      "body": "beam_type",
+      "category": "structural_framing",
+      "name": "IPE 300"
+    },
+    "15": {
+      "body": "beam",
+      "bounding_box": [
+        [
+          0.0,
+          -75.0,
+          3200.0
+        ],
+        [
+          6000.0,
+          75.0,
+          3500.0
+        ]
+      ],
+      "category": "structural_framing",
+      "closed": true,
+      "counts": {
+        "edges": 36,
+        "faces": 14,
+        "vertices": 24
+      },
+      "faces": [
+        {
+          "area": 5188.06,
+          "face": 25,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 12
+        },
+        {
+          "area": 5188.06,
+          "face": 39,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 12
+        },
+        {
+          "area": 900000.0,
+          "face": 53,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 64200.0,
+          "face": 59,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 428700.0,
+          "face": 65,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1671600.0,
+          "face": 71,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 428700.0,
+          "face": 77,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 64200.0,
+          "face": 83,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 900000.0,
+          "face": 89,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 64200.0,
+          "face": 95,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 428700.0,
+          "face": 101,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1671600.0,
+          "face": 107,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 428700.0,
+          "face": 113,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 64200.0,
+          "face": 119,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 2,
+      "relationships": [
+        {
+          "elements": [
+            15,
+            8
+          ],
+          "kind": "connect"
+        },
+        {
+          "elements": [
+            15,
+            9
+          ],
+          "kind": "connect"
+        }
+      ],
+      "type": 14,
+      "volume": 31128360.0
+    },
+    "16": {
+      "body": "beam_type",
+      "category": "structural_framing",
+      "name": "Rectangular 300 x 600"
+    },
+    "17": {
+      "body": "beam",
+      "bounding_box": [
+        [
+          5850.0,
+          -24.914,
+          2701.036
+        ],
+        [
+          6150.0,
+          6024.914,
+          3798.964
+        ]
+      ],
+      "category": "structural_framing",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 180000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            -0.997,
+            0.083
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 180000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.997,
+            -0.083
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1806239.187,
+          "face": 21,
+          "normal": [
+            0.0,
+            -0.083,
+            -0.997
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3612478.374,
+          "face": 27,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1806239.187,
+          "face": 33,
+          "normal": [
+            0.0,
+            0.083,
+            0.997
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3612478.374,
+          "face": 39,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 2,
+      "type": 16,
+      "volume": 1083743512.091
+    },
+    "18": {
+      "body": "beam",
+      "bounding_box": [
+        [
+          -82.097,
+          5874.461,
+          2900.0
+        ],
+        [
+          6082.097,
+          7150.311,
+          3500.0
+        ]
+      ],
+      "category": "structural_framing",
+      "closed": true,
+      "counts": {
+        "edges": 84,
+        "faces": 42,
+        "vertices": 44
+      },
+      "faces": [
+        {
+          "area": 180000.0,
+          "face": 45,
+          "normal": [
+            -0.837,
+            -0.547,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 180000.0,
+          "face": 51,
+          "normal": [
+            0.837,
+            -0.547,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 57,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 391633.768,
+          "face": 63,
+          "normal": [
+            -0.547,
+            0.837,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 69,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 380034.733,
+          "face": 75,
+          "normal": [
+            0.547,
+            -0.837,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 81,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 87,
+          "normal": [
+            -0.435,
+            0.9,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 93,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 99,
+          "normal": [
+            0.435,
+            -0.9,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 105,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 111,
+          "normal": [
+            -0.316,
+            0.949,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 117,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 123,
+          "normal": [
+            0.316,
+            -0.949,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 129,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 135,
+          "normal": [
+            -0.192,
+            0.981,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 141,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 147,
+          "normal": [
+            0.192,
+            -0.981,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 153,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 159,
+          "normal": [
+            -0.064,
+            0.998,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 165,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 171,
+          "normal": [
+            0.064,
+            -0.998,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 177,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 183,
+          "normal": [
+            0.064,
+            0.998,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 189,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 195,
+          "normal": [
+            -0.064,
+            -0.998,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 201,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 207,
+          "normal": [
+            0.192,
+            0.981,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 213,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 219,
+          "normal": [
+            -0.192,
+            -0.981,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 225,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 231,
+          "normal": [
+            0.316,
+            0.949,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 237,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 243,
+          "normal": [
+            -0.316,
+            -0.949,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 249,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 397433.285,
+          "face": 255,
+          "normal": [
+            0.435,
+            0.9,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 261,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 374235.216,
+          "face": 267,
+          "normal": [
+            -0.435,
+            -0.9,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 273,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 391633.768,
+          "face": 279,
+          "normal": [
+            0.547,
+            0.837,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 192917.125,
+          "face": 285,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 380034.733,
+          "face": 291,
+          "normal": [
+            -0.547,
+            -0.837,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 2,
+      "type": 16,
+      "volume": 1157502752.106
+    },
+    "19": {
+      "body": "reference_plane",
+      "category": "reference_planes",
+      "name": "Pitch"
+    },
+    "2": {
+      "body": "level",
+      "category": "levels",
+      "name": "Level 1"
+    },
+    "3": {
+      "body": "grid",
+      "category": "grids",
+      "name": "1"
+    },
+    "4": {
+      "body": "grid",
+      "category": "grids",
+      "name": "2"
+    },
+    "5": {
+      "body": "grid",
+      "category": "grids",
+      "name": "A"
+    },
+    "6": {
+      "body": "grid",
+      "category": "grids",
+      "name": "B"
+    },
+    "7": {
+      "body": "column_type",
+      "category": "structural_columns",
+      "name": "HEB 300"
+    },
+    "8": {
+      "body": "column",
+      "bounding_box": [
+        [
+          -150.0,
+          -150.0,
+          0.0
+        ],
+        [
+          150.0,
+          150.0,
+          3500.0
+        ]
+      ],
+      "category": "structural_columns",
+      "closed": true,
+      "counts": {
+        "edges": 36,
+        "faces": 14,
+        "vertices": 24
+      },
+      "faces": [
+        {
+          "area": 14282.0,
+          "face": 25,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 12
+        },
+        {
+          "area": 14282.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 12
+        },
+        {
+          "area": 1050000.0,
+          "face": 53,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 59,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 65,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 917000.0,
+          "face": 71,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 77,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 83,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1050000.0,
+          "face": 89,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 95,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 101,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 917000.0,
+          "face": 107,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 113,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 119,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "relationships": [
+        {
+          "elements": [
+            15,
+            8
+          ],
+          "kind": "connect"
+        }
+      ],
+      "type": 7,
+      "volume": 49987000.0
+    },
+    "9": {
+      "body": "column",
+      "bounding_box": [
+        [
+          5850.0,
+          -150.0,
+          0.0
+        ],
+        [
+          6150.0,
+          150.0,
+          3500.0
+        ]
+      ],
+      "category": "structural_columns",
+      "closed": true,
+      "counts": {
+        "edges": 36,
+        "faces": 14,
+        "vertices": 24
+      },
+      "faces": [
+        {
+          "area": 14282.0,
+          "face": 25,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 12
+        },
+        {
+          "area": 14282.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 12
+        },
+        {
+          "area": 1050000.0,
+          "face": 53,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 59,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 65,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 917000.0,
+          "face": 71,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 77,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 83,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1050000.0,
+          "face": 89,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 95,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 101,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 917000.0,
+          "face": 107,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 505750.0,
+          "face": 113,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 66500.0,
+          "face": 119,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "relationships": [
+        {
+          "elements": [
+            15,
+            9
+          ],
+          "kind": "connect"
+        }
+      ],
+      "type": 7,
+      "volume": 49987000.0
+    }
+  },
+  "settings": {}
+}

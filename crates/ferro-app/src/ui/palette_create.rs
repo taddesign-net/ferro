@@ -29,6 +29,26 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, false),
     },
     // wave1 WP4 structure and datums
+    CreateEntry {
+        label: "Column",
+        build: structure::column,
+    },
+    CreateEntry {
+        label: "Structural column",
+        build: structure::structural_column,
+    },
+    CreateEntry {
+        label: "Beam",
+        build: structure::beam,
+    },
+    CreateEntry {
+        label: "Grid",
+        build: structure::grid,
+    },
+    CreateEntry {
+        label: "Reference plane",
+        build: structure::reference_plane,
+    },
     // wave1 WP5 envelope
     CreateEntry {
         label: "Roof (hip, 30°)",
@@ -150,6 +170,54 @@ fn annotation_tag(doc: &Document, _level: Option<ElementId>) -> Option<AnyComman
         &serde_json::json!({"tagged": e.id, "scope": "model"}),
     )
     .ok()
+}
+
+// wave1 WP4 structure and datums
+/// Defaults of the structure and datum entries (ADR 0015 §5): a 3 m column
+/// and a 6 m beam at the origin of the active level, a 20 m grid (named
+/// by the sequence) and a vertical reference plane.
+mod structure {
+    use ferro_core::{AnyCommand, Document, ElementId};
+    use serde_json::{json, Value};
+
+    fn cmd(name: &str, args: Value) -> Option<AnyCommand> {
+        AnyCommand::from_tool(name, &args).ok()
+    }
+
+    pub(super) fn column(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_column",
+            json!({"location": {"x": 0, "y": 0, "z": 0}, "level": level?, "height": 3000}),
+        )
+    }
+
+    pub(super) fn structural_column(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_column",
+            json!({"location": {"x": 0, "y": 0, "z": 0}, "level": level?, "height": 3000, "category": "structural_columns"}),
+        )
+    }
+
+    pub(super) fn beam(_: &Document, level: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_beam",
+            json!({"start": {"x": 0, "y": 0, "z": 3000}, "end": {"x": 6000, "y": 0, "z": 3000}, "level": level?}),
+        )
+    }
+
+    pub(super) fn grid(_: &Document, _: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_grid",
+            json!({"start": {"x": 0, "y": -2000, "z": 0}, "end": {"x": 0, "y": 18000, "z": 0}}),
+        )
+    }
+
+    pub(super) fn reference_plane(_: &Document, _: Option<ElementId>) -> Option<AnyCommand> {
+        cmd(
+            "create_reference_plane",
+            json!({"origin": {"x": 0, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}}),
+        )
+    }
 }
 
 /// Label of entry `i`; empty when there is no such entry.

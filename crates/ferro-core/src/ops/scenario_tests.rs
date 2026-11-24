@@ -55,6 +55,16 @@ struct Fx {
     fam_inst: ElementId,
     door_inst: ElementId,
     // wave1 WP4 structure and datums
+    /// Structural column type "HEB 300" and a column of it at (40 m, 0) on
+    /// L1 up to L2.
+    ct: ElementId,
+    col: ElementId,
+    /// Beam type "IPE 300" and a beam (40 m, 0) → (46 m, 0) on L2.
+    bt: ElementId,
+    beam: ElementId,
+    /// Grid "1" along x = 40 m and reference plane "RP" (normal +X).
+    grid: ElementId,
+    rp: ElementId,
     // wave1 WP5 envelope
     /// Roof type "Roof 250" and a hip roof on L2 over the walls (300 mm
     /// overhang).
@@ -63,7 +73,7 @@ struct Fx {
     /// A gable roof by extrusion at (40 m, 0, 0) on L1.
     xroof: ElementId,
     /// Ceiling type "Board 20" and a ceiling 2700 above L1 over the walls.
-    ct: ElementId,
+    ceil_t: ElementId,
     ceiling: ElementId,
     // wave1 WP6 circulation and rooms
     /// Straight stair at (40 m, 5 m) from L1 to L2.
@@ -216,6 +226,38 @@ impl Fx {
             json!({"type": door_type, "point": p(6000.0, 2000.0, 0.0), "host": {"element": wall2}}),
         ));
         // wave1 WP4 structure and datums
+        let ct = id(&run(
+            &mut s,
+            "create_column_type",
+            json!({"name": "HEB 300", "category": "structural_columns",
+                   "profile": {"shape": "i", "h": 300, "b": 300, "tw": 11, "tf": 19}, "material": mat}),
+        ));
+        let col = id(&run(
+            &mut s,
+            "create_column",
+            json!({"location": p(40_000.0, 0.0, 0.0), "level": l1, "top_level": l2,
+                   "category": "structural_columns", "column_type": ct}),
+        ));
+        let bt = id(&run(
+            &mut s,
+            "create_beam_type",
+            json!({"name": "IPE 300", "profile": {"shape": "i", "h": 300, "b": 150, "tw": 7.1, "tf": 10.7}}),
+        ));
+        let beam = id(&run(
+            &mut s,
+            "create_beam",
+            json!({"start": p(40_000.0, 0.0, 0.0), "end": p(46_000.0, 0.0, 0.0), "level": l2, "beam_type": bt}),
+        ));
+        let grid = id(&run(
+            &mut s,
+            "create_grid",
+            json!({"start": p(40_000.0, -5000.0, 0.0), "end": p(40_000.0, 5000.0, 0.0)}),
+        ));
+        let rp = id(&run(
+            &mut s,
+            "create_reference_plane",
+            json!({"origin": p(50_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0), "name": "RP"}),
+        ));
         // wave1 WP5 envelope
         let rt = id(&run(
             &mut s,
@@ -234,7 +276,7 @@ impl Fx {
             json!({"profile": [p(40_000.0, 0.0, 0.0), p(43_000.0, 0.0, 1500.0), p(46_000.0, 0.0, 0.0)],
                    "extrusion_start": 0, "extrusion_end": 5000, "level": l1}),
         ));
-        let ct = id(&run(
+        let ceil_t = id(&run(
             &mut s,
             "create_ceiling_type",
             json!({"name": "Board 20", "thickness": 20}),
@@ -243,7 +285,7 @@ impl Fx {
             &mut s,
             "create_ceiling",
             json!({"points": [{"x":0,"y":0},{"x":6000,"y":0},{"x":6000,"y":4000},{"x":0,"y":4000}],
-                   "level": l1, "offset": 2700, "ceiling_type": ct}),
+                   "level": l1, "offset": 2700, "ceiling_type": ceil_t}),
         ));
         // wave1 WP6 circulation and rooms
         let stair = id(&run(
@@ -328,11 +370,17 @@ impl Fx {
             fam_inst,
             door_inst,
             // wave1 WP4 structure and datums
+            ct,
+            col,
+            bt,
+            beam,
+            grid,
+            rp,
             // wave1 WP5 envelope
             rt,
             roof,
             xroof,
-            ct,
+            ceil_t,
             ceiling,
             // wave1 WP6 circulation and rooms
             stair,
@@ -1950,6 +1998,54 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"element": f.fam_inst, "flip_hand": true}),
         ),
         // wave1 WP4 structure and datums
+        (
+            "create_column_type",
+            json!({"name": "Round 500", "profile": {"shape": "circle", "d": 500}, "material": f.mat}),
+        ),
+        (
+            "set_column_type",
+            json!({"column_type": f.ct, "name": "HEB 320", "profile": {"shape": "i", "h": 320, "b": 300, "tw": 11.5, "tf": 20.5}}),
+        ),
+        (
+            "create_column",
+            json!({"location": p(42_000.0, 3000.0, 0.0), "level": f.l1, "height": 2800, "rotation": 0.3,
+                   "category": "structural_columns", "slant_top": p(42_500.0, 3000.0, 0.0)}),
+        ),
+        (
+            "set_column",
+            json!({"column": f.col, "rotation": 0.5, "base_offset": 100, "top_offset": -50}),
+        ),
+        (
+            "create_beam_type",
+            json!({"name": "Box 200", "profile": {"shape": "box", "h": 200, "b": 100, "t": 6}}),
+        ),
+        (
+            "set_beam_type",
+            json!({"beam_type": f.bt, "profile": {"shape": "c", "h": 300, "b": 100, "t": 10}}),
+        ),
+        (
+            "create_beam",
+            json!({"start": p(40_000.0, 0.0, 0.0), "mid": p(43_000.0, 2000.0, 500.0), "end": p(46_000.0, 0.0, 1000.0),
+                   "level": f.l2, "z_justification": "center", "y_justification": "right", "rotation": 0.1}),
+        ),
+        (
+            "set_beam",
+            json!({"beam": f.beam, "z_justification": "bottom", "rotation": 0.2}),
+        ),
+        (
+            "create_grid",
+            json!({"points": [p(38_000.0, 0.0, 0.0), p(44_000.0, 0.0, 0.0), p(48_000.0, 4000.0, 0.0)],
+                   "extent": {"bottom": -500, "top": 9000}}),
+        ),
+        ("set_grid", json!({"grid": f.grid, "name": "A1"})),
+        (
+            "create_reference_plane",
+            json!({"points": [p(50_000.0, 0.0, 0.0), p(54_000.0, 0.0, 0.0), p(50_000.0, 0.0, 3000.0)]}),
+        ),
+        (
+            "set_reference_plane",
+            json!({"reference_plane": f.rp, "name": "Axis", "half_size": {"u": 1000, "v": 2000}}),
+        ),
         // wave1 WP5 envelope
         // envelope (ADR 0015 §5)
         (
@@ -1982,7 +2078,7 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         (
             "set_ceiling_type",
-            json!({"ceiling_type": f.ct, "thickness": 30}),
+            json!({"ceiling_type": f.ceil_t, "thickness": 30}),
         ),
         (
             "create_ceiling",
@@ -2225,6 +2321,13 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
         "copy_from",
         "target",
         "cutter",
+        // wave1 WP4 structure and datums
+        "column",
+        "column_type",
+        "beam",
+        "beam_type",
+        "grid",
+        "reference_plane",
     ];
     let base = Fx::new();
     let all = base.all_ids();

@@ -165,6 +165,7 @@ impl ModelCurve {
                 let down = Transform::translation(Vec3::new(0.0, 0.0, -a.center().z));
                 c.transformed(&down).map_err(|e| e.to_string())
             }
+            Curve::Nurbs(_) => Err("a wall cannot follow a NURBS curve yet (M7-7.11.13)".into()),
         }
     }
 }

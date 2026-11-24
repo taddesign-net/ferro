@@ -257,6 +257,38 @@ pub enum RevitOp {
         /// `TimeZone`: hours from UTC (Vietnam 7, India 5.5).
         time_zone: f64,
     },
+    /// A grid (ADR 0015 §5): `Grid.Create(doc, Line | Arc)` for one curve,
+    /// `MultiSegmentGrid.Create` for a chain (the add-in sketches the
+    /// curves on a plane at z = 0). Curves in feet at z = 0; `bottom` /
+    /// `top` set the vertical extent (`SetVerticalExtents`) when present.
+    Grid {
+        uid: String,
+        signature: String,
+        name: String,
+        curves: Vec<OpCurve>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bottom: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        top: Option<f64>,
+        /// `Element.Pinned` (ADR 0008). Omitted when false.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// A reference plane (ADR 0015 §5):
+    /// `NewReferencePlane(bubble_end, free_end, cut_vector, view)`. The
+    /// plane holds the line `bubble_end` → `free_end` (along its x
+    /// direction, feet) and the unit `cut_vector` (its y direction).
+    ReferencePlane {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        bubble_end: [f64; 3],
+        free_end: [f64; 3],
+        cut_vector: [f64; 3],
+        /// `Element.Pinned` (ADR 0008). Omitted when false.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
     /// Free-form geometry as a `DirectShape` mesh.
     DirectShape {
         uid: String,
@@ -417,6 +449,8 @@ impl RevitOp {
             | RevitOp::Opening { uid, .. }
             | RevitOp::SiteLocation { uid, .. }
             | RevitOp::DirectShape { uid, .. }
+            | RevitOp::Grid { uid, .. }
+            | RevitOp::ReferencePlane { uid, .. }
             | RevitOp::JoinGeometry { uid, .. }
             | RevitOp::Room { uid, .. }
             | RevitOp::RoomSeparationLine { uid, .. }
@@ -441,6 +475,8 @@ impl RevitOp {
             | RevitOp::Opening { signature, .. }
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
+            | RevitOp::Grid { signature, .. }
+            | RevitOp::ReferencePlane { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
             | RevitOp::Room { signature, .. }
             | RevitOp::RoomSeparationLine { signature, .. }
@@ -477,6 +513,8 @@ impl RevitOp {
             | RevitOp::Opening { signature, .. }
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
+            | RevitOp::Grid { signature, .. }
+            | RevitOp::ReferencePlane { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
             | RevitOp::Room { signature, .. }
             | RevitOp::RoomSeparationLine { signature, .. }
@@ -984,6 +1022,73 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 )
             }
             // wave1 WP4 structure and datums
+            // Profile types need the add-in's profile families; until it
+            // carries them, columns and beams go as direct shapes of their
+            // category (ADR 0004 §1.5 fallback) and the types are not sent.
+            ElementBody::ColumnType(_) | ElementBody::BeamType(_) => continue,
+            ElementBody::Column(ferro_core::model::Column { geometry: g, .. })
+            | ElementBody::Beam(ferro_core::model::Beam { geometry: g, .. }) => {
+                let Ok(m) = body_mesh(g) else { continue };
+                if m.indices.is_empty() {
+                    continue;
+                }
+                (
+                    6,
+                    RevitOp::DirectShape {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        category: e.category.revit_builtin().into(),
+                        vertices: m.positions.iter().map(|p| p3(p.x, p.y, p.z)).collect(),
+                        triangles: m.indices.clone(),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::Grid(g) => (
+                1,
+                RevitOp::Grid {
+                    uid,
+                    signature: String::new(),
+                    name: e.label(),
+                    curves: g
+                        .curves
+                        .iter()
+                        .map(|c| {
+                            let m = c.point_at(0.5);
+                            OpCurve {
+                                start: p3(c.start().x, c.start().y, 0.0),
+                                end: p3(c.end().x, c.end().y, 0.0),
+                                mid: (!matches!(c, Curve::Line(_))).then(|| p3(m.x, m.y, 0.0)),
+                            }
+                        })
+                        .collect(),
+                    bottom: g.extent.map(|x| r(ft(x.bottom.mm()))),
+                    top: g.extent.map(|x| r(ft(x.top.mm()))),
+                    pinned: e.pinned,
+                },
+            ),
+            ElementBody::ReferencePlane(rp) => {
+                let Ok(pl) = rp.plane() else { continue };
+                let u = rp.half_size.u.mm();
+                let a = rp.origin - pl.x_axis().as_vec() * u;
+                let b = rp.origin + pl.x_axis().as_vec() * u;
+                let y = pl.y_axis().as_vec();
+                (
+                    1,
+                    RevitOp::ReferencePlane {
+                        uid,
+                        signature: String::new(),
+                        name,
+                        bubble_end: p3(a.x, a.y, a.z),
+                        free_end: p3(b.x, b.y, b.z),
+                        cut_vector: [r(y.x), r(y.y), r(y.z)],
+                        pinned: e.pinned,
+                    },
+                )
+            }
             // wave1 WP5 envelope
             ElementBody::RoofType(t) => {
                 let (layers, exterior_shells, interior_shells) = layers(&t.structure, &uid_of);
@@ -1594,6 +1699,8 @@ mod tests {
                 RevitOp::Floor { .. } => "floor",
                 RevitOp::Opening { .. } => "opening",
                 RevitOp::DirectShape { .. } => "direct_shape",
+                RevitOp::Grid { .. } => "grid",
+                RevitOp::ReferencePlane { .. } => "reference_plane",
                 RevitOp::SiteLocation { .. } => "site_location",
                 RevitOp::Phase { .. } => "phase",
                 RevitOp::JoinGeometry { .. } => "join_geometry",
@@ -1951,6 +2058,100 @@ mod tests {
         let text = serde_json::to_string(&ops).unwrap();
         assert!(
             text.contains("\"op\":\"room\"") && text.contains("\"op\":\"room_separation_line\"")
+        );
+    }
+
+    /// ADR 0015 §5 (WP4): columns and beams go as direct shapes of their
+    /// category, grids and reference planes as native datums in feet.
+    #[test]
+    fn structure_and_datums_plan_their_ops() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        };
+        run(
+            "create_column",
+            json!({"location": {"x": 0, "y": 0, "z": 0}, "level": 1, "top_level": 2, "category": "structural_columns"}),
+        );
+        run(
+            "create_beam",
+            json!({"start": {"x": 0, "y": 0, "z": 0}, "end": {"x": 6096, "y": 0, "z": 0}, "level": 2}),
+        );
+        run(
+            "create_grid",
+            json!({"start": {"x": 0, "y": -3048, "z": 0}, "end": {"x": 0, "y": 6096, "z": 0}, "extent": {"bottom": -304.8, "top": 6096}}),
+        );
+        run(
+            "create_reference_plane",
+            json!({"origin": {"x": 3048, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}, "half_size": {"u": 1524, "v": 1524}, "name": "RP"}),
+        );
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let cats: Vec<&str> = ops
+            .iter()
+            .filter_map(|o| match o {
+                RevitOp::DirectShape { category, .. } => Some(category.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(cats.contains(&"OST_StructuralColumns"), "{cats:?}");
+        assert!(cats.contains(&"OST_StructuralFraming"), "{cats:?}");
+        let grid = ops
+            .iter()
+            .find(|o| matches!(o, RevitOp::Grid { .. }))
+            .expect("grid op");
+        let RevitOp::Grid {
+            name,
+            curves,
+            bottom,
+            top,
+            ..
+        } = grid
+        else {
+            unreachable!()
+        };
+        assert_eq!(name, "1");
+        assert_eq!(curves.len(), 1);
+        assert_eq!(curves[0].start, [0.0, -10.0, 0.0]);
+        assert_eq!(curves[0].end, [0.0, 20.0, 0.0]);
+        assert_eq!((*bottom, *top), (Some(-1.0), Some(20.0)));
+        let RevitOp::ReferencePlane {
+            bubble_end,
+            free_end,
+            cut_vector,
+            ..
+        } = ops
+            .iter()
+            .find(|o| matches!(o, RevitOp::ReferencePlane { .. }))
+            .expect("reference plane op")
+        else {
+            unreachable!()
+        };
+        // Normal +X: the plane holds the bubble → free line (along Y) and
+        // the cut vector (Z).
+        assert_eq!(bubble_end[0], 10.0);
+        assert_eq!(free_end[0], 10.0);
+        assert!((free_end[1] - bubble_end[1]).abs() > 9.99);
+        assert!(cut_vector[0].abs() < 1e-9);
+        // Types are not sent; an unchanged plan is idempotent.
+        let state = RevitState {
+            elements: ops
+                .iter()
+                .filter(|o| !o.uid().is_empty())
+                .map(|o| RevitRecord {
+                    ferro_uid: o.uid().into(),
+                    unique_id: o.uid().into(),
+                    signature: o.signature().into(),
+                })
+                .collect(),
+        };
+        let again = plan(s.doc(), &state, None);
+        assert!(
+            again
+                .iter()
+                .all(|o| matches!(o, RevitOp::JoinGeometry { .. } | RevitOp::Warning { .. })),
+            "{again:?}"
         );
     }
 }

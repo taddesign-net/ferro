@@ -30,6 +30,8 @@ pub mod view_commands;
 // wave1 WP3 families
 pub mod family_commands;
 // wave1 WP4 structure and datums
+pub mod datum_commands;
+pub mod structure_commands;
 // wave1 WP5 envelope
 pub mod ceiling_commands;
 pub mod roof_commands;
@@ -93,6 +95,8 @@ mod view_tests;
 #[cfg(test)]
 mod family_tests;
 // wave1 WP4 structure and datums
+#[cfg(test)]
+mod structure_tests;
 // wave1 WP5 envelope
 #[cfg(test)]
 mod envelope_tests;

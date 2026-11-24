@@ -744,6 +744,13 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 )
             }
             // wave1 WP4 structure and datums
+            ElementBody::Column(_) => {
+                format!("IFCCOLUMN({guid},$,{name},$,$,#{pl},#{shape},$,.COLUMN.)")
+            }
+            // `BeamUsage::Beam`; a brace (wave C) refines to IfcMember (ADR 0015 §3).
+            ElementBody::Beam(_) => {
+                format!("IFCBEAM({guid},$,{name},$,$,#{pl},#{shape},$,.BEAM.)")
+            }
             // wave1 WP5 envelope
             ElementBody::Roof(r) => envelope::roof_entity(&guid, &name, pl, r),
             ElementBody::Ceiling(_) => {
@@ -838,7 +845,28 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 "Qto_CoveringBaseQuantities",
                 vec![("Width", lenp(keys::THICKNESS))],
             ),
+            // Profile elements (ADR 0015 §5): axis length.
+            ElementBody::Column(c) => (
+                "Qto_ColumnBaseQuantities",
+                vec![(
+                    "Length",
+                    ferro_core::model::column::column_axis(doc, e, c)
+                        .ok()
+                        .map(|(a, b)| a.distance_to(b)),
+                )],
+            ),
+            ElementBody::Beam(b) => (
+                "Qto_BeamBaseQuantities",
+                vec![("Length", Some(b.curve.length()))],
+            ),
             _ => ("", vec![]),
+        };
+        // Profile elements carry no volume parameter: the body gives it.
+        let volume = match &e.body {
+            ElementBody::Column(_) | ElementBody::Beam(_) if g.is_closed() => {
+                Some(g.volume() / 1e9)
+            }
+            _ => volume,
         };
         if !qto.is_empty() {
             for (n, v) in measures {
@@ -891,6 +919,11 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             ));
         }
     }
+
+    // wave1 WP4 structure and datums
+    // Grids (ADR 0015 §5): one `IfcGrid` holding every grid as an
+    // `IfcGridAxis`; axes running more along Y are U axes, the rest V axes.
+    grids(&mut w, doc, body_ctx, &mut contained);
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
@@ -1171,6 +1204,75 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
 /// `Pset_<Class>Common.Status` (IFC4 `PEnum_ElementStatus`) of an element
 /// in the export phase. Classes whose common property set has no `Status`
 /// (furniture) get none.
+/// Write the document's grids as one `IfcGrid` (ADR 0015 §5), contained in
+/// the building. Each grid is an `IfcGridAxis` tagged with its name, its
+/// curve a polyline in plan (arcs tessellated). Axes running more along Y
+/// are U axes, the others V axes; an empty side is written as `$`.
+fn grids(
+    w: &mut Writer,
+    doc: &Document,
+    ctx: usize,
+    contained: &mut HashMap<Option<ElementId>, Vec<usize>>,
+) {
+    let mut u_axes = Vec::new();
+    let mut v_axes = Vec::new();
+    let mut curves = Vec::new();
+    for e in doc.elements() {
+        let ElementBody::Grid(g) = &e.body else {
+            continue;
+        };
+        let mut pts: Vec<ferro_core::Point3> = Vec::new();
+        for c in &g.curves {
+            for p in c.tessellate() {
+                if pts.last().is_none_or(|q| !q.is_almost_equal(p)) {
+                    pts.push(p);
+                }
+            }
+        }
+        let (Some(a), Some(b)) = (pts.first().copied(), pts.last().copied()) else {
+            continue;
+        };
+        if pts.len() < 2 {
+            continue;
+        }
+        let pids: Vec<usize> = pts
+            .iter()
+            .map(|p| w.add(format!("IFCCARTESIANPOINT(({},{}))", f(p.x), f(p.y))))
+            .collect();
+        let line = w.add(format!("IFCPOLYLINE(({}))", ids(&pids)));
+        curves.push(line);
+        let axis = w.add(format!("IFCGRIDAXIS({},#{line},.T.)", s(&e.label())));
+        if (b.y - a.y).abs() > (b.x - a.x).abs() {
+            u_axes.push(axis);
+        } else {
+            v_axes.push(axis);
+        }
+    }
+    if curves.is_empty() {
+        return;
+    }
+    let set = |v: &[usize]| {
+        if v.is_empty() {
+            "$".to_string()
+        } else {
+            format!("({})", ids(v))
+        }
+    };
+    let cs = w.add(format!("IFCGEOMETRICCURVESET(({}))", ids(&curves)));
+    let rep = w.add(format!(
+        "IFCSHAPEREPRESENTATION(#{ctx},'FootPrint','GeometricCurveSet',(#{cs}))"
+    ));
+    let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
+    let pl = w.placement(None, 0.0);
+    let grid = w.add(format!(
+        "IFCGRID({},$,'Grids',$,$,#{pl},#{shape},{},{},$,.RECTANGULAR.)",
+        s(&derived("grids")),
+        set(&u_axes),
+        set(&v_axes)
+    ));
+    contained.entry(None).or_default().push(grid);
+}
+
 fn status_pset(
     w: &mut Writer,
     e: &Element,
@@ -1339,6 +1441,62 @@ pub(crate) mod tests {
         let text = export_ifc(s.doc(), None).unwrap();
         assert!(text.contains("IFCBEAM("), "beam class");
         assert!(text.contains("'B1'"));
+    }
+
+    /// ADR 0015 §5 (WP4): columns, beams with their quantities, grids as
+    /// one `IfcGrid`; reference planes are not exported.
+    #[test]
+    fn columns_beams_and_grids_export() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        };
+        run(
+            "create_column",
+            json!({"location": {"x": 50000, "y": 0, "z": 0}, "height": 3000, "category": "structural_columns", "name": "C1"}),
+        );
+        run(
+            "create_beam",
+            json!({"start": {"x": 50000, "y": 0, "z": 3000}, "end": {"x": 56000, "y": 0, "z": 3000}, "name": "B1"}),
+        );
+        for (a, b) in [
+            ((0, 0), (0, 9000)),
+            ((6000, 0), (6000, 9000)),
+            ((0, 0), (9000, 0)),
+        ] {
+            run(
+                "create_grid",
+                json!({"start": {"x": a.0, "y": a.1, "z": 0}, "end": {"x": b.0, "y": b.1, "z": 0}}),
+            );
+        }
+        run(
+            "create_reference_plane",
+            json!({"origin": {"x": 0, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}, "name": "RP-X"}),
+        );
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(
+            text.contains("IFCCOLUMN(") && text.contains(".COLUMN.)"),
+            "column"
+        );
+        assert!(text.contains("'C1'"));
+        assert!(
+            text.contains("IFCBEAM(") && text.contains(".BEAM.)"),
+            "beam"
+        );
+        assert!(
+            text.contains("'Qto_ColumnBaseQuantities'")
+                && text.contains("'Qto_BeamBaseQuantities'")
+        );
+        assert!(
+            text.contains("IFCQUANTITYLENGTH('Length',$,$,6000.,$)"),
+            "beam length"
+        );
+        assert_eq!(text.matches("IFCGRIDAXIS(").count(), 3);
+        assert_eq!(text.matches("IFCGRID(").count(), 1);
+        assert!(text.contains("IFCGRIDAXIS('1',") && text.contains("IFCGRIDAXIS('3',"));
+        assert!(!text.contains("RP-X"), "reference planes are not exported");
     }
 
     #[test]

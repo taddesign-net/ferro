@@ -73,8 +73,9 @@ impl Change {
 
 /// Call `f` on every place in an element's JSON that holds an element
 /// reference: the [`REF_FIELDS`], a wall's top level, the materials of a
-/// type's layers, a view's phase, hidden elements and design options, an
-/// annotation's owner view, tagged element and dimension references, and
+/// type's layers, a column or beam type's material, a view's phase,
+/// hidden elements and design options, an annotation's owner view, tagged
+/// element and dimension references, and
 /// `element_ref` parameters. Null slots are skipped.
 /// The flag passed to `f` is `true` for `element_ref` parameters: those may
 /// point at an element that was deleted since, and are kept as they are
@@ -124,6 +125,15 @@ pub fn visit_element_refs<E>(
                 }
             }
             _ => {}
+        }
+        // Profile types (ADR 0015 §5): the type material.
+        if matches!(
+            body.get("kind").and_then(Value::as_str),
+            Some("column_type" | "beam_type")
+        ) {
+            if let Some(m) = body.get_mut("material").filter(|m| !m.is_null()) {
+                f(m, false)?;
+            }
         }
         // Views (M5-22): the view phase, hidden elements and the reserved
         // design-option combination.

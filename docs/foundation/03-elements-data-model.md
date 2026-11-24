@@ -158,7 +158,9 @@ declares its Revit `BuiltInCategory` and IFC class (chapter 6). Wave 1 adds
 `structural_columns`, `structural_framing`, `room_separation_lines`
 (ADR 0015 §2), `model_lines` (ADR 0014 §4) and the annotation categories
 `text_notes`, `dimensions`, `annotation_tags` (ADR 0016 §1,
-`Category::is_annotation`).
+`Category::is_annotation`). The structure package also adds
+`structural_foundation` (ADR 0015 §2, Revit `OST_StructuralFoundation`,
+IFC `IfcFooting`; its bodies come with the foundation leaves).
 
 ## 3.4 Forms: where free modelling lives (D-12)
 
@@ -209,6 +211,25 @@ Datums are elements that other elements are constrained to.
 | `Grid` | A named vertical plane from a line / arc in plan | `Grid` |
 | `ReferencePlane` | A named infinite plane used for alignment and as a work plane host | `ReferencePlane` |
 | `WorkPlane` | The plane sketches are drawn on (hosted by a level, reference plane or face) | `SketchPlane` |
+
+Stored inputs (ADR 0015 §5; body kind tags `grid`, `reference_plane`):
+
+- `Grid { curves, extent }`: a connected chain of lines / arcs in plan
+  (one curve for a plain grid, z ignored) and an optional vertical
+  `GridExtent { bottom, top }` (elevations, mm); without it the grid spans
+  every level. The name (`Element::name`) is unique among grids; a new grid
+  without a name continues the last grid's sequence (`1, 2, 3`, `A, B, C`,
+  `Z` → `AA`), and copies are renamed the same way. Problems:
+  `ferro.grid.too_short`, `ferro.geom.loop_not_connected`,
+  `ferro.geom.degenerate` (extent top not above bottom).
+- `ReferencePlane { origin, normal, x_dir, half_size }`: unit normal and
+  unit in-plane x direction; `half_size { u, v }` is the drawn rectangle
+  (the plane is infinite). Names are unique among reference planes. Not
+  exported to IFC. Problem: `ferro.reference_plane.degenerate`.
+
+Datums have no body geometry. A change to a grid's curves or a reference
+plane's origin / directions is a move (refused when pinned); renaming is
+not.
 
 Rules:
 
@@ -637,7 +658,7 @@ Rules:
    reference planes: `Category::is_datum`) on creation. Linked models will
    be created pinned once they exist.
 6. **Interop.** Revit: `pinned` travels in the plan's level, wall, floor,
-   opening and DirectShape operations (omitted when false); the add-in sets
+   opening, DirectShape, grid and reference plane operations (omitted when false); the add-in sets
    `Element.Pinned` (unpinning while it applies an operation); the Revit
    snapshot reports `pinned` and an import makes Ferro's pins follow
    Revit's. IFC: not exported.
@@ -715,3 +736,50 @@ View annotation defaults to a paper type, model annotation to a model type.
 **Interop.** IFC exports no annotation by default (`IfcAnnotation` with
 `IfcTextLiteralWithExtent` when asked, ADR 0016 §7, still to build). The
 Revit plan does not send annotation yet.
+
+## 3.15 Structure: columns and beams (ADR 0015 §1, §5)
+
+Columns and beams are **Profile** elements: core bodies swept from the
+built-in section of their type. Their geometry is a regenerated cache
+(`GeometrySource::Parametric`); freezing to `Direct` works as for walls.
+
+`ProfileShape` (stable tag `shape`) is the section of a profile type, in
+its own frame (`u` across, `v` up, centred on the bounding box, mm):
+`rectangle {w, d}`, `circle {d}`, `i {h, b, tw, tf}`, `l` / `t` / `c` /
+`box {h, b, t}`, `pipe {d, t}`, `custom {outer, holes}`. A size under
+0.5 mm fails with `ferro.geom.degenerate` (e.g. a zero flange); walls that
+leave no web, opening or bore fail with `ferro.geom.invalid_profile`.
+
+| Body (kind tag) | Category | Stored inputs |
+|---|---|---|
+| `ColumnType` (`column_type`) | `columns` or `structural_columns` (the category of its columns) | `profile`, `material` |
+| `Column` (`column`) | `columns`, `structural_columns` | `location` (base point in plan), `rotation` (section about +Z, rad), `base_offset`, `top: WallTop`, `slant: Option<{top}>` (structural only: plan position of the top) |
+| `BeamType` (`beam_type`) | `structural_framing` | `profile`, `material` |
+| `Beam` (`beam`) | `structural_framing` | `curve` (3D line or arc, z from the level), `usage` (`BeamUsage`: `beam`), `z_justification` (`top` default, `center`, `bottom`), `y_justification` (`left`, `center` default, `right`), `rotation` (section roll, rad) |
+
+Rules:
+
+1. A column's base is its level + `base_offset`; its top is `WallTop`
+   (unconnected height or level + offset). Moving a level moves both; a
+   deleted level is absorbed into the offsets so the column stays where it
+   is. A top not 0.5 mm above the base fails with `ferro.column.no_height`;
+   a slanted axis flatter than 30° from horizontal fails with
+   `ferro.column.slant_too_flat`.
+2. A column type serves columns of its own category only; type names are
+   unique per category. `set_element_type` swaps a column's type within its
+   category and a beam's type among beam types.
+3. A beam's section stays upright (its `v` axis in the vertical plane of
+   the curve) and square to the curve; on a curve that is not horizontal
+   the side faces between tessellation stations may be split into
+   triangles to stay planar. A beam under 0.5 mm fails with
+   `ferro.beam.too_short`; a closed or vertical curve fails with
+   `ferro.beam.curve_unsupported` (use a structural column).
+4. Beam ends connect to columns and beams with `connect` rows
+   (`create_relationship`, ADR 0004 §5); joins and attach rows follow the
+   ADR 0015 §5 table when the kernel cuts them.
+5. Interop: IFC `IfcColumn` (`.COLUMN.`) / `IfcBeam` (`.BEAM.`) with
+   `Qto_ColumnBaseQuantities` / `Qto_BeamBaseQuantities` (Length,
+   NetVolume); grids export as one `IfcGrid` of `IfcGridAxis`. Revit:
+   columns and beams go as direct shapes of their category until the
+   add-in carries profile families (ADR 0004 §1.5 fallback); grids and
+   reference planes are native (`grid`, `reference_plane` operations).

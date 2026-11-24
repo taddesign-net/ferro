@@ -17,6 +17,8 @@ pub mod link;
 mod parameter;
 // wave1 WP8 kernel and model curves
 mod model_curve;
+// wave1 WP4 structure and datums
+mod structure;
 
 pub use parameter::param_value;
 
@@ -279,10 +281,10 @@ pub fn list() -> Vec<Value> {
             wall_props(json!({"start": point("Start"), "mid": point("A point on the arc"), "end": point("End")})), &["start", "mid", "end"]),
         tool("set_wall_height", "Give a wall a fixed (unconnected) height.",
             json!({"wall": id("Wall id"), "height": length()}), &["wall", "height"]),
-        tool("set_element_type", "Change the type of a wall (wall type) or floor (floor type).",
-            json!({"element": id("Wall or floor id"), "element_type": id("Type id")}), &["element", "element_type"]),
-        tool("create_floor", "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. slope {edge, angle} tilts the top from one outline edge (Revit slope arrow; ferro.floor.slope_edge when the edge does not exist). Returns {element}.",
-            json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Optional level id"), "offset": length(), "floor_type": id("Optional floor type id"), "name": {"type":"string"}, "slope": envelope::edge_slope()}), &["points"]),
+        tool("set_element_type", "Change the type of a wall (wall type), floor (floor type), column (column type of the same category) or beam (beam type).",
+            json!({"element": id("Wall, floor, column or beam id"), "element_type": id("Type id")}), &["element", "element_type"]),
+        tool("create_floor", "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. Returns {element}.",
+            json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Optional level id"), "offset": length(), "floor_type": id("Optional floor type id"), "name": {"type":"string"}}), &["points"]),
         tool("create_opening", "Place a door or window in a straight wall. position = distance from the wall start to the opening centre. Defaults: door 900 × 2100; window 1200 × 1200 with 900 sill. Fails if it does not fit. Returns {element}.",
             json!({"wall": id("Host wall id"), "kind": {"type":"string","enum":["door","window"]}, "position": length(), "width": length(), "height": length(), "sill": length(), "name": {"type":"string"}}), &["wall", "kind", "position"]),
         tool("set_opening", "Change a door or window: position along the wall, width, height, sill. Omitted fields keep their value.",
@@ -336,6 +338,8 @@ pub fn list() -> Vec<Value> {
     ]
     .into_iter()
     .chain(design_option::tools())
+    // wave1 WP4 structure and datums
+    .chain(structure::tools())
     .chain(vec![
         tool("list_relationships", "Relationship rows, all or those linking `element`: [{relationship, kind, elements, phase}].",
             json!({"element": id("Optional element id")}), &[]),
@@ -660,6 +664,8 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
     annotation::normalize(&mut obj)?;
     // wave1 WP8 kernel and model curves
     model_curve::normalize(&mut obj)?;
+    // wave1 WP4 structure and datums
+    structure::normalize(&mut obj)?;
     // Angles are degrees at this edge, radians inside (D-02).
     for f in ["angle", "latitude", "longitude", "rotation"] {
         if let Some(v) = obj.get(f).cloned() {
@@ -962,6 +968,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("values".into(), family_values(doc, e));
                 }
                 // wave1 WP4 structure and datums
+                ElementBody::ColumnType(_)
+                | ElementBody::Column(_)
+                | ElementBody::BeamType(_)
+                | ElementBody::Beam(_)
+                | ElementBody::Grid(_)
+                | ElementBody::ReferencePlane(_) => structure::summarize(doc, e, &mut m),
                 // wave1 WP5 envelope
                 ElementBody::RoofType(t) => {
                     m.insert("thickness_mm".into(), json!(t.structure.thickness()));

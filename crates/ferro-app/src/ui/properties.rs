@@ -336,6 +336,12 @@ impl FerroApp {
                         ui.end_row();
                     }
                     // wave1 WP4 structure and datums
+                    ElementBody::ColumnType(_)
+                    | ElementBody::Column(_)
+                    | ElementBody::BeamType(_)
+                    | ElementBody::Beam(_)
+                    | ElementBody::Grid(_)
+                    | ElementBody::ReferencePlane(_) => self.structure_rows(ui, &u, &e),
                     // wave1 WP5 envelope
                     ElementBody::Roof(_) | ElementBody::Ceiling(_) => {
                         for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")] {

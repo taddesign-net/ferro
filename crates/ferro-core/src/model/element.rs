@@ -80,6 +80,18 @@ pub enum ElementBody {
     /// A placed family type (Revit `FamilyInstance`).
     FamilyInstance(super::family_instance::FamilyInstance),
     // wave1 WP4 structure and datums
+    /// A column type: profile and material (ADR 0015 §5).
+    ColumnType(super::column::ColumnType),
+    /// An architectural or structural column (ADR 0015 §5).
+    Column(super::column::Column),
+    /// A beam type: profile and material (ADR 0015 §5).
+    BeamType(super::beam::BeamType),
+    /// A beam along a 3D line or arc (ADR 0015 §5).
+    Beam(super::beam::Beam),
+    /// A grid datum (ADR 0015 §5).
+    Grid(super::grid::Grid),
+    /// A reference plane datum (ADR 0015 §5).
+    ReferencePlane(super::reference_plane::ReferencePlane),
     // wave1 WP5 envelope
     /// A roof by footprint or extrusion (category `Roofs`, ADR 0015 §5).
     Roof(super::roof::Roof),
@@ -144,6 +156,12 @@ impl ElementBody {
             ElementBody::FamilyType(_) => "family_type",
             ElementBody::FamilyInstance(_) => "family_instance",
             // wave1 WP4 structure and datums
+            ElementBody::ColumnType(_) => "column_type",
+            ElementBody::Column(_) => "column",
+            ElementBody::BeamType(_) => "beam_type",
+            ElementBody::Beam(_) => "beam",
+            ElementBody::Grid(_) => "grid",
+            ElementBody::ReferencePlane(_) => "reference_plane",
             // wave1 WP5 envelope
             ElementBody::Roof(_) => "roof",
             ElementBody::RoofType(_) => "roof_type",
@@ -240,6 +258,13 @@ fn rigid_motion(before: &[Point3], after: &[Point3]) -> bool {
     })
 }
 
+/// `true` when any paired point moved by more than `VERTEX_TOL`, or the
+/// number of points changed.
+fn points_moved(a: &[Point3], b: &[Point3]) -> bool {
+    use crate::math::tol::VERTEX_TOL;
+    a.len() != b.len() || a.iter().zip(b).any(|(p, q)| p.distance_to(*q) > VERTEX_TOL)
+}
+
 /// Points that place a wall's curve: ends, and the middle of an arc.
 fn curve_points(c: &crate::geom::Curve) -> Vec<Point3> {
     match c {
@@ -307,6 +332,8 @@ impl Element {
             // wave1 WP3 families
             ElementBody::FamilyInstance(i) => Some(&i.geometry),
             // wave1 WP4 structure and datums
+            ElementBody::Column(c) => Some(&c.geometry),
+            ElementBody::Beam(b) => Some(&b.geometry),
             // wave1 WP5 envelope
             ElementBody::Roof(r) => Some(&r.geometry),
             ElementBody::Ceiling(c) => Some(&c.geometry),
@@ -331,6 +358,7 @@ impl Element {
             // wave1 WP3 families
             ElementBody::FamilyInstance(_) => Some(GeometrySource::Parametric),
             // wave1 WP4 structure and datums
+            ElementBody::Column(_) | ElementBody::Beam(_) => Some(GeometrySource::Parametric),
             // wave1 WP5 envelope
             ElementBody::Roof(_) | ElementBody::Ceiling(_) => Some(GeometrySource::Parametric),
             // wave1 WP6 circulation and rooms
@@ -348,6 +376,7 @@ impl Element {
             // wave1 WP3 families
             ElementBody::Family(_) | ElementBody::FamilyType(_) => true,
             // wave1 WP4 structure and datums
+            ElementBody::ColumnType(_) | ElementBody::BeamType(_) => true,
             // wave1 WP5 envelope
             ElementBody::RoofType(_) | ElementBody::CeilingType(_) => true,
             // wave1 WP6 circulation and rooms
@@ -483,6 +512,20 @@ impl Element {
                     m.curves().iter().flat_map(curve_points).collect()
                 };
                 rigid_motion(&pts(a), &pts(b))
+            }
+            (ElementBody::Column(a), ElementBody::Column(b)) => {
+                points_moved(&a.plan_points(), &b.plan_points())
+            }
+            (ElementBody::Beam(a), ElementBody::Beam(b)) => {
+                points_moved(&a.placement_points(), &b.placement_points())
+            }
+            (ElementBody::Grid(a), ElementBody::Grid(b)) => {
+                points_moved(&a.placement_points(), &b.placement_points())
+            }
+            (ElementBody::ReferencePlane(a), ElementBody::ReferencePlane(b)) => {
+                a.origin.distance_to(b.origin) > VERTEX_TOL
+                    || !a.normal.is_almost_equal(b.normal)
+                    || !a.x_dir.is_almost_equal(b.x_dir)
             }
             _ => false,
         }

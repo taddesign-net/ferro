@@ -313,7 +313,8 @@ impl<'a> Transaction<'a> {
             let e = self.work.get(other).expect("listed");
             let top_ref = matches!(&e.body, ElementBody::Wall(w)
                 if matches!(w.top, WallTop::Level { level, .. } if level == id))
-                || crate::model::stair::top_refers_to(&e.body, id);
+                || crate::model::stair::top_refers_to(&e.body, id)
+                || crate::model::column::column_top_refers_to(&e.body, id);
             if e.level_id == Some(id) || top_ref {
                 let mut e = e.clone();
                 // Keep walls where they are: resolve heights before the
@@ -341,6 +342,9 @@ impl<'a> Transaction<'a> {
                         height: crate::math::Length::from_mm(top_z - base),
                     };
                     e.body = ElementBody::Wall(w);
+                }
+                if let Some(z) = elevation {
+                    crate::model::column::release_level(&self.work, &mut e, id, z);
                 }
                 if let (ElementBody::Floor(f), Some(z), true) =
                     (&mut e.body, elevation, e.level_id == Some(id))

@@ -29,3 +29,6 @@ pub use plane::Plane;
 pub use profile::Profile;
 pub use surface::{Cylinder, Surface};
 pub use tessellate::TessellationSpec;
+
+mod profile_shape;
+pub use profile_shape::{ProfileShape, ProfileShapeError};
