@@ -377,7 +377,10 @@ impl FerroApp {
         } else if !self.scene.ghost.is_empty() {
             self.scene.ghost.clear();
         }
-        self.scene.update(&display, origin, &self.selection);
+        // Type editing tints the edited type's instances like the selection.
+        let tinted = super::type_edit::highlighted(self);
+        self.scene
+            .update(&display, origin, tinted.as_ref().unwrap_or(&self.selection));
 
         // Overlays: hovered face, rubber band, snap marker, grid.
         let rel = |p: Point3| {
@@ -646,20 +649,6 @@ impl FerroApp {
             );
         }
         if let Some(e) = self.editing_form() {
-            painter.text(
-                rect.left_top() + Vec2::new(10.0, 10.0),
-                egui::Align2::LEFT_TOP,
-                format!(
-                    "Editing {}  ·  Esc to finish",
-                    self.session
-                        .doc()
-                        .get(e)
-                        .map(|x| x.label())
-                        .unwrap_or_default()
-                ),
-                egui::FontId::proportional(13.0),
-                Color32::from_rgb(40, 90, 220),
-            );
             if let Some(g) = self.doc().get(e).and_then(|x| x.geometry()) {
                 for p in &self.sub_sel {
                     if let SubPick::Vertex(v) = p {
@@ -688,6 +677,7 @@ impl FerroApp {
             Color32::from_gray(90),
         );
 
+        super::type_edit::banner(self, ui, rect);
         super::view_cube::view_cube(self, ui, rect);
 
         if self.tool.is_active() || resp.hovered() {
