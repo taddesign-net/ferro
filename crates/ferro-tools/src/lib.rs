@@ -34,17 +34,28 @@ const LENGTH_FIELDS: &[&str] = &[
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
+    "max_riser",
+    "min_tread",
+    "tread_depth",
+    "run_thickness",
+    "landing_thickness",
+    "stringer_width",
+    "stringer_depth",
+    "run_width",
+    "top_rail_diameter",
+    "baluster_width",
+    "baluster_spacing",
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
 ];
 const POINT_FIELDS: &[&str] = &[
-    "origin", "center", "vector", "start", "end", "mid",
-    "normal",
+    "origin", "center", "vector", "start", "end", "mid", "normal",
     // wave1 WP2 curves
     // wave1 WP3 families
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
+    "point",
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
 ];
@@ -323,6 +334,28 @@ pub fn list() -> Vec<Value> {
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
+        // Circulation and rooms (ADR 0015 §5).
+        tool("create_stair_type", "Create a stair type (Revit stair type): code limits max_riser (default 180 mm) and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm), landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth together). Returns {element}.",
+            json!({"name": {"type":"string"}, "max_riser": length(), "min_tread": length(), "tread_depth": length(), "run_thickness": length(), "landing_thickness": length(), "stringer_width": length(), "stringer_depth": length(), "material": id("Material id")}), &["name"]),
+        tool("create_stair", "Create a stair by component (Revit Stairs with runs and landings). Each run goes from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc) run. Runs climb in order from the level + base_offset to top_level + top_offset, or height (default 3 m). Risers: riser_count, or omitted / 0 = height / the type's max riser, rounded up; they are spread over the runs by length. Landings between runs are automatic, or landings[i] = {type: outline, outline: [[x,y],...]}. Warns ferro.stair.too_steep when a riser is above the type's max or a tread under its min. Returns {element, risers, riser_height_mm, runs: [{risers, tread_mm}]}. Fails with ferro.stair.invalid_run, no_height, too_few_risers, run_overlap.",
+            json!({"runs": {"type":"array","minItems":1,"items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
+                   "landings": {"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["auto","outline"]},"outline":{"type":"array","items": point("Landing corner")}},"required":["type"]}},
+                   "level": id("Base level id"), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}, "stair_type": id("Stair type id"), "name": {"type":"string"}}), &["runs"]),
+        tool("set_stair", "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair.",
+            json!({"stair": id("Stair id"), "runs": {"type":"array","items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
+                   "landings": {"type":"array","items":{"type":"object"}}, "run": {"type":"integer","minimum":0}, "run_width": length(), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}}), &["stair"]),
+        tool("create_railing_type", "Create a railing type: height of the top rail's top above the rail line it follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm) and baluster_spacing between centres (120 mm). Returns {element}.",
+            json!({"name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["name"]),
+        tool("create_railing", "Create a railing (top rail and balusters): along points (z relative to the level; closed closes the loop), or on a host: a stair (along its runs and landings) or a floor (around its edge), on side left / right (looking up the stair), offset in from the host's edge (default 50 mm). A hosted railing follows its host and is deleted with it. Returns {element}. Fails with ferro.railing.too_short or ferro.railing.no_host.",
+            json!({"points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length(), "level": id("Level id"), "railing_type": id("Railing type id"), "name": {"type":"string"}}), &[]),
+        tool("set_railing", "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing.",
+            json!({"railing": id("Railing id"), "points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length()}), &["railing"]),
+        tool("create_room", "Place a room at a point (z ignored) on a level (Revit Room): its boundary comes from the room-bounding walls, columns and room separation lines around the point (parameter ferro.element.room_bounding turns an element off) and follows them; area and volume are computed. Upper limit: top_level + top_offset, else height (default 3 m). A point in no closed region still makes the room, with the warning ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant. Returns {element, enclosed, area_mm2, bounded_by}.",
+            json!({"point": point("Placement point"), "level": id("Level id"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "name": {"type":"string","description":"Default Room"}, "number": {"type":"string","description":"Default: next number"}}), &["point"]),
+        tool("set_room", "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name.",
+            json!({"room": id("Room id"), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
+        tool("create_room_separation_lines", "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
+            json!({"points": {"type":"array","items": point("Point"), "minItems": 2}, "closed": {"type":"boolean"}, "level": id("Level id")}), &["points"]),
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
         // App-only (needs the Ferro app open, through Ferro Link).
@@ -520,6 +553,41 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         }
         obj.insert(key.into(), Value::Object(inner));
     }
+    // Stair runs and landing outlines (ADR 0015 §5).
+    if let Some(Value::Array(runs)) = obj.get("runs").cloned() {
+        let mut conv = Vec::new();
+        for r in runs {
+            let mut r = r.as_object().cloned().ok_or("each run must be an object")?;
+            for f in ["start", "end", "mid"] {
+                if let Some(v) = r.get(f).cloned() {
+                    r.insert(f.into(), parse_point(&v, f)?);
+                }
+            }
+            if let Some(v) = r.get("width").cloned() {
+                r.insert("width".into(), json!(parse_length(&v, "width")?));
+            }
+            conv.push(Value::Object(r));
+        }
+        obj.insert("runs".into(), Value::Array(conv));
+    }
+    if let Some(Value::Array(landings)) = obj.get("landings").cloned() {
+        let mut conv = Vec::new();
+        for l in landings {
+            let mut l = l
+                .as_object()
+                .cloned()
+                .ok_or("each landing must be an object")?;
+            if let Some(Value::Array(pts)) = l.get("outline").cloned() {
+                let pts = pts
+                    .iter()
+                    .map(|p| parse_point(p, "outline"))
+                    .collect::<Result<Vec<_>, _>>()?;
+                l.insert("outline".into(), Value::Array(pts));
+            }
+            conv.push(Value::Object(l));
+        }
+        obj.insert("landings".into(), Value::Array(conv));
+    }
     // Angles are degrees at this edge, radians inside (D-02).
     for f in ["angle", "latitude", "longitude"] {
         if let Some(v) = obj.get(f).cloned() {
@@ -706,6 +774,50 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 // wave1 WP4 structure and datums
                 // wave1 WP5 envelope
                 // wave1 WP6 circulation and rooms
+                ElementBody::Stair(st) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("top".into(), json!(st.top));
+                    m.insert("base_offset_mm".into(), json!(st.base_offset.mm()));
+                    m.insert("runs".into(), json!(st.runs.len()));
+                    if let Ok(l) = ferro_core::model::stair::stair_layout(doc, e, st) {
+                        m.insert("risers".into(), json!(l.riser_count));
+                        m.insert("riser_height_mm".into(), json!(round(l.riser_height)));
+                        m.insert(
+                            "treads_mm".into(),
+                            json!(l.runs.iter().map(|r| round(r.tread)).collect::<Vec<_>>()),
+                        );
+                    }
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::StairType(t) => {
+                    m.insert("max_riser_mm".into(), json!(t.max_riser.mm()));
+                    m.insert("min_tread_mm".into(), json!(t.min_tread.mm()));
+                    m.insert("tread_depth_mm".into(), json!(t.tread_depth.mm()));
+                }
+                ElementBody::Railing(r) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("host".into(), json!(e.host_id));
+                    m.insert("side".into(), json!(r.side));
+                    m.insert("offset_mm".into(), json!(r.offset.mm()));
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::RailingType(t) => {
+                    m.insert("height_mm".into(), json!(t.height.mm()));
+                    m.insert("baluster_spacing_mm".into(), json!(t.baluster_spacing.mm()));
+                }
+                ElementBody::Room(r) => {
+                    m.insert("number".into(), json!(r.number));
+                    m.insert("point_mm".into(), json!([r.point.x, r.point.y]));
+                    m.insert("upper_limit".into(), json!(r.upper_limit));
+                    m.insert(
+                        "bounded_by".into(),
+                        json!(ferro_core::model::room::room_bounds(doc, e.id)),
+                    );
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::RoomSeparationLine(l) => {
+                    m.insert("curve".into(), json!(l.curve));
+                }
                 // wave1 WP7 annotation
                 // wave1 WP8 kernel and model curves
             }

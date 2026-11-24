@@ -8,6 +8,7 @@ mod kernel;
 mod kernel_result;
 mod mesh;
 mod push_pull;
+mod rail_sweep;
 mod snap_body;
 
 // wave1 WP2 curves
@@ -20,6 +21,7 @@ pub use kernel::{BooleanOp, FaceSource, Kernel, KernelError, KernelResult};
 pub use kernel_result::{assemble_kernel_result, KernelFace};
 pub use mesh::{body_mesh, triangulate_face, Mesh};
 pub use push_pull::{push_pull_face, PushPullMode};
+pub use rail_sweep::sweep_along_rail;
 pub use snap_body::snap_body_to_body;
 
 // wave1 WP2 curves

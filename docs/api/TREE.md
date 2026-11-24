@@ -677,6 +677,10 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 - enum `PushPullMode` — How a push / pull was carried out (useful for UI hints and tests).
 - fn `push_pull_face` — Push / pull face `face` of `body` by `distance` mm along its normal
 
+### `ferro_core::algo::rail_sweep`
+
+- fn `sweep_along_rail` — Faceted sweep of a closed 2D profile along a 3D rail polyline (ADR 0014
+
 ### `ferro_core::algo::snap_body`
 
 Snap one operand to another at Ferro's tolerance before a kernel call (D-06): kernels keep a 0.001 mm gap or skin that Ferro treats as nothing, so a face of the tool within `VERTEX_TOL` of a plane of the target is moved onto that plane first.
@@ -1111,6 +1115,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - const `DEFAULT_FLOOR_THICKNESS` — Default floor thickness when a floor has no type (mm).
 - const `JOIN_TOL` — Two wall ends closer than this (mm) are joined.
 - struct `GenIssue` — A problem found while regenerating. Errors roll the transaction back;
+- fn `stays_warning` — `true` for warnings that stay warnings on an element placed in the same
 - struct `Regenerated` — Result of [`regenerate`]: new geometry for elements whose geometry changed.
 - fn `level_elevation` — Elevation (mm) of a level element; 0 when missing.
 - fn `wall_structure` — Compound structure of a wall from its type (default single 200 mm layer).
@@ -1252,6 +1257,20 @@ Project settings (M5-24): display units, site location and currency — one plac
 - struct `ProjectSettings` — Project settings carried by `ProjectInfo`. All parts are optional in
 - fn `valid_currency` — `true` for a three-letter upper-case code (ISO 4217 shape).
 
+### `ferro_core::model::railing`
+
+Railings (ADR 0015 §5, Revit `Railing`): a top rail and balusters along a rail. The rail is the railing's own chain of curves, or derived from its host (`Element::host_id`: a stair or a floor edge) each regeneration, so a hosted railing follows its host. The top rail is a faceted sweep (ADR 0014 §6.2). Lengths in mm.
+
+- const `DEFAULT_RAILING_HEIGHT` — Default railing height above its rail (mm).
+- struct `RailingType` — A railing type (system family type).
+- enum `RailingSide` — Side of a host a railing runs along, looking up a stair run or along a
+- struct `Railing` — A railing instance. Level = `Element::level_id`; type =
+- fn `railing_type` — The railing type of `e`, or the defaults.
+- fn `railing_rail` — The 3D rail of a railing (mm) and whether it is closed: its own rail,
+- fn `railing_body` — Regenerate a railing: top rail swept along the rail and balusters
+- fn `generate_railings` — Regenerate every railing of `doc` into `bodies`. A railing that lost
+- fn `railing_points` — Points that place a railing's own rail, for pin checks (empty for a
+
 ### `ferro_core::model::relationship`
 
 Relationships between elements as data (ADR 0004 §5, F5; M5-5).
@@ -1265,6 +1284,68 @@ Relationships between elements as data (ADR 0004 §5, F5; M5-5).
 - fn `Relationship::involves` — `true` if `id` is one of the linked elements.
 - fn `Relationship::same_link` — `true` if `other` links the same elements with the same kind (in
 - fn `Relationship::validate` — Check the row against `doc`: the number of elements for the kind
+
+### `ferro_core::model::room`
+
+Rooms and room separation lines (ADR 0015 §5, Revit `Room` and `ModelCurve` in `OST_RoomSeparationLines`). A room stores only its placement point; its boundary is derived each regeneration from the room-bounding elements around the point, at the computation height, and its volume is the boundary extruded to the upper limit. The `bounds` relationship (`[room, element]`) is derived, never saved ([`room_bounds`]). Lengths in mm, areas in mm², volumes in mm³.
+
+- const `ROOM_BOUNDING` — Parameter that makes an element bound rooms or not (Revit *Room
+- const `DEFAULT_ROOM_HEIGHT` — Default room height when no upper limit is given (mm).
+- struct `Room` — A room: a placement point on its level (`Element::level_id`); name =
+- struct `RoomSeparationLine` — A room separation line on its level (`Element::level_id`): one curve in
+- struct `RoomBoundary` — The boundary of a room as regenerated.
+- fn `RoomBoundary::area` — Net plan area (mm²).
+- fn `RoomBoundary::perimeter` — Length of every loop (mm).
+- fn `RoomBoundary::volume` — Volume up to the upper limit (mm³).
+- fn `is_room_bounding` — `true` when `e` bounds rooms: its `ferro.element.room_bounding`
+- enum `RoomResult` — Outcome of finding a room's boundary.
+- fn `room_boundary` — Find the boundary of a room around its point. `bodies` are freshly
+- fn `generate_rooms` — Regenerate every room and room separation line of `doc` into `bodies`
+- fn `room_bounds` — The derived `bounds` relationship of a room: the elements on its
+- fn `room_boundary_of` — The regenerated boundary of a room from the document's stored
+
+### `ferro_core::model::stair`
+
+Stairs by component (ADR 0015 §5, Revit `Stairs` with `StairsRun` and `StairsLanding`): a stair holds its runs and landings as sub-parts, keyed by creation order (ADR 0015 §1). Regeneration spreads the risers over the runs, places landings between them and builds a faceted body; the body is a cache. Lengths in mm.
+
+- const `DEFAULT_MAX_RISER` — Default maximum riser height when a stair has no type (mm).
+- const `DEFAULT_MIN_TREAD` — Default minimum tread depth when a stair has no type (mm).
+- const `DEFAULT_TREAD_DEPTH` — Default target tread depth (mm), used by tools to lay out a run.
+- const `DEFAULT_RUN_WIDTH` — Default run width (mm).
+- const `MIN_HEADROOM` — Runs that overlap in plan need at least this much height between them
+- const `SHELL_GAP` — Gap between the separate shells of one body (tread blocks, landings,
+- struct `Stringer` — Support beam under each side of a straight run (Revit stringer).
+- struct `StairType` — A stair type (system family type): code limits and structure.
+- enum `RunLocationLine` — Which line of a run its path runs along (Revit `StairsRunJustification`
+- struct `StairRun` — One run of a stair: its path in plan (z ignored) walked upwards, and its
+- enum `StairLanding` — The landing between two consecutive runs.
+- struct `Stair` — A stair by component. Base level = `Element::level_id`; type =
+- struct `RunLayout` — One run as regenerated.
+- fn `RunLayout::at` — Point of the centre, left or right edge at plan distance `s` along
+- fn `RunLayout::nosing_z` — Height of the nosing line at plan distance `s`: from the first
+- fn `RunLayout::footprint` — Plan footprint: right edge forward, left edge back (counter-clockwise).
+- struct `LandingLayout` — A landing as regenerated: outline in plan (counter-clockwise) and the
+- struct `StairLayout` — A stair as regenerated: elevations, risers, runs and landings.
+- enum `StairPart` — A stair sub-part, as IFC and Revit see it (ADR 0015 §3).
+- fn `stair_type` — The stair type of `e`, or the defaults.
+- fn `top_elevation` — Elevation of a `WallTop` above a base elevation (mm). A missing top
+- fn `plan_polyline` — A chain of curves as a plan polyline (arcs faceted, z dropped,
+- fn `offset_polyline` — A polyline offset to its left by `d` (negative = right), with mitred
+- fn `push_prism` — Points and faces of a vertical prism over a plan polygon (any
+- struct `Shells` — Faces of several closed shells, built into one body at the end.
+- fn `Shells::push_body` — Append every face of `b` (outer loops; the bodies built here have
+- fn `Shells::build` — One body holding every shell; an empty body when there is none.
+- fn `convex_hull` — Convex hull of plan points (counter-clockwise, collinear points dropped).
+- fn `polygons_overlap` — `true` when the interiors of two plan polygons overlap by more than
+- fn `centroid` — Area centroid of a simple polygon; `None` without area.
+- fn `stair_layout` — Regenerate the layout of a stair: elevations, riser spread, run edges
+- fn `stair_parts` — Bodies of the stair's sub-parts, in creation order (runs, then each
+- fn `stair_body` — Regenerate a stair: its layout and its body (every sub-part in one
+- fn `top_refers_to` — `true` when a stair's or room's top is attached to level `level`.
+- fn `keep_in_place` — Keep a stair, room or free railing where it is when level `level`
+- fn `generate_stairs` — Regenerate every stair of `doc` into `bodies`, reporting problems.
+- fn `stair_points` — Plan points that place a stair (every run path point and landing
+- fn `circulation_params` — Computed parameters of stairs, railings and rooms: stair height and
 
 ### `ferro_core::model::structure_quantities`
 
@@ -1481,6 +1562,16 @@ Project settings commands (M5-24): display units, site location, currency. Each 
 - struct `SetSiteLocation` — Set (or with `clear: true` remove) the project's place on Earth. Degrees
 - struct `SetProjectCurrency` — Set the currency used for costs (ISO 4217, e.g. `VND`); `null` clears it.
 
+### `ferro_core::ops::railing_commands`
+
+Railing commands (ADR 0015 §5): `create_railing_type`, `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the MCP tool name.
+
+- const `DEFAULT_RAILING_TYPE` — Name of the railing type created on demand when none is given.
+- struct `CreateRailingType` — Create a railing type: height of the top rail, its diameter, baluster
+- struct `CreateRailing` — Create a railing (Revit `Railing.Create`): along `points` (z relative
+- const `DEFAULT_RAILING_OFFSET` — Default distance of a hosted railing from its host's edge (mm).
+- struct `SetRailing` — Change a railing; omitted fields keep their value. `points` gives it its
+
 ### `ferro_core::ops::relationship_commands`
 
 Commands on the relationship table (ADR 0004 §5, M5-5.1).
@@ -1488,6 +1579,14 @@ Commands on the relationship table (ADR 0004 §5, M5-5.1).
 - struct `CreateRelationship` — Add a relationship row linking `elements` (ordered as the kind says:
 - struct `SetRelationship` — Change a relationship row in place, keeping its `uid` (so IFC ids and
 - struct `DeleteRelationship` — Remove a relationship row by `uid` (the elements stay). Fails with
+
+### `ferro_core::ops::room_commands`
+
+Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation_lines`. Lengths in mm; each `NAME` is also the MCP tool name.
+
+- struct `CreateRoom` — Place a room at `point` (z ignored) on `level` (Revit `NewRoom(level,
+- struct `SetRoom` — Change a room; omitted fields keep their value. Moving the point may
+- struct `CreateRoomSeparationLines` — Draw room separation lines through `points` on `level` (z ignored;
 
 ### `ferro_core::ops::session`
 
@@ -1528,6 +1627,25 @@ Commands on the relationship table (ADR 0004 §5, M5-5.1).
 - fn `Session::in_group`
 - fn `Session::undo`
 - fn `Session::redo`
+
+### `ferro_core::ops::stair_commands`
+
+Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
+
+- const `DEFAULT_STAIR_TYPE` — Name of the stair type created on demand when none is given.
+- const `DEFAULT_STAIR_HEIGHT` — Default stair height when no top is given (mm).
+- fn `transform_path` — A path transformed rigidly; with `flatten`, lines are put back on the
+- fn `transform_plan` — Plan points transformed rigidly (z dropped).
+- fn `check_level` — Fails with `ferro.model.not_a_level` unless `l` is a level.
+- fn `top_of` — A top constraint from tool arguments: `top_level` (+ `top_offset`), else
+- fn `update_top` — Apply `set_*` top arguments to a top constraint, as `set_wall` does.
+- fn `check_length` — Fails with `ferro.model.invalid_parameter_value` unless `v` is finite
+- fn `find_or_create_type` — The type to use: `requested` (checked with `is_kind`), else the
+- fn `check_unique_type_name` — Fails with `ferro.model.duplicate_name` when a type of the same kind
+- struct `CreateStairType` — Create a stair type: riser and tread limits (code checks), waist and
+- struct `RunInput` — One run of `create_stair` / `set_stair`: a straight run from `start` to
+- struct `CreateStair` — Create a stair by component (Revit `StairsRun.CreateStraightRun` /
+- struct `SetStair` — Change a stair; omitted fields keep their value. `runs` replaces every
 
 ### `ferro_core::ops::transaction`
 

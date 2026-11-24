@@ -299,6 +299,46 @@ impl FerroApp {
                     // wave1 WP4 structure and datums
                     // wave1 WP5 envelope
                     // wave1 WP6 circulation and rooms
+                    ElementBody::Stair(_)
+                    | ElementBody::Railing(_)
+                    | ElementBody::Room(_)
+                    | ElementBody::RoomSeparationLine(_) => {
+                        if let ElementBody::Stair(st) = &e.body {
+                            if let Ok(l) = ferro_core::model::stair::stair_layout(self.doc(), &e, st)
+                            {
+                                ui.label("Risers");
+                                ui.label(format!(
+                                    "{} × {}",
+                                    l.riser_count,
+                                    units::length(&u, l.riser_height)
+                                ));
+                                ui.end_row();
+                            }
+                        }
+                        if let ElementBody::Room(r) = &e.body {
+                            ui.label("Number");
+                            ui.label(r.number.as_str());
+                            ui.end_row();
+                        }
+                        for (k, label) in [(keys::LENGTH, "Length"), (keys::HEIGHT, "Height")] {
+                            if let Some(ParamValue::Length(l)) = e.param(k) {
+                                ui.label(label);
+                                ui.label(units::length(&u, l.mm()));
+                                ui.end_row();
+                            }
+                        }
+                        if let Some(ParamValue::Area(a)) = e.param(keys::AREA) {
+                            ui.label("Area");
+                            ui.label(units::area(&u, *a));
+                            ui.end_row();
+                        }
+                        if let Some(ParamValue::Volume(v)) = e.param(keys::VOLUME) {
+                            ui.label("Volume");
+                            ui.label(units::volume(&u, *v));
+                            ui.end_row();
+                        }
+                    }
+                    ElementBody::StairType(_) | ElementBody::RailingType(_) => {}
                     // wave1 WP7 annotation
                     // wave1 WP8 kernel and model curves
                 }

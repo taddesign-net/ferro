@@ -21,6 +21,59 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
+    CreateEntry {
+        label: "Stair (straight, to the next level)",
+        build: |doc, level| {
+            let level = level?;
+            let base = doc.get(level)?.as_level()?.elevation.mm();
+            let next = doc
+                .levels()
+                .into_iter()
+                .filter_map(|l| Some((l.id, l.as_level()?.elevation.mm())))
+                .filter(|(_, z)| *z > base + 1.0)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(id, _)| id);
+            let run = serde_json::json!([{"start": {"x": 0.0, "y": -3000.0, "z": 0.0}, "end": {"x": 4480.0, "y": -3000.0, "z": 0.0}}]);
+            let args = match next {
+                Some(top) => serde_json::json!({"runs": run, "level": level, "top_level": top}),
+                None => serde_json::json!({"runs": run, "level": level, "height": 3000.0}),
+            };
+            AnyCommand::from_tool("create_stair", &args).ok()
+        },
+    },
+    CreateEntry {
+        label: "Railing (on the last stair, else a 3 m run)",
+        build: |doc, level| {
+            let stair = doc
+                .by_category(ferro_core::model::Category::Stairs)
+                .filter(|e| matches!(e.body, ferro_core::ElementBody::Stair(_)))
+                .map(|e| e.id)
+                .max();
+            let args = match stair {
+                Some(s) => serde_json::json!({"host": s, "side": "right"}),
+                None => {
+                    serde_json::json!({"points": [{"x": 0.0, "y": -1000.0, "z": 0.0}, {"x": 3000.0, "y": -1000.0, "z": 0.0}], "level": level?})
+                }
+            };
+            AnyCommand::from_tool("create_railing", &args).ok()
+        },
+    },
+    CreateEntry {
+        label: "Room separation lines (4 × 3 m rectangle)",
+        build: |_, level| {
+            let p = |x: f64, y: f64| serde_json::json!({"x": x, "y": y, "z": 0.0});
+            let args = serde_json::json!({"points": [p(0.0, 1000.0), p(4000.0, 1000.0), p(4000.0, 4000.0), p(0.0, 4000.0)], "closed": true, "level": level?});
+            AnyCommand::from_tool("create_room_separation_lines", &args).ok()
+        },
+    },
+    CreateEntry {
+        label: "Room (at 2 m, 2.5 m on the level)",
+        build: |_, level| {
+            let args =
+                serde_json::json!({"point": {"x": 2000.0, "y": 2500.0, "z": 0.0}, "level": level?});
+            AnyCommand::from_tool("create_room", &args).ok()
+        },
+    },
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
 ];

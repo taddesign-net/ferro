@@ -267,6 +267,13 @@ pub fn builtin_definitions() -> Vec<ParameterDefinition> {
             "Volume of a wall or floor, openings deducted.",
             Some("HOST_VOLUME_COMPUTED"),
         ),
+        builtin(
+            super::room::ROOM_BOUNDING,
+            T::Bool,
+            G::Constraints,
+            "Whether the element bounds rooms (default on for walls, floors, roofs, ceilings, columns and room separation lines).",
+            Some("WALL_ATTR_ROOM_BOUNDING"),
+        ),
     ];
     v.sort_by(|a, b| a.key.cmp(&b.key));
     v
@@ -285,7 +292,7 @@ mod tests {
     #[test]
     fn every_builtin_key_has_one_valid_definition() {
         let defs = builtin_definitions();
-        assert_eq!(defs.len(), 12);
+        assert_eq!(defs.len(), 13);
         for d in &defs {
             assert!(keys::is_valid(&d.key), "{}", d.key);
             assert!(ParameterDefinition::is_builtin_key(&d.key));

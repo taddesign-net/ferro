@@ -268,6 +268,42 @@ pub enum RevitOp {
         #[serde(default, skip_serializing_if = "is_false")]
         pinned: bool,
     },
+    /// `Document.Create.NewRoom(level, UV)` at `point`, then
+    /// `ROOM_UPPER_LEVEL` / `ROOM_UPPER_OFFSET` (or the limit offset above
+    /// its own level), `ROOM_LOWER_OFFSET`, `ROOM_NAME`, `ROOM_NUMBER`. An
+    /// existing room moves to `point`. Revit finds the boundary itself.
+    Room {
+        uid: String,
+        signature: String,
+        name: String,
+        number: String,
+        level_uid: String,
+        /// Placement point at the level elevation.
+        point: [f64; 3],
+        base_offset: f64,
+        /// Upper level; `None` = the room's own level.
+        #[serde(default)]
+        upper_level_uid: Option<String>,
+        /// Limit offset above the upper level (or above the base level).
+        limit_offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `Document.Create.NewRoomBoundaryLines(sketchPlane, [curve], view)` on
+    /// a plan view of the level (a changed line is deleted and drawn again).
+    RoomSeparationLine {
+        uid: String,
+        signature: String,
+        level_uid: String,
+        /// At the level elevation.
+        curve: OpCurve,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
 }
 
 impl RevitOp {
@@ -285,6 +321,8 @@ impl RevitOp {
             | RevitOp::SiteLocation { uid, .. }
             | RevitOp::DirectShape { uid, .. }
             | RevitOp::JoinGeometry { uid, .. }
+            | RevitOp::Room { uid, .. }
+            | RevitOp::RoomSeparationLine { uid, .. }
             | RevitOp::Phase { uid, .. } => uid,
         }
     }
@@ -302,6 +340,8 @@ impl RevitOp {
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
+            | RevitOp::Room { signature, .. }
+            | RevitOp::RoomSeparationLine { signature, .. }
             | RevitOp::Phase { signature, .. } => Some(signature),
         }
     }
@@ -331,6 +371,8 @@ impl RevitOp {
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
+            | RevitOp::Room { signature, .. }
+            | RevitOp::RoomSeparationLine { signature, .. }
             | RevitOp::Phase { signature, .. } => signature,
         }
     }
@@ -537,7 +579,11 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         e.level_id.is_none()
             && matches!(
                 e.body,
-                ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Opening(_)
+                ElementBody::Wall(_)
+                    | ElementBody::Floor(_)
+                    | ElementBody::Opening(_)
+                    | ElementBody::Room(_)
+                    | ElementBody::RoomSeparationLine(_)
             )
     });
     let level_uid = |e: &Element| {
@@ -752,6 +798,80 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
+            // Types are not sent: stairs and railings go as DirectShapes.
+            ElementBody::StairType(_) | ElementBody::RailingType(_) => continue,
+            // Stairs and railings go as DirectShapes: a native stair needs a
+            // `StairsEditScope`, which cannot run inside the add-in's transaction.
+            ElementBody::Stair(_) | ElementBody::Railing(_) => {
+                let Some(g) = e.geometry() else { continue };
+                let Ok(m) = body_mesh(g) else { continue };
+                if m.indices.is_empty() {
+                    continue;
+                }
+                (
+                    6,
+                    RevitOp::DirectShape {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        category: e.category.revit_builtin().into(),
+                        vertices: m.positions.iter().map(|p| p3(p.x, p.y, p.z)).collect(),
+                        triangles: m.indices.clone(),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::Room(rm) => {
+                let z = level_z(e);
+                let (upper_level_uid, limit_offset) = match &rm.upper_limit {
+                    WallTop::Level { level, offset } => (uid_of(*level), offset.mm()),
+                    WallTop::Unconnected { height } => (None, rm.base_offset.mm() + height.mm()),
+                };
+                (
+                    6,
+                    RevitOp::Room {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        number: rm.number.clone(),
+                        level_uid: level_uid(e),
+                        point: p3(rm.point.x, rm.point.y, z),
+                        base_offset: r(ft(rm.base_offset.mm())),
+                        upper_level_uid,
+                        limit_offset: r(ft(limit_offset)),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::RoomSeparationLine(l) => {
+                let z = level_z(e);
+                let (a, b) = (l.curve.start(), l.curve.end());
+                let mid = match &l.curve {
+                    Curve::Line(_) => None,
+                    c => {
+                        let m = c.point_at(0.5);
+                        Some(p3(m.x, m.y, z))
+                    }
+                };
+                (
+                    4,
+                    RevitOp::RoomSeparationLine {
+                        uid,
+                        signature: String::new(),
+                        level_uid: level_uid(e),
+                        curve: OpCurve {
+                            start: p3(a.x, a.y, z),
+                            end: p3(b.x, b.y, z),
+                            mid,
+                        },
+                        pinned: e.pinned,
+                    },
+                )
+            }
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
             // A void (a Form that only cuts, M5-5.3) is not an element in
@@ -1213,6 +1333,8 @@ mod tests {
                 RevitOp::SiteLocation { .. } => "site_location",
                 RevitOp::Phase { .. } => "phase",
                 RevitOp::JoinGeometry { .. } => "join_geometry",
+                RevitOp::RoomSeparationLine { .. } => "floor",
+                RevitOp::Room { .. } => "direct_shape",
                 RevitOp::Delete { .. } => "delete",
                 RevitOp::Warning { .. } => "warning",
             })
@@ -1499,5 +1621,68 @@ mod tests {
         assert_ne!(before.signature(), after.signature());
         let v = serde_json::to_value(&after).unwrap();
         assert!((v["thermal"]["conductivity_w_mk"].as_f64().unwrap() - 0.77).abs() < 1e-12);
+    }
+
+    /// Rooms and room separation lines are native Revit ops; stairs and
+    /// railings go as DirectShapes in their categories; types are not sent.
+    #[test]
+    fn circulation_elements_plan_rooms_natively_and_stairs_as_shapes() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output["element"]
+                .clone()
+        };
+        let st = run(
+            "create_stair",
+            json!({"runs": [{"start": {"x": 20000.0, "y": 0.0, "z": 0.0}, "end": {"x": 24480.0, "y": 0.0, "z": 0.0}}], "level": 1, "height": 3000}),
+        );
+        run("create_railing", json!({"host": st}));
+        run(
+            "create_room_separation_lines",
+            json!({"points": [{"x": 0.0, "y": 3000.0, "z": 0.0}, {"x": 8000.0, "y": 3000.0, "z": 0.0}], "level": 1}),
+        );
+        run(
+            "create_room",
+            json!({"point": {"x": 1000.0, "y": 1000.0, "z": 0.0}, "level": 1, "top_level": 2, "number": "12", "name": "Bed"}),
+        );
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let shapes: Vec<&str> = ops
+            .iter()
+            .filter_map(|o| match o {
+                RevitOp::DirectShape { category, .. } => Some(category.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(shapes.contains(&"OST_Stairs") && shapes.contains(&"OST_StairsRailing"));
+        let room = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::Room {
+                    number,
+                    point,
+                    upper_level_uid,
+                    ..
+                } => Some((number.clone(), *point, upper_level_uid.clone())),
+                _ => None,
+            })
+            .expect("a room op");
+        assert_eq!(room.0, "12");
+        assert!((room.1[0] - 1000.0 / 304.8).abs() < 1e-6);
+        assert!(room.2.is_some());
+        let line = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::RoomSeparationLine { curve, .. } => Some(curve.clone()),
+                _ => None,
+            })
+            .expect("a separation line op");
+        assert!((line.end[0] - 8000.0 / 304.8).abs() < 1e-6 && line.mid.is_none());
+        let text = serde_json::to_string(&ops).unwrap();
+        assert!(
+            text.contains("\"op\":\"room\"") && text.contains("\"op\":\"room_separation_line\"")
+        );
     }
 }

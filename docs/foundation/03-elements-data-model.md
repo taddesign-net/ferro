@@ -63,6 +63,54 @@ Milestone 2 implements the system families `Wall` and `Floor` with `WallType`
 / `FloorType` (a `CompoundStructure` of `CompoundLayer`s), `Material`, and the
 hosted `Opening` (door / window). Types and materials are elements. See ADR 0001.
 
+Wave 1 adds circulation and spatial elements (ADR 0015 §5):
+
+- **`Stair`** (`stairs`, body kind `stair`) by component: `base_offset`,
+  `top` (a `WallTop`), `runs` (each a `StairRun`: a path in plan walked
+  upwards, `width`, `location_line` `center` / `left` / `right`),
+  `landings` (`landings[i]` joins run `i` to run `i + 1`: `auto` or an
+  `outline` in plan) and `riser_count` (absent = height ÷ the type's
+  `max_riser`, rounded up). Regeneration spreads the risers over the runs
+  by length (largest remainder; a run of `r` risers has `r - 1` treads),
+  builds a waisted run (straight runs) or one block per tread (spiral
+  runs), each landing and optional stringers. Runs, landings and stringers
+  are sub-parts keyed by creation order (ADR 0015 §1), never elements.
+  **`StairType`** (`stair_type`): `max_riser`, `min_tread`, `tread_depth`,
+  `run_thickness`, `landing_thickness`, optional `stringer` {width, depth},
+  `material`. A riser above `max_riser` or a tread below `min_tread`
+  (beyond `VERTEX_TOL`) warns `ferro.stair.too_steep`; runs that overlap in
+  plan with less than 2000 mm between them fail with
+  `ferro.stair.run_overlap`.
+- **`Railing`** (`railings`, `railing`): its own `rail` (a 3D chain of
+  curves, z from the level) or a host (`Element::host_id`): a stair (the
+  run edge on `side`, `offset` inward, along the nosing line and across the
+  landings) or a floor (its outline, `offset` inward), derived each
+  regeneration, so a hosted railing follows its host and is deleted with
+  it. **`RailingType`** (`railing_type`): `height`, `top_rail_diameter`,
+  `baluster_width`, `baluster_spacing`, `material`. The top rail is a
+  faceted sweep along the rail (`algo::sweep_along_rail`, ADR 0014 §6.2);
+  square balusters stand at the spacing, one at each end of an open rail.
+- **`Room`** (`rooms`, `room`): a placement `point` on its level,
+  `base_offset`, `upper_limit` (a `WallTop`), `number`; the name is the
+  element name. The boundary is derived each regeneration, after every
+  other element, from the room-bounding elements at 1200 mm above the base
+  (half the room when lower): wall faces from the wall layout (openings do
+  not break a room), room separation lines on the same level, sections of
+  other bounding bodies (columns become islands). The region is the
+  smallest closed face of the planar arrangement of those segments around
+  the point (vertices merged within `VERTEX_TOL`). The room's body is that
+  region extruded to the upper limit; `ferro.dimensions.area` (plan),
+  `volume` and `height` are computed. The derived `bounds` rows
+  (`model::room::room_bounds`) are never saved. A room in no closed region
+  warns `ferro.room.not_enclosed`, a second room in one region
+  `ferro.room.redundant`; both keep no volume.
+  `ferro.element.room_bounding` (`Bool`) turns an element off or on;
+  default on for walls, floors, roofs, ceilings, columns, structural
+  columns and room separation lines.
+- **`RoomSeparationLine`** (`room_separation_lines`,
+  `room_separation_line`): one curve in plan on its level, drawn as a thin
+  strip; it bounds rooms like a wall.
+
 A `Material` (ADR 0004 §3) has a colour (OpenPBR `base_color`), a roughness
 (`specular_roughness`) and optional assets: `appearance` (further OpenPBR
 parameters, image mappings), `physical` (density, Young's modulus, Poisson

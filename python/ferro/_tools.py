@@ -2576,6 +2576,512 @@ def delete_view(*, view: ElementId, in_design_option: Optional[Any] = None) -> D
     return _call("delete_view", args)
 
 
+def create_stair_type(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    landing_thickness: Optional[Length] = None,
+    material: Optional[ElementId] = None,
+    max_riser: Optional[Length] = None,
+    min_tread: Optional[Length] = None,
+    run_thickness: Optional[Length] = None,
+    stringer_depth: Optional[Length] = None,
+    stringer_width: Optional[Length] = None,
+    tread_depth: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a stair type (Revit stair type): code limits max_riser (default 180 mm)
+    and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target
+    tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm),
+    landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth
+    together). Returns {element}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landing_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        material: Material id. Optional.
+        max_riser: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        min_tread: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        run_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        tread_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landing_thickness is not None:
+        args["landing_thickness"] = landing_thickness
+    if material is not None:
+        args["material"] = material
+    if max_riser is not None:
+        args["max_riser"] = max_riser
+    if min_tread is not None:
+        args["min_tread"] = min_tread
+    if run_thickness is not None:
+        args["run_thickness"] = run_thickness
+    if stringer_depth is not None:
+        args["stringer_depth"] = stringer_depth
+    if stringer_width is not None:
+        args["stringer_width"] = stringer_width
+    if tread_depth is not None:
+        args["tread_depth"] = tread_depth
+    return _call("create_stair_type", args)
+
+
+def create_stair(
+    *,
+    runs: Sequence[Dict[str, Any]],
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    landings: Optional[Sequence[Dict[str, Any]]] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    riser_count: Optional[int] = None,
+    stair_type: Optional[ElementId] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a stair by component (Revit Stairs with runs and landings). Each run goes
+    from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc)
+    run. Runs climb in order from the level + base_offset to top_level + top_offset, or
+    height (default 3 m). Risers: riser_count, or omitted / 0 = height / the type's max
+    riser, rounded up; they are spread over the runs by length. Landings between runs
+    are automatic, or landings[i] = {type: outline, outline: [[x,y],...]}. Warns
+    ferro.stair.too_steep when a riser is above the type's max or a tread under its min.
+    Returns {element, risers, riser_height_mm, runs: [{risers, tread_mm}]}. Fails with
+    ferro.stair.invalid_run, no_height, too_few_risers, run_overlap.
+
+    Args:
+        runs: Each item: {end: Point, location_line?: Literal["center", "left",
+            "right"], mid?: Point, start: Point, width?: length mm}. minItems=1.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landings: Each item: {outline?: Sequence[Point], type: Literal["auto",
+            "outline"]}. Optional.
+        level: Base level id. Optional.
+        name: Text. Optional.
+        riser_count: minimum=0. Optional.
+        stair_type: Stair type id. Optional.
+        top_level: Top level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"runs": runs}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landings is not None:
+        args["landings"] = landings
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if riser_count is not None:
+        args["riser_count"] = riser_count
+    if stair_type is not None:
+        args["stair_type"] = stair_type
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    return _call("create_stair", args)
+
+
+def set_stair(
+    *,
+    stair: ElementId,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    landings: Optional[Sequence[Dict[str, Any]]] = None,
+    riser_count: Optional[int] = None,
+    run: Optional[int] = None,
+    run_width: Optional[Length] = None,
+    runs: Optional[Sequence[Dict[str, Any]]] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a stair; omitted fields keep their value. runs replaces every run
+    (landings every landing); run + run_width changes the width of one run (0 = first).
+    riser_count 0 derives the count again. height makes the top unconnected; top_level
+    attaches it. Railings on the stair follow it. Returns as create_stair.
+
+    Args:
+        stair: Stair id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landings: Value. Optional.
+        riser_count: minimum=0. Optional.
+        run: minimum=0. Optional.
+        run_width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        runs: Each item: {end: Point, location_line?: Literal["center", "left",
+            "right"], mid?: Point, start: Point, width?: length mm}. Optional.
+        top_level: Top level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"stair": stair}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landings is not None:
+        args["landings"] = landings
+    if riser_count is not None:
+        args["riser_count"] = riser_count
+    if run is not None:
+        args["run"] = run
+    if run_width is not None:
+        args["run_width"] = run_width
+    if runs is not None:
+        args["runs"] = runs
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    return _call("set_stair", args)
+
+
+def create_railing_type(
+    *,
+    name: str,
+    baluster_spacing: Optional[Length] = None,
+    baluster_width: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    top_rail_diameter: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a railing type: height of the top rail's top above the rail line it
+    follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm)
+    and baluster_spacing between centres (120 mm). Returns {element}.
+
+    Args:
+        name: Text.
+        baluster_spacing: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        baluster_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        top_rail_diameter: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if baluster_spacing is not None:
+        args["baluster_spacing"] = baluster_spacing
+    if baluster_width is not None:
+        args["baluster_width"] = baluster_width
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if top_rail_diameter is not None:
+        args["top_rail_diameter"] = top_rail_diameter
+    return _call("create_railing_type", args)
+
+
+def create_railing(
+    *,
+    closed: Optional[bool] = None,
+    host: Optional[ElementId] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    railing_type: Optional[ElementId] = None,
+    side: Optional[Literal["left", "right"]] = None,
+) -> Dict[str, Any]:
+    """Create a railing (top rail and balusters): along points (z relative to the level;
+    closed closes the loop), or on a host: a stair (along its runs and landings) or a
+    floor (around its edge), on side left / right (looking up the stair), offset in from
+    the host's edge (default 50 mm). A hosted railing follows its host and is deleted
+    with it. Returns {element}. Fails with ferro.railing.too_short or
+    ferro.railing.no_host.
+
+    Args:
+        closed: True or False. Optional.
+        host: Stair or floor id. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Rail point. Optional.
+        railing_type: Railing type id. Optional.
+        side: One of: left, right. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if closed is not None:
+        args["closed"] = closed
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if points is not None:
+        args["points"] = points
+    if railing_type is not None:
+        args["railing_type"] = railing_type
+    if side is not None:
+        args["side"] = side
+    return _call("create_railing", args)
+
+
+def set_railing(
+    *,
+    railing: ElementId,
+    closed: Optional[bool] = None,
+    host: Optional[ElementId] = None,
+    in_design_option: Optional[Any] = None,
+    offset: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    side: Optional[Literal["left", "right"]] = None,
+) -> Dict[str, Any]:
+    """Change a railing; omitted fields keep their value. points gives it its own rail
+    (detached from any host); host puts it on a stair or floor. side and offset place a
+    hosted railing.
+
+    Args:
+        railing: Railing id.
+        closed: True or False. Optional.
+        host: Stair or floor id. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Rail point. Optional.
+        side: One of: left, right. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"railing": railing}
+    if closed is not None:
+        args["closed"] = closed
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if offset is not None:
+        args["offset"] = offset
+    if points is not None:
+        args["points"] = points
+    if side is not None:
+        args["side"] = side
+    return _call("set_railing", args)
+
+
+def create_room(
+    *,
+    point: Point,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    number: Optional[str] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Place a room at a point (z ignored) on a level (Revit Room): its boundary comes
+    from the room-bounding walls, columns and room separation lines around the point
+    (parameter ferro.element.room_bounding turns an element off) and follows them; area
+    and volume are computed. Upper limit: top_level + top_offset, else height (default 3
+    m). A point in no closed region still makes the room, with the warning
+    ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant.
+    Returns {element, enclosed, area_mm2, bounded_by}.
+
+    Args:
+        point: Placement point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Default Room. Optional.
+        number: Default: next number. Optional.
+        top_level: Upper limit level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"point": point}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if number is not None:
+        args["number"] = number
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    return _call("create_room", args)
+
+
+def set_room(
+    *,
+    room: ElementId,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    number: Optional[str] = None,
+    point: Optional[Point] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a room; omitted fields keep their value: point (may put it in another
+    region), base_offset, upper limit (height or top_level + top_offset), number. Rename
+    with set_name.
+
+    Args:
+        room: Room id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        number: Text. Optional.
+        point: Placement point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        top_level: Upper limit level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"room": room}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if number is not None:
+        args["number"] = number
+    if point is not None:
+        args["point"] = point
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    return _call("set_room", args)
+
+
+def create_room_separation_lines(
+    *,
+    points: Sequence[Point],
+    closed: Optional[bool] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Draw room separation lines through points on a level (Revit Room Separator): one
+    element per segment; closed adds the closing line. They split and close rooms like
+    walls. Returns {elements}.
+
+    Args:
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+        closed: True or False. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if closed is not None:
+        args["closed"] = closed
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    return _call("create_room_separation_lines", args)
+
+
 def get_selection() -> Dict[str, Any]:
     """Elements the user has selected in the Ferro app, with their summaries. Use it for
     requests like "make the selected wall taller".
@@ -2929,6 +3435,15 @@ TOOL_NAMES = (
     "create_view",
     "set_view",
     "delete_view",
+    "create_stair_type",
+    "create_stair",
+    "set_stair",
+    "create_railing_type",
+    "create_railing",
+    "set_railing",
+    "create_room",
+    "set_room",
+    "create_room_separation_lines",
     "get_selection",
     "select_elements",
     "get_document_version",

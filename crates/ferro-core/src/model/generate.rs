@@ -64,6 +64,16 @@ impl GenIssue {
     }
 }
 
+/// `true` for warnings that stay warnings on an element placed in the same
+/// transaction (code checks and derived spatial results, as Revit's
+/// warnings): stairs too steep, rooms not enclosed or redundant.
+pub fn stays_warning(code: &str) -> bool {
+    matches!(
+        code,
+        "ferro.stair.too_steep" | "ferro.room.not_enclosed" | "ferro.room.redundant"
+    )
+}
+
 /// Result of [`regenerate`]: new geometry for elements whose geometry changed.
 #[derive(Debug, Default)]
 pub struct Regenerated {
@@ -707,6 +717,12 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::Wall(_)
             | ElementBody::Floor(_)
             | ElementBody::Opening(_)
+            | ElementBody::Stair(_)
+            | ElementBody::StairType(_)
+            | ElementBody::Railing(_)
+            | ElementBody::RailingType(_)
+            | ElementBody::Room(_)
+            | ElementBody::RoomSeparationLine(_)
     )
 }
 
@@ -823,6 +839,9 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
             _ => {}
         }
     }
+    super::stair::generate_stairs(doc, &mut out.bodies, &mut out.issues);
+    super::railing::generate_railings(doc, &mut out.bodies, &mut out.issues);
+    super::room::generate_rooms(doc, &mut out.bodies, &mut out.issues);
     (out.bodies, out.issues)
 }
 
@@ -949,6 +968,10 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::Wall(w) => w.geometry = body,
         ElementBody::Floor(f) => f.geometry = body,
         ElementBody::Opening(o) => o.geometry = body,
+        ElementBody::Stair(s) => s.geometry = body,
+        ElementBody::Railing(r) => r.geometry = body,
+        ElementBody::Room(r) => r.geometry = body,
+        ElementBody::RoomSeparationLine(l) => l.geometry = body,
         _ => {}
     }
 }

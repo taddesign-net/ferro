@@ -51,6 +51,13 @@ struct Fx {
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
+    /// Straight stair at (40 m, 5 m) from L1 to L2.
+    stair: ElementId,
+    /// Railing on the left of `stair`.
+    railing: ElementId,
+    /// Room in the corner of `wall` / `wall2`, closed by `sep_lines`.
+    room: ElementId,
+    sep_lines: Vec<ElementId>,
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
 }
@@ -170,6 +177,31 @@ impl Fx {
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
+        let stair = id(&run(
+            &mut s,
+            "create_stair",
+            json!({"runs": [{"start": p(40_000.0, 5000.0, 0.0), "end": p(44_480.0, 5000.0, 0.0), "width": 1200}], "level": l1, "top_level": l2}),
+        ));
+        let railing = id(&run(
+            &mut s,
+            "create_railing",
+            json!({"host": stair, "side": "left"}),
+        ));
+        let sep_lines: Vec<ElementId> = serde_json::from_value(
+            run(
+                &mut s,
+                "create_room_separation_lines",
+                json!({"points": [p(6000.0, 4000.0, 0.0), p(0.0, 4000.0, 0.0), p(0.0, 0.0, 0.0)], "level": l1}),
+            )
+            .output["elements"]
+                .clone(),
+        )
+        .expect("separation lines");
+        let room = id(&run(
+            &mut s,
+            "create_room",
+            json!({"point": p(3000.0, 2500.0, 0.0), "level": l1, "name": "Office", "number": "101"}),
+        ));
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
         check_document(s.doc()).expect("fixture is valid");
@@ -203,6 +235,10 @@ impl Fx {
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
+            stair,
+            railing,
+            room,
+            sep_lines,
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
         }
@@ -1791,6 +1827,43 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
+        (
+            "create_stair_type",
+            json!({"name": "Concrete stair", "max_riser": 175, "min_tread": 260, "stringer_width": 50, "stringer_depth": 250}),
+        ),
+        (
+            "create_stair",
+            json!({"runs": [{"start": p(40_000.0, 9000.0, 0.0), "end": p(42_000.0, 9000.0, 0.0)}, {"start": p(42_600.0, 9600.0, 0.0), "end": p(42_600.0, 11_600.0, 0.0)}],
+                   "level": f.l1, "top_level": f.l2, "riser_count": 18}),
+        ),
+        (
+            "set_stair",
+            json!({"stair": f.stair, "riser_count": 18, "run": 0, "run_width": 1000}),
+        ),
+        (
+            "create_railing_type",
+            json!({"name": "Glass 1100", "height": 1100, "baluster_spacing": 110}),
+        ),
+        (
+            "create_railing",
+            json!({"host": f.stair, "side": "right", "offset": 80}),
+        ),
+        (
+            "set_railing",
+            json!({"railing": f.railing, "offset": 100, "side": "right"}),
+        ),
+        (
+            "create_room",
+            json!({"point": p(20_000.0, 20_000.0, 0.0), "level": f.l1, "name": "Yard"}),
+        ),
+        (
+            "set_room",
+            json!({"room": f.room, "number": "A-01", "height": 2700}),
+        ),
+        (
+            "create_room_separation_lines",
+            json!({"points": [p(0.0, 6000.0, 0.0), p(6000.0, 6000.0, 0.0)], "level": f.l1}),
+        ),
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
     ]
@@ -2310,6 +2383,17 @@ fn imprinting_a_bow_tie_is_refused() {
 // wave1 WP5 envelope
 
 // wave1 WP6 circulation and rooms
+/// The fixture's room is enclosed by two walls and two separation lines,
+/// and the railing follows the stair.
+#[test]
+fn fixture_room_and_railing_regenerate() {
+    let f = Fx::new();
+    let b = crate::model::room::room_boundary_of(f.s.doc(), f.room).expect("enclosed");
+    assert!(b.bounding.contains(&f.wall) && b.bounding.contains(&f.wall2));
+    assert!(f.sep_lines.iter().all(|l| b.bounding.contains(l)));
+    assert!(geometry(&f.s, f.railing).face_count() > 0);
+    assert!(geometry(&f.s, f.stair).face_count() > 0);
+}
 
 // wave1 WP7 annotation
 

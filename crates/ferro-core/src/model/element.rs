@@ -75,6 +75,18 @@ pub enum ElementBody {
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
+    /// A stair by component (category `Stairs`, ADR 0015 §5).
+    Stair(super::stair::Stair),
+    /// A stair type (category `Stairs`).
+    StairType(super::stair::StairType),
+    /// A railing along a path or a host (category `Railings`).
+    Railing(super::railing::Railing),
+    /// A railing type (category `Railings`).
+    RailingType(super::railing::RailingType),
+    /// A room: placement point, derived boundary (category `Rooms`).
+    Room(super::room::Room),
+    /// A room separation line (category `RoomSeparationLines`).
+    RoomSeparationLine(super::room::RoomSeparationLine),
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
 }
@@ -101,6 +113,12 @@ impl ElementBody {
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
+            ElementBody::Stair(_) => "stair",
+            ElementBody::StairType(_) => "stair_type",
+            ElementBody::Railing(_) => "railing",
+            ElementBody::RailingType(_) => "railing_type",
+            ElementBody::Room(_) => "room",
+            ElementBody::RoomSeparationLine(_) => "room_separation_line",
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
         }
@@ -245,6 +263,10 @@ impl Element {
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
+            ElementBody::Stair(s) => Some(&s.geometry),
+            ElementBody::Railing(r) => Some(&r.geometry),
+            ElementBody::Room(r) => Some(&r.geometry),
+            ElementBody::RoomSeparationLine(l) => Some(&l.geometry),
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
             _ => None,
@@ -262,6 +284,7 @@ impl Element {
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
+            ElementBody::Stair(_) | ElementBody::Railing(_) => Some(GeometrySource::Parametric),
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
             _ => None,
@@ -275,6 +298,7 @@ impl Element {
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
+            ElementBody::StairType(_) | ElementBody::RailingType(_) => true,
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
             _ => false,
@@ -328,6 +352,20 @@ impl Element {
             }
             (ElementBody::Form(a), ElementBody::Form(b)) => {
                 paired_vertices(&a.body, &b.body).is_some_and(|(pa, pb)| rigid_motion(&pa, &pb))
+            }
+            (ElementBody::Stair(a), ElementBody::Stair(b)) => rigid_motion(
+                &super::stair::stair_points(a),
+                &super::stair::stair_points(b),
+            ),
+            (ElementBody::Railing(a), ElementBody::Railing(b)) => rigid_motion(
+                &super::railing::railing_points(a),
+                &super::railing::railing_points(b),
+            ),
+            (ElementBody::Room(a), ElementBody::Room(b)) => {
+                a.point.distance_to(b.point) > VERTEX_TOL
+            }
+            (ElementBody::RoomSeparationLine(a), ElementBody::RoomSeparationLine(b)) => {
+                rigid_motion(&curve_points(&a.curve), &curve_points(&b.curve))
             }
             _ => false,
         }

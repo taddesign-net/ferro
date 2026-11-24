@@ -31,6 +31,9 @@ pub mod view_commands;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
+pub mod railing_commands;
+pub mod room_commands;
+pub mod stair_commands;
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
 
@@ -85,5 +88,7 @@ mod view_tests;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
+#[cfg(test)]
+mod circulation_tests;
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves

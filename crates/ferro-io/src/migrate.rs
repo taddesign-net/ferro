@@ -311,3 +311,76 @@ mod file_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod circulation_file_tests {
+    use crate::{document_from_json, document_to_json, load_fro, save_fro};
+    use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+    use serde_json::json;
+
+    /// Stairs, railings, rooms and room separation lines (ADR 0015 §4 kind
+    /// tags) round-trip in JSON and `.fro`; their derived geometry comes
+    /// back equal.
+    #[test]
+    fn circulation_bodies_round_trip() {
+        let doc =
+            document_from_json(include_str!("../tests/fixtures/m4-house.v1.fro.json")).unwrap();
+        let mut s = Session::new(doc, Box::new(SequentialIds::new(2_000)));
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(
+                AnyCommand::from_tool(name, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+            .output["element"]
+                .clone()
+        };
+        run(
+            "create_stair_type",
+            json!({"name": "S", "stringer_width": 50, "stringer_depth": 250}),
+        );
+        let st = run(
+            "create_stair",
+            json!({"runs": [{"start": {"x": 20000.0, "y": 0.0, "z": 0.0}, "end": {"x": 24480.0, "y": 0.0, "z": 0.0}}],
+                   "height": 3000, "landings": []}),
+        );
+        run("create_railing_type", json!({"name": "R"}));
+        run("create_railing", json!({"host": st, "side": "left"}));
+        run(
+            "create_room_separation_lines",
+            json!({"points": [{"x": 30000.0, "y": 0.0, "z": 0.0}, {"x": 34000.0, "y": 0.0, "z": 0.0}, {"x": 34000.0, "y": 3000.0, "z": 0.0}], "closed": true}),
+        );
+        run(
+            "create_room",
+            json!({"point": {"x": 33000.0, "y": 1000.0, "z": 0.0}, "number": "1"}),
+        );
+        let doc = s.doc().clone();
+        let text = document_to_json(&doc).unwrap();
+        for kind in [
+            "stair",
+            "stair_type",
+            "railing",
+            "railing_type",
+            "room",
+            "room_separation_line",
+        ] {
+            assert!(text.contains(&format!("\"kind\": \"{kind}\"")), "{kind}");
+        }
+        let back = document_from_json(&text).unwrap();
+        for e in doc.elements() {
+            let b = back.get(e.id).expect("element kept");
+            assert_eq!(b, e, "{} round trip", e.body.kind());
+        }
+        assert_eq!(back.len(), doc.len());
+        let dir = std::env::temp_dir().join(format!("ferro-circulation-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("circulation.fro");
+        save_fro(&path, &doc, &[]).unwrap();
+        let (loaded, _) = load_fro(&path).unwrap();
+        assert!(
+            doc.elements().all(|e| loaded.get(e.id) == Some(e)),
+            ".fro round trip"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -86,6 +86,16 @@ element and writes only those whose geometry changed. Straight walls sharing an
 end point are mitred; openings cut their host. The dependency graph replaces
 this global pass when models grow.
 
+Wave 1 (ADR 0015 §5): stairs, then railings (a hosted railing reads its
+stair or floor), then rooms and room separation lines regenerate in the same
+pass, rooms last since they read the new bodies of the elements that bound
+them. A problem of an element placed in the transaction is an error, except
+`ferro.stair.too_steep`, `ferro.room.not_enclosed` and
+`ferro.room.redundant`, which stay warnings as in Revit
+(`generate::stays_warning`). Deleting a level keeps stairs, rooms and free
+railings in place, as walls: a base on it becomes an offset, a top on it a
+height.
+
 ## 4.5 Failures
 
 Commands and regeneration report problems as `Failure`s, not panics:
@@ -134,7 +144,7 @@ to the table of its area, as the ADR proposes them:
 | Families (ADR 0013) | |
 | Structure and datums (ADR 0015 §5) | |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
-| Circulation and rooms (ADR 0015 §5) | |
+| Circulation and rooms (ADR 0015 §5) | `ferro.stair.no_height` (top not above base), `ferro.stair.too_steep` (warning: riser above the type's max or tread below its min), `ferro.stair.run_overlap` (runs overlap in plan with under 2000 mm headroom), `ferro.stair.invalid_run` (no run, run under 0.5 mm long or wide, more landings than gaps, landing outline under 3 points), `ferro.stair.too_few_risers` (fewer risers than runs), `ferro.railing.too_short` (rail under 0.5 mm or 2 points), `ferro.railing.no_host` (the host is gone or cannot host a railing; a warning at regeneration), `ferro.room.not_enclosed` (warning), `ferro.room.redundant` (warning), `ferro.model.not_a_stair`, `ferro.model.not_a_railing`, `ferro.model.not_a_room`; room separation lines use `ferro.geom.short_curve` |
 | Annotation (ADR 0016) | |
 | Model curves (ADR 0014 §4) | |
 

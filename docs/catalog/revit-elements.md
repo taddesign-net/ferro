@@ -70,9 +70,9 @@ Tab order. Rows below list only element-specific methods.
 
 | Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
 |---|---|---|---|---|---|---|
-| Stair by component | OST_Stairs (+ Runs, Landings, StringerCarriage) | S | Run (Straight, Full-Step / Centre-Ends Spiral, L/U Winder, Sketch), Landing, Support; Automatic Landing | 1 **bottom → top in 3D**: ΔZ gives rise and riser count, vector gives direction · 2 straight run, live riser count, auto landing per segment · 3 L / U / winder presets · 4 spiral (centre, radius, angle; helix path) · 5 sketch boundary + risers. `n=18`, `w=1200` | C | P1 |
+| Stair by component | OST_Stairs (+ Runs, Landings, StringerCarriage) | S | Run (Straight, Full-Step / Centre-Ends Spiral, L/U Winder, Sketch), Landing, Support; Automatic Landing | 1 **bottom → top in 3D**: ΔZ gives rise and riser count, vector gives direction · 2 straight run, live riser count, auto landing per segment · 3 L / U / winder presets · 4 spiral (centre, radius, angle; helix path) · 5 sketch boundary + risers. `n=18`, `w=1200` | Y · create_stair, set_stair, create_stair_type | P1 |
 | Stair by sketch | OST_Stairs | S | Boundary / Riser / Path sketch | Method 5 above | C | P2 |
-| Railing | OST_StairsRailing (+ TopRail, HandRail, Baluster) | S | Sketch Path / Place on Stair/Ramp; Pick New Host | 1 point-to-point 3D path, follows slopes · 2 click stair / ramp / slab edge · 3 pick edge chain. Alt inside↔outside. Balusters = divide + array along curve | C | P1 |
+| Railing | OST_StairsRailing (+ TopRail, HandRail, Baluster) | S | Sketch Path / Place on Stair/Ramp; Pick New Host | 1 point-to-point 3D path, follows slopes · 2 click stair / ramp / slab edge · 3 pick edge chain. Alt inside↔outside. Balusters = divide + array along curve | Y · create_railing, set_railing, create_railing_type | P1 |
 | Ramp | OST_Ramps | S | Run / Boundary / Riser sketch | 1 bottom → top in 3D, length from max slope, warn if exceeded · 2 run with auto landings · 3 sketch | N | P2 |
 
 ### Loadable families
@@ -94,7 +94,7 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 
 | Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
 |---|---|---|---|---|---|---|
-| Room | OST_Rooms (+ OST_RoomSeparationLines) | S | Click inside bounded region; Place All; separators | 1 click inside walls · 2 all rooms on level (Ctrl) · 3 point-to-point boundary (draws separator). Level from click Z, upper limit next level | C | P1 |
+| Room | OST_Rooms (+ OST_RoomSeparationLines) | S | Click inside bounded region; Place All; separators | 1 click inside walls · 2 all rooms on level (Ctrl) · 3 point-to-point boundary (draws separator). Level from click Z, upper limit next level | Y · create_room, set_room, create_room_separation_lines | P1 |
 | Area | OST_Areas (+ OST_AreaSchemeLines) | S | Area plan, boundary (Apply Area Rules), click | As room in an area-plan view · Tab click / boundary | N | P2 |
 | Space (MEP) | OST_MEPSpaces | S | Click, or from linked rooms | As room | N | P2 |
 

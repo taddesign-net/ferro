@@ -410,12 +410,15 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.6.9 Roof soffit / fascia / gutter · wave C · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
   - [ ] M7-7.7 Free 3D methods: circulation, loadable categories and spatial ([catalog](../catalog/revit-elements.md#circulation))
-    - [ ] M7-7.7.1 Stair by component (`create_stair`, `set_stair`, `create_stair_type`; runs, landings, supports as sub-parts) · wave A · ADR 0015 §5
+    - [x] M7-7.7.1 Stair by component (`create_stair`, `set_stair`, `create_stair_type`; runs, landings, supports as sub-parts) · wave A · ADR 0015 §5 @bim-model-wp6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: bottom then top click in 3D gives the riser count from ΔZ, `n=18` overrides; IFC `IfcStair` aggregates flights and landings
-    - [ ] M7-7.7.2 Railing (`create_railing`, `set_railing`, `create_railing_type`; hosted by stair / ramp / floor) · wave A · ADR 0015 §5
+      - note: core, MCP, SDK, file, IFC (flights, landings, stringers aggregated), corpus `circulation`, palette entry done (branch `m7/w2-circulation`); the 3D drawing methods are WP1; Revit gets a DirectShape until the add-in can open a `StairsEditScope` outside its transaction
+    - [x] M7-7.7.2 Railing (`create_railing`, `set_railing`, `create_railing_type`; hosted by stair / ramp / floor) · wave A · ADR 0015 §5 @bim-model-wp6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; a railing on a stair follows it after `set_stair`
-    - [ ] M7-7.7.3 Room and room separation lines (`create_room`, `set_room`, `create_room_separation_lines`; derived bounds) · wave A · ADR 0015 §5
+      - note: hosted by stairs and floors (ramps when they exist, wave B); top rail is the core faceted sweep `algo::sweep_along_rail` (ADR 0014 §6.2); Revit DirectShape as for stairs; drawing methods are WP1
+    - [x] M7-7.7.3 Room and room separation lines (`create_room`, `set_room`, `create_room_separation_lines`; derived bounds) · wave A · ADR 0015 §5 @bim-model-wp6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; moving a wall updates the room area; an open region warns `ferro.room.not_enclosed`
+      - note: native Revit `NewRoom` / `NewRoomBoundaryLines` ops; IFC `IfcSpace` with derived `IfcRelSpaceBoundary`; drawing methods (click in region, place all) are WP1
     - [ ] M7-7.7.4 Ramp (`create_ramp`, `set_ramp`, `create_ramp_type`; Revit DirectShape) · wave B · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
     - [ ] M7-7.7.5 Stair by sketch (run `sketch`) · wave C · ADR 0015 §5
