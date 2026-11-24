@@ -346,6 +346,233 @@
       "name": "rotate_elements"
     },
     {
+      "description": "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids. Walls, floors, doors and windows need a vertical plane (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
+      "inputSchema": {
+        "properties": {
+          "axis": {
+            "description": "Mirror axis in plan",
+            "properties": {
+              "end": {
+                "description": "Axis end [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "start": {
+                "description": "Axis start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "copy": {
+            "description": "Keep the originals and mirror copies (default false)",
+            "type": "boolean"
+          },
+          "elements": {
+            "description": "Element ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "plane": {
+            "description": "Mirror plane",
+            "properties": {
+              "normal": {
+                "description": "Plane normal (any length) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "point": {
+                "description": "A point on the plane [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "point",
+              "normal"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "elements"
+        ],
+        "type": "object"
+      },
+      "name": "mirror_elements"
+    },
+    {
+      "description": "Align elements to a reference (Revit Align): translate them along the reference plane's normal so the target edge / face / point lies on it, plus `offset`. A reference is {point, normal} (a face or datum plane) or {point, direction} (an edge: the vertical plane through it). target_reference is {point, normal} (must be parallel to the reference plane), {point, direction} (must lie parallel to it) or {point}. Fails with ferro.ops.not_parallel, ferro.ops.invalid_reference, ferro.ops.lock_not_supported (lock must be false: Ferro has no constraints yet), ferro.model.pinned. Returns {elements, vector, distance} in mm.",
+      "inputSchema": {
+        "properties": {
+          "elements": {
+            "description": "Element ids to move",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "lock": {
+            "description": "Must be false (no constraints yet)",
+            "type": "boolean"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "reference": {
+            "description": "What stays: a face / plane (normal) or an edge (direction)",
+            "properties": {
+              "direction": {
+                "description": "Edge direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "normal": {
+                "description": "Face normal [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "point": {
+                "description": "A point on the reference [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "point"
+            ],
+            "type": "object"
+          },
+          "target_reference": {
+            "description": "The edge, face or point of the elements that moves onto the reference",
+            "properties": {
+              "direction": {
+                "description": "Edge direction [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "normal": {
+                "description": "Face normal [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              },
+              "point": {
+                "description": "A point on the target [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                "items": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "point"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "elements",
+          "reference",
+          "target_reference"
+        ],
+        "type": "object"
+      },
+      "name": "align_elements"
+    },
+    {
       "description": "Copy elements offset by a vector; count > 1 makes a linear array. Returns new ids.",
       "inputSchema": {
         "properties": {

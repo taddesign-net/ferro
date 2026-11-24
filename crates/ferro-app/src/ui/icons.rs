@@ -121,6 +121,8 @@ impl Icon {
             ToolKind::Move => Icon::Move,
             ToolKind::Rotate => Icon::Rotate,
             ToolKind::Scale => Icon::Scale,
+            ToolKind::Mirror => Icon::Mirror,
+            ToolKind::Align => Icon::Align,
             ToolKind::Eraser => Icon::Eraser,
             ToolKind::Paint => Icon::Paint,
             ToolKind::Tape => Icon::Tape,

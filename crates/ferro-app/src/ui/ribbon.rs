@@ -13,7 +13,7 @@
 
 use super::dock::{self, DockPanel};
 use super::icons::{self, Icon};
-use super::tool_strip::{self, ALIGN_PENDING, MIRROR_PENDING};
+use super::tool_strip;
 use crate::app::{Autonomy, FerroApp, ReportDraft, Workspace};
 use crate::app_settings::OrbitStyle;
 use crate::keymap::{KeyScheme, Target};
@@ -925,8 +925,8 @@ fn modify_group(app: &mut FerroApp, ui: &mut egui::Ui) {
         }
         tool_large(app, ui, ToolKind::Rotate);
         stack(ui, |ui| {
-            pending_small(ui, Icon::Mirror, "Mirror", MIRROR_PENDING);
-            pending_small(ui, Icon::Align, "Align", ALIGN_PENDING);
+            tool_small(app, ui, ToolKind::Mirror);
+            tool_small(app, ui, ToolKind::Align);
             tool_small(app, ui, ToolKind::Scale);
         });
         stack(ui, |ui| {

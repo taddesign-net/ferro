@@ -39,8 +39,8 @@ skeleton only, **planned** nothing yet.
 | Subtract / Unite / Intersect | [solid-booleans](solid-booleans.md) | drawing-tools | SU / UN / IN | ok |
 | Cut Geometry | [cut-geometry](cut-geometry.md) | drawing-tools | CG | ok |
 | Join / Unjoin / Switch Join Order | [join-geometry](join-geometry.md) | drawing-tools | JG / UJ / SJ | ok |
-| Mirror | [mirror](mirror.md) | drawing-tools | MM (free) | planned |
-| Align | [align](align.md) | drawing-tools | AL (free) | planned |
+| Mirror | [mirror](mirror.md) | drawing-tools | MM | partial |
+| Align | [align](align.md) | drawing-tools | AL | partial |
 | Array | [array](array.md) | drawing-tools | AR (free) | planned |
 | View Cube | [view-cube](view-cube.md) | viewport-render | — | stub |
 | Edit handles | [edit-handles](edit-handles.md) | drawing-tools | — | stub |
@@ -69,7 +69,7 @@ only that tool's gaps and links the row; it never re-lists the methods.
   tools) → that face, imprinted; horizontal face of another element →
   horizontal at that z; Ground → active level (or snap z). **BIM tools always
   use the active level plane.** `on_plane()` projects later points onto it.
-  Only Move, Rotate, Scale and Tape use raw 3D points. This is the main
+  Only Move, Rotate, Scale, Mirror, Align and Tape use raw 3D points. This is the main
   blocker for free 3D; changing it needs an ADR (`WorkPlane`).
 - **Snap** (`ferro_snap::snap`): Endpoint/Origin > Midpoint > OnEdge >
   OnAxis / Parallel / Perpendicular (Perpendicular = ref × Z) > OnFace >

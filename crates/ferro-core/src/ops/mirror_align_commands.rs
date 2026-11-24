@@ -1,0 +1,419 @@
+//! Mirror and align (ADR 0017): `mirror_elements` reflects elements across a
+//! plane keeping BIM handedness rules; `align_elements` translates elements
+//! so a picked edge or face lies on a reference plane. Each `NAME` is also
+//! the MCP tool name.
+
+use super::commands::{transform_elements, Command, CommandOutput};
+use super::{CommandError, Transaction};
+use crate::geom::Curve;
+use crate::math::{tol, Length, Point2, Point3, Transform, UnitVec3, Vec3};
+use crate::model::{generate, ElementBody, ElementId};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::BTreeSet;
+
+fn err(code: &'static str, msg: impl Into<String>) -> CommandError {
+    CommandError::new(code, msg)
+}
+
+/// A mirror plane through `point` with normal `normal` (mm; any length).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MirrorPlane {
+    pub point: Point3,
+    pub normal: Vec3,
+}
+
+/// A mirror axis in plan from `start` to `end` (mm; z ignored): the mirror
+/// plane is vertical through it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MirrorAxis {
+    pub start: Point3,
+    pub end: Point3,
+}
+
+/// Mirror elements across a plane (Revit *Mirror*, ADR 0017 §1). Give
+/// exactly one of `plane` or `axis`. Walls are reversed so their exterior
+/// lands on the mirrored side, hosted doors and windows follow, floors keep
+/// their winding, Forms keep outward faces and their face ids. With `copy`
+/// the originals stay and copies are mirrored. Returns `{elements}`.
+///
+/// Fails with `ferro.ops.invalid_mirror_plane`,
+/// `ferro.ops.mirror_plane_not_vertical` (walls, floors, openings),
+/// `ferro.ops.nothing_selected`, `ferro.model.not_movable`,
+/// `ferro.opening.no_host`, `ferro.model.not_found` and
+/// `ferro.model.pinned`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MirrorElements {
+    pub elements: Vec<ElementId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plane: Option<MirrorPlane>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<MirrorAxis>,
+    #[serde(default)]
+    pub copy: bool,
+}
+
+impl MirrorElements {
+    /// The mirror plane (point, unit normal) from `plane` or `axis`.
+    pub fn mirror_plane(&self) -> Result<(Point3, UnitVec3), CommandError> {
+        match (self.plane, self.axis) {
+            (Some(p), None) => {
+                let n = p.normal.normalize().ok_or_else(|| {
+                    err(
+                        "ferro.ops.invalid_mirror_plane",
+                        "the mirror plane normal is zero",
+                    )
+                })?;
+                Ok((p.point, n))
+            }
+            (None, Some(a)) => {
+                let d = Vec3::new(a.end.x - a.start.x, a.end.y - a.start.y, 0.0);
+                if d.length() <= tol::VERTEX_TOL {
+                    return Err(err(
+                        "ferro.ops.invalid_mirror_plane",
+                        "the mirror axis is too short in plan",
+                    ));
+                }
+                let n = Vec3::new(-d.y, d.x, 0.0).normalize().ok_or_else(|| {
+                    err(
+                        "ferro.ops.invalid_mirror_plane",
+                        "the mirror axis is too short in plan",
+                    )
+                })?;
+                Ok((a.start, n))
+            }
+            _ => Err(err(
+                "ferro.ops.invalid_mirror_plane",
+                "give exactly one of plane or axis",
+            )),
+        }
+    }
+}
+
+impl Command for MirrorElements {
+    const NAME: &'static str = "mirror_elements";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        if self.elements.is_empty() {
+            return Err(err("ferro.ops.nothing_selected", "no elements to mirror"));
+        }
+        let (origin, normal) = self.mirror_plane()?;
+        let m = Transform::mirror(origin, normal);
+        let vertical = normal.as_vec().z.abs() <= tol::ANGLE_TOL;
+        let ids = unique(&self.elements);
+        let set: BTreeSet<ElementId> = ids.iter().copied().collect();
+        for id in &ids {
+            tx.element(*id)?;
+        }
+        if !self.copy {
+            mirror_elements(tx, &ids, &set, &m, vertical)?;
+            return Ok(json!({ "elements": ids }));
+        }
+        let mut created = Vec::new();
+        let mut mirrored = Vec::new();
+        for id in &ids {
+            if tx.element(*id)?.host_id.is_some_and(|h| set.contains(&h)) {
+                continue;
+            }
+            let hosted: Vec<ElementId> = tx
+                .doc()
+                .elements()
+                .filter(|o| o.host_id == Some(*id))
+                .map(|o| o.id)
+                .collect();
+            let new = tx.duplicate(*id)?;
+            created.push(new);
+            mirrored.push(new);
+            for h in hosted {
+                let c = tx.duplicate(h)?;
+                tx.modify(c, |e| {
+                    e.host_id = Some(new);
+                    Ok(())
+                })?;
+                created.push(c);
+            }
+        }
+        let copies: BTreeSet<ElementId> = mirrored.iter().copied().collect();
+        mirror_elements(tx, &mirrored, &copies, &m, vertical)?;
+        Ok(json!({ "elements": created }))
+    }
+}
+
+/// `ids` without repeats, in first-seen order (a repeated id is mirrored or
+/// aligned once).
+fn unique(ids: &[ElementId]) -> Vec<ElementId> {
+    let mut seen = BTreeSet::new();
+    ids.iter().copied().filter(|id| seen.insert(*id)).collect()
+}
+
+/// Plan length of a wall's location curve (mm), the measure of opening
+/// positions.
+fn plan_length(c: &Curve) -> f64 {
+    match c {
+        Curve::Line(l) => {
+            let (a, b) = (l.start(), l.end());
+            ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt()
+        }
+        Curve::Arc(a) => a.length(),
+    }
+}
+
+fn not_vertical(id: ElementId) -> CommandError {
+    err(
+        "ferro.ops.mirror_plane_not_vertical",
+        "walls, floors, doors and windows mirror only across a vertical plane",
+    )
+    .on(id)
+}
+
+/// Mirror `ids` in place with `m`; `set` holds every mirrored id (openings
+/// whose host is in it follow the host).
+fn mirror_elements(
+    tx: &mut Transaction,
+    ids: &[ElementId],
+    set: &BTreeSet<ElementId>,
+    m: &Transform,
+    vertical: bool,
+) -> Result<(), CommandError> {
+    for id in ids {
+        let e = tx.element(*id)?.clone();
+        match &e.body {
+            ElementBody::Opening(o) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                let Some(h) = e.host_id else {
+                    return Err(err(
+                        "ferro.opening.no_host",
+                        "a door or window mirrors along its host wall",
+                    )
+                    .on(*id));
+                };
+                if set.contains(&h) {
+                    continue;
+                }
+                let host = tx.element(h)?;
+                let frame = host
+                    .as_wall()
+                    .and_then(|w| generate::wall_layout(tx.doc(), host, w).ok())
+                    .and_then(|l| l.frame());
+                let Some((s, d, _)) = frame else {
+                    return Err(err(
+                        "ferro.opening.no_host",
+                        "a door or window mirrors along a straight host wall",
+                    )
+                    .on(*id));
+                };
+                let c = s + d * o.position.mm();
+                let q = m.apply(Point3::new(c.x, c.y, 0.0));
+                let u = (Point2::new(q.x, q.y) - s).dot(d);
+                tx.modify(*id, |e| {
+                    if let ElementBody::Opening(o) = &mut e.body {
+                        o.position = Length::from_mm(u);
+                    }
+                    Ok(())
+                })?;
+            }
+            ElementBody::Wall(w) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                let curve = w.curve.transformed(m)?.reversed();
+                let len = plan_length(&curve);
+                tx.modify(*id, |e| {
+                    if let ElementBody::Wall(w) = &mut e.body {
+                        w.curve = curve;
+                        std::mem::swap(&mut w.join_start, &mut w.join_end);
+                    }
+                    Ok(())
+                })?;
+                let hosted: Vec<ElementId> = tx
+                    .doc()
+                    .elements()
+                    .filter(|o| o.host_id == Some(*id))
+                    .map(|o| o.id)
+                    .collect();
+                for h in hosted {
+                    tx.modify(h, |e| {
+                        if let ElementBody::Opening(o) = &mut e.body {
+                            o.position = Length::from_mm(len - o.position.mm());
+                        }
+                        Ok(())
+                    })?;
+                }
+            }
+            ElementBody::Floor(_) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                tx.modify(*id, |e| {
+                    if let ElementBody::Floor(f) = &mut e.body {
+                        f.outer = mirror_loop(&f.outer, m);
+                        f.holes = f.holes.iter().map(|h| mirror_loop(h, m)).collect();
+                    }
+                    Ok(())
+                })?;
+            }
+            ElementBody::Form(_) => {
+                tx.modify(*id, |e| {
+                    if let ElementBody::Form(f) = &mut e.body {
+                        f.body.transform(m);
+                    }
+                    Ok(())
+                })?;
+            }
+            ElementBody::Level(_) => {
+                return Err(err(
+                    "ferro.model.not_movable",
+                    "levels move with set_level_elevation",
+                )
+                .on(*id))
+            }
+            _ => {
+                return Err(err(
+                    "ferro.model.not_movable",
+                    "types, materials, phases, views and design options have no location",
+                )
+                .on(*id))
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A plan loop reflected by `m` and reversed (first vertex kept), so its
+/// winding is unchanged.
+fn mirror_loop(pts: &[Point2], m: &Transform) -> Vec<Point2> {
+    let f = |p: &Point2| {
+        let q = m.apply(Point3::new(p.x, p.y, 0.0));
+        Point2::new(q.x, q.y)
+    };
+    let mut out: Vec<Point2> = pts.iter().map(f).collect();
+    if out.len() > 1 {
+        out[1..].reverse();
+    }
+    out
+}
+
+/// An align reference (ADR 0017 §2): a point plus a face `normal` or an
+/// edge `direction` (mm; any length), or a bare point for a target.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct AlignReference {
+    pub point: Point3,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<Vec3>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Vec3>,
+}
+
+fn invalid_reference(msg: &str) -> CommandError {
+    err("ferro.ops.invalid_reference", msg.to_string())
+}
+
+impl AlignReference {
+    /// Unit normal of the alignment plane this reference defines.
+    pub fn plane_normal(&self) -> Result<UnitVec3, CommandError> {
+        match (self.normal, self.direction) {
+            (Some(n), None) => n
+                .normalize()
+                .ok_or_else(|| invalid_reference("the reference normal is zero")),
+            (None, Some(d)) => {
+                let d = d
+                    .normalize()
+                    .ok_or_else(|| invalid_reference("the reference edge direction is zero"))?;
+                UnitVec3::Z.cross(d).ok_or_else(|| {
+                    invalid_reference("a vertical reference edge needs a face normal instead")
+                })
+            }
+            _ => Err(invalid_reference(
+                "give exactly one of normal (face) or direction (edge) for the reference",
+            )),
+        }
+    }
+}
+
+/// Align elements to a reference (Revit *Align*, ADR 0017 §2): translate
+/// them along the reference plane's normal so `target_reference` lies on
+/// the plane shifted by `offset` (mm). Returns `{elements, vector,
+/// distance}` (mm); a distance within `VERTEX_TOL` changes nothing.
+///
+/// Fails with `ferro.ops.invalid_reference`, `ferro.ops.not_parallel`,
+/// `ferro.ops.lock_not_supported` (`lock: true`),
+/// `ferro.ops.nothing_selected`, `ferro.model.not_movable`,
+/// `ferro.model.not_found` and `ferro.model.pinned`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AlignElements {
+    pub elements: Vec<ElementId>,
+    pub reference: AlignReference,
+    pub target_reference: AlignReference,
+    #[serde(default)]
+    pub offset: Length,
+    #[serde(default)]
+    pub lock: bool,
+}
+
+impl AlignElements {
+    /// The translation (mm) that aligns the target to the reference.
+    pub fn vector(&self) -> Result<Vec3, CommandError> {
+        let n = self.reference.plane_normal()?;
+        let t = &self.target_reference;
+        match (t.normal, t.direction) {
+            (Some(_), Some(_)) => {
+                return Err(invalid_reference(
+                    "give at most one of normal or direction for the target",
+                ))
+            }
+            (Some(tn), None) => {
+                let tn = tn
+                    .normalize()
+                    .ok_or_else(|| invalid_reference("the target normal is zero"))?;
+                if !tn.is_parallel(n) {
+                    return Err(err(
+                        "ferro.ops.not_parallel",
+                        "the target face is not parallel to the reference",
+                    ));
+                }
+            }
+            (None, Some(td)) => {
+                let td = td
+                    .normalize()
+                    .ok_or_else(|| invalid_reference("the target edge direction is zero"))?;
+                if td.dot(n).abs() > tol::ANGLE_TOL {
+                    return Err(err(
+                        "ferro.ops.not_parallel",
+                        "the target edge is not parallel to the reference",
+                    ));
+                }
+            }
+            (None, None) => {}
+        }
+        let dist = (self.reference.point - t.point).dot(n.as_vec()) + self.offset.mm();
+        Ok(n.as_vec() * dist)
+    }
+}
+
+impl Command for AlignElements {
+    const NAME: &'static str = "align_elements";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        if self.lock {
+            return Err(err(
+                "ferro.ops.lock_not_supported",
+                "align locks need constraints, which Ferro does not have yet",
+            ));
+        }
+        if self.elements.is_empty() {
+            return Err(err("ferro.ops.nothing_selected", "no elements to align"));
+        }
+        let v = self.vector()?;
+        let ids = unique(&self.elements);
+        for id in &ids {
+            tx.element(*id)?;
+        }
+        let n = self.reference.plane_normal()?;
+        let dist = v.dot(n.as_vec());
+        if v.length() <= tol::VERTEX_TOL {
+            return Ok(json!({ "elements": ids, "vector": Vec3::ZERO, "distance": 0.0 }));
+        }
+        transform_elements(tx, &ids, &Transform::translation(v))?;
+        Ok(json!({ "elements": ids, "vector": v, "distance": dist }))
+    }
+}

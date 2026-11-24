@@ -183,6 +183,16 @@ fn outline_points(f: &Floor) -> Vec<Point3> {
         .collect()
 }
 
+/// A floor's loops each reversed with its first vertex kept (how
+/// `mirror_elements` keeps a reflected loop's winding), as points.
+fn reversed_outline_points(f: &Floor) -> Vec<Point3> {
+    std::iter::once(&f.outer)
+        .chain(f.holes.iter())
+        .flat_map(|l| l.first().into_iter().chain(l.iter().skip(1).rev()))
+        .map(|p| Point3::new(p.x, p.y, 0.0))
+        .collect()
+}
+
 /// A body's vertices in id order, or `None` when the two bodies do not
 /// have the same vertex ids (the topology changed: a reshape).
 fn paired_vertices(a: &Body, b: &Body) -> Option<(Vec<Point3>, Vec<Point3>)> {
@@ -256,7 +266,8 @@ impl Element {
     /// a level's elevation changed; a wall's location curve changed (moved,
     /// rotated or an end dragged); a door or window slid along its wall or
     /// put in another; a Form's body or a floor's outline moved as a whole
-    /// (translation, rotation, mirror; see `rigid_motion`). Everything else
+    /// (translation, rotation, mirror, also with each floor loop reversed as
+    /// `mirror_elements` does; see `rigid_motion`). Everything else
     /// is not a move and stays allowed on a pinned element: parameters,
     /// type, level and offsets, name, phase, category, editing a Form's
     /// shape (push / pull, moving some of its vertices, scaling) or a
@@ -281,7 +292,9 @@ impl Element {
                     || (a.position.mm() - b.position.mm()).abs() > VERTEX_TOL
             }
             (ElementBody::Floor(a), ElementBody::Floor(b)) => {
-                rigid_motion(&outline_points(a), &outline_points(b))
+                let pa = outline_points(a);
+                rigid_motion(&pa, &outline_points(b))
+                    || rigid_motion(&pa, &reversed_outline_points(b))
             }
             (ElementBody::Form(a), ElementBody::Form(b)) => {
                 paired_vertices(&a.body, &b.body).is_some_and(|(pa, pb)| rigid_motion(&pa, &pb))

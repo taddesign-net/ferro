@@ -147,6 +147,8 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   intersection, `intersect_forms`). `join` stays the verb and
   `RelationshipKind` of joined elements, never a boolean union. New verbs
   need a glossary entry.
+- Verb of alignment (ADR 0017): `align` (translate elements so a picked
+  edge or face lies on a reference plane: `align_elements`).
 - Verbs of the change format and design options (ADR 0006): `accept`
   (merge a proposal or a design option into the shared model:
   `accept_design_option`), `apply` (replay a change list: `apply_changes`),

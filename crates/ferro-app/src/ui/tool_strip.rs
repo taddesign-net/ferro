@@ -3,8 +3,7 @@
 //!
 //! Modify tools are always enabled. Drawing tools are enabled when a Form
 //! is being edited or nothing is selected (drawing then creates a Form),
-//! as in Revit's in-place mass editor. Mirror and Align wait for their
-//! commands (ADR pending) and are shown disabled.
+//! as in Revit's in-place mass editor.
 
 use super::icons::{self, Icon};
 use crate::app::FerroApp;
@@ -17,17 +16,10 @@ pub const WIDTH: f32 = 40.0;
 /// Side of one button, points.
 const BUTTON: f32 = 32.0;
 
-/// Tooltip of the Mirror buttons until `mirror_elements` exists.
-pub const MIRROR_PENDING: &str = "Needs mirror_elements (ADR pending)";
-/// Tooltip of the Align buttons until `align_elements` exists.
-pub const ALIGN_PENDING: &str = "Needs align_elements (ADR pending)";
-
 /// One entry of the strip.
 #[derive(Debug, Clone, Copy)]
 enum Item {
     Tool(ToolKind),
-    /// Shown, disabled, with a reason.
-    Pending(Icon, &'static str, &'static str),
     Gap,
 }
 
@@ -38,8 +30,8 @@ const ITEMS: [Item; 19] = [
     Item::Tool(ToolKind::Move),
     Item::Tool(ToolKind::Rotate),
     Item::Tool(ToolKind::Scale),
-    Item::Pending(Icon::Mirror, "Mirror", MIRROR_PENDING),
-    Item::Pending(Icon::Align, "Align", ALIGN_PENDING),
+    Item::Tool(ToolKind::Mirror),
+    Item::Tool(ToolKind::Align),
     Item::Tool(ToolKind::Offset),
     Item::Tool(ToolKind::Eraser),
     Item::Tool(ToolKind::Paint),
@@ -145,10 +137,6 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
                                 ui.visuals().widgets.noninteractive.bg_stroke,
                             );
                             ui.add_space(3.0);
-                        }
-                        Item::Pending(icon, label, why) => {
-                            icon_button(ui, icon, false, false, BUTTON)
-                                .on_hover_text(format!("{label} — {why}"));
                         }
                         Item::Tool(k) => {
                             let enabled = !is_drawing_tool(k) || draw_ok;

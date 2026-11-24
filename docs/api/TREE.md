@@ -467,8 +467,6 @@ The status bar (messages, value box, snap) and the AI proposal bar.
 The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the left of the viewport, inside the Viewport dock tab.
 
 - const `WIDTH` — Width of the strip, points.
-- const `MIRROR_PENDING` — Tooltip of the Mirror buttons until `mirror_elements` exists.
-- const `ALIGN_PENDING` — Tooltip of the Align buttons until `align_elements` exists.
 - fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
 - fn `drawing_enabled` — Drawing tools are enabled while a Form is edited or nothing is selected.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
@@ -1424,6 +1422,19 @@ Material commands (ADR 0004 §3): `create_material` and `set_material`. Each `NA
 - struct `CreateMaterial` — Create a material with a base colour (`"#rrggbb"`), optional roughness
 - enum `MaterialAsset` — An asset of a material, named as in the file and tool arguments.
 - struct `SetMaterial` — Edit a material; omitted fields keep their value. `color` / `roughness`
+
+### `ferro_core::ops::mirror_align_commands`
+
+Mirror and align (ADR 0017): `mirror_elements` reflects elements across a plane keeping BIM handedness rules; `align_elements` translates elements so a picked edge or face lies on a reference plane. Each `NAME` is also the MCP tool name.
+
+- struct `MirrorPlane` — A mirror plane through `point` with normal `normal` (mm; any length).
+- struct `MirrorAxis` — A mirror axis in plan from `start` to `end` (mm; z ignored): the mirror
+- struct `MirrorElements` — Mirror elements across a plane (Revit *Mirror*, ADR 0017 §1). Give
+- fn `MirrorElements::mirror_plane` — The mirror plane (point, unit normal) from `plane` or `axis`.
+- struct `AlignReference` — An align reference (ADR 0017 §2): a point plus a face `normal` or an
+- fn `AlignReference::plane_normal` — Unit normal of the alignment plane this reference defines.
+- struct `AlignElements` — Align elements to a reference (Revit *Align*, ADR 0017 §2): translate
+- fn `AlignElements::vector` — The translation (mm) that aligns the target to the reference.
 
 ### `ferro_core::ops::parameter_commands`
 

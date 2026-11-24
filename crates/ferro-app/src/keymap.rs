@@ -32,6 +32,9 @@ pub enum Target {
     Move,
     Rotate,
     Scale,
+    /// Mirror and Align (ADR 0017): Revit's `MM` and `AL`.
+    Mirror,
+    Align,
     Eraser,
     Paint,
     Tape,
@@ -68,7 +71,7 @@ pub enum Target {
 }
 
 impl Target {
-    pub const ALL: [Target; 32] = [
+    pub const ALL: [Target; 34] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -80,6 +83,8 @@ impl Target {
         Target::Move,
         Target::Rotate,
         Target::Scale,
+        Target::Mirror,
+        Target::Align,
         Target::Eraser,
         Target::Paint,
         Target::Tape,
@@ -117,6 +122,8 @@ impl Target {
             Target::Move => ToolKind::Move,
             Target::Rotate => ToolKind::Rotate,
             Target::Scale => ToolKind::Scale,
+            Target::Mirror => ToolKind::Mirror,
+            Target::Align => ToolKind::Align,
             Target::Eraser => ToolKind::Eraser,
             Target::Paint => ToolKind::Paint,
             Target::Tape => ToolKind::Tape,
@@ -224,6 +231,8 @@ const REVIT: &[(&str, Target)] = &[
     ("RO", Target::Rotate),
     ("OF", Target::Offset),
     ("RE", Target::Scale),
+    ("MM", Target::Mirror),
+    ("AL", Target::Align),
     ("PT", Target::Paint),
     ("DE", Target::Delete),
     ("HH", Target::Hide),

@@ -1,0 +1,118 @@
+# 0017. Mirror and align
+
+- **Status:** Accepted (2026-11-24, owner asked to proceed; review at wave 1 build)
+- **Affects:** chapter 4 (§4.10), chapter 5 (§5.5 verbs), ADR 0008 (pins), M7-7.1, M7-7.2; tools [mirror](../tools/mirror.md), [align](../tools/align.md)
+
+## Context
+
+Revit's Modify tab has Mirror (`MM` pick axis, `DM` draw axis) and Align
+(`AL`). Ferro showed both disabled: there was no command, and the Mirror
+brief warned that mirroring flips handedness (wall exterior side, door
+hand, Form face orientation), which a `scale_elements` factor of −1 would
+get wrong. "Align" was not a standard verb (05 §5.5). The owner asked to
+proceed with both as new commands (`mirror_elements`, `align_elements`).
+The free 3D grammar (ADR 0012) asks that any plane can be picked in 3D.
+
+## Decision
+
+### 1. `mirror_elements {elements, plane | axis, copy?: false}`
+
+1. **Mirror plane.** Exactly one of:
+   - `plane: {point, normal}`: any plane (mm; `normal` need not be unit).
+   - `axis: {start, end}`: a line in plan; the plane is vertical through it
+     (z of the points is ignored), Revit `MM` / `DM`.
+
+   A zero normal, an axis shorter than `VERTEX_TOL` in plan, or both / neither
+   given fail with `ferro.ops.invalid_mirror_plane`.
+2. **Elements.** Forms take any plane. Walls, floors, doors and windows
+   take only a vertical plane (`|normal.z| ≤ ANGLE_TOL`), else
+   `ferro.ops.mirror_plane_not_vertical`: their curves and outlines are
+   horizontal by definition. Levels, types, materials, phases, views and
+   design options fail with `ferro.model.not_movable` as for move.
+   An empty `elements` fails with `ferro.ops.nothing_selected`.
+3. **Handedness (as Revit).** The result is the mirror image:
+   - *Wall:* the location curve is reflected, then **reversed**, so the
+     exterior face (left of the curve) lands on the mirror image of the old
+     exterior side; `location_line` keeps its meaning; `join_start` and
+     `join_end` swap. Doors and windows hosted by the wall keep their host
+     and get `position = length − position`, so they stay at the mirror
+     image of their place and their hand flips with the wall direction.
+   - *Floor:* the outline and holes are reflected and reversed (first
+     vertex kept), so each loop keeps its winding.
+   - *Form:* the body is reflected; every loop is reversed so faces stay
+     outward (`Body::transform`); face, edge and vertex ids are preserved.
+   - *Door / window alone* (host not mirrored): it keeps its host and
+     slides along it to the point nearest the mirror image of its centre,
+     as `move_elements` does.
+4. **Copy.** `copy: true` mirrors copies and leaves the originals (Revit's
+   *Copy* checkbox; Ctrl in the app). Copies are not pinned; a copied wall
+   brings copies of its doors and windows. Output: `{elements}`, the
+   mirrored ids (the new ids with `copy`).
+5. **Pins.** Mirroring a pinned element (without `copy`) is a move and
+   fails with `ferro.model.pinned` through the `Transaction` (ADR 0008 §2).
+   `Element::pin_moved` counts a floor whose loops are reflected and
+   reversed as moved.
+
+### 2. `align_elements {elements, reference, target_reference, offset?: 0, lock?: false}`
+
+1. **References.** `reference` and `target_reference` are each
+   `{point, normal?}` (a face or datum plane) or `{point, direction?}` (an
+   edge). The reference defines the alignment plane:
+   - with `normal`: the plane through `point` with that normal;
+   - with `direction`: the vertical plane through the edge, normal
+     `Z × direction` (a plan edge, Revit's Align in plan). A vertical edge
+     has no such plane.
+
+   Both or neither of `normal` / `direction`, a zero vector, or a vertical
+   reference edge fail with `ferro.ops.invalid_reference`. The target may
+   also be a bare `{point}` (align a point, e.g. a centre).
+2. **Parallel.** A target face must be parallel to the reference plane
+   (normals parallel or opposite) and a target edge must lie parallel to it
+   (`direction ⟂ normal`), both within `ANGLE_TOL`, else
+   `ferro.ops.not_parallel`.
+3. **Motion.** The elements are translated along the reference normal `n`
+   by `((reference.point − target_reference.point) · n + offset)` mm, so the
+   target lies on the reference plane shifted by `offset` (the VCB value).
+   A distance within `VERTEX_TOL` changes nothing. The translation goes
+   through the same path as `move_elements` (doors and windows slide along
+   their host; walls take z into their offsets).
+4. **Lock.** Revit's lock is a constraint; Ferro has no constraints table.
+   `lock: true` fails with `ferro.ops.lock_not_supported`; the app shows
+   no lock.
+5. **Pins.** A pinned element that would move fails with
+   `ferro.model.pinned` (ADR 0008).
+6. Output: `{elements, vector, distance}` (mm).
+
+### 3. Verbs and naming
+
+`mirror` is already a standard verb. `align` becomes one (05 §5.5):
+"translate elements so a picked edge or face lies on a reference plane".
+The second reference is `target_reference`, not `target`, because `target`
+is an element id in `subtract_forms` / `unite_forms` / `intersect_forms`.
+
+### 4. Not decided here
+
+- Groups stay out (D-71); mirroring a group waits for that ADR.
+- Door / window hand and facing as parameters wait for loadable families
+  (ADR 0013); today they follow the host wall's direction.
+- Mirroring a wall about a horizontal plane, or align locks, need a
+  constraints / sloped-wall ADR.
+
+## Alternatives considered
+
+- **Mirror as `scale_elements` with a −1 factor.** Rejected: walls and
+  floors are not scalable, and it would not swap joins or opening
+  positions.
+- **Align emitting `move_elements` (no new command).** Rejected: an agent
+  would have to compute the projection itself, and the parallel check and
+  failure codes would live only in the app.
+- **Keep the wall direction on mirror (exterior flips side).** Rejected:
+  Revit keeps the exterior on the mirrored side, and a mirrored house must
+  keep its walls facing out.
+
+## Consequences
+
+- Two new MCP tools and Python SDK functions with the same names.
+- The app enables Mirror (`MM`) and Align (`AL`) in the Tool Strip, Ribbon
+  and radial menu.
+- Scenario tests cover both commands (pins included: `PINNED_REFUSED`).

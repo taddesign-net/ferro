@@ -10,7 +10,7 @@ Not a drawing tool; no Tab.
 
 ## Click sequence
 - Handle button at the element's first corner → radial menu: Move, Copy,
-  Rotate, Mirror (disabled), Delete, Pin / Unpin, plus category commands:
+  Rotate, Mirror (starts the Mirror tool), Delete, Pin / Unpin, plus category commands:
   floor *Add point on edge*, wall *Flip*, wall join per end, Form *Edit Form*.
 - Grips (one selected element), drag and release:
   wall ends → `set_wall`; wall mid → `move_elements`; floor vertices and

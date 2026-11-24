@@ -1,52 +1,57 @@
-# Align (planned)
+# Align
 
-Purpose: move elements so a picked edge / face lines up with a reference
-(Revit Align). Team: drawing-tools. Shortcut: AL (free in the Revit scheme).
-Status: planned (M7-7.2). Code: only `ui/tool_strip.rs` `ALIGN_PENDING`
-(disabled button). Shared mechanics:
+Purpose: move an element so a picked edge / face lines up with a reference
+(Revit Align). Team: drawing-tools. Shortcut: AL (Revit). Status: partial
+(M7-7.2). Code: `tools.rs` `ToolKind::Align` (`align_ref_at`, `align_cmd`),
+Tool Strip, Ribbon (Modify). Command: `align_elements`
+([ADR 0017](../decisions/0017-mirror-and-align.md),
+[04 §4.10](../foundation/04-operations.md)). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 
-## Before coding
-ADR + core command `align_elements` + MCP tool of the same name. "Align" is
-not yet a standard verb (05 §5.5): the ADR adds it to the glossary, or the
-tool emits `move_elements` and no new command is needed. Decide first.
+## Input methods (today)
+1. Reference, then target (Revit): click the reference face (any
+   orientation) or edge (not vertical: the vertical plane through it), then
+   the target face, edge or corner; the target's element moves.
+2. Multiple: Ctrl at the target click keeps the reference for the next one.
 
-## Input methods (Tab cycle, proposed)
-1. Reference, then target (Revit): click the reference edge / face /
-   datum, then the target edge / face; the target element moves.
-2. Multiple: Ctrl keeps the reference and aligns several targets.
-3. Align to a point (centres, ends).
-
-## Click sequence (proposed)
-Reference → target → commit. Esc keeps the tool for the next pair.
+## Click sequence
+Reference → target → commit. Without Ctrl the reference is dropped after
+each commit; Esc cancels.
 
 ## Typed values (VCB)
-Offset from the reference (`50`).
+After the reference: an offset from it (`50`), Enter; then click the target.
 
 ## Modifiers
-Ctrl multi-target; Alt picks the other face of a wall (finish vs core).
+Ctrl keeps the reference (multi-target).
 
 ## Snaps / inference
-Edges, faces, `Level`, `Grid`, `ReferencePlane` (D-60 datums).
+On-face snaps give a face (point + normal), on-edge / midpoint snaps an edge
+(point + direction), endpoint snaps a point (targets only).
 
 ## Commands emitted
-`align_elements` or `move_elements` (per the ADR).
+`align_elements {elements: [target element], reference, target_reference,
+offset, lock: false}`.
 
 ## Failures surfaced
-`ferro.model.pinned`; "not parallel" code to be specified.
+`ferro.ops.not_parallel`, `ferro.ops.invalid_reference`,
+`ferro.model.pinned`, `ferro.model.not_movable`.
 
 ## Preview / feedback
-Reference highlighted, dashed target line.
+Ghost of the aligned element while hovering a target; a failure (not
+parallel) shows its text.
 
 ## Never / pitfalls
-- Revit Align can lock (a constraint). Ferro has no constraints table yet;
-  do not add a lock flag in the app.
+- Revit Align can lock (a constraint). Ferro has no constraints table: the
+  app shows no lock and the command refuses `lock: true`.
 
 ## Lessons
 None yet.
 
 ## Tests / acceptance
-Parallel faces, non-parallel refusal, pinned refusal, wall face choice.
+`ferro-core` `mirror_align_tests` (faces, plan edges, 30°, offset, not
+parallel, pins, 0.005 / 0.01 / 0.02 mm, 5 km, a door sliding on its wall);
+app `tools::tests::align_*`.
 
 ## Gaps vs free-3D principle
-All of it: 3D references (any face orientation), Tab cycle, VCB offset.
+No datum references (`Level`, `Grid`, `ReferencePlane`, D-60) yet; Alt for
+the other face of a wall (finish vs core) not done; no reference highlight.

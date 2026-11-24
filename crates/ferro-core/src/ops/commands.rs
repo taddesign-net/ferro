@@ -7,6 +7,7 @@ use super::bim_commands::*;
 use super::design_option_commands::*;
 use super::form_commands::*;
 use super::geometry_source::*;
+use super::mirror_align_commands::*;
 use super::parameter_commands::*;
 use super::phase_commands::*;
 use super::pin_commands::*;
@@ -302,7 +303,8 @@ impl Command for PushPullFace {
 
 // ------------------------------------------------------------------ edits
 
-fn transform_elements(
+/// Apply a rigid transform to elements (move / rotate / align path).
+pub(super) fn transform_elements(
     tx: &mut Transaction,
     ids: &[ElementId],
     t: &Transform,
@@ -746,6 +748,8 @@ any_command!(
     AcceptDesignOption,
     ApplyChanges,
     SetPinned,
+    MirrorElements,
+    AlignElements,
 );
 
 impl AnyCommand {

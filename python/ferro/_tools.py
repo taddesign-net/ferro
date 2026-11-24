@@ -284,6 +284,93 @@ def rotate_elements(
     return _call("rotate_elements", args)
 
 
+def mirror_elements(
+    *,
+    elements: Sequence[ElementId],
+    axis: Optional[Dict[str, Any]] = None,
+    copy: Optional[bool] = None,
+    in_design_option: Optional[Any] = None,
+    plane: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line
+    in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or
+    `plane` (any plane: point + normal). Mirrored walls keep their exterior on the
+    mirrored side (the wall is reversed, its doors / windows follow, join states swap),
+    floors keep their outline winding, Forms keep outward faces and face ids. Walls,
+    floors, doors and windows need a vertical plane
+    (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors
+    copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns
+    {elements} (the new ids with copy).
+
+    Args:
+        elements: Element ids.
+        axis: Mirror axis in plan. Optional.
+        copy: Keep the originals and mirror copies (default false). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        plane: Mirror plane. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements}
+    if axis is not None:
+        args["axis"] = axis
+    if copy is not None:
+        args["copy"] = copy
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if plane is not None:
+        args["plane"] = plane
+    return _call("mirror_elements", args)
+
+
+def align_elements(
+    *,
+    elements: Sequence[ElementId],
+    reference: Dict[str, Any],
+    target_reference: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+    lock: Optional[bool] = None,
+    offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Align elements to a reference (Revit Align): translate them along the reference
+    plane's normal so the target edge / face / point lies on it, plus `offset`. A
+    reference is {point, normal} (a face or datum plane) or {point, direction} (an edge:
+    the vertical plane through it). target_reference is {point, normal} (must be
+    parallel to the reference plane), {point, direction} (must lie parallel to it) or
+    {point}. Fails with ferro.ops.not_parallel, ferro.ops.invalid_reference,
+    ferro.ops.lock_not_supported (lock must be false: Ferro has no constraints yet),
+    ferro.model.pinned. Returns {elements, vector, distance} in mm.
+
+    Args:
+        elements: Element ids to move.
+        reference: What stays: a face / plane (normal) or an edge (direction).
+        target_reference: The edge, face or point of the elements that moves onto the
+            reference.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        lock: Must be false (no constraints yet). Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements, "reference": reference, "target_reference": target_reference}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if lock is not None:
+        args["lock"] = lock
+    if offset is not None:
+        args["offset"] = offset
+    return _call("align_elements", args)
+
+
 def copy_elements(
     *,
     elements: Sequence[ElementId],
@@ -2687,6 +2774,8 @@ TOOL_NAMES = (
     "push_pull_face",
     "move_elements",
     "rotate_elements",
+    "mirror_elements",
+    "align_elements",
     "copy_elements",
     "delete_elements",
     "set_name",

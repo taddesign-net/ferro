@@ -328,15 +328,17 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - note: orbit style and Home are saved; Perspective / Parallel is camera state, not saved
 - [x] **M7-4 Edit handles** (ArchiCAD pet palette) @agent-workspace-ui · branch `m7/workspace-ui`
   - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands @agent-workspace-ui
-    - note: Mirror is shown disabled until M7-7.1; text bold / italic / case wait for a text element
+    - note: Mirror enabled by M7-7.1; text bold / italic / case wait for a text element
   - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release @agent-workspace-ui
 - [x] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: Apply layers re-creates the type (new uid) until core has `set_wall_type` / `set_floor_type`; door / window types need an opening-types ADR
 - [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: `/agents` lists agents that called Ferro Link this session, not live connections; history not kept across restarts
-- [ ] **M7-7 Core follow-ups (need their own ADR)** · note: not started; the UI shows Mirror / Align disabled until these land
-  - [ ] M7-7.1 `mirror_elements` command + MCP tool
-  - [ ] M7-7.2 `align_elements` command + MCP tool
+- [ ] **M7-7 Core follow-ups (need their own ADR)** · note: Mirror / Align done (M7-7.1, M7-7.2)
+  - [x] M7-7.1 `mirror_elements` command + MCP tool ([ADR 0017](../decisions/0017-mirror-and-align.md)) @agent-mirror-align · branch `m7/w1-mirror-align`
+    - accept: `cargo test -p ferro-core mirror_align` (exterior side, doors, joins, floor winding, Form ids, copy, pins, 0.005 / 0.01 / 0.02 mm axis, 30°, 5 km), scenario suite covers `mirror_elements` (undo / redo, pins), corpus `mirror-align`; in the app select a wall with a door, `MM`, click an edge or two axis points (Ctrl copies): the ghost shows the mirrored wall with its exterior on the mirrored side and the door at the mirror image
+  - [x] M7-7.2 `align_elements` command + MCP tool (ADR 0017) @agent-mirror-align · branch `m7/w1-mirror-align`
+    - accept: `cargo test -p ferro-core mirror_align` (faces, plan edges, 30°, offset, not parallel, lock refused, pins, 0.005 / 0.01 / 0.02 mm, 5 km, door slides on its wall) and `cargo test -p ferro-tools mirror_and_align`; in the app `AL`, click a face of one box, then the parallel face of another: the second box moves onto the plane; a non-parallel target shows `not_parallel`
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
   - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
