@@ -79,6 +79,17 @@ for the same concept.
 | Void | A Form of category `Forms` that is the cutter of a `cut` relationship (Revit *void form*): derived from the relationship table, drawn faint, not exported as an element (M5-5.3) | Negative, Hole (as a type), Opening (for this), Cutter (as a category) |
 | `cut_body` | A Form's derived body after its `cut` relationships (its drawn `body` stays the source); `None` when uncut | Result body, Display body, Final body |
 | `DisplayScene` / `DrawRecord` | Display data derived from a `Document` snapshot (`ferro-scene`, ADR 0004 §6) / what to draw for one element; never saved | Scene (alone, as a type), Render model, Node |
+| Ribbon | The tabbed command band at the top of the app (Revit ribbon), with a contextual *Modify \| <Category>* tab (ADR 0010) | Toolbar (for this), Menu bar, Command bar |
+| Tool Strip | The vertical icon column of drawing and modify tools left of the viewport (SketchUp tool palette, ADR 0010) | Toolbox, Tool palette, Sidebar |
+| Dock / dock panel | The app's rearrangeable panel layout (`egui_dock`) / one panel in it: Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages (ADR 0010) | Pane, Widget, Window (for a docked panel) |
+| Project Browser | The dock panel listing project, levels, views, phases, design options and tags (Revit Project Browser) | Outliner, Tree view, Navigator |
+| View Cube | The clickable cube at the viewport's top right that turns the camera to standard views and holds the orbit settings (Revit ViewCube) | Nav cube, Gizmo, Orientation widget |
+| `OrbitStyle` | How mouse buttons orbit / pan the camera: `revit` or `sketchup` (an app setting) | Navigation mode, Camera mode |
+| Start screen | The page the app opens on: new from template, open, recent projects (Revit Home, SketchUp Welcome) | Splash, Launcher, Dashboard |
+| Project template | A named recipe of commands that seeds a new `Document` (levels, types, settings) | Preset, Starter, Template file (for this) |
+| Edit handle | A screen-space control drawn on a selected element: the handle button that opens the radial menu, or a drag grip that runs a command on release (ArchiCAD pet palette, Revit grips) | Gizmo, Widget, Manipulator, Control point (for this) |
+| Type editing | The app state entered by double-clicking a typed element: its `FamilyType` is edited, its instances highlighted, everything else ghosted (Revit Edit Type) | Type mode, Family mode, Isolate (for this) |
+| AI Console | The terminal-styled dock panel for chatting with an agent (replaces the AI chat window) | Chat window, Terminal (alone), Assistant panel |
 
 Adding a term requires adding it here first.
 

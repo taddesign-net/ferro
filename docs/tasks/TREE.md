@@ -308,6 +308,29 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] M6-12 Instant cost and carbon estimate from material assets × quantities
 - [ ] M6-13 Tool property panels generated from the command schema (xCAD property pages)
 
+## M7 Workspace UI: Revit + SketchUp shell (ADR 0010)
+
+- [ ] **M7-1 Shell** @lead
+  - [ ] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout
+    - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
+  - [ ] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>*
+  - [ ] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection
+- [ ] **M7-2 Logo and Start screen**
+  - [ ] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
+  - [ ] M7-2.2 Start screen: project templates, Open, recent projects; File → Home
+- [ ] **M7-3 View Cube and orbit style**
+  - [ ] M7-3.1 Clickable faces / edges / corners with animation, home
+  - [ ] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
+- [ ] **M7-4 Edit handles** (ArchiCAD pet palette)
+  - [ ] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
+  - [ ] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
+- [ ] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner)
+- [ ] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals)
+- [ ] **M7-7 Core follow-ups (need their own ADR)**
+  - [ ] M7-7.1 `mirror_elements` command + MCP tool
+  - [ ] M7-7.2 `align_elements` command + MCP tool
+  - [ ] M7-7.3 Loadable families, packaged family library, family editor
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

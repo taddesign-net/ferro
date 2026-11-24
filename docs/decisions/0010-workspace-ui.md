@@ -1,0 +1,100 @@
+# 0010. Workspace UI: Revit + SketchUp shell
+
+- **Status:** Accepted (2026-11-24, owner decision)
+- **Date:** 2026-11-24
+- **Affects:** chapter 5 (glossary), chapter 7 (`ferro-app`), D-60 (orbit)
+
+## Context
+
+The app grew as a menu bar, a fixed left tool column, one long right panel and
+floating windows (AI chat, material editor). The owner wants the workspace to
+combine Revit (ribbon, Modify tab, dockable panels, View Cube, Project
+Browser, type editing) with SketchUp (vertical tool strip, direct modelling)
+and ArchiCAD (edit handles next to the element). Everything carries the Ferro
+logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
+
+## Decision
+
+1. **Logo.** One vector logo (`ferro-app/src/logo.rs`, drawn with egui shapes,
+   no image dependency) used for the window / Dock icon, the Start screen, the
+   About window and the top-left of the Ribbon. `packaging/Ferro.icns` is
+   generated from the same drawing.
+2. **Start screen** (Revit Home / SketchUp Welcome). The app opens on it
+   unless a file was passed. It shows: *New from template* (Architectural,
+   Structural, Interior, Massing / SketchUp-style, Empty — each a recipe of
+   commands run on a new `Document`, e.g. levels, wall / floor types), *Open…*,
+   and *Recent projects* (last 12 paths with time, from the app settings).
+   `File → Home` returns to it.
+3. **Ribbon** (Revit). A tabbed band under the title: *Architecture* (Wall,
+   Floor, Door, Window, Level, Roof / Column / Stair shown disabled until they
+   exist), *Massing* (SketchUp tools: Line … Section; they create or edit a
+   `Form`), *Modify* (always active on the selection: Move, Copy, Rotate,
+   Mirror, Align, Scale, Offset, Delete, Pin, Join / Cut / Boolean group),
+   *View* (display styles, section, View Cube / orbit settings, panels),
+   *Manage* (project settings, materials, phases, design options, keymap),
+   *AI* (console, connect an agent, proposals), *Plugins*. When the selection
+   is non-empty a contextual tab *Modify | <Category>* is added and selected.
+   The menu bar is folded into a File (application) button at the left of
+   the ribbon.
+4. **Tool Strip** (SketchUp). A vertical strip of icon buttons at the left
+   of the viewport. Modify tools (Select, Move, Rotate, Scale, Mirror, Align,
+   Offset, Eraser, Paint, Tape) are always enabled; drawing tools (Line,
+   Rectangle, Circle, Arc, Polygon, Push/Pull) are enabled when a `Form` is
+   being edited or nothing is selected (drawing then creates a Form), as in
+   Revit's in-place mass editor.
+5. **Dock** (Revit / Visual Studio). Panels are tabs of a dock tree
+   (`egui_dock`): any panel can be dragged to any side, stacked as tabs,
+   split, floated or closed and reopened from *View → Panels*. The layout is
+   saved in the app settings (`dock_layout`) and *View → Reset layout*
+   restores the default: viewport centre; right column with two tab stacks
+   (top: *Properties* | *Type*; bottom: *Project Browser* | *Materials*),
+   like Premiere's narrow panel column; bottom: *AI Console* collapsed into a
+   tab beside *Messages*. Panels: Viewport, Properties, Project Browser
+   (project, levels, views, phases, design options, tags), Materials,
+   AI Console, Messages.
+6. **View Cube** (Revit). Top-right of the viewport: faces, edges and corners
+   are clickable (animate to that view), a home button, and a small menu with
+   *Orbit style*: `Revit` (Shift + middle drag orbits around the selection
+   or the point under the cursor, middle drag pans, wheel zooms to cursor) or
+   `SketchUp` (middle drag orbits, Shift + middle pans), plus Perspective /
+   Parallel. The choice is saved in the app settings.
+7. **Edit handles** (ArchiCAD pet palette + Revit grips). On a selected
+   element the viewport draws, in screen space: a small handle button at its
+   first corner — clicking it opens a radial menu (Move, Copy, Rotate,
+   Mirror, Delete, Pin and category commands: floor *Add point on edge*,
+   wall *Flip*, *Disallow join*); drag grips (wall ends, floor vertices and
+   edge midpoints, Form bounding-box faces) that run existing commands
+   (`set_wall`, `set_floor`, `move_elements`, `scale_elements`) on release
+   with a live preview. All changes go through commands; nothing else
+   mutates the document.
+8. **Type editing** (Revit Edit Type, made visual). Double-clicking an
+   element edits it: a `Form` enters Form editing (drawing tools enabled);
+   a typed element (walls, floors, openings) enters *type editing*: the
+   *Type* panel lists every `FamilyType` of that category in the project
+   with instance counts, the elements of the edited type are highlighted,
+   every other element is drawn ghosted (translucent, desaturated), and a
+   banner reads "Editing type <name> — changes apply to N elements".
+   Esc or *Finish* leaves. Changes are `set_*_type` / `set_element_type`
+   commands.
+9. **AI Console.** The floating chat window becomes a dock panel styled
+   like a terminal (monospace, prompt line, history with ↑ / ↓, tool calls
+   and proposals inline). It uses the existing chat backend and Ferro Link.
+10. **Not in this ADR** (need core work and their own ADR): loadable
+    families and a family editor, the `mirror_elements` and `align_elements`
+    commands. Until they exist the Mirror / Align buttons are shown disabled
+    with "Needs mirror_elements (ADR pending)".
+
+## Alternatives considered
+
+- *Keep the menu + left column and only add a ribbon.* Rejected: the owner
+  asked for dockable, rearrangeable panels.
+- *`egui_tiles`* instead of `egui_dock`: comparable; `egui_dock` has the
+  Visual Studio-style drop targets and floating windows the owner asked for.
+
+## Consequences
+
+- New dependency `egui_dock` (MIT, egui 0.37) in `ferro-app` only.
+- `app.rs` is split: `ui/ribbon.rs`, `ui/tool_strip.rs`, `ui/dock.rs`,
+  `ui/start.rs`, `ui/view_cube.rs`, `ui/handles.rs`, `ui/type_edit.rs`,
+  `ui/ai_console.rs`, `logo.rs`.
+- App settings gain `dock_layout`, `recent_projects`, `orbit_style`.
