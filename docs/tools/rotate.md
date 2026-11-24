@@ -1,0 +1,49 @@
+# Rotate
+
+Purpose: rotate elements about a vertical axis. Team: drawing-tools. Shortcut: Q,
+RO. Status: partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Rotate`).
+Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
+
+## Input methods (Tab cycle)
+One method: pivot, reference, angle. No Tab.
+
+## Click sequence
+- Pivot (targets = selection or the element under the cursor, any element
+  with geometry).
+- Reference direction (≥ 1 mm).
+- Angle: plan only (atan2 on XY), snaps to 15° within 1.5°.
+
+## Typed values (VCB)
+Angle (`parse_angle`, degrees). Commits about the pivot even before a
+reference is picked.
+
+## Modifiers
+Shift / arrows lock from the pivot / reference.
+
+## Snaps / inference
+Shared snap, anchor = reference or pivot.
+
+## Commands emitted
+`rotate_elements`, always about a vertical axis (MCP schema too).
+
+## Failures surfaced
+`ferro.model.pinned`.
+
+## Preview / feedback
+Live command preview.
+
+## Never / pitfalls
+- `preview()` uses `self.pivot.expect("pivot")`: safe by invariant but an
+  `expect` on an input path (AGENTS.md); replace with a match.
+
+## Lessons
+- Rotation in plan only surprises users rotating a Form on its side.
+
+## Tests / acceptance
+None at tool level.
+
+## Gaps vs free-3D principle
+1. 3D axis: protractor aligns to the face under the cursor; arrow keys pick
+   the axis (SketchUp). Needs a `rotate_elements` axis parameter (spec).
+2. Ctrl copy-rotate and `*n` polar array (see [array](array.md)).
+3. Tab: rotate · rotate-copy · 3D axis by 2 points.

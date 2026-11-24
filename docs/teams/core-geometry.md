@@ -1,0 +1,55 @@
+# core-geometry
+
+Math, geometry, topology, planar algorithms, Form commands.
+
+## Owns
+- `crates/ferro-core/src/{math,geom,topo}/**`
+- `crates/ferro-core/src/algo/{extrude,imprint,mesh,push_pull,error,mod}.rs`
+- `crates/ferro-core/src/ops/{form_commands,form_tests,stress_tests,fuzz_tests}.rs`
+
+## Read first
+- Foundation 01, 02, 05 §5.4 and §5.8.
+- D-03…D-11, D-25, D-39, D-53.
+- ADR 0004 §4.
+- [kernel-spike](../review/kernel-spike.md) §7 (the shape of `Surface` and `Curve`).
+
+## Rules
+- Tolerances are fixed: `VERTEX_TOL` 0.01 mm, `SHORT_CURVE_TOL` 0.5 mm, `ANGLE_TOL` 1e-6.
+- Topological decisions (orientation, inside, intersection) use the exact predicates in `geom::predicates` (D-53). Tolerances are only for merging vertices.
+- Every topological algorithm returns lineage (D-25). Persistent ids are kept or reported deleted, never silently re-attached.
+- A new `ferro-core` dependency needs an ADR. The allow-list is serde, serde_json, robust, earcutr and imbl.
+- The core still builds for wasm32 (D-35; a CI job checks it).
+- Test each algorithm with basic, degenerate and tolerance-edge cases, at 0°, 30° and 45° rotation and 5 km from the origin.
+- Each invariant is checked in one central place: `Transaction::finish` or `Body::validate`.
+
+## Never
+- Check an invariant in one command only.
+- Return `ferro.algo.unsupported` when a specific documented code exists.
+- Return different codes for the same meaning.
+- Put curved or NURBS algorithms in core. They go behind `Kernel` ([kernel](kernel.md)).
+
+## Lessons
+- c75cf7e: `SHORT_CURVE_TOL` was checked only in `create_polygon`, so sub-0.5 mm edges slipped through other commands. The check now runs in `Transaction::finish`.
+- 405e060: an inset past the middle of a face kept its orientation while mirroring. Check each edge's direction too; the code is `ferro.geom.offset_too_large`.
+- M5-15.10: bow-tie outlines were accepted. Faces, floor outlines, holes and closed imprints now go through `polygon_is_simple` (`ferro.geom.self_intersecting_profile`). Touching holes fail with `ferro.geom.invalid_profile`.
+- M5-15.8: `Body::validate` now runs an exact triangle-intersection test (`ferro.topo.self_intersecting`). Gaps: faces that share a vertex are not compared, and `Cylinder` faces are skipped.
+- M5-15.7, 9952771: a pocket pulled back flush collapsed. Heal it by merging corners within `VERTEX_TOL` and removing the filled hole. The first fix regressed split-top, so always run the whole stress suite. Gap: coplanar faces split by an imprint stay two faces.
+- M5-15.12.2: a collinear outline returns `ferro.geom.degenerate` from both `create_polygon` and `create_floor`.
+- b9c998b: land the failing test first as `#[ignore]`, and enable it in the fix commit. No ignored test may remain at merge.
+
+## Interfaces
+- [kernel](kernel.md): the shape of `Body`, lineage, snap.
+- [bim-model](bim-model.md): `Transaction::finish`, `Profile`.
+- [drawing-tools](drawing-tools.md): imprint and `WorkPlane` semantics.
+- [interop](interop.md): the serde tags of `Body`, `Surface` and `Curve` (stable strings).
+
+## Done
+- [ ] Tests at the tolerance edges: ±0.005 mm around `VERTEX_TOL`, and just below `SHORT_CURVE_TOL`.
+- [ ] Fuzz still runs in under 10 s in debug.
+- [ ] Spec ch. 02 updated if a concept changed.
+
+## Verify
+```
+cargo test -p ferro-core stress_tests fuzz_tests scenario_tests predicates topo::body
+cargo build -p ferro-core --target wasm32-unknown-unknown
+```

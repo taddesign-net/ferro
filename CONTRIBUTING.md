@@ -32,11 +32,16 @@ CI runs those same checks on Windows, macOS and Linux.
 4. **Tests for kernel changes.** Geometry bugs are subtle, so add a test that would have caught yours.
 5. Small PRs beat big PRs. Open an issue first for anything large.
 
+## Comments in code
+
+One-line `///` on public items, rare `//` for a non-obvious why, no task or history
+narrative. Full rule: [AGENTS.md § Hard rules](AGENTS.md#hard-rules).
+
 ## Adding a command (and its MCP tool)
 
 1. Add a struct implementing `Command` in `crates/ferro-core/src/ops/commands.rs`
    (`NAME` = `verb_noun`), register it in `any_command!`, and test it.
-2. Describe it for AI readers in `tools::list()` in `crates/ferro-mcp/src/tools.rs`
+2. Describe it for AI readers in `ferro_tools::list()` (`crates/ferro-tools/src/lib.rs`)
    (the test `every_command_has_a_tool_with_the_same_name` enforces this).
 3. If the app needs a tool for it, add a state in `crates/ferro-app/src/tools.rs`
    that previews and commits that command.
