@@ -15,6 +15,23 @@ pub enum Provider {
     OpenaiCompatible,
 }
 
+/// How the user connected an AI in the guided setup (stable strings in
+/// `settings.json`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Route {
+    /// Ferro's MCP server registered in Claude Code or Claude Desktop.
+    Claude,
+    /// Ferro's MCP server registered in the Codex CLI.
+    Codex,
+    /// A model Ferro downloaded, served by `llama-server` on this computer.
+    Local,
+    /// The user's own Ollama on this computer.
+    Ollama,
+    /// The user's own Anthropic or OpenAI-compatible API key.
+    ApiKey,
+}
+
 /// Chat settings, stored in `~/.ferro/settings.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AiSettings {
@@ -24,8 +41,15 @@ pub struct AiSettings {
     #[serde(default)]
     pub api_key: String,
     /// Endpoint root, e.g. `https://api.anthropic.com` or
-    /// `http://localhost:11434/v1`.
+    /// `http://localhost:11434/v1`. Empty for [`Route::Local`] until its
+    /// server runs (the port changes each start).
     pub base_url: String,
+    /// The route the guided setup finished with (`None`: not set up).
+    #[serde(default)]
+    pub route: Option<Route>,
+    /// Manifest id of the downloaded model, for [`Route::Local`].
+    #[serde(default)]
+    pub local_model: String,
 }
 
 impl Default for AiSettings {
@@ -35,15 +59,52 @@ impl Default for AiSettings {
             model: "claude-sonnet-5-5".into(),
             api_key: String::new(),
             base_url: "https://api.anthropic.com".into(),
+            route: None,
+            local_model: String::new(),
         }
     }
 }
 
 impl AiSettings {
     pub fn load() -> AiSettings {
-        crate::app_settings::read_key("ai")
+        let mut s: AiSettings = crate::app_settings::read_key("ai")
             .and_then(|v| serde_json::from_value(v).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if s.route == Some(Route::Local) {
+            s.base_url.clear();
+        }
+        s
+    }
+
+    /// Settings for the downloaded model `model_id` (the server's URL is
+    /// filled in when it runs).
+    pub fn local(model_id: &str) -> AiSettings {
+        AiSettings {
+            provider: Provider::OpenaiCompatible,
+            model: crate::local_ai::server::ALIAS.into(),
+            api_key: String::new(),
+            base_url: String::new(),
+            route: Some(Route::Local),
+            local_model: model_id.into(),
+        }
+    }
+
+    /// Settings for model `model` of the user's Ollama.
+    pub fn ollama(model: &str) -> AiSettings {
+        AiSettings {
+            provider: Provider::OpenaiCompatible,
+            model: model.into(),
+            api_key: String::new(),
+            base_url: format!("{}/v1", crate::local_ai::server::OLLAMA_URL),
+            route: Some(Route::Ollama),
+            local_model: String::new(),
+        }
+    }
+
+    /// Whether the model runs on this computer (a small model: fewer
+    /// tools per request, thinking off).
+    pub fn is_small_local(&self) -> bool {
+        matches!(self.route, Some(Route::Local | Route::Ollama))
     }
 
     /// Write the chat settings under the `ai` key (the app settings under
@@ -61,8 +122,11 @@ impl AiSettings {
         Ok(())
     }
 
+    /// Whether the in-app chat can send: a model, a key for Anthropic, and
+    /// an endpoint (a local server that runs).
     pub fn is_ready(&self) -> bool {
         !self.model.trim().is_empty()
+            && !self.base_url.trim().is_empty()
             && (self.provider == Provider::OpenaiCompatible || !self.api_key.trim().is_empty())
     }
 }
@@ -191,11 +255,136 @@ pub const MAX_TOOL_RESULT_CHARS: usize = 12_000;
 /// Most answer tokens per request.
 const MAX_TOKENS: u32 = 4096;
 
-fn tool_defs(provider: Provider) -> Vec<Value> {
+/// Tools sent to a small local model per user message.
+pub const SMALL_MODEL_TOOLS: usize = 16;
+
+/// Tools a small model always gets: looking, selecting, undoing.
+const CORE_TOOLS: [&str; 6] = [
+    "list_elements",
+    "get_element",
+    "get_selection",
+    "select_elements",
+    "delete_elements",
+    "undo",
+];
+
+/// Vietnamese words mapped to the English words of tool names.
+const VI_WORDS: [(&str, &str); 44] = [
+    ("cửa sổ", "window opening"),
+    ("cầu thang", "stair"),
+    ("lan can", "railing"),
+    ("cao độ", "level elevation"),
+    ("vật liệu", "material"),
+    ("di chuyển", "move"),
+    ("sao chép", "copy"),
+    ("đối xứng", "mirror"),
+    ("kích thước", "dimension"),
+    ("ghi chú", "text note"),
+    ("hình chữ nhật", "rectangle"),
+    ("hình tròn", "circle"),
+    ("hoàn tác", "undo"),
+    ("làm lại", "redo"),
+    ("khung nhìn", "view"),
+    ("góc nhìn", "view"),
+    ("phương án", "design option"),
+    ("loại tường", "wall type"),
+    ("tường", "wall"),
+    ("cửa", "door family opening"),
+    ("sàn", "floor"),
+    ("mái", "roof"),
+    ("cột", "column"),
+    ("dầm", "beam"),
+    ("tầng", "level"),
+    ("phòng", "room"),
+    ("trần", "ceiling"),
+    ("lưới", "grid"),
+    ("trục", "grid"),
+    ("xóa", "delete"),
+    ("xoá", "delete"),
+    ("dời", "move"),
+    ("xoay", "rotate"),
+    ("chép", "copy"),
+    ("gương", "mirror"),
+    ("căn", "align"),
+    ("khối", "box form"),
+    ("hộp", "box"),
+    ("chọn", "select selection"),
+    ("xuất", "export"),
+    ("lưu", "save"),
+    ("đo", "dimension"),
+    ("pha", "phase"),
+    ("tên", "name"),
+];
+
+fn words(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() > 2)
+        .map(|w| w.trim_end_matches('s').to_string())
+        .collect()
+}
+
+/// The tools most relevant to `text` (English or Vietnamese), at most
+/// `k`, from `(name, description)` pairs: the core tools, then tools whose
+/// name words appear in the text, then description matches, then the
+/// common creation tools. Names keep the order of the input.
+pub fn select_tools(text: &str, tools: &[(String, String)], k: usize) -> Vec<String> {
+    let mut t = text.to_lowercase();
+    for (vi, en) in VI_WORDS {
+        if t.contains(vi) {
+            t = t.replace(vi, &format!(" {en} "));
+        }
+    }
+    let query = words(&t);
+    let mut scored: Vec<(usize, usize)> = tools
+        .iter()
+        .enumerate()
+        .map(|(i, (name, desc))| {
+            if CORE_TOOLS.contains(&name.as_str()) {
+                return (i, usize::MAX);
+            }
+            let nw = words(&name.replace('_', " "));
+            let dw = words(&desc.to_lowercase());
+            let score = query
+                .iter()
+                .map(|q| {
+                    3 * nw.iter().filter(|w| *w == q).count()
+                        + usize::from(dw.iter().take(40).any(|w| w == q))
+                })
+                .sum::<usize>();
+            let common = [
+                "create_wall",
+                "create_level",
+                "create_floor",
+                "create_box",
+                "move_elements",
+            ]
+            .contains(&name.as_str());
+            (i, score * 2 + usize::from(common))
+        })
+        .collect();
+    scored.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let mut keep: Vec<usize> = scored
+        .into_iter()
+        .take(k)
+        .filter(|(_, s)| *s > 0)
+        .map(|(i, _)| i)
+        .collect();
+    keep.sort_unstable();
+    keep.into_iter().map(|i| tools[i].0.clone()).collect()
+}
+
+/// Every tool's schema (MCP tools and `run_python`).
+fn all_tools() -> Vec<Value> {
     let mut tools = ferro_tools::list();
     tools.push(ferro_mcp::python::tool());
     tools
+}
+
+/// Tool definitions in the provider's format; `only` limits them by name.
+fn tool_defs(provider: Provider, only: Option<&[String]>) -> Vec<Value> {
+    all_tools()
         .into_iter()
+        .filter(|t| only.is_none_or(|o| o.iter().any(|n| t["name"] == n.as_str())))
         .map(|t| match provider {
             Provider::Anthropic => json!({
                 "name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]
@@ -477,7 +666,7 @@ fn run_steps(
             for _ in 0..MAX_STEPS {
                 let body = json!({
                     "model": cfg.model, "max_tokens": MAX_TOKENS, "system": SYSTEM, "stream": true,
-                    "tools": tool_defs(Provider::Anthropic), "messages": history,
+                    "tools": tool_defs(Provider::Anthropic, None), "messages": history,
                 });
                 let mut acc = AnthropicStream::default();
                 let answer = post(&url, &headers, &body, &mut |d| match acc.feed(d, emit) {
@@ -543,11 +732,27 @@ fn run_steps(
                     format!("Bearer {}", cfg.api_key.trim()),
                 ));
             }
+            let small = cfg.is_small_local();
+            let mut only: Option<Vec<String>> = small.then(|| {
+                let tools: Vec<(String, String)> = all_tools()
+                    .iter()
+                    .map(|t| {
+                        (
+                            t["name"].as_str().unwrap_or("").to_string(),
+                            t["description"].as_str().unwrap_or("").to_string(),
+                        )
+                    })
+                    .collect();
+                select_tools(&turn.text, &tools, SMALL_MODEL_TOOLS)
+            });
             for _ in 0..MAX_STEPS {
-                let body = json!({
+                let mut body = json!({
                     "model": cfg.model, "messages": history, "stream": true,
-                    "tools": tool_defs(Provider::OpenaiCompatible),
+                    "tools": tool_defs(Provider::OpenaiCompatible, only.as_deref()),
                 });
+                if cfg.route == Some(Route::Local) {
+                    body["chat_template_kwargs"] = json!({"enable_thinking": false});
+                }
                 let mut acc = OpenAiStream::default();
                 let answer = post(&url, &headers, &body, &mut |d| match acc.feed(d, emit) {
                     Ok(()) => true,
@@ -572,9 +777,12 @@ fn run_steps(
                         output: r["usage"]["completion_tokens"].as_u64().unwrap_or(0),
                     });
                 }
-                let msg = r["choices"][0]["message"].clone();
+                let mut msg = r["choices"][0]["message"].clone();
                 if msg.is_null() {
                     return Err("the endpoint returned no message".into());
+                }
+                if small {
+                    text_calls_to_structured(&mut msg, emit);
                 }
                 history.push(msg.clone());
                 if let Some(t) = msg["content"].as_str().map(str::trim) {
@@ -583,6 +791,13 @@ fn run_steps(
                     }
                 }
                 let calls = msg["tool_calls"].as_array().cloned().unwrap_or_default();
+                if let Some(o) = only.as_mut() {
+                    for n in calls.iter().filter_map(|c| c["function"]["name"].as_str()) {
+                        if !o.iter().any(|x| x == n) {
+                            o.push(n.to_string());
+                        }
+                    }
+                }
                 if calls.is_empty() {
                     emit(ChatEvent::Done);
                     return Ok(());
@@ -603,6 +818,163 @@ fn run_steps(
     Err(format!(
         "stopped after {MAX_STEPS} steps; say \"continue\" to go on"
     ))
+}
+
+/// When a small model wrote its tool calls (or `<think>` text) into the
+/// answer instead of structured calls, move them to `tool_calls` and
+/// replace the streamed text with what is left.
+fn text_calls_to_structured(msg: &mut Value, emit: &mut dyn FnMut(ChatEvent)) {
+    if msg["tool_calls"].as_array().is_some_and(|a| !a.is_empty()) {
+        return;
+    }
+    let Some(text) = msg["content"].as_str().map(str::to_string) else {
+        return;
+    };
+    let (rest, calls) = parse_text_tool_calls(&text);
+    if calls.is_empty() && rest == text.trim() {
+        return;
+    }
+    msg["content"] = Value::String(rest.clone());
+    if !calls.is_empty() {
+        msg["tool_calls"] = Value::Array(
+            calls
+                .into_iter()
+                .enumerate()
+                .map(|(i, (name, args))| {
+                    json!({
+                        "id": format!("call_text_{i}"), "type": "function",
+                        "function": {"name": name, "arguments": args.to_string()}
+                    })
+                })
+                .collect(),
+        );
+    }
+    if rest.is_empty() {
+        emit(ChatEvent::Assistant(String::new()));
+    }
+}
+
+/// Tool calls a local model wrote as text instead of structured calls:
+/// Hermes JSON (`<tool_call>{"name": ..., "arguments": {...}}</tool_call>`)
+/// or Qwen3-Coder XML (`<tool_call><function=NAME><parameter=KEY>VALUE
+/// </parameter></function></tool_call>`). Returns the text without them
+/// (and without `<think>` blocks) and the calls found, in order.
+pub fn parse_text_tool_calls(text: &str) -> (String, Vec<(String, Value)>) {
+    let mut rest = String::new();
+    let mut calls = Vec::new();
+    let mut s = text;
+    loop {
+        let think = s.find("<think>");
+        let call = s.find("<tool_call>");
+        let (start, open, close) = match (think, call) {
+            (Some(a), Some(b)) if a < b => (a, "<think>", "</think>"),
+            (Some(a), None) => (a, "<think>", "</think>"),
+            (_, Some(b)) => (b, "<tool_call>", "</tool_call>"),
+            (None, None) => break,
+        };
+        rest.push_str(&s[..start]);
+        let after = &s[start + open.len()..];
+        let (inner, next) = match after.find(close) {
+            Some(e) => (&after[..e], &after[e + close.len()..]),
+            None => (after, ""),
+        };
+        if open == "<tool_call>" {
+            if let Some(c) = parse_one_call(inner) {
+                calls.push(c);
+            }
+        }
+        s = next;
+    }
+    rest.push_str(s);
+    let rest = rest.replace("</think>", "");
+    (rest.trim().to_string(), calls)
+}
+
+fn parse_one_call(inner: &str) -> Option<(String, Value)> {
+    let inner = inner.trim();
+    if inner.starts_with('{') {
+        let v: Value = serde_json::from_str(inner).ok()?;
+        let name = v["name"].as_str()?.to_string();
+        let args = match &v["arguments"] {
+            Value::String(s) => serde_json::from_str(s).unwrap_or(json!({})),
+            Value::Null => json!({}),
+            a => a.clone(),
+        };
+        return Some((name, args));
+    }
+    let f = inner.strip_prefix("<function=")?;
+    let end = f.find('>')?;
+    let name = f[..end].trim().to_string();
+    let mut args = serde_json::Map::new();
+    let mut body = &f[end + 1..];
+    while let Some(p) = body.find("<parameter=") {
+        let b = &body[p + "<parameter=".len()..];
+        let Some(e) = b.find('>') else { break };
+        let key = b[..e].trim().to_string();
+        let v = &b[e + 1..];
+        let (raw, next) = match v.find("</parameter>") {
+            Some(x) => (&v[..x], &v[x + "</parameter>".len()..]),
+            None => (v, ""),
+        };
+        let raw = raw.trim();
+        let val = serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_string()));
+        args.insert(key, val);
+        body = next;
+    }
+    (!name.is_empty()).then_some((name, Value::Object(args)))
+}
+
+/// A one-line request that checks a connection works, with no tools:
+/// URL, headers and body.
+pub fn ping_request(cfg: &AiSettings) -> (String, Vec<(String, String)>, Value) {
+    let base = cfg.base_url.trim_end_matches('/');
+    let ask = json!({"role": "user", "content": "Reply with the single word OK."});
+    match cfg.provider {
+        Provider::Anthropic => (
+            format!("{base}/v1/messages"),
+            vec![
+                ("x-api-key".to_string(), cfg.api_key.clone()),
+                ("anthropic-version".to_string(), "2023-06-01".to_string()),
+            ],
+            json!({"model": cfg.model, "max_tokens": 16, "messages": [ask]}),
+        ),
+        Provider::OpenaiCompatible => {
+            let mut headers = Vec::new();
+            if !cfg.api_key.trim().is_empty() {
+                headers.push((
+                    "authorization".to_string(),
+                    format!("Bearer {}", cfg.api_key.trim()),
+                ));
+            }
+            let mut body = json!({"model": cfg.model, "max_tokens": 64, "messages": [ask]});
+            if cfg.route == Some(Route::Local) {
+                body["chat_template_kwargs"] = json!({"enable_thinking": false});
+            }
+            (format!("{base}/chat/completions"), headers, body)
+        }
+    }
+}
+
+/// Send [`ping_request`] with `post`; Ok carries the model's reply.
+pub fn ping(cfg: &AiSettings, post: &Post) -> Result<String, String> {
+    let (url, headers, body) = ping_request(cfg);
+    let r = post(&url, &headers, &body, &mut |_| true)?
+        .ok_or_else(|| "the endpoint answered with a stream".to_string())?;
+    if let Some(e) = api_error(&r) {
+        return Err(e);
+    }
+    let text = match cfg.provider {
+        Provider::Anthropic => r["content"][0]["text"].as_str(),
+        Provider::OpenaiCompatible => r["choices"][0]["message"]["content"].as_str(),
+    };
+    match text {
+        Some(t) => Ok(parse_text_tool_calls(t).0),
+        None if r["choices"][0]["message"].is_object() => Ok(String::new()),
+        None => Err(format!(
+            "unexpected answer: {}",
+            r.to_string().chars().take(200).collect::<String>()
+        )),
+    }
 }
 
 fn call_tool(
@@ -755,6 +1127,7 @@ mod tests {
             model: "llama".into(),
             api_key: String::new(),
             base_url: "http://localhost:11434/v1/".into(),
+            ..Default::default()
         };
         let calls = RefCell::new(0);
         let post = |url: &str,
@@ -995,6 +1368,7 @@ mod tests {
             model: "llama3.1".into(),
             api_key: String::new(),
             base_url: "http://localhost:11434/v1".into(),
+            ..Default::default()
         };
         assert!(!sees_images(&cfg));
         assert!(sees_images(&AiSettings {
@@ -1071,7 +1445,165 @@ mod tests {
             model: "m".into(),
             api_key: String::new(),
             base_url: "http://localhost:1234/v1".into(),
+            ..Default::default()
         };
         assert!(local.is_ready());
+        // A local route is not ready until its server has a URL.
+        let mut l = AiSettings::local("qwen3.5-4b-q4km");
+        assert!(l.is_small_local() && !l.is_ready());
+        l.base_url = "http://127.0.0.1:5000/v1".into();
+        assert!(l.is_ready());
+        let o = AiSettings::ollama("qwen3.5:9b");
+        assert!(o.is_ready() && o.is_small_local());
+        assert!(!AiSettings::default().is_small_local());
+    }
+
+    #[test]
+    fn old_settings_files_still_load() {
+        let v = json!({"provider": "anthropic", "model": "m", "api_key": "k", "base_url": "u"});
+        let s: AiSettings = serde_json::from_value(v).unwrap();
+        assert_eq!(s.route, None);
+        assert!(s.local_model.is_empty());
+        let v = serde_json::to_value(AiSettings::local("x")).unwrap();
+        assert_eq!(v["route"], "local");
+    }
+
+    fn catalogue() -> Vec<(String, String)> {
+        all_tools()
+            .iter()
+            .map(|t| {
+                (
+                    t["name"].as_str().unwrap().to_string(),
+                    t["description"].as_str().unwrap_or("").to_string(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn small_models_get_relevant_tools() {
+        let tools = catalogue();
+        let en = select_tools("draw four walls 3m high", &tools, SMALL_MODEL_TOOLS);
+        assert!(en.len() <= SMALL_MODEL_TOOLS);
+        assert!(en.contains(&"create_wall".to_string()));
+        assert!(en.contains(&"list_elements".to_string()));
+        let vi = select_tools(
+            "Tạo cầu thang và lan can cho tầng 2",
+            &tools,
+            SMALL_MODEL_TOOLS,
+        );
+        for want in ["create_stair", "create_railing", "create_level"] {
+            assert!(vi.contains(&want.to_string()), "{want} missing from {vi:?}");
+        }
+        let roof = select_tools("thêm mái", &tools, SMALL_MODEL_TOOLS);
+        assert!(roof.contains(&"create_roof".to_string()), "{roof:?}");
+        // Nothing relevant: the core and common tools, never empty.
+        let none = select_tools("xin chào", &tools, SMALL_MODEL_TOOLS);
+        assert!(none.contains(&"create_wall".to_string()));
+        // Degenerate k.
+        assert!(select_tools("wall", &tools, 0).is_empty());
+    }
+
+    #[test]
+    fn text_tool_calls_are_recovered() {
+        let hermes = "Sure.\n<tool_call>\n{\"name\": \"create_wall\", \"arguments\": {\"start\": [0,0,0], \"end\": [\"4m\",0,0]}}\n</tool_call>";
+        let (rest, calls) = parse_text_tool_calls(hermes);
+        assert_eq!(rest, "Sure.");
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, "create_wall");
+        assert_eq!(calls[0].1["end"][0], "4m");
+        let xml = "<think>plan</think><tool_call>\n<function=create_level>\n<parameter=name>\nLevel 2\n</parameter>\n<parameter=elevation>\n3000\n</parameter>\n</function>\n</tool_call><tool_call>{\"name\":\"undo\",\"arguments\":\"{}\"}</tool_call>";
+        let (rest, calls) = parse_text_tool_calls(xml);
+        assert_eq!(rest, "");
+        assert_eq!(calls[0].0, "create_level");
+        assert_eq!(calls[0].1["name"], "Level 2");
+        assert_eq!(calls[0].1["elevation"], 3000);
+        assert_eq!(calls[1], ("undo".to_string(), json!({})));
+        // Plain text and broken calls.
+        assert_eq!(parse_text_tool_calls("hello").0, "hello");
+        let (rest, calls) = parse_text_tool_calls("a <tool_call>{oops</tool_call> b");
+        assert_eq!((rest.as_str(), calls.len()), ("a  b", 0));
+        let (_, calls) = parse_text_tool_calls("<tool_call>{\"name\":\"undo\"}");
+        assert_eq!(calls.len(), 1, "an unclosed call still counts");
+    }
+
+    #[test]
+    fn local_turns_send_few_tools_without_thinking_and_parse_text_calls() {
+        let mut cfg = AiSettings::local("qwen3.5-4b-q4km");
+        cfg.base_url = "http://127.0.0.1:9/v1".into();
+        let calls = RefCell::new(0);
+        let post = |_: &str,
+                    _: &[(String, String)],
+                    body: &Value,
+                    _: &mut dyn FnMut(&str) -> bool| {
+            assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
+            let n_tools = body["tools"].as_array().unwrap().len();
+            assert!(n_tools <= SMALL_MODEL_TOOLS + 1, "{n_tools}");
+            let mut n = calls.borrow_mut();
+            *n += 1;
+            Ok(Some(if *n == 1 {
+                json!({"choices": [{"message": {"role": "assistant", "content": "<tool_call>{\"name\": \"create_wall\", \"arguments\": {\"start\": [0,0,0]}}</tool_call>"}}]})
+            } else {
+                json!({"choices": [{"message": {"role": "assistant", "content": "Done."}}]})
+            }))
+        };
+        let ran = RefCell::new(Vec::new());
+        let exec = |name: &str, args: &Value| {
+            ran.borrow_mut().push((name.to_string(), args.clone()));
+            Ok(json!({"created": [1]}))
+        };
+        let mut events = Vec::new();
+        let mut history = Vec::new();
+        run_turn(
+            &cfg,
+            &mut history,
+            &UserTurn::text("vẽ tường"),
+            &post,
+            &exec,
+            &mut |e| events.push(e),
+        )
+        .unwrap();
+        assert_eq!(ran.borrow()[0].0, "create_wall");
+        assert_eq!(history[2]["tool_calls"][0]["id"], "call_text_0");
+        assert_eq!(history[3]["role"], "tool");
+        assert!(events.contains(&ChatEvent::Assistant(String::new())));
+        assert_eq!(events.last(), Some(&ChatEvent::Done));
+    }
+
+    #[test]
+    fn ping_checks_the_connection() {
+        let cfg = AiSettings {
+            api_key: "k".into(),
+            ..Default::default()
+        };
+        let (url, headers, body) = ping_request(&cfg);
+        assert_eq!(url, "https://api.anthropic.com/v1/messages");
+        assert!(headers.iter().any(|(k, _)| k == "x-api-key"));
+        assert!(body.get("tools").is_none());
+        let ok = |_: &str, _: &[(String, String)], _: &Value, _: &mut dyn FnMut(&str) -> bool| {
+            Ok(Some(json!({"content": [{"type": "text", "text": "OK"}]})))
+        };
+        assert_eq!(ping(&cfg, &ok).unwrap(), "OK");
+        let bad = |_: &str, _: &[(String, String)], _: &Value, _: &mut dyn FnMut(&str) -> bool| {
+            Ok(Some(json!({"error": {"message": "invalid x-api-key"}})))
+        };
+        assert_eq!(ping(&cfg, &bad).unwrap_err(), "invalid x-api-key");
+        let down = |_: &str, _: &[(String, String)], _: &Value, _: &mut dyn FnMut(&str) -> bool| {
+            Err("connection refused".to_string())
+        };
+        assert!(ping(&cfg, &down).is_err());
+        let mut local = AiSettings::local("m");
+        local.base_url = "http://127.0.0.1:7/v1/".into();
+        let (url, headers, body) = ping_request(&local);
+        assert_eq!(url, "http://127.0.0.1:7/v1/chat/completions");
+        assert!(headers.is_empty());
+        assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
+        let think =
+            |_: &str, _: &[(String, String)], _: &Value, _: &mut dyn FnMut(&str) -> bool| {
+                Ok(Some(
+                    json!({"choices": [{"message": {"content": "<think>hm</think>OK"}}]}),
+                ))
+            };
+        assert_eq!(ping(&local, &think).unwrap(), "OK");
     }
 }

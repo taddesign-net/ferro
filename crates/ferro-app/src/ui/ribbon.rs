@@ -14,7 +14,7 @@
 use super::dock::{self, DockPanel};
 use super::icons::{self, Icon};
 use super::tool_strip;
-use crate::app::{Autonomy, FerroApp, ReportDraft, Workspace};
+use crate::app::{FerroApp, ReportDraft, Workspace};
 use crate::app_settings::OrbitStyle;
 use crate::keymap::{KeyScheme, Target};
 use crate::scene;
@@ -52,7 +52,6 @@ pub enum RibbonTab {
     Modify,
     View,
     Manage,
-    Ai,
     Plugins,
     /// *Modify | <Category>*, present while something is selected.
     Contextual,
@@ -60,13 +59,12 @@ pub enum RibbonTab {
 
 impl RibbonTab {
     /// The fixed tabs, in order.
-    pub const FIXED: [RibbonTab; 7] = [
+    pub const FIXED: [RibbonTab; 6] = [
         RibbonTab::Architecture,
         RibbonTab::Massing,
         RibbonTab::Modify,
         RibbonTab::View,
         RibbonTab::Manage,
-        RibbonTab::Ai,
         RibbonTab::Plugins,
     ];
 
@@ -78,7 +76,6 @@ impl RibbonTab {
             RibbonTab::Modify => "Modify",
             RibbonTab::View => "View",
             RibbonTab::Manage => "Manage",
-            RibbonTab::Ai => "AI",
             RibbonTab::Plugins => "Plugins",
             RibbonTab::Contextual => "Modify",
         }
@@ -495,7 +492,6 @@ pub fn ribbon(app: &mut FerroApp, ui: &mut egui::Ui) {
                         RibbonTab::Modify => modify_tab(app, ui),
                         RibbonTab::View => view_tab(app, ui),
                         RibbonTab::Manage => manage_tab(app, ui),
-                        RibbonTab::Ai => ai_tab(app, ui),
                         RibbonTab::Plugins => plugins_tab(app, ui),
                         RibbonTab::Contextual => contextual_tab(app, ui),
                     });
@@ -583,6 +579,49 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
             app.ribbon.tab = RibbonTab::Contextual;
         }
     }
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        ui.add_space(8.0);
+        let open = app.dock.is_open(DockPanel::AiConsole);
+        if ai_button(ui, open)
+            .on_hover_text("AI: open the AI panel (connect and chat there)")
+            .clicked()
+        {
+            super::ai::open(app);
+        }
+    });
+}
+
+/// The one AI entry of the Ribbon: the logo mark and "AI".
+fn ai_button(ui: &mut egui::Ui, open: bool) -> egui::Response {
+    let font = FontId::proportional(13.0);
+    let size = Vec2::new(52.0, 22.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let t = theme::of(ui);
+    let fill = if open || resp.hovered() {
+        t.primary_tint
+    } else {
+        Color32::TRANSPARENT
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(4),
+        fill,
+        egui::Stroke::new(1.0, t.line),
+        egui::StrokeKind::Inside,
+    );
+    let icon = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + 13.0, rect.center().y),
+        Vec2::splat(15.0),
+    );
+    icons::paint(ui.painter(), icon, Icon::Ai, t.primary_deep);
+    ui.painter().text(
+        egui::pos2(rect.left() + 24.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        "AI",
+        font,
+        ui.visuals().strong_text_color(),
+    );
+    resp
 }
 
 /// A Ribbon tab header: text with an underline when selected.
@@ -1312,64 +1351,6 @@ fn manage_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
             .clicked()
         {
             app.palette = Some(String::new());
-        }
-    });
-}
-
-fn ai_tab(app: &mut FerroApp, ui: &mut egui::Ui) {
-    group(ui, "Console", |ui| {
-        if large_button(ui, Icon::Ai, "AI Console", true, false)
-            .on_hover_text("Chat with an AI model in the AI Console panel")
-            .clicked()
-        {
-            dock::open_panel(app, DockPanel::AiConsole);
-            app.console.focus_input = true;
-        }
-        if large_button(ui, Icon::Settings, "Chat settings", true, false)
-            .on_hover_text("Provider, model, endpoint and key")
-            .clicked()
-        {
-            app.chat.show_settings = true;
-        }
-    });
-    group(ui, "Agents", |ui| {
-        if large_button(ui, Icon::Agent, "Connect agent", true, false)
-            .on_hover_text("Connect an AI agent (MCP) to this model through Ferro Link")
-            .clicked()
-        {
-            app.show_agents = true;
-        }
-    });
-    group(ui, "Agent changes", |ui| {
-        stack(ui, |ui| {
-            let p = app.autonomy == Autonomy::Propose;
-            if small_button(ui, Icon::Accept, "Propose", true, p)
-                .on_hover_text("Agent changes wait for your review (Accept / Reject)")
-                .clicked()
-            {
-                app.autonomy = Autonomy::Propose;
-            }
-            if small_button(ui, Icon::Agent, "Apply directly", true, !p)
-                .on_hover_text("Agent changes apply at once (each is one undo step)")
-                .clicked()
-            {
-                app.autonomy = Autonomy::Apply;
-            }
-        });
-    });
-    group(ui, "Proposal", |ui| {
-        let open = app.proposal.is_some();
-        if large_button(ui, Icon::Accept, "Accept", open, false)
-            .on_disabled_hover_text("No open proposal")
-            .clicked()
-        {
-            app.accept_proposal();
-        }
-        if large_button(ui, Icon::Reject, "Reject", open, false)
-            .on_disabled_hover_text("No open proposal")
-            .clicked()
-        {
-            app.reject_proposal();
         }
     });
 }

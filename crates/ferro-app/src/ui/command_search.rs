@@ -215,7 +215,7 @@ fn command_entries() -> Vec<Entry> {
         ("Parallel projection", C::Parallel),
         ("Command palette", C::Palette),
         ("About Ferro", C::About),
-        ("Connect an AI agent", C::ConnectAgent),
+        ("AI: connect and chat", C::ConnectAgent),
     ] {
         v.push(Entry::new(
             label,
@@ -501,7 +501,7 @@ impl FerroApp {
                     C::ShowVoids => self.show_voids = !self.show_voids,
                     C::Parallel => self.camera.parallel = !self.camera.parallel,
                     C::About => self.show_about = true,
-                    C::ConnectAgent => self.show_agents = true,
+                    C::ConnectAgent => crate::ui::ai::open(self),
                     C::Palette => self.palette = Some(String::new()),
                     C::KeyScheme(s) => self.set_scheme(s),
                     C::Orbit(s) => {

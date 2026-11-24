@@ -1,0 +1,1092 @@
+//! The guided setup of the AI Console (ADR 0010, third AI amendment):
+//! connecting an AI happens inside the chat, as messages from Ferro with
+//! big buttons, one step at a time (detect, one click, a test call,
+//! success), and stays until it works. [`next`] is the pure state machine;
+//! the panel performs the side effects each event asks for.
+
+use super::view::{assistant_row, big_button, json_block, small_link};
+use super::Request;
+use crate::ai::{AiSettings, Route};
+use crate::app::FerroApp;
+use crate::local_ai::manifest::{self, ModelEntry};
+use crate::local_ai::probe::{self, size_text, Hardware, Recommendation};
+use crate::local_ai::InstallEvent;
+use crate::theme;
+use eframe::egui::{self, RichText, Stroke};
+
+/// Where a subscription route is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Sub {
+    /// The agent app was not found.
+    Missing,
+    /// The agent app was found; one click adds Ferro to it.
+    Found,
+    /// The registration command is running.
+    Registering,
+    /// Ferro was added; waiting for the agent's first call.
+    Waiting,
+    /// The registration failed.
+    Failed(String),
+}
+
+/// What the local AI setup offers after probing this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    /// Manifest id of the model to download.
+    pub model: &'static str,
+    /// Why the fit is weak, if it is.
+    pub warning: Option<String>,
+    /// A model of the user's running Ollama, if one is usable.
+    pub ollama: Option<String>,
+    /// Bytes still to download (model and runtime).
+    pub need: u64,
+    /// Free disk space, if known.
+    pub free: Option<u64>,
+    /// Bytes of an interrupted download that will be kept.
+    pub resumable: u64,
+    /// The model and runtime are already installed.
+    pub installed: bool,
+}
+
+/// Where the local AI route is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Local {
+    /// Looking at memory, GPU, disk and Ollama.
+    Probing,
+    /// The recommendation, waiting for the user's click.
+    Plan(Plan),
+    /// No model runs acceptably here.
+    TooWeak {
+        /// What to use instead.
+        why: String,
+        /// A model of the user's Ollama, if any.
+        ollama: Option<String>,
+    },
+    /// Downloading `what` ("runtime" or "model") of model `model`.
+    Downloading {
+        /// Manifest id.
+        model: &'static str,
+        /// "runtime" or "model".
+        what: &'static str,
+        /// Bytes done.
+        done: u64,
+        /// File size.
+        total: u64,
+    },
+    /// Checking a file's sha256 or unpacking the runtime.
+    Verifying(&'static str),
+    /// The download was paused (or dropped); it resumes from where it was.
+    Paused {
+        /// Manifest id.
+        model: &'static str,
+        /// What happened.
+        message: String,
+    },
+    /// The model server is loading.
+    Starting(&'static str),
+    /// The test call is on its way (route Local or Ollama).
+    Testing(Route),
+    /// Something failed.
+    Failed(String),
+}
+
+/// Where the API key route is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyForm {
+    /// The form is shown.
+    Enter,
+    /// The test call is on its way.
+    Testing,
+    /// The test call failed.
+    Failed(String),
+}
+
+/// The setup's current step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    /// The four choices.
+    Choose,
+    /// Claude or Codex through MCP registration.
+    Sub(Route, Sub),
+    /// Local AI.
+    Local(Local),
+    /// API key.
+    ApiKey(KeyForm),
+    /// Connected through this route; the setup is hidden.
+    Done(Route),
+}
+
+/// What happened (a click, or a finished background job).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// The user picked a route.
+    Pick(Route),
+    /// Back to the choices.
+    Back,
+    /// "Change AI" from the status pill.
+    Change,
+    /// The agent app was (or was not) found.
+    Detected(bool),
+    /// "Add Ferro to …".
+    Register,
+    /// The registration finished.
+    Registered(Result<(), String>),
+    /// An external agent called Ferro Link.
+    AgentSeen,
+    /// The local plan is ready.
+    Probed(Plan),
+    /// No local model fits.
+    ProbedTooWeak {
+        /// What to use instead.
+        why: String,
+        /// A model of the user's Ollama.
+        ollama: Option<String>,
+    },
+    /// "Download" / "Resume".
+    Download,
+    /// "Pause".
+    Pause,
+    /// Install progress.
+    Progress(InstallEvent),
+    /// Model and runtime are installed and verified.
+    Installed,
+    /// The download stopped and can resume.
+    Paused(String),
+    /// The download failed for good.
+    DownloadFailed(String),
+    /// "Use my Ollama" with this model.
+    UseOllama(String),
+    /// The model server started (or failed to).
+    ServerUp(Result<(), String>),
+    /// "Connect" on the API key form.
+    TestKey,
+    /// The test call finished: the reply, or why it failed.
+    Tested(Result<String, String>),
+}
+
+impl Step {
+    /// The step to open with: connected routes are done; an API key set
+    /// before the guided setup existed counts as the API key route.
+    pub fn initial(s: &AiSettings) -> Step {
+        match s.route {
+            Some(Route::Local) if manifest::model(&s.local_model).is_some() => {
+                Step::Done(Route::Local)
+            }
+            Some(Route::Local) => Step::Choose,
+            Some(r @ (Route::Claude | Route::Codex)) => Step::Done(r),
+            Some(r) if s.is_ready() => Step::Done(r),
+            Some(_) => Step::Choose,
+            None if s.is_ready() && !s.api_key.trim().is_empty() => Step::Done(Route::ApiKey),
+            None => Step::Choose,
+        }
+    }
+
+    /// Whether the setup is showing (not done).
+    pub fn open(&self) -> bool {
+        !matches!(self, Step::Done(_))
+    }
+
+    /// Whether a background job is running for this step.
+    pub fn busy(&self) -> bool {
+        matches!(
+            self,
+            Step::Sub(_, Sub::Registering)
+                | Step::Local(
+                    Local::Probing
+                        | Local::Downloading { .. }
+                        | Local::Verifying(_)
+                        | Local::Starting(_)
+                        | Local::Testing(_)
+                )
+                | Step::ApiKey(KeyForm::Testing)
+        )
+    }
+}
+
+/// The step after `ev` in `step`. Events that do not apply are ignored.
+pub fn next(step: Step, ev: Event) -> Step {
+    use Event as E;
+    match (step, ev) {
+        (s, E::Back) if s.busy() => s,
+        (_, E::Back | E::Change) => Step::Choose,
+        (s, E::Pick(_)) if s.busy() => s,
+        (_, E::Pick(r @ (Route::Claude | Route::Codex))) => Step::Sub(r, Sub::Missing),
+        (_, E::Pick(Route::Local | Route::Ollama)) => Step::Local(Local::Probing),
+        (_, E::Pick(Route::ApiKey)) => Step::ApiKey(KeyForm::Enter),
+
+        (Step::Sub(r, Sub::Missing | Sub::Found | Sub::Failed(_)), E::Detected(found)) => {
+            Step::Sub(r, if found { Sub::Found } else { Sub::Missing })
+        }
+        (Step::Sub(r, Sub::Found | Sub::Failed(_)), E::Register) => Step::Sub(r, Sub::Registering),
+        (Step::Sub(r, Sub::Registering), E::Registered(Ok(()))) => Step::Sub(r, Sub::Waiting),
+        (Step::Sub(r, Sub::Registering), E::Registered(Err(m))) => Step::Sub(r, Sub::Failed(m)),
+        (Step::Sub(r, Sub::Waiting | Sub::Found), E::AgentSeen) => Step::Done(r),
+
+        (Step::Local(Local::Probing | Local::Plan(_)), E::Probed(p)) => {
+            if p.installed {
+                Step::Local(Local::Starting(p.model))
+            } else {
+                Step::Local(Local::Plan(p))
+            }
+        }
+        (Step::Local(Local::Probing), E::ProbedTooWeak { why, ollama }) => {
+            Step::Local(Local::TooWeak { why, ollama })
+        }
+        (Step::Local(Local::Plan(p)), E::Download) if probe::fits_on_disk(p.free, p.need) => {
+            Step::Local(Local::Downloading {
+                model: p.model,
+                what: "runtime",
+                done: 0,
+                total: 0,
+            })
+        }
+        (Step::Local(Local::Paused { model, .. }), E::Download) => {
+            Step::Local(Local::Downloading {
+                model,
+                what: "runtime",
+                done: 0,
+                total: 0,
+            })
+        }
+        (
+            Step::Local(Local::Downloading { model, .. } | Local::Verifying(model)),
+            E::Progress(p),
+        ) => Step::Local(match p {
+            InstallEvent::Bytes { what, done, total } => Local::Downloading {
+                model,
+                what,
+                done,
+                total,
+            },
+            InstallEvent::Verifying(_) | InstallEvent::Unpacking => Local::Verifying(model),
+        }),
+        (Step::Local(Local::Downloading { model, .. } | Local::Verifying(model)), E::Installed) => {
+            Step::Local(Local::Starting(model))
+        }
+        (Step::Local(Local::Downloading { model, .. } | Local::Verifying(model)), E::Paused(m)) => {
+            Step::Local(Local::Paused { model, message: m })
+        }
+        (Step::Local(Local::Downloading { .. } | Local::Verifying(_)), E::DownloadFailed(m)) => {
+            Step::Local(Local::Failed(m))
+        }
+        (Step::Local(Local::Starting(_)), E::ServerUp(Ok(()))) => {
+            Step::Local(Local::Testing(Route::Local))
+        }
+        (Step::Local(Local::Starting(_)), E::ServerUp(Err(m))) => Step::Local(Local::Failed(m)),
+        (Step::Local(Local::Plan(_) | Local::TooWeak { .. }), E::UseOllama(_)) => {
+            Step::Local(Local::Testing(Route::Ollama))
+        }
+        (Step::Local(Local::Testing(r)), E::Tested(Ok(_))) => Step::Done(r),
+        (Step::Local(Local::Testing(_)), E::Tested(Err(m))) => Step::Local(Local::Failed(m)),
+
+        (Step::ApiKey(KeyForm::Enter | KeyForm::Failed(_)), E::TestKey) => {
+            Step::ApiKey(KeyForm::Testing)
+        }
+        (Step::ApiKey(KeyForm::Testing), E::Tested(Ok(_))) => Step::Done(Route::ApiKey),
+        (Step::ApiKey(KeyForm::Testing), E::Tested(Err(m))) => Step::ApiKey(KeyForm::Failed(m)),
+
+        (s, _) => s,
+    }
+}
+
+/// The local plan for `model` on `hw`, with the user's Ollama model and
+/// what is already on disk (`resumable` bytes of the model, `installed`).
+pub fn plan_for(
+    model: &'static ModelEntry,
+    warning: Option<String>,
+    hw: &Hardware,
+    ollama: Option<String>,
+    resumable: u64,
+    runtime_bytes: u64,
+    installed: bool,
+) -> Plan {
+    Plan {
+        model: model.id,
+        warning,
+        ollama,
+        need: model.size_bytes.saturating_sub(resumable) + runtime_bytes,
+        free: hw.disk_free,
+        resumable,
+        installed,
+    }
+}
+
+/// The event for a probe result: a plan for the recommended model (or
+/// `chosen`, when the user picked another), or too weak.
+pub fn probed_event(
+    hw: &Hardware,
+    ollama: Option<String>,
+    chosen: Option<&'static ModelEntry>,
+    on_disk: &dyn Fn(&'static ModelEntry) -> (u64, u64, bool),
+) -> Event {
+    let (model, warning) = match (chosen, probe::recommend(hw)) {
+        (Some(m), _) => (m, None),
+        (None, Recommendation::Model { model, warning }) => (model, warning),
+        (None, Recommendation::TooWeak(why)) => return Event::ProbedTooWeak { why, ollama },
+    };
+    let (resumable, runtime_bytes, installed) = on_disk(model);
+    Event::Probed(plan_for(
+        model,
+        warning,
+        hw,
+        ollama,
+        resumable,
+        runtime_bytes,
+        installed,
+    ))
+}
+
+/// Text of the status pill in the chat header and whether it shows as
+/// connected.
+pub fn pill(step: &Step, s: &AiSettings, local_running: bool, agents: usize) -> (String, bool) {
+    let model_label = |s: &AiSettings| match s.route {
+        Some(Route::Local) => manifest::model(&s.local_model)
+            .map(|m| m.label.to_string())
+            .unwrap_or_else(|| "Local AI".into()),
+        _ => s.model.clone(),
+    };
+    match step {
+        Step::Done(Route::Claude) => (
+            if agents > 0 {
+                "Claude · connected".into()
+            } else {
+                "Claude · chat in Claude".into()
+            },
+            true,
+        ),
+        Step::Done(Route::Codex) => (
+            if agents > 0 {
+                "ChatGPT · connected".into()
+            } else {
+                "ChatGPT · chat in Codex".into()
+            },
+            true,
+        ),
+        Step::Done(Route::Local) if !local_running => {
+            (format!("{} · starting…", model_label(s)), false)
+        }
+        Step::Done(Route::Local) => (format!("{} · local", model_label(s)), true),
+        Step::Done(Route::Ollama) => (format!("{} · Ollama", model_label(s)), true),
+        Step::Done(Route::ApiKey) => (model_label(s), true),
+        _ if agents > 0 => ("Agents connected".into(), true),
+        _ => ("Set up AI".into(), false),
+    }
+}
+
+/// A user's choice shown as their own bubble on the right.
+fn choice_bubble(ui: &mut egui::Ui, text: &str) {
+    let t = theme::of(ui);
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+        egui::Frame::new()
+            .fill(t.primary.gamma_multiply(0.12))
+            .corner_radius(10.0)
+            .inner_margin(egui::Margin::symmetric(11, 8))
+            .show(ui, |ui| {
+                ui.label(RichText::new(text).color(t.text));
+            });
+    });
+}
+
+/// A message from Ferro: a bubble on the left.
+fn ferro_says(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let t = theme::of(ui);
+    assistant_row(ui, true, |ui| {
+        egui::Frame::new()
+            .fill(t.surface)
+            .corner_radius(10.0)
+            .inner_margin(egui::Margin::symmetric(11, 9))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                add(ui);
+            });
+    });
+}
+
+/// A large filled button for the one action of a step.
+fn primary_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> bool {
+    let t = theme::of(ui);
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(RichText::new(text).size(14.0).color(t.on_accent))
+            .fill(t.accent)
+            .corner_radius(8.0)
+            .min_size(egui::vec2(ui.available_width().min(320.0), 34.0)),
+    )
+    .clicked()
+}
+
+fn spinner_line(ui: &mut egui::Ui, text: &str) {
+    ui.horizontal(|ui| {
+        ui.add(egui::Spinner::new().size(14.0));
+        ui.label(text);
+    });
+}
+
+fn error_text(ui: &mut egui::Ui, m: &str) {
+    let c = ui.visuals().error_fg_color;
+    ui.add(egui::Label::new(RichText::new(m).color(c)).wrap());
+}
+
+fn route_label(r: Route) -> &'static str {
+    match r {
+        Route::Claude => "Use Claude",
+        Route::Codex => "Use ChatGPT",
+        Route::Local | Route::Ollama => "Local AI",
+        Route::ApiKey => "API key",
+    }
+}
+
+fn back_link(ui: &mut egui::Ui, step: &Step, actions: &mut Vec<Request>) {
+    if !step.busy() && small_link(ui, "← Other ways to connect").clicked() {
+        actions.push(Request::Setup(Event::Back));
+    }
+}
+
+/// An "Advanced" fold with technical details.
+fn advanced(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
+    let t = theme::of(ui);
+    egui::CollapsingHeader::new(RichText::new("Advanced").small().color(t.text_weak))
+        .id_salt(("ai_setup_advanced", id))
+        .default_open(false)
+        .show(ui, add);
+}
+
+/// Draw the setup as chat messages.
+pub(super) fn show(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
+    let step = app.console.setup.clone();
+    ferro_says(ui, |ui| {
+        ui.label(RichText::new("Hi! Let's connect an AI to Ferro.").size(15.0));
+        ui.label("Pick one. I'll walk you through it and check that it works.");
+        if !matches!(step, Step::Choose) {
+            return;
+        }
+        let choices: [(Route, &str, &str); 4] = [
+            (
+                Route::Claude,
+                "Use Claude",
+                "With your Claude subscription, through Claude Code or Claude Desktop.",
+            ),
+            (
+                Route::Codex,
+                "Use ChatGPT",
+                "With your ChatGPT subscription, through the Codex app.",
+            ),
+            (
+                Route::Local,
+                "Local AI (free, offline)",
+                "A small model that runs on this computer. One download, no account.",
+            ),
+            (
+                Route::ApiKey,
+                "API key",
+                "Your own Anthropic or OpenAI key; you pay per use.",
+            ),
+        ];
+        for (r, title, sub) in choices {
+            if big_button(ui, title, sub).clicked() {
+                actions.push(Request::Setup(Event::Pick(r)));
+            }
+        }
+    });
+    match &step {
+        Step::Choose | Step::Done(_) => {}
+        Step::Sub(r, sub) => {
+            choice_bubble(ui, route_label(*r));
+            subscription(app, ui, *r, sub, actions);
+        }
+        Step::Local(l) => {
+            choice_bubble(ui, route_label(Route::Local));
+            local(app, ui, l, actions);
+        }
+        Step::ApiKey(k) => {
+            choice_bubble(ui, route_label(Route::ApiKey));
+            api_key(app, ui, k, actions);
+        }
+    }
+    if !matches!(step, Step::Choose) {
+        ui.horizontal(|ui| {
+            ui.add_space(28.0);
+            back_link(ui, &step, actions);
+        });
+    }
+}
+
+fn subscription(
+    app: &mut FerroApp,
+    ui: &mut egui::Ui,
+    r: Route,
+    sub: &Sub,
+    actions: &mut Vec<Request>,
+) {
+    let det = app.console.detected.clone().unwrap_or_default();
+    let (app_name, cli, chat_in) = match r {
+        Route::Codex => ("the Codex app", det.codex_cli.clone(), "Codex"),
+        _ => ("Claude Code", det.claude_cli.clone(), "Claude"),
+    };
+    let t = theme::of(ui);
+    ferro_says(ui, |ui| match sub {
+        Sub::Missing => {
+            let has_desktop = r == Route::Claude && det.desktop_config.is_some();
+            if has_desktop {
+                ui.label("I found Claude Desktop. Add Ferro to it, then chat with Claude there.");
+                desktop(app, ui, actions);
+            } else {
+                ui.label(format!("I couldn't find {app_name} on this computer."));
+                let how = match r {
+                    Route::Codex => "Install Codex (npm i -g @openai/codex), sign in with ChatGPT, then press Check again.",
+                    _ => "Install Claude Code or Claude Desktop (claude.ai/download), sign in, then press Check again.",
+                };
+                ui.label(RichText::new(how).color(t.text_weak));
+            }
+            if ui.button("Check again").clicked() {
+                actions.push(Request::Setup(Event::Pick(r)));
+            }
+        }
+        Sub::Found | Sub::Failed(_) => {
+            ui.label(format!(
+                "I found {app_name}. One click adds Ferro to it; then you chat with {chat_in} there and it works on this model."
+            ));
+            if let Sub::Failed(m) = sub {
+                error_text(ui, m);
+            }
+            let label = match r {
+                Route::Codex => "Add Ferro to Codex",
+                _ => "Add Ferro to Claude Code",
+            };
+            if primary_button(ui, label, true) {
+                actions.push(Request::Setup(Event::Register));
+            }
+            if r == Route::Claude && det.desktop_config.is_some() {
+                desktop(app, ui, actions);
+            }
+            if let Some(cli) = &cli {
+                advanced(ui, "sub", |ui| {
+                    let call = match r {
+                        Route::Codex => {
+                            super::connect::codex_add(cli, &super::connect::mcp_server_path())
+                        }
+                        _ => {
+                            super::connect::claude_code_add(cli, &super::connect::mcp_server_path())
+                        }
+                    };
+                    ui.label(RichText::new("Runs once:").small().color(t.text_weak));
+                    ui.label(RichText::new(call.display()).monospace().small());
+                    if small_link(ui, "Manual MCP setup…").clicked() {
+                        app.show_agents = true;
+                    }
+                });
+            }
+        }
+        Sub::Registering => spinner_line(ui, &format!("Adding Ferro to {app_name}…")),
+        Sub::Waiting => {
+            ui.label(RichText::new(format!("Ferro is in {app_name}.")).strong());
+            ui.label(format!(
+                "Open {chat_in} and ask something like \"How many levels does my Ferro model have?\". I'll tell you here when it connects."
+            ));
+            spinner_line(ui, &format!("Waiting for {chat_in}…"));
+        }
+    });
+    if let Some((ok, m)) = &app.console.connect_note {
+        let c = if *ok {
+            t.primary
+        } else {
+            ui.visuals().error_fg_color
+        };
+        ui.add(egui::Label::new(RichText::new(m).small().color(c)).wrap());
+    }
+}
+
+fn desktop(app: &FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
+    match &app.console.desktop_preview {
+        None => {
+            if ui.button("Add Ferro to Claude Desktop…").clicked() {
+                actions.push(Request::PreviewDesktop);
+            }
+        }
+        Some((path, text)) => {
+            let t = theme::of(ui);
+            ui.label(
+                RichText::new(format!(
+                    "This goes into {} (the old file is kept as .bak):",
+                    path.display()
+                ))
+                .small()
+                .color(t.text_weak),
+            );
+            egui::ScrollArea::vertical()
+                .id_salt("ai_desktop_preview")
+                .max_height(140.0)
+                .show(ui, |ui| json_block(ui, text));
+            ui.horizontal(|ui| {
+                if ui.button("Write").clicked() {
+                    actions.push(Request::WriteDesktop);
+                }
+                if ui.button("Cancel").clicked() {
+                    actions.push(Request::CancelDesktop);
+                }
+            });
+        }
+    }
+}
+
+fn model_of(id: &str) -> &'static ModelEntry {
+    manifest::model(id).unwrap_or(&manifest::QWEN35_4B)
+}
+
+fn local(app: &mut FerroApp, ui: &mut egui::Ui, l: &Local, actions: &mut Vec<Request>) {
+    let t = theme::of(ui);
+    ferro_says(ui, |ui| match l {
+        Local::Probing => spinner_line(ui, "Checking what this computer can run…"),
+        Local::Plan(p) => {
+            let m = model_of(p.model);
+            ui.label(RichText::new(format!("{} fits this computer.", m.label)).strong());
+            ui.label(format!(
+                "It runs offline and costs nothing. Download once: {} ({}).",
+                size_text(p.need),
+                m.licence
+            ));
+            if let Some(w) = &p.warning {
+                ui.label(RichText::new(w).color(t.text_weak));
+            }
+            let fits = probe::fits_on_disk(p.free, p.need);
+            if !fits {
+                error_text(
+                    ui,
+                    &format!(
+                        "Not enough disk space: {} needed, {} free. Free some space, then press Check again.",
+                        size_text(p.need + manifest::GB),
+                        size_text(p.free.unwrap_or(0))
+                    ),
+                );
+            }
+            let label = if p.resumable > 0 {
+                format!(
+                    "Resume download ({} of {})",
+                    size_text(p.resumable),
+                    size_text(m.size_bytes)
+                )
+            } else {
+                format!("Download local AI ({})", size_text(p.need))
+            };
+            if primary_button(ui, &label, fits) {
+                actions.push(Request::Setup(Event::Download));
+            }
+            if !fits && ui.button("Check again").clicked() {
+                actions.push(Request::Setup(Event::Pick(Route::Local)));
+            }
+            if let Some(o) = &p.ollama {
+                if ui
+                    .button(format!("Use my Ollama instead ({o})"))
+                    .on_hover_text("Ollama is running on this computer")
+                    .clicked()
+                {
+                    actions.push(Request::Setup(Event::UseOllama(o.clone())));
+                }
+            }
+            advanced(ui, "local", |ui| {
+                ui.label(RichText::new("Model").small().color(t.text_weak));
+                for e in manifest::MODELS.iter() {
+                    let label = format!("{} · {}", e.label, size_text(e.size_bytes));
+                    if ui.radio(e.id == p.model, label).clicked() && e.id != p.model {
+                        actions.push(Request::LocalModel(e.id));
+                    }
+                }
+                ui.label(
+                    RichText::new(format!(
+                        "Runtime: llama.cpp {} (MIT). Files go to {}.",
+                        manifest::RUNTIME_BUILD,
+                        crate::local_ai::models_dir()
+                            .map(|d| d.display().to_string())
+                            .unwrap_or_else(|| "~/.ferro/models".into())
+                    ))
+                    .small()
+                    .color(t.text_weak),
+                );
+            });
+        }
+        Local::TooWeak { why, ollama } => {
+            ui.label(why.as_str());
+            if let Some(o) = ollama {
+                if primary_button(ui, &format!("Use my Ollama ({o})"), true) {
+                    actions.push(Request::Setup(Event::UseOllama(o.clone())));
+                }
+            }
+        }
+        Local::Downloading {
+            model,
+            what,
+            done,
+            total,
+        } => {
+            let m = model_of(model);
+            let name = if *what == "runtime" {
+                "the runtime".to_string()
+            } else {
+                m.label.to_string()
+            };
+            ui.label(format!("Downloading {name}…"));
+            let frac = if *total > 0 {
+                *done as f32 / *total as f32
+            } else {
+                0.0
+            };
+            ui.add(
+                egui::ProgressBar::new(frac)
+                    .desired_width(ui.available_width().min(320.0))
+                    .text(format!("{} of {}", size_text(*done), size_text(*total))),
+            );
+            ui.label(
+                RichText::new("You can keep working. If it stops, it continues where it left off.")
+                    .small()
+                    .color(t.text_weak),
+            );
+            if ui.button("Pause").clicked() {
+                actions.push(Request::Setup(Event::Pause));
+            }
+        }
+        Local::Verifying(_) => spinner_line(ui, "Checking the files…"),
+        Local::Paused { message, .. } => {
+            ui.label(message.as_str());
+            if primary_button(ui, "Resume download", true) {
+                actions.push(Request::Setup(Event::Download));
+            }
+        }
+        Local::Starting(model) => spinner_line(
+            ui,
+            &format!(
+                "Starting {} (the first start can take a minute)…",
+                model_of(model).label
+            ),
+        ),
+        Local::Testing(_) => spinner_line(ui, "Saying hello to the model…"),
+        Local::Failed(m) => {
+            error_text(ui, m);
+            if primary_button(ui, "Try again", true) {
+                actions.push(Request::Setup(Event::Pick(Route::Local)));
+            }
+        }
+    });
+    let _ = app;
+}
+
+/// Presets of the API key form: label, settings.
+fn key_presets() -> [(&'static str, AiSettings); 2] {
+    [
+        ("Anthropic", AiSettings::default()),
+        (
+            "OpenAI",
+            AiSettings {
+                provider: crate::ai::Provider::OpenaiCompatible,
+                model: "gpt-5".into(),
+                base_url: "https://api.openai.com/v1".into(),
+                ..AiSettings::default()
+            },
+        ),
+    ]
+}
+
+fn api_key(app: &mut FerroApp, ui: &mut egui::Ui, k: &KeyForm, actions: &mut Vec<Request>) {
+    let t = theme::of(ui);
+    ferro_says(ui, |ui| {
+        if *k == KeyForm::Testing {
+            spinner_line(ui, "Checking the key…");
+            return;
+        }
+        ui.label("Paste your key. It stays on this computer.");
+        let s = &mut app.chat.settings;
+        ui.horizontal(|ui| {
+            for (label, preset) in key_presets() {
+                let on = s.base_url == preset.base_url;
+                if ui.selectable_label(on, label).clicked() && !on {
+                    let key = std::mem::take(&mut s.api_key);
+                    *s = AiSettings {
+                        api_key: key,
+                        ..preset
+                    };
+                }
+            }
+        });
+        ui.add(
+            egui::TextEdit::singleline(&mut s.api_key)
+                .password(true)
+                .hint_text("API key")
+                .desired_width(ui.available_width().min(320.0)),
+        );
+        if let KeyForm::Failed(m) = k {
+            error_text(ui, m);
+        }
+        let ready = !s.api_key.trim().is_empty();
+        if primary_button(ui, "Connect", ready) {
+            actions.push(Request::Setup(Event::TestKey));
+        }
+        ui.label(
+            RichText::new("Stored in plain text in ~/.ferro/settings.json.")
+                .small()
+                .color(t.text_weak),
+        );
+        advanced(ui, "key", |ui| {
+            egui::Grid::new("ai_key_advanced")
+                .num_columns(2)
+                .show(ui, |ui| {
+                    ui.label("Model");
+                    ui.text_edit_singleline(&mut s.model);
+                    ui.end_row();
+                    ui.label("Endpoint");
+                    ui.text_edit_singleline(&mut s.base_url);
+                    ui.end_row();
+                });
+            ui.label(
+                RichText::new(
+                    "Any OpenAI-compatible endpoint works (LM Studio, vLLM, a company proxy).",
+                )
+                .small()
+                .color(t.text_weak),
+            );
+        });
+    });
+}
+
+/// The frame around the setup in the scrollback.
+pub(super) fn frame(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let t = theme::of(ui);
+    egui::Frame::new()
+        .stroke(Stroke::new(1.0, t.line))
+        .corner_radius(10.0)
+        .inner_margin(egui::Margin::same(8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 8.0;
+            add(ui);
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::local_ai::manifest::{GB, QWEN35_4B, QWEN35_9B};
+
+    fn plan(free: Option<u64>, installed: bool) -> Plan {
+        Plan {
+            model: QWEN35_9B.id,
+            warning: None,
+            ollama: None,
+            need: QWEN35_9B.size_bytes,
+            free,
+            resumable: 0,
+            installed,
+        }
+    }
+
+    fn run(events: Vec<Event>) -> Step {
+        events.into_iter().fold(Step::Choose, next)
+    }
+
+    #[test]
+    fn subscription_flow_waits_for_the_first_call() {
+        use Event::*;
+        assert_eq!(
+            run(vec![Pick(Route::Claude), Detected(false)]),
+            Step::Sub(Route::Claude, Sub::Missing)
+        );
+        let s = run(vec![Pick(Route::Claude), Detected(true), Register]);
+        assert!(s.busy());
+        assert_eq!(next(s.clone(), Back), s, "no going back mid-job");
+        let w = next(s.clone(), Registered(Ok(())));
+        assert_eq!(w, Step::Sub(Route::Claude, Sub::Waiting));
+        assert_eq!(next(w, AgentSeen), Step::Done(Route::Claude));
+        let f = next(s, Registered(Err("no".into())));
+        assert_eq!(f, Step::Sub(Route::Claude, Sub::Failed("no".into())));
+        // A failure stays until it works: register again.
+        assert_eq!(
+            next(f, Register),
+            Step::Sub(Route::Claude, Sub::Registering)
+        );
+        // Codex is its own route; Register is ignored while missing.
+        let m = run(vec![Pick(Route::Codex), Detected(false), Register]);
+        assert_eq!(m, Step::Sub(Route::Codex, Sub::Missing));
+    }
+
+    #[test]
+    fn local_flow_downloads_starts_and_tests() {
+        use Event::*;
+        let s = run(vec![
+            Pick(Route::Local),
+            Probed(plan(Some(100 * GB), false)),
+        ]);
+        assert!(matches!(s, Step::Local(Local::Plan(_))));
+        let s = next(s, Download);
+        assert!(matches!(s, Step::Local(Local::Downloading { done: 0, .. })));
+        let s = next(
+            s,
+            Progress(InstallEvent::Bytes {
+                what: "model",
+                done: 5,
+                total: 10,
+            }),
+        );
+        assert_eq!(
+            s,
+            Step::Local(Local::Downloading {
+                model: QWEN35_9B.id,
+                what: "model",
+                done: 5,
+                total: 10
+            })
+        );
+        let paused = next(s.clone(), Paused("Paused.".into()));
+        assert!(matches!(paused, Step::Local(Local::Paused { .. })));
+        assert!(matches!(
+            next(paused, Download),
+            Step::Local(Local::Downloading { .. })
+        ));
+        let s = next(s, Progress(InstallEvent::Verifying("model")));
+        assert_eq!(s, Step::Local(Local::Verifying(QWEN35_9B.id)));
+        let s = next(s, Installed);
+        assert_eq!(s, Step::Local(Local::Starting(QWEN35_9B.id)));
+        let t = next(s.clone(), ServerUp(Ok(())));
+        assert_eq!(t, Step::Local(Local::Testing(Route::Local)));
+        assert_eq!(
+            next(t.clone(), Tested(Ok("OK".into()))),
+            Step::Done(Route::Local)
+        );
+        assert_eq!(
+            next(t, Tested(Err("x".into()))),
+            Step::Local(Local::Failed("x".into()))
+        );
+        assert!(matches!(
+            next(s, ServerUp(Err("crash".into()))),
+            Step::Local(Local::Failed(_))
+        ));
+    }
+
+    #[test]
+    fn local_edges() {
+        use Event::*;
+        // Not enough disk: Download does nothing.
+        let s = run(vec![Pick(Route::Local), Probed(plan(Some(GB), false))]);
+        assert_eq!(next(s.clone(), Download), s);
+        // Unknown disk space: allowed.
+        let s = run(vec![Pick(Route::Local), Probed(plan(None, false))]);
+        assert!(matches!(
+            next(s, Download),
+            Step::Local(Local::Downloading { .. })
+        ));
+        // Already installed: straight to starting.
+        assert_eq!(
+            run(vec![Pick(Route::Local), Probed(plan(None, true))]),
+            Step::Local(Local::Starting(QWEN35_9B.id))
+        );
+        // Too weak, then the user's Ollama.
+        let w = run(vec![
+            Pick(Route::Local),
+            ProbedTooWeak {
+                why: "weak".into(),
+                ollama: Some("qwen3.5:4b".into()),
+            },
+        ]);
+        let o = next(w, UseOllama("qwen3.5:4b".into()));
+        assert_eq!(o, Step::Local(Local::Testing(Route::Ollama)));
+        assert_eq!(
+            next(o, Tested(Ok(String::new()))),
+            Step::Done(Route::Ollama)
+        );
+        // A download error is final until "Try again" (a new Pick).
+        let s = run(vec![
+            Pick(Route::Local),
+            Probed(plan(None, false)),
+            Download,
+            DownloadFailed("checksum".into()),
+        ]);
+        assert_eq!(s, Step::Local(Local::Failed("checksum".into())));
+        assert_eq!(next(s, Pick(Route::Local)), Step::Local(Local::Probing));
+    }
+
+    #[test]
+    fn api_key_flow_and_change() {
+        use Event::*;
+        let s = run(vec![Pick(Route::ApiKey), TestKey]);
+        assert_eq!(s, Step::ApiKey(KeyForm::Testing));
+        let f = next(s.clone(), Tested(Err("invalid x-api-key".into())));
+        assert_eq!(f, Step::ApiKey(KeyForm::Failed("invalid x-api-key".into())));
+        assert_eq!(next(f, TestKey), Step::ApiKey(KeyForm::Testing));
+        let d = next(s, Tested(Ok("OK".into())));
+        assert_eq!(d, Step::Done(Route::ApiKey));
+        assert!(!d.open());
+        assert_eq!(next(d, Change), Step::Choose);
+        // Stray events change nothing.
+        assert_eq!(next(Step::Choose, Installed), Step::Choose);
+        assert_eq!(next(Step::Choose, Tested(Ok(String::new()))), Step::Choose);
+    }
+
+    #[test]
+    fn initial_step_from_settings() {
+        assert_eq!(Step::initial(&AiSettings::default()), Step::Choose);
+        let key = AiSettings {
+            api_key: "k".into(),
+            ..Default::default()
+        };
+        assert_eq!(Step::initial(&key), Step::Done(Route::ApiKey));
+        assert_eq!(
+            Step::initial(&AiSettings::local(QWEN35_4B.id)),
+            Step::Done(Route::Local)
+        );
+        assert_eq!(Step::initial(&AiSettings::local("gone")), Step::Choose);
+        let claude = AiSettings {
+            route: Some(Route::Claude),
+            ..Default::default()
+        };
+        assert_eq!(Step::initial(&claude), Step::Done(Route::Claude));
+        assert_eq!(
+            Step::initial(&AiSettings::ollama("qwen3.5:4b")),
+            Step::Done(Route::Ollama)
+        );
+    }
+
+    #[test]
+    fn probe_events_and_pill() {
+        let hw = Hardware {
+            ram: Some(16 * GB),
+            gpu: None,
+            disk_free: Some(50 * GB),
+        };
+        let none = |_: &'static ModelEntry| (0, 20_000_000, false);
+        match probed_event(&hw, None, None, &none) {
+            Event::Probed(p) => {
+                assert_eq!(p.model, QWEN35_4B.id);
+                assert!(p.warning.is_some());
+                assert_eq!(p.need, QWEN35_4B.size_bytes + 20_000_000);
+            }
+            e => panic!("{e:?}"),
+        }
+        let half = |m: &'static ModelEntry| (m.size_bytes / 2, 0, false);
+        match probed_event(&hw, Some("q".into()), Some(&QWEN35_9B), &half) {
+            Event::Probed(p) => {
+                assert_eq!(p.model, QWEN35_9B.id);
+                assert_eq!(p.resumable, QWEN35_9B.size_bytes / 2);
+                assert_eq!(p.need, QWEN35_9B.size_bytes - QWEN35_9B.size_bytes / 2);
+                assert_eq!(p.ollama.as_deref(), Some("q"));
+            }
+            e => panic!("{e:?}"),
+        }
+        let tiny = Hardware {
+            ram: Some(2 * GB),
+            ..hw
+        };
+        assert!(matches!(
+            probed_event(&tiny, None, None, &none),
+            Event::ProbedTooWeak { .. }
+        ));
+        let s = AiSettings::local(QWEN35_4B.id);
+        assert_eq!(
+            pill(&Step::Done(Route::Local), &s, true, 0),
+            ("Qwen3.5 4B · local".to_string(), true)
+        );
+        assert!(!pill(&Step::Done(Route::Local), &s, false, 0).1);
+        assert_eq!(pill(&Step::Choose, &s, false, 0).0, "Set up AI");
+        assert_eq!(pill(&Step::Choose, &s, false, 2).0, "Agents connected");
+        assert_eq!(
+            pill(&Step::Done(Route::Claude), &s, false, 1).0,
+            "Claude · connected"
+        );
+    }
+}

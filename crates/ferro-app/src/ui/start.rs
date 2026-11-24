@@ -425,7 +425,10 @@ pub fn start_screen(app: &mut FerroApp, ui: &mut egui::Ui) {
             }
         }
         Some(Action::ReturnToModel) => app.show_start = false,
-        Some(Action::ConnectAgent) => app.show_agents = true,
+        Some(Action::ConnectAgent) => {
+            app.show_start = false;
+            crate::ui::ai::open(app);
+        }
         Some(Action::Report) => app.report = Some(ReportDraft::new(String::new(), None)),
         None => {}
     }
@@ -466,7 +469,7 @@ fn sidebar(app: &FerroApp, ui: &mut egui::Ui) -> Option<Action> {
         action = Some(Action::Open);
     }
     ui.add_space(4.0);
-    if side_button(ui, w, Icon::Agent, "Connect an AI agent…", "MCP", false).clicked() {
+    if side_button(ui, w, Icon::Ai, "Connect an AI…", "AI panel", false).clicked() {
         action = Some(Action::ConnectAgent);
     }
     ui.add_space(24.0);

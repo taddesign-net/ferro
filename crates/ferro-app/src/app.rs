@@ -159,6 +159,16 @@ impl Chat {
                     }
                 }
             }
+            ChatEvent::Assistant(t) if t.is_empty() => {
+                if let Some(i) = chat.streaming.take() {
+                    if matches!(
+                        chat.lines.get(i).map(|e| &e.line),
+                        Some(ChatLine::Assistant(_))
+                    ) {
+                        chat.lines.remove(i);
+                    }
+                }
+            }
             ChatEvent::Assistant(t) => {
                 match chat.streaming.take().and_then(|i| chat.lines.get_mut(i)) {
                     Some(ChatEntry {
@@ -1849,6 +1859,7 @@ impl eframe::App for FerroApp {
 
     fn on_exit(&mut self) {
         crate::ui::dock::save_layout(self);
+        self.console.local_server = None;
     }
 }
 

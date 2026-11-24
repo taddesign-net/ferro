@@ -107,10 +107,16 @@ pub const SLASH_COMMANDS: [(&str, &str); 7] = [
     ("/help", "Commands and keys"),
     ("/clear", "Clear the conversation"),
     ("/model", "Show or switch the model: /model <name>"),
-    ("/connect", "Connect Claude, ChatGPT (Codex) or an API key"),
+    (
+        "/connect",
+        "Connect an AI: Claude, ChatGPT, Local AI or an API key",
+    ),
     ("/capture", "Attach a capture of the viewport"),
     ("/agents", "Agents connected through Ferro Link"),
-    ("/settings", "Chat settings: provider, model, endpoint, key"),
+    (
+        "/settings",
+        "Advanced AI settings: provider, model, endpoint, key",
+    ),
 ];
 
 /// Parse `line` as a console command. `None` when it is a message for the
@@ -156,10 +162,10 @@ pub const HELP: &str = "\
 - `/help` this list
 - `/clear` clear the conversation
 - `/model [name]` show the provider and model, or switch to *name*
-- `/connect` use your Claude or ChatGPT subscription, or an API key
+- `/connect` connect an AI: Claude, ChatGPT, Local AI or an API key
 - `/capture` attach a capture of the viewport
 - `/agents` agents connected through Ferro Link
-- `/settings` chat settings (provider, model, endpoint, key)
+- `/settings` advanced AI settings (provider, model, endpoint, key)
 
 **Keys**: Enter send · Shift+Enter new line · Up / Down history · `@` mention an element, level or view · paste or drop images";
 
@@ -632,19 +638,6 @@ fn buttons(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
         .clicked()
     {
         actions.push(Request::Capture);
-    }
-    let s = &app.chat.settings;
-    let model = if s.model.is_empty() {
-        "no model"
-    } else {
-        &s.model
-    };
-    if ui
-        .add(egui::Button::new(small(model)).frame(false))
-        .on_hover_text("Chat settings: provider, model, endpoint, key (/model, /settings)")
-        .clicked()
-    {
-        app.chat.show_settings = true;
     }
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if app.chat.busy {

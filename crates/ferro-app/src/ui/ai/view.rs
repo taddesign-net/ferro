@@ -1,9 +1,8 @@
 //! The AI Console conversation: message bubbles (the user's on the right,
 //! Ferro AI's on the left with the logo), tool-call steps, the open
-//! proposal, the empty state with suggested prompts, *Connect your AI* and
+//! proposal, the empty state with suggested prompts, the guided setup and
 //! *Connected agents*.
 
-use super::connect::AgentApp;
 use super::{composer, markdown, Request};
 use crate::app::{ChatEntry, ChatLine, FerroApp, ToolStatus};
 use crate::theme;
@@ -183,11 +182,8 @@ pub(super) fn scrollback(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Ve
             if !app.console.agents.is_empty() {
                 agents_strip(app, ui);
             }
-            let first_run = !app.chat.settings.is_ready() && app.console.agents.is_empty();
-            if app.console.show_connect || (first_run && app.chat.lines.is_empty()) {
-                connect_card(app, ui, actions);
-            }
-            if app.chat.lines.is_empty() {
+            let setup_open = app.console.setup.open();
+            if app.chat.lines.is_empty() && !setup_open {
                 empty_state(app, ui, actions);
             }
             let now = crate::app::now_ms();
@@ -254,6 +250,9 @@ pub(super) fn scrollback(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Ve
             if app.proposal.is_some() {
                 proposal_card(app, ui, actions);
             }
+            if setup_open {
+                super::setup::frame(ui, |ui| super::setup::show(app, ui, actions));
+            }
             ui.add_space(6.0);
         });
 }
@@ -267,7 +266,7 @@ fn avatar(ui: &mut egui::Ui) {
 }
 
 /// A left-side row: the avatar (or its space) and `add` beside it.
-fn assistant_row(ui: &mut egui::Ui, with_avatar: bool, add: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn assistant_row(ui: &mut egui::Ui, with_avatar: bool, add: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         if with_avatar {
@@ -377,7 +376,7 @@ fn assistant_bubble(
     });
 }
 
-fn small_link(ui: &mut egui::Ui, s: &str) -> egui::Response {
+pub(super) fn small_link(ui: &mut egui::Ui, s: &str) -> egui::Response {
     let t = theme::of(ui);
     ui.add(egui::Button::new(RichText::new(s).small().color(t.primary)).frame(false))
 }
@@ -625,7 +624,7 @@ fn tool_step(
     }
 }
 
-fn json_block(ui: &mut egui::Ui, s: &str) {
+pub(super) fn json_block(ui: &mut egui::Ui, s: &str) {
     let t = theme::of(ui);
     egui::Frame::new()
         .fill(t.primary_tint)
@@ -782,8 +781,8 @@ fn agents_strip(app: &FerroApp, ui: &mut egui::Ui) {
         });
 }
 
-/// One big choice button of *Connect your AI*.
-fn big_button(ui: &mut egui::Ui, title: &str, sub: &str) -> egui::Response {
+/// One big choice button of the guided setup.
+pub(super) fn big_button(ui: &mut egui::Ui, title: &str, sub: &str) -> egui::Response {
     let t = theme::of(ui);
     egui::Frame::new()
         .fill(t.bg)
@@ -798,162 +797,6 @@ fn big_button(ui: &mut egui::Ui, title: &str, sub: &str) -> egui::Response {
         .response
         .interact(egui::Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
-fn connect_card(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
-    let t = theme::of(ui);
-    egui::Frame::new()
-        .fill(t.surface)
-        .stroke(Stroke::new(1.0, t.line))
-        .corner_radius(10.0)
-        .inner_margin(egui::Margin::same(12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Connect your AI").size(15.0).color(t.text));
-                if app.console.show_connect {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if small_link(ui, "Close").clicked() {
-                            app.console.show_connect = false;
-                        }
-                    });
-                }
-            });
-            let det = app.console.detected.clone().unwrap_or_default();
-            if big_button(
-                ui,
-                "Use my Claude subscription",
-                "Add Ferro to Claude Code or Claude Desktop, then chat there: Claude drives this Ferro.",
-            )
-            .clicked()
-            {
-                app.console.connect_open = Some(AgentApp::ClaudeCode);
-            }
-            if app.console.connect_open == Some(AgentApp::ClaudeCode) {
-                ui.indent("ai_connect_claude", |ui| {
-                    register_row(app, ui, AgentApp::ClaudeCode, det.claude_cli.as_deref(), actions);
-                    match &det.desktop_config {
-                        Some(p) => {
-                            ui.label(RichText::new(format!("Claude Desktop: {}", p.display())).small().color(t.text_weak));
-                            if app.console.desktop_preview.is_none() {
-                                if ui.button("Add Ferro to Claude Desktop…").clicked() {
-                                    actions.push(Request::PreviewDesktop);
-                                }
-                            } else {
-                                desktop_preview(app, ui, actions);
-                            }
-                        }
-                        None => {
-                            ui.label(RichText::new("Claude Desktop not found.").small().color(t.text_weak));
-                        }
-                    }
-                });
-            }
-            if big_button(
-                ui,
-                "Use my ChatGPT subscription",
-                "Add Ferro to the Codex CLI, then chat there: Codex drives this Ferro.",
-            )
-            .clicked()
-            {
-                app.console.connect_open = Some(AgentApp::Codex);
-            }
-            if app.console.connect_open == Some(AgentApp::Codex) {
-                ui.indent("ai_connect_codex", |ui| {
-                    register_row(app, ui, AgentApp::Codex, det.codex_cli.as_deref(), actions);
-                });
-            }
-            if big_button(
-                ui,
-                "API key",
-                "Chat here with your own Anthropic or OpenAI key, or a local model (Ollama).",
-            )
-            .clicked()
-            {
-                app.chat.show_settings = true;
-            }
-            if let Some((ok, m)) = &app.console.connect_note {
-                let c = if *ok { t.primary } else { ui.visuals().error_fg_color };
-                ui.add(egui::Label::new(RichText::new(m).small().color(c)).wrap());
-            }
-            ui.label(
-                RichText::new(
-                    "Ferro never signs in to claude.ai or ChatGPT: your subscription stays in Anthropic's or OpenAI's own app, which talks to Ferro through MCP and Ferro Link.",
-                )
-                .small()
-                .italics()
-                .color(t.text_weak),
-            );
-        });
-}
-
-fn register_row(
-    app: &FerroApp,
-    ui: &mut egui::Ui,
-    which: AgentApp,
-    cli: Option<&std::path::Path>,
-    actions: &mut Vec<Request>,
-) {
-    let t = theme::of(ui);
-    let Some(cli) = cli else {
-        let how = match which {
-            AgentApp::Codex => "Codex CLI not found. Install it (npm i -g @openai/codex), sign in with ChatGPT, then press Detect again.",
-            _ => "Claude Code not found. Install it (claude.ai/download or npm i -g @anthropic-ai/claude-code), then press Detect again.",
-        };
-        ui.label(RichText::new(how).small().color(t.text_weak));
-        if ui.small_button("Detect again").clicked() {
-            actions.push(Request::Detect);
-        }
-        return;
-    };
-    let call = match which {
-        AgentApp::Codex => super::connect::codex_add(cli, &super::connect::mcp_server_path()),
-        _ => super::connect::claude_code_add(cli, &super::connect::mcp_server_path()),
-    };
-    ui.label(
-        RichText::new(call.display())
-            .monospace()
-            .small()
-            .color(t.text),
-    );
-    let busy = app.console.registering;
-    if ui
-        .add_enabled(
-            !busy,
-            egui::Button::new(format!("Add Ferro to {}", which.label())),
-        )
-        .on_hover_text("Runs the command above once")
-        .clicked()
-    {
-        actions.push(Request::Register(which));
-    }
-}
-
-fn desktop_preview(app: &FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
-    let Some((path, text)) = &app.console.desktop_preview else {
-        return;
-    };
-    let t = theme::of(ui);
-    ui.label(
-        RichText::new(format!(
-            "This will be written to {} (the old file is kept as .bak):",
-            path.display()
-        ))
-        .small()
-        .color(t.text_weak),
-    );
-    egui::ScrollArea::vertical()
-        .id_salt("ai_desktop_preview")
-        .max_height(160.0)
-        .show(ui, |ui| json_block(ui, text));
-    ui.horizontal(|ui| {
-        if ui.button("Write").clicked() {
-            actions.push(Request::WriteDesktop);
-        }
-        if ui.button("Cancel").clicked() {
-            actions.push(Request::CancelDesktop);
-        }
-    });
 }
 
 #[cfg(test)]

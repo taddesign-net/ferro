@@ -29,3 +29,9 @@ uuid = { version = "1", features = ["v4"] }
 ureq = { version = "3", features = ["json"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 base64 = "0.23"
+# sha256 of local AI downloads; already in the build through ureq (rustls).
+ring = "0.17"
+
+[target.'cfg(unix)'.dependencies]
+# Memory and free disk space probes for local AI.
+libc = "0.2"
