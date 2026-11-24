@@ -315,9 +315,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
   - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>*
   - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection
-- [ ] **M7-2 Logo and Start screen**
-  - [ ] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
-  - [ ] M7-2.2 Start screen: project templates, Open, recent projects; File → Home
+- [x] **M7-2 Logo and Start screen**
+  - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
+  - [x] M7-2.2 Start screen: project templates, Open, recent projects; File → Home
 - [ ] **M7-3 View Cube and orbit style**
   - [ ] M7-3.1 Clickable faces / edges / corners with animation, home
   - [ ] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
