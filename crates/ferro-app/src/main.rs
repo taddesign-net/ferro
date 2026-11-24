@@ -10,6 +10,7 @@ mod app_settings;
 mod camera;
 mod keymap;
 mod link;
+mod local_ai;
 mod logo;
 mod material_editor;
 mod render;

@@ -836,3 +836,22 @@ fn ux_free3d_tab_finish_button_and_double_click() {
     assert_eq!(h.app.session.undo_name(), Some("create_walls"));
     assert!(!h.app.tool.is_active());
 }
+
+/// The Ribbon has no AI tab, only one AI button, which opens the AI
+/// Console with the guided setup (ADR 0010, third AI amendment).
+#[test]
+#[ignore]
+fn ux_one_ai_button_opens_the_setup() {
+    use super::dock::DockPanel;
+    use super::ribbon::{RibbonTab, QUICK_ROW, TAB_ROW};
+    assert!(RibbonTab::FIXED.iter().all(|t| t.label() != "AI"));
+    let mut h = Harness::new("ai-button");
+    super::dock::close_panel(&mut h.app, DockPanel::AiConsole);
+    h.frames(2);
+    assert!(!h.app.dock.is_open(DockPanel::AiConsole));
+    h.click(Pos2::new(1440.0 - 8.0 - 26.0, QUICK_ROW + TAB_ROW / 2.0));
+    h.frames(3);
+    assert!(h.app.dock.is_open(DockPanel::AiConsole));
+    assert_eq!(h.app.console.setup, super::ai::setup::Step::Choose);
+    let _ = std::fs::remove_dir_all(&h.home);
+}

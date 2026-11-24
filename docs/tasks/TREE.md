@@ -624,7 +624,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-11.9 Ghost preview (owner item 4): Move, Rotate, Scale, Mirror, Align draw the result as a translucent ghost with the original in place; Mirror and Align wait for a confirming click or Enter, Esc goes back one pick (ADR 0017 amendment) @agent-edit-ux · branch `m7/w3-edit-ux`
     - accept: `cargo test -p ferro-app ux_mirror_shows_a_ghost_until_confirmed -- --ignored` passes (no document change before Enter)
 
-- [x] **M7-10 AI panel** (ADR 0010, second amendment): the AI Console becomes a chat @agent-ai-panel · branch `m7/ai-panel`
+- [~] **M7-10 AI panel** (ADR 0010, second and third amendments): the AI Console becomes a chat @agent-ai-panel · branch `m7/ai-panel`
   - [x] M7-10.1 Chat view: bubbles (user right, Ferro AI left with the logo), Markdown subset, streaming, tool steps with JSON and element links, inline proposal Accept / Reject, Copy / Retry, times on hover, suggested prompts @agent-ai-panel
     - accept: `cargo test -p ferro-app ai_console_smoke -- --ignored` passes; on screen an answer streams, a step link selects and zooms to the element
   - [x] M7-10.2 Composer: multiline, Enter / Shift+Enter, history, `/` command popup, `@` mention popup (levels, views, elements; ids sent to the model) @agent-ai-panel
@@ -636,6 +636,16 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-10.5 Connect your AI: Claude Code / Claude Desktop / Codex CLI MCP registration (command or config shown first, run off the UI thread), API key settings with Anthropic / OpenAI / Ollama presets, Connected agents with live tool calls @agent-ai-panel
     - accept: `cargo test -p ferro-app connect` passes (commands and config patch built, never run); on screen *Add Ferro to Claude Code* registers the server and Claude's calls show under Connected agents
     - note: no consumer-subscription login inside Ferro (ADR 0010 second amendment §5)
+  - [x] M7-10.6 One *AI* button on the Ribbon (tab row, right) replaces the *AI* tab; Start screen and command search open the AI Console; agent-change mode and advanced settings move to the status pill (ADR 0010 third amendment §1–2) @agent-ai-agents · branch `m7/w3-ai-onboard`
+    - accept: `cargo test -p ferro-app ux_one_ai_button_opens_the_setup -- --ignored` passes; on screen the Ribbon has no AI tab and the AI button opens the panel
+  - [x] M7-10.7 Guided setup in the chat: Use Claude / Use ChatGPT / Local AI / API key as Ferro messages with big buttons; detect, one click, test call, success; failures stay with Try again; details behind Advanced (ADR 0010 third amendment §3) @agent-ai-agents · branch `m7/w3-ai-onboard`
+    - accept: `cargo test -p ferro-app setup` passes (state machine, initial step, pill, probe events); `cargo test -p ferro-app ai_console_smoke -- --ignored` draws every step
+  - [x] M7-10.8 Local AI: pinned manifest (Qwen3.5 9B / 4B / 2B Q4_K_M, llama.cpp b12676) with sha256; memory / GPU / disk probe and recommendation; resumable verified downloads into `~/.ferro/models`; `llama-server` child process; Ollama detection (ADR 0010 third amendment §4) @agent-ai-agents · branch `m7/w3-ai-onboard`
+    - accept: `cargo test -p ferro-app local_ai` passes: resume from a part, a dropped connection resumes, a source ignoring ranges restarts, a bad checksum deletes the part, no space refused, pause keeps the part, Range resume over a loopback HTTP server, install from `file://` sources; no outside network
+  - [x] M7-10.9 Small-model chat: at most 16 tools per message from the user's words (English, Vietnamese), thinking off for the local server, Hermes / Qwen3-Coder text tool calls recovered, one-line test call (`ping`) @agent-ai-agents · branch `m7/w3-ai-onboard`
+    - accept: `cargo test -p ferro-app ai::` passes (`small_models_get_relevant_tools`, `text_tool_calls_are_recovered`, `local_turns_send_few_tools_without_thinking_and_parse_text_calls`, `ping_checks_the_connection`)
+  - [ ] M7-10.10 Golden tool-call prompts (about 20, English and Vietnamese) against the pinned llama.cpp build with Qwen3.5 4B and 9B; in-house Vietnamese check before the default is locked (ADR 0010 third amendment, consequences) @agent-ai-agents
+    - accept: a script under `scripts/` runs the prompts against a local `llama-server` and reports the tool chosen per prompt; at least 18 of 20 correct on 9B
 
 - [ ] **M7-14 MEP** ([ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md): connectors, connections, pipes, ducts, cable trays, conduits, flex, automatic fittings, systems; calculation, electrical circuits and auto-route stay out, §1)
   - [x] M7-14.1 ADR 0019, glossary terms, catalog § MEP, team ownership · coordinator @agent-mep · branch `m7/w3-mep`

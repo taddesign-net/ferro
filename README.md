@@ -122,8 +122,8 @@ door and two windows on the south side, and a floor slab."* The walls appear in
 the open app as a proposal; click **Accept** or **Reject**. (Without the app
 open, ferro-mcp works on its own copy: ask it to save to `~/house.fro`.)
 
-Prefer to stay in the app? **AI ▸ Chat settings** takes your own Anthropic key,
-or the address of an OpenAI-compatible server such as a local Ollama.
+Prefer to stay in the app? Click **AI** at the right of the Ribbon tabs: the chat walks you
+through Claude, ChatGPT, a free Local AI that runs offline, or your own API key.
 
 ## Roadmap
 

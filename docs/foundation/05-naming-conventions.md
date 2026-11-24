@@ -187,6 +187,8 @@ for the same concept.
 | Element editing | The app state entered by double-clicking an element that is neither a Form nor typed: it stays selected with its grips, everything else ghosted, only it can be picked; Finish or Cancel leaves (Revit Edit Group) | Isolate mode, Focus mode |
 | Ghost preview | The translucent accent copy of a transform command's result (Move, Rotate, Scale, Mirror, Align) drawn while the original stays in place; Mirror and Align wait for a confirming click or Enter (ADR 0017 amendment) | Phantom, Shadow copy, Live move |
 | AI Console | The dock panel for chatting with agents (chat UI: bubbles, tool steps, proposals, composer with attachments; ADR 0010 second amendment) | Chat window, Terminal (alone), Assistant panel |
+| Guided setup | The AI Console's step-by-step connection flow, shown as chat messages with big buttons: Claude, ChatGPT, Local AI or an API key, each tested before it counts (ADR 0010 third amendment) | Wizard, Onboarding, Login |
+| Local AI | A small open model Ferro downloads after install and runs on the user's computer with `llama-server`, pinned with its sha256 in the manifest (ADR 0010 third amendment) | Offline model, On-device AI, Embedded LLM |
 
 Adding a term requires adding it here first.
 

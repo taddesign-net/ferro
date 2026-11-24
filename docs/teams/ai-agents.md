@@ -5,14 +5,14 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
 ## Owns
 - `crates/ferro-mcp/**`
 - `crates/ferro-tools/**`
-- `crates/ferro-app/src/{ai.rs,link.rs,app/python.rs,app/plugins.rs,ui/ai/**}`
+- `crates/ferro-app/src/{ai.rs,link.rs,app/python.rs,app/plugins.rs,ui/ai/**,local_ai/**}`
 - `python/**`, `scripts/gen_python.py`, `docs/plugins/**`
 
 ## Read first
 - Foundation 06 §6.2 and 04 §4.5 (`ferro.python.*`, `ferro.link.*`).
 - D-17, D-26, D-44…D-47, D-61, D-65, D-80.
 - ADR 0001 §14–17, ADR 0005 (with its notes), ADR 0009, ADR 0010 (AI panel,
-  second amendment), ADR 0020 §2.5 (`with_default_workset`), §3.7 (agents
+  second and third amendments), ADR 0020 §2.5 (`with_default_workset`), §3.7 (agents
   use the user's ownership), §8.
 
 ## Rules
@@ -29,6 +29,9 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
 - Queue writes during a script run. Refuse them with `ferro.python.busy`.
 - Pass the run token in argv.
 - Let the plugin loader crash.
+- Put AI settings on the Ribbon: it has one *AI* button; connecting is the guided setup in the chat.
+- Load a downloaded model or runtime that does not match its manifest sha256, or use an unpinned URL.
+- Touch the network in tests: downloads are tested with `file://` sources and a loopback server.
 
 ## Lessons
 - M5-14.4.2/.7: how `run_python` runs a script.
@@ -46,6 +49,7 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
   - Zip installs are guarded against zip-slip, with at most 10 000 entries.
   - Hot reload polls once per second.
 - M5-14.6: every summary row carries `body`, so the SDK picks its wrapper in one call.
+- M7-10.6–.9: the guided setup is a pure state machine (`ui::ai::setup::next`) with side effects in the panel. A route counts as connected only after a test call (Claude / Codex: the agent's first Ferro Link call). Local AI runs `llama-server` as a child process; small models get at most 16 tools a message, and text tool calls are recovered.
 - M7-10: subscriptions are reached only through MCP registration (`claude mcp add`, `codex mcp add`, Claude Desktop config); Ferro never captures claude.ai / ChatGPT OAuth tokens or runs `claude -p` / `codex exec` as its backend, because Anthropic's and OpenAI's terms don't allow third-party apps to offer consumer-subscription login.
 
 ## Interfaces
@@ -63,6 +67,9 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
 ```
 cargo test -p ferro-mcp
 cargo test -p ferro-tools
+cargo test -p ferro-app local_ai
+cargo test -p ferro-app setup
+cargo test -p ferro-app ux_one_ai_button -- --ignored
 python3 -m unittest discover -s python/tests
 python3 scripts/gen_python.py --check
 cargo run -q -p ferro-mcp -- --tools-json

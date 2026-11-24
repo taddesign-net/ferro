@@ -6,30 +6,34 @@
 //! `/` commands and `@` mentions.
 //!
 //! The in-app chat uses the backend in `app.rs` (`send_chat`, `poll_chat`)
-//! with the user's own API key or a local model; its tool calls go through
-//! Ferro Link like any agent's. *Connect your AI* registers Ferro's MCP
-//! server in Claude Code, Claude Desktop or the Codex CLI so the user can
-//! chat there with their own subscription; those agents show under
-//! *Connected agents* with their live tool calls.
+//! with the user's own API key, their Ollama, or the local model Ferro
+//! downloaded; its tool calls go through Ferro Link like any agent's.
+//! Connecting is a guided setup inside the chat ([`setup`]): Claude or
+//! ChatGPT through MCP registration in their own apps, Local AI, or an API
+//! key. External agents show under *Connected agents* with their live
+//! tool calls.
 
 pub mod attach;
 pub mod composer;
 pub mod connect;
 pub mod markdown;
+pub mod setup;
 pub mod view;
 
-use crate::ai::{AiSettings, Provider};
+use crate::ai::{AiSettings, Provider, Route};
 use crate::app::{ChatLine, FerroApp};
+use crate::local_ai::{self, server::LocalServer, InstallEvent};
 use crate::theme;
-use crate::ui::icons::{self, Icon};
 use attach::Attachment;
 use composer::{parse_slash, InputHistory, Slash};
 use connect::{AgentApp, Detected};
 use eframe::egui::{self, ColorImage, RichText, Stroke};
 use ferro_core::ElementId;
 use ferro_tools::link::AgentInfo;
+use setup::{Event, Step};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
@@ -78,6 +82,16 @@ enum Job {
     Shot(Arc<ColorImage>, egui::Rect, f32),
     /// An MCP registration finished.
     Registered(AgentApp, Result<String, String>),
+    /// What this computer can run, and the user's Ollama models.
+    Probed(local_ai::probe::Hardware, Option<Vec<String>>),
+    /// Local AI install progress.
+    Install(InstallEvent),
+    /// The local AI install finished.
+    Installed(Result<local_ai::Installed, local_ai::download::DownloadError>),
+    /// The local model server started.
+    ServerUp(Result<LocalServer, String>),
+    /// A connection test finished.
+    Tested(Result<String, String>),
 }
 
 /// AI Console state kept on the app between frames.
@@ -90,12 +104,22 @@ pub struct ConsoleState {
     pub activity: VecDeque<AgentCall>,
     /// Move keyboard focus to the input on the next frame.
     pub focus_input: bool,
-    /// Show *Connect your AI* (also shown on first run).
-    pub show_connect: bool,
-    /// The *Connect your AI* choice opened.
-    pub connect_open: Option<AgentApp>,
-    /// Agent apps found on this computer (looked up when the card shows).
+    /// The guided setup's step.
+    pub setup: Step,
+    /// `setup` was read from the saved settings.
+    pub setup_loaded: bool,
+    /// Agent apps found on this computer (looked up by the setup).
     pub detected: Option<Detected>,
+    /// What the last probe found (kept to re-plan for another model).
+    pub hardware: Option<local_ai::probe::Hardware>,
+    /// The user's Ollama model found by the last probe.
+    pub ollama: Option<String>,
+    /// The running local model server.
+    pub local_server: Option<LocalServer>,
+    /// The local model server is starting.
+    pub local_starting: bool,
+    /// Set to pause the local AI download.
+    pub install_cancel: Arc<AtomicBool>,
     /// Outcome of the last registration: success and message.
     pub connect_note: Option<(bool, String)>,
     /// Claude Desktop config shown before writing: path and new text.
@@ -125,9 +149,14 @@ impl Default for ConsoleState {
             agents: Vec::new(),
             activity: VecDeque::new(),
             focus_input: false,
-            show_connect: false,
-            connect_open: None,
+            setup: Step::Choose,
+            setup_loaded: false,
             detected: None,
+            hardware: None,
+            ollama: None,
+            local_server: None,
+            local_starting: false,
+            install_cancel: Arc::new(AtomicBool::new(false)),
             connect_note: None,
             desktop_preview: None,
             registering: false,
@@ -223,6 +252,12 @@ impl ConsoleState {
     }
 }
 
+/// Open (or focus) the AI Console and put the cursor in its input.
+pub fn open(app: &mut FerroApp) {
+    crate::ui::dock::open_panel(app, crate::ui::dock::DockPanel::AiConsole);
+    app.console.focus_input = true;
+}
+
 // ------------------------------------------------------------ actions
 
 /// What the user asked for in the panel this frame.
@@ -237,8 +272,8 @@ pub(super) enum Request {
     Capture,
     Suggest(String),
     ShowElement(ElementId),
-    Detect,
-    Register(AgentApp),
+    Setup(Event),
+    LocalModel(&'static str),
     PreviewDesktop,
     WriteDesktop,
     CancelDesktop,
@@ -268,7 +303,7 @@ fn run_slash(app: &mut FerroApp, ctx: &egui::Context, cmd: Slash) {
                 if s.is_ready() {
                     "ready"
                 } else {
-                    "not connected (/connect or /settings)"
+                    "not connected (/connect)"
                 }
             );
             note(app, m);
@@ -281,7 +316,7 @@ fn run_slash(app: &mut FerroApp, ctx: &egui::Context, cmd: Slash) {
             };
             note(app, format!("Model set to `{name}` ({saved})."));
         }
-        Slash::Connect => app.console.show_connect = true,
+        Slash::Connect => setup_event(app, ctx, Event::Change),
         Slash::Capture => capture(app, ctx),
         Slash::Agents => {
             let mut m = match app.link.port() {
@@ -348,10 +383,13 @@ fn submit(app: &mut FerroApp, ctx: &egui::Context) {
     app.console.history.push(&line);
     app.console.notice = None;
     if !app.chat.settings.is_ready() {
-        app.chat.push(ChatLine::Error(
-            "No model connected. Type /connect to use your Claude or ChatGPT subscription, or add an API key or a local model in /settings.".into(),
-        ));
-        app.console.show_connect = true;
+        let m = match app.console.setup {
+            Step::Done(Route::Claude) => "You connected Claude: type your request in Claude Code or Claude Desktop and its steps show here. To chat here instead, click the status at the top and choose Change AI.",
+            Step::Done(Route::Codex) => "You connected ChatGPT: type your request in Codex and its steps show here. To chat here instead, click the status at the top and choose Change AI.",
+            Step::Done(Route::Local) => "The local model is still starting; send again in a moment.",
+            _ => "Connect an AI first: pick one of the choices above.",
+        };
+        app.chat.push(ChatLine::Error(m.into()));
         return;
     }
     let attachments = std::mem::take(&mut app.chat.attachments);
@@ -402,18 +440,306 @@ fn poll_jobs(app: &mut FerroApp, ctx: &egui::Context) {
             }
             Job::Registered(which, r) => {
                 app.console.registering = false;
-                app.console.connect_note = Some(match r {
-                    Ok(m) => (
-                        true,
-                        format!(
-                            "Ferro was added to {}. Open it and ask, e.g. \"draw a 5 m wall in Ferro\"; its tool calls show under Connected agents. {m}",
-                            which.label()
-                        ),
-                    ),
-                    Err(m) => (false, format!("{}: {m}", which.label())),
-                });
+                let r = r.map(|_| ()).map_err(|m| format!("{}: {m}", which.label()));
+                setup_event(app, ctx, Event::Registered(r));
+            }
+            Job::Probed(hw, models) => {
+                app.console.hardware = Some(hw);
+                app.console.ollama = models.and_then(|m| local_ai::server::pick_ollama_model(&m));
+                let ev = setup::probed_event(&hw, app.console.ollama.clone(), None, &on_disk);
+                setup_event(app, ctx, ev);
+            }
+            Job::Install(e) => setup_event(app, ctx, Event::Progress(e)),
+            Job::Installed(Ok(_)) => setup_event(app, ctx, Event::Installed),
+            Job::Installed(Err(local_ai::download::DownloadError::Cancelled)) => {
+                let m = local_ai::download::DownloadError::Cancelled.to_string();
+                setup_event(app, ctx, Event::Paused(m));
+            }
+            Job::Installed(Err(e @ local_ai::download::DownloadError::Network(_))) => {
+                setup_event(app, ctx, Event::Paused(e.to_string()));
+            }
+            Job::Installed(Err(e)) => setup_event(app, ctx, Event::DownloadFailed(e.to_string())),
+            Job::ServerUp(r) => {
+                app.console.local_starting = false;
+                let ok = match r {
+                    Ok(server) => {
+                        app.chat.settings.base_url = server.base_url();
+                        app.console.local_server = Some(server);
+                        Ok(())
+                    }
+                    Err(m) => Err(m),
+                };
+                if matches!(app.console.setup, Step::Local(setup::Local::Starting(_))) {
+                    setup_event(app, ctx, Event::ServerUp(ok));
+                } else if let Err(m) = ok {
+                    app.console.setup =
+                        Step::Local(setup::Local::Failed(format!("Local AI did not start: {m}")));
+                }
+            }
+            Job::Tested(r) => setup_event(app, ctx, Event::Tested(r)),
+        }
+    }
+}
+
+/// Bytes of `m` already downloaded, bytes of runtime still to fetch, and
+/// whether model and runtime are both installed.
+fn on_disk(m: &'static local_ai::manifest::ModelEntry) -> (u64, u64, bool) {
+    let Some(dir) = local_ai::models_dir() else {
+        return (0, 0, false);
+    };
+    let rt = local_ai::manifest::this_runtime();
+    let rt_bytes = match rt {
+        Some(rt) if local_ai::server::installed_binary(&dir, rt).is_none() => rt.size_bytes,
+        _ => 0,
+    };
+    let installed = rt.is_some_and(|rt| local_ai::installed(&dir, m, rt).is_some());
+    let model = local_ai::model_path(&dir, m);
+    (
+        local_ai::download::resumable_bytes(&model),
+        rt_bytes,
+        installed,
+    )
+}
+
+/// Apply a setup event and start the work it asks for.
+fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
+    let before = app.console.setup.clone();
+    let after = setup::next(before.clone(), ev.clone());
+    app.console.setup = after.clone();
+    let spawn = |app: &FerroApp, f: Box<dyn FnOnce() -> Job + Send>| {
+        let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(f());
+            repaint.request_repaint();
+        });
+    };
+    match (&ev, &after) {
+        (Event::Back, Step::Choose) | (Event::Change, Step::Choose) => {
+            app.console.connect_note = None;
+            app.console.desktop_preview = None;
+            if !matches!(before, Step::Done(_)) {
+                restore_settings(app);
             }
         }
+        (Event::Pick(r @ (Route::Claude | Route::Codex)), Step::Sub(..)) => {
+            let det = connect::detect();
+            let found = match r {
+                Route::Codex => det.codex_cli.is_some(),
+                _ => det.claude_cli.is_some(),
+            };
+            app.console.detected = Some(det);
+            app.console.setup = setup::next(after, Event::Detected(found));
+        }
+        (Event::Register, Step::Sub(r, setup::Sub::Registering)) => {
+            let which = if *r == Route::Codex {
+                AgentApp::Codex
+            } else {
+                AgentApp::ClaudeCode
+            };
+            let det = app.console.detected.clone().unwrap_or_default();
+            let mcp = connect::mcp_server_path();
+            let call = match which {
+                AgentApp::Codex => det.codex_cli.map(|c| connect::codex_add(&c, &mcp)),
+                _ => det.claude_cli.map(|c| connect::claude_code_add(&c, &mcp)),
+            };
+            let Some(call) = call else {
+                app.console.setup = setup::next(
+                    app.console.setup.clone(),
+                    Event::Registered(Err(format!("{} was not found", which.label()))),
+                );
+                return;
+            };
+            app.console.registering = true;
+            spawn(
+                app,
+                Box::new(move || Job::Registered(which, connect::run(&call))),
+            );
+        }
+        (Event::Registered(Ok(())), Step::Sub(r, _)) => {
+            app.chat.settings.route = Some(*r);
+            save_settings(app);
+        }
+        (Event::Pick(Route::Local), Step::Local(setup::Local::Probing)) => {
+            spawn(
+                app,
+                Box::new(|| {
+                    let dir = local_ai::models_dir().unwrap_or_default();
+                    Job::Probed(
+                        local_ai::probe::probe(&dir),
+                        local_ai::server::detect_ollama(),
+                    )
+                }),
+            );
+        }
+        (Event::Download, Step::Local(setup::Local::Downloading { model, .. })) => {
+            let (Some(dir), Some(rt), Some(m)) = (
+                local_ai::models_dir(),
+                local_ai::manifest::this_runtime(),
+                local_ai::manifest::model(model),
+            ) else {
+                app.console.setup = setup::next(
+                    app.console.setup.clone(),
+                    Event::DownloadFailed(
+                        "Local AI is not available for this computer yet.".into(),
+                    ),
+                );
+                return;
+            };
+            let cancel = app.console.install_cancel.clone();
+            cancel.store(false, Ordering::Relaxed);
+            let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let free = local_ai::probe::free_space(&dir)
+                    .or_else(|| dir.parent().and_then(local_ai::probe::free_space));
+                let mut last = std::time::Instant::now();
+                let r = local_ai::install(&dir, m, rt, free, &mut |e| {
+                    let urgent = !matches!(e, InstallEvent::Bytes { .. });
+                    if urgent || last.elapsed().as_millis() > 150 {
+                        last = std::time::Instant::now();
+                        let _ = tx.send(Job::Install(e));
+                        repaint.request_repaint();
+                    }
+                    !cancel.load(Ordering::Relaxed)
+                });
+                let _ = tx.send(Job::Installed(r));
+                repaint.request_repaint();
+            });
+        }
+        (Event::Pause, _) => app.console.install_cancel.store(true, Ordering::Relaxed),
+        (_, Step::Local(setup::Local::Starting(model)))
+            if !matches!(before, Step::Local(setup::Local::Starting(_))) =>
+        {
+            start_local_server(app, ctx, model);
+        }
+        (Event::ServerUp(Ok(())), Step::Local(setup::Local::Testing(_))) => {
+            let mut cfg = AiSettings::local(
+                app.console
+                    .local_server
+                    .as_ref()
+                    .map_or("", |s| s.model_id.as_str()),
+            );
+            cfg.base_url = app.chat.settings.base_url.clone();
+            app.chat.settings = cfg.clone();
+            spawn(
+                app,
+                Box::new(move || Job::Tested(crate::ai::ping(&cfg, &crate::ai::http_post))),
+            );
+        }
+        (Event::UseOllama(m), Step::Local(setup::Local::Testing(_))) => {
+            let cfg = AiSettings::ollama(m);
+            app.chat.settings = cfg.clone();
+            spawn(
+                app,
+                Box::new(move || Job::Tested(crate::ai::ping(&cfg, &crate::ai::http_post))),
+            );
+        }
+        (Event::TestKey, Step::ApiKey(setup::KeyForm::Testing)) => {
+            let mut cfg = app.chat.settings.clone();
+            cfg.route = Some(Route::ApiKey);
+            cfg.local_model.clear();
+            app.chat.settings = cfg.clone();
+            spawn(
+                app,
+                Box::new(move || Job::Tested(crate::ai::ping(&cfg, &crate::ai::http_post))),
+            );
+        }
+        (Event::Tested(Ok(_)) | Event::AgentSeen, Step::Done(r)) => {
+            if matches!(r, Route::ApiKey | Route::Local | Route::Ollama) {
+                app.chat.settings.route = Some(*r);
+                save_settings(app);
+            }
+            if *r != Route::Local {
+                app.console.local_server = None;
+            }
+            let (label, _) =
+                setup::pill(&after, &app.chat.settings, true, app.console.agents.len());
+            let m = match r {
+                Route::Claude | Route::Codex => format!(
+                    "**Connected: {label}.** Your requests in that app now work on this model; its steps show here."
+                ),
+                _ => format!(
+                    "**Connected: {label}.** Ask me to model something, e.g. \"Tạo tường 5 m\" or \"Add a level 3.3 m above the top one\"."
+                ),
+            };
+            app.chat.push(ChatLine::Note(m));
+        }
+        _ => {}
+    }
+}
+
+/// Start the local model server for `model_id` in the background.
+fn start_local_server(app: &mut FerroApp, ctx: &egui::Context, model_id: &str) {
+    if app.console.local_starting {
+        return;
+    }
+    let (Some(dir), Some(rt), Some(m)) = (
+        local_ai::models_dir(),
+        local_ai::manifest::this_runtime(),
+        local_ai::manifest::model(model_id),
+    ) else {
+        let _ = app.console.jobs_tx.send(Job::ServerUp(Err(
+            "Local AI is not available for this computer yet.".into(),
+        )));
+        return;
+    };
+    let Some(inst) = local_ai::installed(&dir, m, rt) else {
+        let _ = app.console.jobs_tx.send(Job::ServerUp(Err(
+            "the local model is not downloaded".into()
+        )));
+        return;
+    };
+    app.console.local_starting = true;
+    app.console.local_server = None;
+    let (tx, repaint, id) = (app.console.jobs_tx.clone(), ctx.clone(), m.id.to_string());
+    std::thread::spawn(move || {
+        let log = dir.join("llama-server.log");
+        let r = local_ai::server::start(
+            &inst.binary,
+            &inst.model,
+            &id,
+            &log,
+            std::time::Duration::from_secs(180),
+        );
+        let _ = tx.send(Job::ServerUp(r));
+        repaint.request_repaint();
+    });
+}
+
+/// Keep a connected local model's server running while the panel shows.
+fn ensure_local_server(app: &mut FerroApp, ctx: &egui::Context) {
+    if app.console.setup != Step::Done(Route::Local) || app.console.local_starting {
+        return;
+    }
+    if let Some(s) = app.console.local_server.as_mut() {
+        if s.alive() {
+            return;
+        }
+        app.console.local_server = None;
+        app.chat.settings.base_url.clear();
+    }
+    let id = app.chat.settings.local_model.clone();
+    if local_ai::manifest::model(&id).is_some() {
+        start_local_server(app, ctx, &id);
+    }
+}
+
+/// Saved settings back in place (with the local server's URL if one runs).
+fn restore_settings(app: &mut FerroApp) {
+    app.chat.settings = AiSettings::load();
+    if app.chat.settings.route == Some(Route::Local) {
+        if let Some(s) = &app.console.local_server {
+            app.chat.settings.base_url = s.base_url();
+        }
+    }
+}
+
+fn save_settings(app: &mut FerroApp) {
+    let mut s = app.chat.settings.clone();
+    if s.route == Some(Route::Local) {
+        s.base_url.clear();
+    }
+    if let Err(e) = s.save() {
+        app.console.notice = Some(format!("Settings not saved: {e}"));
     }
 }
 
@@ -474,22 +800,12 @@ fn run_action(app: &mut FerroApp, ctx: &egui::Context, a: Request) {
                 }
             }
         }
-        Request::Detect => app.console.detected = Some(connect::detect()),
-        Request::Register(which) => {
-            let det = app.console.detected.clone().unwrap_or_default();
-            let mcp = connect::mcp_server_path();
-            let call = match which {
-                AgentApp::Codex => det.codex_cli.map(|c| connect::codex_add(&c, &mcp)),
-                _ => det.claude_cli.map(|c| connect::claude_code_add(&c, &mcp)),
-            };
-            let Some(call) = call else { return };
-            app.console.registering = true;
-            app.console.connect_note = Some((true, format!("Running {}…", call.display())));
-            let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
-            std::thread::spawn(move || {
-                let _ = tx.send(Job::Registered(which, connect::run(&call)));
-                repaint.request_repaint();
-            });
+        Request::Setup(ev) => setup_event(app, ctx, ev),
+        Request::LocalModel(id) => {
+            if let (Some(hw), Some(m)) = (app.console.hardware, local_ai::manifest::model(id)) {
+                let ev = setup::probed_event(&hw, app.console.ollama.clone(), Some(m), &on_disk);
+                setup_event(app, ctx, ev);
+            }
         }
         Request::PreviewDesktop => {
             let Some(path) = app
@@ -509,13 +825,18 @@ fn run_action(app: &mut FerroApp, ctx: &egui::Context, a: Request) {
         Request::WriteDesktop => {
             if let Some((path, text)) = app.console.desktop_preview.take() {
                 app.console.connect_note = Some(match connect::write_with_backup(&path, &text) {
-                    Ok(()) => (
-                        true,
-                        format!(
-                            "Ferro was added to {0}. Quit and reopen {0} to load it.",
-                            AgentApp::ClaudeDesktop.label()
-                        ),
-                    ),
+                    Ok(()) => {
+                        app.chat.settings.route = Some(Route::Claude);
+                        save_settings(app);
+                        app.console.setup = Step::Sub(Route::Claude, setup::Sub::Waiting);
+                        (
+                            true,
+                            format!(
+                                "Ferro was added to {0}. Quit and reopen {0} to load it.",
+                                AgentApp::ClaudeDesktop.label()
+                            ),
+                        )
+                    }
                     Err(m) => (false, format!("Could not write {}: {m}", path.display())),
                 });
             }
@@ -529,10 +850,18 @@ fn run_action(app: &mut FerroApp, ctx: &egui::Context, a: Request) {
 /// Draw the AI Console panel into `ui` (the AI Console dock tab).
 pub fn ai_console(app: &mut FerroApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
+    if !app.console.setup_loaded {
+        app.console.setup_loaded = true;
+        app.console.setup = Step::initial(&app.chat.settings);
+    }
     poll_jobs(app, &ctx);
-    if (app.console.show_connect || !app.chat.settings.is_ready()) && app.console.detected.is_none()
+    ensure_local_server(app, &ctx);
+    if matches!(
+        app.console.setup,
+        Step::Sub(_, setup::Sub::Waiting | setup::Sub::Found)
+    ) && !app.console.agents.is_empty()
     {
-        app.console.detected = Some(connect::detect());
+        setup_event(app, &ctx, Event::AgentSeen);
     }
     let t = theme::of(ui);
     let panel = ui.max_rect();
@@ -634,22 +963,7 @@ fn header(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
         ui.spacing_mut().item_spacing.x = 6.0;
         crate::logo::paint_logo(ui, 18.0);
         ui.label(RichText::new("Ferro AI").color(t.text));
-        let s = &app.chat.settings;
-        let (dot, status) = if app.chat.busy {
-            (t.accent, "Working…".to_string())
-        } else if s.is_ready() {
-            (
-                t.primary,
-                format!("Ready: {} · {}", provider_name(s.provider), s.model),
-            )
-        } else if !app.console.agents.is_empty() {
-            (t.primary, "Agents connected through Ferro Link".to_string())
-        } else {
-            (t.line, "Not connected: type /connect".to_string())
-        };
-        let (r, resp) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-        ui.painter().circle_filled(r.center(), 4.0, dot);
-        resp.on_hover_text(&status);
+        status_pill(app, ui, actions);
         let (inp, out) = app.chat.usage;
         if inp + out > 0 {
             ui.label(
@@ -660,22 +974,6 @@ fn header(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
             .on_hover_text(format!("This conversation: {inp} in, {out} out"));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if icon_button(ui, Icon::Settings)
-                .on_hover_text("Chat settings (/settings)")
-                .clicked()
-            {
-                app.chat.show_settings = true;
-            }
-            if ui
-                .add(
-                    egui::Button::new(RichText::new("Connect").small().color(t.primary))
-                        .frame(false),
-                )
-                .on_hover_text("Use your Claude or ChatGPT subscription, or an API key (/connect)")
-                .clicked()
-            {
-                app.console.show_connect = !app.console.show_connect;
-            }
             let clear = ui
                 .add_enabled(
                     !app.chat.busy && !app.chat.lines.is_empty(),
@@ -690,31 +988,71 @@ fn header(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
     });
 }
 
-/// A small frameless icon button drawn with the app's vector icons.
-fn icon_button(ui: &mut egui::Ui, icon: Icon) -> egui::Response {
+/// The connection status as a pill; a click opens Change AI, the
+/// advanced settings and how agent changes apply.
+fn status_pill(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
     let t = theme::of(ui);
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.primary_tint);
-    }
-    icons::paint_mono(
-        ui.painter(),
-        rect.shrink(3.0),
-        icon,
-        if resp.hovered() {
-            t.primary_deep
-        } else {
-            t.text_weak
-        },
+    let running = app.console.local_server.is_some();
+    let (label, connected) = setup::pill(
+        &app.console.setup,
+        &app.chat.settings,
+        running,
+        app.console.agents.len(),
     );
-    resp
+    let dot = if app.chat.busy {
+        t.accent
+    } else if connected {
+        t.primary
+    } else {
+        t.line
+    };
+    let text = RichText::new(format!("● {label}")).small().color(t.text);
+    let button = egui::Button::new(text)
+        .fill(t.primary_tint)
+        .stroke(Stroke::new(1.0, dot))
+        .corner_radius(10.0);
+    let resp = ui
+        .add(button)
+        .on_hover_text("Connected AI: click to change");
+    egui::Popup::menu(&resp)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .show(|ui| {
+            ui.set_min_width(200.0);
+            if ui.button("Change AI…").clicked() {
+                actions.push(Request::Setup(Event::Change));
+            }
+            ui.separator();
+            ui.label(RichText::new("Agent changes").small().color(t.text_weak));
+            let propose = app.autonomy == crate::app::Autonomy::Propose;
+            if ui
+                .radio(propose, "Wait for my review")
+                .on_hover_text("Changes arrive as a proposal you accept or reject")
+                .clicked()
+            {
+                app.autonomy = crate::app::Autonomy::Propose;
+            }
+            if ui
+                .radio(!propose, "Apply directly")
+                .on_hover_text("Each change applies at once and is one undo step")
+                .clicked()
+            {
+                app.autonomy = crate::app::Autonomy::Apply;
+            }
+            ui.separator();
+            if ui.button("Advanced settings…").clicked() {
+                app.chat.show_settings = true;
+            }
+            if ui.button("Manual MCP setup…").clicked() {
+                app.show_agents = true;
+            }
+        });
 }
 
-/// The *Chat settings* window (provider, model, endpoint, key), shown
+/// The advanced AI settings window (provider, model, endpoint, key), shown
 /// while `app.chat.show_settings`.
 pub fn chat_settings_window(app: &mut FerroApp, ctx: &egui::Context) {
     let mut show = app.chat.show_settings;
-    egui::Window::new("Chat settings")
+    egui::Window::new("AI settings (advanced)")
         .open(&mut show)
         .resizable(false)
         .show(ctx, |ui| {
@@ -724,6 +1062,7 @@ pub fn chat_settings_window(app: &mut FerroApp, ctx: &egui::Context) {
                 if ui.button("Anthropic").clicked() {
                     *s = AiSettings {
                         api_key: s.api_key.clone(),
+                        route: Some(Route::ApiKey),
                         ..AiSettings::default()
                     };
                 }
@@ -731,17 +1070,13 @@ pub fn chat_settings_window(app: &mut FerroApp, ctx: &egui::Context) {
                     *s = AiSettings {
                         provider: Provider::OpenaiCompatible,
                         model: "gpt-5".into(),
-                        api_key: String::new(),
                         base_url: "https://api.openai.com/v1".into(),
+                        route: Some(Route::ApiKey),
+                        ..AiSettings::default()
                     };
                 }
-                if ui.button("Ollama (local)").clicked() {
-                    *s = AiSettings {
-                        provider: Provider::OpenaiCompatible,
-                        model: "llama3.1".into(),
-                        api_key: String::new(),
-                        base_url: "http://localhost:11434/v1".into(),
-                    };
+                if ui.button("Ollama").clicked() {
+                    *s = AiSettings::ollama("qwen3.5:9b");
                 }
             });
             egui::Grid::new("ai_settings")
@@ -771,7 +1106,7 @@ pub fn chat_settings_window(app: &mut FerroApp, ctx: &egui::Context) {
                 });
             ui.label(
                 RichText::new(
-                    "The key is stored in plain text in ~/.ferro/settings.json on this computer. To use a Claude or ChatGPT subscription instead, use Connect in the AI Console.",
+                    "The key is stored in plain text in ~/.ferro/settings.json on this computer. The guided setup in the AI Console (status pill → Change AI) is the easier way.",
                 )
                 .small()
                 .italics(),
@@ -781,6 +1116,7 @@ pub fn chat_settings_window(app: &mut FerroApp, ctx: &egui::Context) {
                     Ok(()) => "Saved.".into(),
                     Err(e) => format!("Could not save: {e}"),
                 };
+                app.console.setup = Step::initial(&app.chat.settings);
             }
             if !app.chat.settings_note.is_empty() {
                 ui.label(&app.chat.settings_note);
@@ -954,8 +1290,8 @@ mod tests {
             true,
             crate::app::now_ms(),
         );
-        app.console.show_connect = true;
-        app.console.connect_open = Some(AgentApp::ClaudeCode);
+        app.console.setup_loaded = true;
+        app.console.setup = Step::Sub(Route::Claude, setup::Sub::Found);
         app.console.focus_input = true;
         let frame = |app: &mut FerroApp, events: Vec<egui::Event>| {
             let input = egui::RawInput {
@@ -971,6 +1307,50 @@ mod tests {
         };
         frame(&mut app, vec![]);
         frame(&mut app, vec![]);
+        // Every setup step draws.
+        let plan = setup::Plan {
+            model: crate::local_ai::manifest::QWEN35_9B.id,
+            warning: Some("slow".into()),
+            ollama: Some("qwen3.5:4b".into()),
+            need: 6_000_000_000,
+            free: Some(1),
+            resumable: 10,
+            installed: false,
+        };
+        for st in [
+            Step::Choose,
+            Step::Sub(Route::Codex, setup::Sub::Missing),
+            Step::Sub(Route::Claude, setup::Sub::Registering),
+            Step::Sub(Route::Claude, setup::Sub::Waiting),
+            Step::Sub(Route::Claude, setup::Sub::Failed("x".into())),
+            Step::Local(setup::Local::Probing),
+            Step::Local(setup::Local::Plan(plan)),
+            Step::Local(setup::Local::TooWeak {
+                why: "weak".into(),
+                ollama: None,
+            }),
+            Step::Local(setup::Local::Downloading {
+                model: "qwen3.5-4b-q4km",
+                what: "model",
+                done: 1,
+                total: 4,
+            }),
+            Step::Local(setup::Local::Verifying("qwen3.5-4b-q4km")),
+            Step::Local(setup::Local::Paused {
+                model: "qwen3.5-4b-q4km",
+                message: "Paused.".into(),
+            }),
+            Step::Local(setup::Local::Starting("qwen3.5-4b-q4km")),
+            Step::Local(setup::Local::Testing(Route::Local)),
+            Step::Local(setup::Local::Failed("bad".into())),
+            Step::ApiKey(setup::KeyForm::Enter),
+            Step::ApiKey(setup::KeyForm::Failed("invalid".into())),
+            Step::ApiKey(setup::KeyForm::Testing),
+        ] {
+            app.console.setup = st;
+            frame(&mut app, vec![]);
+        }
+        app.console.setup = Step::Done(Route::Claude);
         let key = |k: Key| egui::Event::Key {
             key: k,
             physical_key: None,

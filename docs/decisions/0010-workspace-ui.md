@@ -32,7 +32,8 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
    Mirror, Align, Scale, Offset, Delete, Pin, Join / Cut / Boolean group),
    *View* (display styles, section, View Cube / orbit settings, panels),
    *Manage* (project settings, materials, phases, design options, keymap),
-   *AI* (console, connect an agent, proposals), *Plugins*. When the selection
+   *Plugins* (the *AI* tab was replaced by one *AI* button, third AI
+   amendment below). When the selection
    is non-empty a contextual tab *Modify | <Category>* is added and selected.
    The menu bar is folded into a File (application) button at the left of
    the ribbon.
@@ -267,7 +268,7 @@ chat instead of a terminal.
    shown before it is written, and the old file is kept as `.bak`); *Use my
    ChatGPT subscription* does the same with the Codex CLI (`codex mcp add`);
    *API key* opens Chat settings (Anthropic, OpenAI-compatible, local
-   Ollama). The user then chats in Claude or Codex, which drives the open
+   Ollama). (Replaced by the guided setup of the third amendment.) The user then chats in Claude or Codex, which drives the open
    Ferro through Ferro Link; the panel lists them under *Connected agents*
    with their latest tool calls.
 5. **Not done, by rule.** Ferro does not sign in to claude.ai or ChatGPT,
@@ -282,3 +283,96 @@ crates (both already in the build through `eframe` and `ureq`) and the
 `system_fonts` (fallback for glyphs the built-in fonts lack, such as
 Vietnamese). The chat backend streams (server-sent events) and cuts tool
 results at 12 000 characters.
+
+## AI panel (2026-11-24, third amendment): one AI button, guided setup, Local AI
+
+Owner's request (M7 wave 3, item 5): "no visible Connect button; setup is
+cluttered with unnecessary info; no AI settings on the Ribbon, one AI button
+that opens the dock; setup lives in the chat and guides the user until it
+works; research a local AI light and smart enough, weights downloaded after
+install". It replaces §4 of the second amendment and the *AI* Ribbon tab.
+
+1. **One AI button.** The *AI* Ribbon tab (Console, Chat settings, Connect
+   agent, Propose / Apply directly, Accept / Reject) is removed. The tab row
+   ends with one *AI* button on the right, on every tab; it opens or focuses
+   the AI Console and puts the cursor in its input. The Start screen's
+   *Connect an AI…* and the command search's *AI: connect and chat* do the
+   same. Accept / Reject stay on the proposal card in the chat and on the
+   proposal bar; how agent changes apply (*Wait for my review* / *Apply
+   directly*) moves into the status pill's menu.
+2. **Status pill.** The chat header shows the connection as a pill
+   ("Qwen3.5 9B · local", "Claude · connected", "Set up AI"). A click opens
+   *Change AI…*, the agent-change mode, *Advanced settings…* (the former
+   Chat settings window) and *Manual MCP setup…*. The composer no longer
+   shows the model name.
+3. **Guided setup.** While nothing is connected (or after *Change AI*), the
+   chat shows Ferro's messages with four big choices: *Use Claude*, *Use
+   ChatGPT*, *Local AI (free, offline)*, *API key*. The user's pick shows as
+   their own bubble, and each route goes step by step:
+   - *Claude / ChatGPT*: detect the CLI (and Claude Desktop's config), then
+     one click runs `claude mcp add` / `codex mcp add` (Claude Desktop: the
+     config is still shown before it is written), then "ask Claude
+     something" and wait; done when the agent's first call reaches Ferro
+     Link. The subscription rule of the second amendment §5 is unchanged.
+   - *Local AI*: probe memory, GPU and disk; recommend a model with its
+     download size; one click downloads; verify; start the server; test
+     call; done. A running Ollama with a usable model is offered as *Use my
+     Ollama*.
+   - *API key*: Anthropic / OpenAI and a key field; *Connect* sends a
+     one-line test call; done, or the provider's error and the form again.
+   Every failure stays on its step with *Try again*; *← Other ways to
+   connect* goes back. Model names, commands, endpoints and file paths are
+   behind *Advanced* folds. The state machine is a pure function
+   (`ui::ai::setup::next`), tested without a window.
+4. **Local AI.** A small open model runs on the user's computer through
+   llama.cpp's `llama-server` (MIT), started by Ferro as a child process on
+   127.0.0.1 with a free port, `--jinja` (the model's own tool-call template)
+   and a 16k context; the chat talks to its OpenAI-compatible endpoint. A
+   crash there cannot take Ferro down; the process ends with the app.
+   - Models (all Apache-2.0, GGUF Q4_K_M): **Qwen3.5 9B** (5.7 GB) with at
+     least 7 GB of GPU or unified memory (Apple Silicon: 70 % of RAM);
+     **Qwen3.5 4B** (2.7 GB) with 4 GB of GPU memory or 8 GB of RAM (with a
+     "slow on the processor" note when there is no GPU); **Qwen3.5 2B**
+     (1.3 GB) with 6 GB of RAM, with a warning; below that the setup says
+     the computer is too weak and points to the cloud routes or Ollama. The
+     user can pick another model under *Advanced*.
+   - Nothing ships with the app (+0 MB). Weights and the runtime are
+     downloaded after install, from the setup, into `~/.ferro/models`
+     (`$FERRO_HOME/models`). Every file is pinned in a manifest compiled into
+     the app (`local_ai::manifest`): an immutable URL (Hugging Face
+     `resolve/<commit>`, GitHub release `b12676`), its exact size and
+     sha256. Downloads resume with HTTP `Range` from `<file>.part`, retry a
+     dropped connection three times, check free space first (size + 1 GB),
+     can be paused, and are verified before use; a mismatch deletes the part
+     and is never loaded. A verified file gets a `<file>.sha256` marker so
+     later starts do not hash it again. The runtime archive is unpacked with
+     the system `tar` after its checksum passes.
+   - Runtimes: macOS arm64 / x64 (Metal), Linux x64 / arm64 (Vulkan),
+     Windows x64 (Vulkan), Windows arm64 (CPU).
+   - Small models get at most 16 tools per message, chosen from the user's
+     words (English and a Vietnamese word list) plus a core set (look,
+     select, delete, undo); tools the model already called stay. Thinking
+     is off for the local server (`chat_template_kwargs.enable_thinking`).
+     Tool calls a model writes as text (Hermes JSON `<tool_call>` or
+     Qwen3-Coder XML) are recovered, and `<think>` blocks are removed.
+   - Ollama is detected (`/api/tags`), never installed or required; a Qwen
+     3.x model is preferred, embedding models are skipped.
+5. **Settings.** `settings.json` key `ai` gains `route` (`claude`, `codex`,
+   `local`, `ollama`, `api_key`: stable strings) and `local_model` (a
+   manifest id, stable). Files without them load as before; an API key set
+   earlier counts as the `api_key` route. The local server's URL is never
+   saved (the port changes).
+
+Alternatives considered: embedding llama.cpp with the `llama-cpp-2` crate
+(cmake and per-GPU builds, a bigger binary, a crash takes the app down);
+Ollama as the default (intrusive to install, open tool-call bugs with
+Qwen3.5); MLX (no Rust path); sending all ~140 tool schemas to a small model
+(15–30k tokens a turn and worse tool choice).
+
+Consequences: `ferro-app` gains `ring` (sha256; already in the build
+through rustls) and, on Unix, `libc` (memory and disk probes; already in
+the build). The manifest is updated by hand when the model or llama.cpp
+build changes; each update needs the golden-prompt check below. Open: a
+smoke test of about 20 English and Vietnamese tool-call prompts against the
+pinned build and models, and an in-house Vietnamese evaluation of 4B vs 9B,
+before the default is locked (M7-10.10).

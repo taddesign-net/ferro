@@ -19,10 +19,14 @@ Ferro desktop app (Windows, macOS, Linux).
 In-app AI chat (D-26, D-44): the user brings their own key for the Anthropic Messages API or any OpenAI-compatible endpoint (OpenAI, Ollama, LM Studio, ...). The model gets the same tools as MCP agents; its tool calls go through Ferro Link to the UI thread, so its changes arrive as a proposal the user accepts or rejects.
 
 - enum `Provider` — Which wire format the endpoint speaks.
+- enum `Route` — How the user connected an AI in the guided setup (stable strings in
 - struct `AiSettings` — Chat settings, stored in `~/.ferro/settings.json`.
 - fn `AiSettings::load`
+- fn `AiSettings::local` — Settings for the downloaded model `model_id` (the server's URL is
+- fn `AiSettings::ollama` — Settings for model `model` of the user's Ollama.
+- fn `AiSettings::is_small_local` — Whether the model runs on this computer (a small model: fewer
 - fn `AiSettings::save` — Write the chat settings under the `ai` key (the app settings under
-- fn `AiSettings::is_ready`
+- fn `AiSettings::is_ready` — Whether the in-app chat can send: a model, a key for Anthropic, and
 - struct `ImagePart` — An image sent with a user message (already encoded, at most
 - struct `UserTurn` — One user message: text (with attached text files folded in) and images.
 
@@ -213,6 +217,92 @@ Ferro Link server (D-65): agents (ferro-mcp, the in-app chat) send tool calls; t
 - fn `LinkServer::set_project` — Keep `link.json` in sync with the open project's name.
 - fn `ask_ui` — Hand a request to the UI thread and wait for its answer (120 s, or the
 
+### `ferro_app::local_ai`
+
+Local AI (ADR 0010, third AI amendment): a small open model that runs on this computer, offline and free. Nothing ships with the app: the guided setup in the AI Console downloads the recommended model and the pinned `llama-server` into `~/.ferro/models`, checks both against the manifest's sha256, and runs the server as a child process. The chat then talks to it like any OpenAI-compatible endpoint.
+
+- fn `models_dir` — Where models and the runtime are stored: `~/.ferro/models` (or
+- fn `model_path` — The path of `m`'s weights under `dir`.
+- enum `InstallEvent` — What an install is doing.
+- struct `Installed` — Paths of an installed local AI.
+- fn `installed` — Whether `m` and `rt` are already installed under `dir`.
+- fn `install` — Download (or resume) the runtime, then the model, into `dir`, verify
+
+### `ferro_app::local_ai::download`
+
+Resumable, verified downloads of the files in the manifest. Bytes go to `<dest>.part`; an interrupted download continues from there with an HTTP `Range` request. The finished file is checked against its size and sha256 before it is renamed into place, and a `<dest>.sha256` marker is written so later starts need not hash it again.
+
+- struct `Opened` — A body being read, and the byte offset it starts at.
+- trait `Fetch` — Where bytes come from.
+- struct `HttpFetch` — HTTP(S) with `Range` requests (follows redirects).
+- struct `FileFetch` — `file://` URLs (tests and offline mirrors).
+- fn `fetch_for` — The fetcher for `url`'s scheme.
+- struct `Target` — One file to download.
+- enum `Progress` — Progress reports.
+- enum `DownloadError` — Why a download did not finish.
+- fn `part_path` — The partial file of `dest`.
+- fn `is_installed` — Whether `dest` is a finished, verified download of `size` bytes with
+- fn `resumable_bytes` — Bytes already in the part file of `dest`.
+- fn `sha256_file` — Lower-case hex sha256 of the file at `p`.
+- fn `download` — Download `t` with `fetch`, resuming a part left by an earlier run.
+- fn `remove` — Remove a finished download, its marker and any part.
+
+### `ferro_app::local_ai::manifest`
+
+The local AI manifest: the models and the `llama-server` builds Ferro offers to download, each pinned to one immutable URL with its size and sha256 (ADR 0010, third AI amendment). A file that does not match is never loaded.
+
+- struct `ModelEntry` — One downloadable model (GGUF weights).
+- const `GB` — One gigabyte (10^9 bytes, as download sizes are shown).
+- const `QWEN35_9B` — Qwen3.5 9B instruct, Q4_K_M: the default on machines with a GPU or
+- const `QWEN35_4B` — Qwen3.5 4B instruct, Q4_K_M: CPU-only machines and less memory.
+- const `QWEN35_2B` — Qwen3.5 2B instruct, Q4_K_M: the emergency tier (weak at tool use).
+- const `MODELS` — Every model, strongest first.
+- fn `model` — The model with `id`.
+- enum `Archive` — How a runtime archive is packed.
+- struct `RuntimeEntry` — One prebuilt `llama-server` (llama.cpp, MIT) for an OS and CPU.
+- const `RUNTIME_BUILD` — The pinned llama.cpp build.
+- const `RUNTIMES` — The `llama-server` builds, one per supported OS and CPU.
+- fn `runtime_for` — The runtime for `os` / `arch` (`std::env::consts` values).
+- fn `this_runtime` — The runtime for this computer.
+
+### `ferro_app::local_ai::probe`
+
+What this computer can run: memory, GPU memory, free disk space, and the model to recommend for it. The probes read the system; the choice ([`recommend`]) is a pure function of what they found.
+
+- struct `Hardware` — What the probes found. `None` means unknown.
+- enum `Recommendation` — The model to offer, or why none fits.
+- fn `recommend` — The model for `hw`: 9B with at least 7 GB of GPU or unified memory,
+- fn `fits_on_disk` — Whether `need` bytes fit in `free` with a 1 GB margin (unknown fits).
+- fn `size_text` — Bytes as "5.7 GB" / "320 MB".
+- fn `probe` — Probe this computer (blocking: runs `nvidia-smi` when present; call
+- fn `parse_meminfo_total` — `MemTotal` of a `/proc/meminfo` text, bytes.
+- fn `parse_nvidia_smi` — The largest GPU's memory from `nvidia-smi` output in MiB, bytes.
+- fn `free_space` — Free space on the volume holding `dir`, bytes (`None` when unknown).
+- fn `free_space` — Free space on the volume holding `dir`, bytes (`None` when unknown).
+
+### `ferro_app::local_ai::server`
+
+The local model server: llama.cpp's `llama-server` run as a child process on 127.0.0.1, spoken to through its OpenAI-compatible API. A crash there cannot take Ferro down; the process ends with the app. Also finds a user's own Ollama, offered as an alternative.
+
+- const `ALIAS` — Model name the server answers to (`--alias`).
+- const `CONTEXT` — Context length, tokens.
+- const `OLLAMA_URL` — Ollama's default address.
+- fn `binary_name` — The server's executable name on this OS.
+- fn `server_args` — Arguments for serving `model` on 127.0.0.1:`port` with the chat
+- fn `find_file` — The first file named `name` under `dir` (depth-first, at most 4 levels).
+- fn `extract` — Unpack a verified runtime archive into `dest` with the system `tar`
+- fn `runtime_dir` — Where the runtime of `rt` is unpacked under `models_dir`.
+- fn `installed_binary` — The installed `llama-server` under `models_dir`, if any.
+- fn `free_port` — A free TCP port on 127.0.0.1.
+- struct `LocalServer` — A running `llama-server`; dropping it stops the process.
+- fn `LocalServer::base_url` — The OpenAI-compatible base URL.
+- fn `LocalServer::alive` — Whether the process is still running.
+- fn `start` — Start `binary` serving `model` and wait until `/health` says it is
+- fn `get_json` — GET `url`: status and JSON body (`Null` when not JSON).
+- fn `ollama_models` — Model names in an Ollama `/api/tags` answer.
+- fn `pick_ollama_model` — The Ollama model to chat with: a Qwen 3.x model first, then other
+- fn `detect_ollama` — The models of a running Ollama (`None` when none answers; blocking).
+
 ### `ferro_app::logo`
 
 The Ferro logo (ADR 0010 §1, ADR 0011): the isometric block of option F-01, an F cut out of the front (left) face and a rust spot on the right face, with the atomic number of iron, **26**, small in the corner of the top face, drawn in cells of a 20 × 20 grid in that face's plane.
@@ -401,8 +491,9 @@ The AI Console (glossary, ADR 0010 §9 and its second amendment): the dock panel
 - struct `ConsoleState` — AI Console state kept on the app between frames.
 - fn `ConsoleState::note_agent` — Record a Ferro Link call of `tool` by `agent` at `now_ms` and its
 - fn `ConsoleState::texture` — The texture of a thumbnail, uploaded once per attachment.
+- fn `open` — Open (or focus) the AI Console and put the cursor in its input.
 - fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
-- fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
+- fn `chat_settings_window` — The advanced AI settings window (provider, model, endpoint, key), shown
 
 ### `ferro_app::ui::ai::attach`
 
@@ -482,9 +573,27 @@ The small Markdown subset AI Console answers are drawn with: headings, paragraph
 - const `TEXT_SIZE` — Size of answer text, in points.
 - fn `show` — Draw `src` as Markdown into `ui`.
 
+### `ferro_app::ui::ai::setup`
+
+The guided setup of the AI Console (ADR 0010, third AI amendment): connecting an AI happens inside the chat, as messages from Ferro with big buttons, one step at a time (detect, one click, a test call, success), and stays until it works. [`next`] is the pure state machine; the panel performs the side effects each event asks for.
+
+- enum `Sub` — Where a subscription route is.
+- struct `Plan` — What the local AI setup offers after probing this computer.
+- enum `Local` — Where the local AI route is.
+- enum `KeyForm` — Where the API key route is.
+- enum `Step` — The setup's current step.
+- enum `Event` — What happened (a click, or a finished background job).
+- fn `Step::initial` — The step to open with: connected routes are done; an API key set
+- fn `Step::open` — Whether the setup is showing (not done).
+- fn `Step::busy` — Whether a background job is running for this step.
+- fn `next` — The step after `ev` in `step`. Events that do not apply are ignored.
+- fn `plan_for` — The local plan for `model` on `hw`, with the user's Ollama model and
+- fn `probed_event` — The event for a probe result: a plan for the recommended model (or
+- fn `pill` — Text of the status pill in the chat header and whether it shows as
+
 ### `ferro_app::ui::ai::view`
 
-The AI Console conversation: message bubbles (the user's on the right, Ferro AI's on the left with the logo), tool-call steps, the open proposal, the empty state with suggested prompts, *Connect your AI* and *Connected agents*.
+The AI Console conversation: message bubbles (the user's on the right, Ferro AI's on the left with the logo), tool-call steps, the open proposal, the empty state with suggested prompts, the guided setup and *Connected agents*.
 
 - const `SUGGESTIONS` — Prompts offered on an empty conversation.
 - fn `args_summary` — A compact, readable summary of tool arguments: objects as
