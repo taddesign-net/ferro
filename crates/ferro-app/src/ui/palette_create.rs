@@ -39,15 +39,15 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         build: structure::beam,
     },
     CreateEntry {
-        label: "Isolated footing (1500 x 1500)",
+        label: "Foundation: isolated footing (1500 x 1500)",
         build: structure::isolated_footing,
     },
     CreateEntry {
-        label: "Wall foundation (under the first wall without one)",
+        label: "Foundation: under the first wall without one",
         build: structure::wall_foundation,
     },
     CreateEntry {
-        label: "Foundation slab (10 x 8 m)",
+        label: "Foundation: slab (10 x 8 m)",
         build: structure::foundation_slab,
     },
     CreateEntry {
