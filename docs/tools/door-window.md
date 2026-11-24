@@ -1,6 +1,6 @@
 # Door / Window
 
-Purpose: place an `Opening` (door or window) in a wall. Team: bim.
+Purpose: place an `Opening` (door or window) in a wall. Team: drawing-tools.
 Shortcut: DR / WN (no single key). Status: partial. Code:
 `ferro-app/src/tools.rs` (`ToolKind::Door`, `Window`, `opening_cmd`).
 Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
@@ -47,12 +47,10 @@ None at tool level; core `bim_tests`. Needed: hover→preview→commit,
 outside-host failure shown.
 
 ## Gaps vs free-3D principle
-1. **Packaged family library**: pick a door/window family and type from a
-   ready palette, place at once (M7-7.3, M5-25, M6-11).
-2. Tab methods: click on a wall face (plan, elevation or 3D) · **2 points on
-   the wall face** (width × height) · centre between two walls (Ctrl) ·
-   window array along the wall (`*n`).
-3. Temporary dimensions to the nearest edges; type `500` from a corner;
-   `s=900` sill (M6-7).
-4. Space flips hand, Alt flips swing / facing.
-5. Window also hosted on roofs (needs roof body).
+Target methods: [catalog: Door, Window](../catalog/revit-elements.md#walls-and-wall-hosted)
+and placement UX in [families](../families/README.md#place-and-draw-ux).
+Tool-specific gaps:
+1. No family or type choice: needs the packaged library (M7-7.3, M5-25, M6-11).
+2. No temporary dimensions to nearest edges, no typed offset from a corner,
+   no `s=` sill (M6-7).
+3. Roof-hosted windows need a roof body.

@@ -9,7 +9,7 @@ D-60 (inference) and D-72 (tool contract) in
 [`foundation/README.md`](../foundation/README.md), commands in
 [`04-operations.md`](../foundation/04-operations.md), terms in
 [`05-naming-conventions.md`](../foundation/05-naming-conventions.md), UI in
-[ADR 0010](../decisions/0010-workspace-ui.md). Owner teams: [`docs/teams/`](../teams/).
+[ADR 0010](../decisions/0010-workspace-ui.md). Owner teams: [`docs/teams/`](../teams/README.md).
 
 ## Index
 
@@ -18,44 +18,41 @@ skeleton only, **planned** nothing yet.
 
 | Tool | Brief | Team | Shortcut | Status |
 |---|---|---|---|---|
-| Select | [select](select.md) | modify | Space | partial |
-| Line | [line](line.md) | drawing | L, LI | partial |
-| Rectangle | [rectangle](rectangle.md) | drawing | R | partial |
-| Circle | [circle](circle.md) | drawing | C | partial |
-| Arc | [arc](arc.md) | drawing | A | partial |
-| Polygon | [polygon](polygon.md) | drawing | G | partial |
-| Push/Pull | [push-pull](push-pull.md) | drawing | P | partial |
-| Offset | [offset](offset.md) | drawing | F, OF | partial |
-| Move | [move](move.md) | modify | M, MV | ok |
-| Rotate | [rotate](rotate.md) | modify | Q, RO | partial |
-| Scale | [scale](scale.md) | modify | S, RE | partial |
-| Eraser | [eraser](eraser.md) | modify | E | partial |
-| Paint | [paint](paint.md) | modify | B, PT | partial |
-| Tape Measure | [tape](tape.md) | drawing | T | partial |
-| Section Plane | [section](section.md) | drawing | J | partial |
-| Wall | [wall](wall.md) | bim | WA | partial |
-| Floor | [floor](floor.md) | bim | SB | partial |
-| Door / Window | [door-window](door-window.md) | bim | DR / WN | partial |
-| Subtract / Unite / Intersect | [solid-booleans](solid-booleans.md) | modify | SU / UN / IN | ok |
-| Cut Geometry | [cut-geometry](cut-geometry.md) | modify | CG | ok |
-| Join / Unjoin / Switch Join Order | [join-geometry](join-geometry.md) | modify | JG / UJ / SJ | ok |
-| Mirror | [mirror](mirror.md) | modify | MM (free) | planned |
-| Align | [align](align.md) | modify | AL (free) | planned |
-| Array | [array](array.md) | modify | AR (free) | planned |
-| View Cube | [view-cube](view-cube.md) | ui | — | stub |
-| Edit handles | [edit-handles](edit-handles.md) | ui | — | stub |
-| Type editing | [type-editing](type-editing.md) | ui | double-click | stub |
+| Select | [select](select.md) | drawing-tools | Space | partial |
+| Line | [line](line.md) | drawing-tools | L, LI | partial |
+| Rectangle | [rectangle](rectangle.md) | drawing-tools | R | partial |
+| Circle | [circle](circle.md) | drawing-tools | C | partial |
+| Arc | [arc](arc.md) | drawing-tools | A | partial |
+| Polygon | [polygon](polygon.md) | drawing-tools | G | partial |
+| Push/Pull | [push-pull](push-pull.md) | drawing-tools | P | partial |
+| Offset | [offset](offset.md) | drawing-tools | F, OF | partial |
+| Move | [move](move.md) | drawing-tools | M, MV | ok |
+| Rotate | [rotate](rotate.md) | drawing-tools | Q, RO | partial |
+| Scale | [scale](scale.md) | drawing-tools | S, RE | partial |
+| Eraser | [eraser](eraser.md) | drawing-tools | E | partial |
+| Paint | [paint](paint.md) | drawing-tools | B, PT | partial |
+| Tape Measure | [tape](tape.md) | drawing-tools | T | partial |
+| Section Plane | [section](section.md) | drawing-tools | J | partial |
+| Wall | [wall](wall.md) | drawing-tools | WA | partial |
+| Floor | [floor](floor.md) | drawing-tools | SB | partial |
+| Door / Window | [door-window](door-window.md) | drawing-tools | DR / WN | partial |
+| Subtract / Unite / Intersect | [solid-booleans](solid-booleans.md) | drawing-tools | SU / UN / IN | ok |
+| Cut Geometry | [cut-geometry](cut-geometry.md) | drawing-tools | CG | ok |
+| Join / Unjoin / Switch Join Order | [join-geometry](join-geometry.md) | drawing-tools | JG / UJ / SJ | ok |
+| Mirror | [mirror](mirror.md) | drawing-tools | MM (free) | planned |
+| Align | [align](align.md) | drawing-tools | AL (free) | planned |
+| Array | [array](array.md) | drawing-tools | AR (free) | planned |
+| View Cube | [view-cube](view-cube.md) | viewport-render | — | stub |
+| Edit handles | [edit-handles](edit-handles.md) | drawing-tools | — | stub |
+| Type editing | [type-editing](type-editing.md) | app-ui | double-click | stub |
 
-## Free-3D principle (owner)
+## Target: free 3D drawing
 
-Clone every Revit element and its creation methods, but SketchUp-free:
-every click is a snapped **3D point**; Shift / arrows lock an axis; typing
-fills the VCB at any time; a ✓ next to the cursor, double-click, clicking the
-first point or empty Enter finishes; loops close automatically; elevation and
-plane come from the points; **Tab cycles the tool's methods** and keeps the
-points the next method can use. Curves aim at the Rhino toolset. Loadable
-families come as a packaged library: place and draw at once. Each brief's
-last section says what this means for that tool.
+The target input grammar (3D points, Shift / arrow locks, VCB at any time, ✓ /
+double-click finish, auto-close, Tab methods, level and host inference) has one
+home: [catalog § grammar](../catalog/revit-elements.md#free-3d-drawing-grammar).
+Each element's target methods are its catalog row. A brief's last section lists
+only that tool's gaps and links the row; it never re-lists the methods.
 
 ## Shared mechanics (every tool, today)
 
@@ -68,7 +65,7 @@ last section says what this means for that tool.
   `FerroApp::run` (accepts open proposals first; held while a script runs).
   Esc → `cancel()` (keeps `last_push`). Backspace: VCB char, then last chain
   point, then deletes the selection.
-- **Draw plane** (`pick_plane`): the first click fixes it. Form face (non-BIM
+- **Work plane** (`pick_plane`, glossary `WorkPlane`): the first click fixes it. Form face (non-BIM
   tools) → that face, imprinted; horizontal face of another element →
   horizontal at that z; Ground → active level (or snap z). **BIM tools always
   use the active level plane.** `on_plane()` projects later points onto it.

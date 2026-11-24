@@ -1,6 +1,6 @@
 # Select
 
-Purpose: set the selection, enter Form editing / type editing. Team: modify.
+Purpose: set the selection, enter Form editing / type editing. Team: drawing-tools.
 Shortcut: Space; ribbon Modify tab. Status: partial. Code:
 `ferro-app/src/ui/viewport.rs` (click, window/crossing, `pick_sub`),
 `ui/type_edit.rs` (`on_double_click`). Shared mechanics:

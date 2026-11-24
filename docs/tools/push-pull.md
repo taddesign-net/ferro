@@ -1,7 +1,7 @@
 # Push/Pull
 
 Purpose: extrude a face, or edit a BIM element's size by its face. Team:
-drawing. Shortcut: P. Status: partial. Code: `ferro-app/src/tools.rs`
+drawing-tools. Shortcut: P. Status: partial. Code: `ferro-app/src/tools.rs`
 (`ToolKind::PushPull`, `pp_distance`, `last_push`). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

@@ -14,18 +14,12 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - The per-element methods in [`docs/catalog/`](../catalog/) and the [tool briefs](../tools/).
 
 ## Rules
-- A tool is an app-side state machine: idle → picking → preview → commit.
-  - Esc cancels; Backspace steps back.
-  - Typed values (VCB) are accepted at any time: `3m`, `4000,3000`, `*5`.
-  - Arrow keys or Shift lock an axis.
-- A tool ends in exactly one named command. The preview is that command evaluated on a copy or a rolled-back group, so preview = execute.
-- Snap priority: points > edges > directions > faces > grid/ground.
-- Snap tolerance is in screen pixels and never mixed with model tolerances.
-- `ferro-snap` stays pure and deterministic.
-- Every element gets several free 3D methods, and Tab cycles between them. Examples:
-  - **Floor:** click point to point on any 3D point; the outline auto-closes; finish with the ✓ button at the cursor or a double-click; elevation comes from the points.
-  - **Wall:** the Revit way, 3 points (length then height, or the reverse), 2 diagonal points, and free vertical.
-- The tool converts 3D picks into the command's terms: level plus offset, and a `Point2` outline. A new command shape, such as a sloped floor, needs a [bim-model](bim-model.md) ADR.
+- Tool contract is D-72; snap order is D-60. Today's mechanics: [tool briefs § shared mechanics](../tools/README.md#shared-mechanics-every-tool-today).
+- A tool ends in exactly one named command; preview = that command run on a copy, so preview = execute.
+- Snap tolerance is in screen pixels, never mixed with model tolerances. `ferro-snap` stays pure and deterministic.
+- Every element gets the Revit way plus several free 3D methods, cycled by Tab. The target grammar and per-element methods live in [the catalog](../catalog/revit-elements.md#free-3d-drawing-grammar); do not restate them here or in briefs.
+- The tool converts 3D picks into the command's terms (level + offset, `Point2` outline). A new command shape, such as a sloped floor, needs a [bim-model](bim-model.md) ADR.
+- Update the tool's brief in the same PR as its code.
 
 ## Never
 - Mutate the document from a tool or grip, except through one command on release.

@@ -1,7 +1,7 @@
 # Offset
 
 Purpose: copy a Form face's outer loop inward, splitting the face. Team:
-drawing. Shortcut: F, OF. Status: partial. Code: `ferro-app/src/tools.rs`
+drawing-tools. Shortcut: F, OF. Status: partial. Code: `ferro-app/src/tools.rs`
 (`ToolKind::Offset`). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

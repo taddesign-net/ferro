@@ -1,6 +1,6 @@
 # Rotate
 
-Purpose: rotate elements about a vertical axis. Team: modify. Shortcut: Q,
+Purpose: rotate elements about a vertical axis. Team: drawing-tools. Shortcut: Q,
 RO. Status: partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Rotate`).
 Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 

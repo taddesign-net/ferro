@@ -1,7 +1,7 @@
 # Align (planned)
 
 Purpose: move elements so a picked edge / face lines up with a reference
-(Revit Align). Team: modify. Shortcut: AL (free in the Revit scheme).
+(Revit Align). Team: drawing-tools. Shortcut: AL (free in the Revit scheme).
 Status: planned (M7-7.2). Code: only `ui/tool_strip.rs` `ALIGN_PENDING`
 (disabled button). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).

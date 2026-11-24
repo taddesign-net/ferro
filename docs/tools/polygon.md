@@ -1,6 +1,6 @@
 # Polygon
 
-Purpose: draw a free point-by-point closed outline as a face. Team: drawing.
+Purpose: draw a free point-by-point closed outline as a face. Team: drawing-tools.
 Shortcut: G (Ferro key). Status: partial. Code: `ferro-app/src/tools.rs`
 (`ToolKind::Polygon`, shares Line's state machine). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).

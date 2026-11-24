@@ -32,6 +32,7 @@ split the change out as the owner's leaf.
 | `ferro-io/src/migrate.rs` (`FORMAT_VERSION`) | interop | Format bumps |
 | `ferro-app/src/app.rs`, `ui/ribbon.rs`, `ui/dock.rs` | app-ui | Integration point |
 | `ferro-app/src/tools.rs`, `crates/ferro-snap/**` | drawing-tools | Tool contract |
+| `ferro-app/src/ui/viewport.rs` | viewport-render | Snap, locks and tool dispatch run here: drawing-tools reviews those parts |
 | `brand/tokens.json` | app-ui | Theme test |
 | `crates/ferro-cli/tests/corpus/*`, `scripts/*`, `.github/*`, `Cargo.lock`, `rust-toolchain.toml` | qa-release | Gate |
 

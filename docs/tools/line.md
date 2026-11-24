@@ -1,7 +1,7 @@
 # Line
 
 Purpose: draw edges that split a Form face or close into a new face. Team:
-drawing. Shortcut: L, LI. Status: partial. Code: `ferro-app/src/tools.rs`
+drawing-tools. Shortcut: L, LI. Status: partial. Code: `ferro-app/src/tools.rs`
 (`ToolKind::Line`, `face_containing`, `close_chain`). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

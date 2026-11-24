@@ -40,7 +40,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 ## Interfaces
 - [kernel](kernel.md): the shape of `Body`, lineage, snap.
 - [bim-model](bim-model.md): `Transaction::finish`, `Profile`.
-- [drawing-tools](drawing-tools.md): imprint and draw-plane semantics.
+- [drawing-tools](drawing-tools.md): imprint and `WorkPlane` semantics.
 - [interop](interop.md): the serde tags of `Body`, `Surface` and `Curve` (stable strings).
 
 ## Done

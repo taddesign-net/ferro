@@ -1,7 +1,7 @@
 # View Cube
 
 Purpose: turn the camera to standard views and hold the orbit settings
-(ADR 0010 §6). Team: ui. Shortcut: none. Status: stub (M7-3). Code:
+(ADR 0010 §6). Team: viewport-render. Shortcut: none. Status: stub (M7-3). Code:
 `ferro-app/src/ui/view_cube.rs` (draws nothing yet), `app_settings.rs`
 (`OrbitStyle`, saved with `settings.save()`).
 
@@ -47,4 +47,4 @@ Click face → expected camera direction; home; orbit style persists.
 
 ## Gaps vs free-3D principle
 Drag the cube to orbit; click a model face to look at it square (SketchUp
-"align view"), which also sets the drawing plane for free 3D tools.
+"align view"), which also sets the `WorkPlane` for free 3D tools.

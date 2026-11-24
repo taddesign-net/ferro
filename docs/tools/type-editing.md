@@ -1,7 +1,7 @@
 # Type editing
 
 Purpose: double-click editing (ADR 0010 §8): a Form enters Form editing; a
-typed element enters type editing. Team: ui. Shortcut: double-click with
+typed element enters type editing. Team: app-ui. Shortcut: double-click with
 Select. Status: stub (M7-5): Form editing works, type editing does not.
 Code: `ferro-app/src/ui/type_edit.rs` (`EditState`, `on_double_click`,
 `type_panel`, `ghost_alpha`).

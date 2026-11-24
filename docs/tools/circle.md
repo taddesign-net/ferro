@@ -1,7 +1,7 @@
 # Circle
 
 Purpose: draw a circular face (a polygon of segments) or imprint it. Team:
-drawing. Shortcut: C. Status: partial. Code: `ferro-app/src/tools.rs`
+drawing-tools. Shortcut: C. Status: partial. Code: `ferro-app/src/tools.rs`
 (`ToolKind::Circle`). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).
 

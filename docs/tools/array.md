@@ -1,7 +1,7 @@
 # Array (planned)
 
 Purpose: make n copies of elements along a line or around an axis (Revit
-Array, SketchUp copy `*n`). Team: modify. Shortcut: AR (free in the Revit
+Array, SketchUp copy `*n`). Team: drawing-tools. Shortcut: AR (free in the Revit
 scheme). Status: planned. Today a linear array exists only as Move-copy
 `*n` / `/n` → `copy_elements` `count` ([move](move.md)). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).

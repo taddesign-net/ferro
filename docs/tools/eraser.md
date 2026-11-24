@@ -1,6 +1,6 @@
 # Eraser
 
-Purpose: delete the clicked element. Team: modify. Shortcut: E. Status:
+Purpose: delete the clicked element. Team: drawing-tools. Shortcut: E. Status:
 partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Eraser`). Shared
 mechanics: [README](README.md#shared-mechanics-every-tool-today).
 

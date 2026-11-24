@@ -1,6 +1,6 @@
 # Section Plane
 
-Purpose: set the active view's `SectionPlane`. Team: drawing. Shortcut: J
+Purpose: set the active view's `SectionPlane`. Team: drawing-tools. Shortcut: J
 (Ferro key). Status: partial. Code: `ferro-app/src/tools.rs`
 (`ToolKind::Section`, `ToolEvent::Section`), `app.rs` (`set_section`,
 `set_view_section`). Shared mechanics:

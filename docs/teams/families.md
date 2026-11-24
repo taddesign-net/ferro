@@ -1,6 +1,6 @@
 # families
 
-Loadable families, components and the packaged library. Content is in [`docs/families/`](../families/).
+Loadable families, Form Types (D-71) and the packaged library. Content is in [`docs/families/`](../families/).
 
 ## Owns
 - Tasks M5-25 (`.ffa` format), M5-6 (Revit FamilyInstance), M6-4 (components), M6-8 (type catalog, CSV), M6-9 (formulas), M6-10 (structural members), M6-11 (catalog wizards), M7-7.3.
@@ -42,6 +42,7 @@ Loadable families, components and the packaged library. Content is in [`docs/fam
 - [ ] An MCP tool for each command.
 
 ## Verify
+Planned: these targets exist only after the families ADR lands.
 ```
 cargo test -p ferro-core family
 cargo test -p ferro-io --test roundtrip

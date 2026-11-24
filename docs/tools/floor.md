@@ -1,6 +1,6 @@
 # Floor
 
-Purpose: draw a `Floor` from an outline. Team: bim. Shortcut: SB. Status:
+Purpose: draw a `Floor` from an outline. Team: drawing-tools. Shortcut: SB. Status:
 partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Floor`), grips in
 `ui/handles.rs`. Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 
@@ -46,15 +46,11 @@ None at tool level; core `bim_tests`, `scenario_tests`. Needed: a test
 driving `click`/`typed`/`preview` to a committed `create_floor`.
 
 ## Gaps vs free-3D principle
-This is the owner's own example. Required:
-1. **3D point-to-point**: click any snapped 3D point (a box top, a wall top).
-2. **Elevation from points**: all z equal → `level` = highest level at or
-   below z, `offset` = z − elevation. Non-coplanar → sloped floor or warn
-   (ADR first).
-3. Shift axis lock and arrows from the last point; VCB at any time,
-   including before the first click and `a,b` for a rectangle.
-4. Finish by ✓ next to the cursor, double-click, first point or Enter; the
-   outline **closes automatically**.
-5. Tab methods: point chain · rectangle (2 points) · polygon / circle ·
-   pick walls (click inside a bounded room, Alt core/finish face) · pick a
-   face · pick edges. Plus holes, arc edges, type picker.
+Target methods: [catalog: Floor](../catalog/revit-elements.md#floors-ceilings-roofs-openings)
+(the owner's own example). Tool-specific gaps:
+1. Points are projected and z dropped; use the 3D point and infer `level` +
+   `offset` from it (grammar row "Elevation inferred").
+2. Non-coplanar points need a sloped-floor model change (ADR first); until
+   then warn with a `Failure`, never flatten silently.
+3. No ✓ button, no double-click finish, no Tab; holes, arc edges and the type
+   picker are missing.

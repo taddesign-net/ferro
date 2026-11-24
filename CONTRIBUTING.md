@@ -34,19 +34,14 @@ CI runs those same checks on Windows, macOS and Linux.
 
 ## Comments in code
 
-- Give every public item a one-line `///` doc comment that says what it is, with units if
-  it has any. `scripts/api_tree.py` reads that first line.
-- Use `//` only for a short, non-obvious *why*. This should be rare.
-- Keep tasks, requirements, history, TODO narratives and ADR discussion out of code. They
-  belong in the team docs ([docs/teams/](docs/teams/README.md)) and the tool briefs
-  ([docs/tools/](docs/tools/)).
-- Reviewers enforce this rule; it is not an absolute ban.
+One-line `///` on public items, rare `//` for a non-obvious why, no task or history
+narrative. Full rule: [AGENTS.md § Hard rules](AGENTS.md#hard-rules).
 
 ## Adding a command (and its MCP tool)
 
 1. Add a struct implementing `Command` in `crates/ferro-core/src/ops/commands.rs`
    (`NAME` = `verb_noun`), register it in `any_command!`, and test it.
-2. Describe it for AI readers in `tools::list()` in `crates/ferro-mcp/src/tools.rs`
+2. Describe it for AI readers in `ferro_tools::list()` (`crates/ferro-tools/src/lib.rs`)
    (the test `every_command_has_a_tool_with_the_same_name` enforces this).
 3. If the app needs a tool for it, add a state in `crates/ferro-app/src/tools.rs`
    that previews and commits that command.

@@ -1,7 +1,7 @@
 # Edit handles
 
 Purpose: handle button + radial menu and drag grips on a selected element
-(ADR 0010 §7). Team: ui. Shortcut: none. Status: stub at `6c59d8f` (M7-4;
+(ADR 0010 §7). Team: drawing-tools. Shortcut: none. Status: stub at `6c59d8f` (M7-4;
 the M7 integration work fills it). Code: `ferro-app/src/ui/handles.rs`
 (`edit_handles` returns `true` when a handle took the pointer).
 

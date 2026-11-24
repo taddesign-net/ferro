@@ -1,7 +1,7 @@
 # Join / Unjoin / Switch Join Order
 
 Purpose: manage `join` relationship rows between two elements. Team:
-modify. Shortcut: JG / UJ / SJ. Status: ok. Code: `ferro-app/src/tools.rs`
+drawing-tools. Shortcut: JG / UJ / SJ. Status: ok. Code: `ferro-app/src/tools.rs`
 (`ToolKind::JoinGeometry`, `UnjoinGeometry`, `SwitchJoinOrder`),
 `app/joins.rs`. Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).

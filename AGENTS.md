@@ -20,7 +20,7 @@ This file only points to things. Rules live in the team docs; concepts live in t
 | core-geometry | [core-geometry](docs/teams/core-geometry.md) | `ferro-core` `math`, `geom`, `topo`, planar `algo`, Form commands |
 | kernel | [kernel](docs/teams/kernel.md) | `ferro-kernel`, `algo/{kernel,kernel_result,snap_body}.rs`, `spikes/kernel-eval` |
 | bim-model | [bim-model](docs/teams/bim-model.md) | `ferro-core` `model/**`, `ops/**` (except the files of core-geometry and kernel) |
-| families | [families](docs/teams/families.md) | loadable families, components, library (ADR pending) |
+| families | [families](docs/teams/families.md) | loadable families, Form Types (D-71), packaged library (ADR pending) |
 | drawing-tools | [drawing-tools](docs/teams/drawing-tools.md) | `ferro-snap`, `ferro-app` `tools.rs`, `ui/handles.rs`, tool strip behaviour |
 | viewport-render | [viewport-render](docs/teams/viewport-render.md) | `ferro-scene`, `ferro-app` render, shader, scene, camera, viewport, view cube |
 | app-ui | [app-ui](docs/teams/app-ui.md) | `ferro-app` shell, `ui/**`, theme, settings; `brand/**` |
@@ -33,16 +33,12 @@ The exact globs are in each team doc. The hot shared files and their owners are 
 
 ## Coordinator: splitting a request
 
-1. Find the TREE leaf, or add one. A new concept, term, unit, category, verb, dependency
-   or format bump needs an ADR in `docs/decisions/` first: **stop and propose it, never
-   improvise** (07-architecture §7.3).
-2. Split the work into one leaf per team, using the recipe and hand-off template in the
-   [teams README](docs/teams/README.md#splitting). One concept per PR.
-3. Spawn one agent per leaf. Its context is: this file's **Hard rules**, its team doc,
-   the tool briefs it touches and the hand-off block. Nothing else by default.
-4. Order: bim-model first; then ai-agents, interop, drawing-tools and viewport-render in
-   parallel; app-ui; families; qa-release last.
-5. The verifier is never the author (TREE rule 4). Agents never merge.
+1. Find the TREE leaf, or add one. Anything new to the spec needs an ADR first (below).
+2. Split the work into one leaf per team, in the order and with the hand-off template in
+   the [teams README](docs/teams/README.md#splitting). One concept per PR.
+3. Spawn one agent per leaf. Its context is: this file's **Before you write code** and
+   **Hard rules**, its team doc, the tool briefs it touches and the hand-off block.
+4. The verifier is never the author (TREE rule 4). Agents never merge.
 
 ## Before you write code
 
@@ -50,6 +46,9 @@ The exact globs are in each team doc. The hot shared files and their owners are 
   (`[x]` plus the commit), and have someone else mark it verified (`✓ verified @who`).
 - Use the glossary terms in `docs/foundation/05-naming-conventions.md` exactly.
   **Never invent a synonym** (no `Entity`, `Object`, `Model`, `Manager`, `Utils`).
+- If the change needs a concept, term, unit, category, verb, dependency or format bump
+  the spec does not have, **stop and propose an ADR** in `docs/decisions/`; never
+  improvise (07-architecture §7.3).
 
 ## Hard rules
 

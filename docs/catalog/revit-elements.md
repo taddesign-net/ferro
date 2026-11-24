@@ -18,13 +18,13 @@ Shared by every drawing tool. Builds on D-60 (inference, typed values) and D-72
 
 | Input | Meaning |
 |---|---|
-| Click | A 3D point from inference (points > edges > directions > faces > datums > ground). No fixed `WorkPlane` needed. |
+| Click | A 3D point from inference (D-60 order; datums snap too). No fixed `WorkPlane` needed (today's tools still project: ADR needed). |
 | Shift (hold) | Lock the inferred direction (axis, parallel, perpendicular, or face plane). |
 | ← → ↑ / ↓ | Lock red / green / blue axis; ↓ parallel/perpendicular to the last edge. |
-| Typing (VCB) | At any time, no focus: `3000`, `a,b`, `*n` / `/n` array, `<45` angle, `@dx,dy,dz`, named field `h=3000`. Enter applies. |
+| Typing (VCB) | At any time, no focus: `3000`, `a,b`, `*n` / `/n` array, `<45` angle, `[x,y,z]` absolute, `<dx,dy,dz>` relative, named field `h=3000`. Enter applies. |
 | ✓ by cursor / double-click / click first point / Enter on empty VCB | Finish. Region elements **auto-close** the loop. |
 | Tab | Next method of the tool. Picked points are kept when the next method can use them. |
-| Ctrl / Alt | Variant (from centre, symmetric, copy) / flip side (location line, exterior face, extrusion direction). |
+| Ctrl / Alt | Variant (from centre, symmetric, copy) / flip side (location line, exterior face, extrusion direction). Today Alt + click is viewport navigation (`ui/viewport.rs`); using Alt as a tool modifier must not break that. |
 | Esc / Backspace | Cancel tool / undo last pick (D-72). |
 | Elevation inferred | `level` = highest `Level` at or below the lowest picked Z; `offset` = Z − level elevation. Top = next level up when height ≥ level-to-level height − tol, else unconnected. |
 | Host inferred | Face under the first click: wall face → wall-hosted; floor/roof/ceiling face → face-hosted; `Form` face → work-plane face; empty → inferred level. |

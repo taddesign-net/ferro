@@ -1,7 +1,7 @@
 # Mirror (planned)
 
 Purpose: mirror elements across a plane, optionally keeping the original.
-Team: modify. Shortcut: MM / DM (free in the Revit scheme). Status:
+Team: drawing-tools. Shortcut: MM / DM (free in the Revit scheme). Status:
 planned (M7-7.1). Code: only `ui/tool_strip.rs` `MIRROR_PENDING` (disabled
 button in Tool Strip, Ribbon and radial menu). Shared mechanics:
 [README](README.md#shared-mechanics-every-tool-today).

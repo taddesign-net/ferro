@@ -1,6 +1,6 @@
 # Wall
 
-Purpose: draw `Wall` chains. Team: bim. Shortcut: WA (no single key).
+Purpose: draw `Wall` chains. Team: drawing-tools. Shortcut: WA (no single key).
 Status: partial. Code: `ferro-app/src/tools.rs` (`ToolKind::Wall`), grips
 and Flip in `ui/handles.rs`, join handles in `app/joins.rs`. Shared
 mechanics: [README](README.md#shared-mechanics-every-tool-today).
@@ -50,14 +50,11 @@ None at tool level; core `bim_tests`, `join_tests`. Needed: chain open,
 closed, typed length, Backspace.
 
 ## Gaps vs free-3D principle
-1. **Base from the clicked z** (`level` + `base_offset` by level inference);
-   top snaps to a level → top constraint.
-2. Tab methods: **chain (Revit line)** · **free vertical face** on any plane
-   · **3 points: length, then height** (or height first; Alt swaps) ·
-   **2 diagonal points** of the wall face · rectangle / polygon / circle /
-   arc loop · **pick lines / edges** · **pick face** (Form).
-3. VCB fields: length, `h=` height, `t=` location offset; Alt flips the
-   location-line side; Space flips while drawing.
-4. ✓ / double-click ends the chain; first point closes and joins; chain from
-   an existing wall end.
-5. Options: type picker, height, location line, offsets, top level (M6-13).
+Target methods: [catalog: Basic wall](../catalog/revit-elements.md#walls-and-wall-hosted).
+Tool-specific gaps:
+1. Base z is flattened to the level; infer `level` + `base_offset` from the
+   clicked z, and a top snapped to a level sets the top constraint.
+2. Only the chain method exists; no Tab, no ✓ / double-click end, no chain
+   from an existing wall end.
+3. `create_wall` / `create_arc_wall` are not reachable from the tool.
+4. No options bar: type, height, location line, offsets, top level (M6-13).

@@ -27,7 +27,7 @@ Check, corpus, CI, toolchain, packaging, the API map.
 - Corpus fingerprints are re-blessed (`FERRO_BLESS=1`) only when the PR states why the change is intended.
 - Verification is done by a non-author.
 - `ferro-cli` errors exit with status 2 and a code. Never a panic.
-- Any comment lint (`TODO`, `M\d-`) is warn-only. The comment rule is enforced in review.
+- The comment rule (AGENTS.md Hard rules) is enforced in review. A future comment lint (`TODO`, `M\d-`) may only warn.
 
 ## Never
 - Weaken a lint to make it pass.
