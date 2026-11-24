@@ -102,15 +102,15 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 
 | Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
 |---|---|---|---|---|---|---|
-| Architectural column | OST_Columns | L | Place in plan, Height/Depth, rotate after | 1 *Revit* click: base inferred level, top next level · 2 two points vertical (base, top) · 3 at grid intersections (window). Space rotates 90° | C | P0 |
-| Structural column | OST_StructuralColumns | L | Vertical (single, At Grids, At Columns) / Slanted (2 clicks, levels + offsets) | 1 single click · 2 slanted: 2 points in 3D, `<angle` · 3 at grids (window) · 4 inside architectural column | N | P1 |
-| Beam | OST_StructuralFraming | L | Line / Arc / Pick Lines / On Grids; 3D Snapping, Chain | 1 two points in 3D (slope follows points) · 2 chain · 3 on grids (window) · 4 pick edges · 5 arc / any curve. Alt z-justification, Ctrl rotate section | N | P1 |
+| Architectural column | OST_Columns | L | Place in plan, Height/Depth, rotate after | 1 *Revit* click: base inferred level, top next level · 2 two points vertical (base, top) · 3 at grid intersections (window). Space rotates 90° | Y · create_column, set_column, create_column_type, set_column_type | P0 |
+| Structural column | OST_StructuralColumns | L | Vertical (single, At Grids, At Columns) / Slanted (2 clicks, levels + offsets) | 1 single click · 2 slanted: 2 points in 3D, `<angle` · 3 at grids (window) · 4 inside architectural column | Y · create_column (`category`), set_column, create_column_type, set_column_type | P1 |
+| Beam | OST_StructuralFraming | L | Line / Arc / Pick Lines / On Grids; 3D Snapping, Chain | 1 two points in 3D (slope follows points) · 2 chain · 3 on grids (window) · 4 pick edges · 5 arc / any curve. Alt z-justification, Ctrl rotate section | Y · create_beam, set_beam, create_beam_type, set_beam_type | P1 |
 | Brace | OST_StructuralFraming | L | Two points, start/end levels | Two points in 3D · Tab single / X pair / chevron | N | P2 |
 | Beam system | OST_StructuralFramingSystem | S | Automatic (click bounding beam) / Sketch; layout rule | 1 click inside beam-bounded bay · 2 loop. Typed spacing; direction from clicked edge | N | P2 |
 | Truss | OST_StructuralTruss | L | Two points, attach chords | Span 2 points, then height (VCB or 3rd click) · Tab top / bottom bearing | N | P2 |
-| Isolated foundation | OST_StructuralFoundation | L | Click, At Grids, At Columns | 1 click under column · 2 window over columns · 3 at grids | N | P1 |
-| Wall foundation | OST_StructuralFoundation | S | Pick walls | Click walls, chain | N | P1 |
-| Foundation slab | OST_StructuralFoundation | S | Structural floor sketch | As floor | N | P1 |
+| Isolated foundation | OST_StructuralFoundation | L | Click, At Grids, At Columns | 1 click under column · 2 window over columns · 3 at grids | C | P1 |
+| Wall foundation | OST_StructuralFoundation | S | Pick walls | Click walls, chain | C | P1 |
+| Foundation slab | OST_StructuralFoundation | S | Structural floor sketch | As floor | C | P1 |
 | Rebar, area/path reinforcement, fabric | OST_Rebar, OST_AreaRein, OST_PathRein, OST_FabricAreas | S/L | Host face, sketch or shape | Out of scope; reserved name only | N | P2 |
 
 ## Site
@@ -129,8 +129,8 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 | Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
 |---|---|---|---|---|---|---|
 | Level | OST_Levels | S | Line or Pick Lines in elevation/section; Make Plan View, Offset | 1 click any 3D point → elevation = Z · 2 typed elevation · 3 offset from picked level (`+3000`, `*n`) · 4 pick face. Plan view made by default, Ctrl skips | Y · create_level, set_level_elevation | P0 |
-| Grid | OST_Grids | S | Line, Arc, Pick Lines, Multi-Segment | 1 two points (projected to plan) · 2 arc 3 points · 3 multi-segment · 4 pick edge · 5 array: pick grid, `*n` + spacing. Auto names 1,2,3 / A,B,C; extent lowest→highest level | C | P0 |
-| Reference plane | OST_CLines | S | Line / Pick Lines in work plane | 1 two points + view direction · 2 three points (3D plane) · 3 pick face (Alt offset) · 4 point + axis key normal | C | P1 |
+| Grid | OST_Grids | S | Line, Arc, Pick Lines, Multi-Segment | 1 two points (projected to plan) · 2 arc 3 points · 3 multi-segment · 4 pick edge · 5 array: pick grid, `*n` + spacing. Auto names 1,2,3 / A,B,C; extent lowest→highest level | Y · create_grid, set_grid | P0 |
+| Reference plane | OST_CLines | S | Line / Pick Lines in work plane | 1 two points + view direction · 2 three points (3D plane) · 3 pick face (Alt offset) · 4 point + axis key normal | Y · create_reference_plane, set_reference_plane | P1 |
 | Dimension | OST_Dimensions | — | Aligned, Linear, Angular, Radial, Diameter, Arc Length; Entire Walls; temp → permanent | Tab aligned / linear / angular / radial / arc · click refs, then line · whole-wall pick includes openings · 3D dims on inferred plane (ADR 0003) | N | P1 |
 | Spot elevation / coordinate / slope | OST_SpotElevations, OST_SpotCoordinates, OST_SpotSlopes | — | Click face/edge | Click point; value from Z / XY | N | P2 |
 | Tags | OST_WallTags, OST_DoorTags, OST_WindowTags, OST_RoomTags, OST_MultiCategoryTags, OST_MaterialTags, OST_KeynoteTags | L | By Category, Tag All, on placement | Hover + click · Ctrl Tag All in view | N | P1 |

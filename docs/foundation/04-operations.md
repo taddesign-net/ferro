@@ -132,7 +132,7 @@ to the table of its area, as the ADR proposes them:
 |---|---|
 | Curves (ADR 0014) | `ferro.geom.invalid_nurbs`, `ferro.geom.fit_failed`, `ferro.geom.no_intersection`, `ferro.geom.fillet_too_large` |
 | Families (ADR 0013) | |
-| Structure and datums (ADR 0015 §5) | |
+| Structure and datums (ADR 0015 §5) | `ferro.column.no_height`, `ferro.column.slant_too_flat`, `ferro.beam.too_short`, `ferro.beam.curve_unsupported`, `ferro.grid.too_short`, `ferro.grid.name_taken`, `ferro.reference_plane.degenerate`; profiles reuse `ferro.geom.degenerate` / `ferro.geom.invalid_profile` |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
 | Circulation and rooms (ADR 0015 §5) | |
 | Annotation (ADR 0016) | |

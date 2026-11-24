@@ -76,6 +76,12 @@ for the same concept.
 | `StructureQuantities` | U-value, mass, GWP and cost per m² of a `CompoundStructure`, from its layer materials | Build-up data, Assembly properties |
 | `CompoundStructure` / `CompoundLayer` | Layers of a wall / floor type | Build-up, Layer (alone), Ply |
 | `WallType` / `FloorType` | System family types | WallStyle, Assembly |
+| `ProfileShape` | Built-in parametric section of a profile type: `rectangle`, `circle`, `i`, `l`, `t`, `c`, `box`, `pipe`, `custom` (ADR 0015 §1) | Section (as a type), Cross-section, Profile family (for this) |
+| `Column` / `ColumnType` | Vertical profile element of category `columns` or `structural_columns`, base on a level, top a `WallTop`, optional slant / its type: profile and material (ADR 0015 §5) | Pillar, Pier |
+| `Beam` / `BeamType` | Profile element of category `structural_framing` along a 3D line or arc / its type: profile and material (ADR 0015 §5) | Girder, Joist (as a type), Member (for this) |
+| `BeamUsage` | What a framing member does: `beam` (later `brace`; Revit `StructuralType`) | Framing type, Member kind |
+| z / y justification | Where a beam's section sits on its curve: `top`, `center`, `bottom` / `left`, `center`, `right` (Revit z- / y-justification) | Alignment, Offset mode, Anchor |
+| `GridExtent` | A grid's vertical extent: bottom and top elevations | Grid range, Grid height |
 | `Opening` | Door or window hosted by a wall: a `FamilyInstance` of `Doors` / `Windows` with a host cut (ADR 0013 §8). From ADR 0015 wave C the `Opening` body holds only host openings (wall, floor, roof, ceiling, shaft openings) | Hole, Cutout, Insert (as a type) |
 | `LocationLine` | Which line of a wall its curve follows | Justification, Alignment |
 | `WallJoin` (`join_start` / `join_end`) | Join state of a wall end: `auto` (joins walls it meets) or `disallow` (stays square; Revit Allow / Disallow Join) | Join mode, Join flag, Cleanup |

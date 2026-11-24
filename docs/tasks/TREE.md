@@ -427,16 +427,20 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.7.8 Loadable categories: casework, plumbing, equipment, entourage… (ADR 0015 §2 wave C rows; placement by ADR 0013) · wave C · ADR 0015 §5
       - accept: `Category::ALL` has them with Revit / IFC mapping tests; one library family of each places on its host
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
-    - [ ] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5
+    - [x] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: generator tests per shape incl. degenerate (zero flange) and tolerance edges
-    - [ ] M7-7.8.2 Architectural column (`create_column`, `set_column`, `create_column_type`) · wave A · ADR 0015 §5
+    - [~] M7-7.8.2 Architectural column (`create_column`, `set_column`, `create_column_type`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: click → base level, top next level; a window over grids places one per intersection
-    - [ ] M7-7.8.3 Structural column incl. slanted (category `structural_columns`) · wave A · ADR 0015 §5
+      - note: WP4 done: core (`Column`, `ColumnType`, `ProfileShape`), scenario / undo / pin tests, MCP + Python, file format 8, IFC `IfcColumn`, Revit (direct shape of `OST_Columns`), Properties rows, palette entry, corpus `structure.json` passes `ferro-cli check`; open: drawing methods (click → base / next level, window over grids), ribbon button, tool brief (drawing-tools / app-ui)
+    - [~] M7-7.8.3 Structural column incl. slanted (category `structural_columns`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcColumn`; Revit `StructuralType.Column`
-    - [ ] M7-7.8.4 Beam (`create_beam`, `set_beam`, `create_beam_type`; category `structural_framing`) · wave A · ADR 0015 §5
+      - note: WP4 done: `category: structural_columns`, slant (`ferro.column.slant_too_flat`), IFC `IfcColumn` `.COLUMN.`; open: Revit `NewFamilyInstance(..., StructuralType.Column)` needs the add-in's profile families (sent as a direct shape of `OST_StructuralColumns` until then), drawing methods
+    - [~] M7-7.8.4 Beam (`create_beam`, `set_beam`, `create_beam_type`; category `structural_framing`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; two 3D points give a sloped beam; its ends `connect` to columns
+      - note: WP4 done: core, sloped beams from two 3D points, ends `connect` to columns (test), IFC `IfcBeam` `.BEAM.` + `Qto_BeamBaseQuantities`, Revit direct shape of `OST_StructuralFraming`; open: `NewFamilyInstance(curve, ..., StructuralType.Beam)` (add-in profile families), drawing methods, ribbon, tool brief
     - [ ] M7-7.8.5 Isolated foundation (`create_foundation` kind isolated; category `structural_foundation`) · wave B · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcFooting` `PAD_FOOTING`
+      - note: WP4 added category `structural_foundation` (ADR 0015 §2, `IfcFooting`); bodies, `FoundationKind` and commands remain
     - [ ] M7-7.8.6 Wall foundation (kind wall, hosted by its wall) · wave B · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; moving the wall moves its foundation
     - [ ] M7-7.8.7 Foundation slab (kind slab) · wave B · ADR 0015 §5
@@ -465,10 +469,12 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.10 Free 3D methods: datums, annotation, massing and generic ([catalog](../catalog/revit-elements.md#datums-and-annotation))
     - [ ] M7-7.10.1 Level: free 3D methods (click Z, typed, offset `*n`, pick face) · wave A · ADR 0015 §5
       - accept: on screen: each Tab method ends in one `create_level`; `+3000 *4` makes 4 levels
-    - [ ] M7-7.10.2 Grid (`create_grid`, `set_grid`) · wave A · ADR 0015 §5
+    - [~] M7-7.10.2 Grid (`create_grid`, `set_grid`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; auto names 1, 2, 3 / A, B, C; a duplicate name fails `ferro.grid.name_taken`; IFC `IfcGrid`
-    - [ ] M7-7.10.3 Reference plane (`create_reference_plane`, `set_reference_plane`) · wave A · ADR 0015 §5
+      - note: WP4 done: core (`Grid`, chains and arcs, `GridExtent`), auto names, `ferro.grid.name_taken`, copies renamed, IFC `IfcGrid` + `IfcGridAxis`, Revit `grid` op + add-in handler (not compiled here: no .NET), corpus; open: drawing methods, ribbon, grid drawing in the viewport
+    - [~] M7-7.10.3 Reference plane (`create_reference_plane`, `set_reference_plane`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; 3 points give a 3D plane; tools snap to it
+      - note: WP4 done: core, 3 points give a 3D plane (test), not exported to IFC, Revit `reference_plane` op + add-in handler (not compiled here); open: tools snap to it (ferro-snap / drawing-tools), viewport drawing, ribbon
     - [ ] M7-7.10.4 Annotation elements: tracked under M7-7.13 (ADR 0016) · wave A–C
       - accept: every M7-7.13 leaf is done
     - [ ] M7-7.10.5 Masses (`masses`); `Forms` export to Revit as `OST_GenericModel` · wave C · ADR 0015 §5
