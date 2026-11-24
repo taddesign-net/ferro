@@ -56,7 +56,7 @@ Family kinds:
 | Kind | Meaning | Revit |
 |---|---|---|
 | **System family** | Built into Ferro, geometry generated from parameters + profile/curve | Wall, Floor, Roof, Ceiling |
-| **Loadable family** | Defined in a separate file, placed as instances (later milestone) | `.rfa` families |
+| **Loadable family** | Defined in a `.ffa` file, embedded in the document as a `Family` element with `FamilyType`s, placed as `FamilyInstance`s on a `FamilyHost` (ADR 0013) | `.rfa` families |
 | **Form** | Free-form geometry edited directly with SketchUp/Rhino-style tools | In-place mass / generic model |
 
 Milestone 2 implements the system families `Wall` and `Floor` with `WallType`
@@ -290,6 +290,8 @@ a command. Geometry is derived from location + parameters + type.
   element joined to a Form is sent unjoined with `ferro.revit.join_not_sent`
   (the Form sends its joined body).
 - Hosted openings use `host_id` and are deleted with their host.
+- Loadable family instances are hosted per their family's `FamilyHost`; a
+  family with a host cut cuts its host like an opening (ADR 0013 §4).
 - **Groups** (later) are elements referencing members; a group is not a Form.
 
 ## 3.9 Out of scope for v1 (but reserved)

@@ -337,7 +337,39 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] **M7-7 Core follow-ups (need their own ADR)** · note: not started; the UI shows Mirror / Align disabled until these land
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
-  - [ ] M7-7.3 Loadable families, packaged family library, family editor
+  - [~] M7-7.3 Loadable families, packaged family library, family editor ([ADR 0013](../decisions/0013-loadable-families.md)) @agent-families
+    - [x] M7-7.3.1 ADR 0013 accepted; glossary (`FamilyInstance`, `FamilyHost`, label, type catalog, family document, flex test, Form type, family library, verbs `load` / `place`) and spec pointers in chapters 3 and 6 · branch `m7/w1-families` @agent-families
+      - accept: `python3 scripts/lint.py` passes; D-register entry added by the integrator
+    - [ ] M7-7.3.2 Bodies `Family`, `FamilyType`, `FamilyInstance` in `model/family*.rs`; loadable-category check; `.fro` format bump with round trip (families + interop)
+      - accept: `cargo test -p ferro-core family` (bodies, category check) and `cargo test -p ferro-io --test roundtrip` pass with a family, two types and three instances
+    - [ ] M7-7.3.3 `regenerate_family`: parameters, formulas (grammar shared with M6-9), label tree from origin planes, extrusion / blend / revolve / sweep / fixed forms, voids, detail levels, stable face ids, `FamilyCache`
+      - accept: tests for each `ferro.family.*` regeneration code (cycle, unknown reference, invalid profile, empty form, out of range, units); a tolerance-edge extrusion; same inputs give identical bodies; a cache hit does not change the result
+    - [ ] M7-7.3.4 `.ffa` reader / writer in `ferro-io` (format 1, `unsupported_version`, `invalid_definition`, unknown keys ignored, materials and preview)
+      - accept: every `library/**/*.ffa` reads and writes back byte-identical; a file with `format_version` 99 fails with `ferro.family.unsupported_version`
+    - [ ] M7-7.3.5 Commands `load_family` (load / reload, keep / overwrite values, `as_name`), `create_family_type`, `set_family_type`, `get_family`; MCP tools (with `path` / `library` at the edge) and Python SDK
+      - accept: scenario test: reload with a changed `version` keeps instance uids and drops a removed parameter with `ferro.family.parameter_dropped`; a failing reload rolls back; `python3 scripts/lint.py` (tools.json in sync)
+    - [ ] M7-7.3.6 `place_family_instance` and `set_family_instance`: hosts `level`, `work_plane`, `face`, `wall`, `floor`, `ceiling`, `roof`; flips; host follow and host-delete rules; `host_required`, `wrong_host`, `host_lost`
+      - accept: tests per host kind: moving the host moves the instance; deleting a wall deletes its instances; deleting a face host orphans with a warning
+    - [ ] M7-7.3.7 Host cuts: `rectangle` on straight walls without a kernel (reusing `ferro.opening.*` codes), `forms` through the `Kernel`
+      - accept: a door family cuts its wall with no kernel injected; a floor-drain family cuts a floor with the kernel; overlap fails with `ferro.opening.overlap`
+    - [ ] M7-7.3.8 Form types (D-71): `create_family` from Forms and Make unique; save as `.ffa` (closes M6-4)
+      - accept: two Forms become one instance with the same body within `VERTEX_TOL`; Make unique then editing the copy leaves the other instances unchanged
+    - [ ] M7-7.3.9 Migration: built-in Basic Door / Basic Window (in core and in `library/`, a test keeps them equal); `create_opening` / `set_opening` as wrappers; `Opening` to `FamilyInstance` file migration
+      - accept: every corpus model with openings loads, migrates and keeps bodies within `VERTEX_TOL`; `cargo test -p ferro-cli --test corpus` passes
+    - [ ] M7-7.3.10 IFC export: class per category, `IfcTypeObject` per type, `Pset_<Class>Common` / `Pset_FerroFamily`, fills and voids for host cuts
+      - accept: export of a model with a door, a window and a chair passes the existing IFC export checks and has one `IfcDoorType` per door type
+    - [ ] M7-7.3.11 Revit link: mapped families (`revit.family_name`), built families (M5-6.2 path), import of `FamilyInstance`s as matched or `fixed` families (`source: revit`)
+      - accept: plan test: a mapped door duplicates the Revit type per Ferro type; an unmapped chair plans one family build with one type per Ferro type
+    - [ ] M7-7.3.12 Library loading: bundled resources + `~/.ferro/families/`, index, precedence, `list_library_families`
+      - accept: a user family with the same uid overrides the bundled one in `list_library_families`; a higher library `version` reports *Update available* and never reloads by itself
+    - [ ] M7-7.3.13 Library dock panel and placement tool (free grammar, Space rotate, typed angle, Tab single / along wall / array / two points, type on the fly) (app-ui + drawing-tools)
+      - accept: in the app, pick the 900 x 2200 door, hover a wall, click: one `place_family_instance`; typing `1200` picks or creates the 1200-wide type; Esc leaves
+    - [ ] M7-7.3.14 Family document: `new_document {kind: family, template}`, `open_document` / `save_document` of `.ffa`, family editor commands (`set_family_settings`, `*_family_parameter`, `*_family_plane`, `*_family_form`), Load into Project
+      - accept: open a family, change a label, Load into Project: all instances regenerate in one transaction; open then save without edits gives a byte-identical `.ffa`
+    - [ ] M7-7.3.15 Family editor UX: named dashed planes, dimension to label / New parameter, EQ glyph, padlock binding, semantic push / pull of form faces, drag a plane to flex, parameters panel and type catalog table
+      - accept: build a parametric table (width, depth, height) from the generic template without typing JSON; editing its type table changes the preview
+    - [ ] M7-7.3.16 Flex test panel: every type and each `min` / `max`, table of pass / `Failure` code, sliders
+      - accept: a family whose profile self-intersects at `Width = min` shows `ferro.family.invalid_profile` on that row
   - [ ] M7-7.4 Free 3D drawing grammar in the tool contract (Tab methods, ✓ / double-click, auto-close, Planar mode, level and host inference): [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md), [catalog](../catalog/revit-elements.md#free-3d-drawing-grammar)
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
   - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
@@ -346,7 +378,31 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.9 Free 3D methods: site ([catalog](../catalog/revit-elements.md#site))
   - [ ] M7-7.10 Free 3D methods: datums and annotation ([catalog](../catalog/revit-elements.md#datums-and-annotation))
   - [ ] M7-7.11 Rhino P0 curve tools, after the Curves ADR ([catalog](../catalog/rhino-curves.md))
-  - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md))
+  - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md), ADR 0013 §12)
+    - [ ] M7-7.12.1 `library/` layout, `pack.json` (CC0-1.0), index script, packaging copies it into app resources (blocked: M7-7.3.4)
+      - accept: the index script regenerates `library/index.json` with no diff; the packaged app lists the bundled packs
+    - [ ] M7-7.12.2 Family templates: generic level / face / work plane / wall, door, window, furniture, casework, plumbing fixture, column, structural framing (blocked: M7-7.3.14)
+      - accept: File > New > Family offers each template and each passes flex all
+    - [ ] M7-7.12.3 Doors starter set with types per the plan; sizes checked against the cited TCVN (blocked: M7-7.3.7)
+      - accept: every door family places in a wall, cuts it and passes flex all
+    - [ ] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (blocked: M7-7.3.7)
+      - accept: as M7-7.12.3, and the default sill is 900
+    - [ ] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6)
+      - accept: every furniture family places on a floor face at the inferred level and passes flex all
+    - [ ] M7-7.12.6 Casework starter set (blocked: ADR 0015 category)
+      - accept: base cabinets place along a wall; `*n` fills a typed run length
+    - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: ADR 0015 category)
+      - accept: a wall-hung WC hosts on a wall, a floor WC on a floor; both pass flex all
+    - [ ] M7-7.12.8 Columns and structural sections (blocked: ADR 0015 structural categories)
+      - accept: each section type's area matches its section table within 1 %
+    - [ ] M7-7.12.9 Site, planting, parking (blocked: ADR 0015 categories)
+      - accept: a tree places on a toposolid or floor face; a parking stall arrays along an edge
+    - [ ] M7-7.12.10 Annotation symbols (blocked: ADR 0016)
+      - accept: per ADR 0016
+    - [ ] M7-7.12.11 Library gate in CI: every shipped family loads, flexes all types and extremes without a `Failure`, has a preview, and maps to Revit and IFC (qa-release)
+      - accept: the gate fails on a planted broken family and passes on `main`
+    - [ ] M7-7.12.12 Vietnam region pack (D-67): TCVN sizes per group recorded in each family's `standards`
+      - accept: every family in `library/vn/` names at least one standard and its types match it
 
 - [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
   - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout

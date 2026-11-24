@@ -5,7 +5,7 @@
 | Extension | Content | Revit analogue |
 |---|---|---|
 | `.fro` | Project document | `.rvt` |
-| `.ffa` | Family definition (parameters + Form geometry + constraints) | `.rfa` |
+| `.ffa` | Family definition (parameters, reference planes and labels, forms, type catalog); UTF-8 JSON (ADR 0013 §6) | `.rfa` |
 | `.fte` | Project template | `.rte` |
 | `.fro.json` / `.ffa.json` | JSON interchange form of the same schema | — |
 
@@ -100,6 +100,7 @@ Rules:
 | `Wall` | `Wall.Create` (+ `WALL_KEY_REF_PARAM`, `WALL_HEIGHT_TYPE` / `WALL_USER_HEIGHT_PARAM`, `WALL_TOP_OFFSET`); exterior on the left in both |
 | `Floor` | `Floor.Create` with curve loops; `FLOOR_HEIGHTABOVELEVEL_PARAM` |
 | `Opening` (door / window) | `FamilyInstance` of the first loaded door / window family, type duplicated per size, hosted by the wall |
+| `Family` / `FamilyType` / `FamilyInstance` | Mapped Revit family (`revit.family_name`) or a family built by the add-in; `FamilySymbol`; `FamilyInstance` on its host (ADR 0013 §10) |
 | `Parameter` (built-in) | `BuiltInParameter` where one exists, otherwise shared parameter |
 | `Level`, `Grid`, `ReferencePlane` | same |
 | `WorkPlane` | `SketchPlane` |
@@ -145,5 +146,8 @@ EPD source, price); a complete U-value becomes
 `Pset_WallCommon` / `Pset_SlabCommon.ThermalTransmittance` on the type. SI
 derived units are declared only when such data exists. Geometry is `IfcTriangulatedFaceSet`
 in millimetres.
+
+Loadable family instances export under their category's class with an
+`IfcTypeObject` per `FamilyType` (ADR 0013 §9).
 
 Views (§3.11) are neither exported to IFC nor synced to Revit yet.

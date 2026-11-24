@@ -16,6 +16,14 @@ for the same concept.
 | `Uid` | Stable global id | Guid (as a name), UUID (as a name), PersistentId |
 | `Category` | Fixed classification | Kind, Class, Layer |
 | `Family` / `FamilyType` | Definition / named type | Template, Style, Preset, Component (for this) |
+| `FamilyInstance` | A placed element of a loadable `FamilyType` (Revit `FamilyInstance`): origin point and rotation, flips, host reference, instance values (ADR 0013) | Block, Insert (as a type), Placement (as a type), Component instance |
+| `FamilyHost` | What a loadable family is placed on, fixed by its definition: `level`, `work_plane`, `face`, `wall`, `floor`, `ceiling`, `roof` (Revit family template hosting) | Mount, Attachment (for this), Placement type |
+| Label (family) | A family reference plane's position as `from` plane + value (constant, parameter or formula); drawn as a labelled dimension, EQ for symmetric pairs (Revit label, ADR 0013) | Driver, Binding, Constraint (alone) |
+| Type catalog | The list of named types with their values carried by a family file (Revit type catalog) | Size table, Preset list, Design table (as a name) |
+| Family document | A `Document` of kind `family` holding one `Family`, its types and a preview instance; edited in the family editor and loaded back with `load_family` (Revit family document) | Family file (for the open document), Component editor |
+| Flex test | Regenerating a family for every type and for each parameter's `min` / `max` and reporting each `Failure` (Revit flexing) | Stress test, Validate (for this) |
+| Form type | A `Family` made of `fixed` forms with no parameters (D-71 component); placed as `FamilyInstance`s; *Make unique* copies it | Group, Block, Symbol, Component (as a type) |
+| Family library | The packaged (`library/`, app resources) and user (`~/.ferro/families/`) folders of `.ffa` files with their index, shown in the Library dock panel | Content browser, Asset library, Catalog (for this) |
 | `Parameter` | Typed data on an element | Property, Attribute, Tag, Field |
 | `ParameterDefinition` | What a parameter key means (data type, group, binding, mapping), with a `Uid` (Revit shared parameter) | ParamDef, Schema, Field definition |
 | `QuantitySpec` | Physical quantity of a value (length, density, U-value…), Revit `SpecTypeId` | UnitType, Measure (as a type), Dimension (for this) |
@@ -50,7 +58,7 @@ for the same concept.
 | `StructureQuantities` | U-value, mass, GWP and cost per m² of a `CompoundStructure`, from its layer materials | Build-up data, Assembly properties |
 | `CompoundStructure` / `CompoundLayer` | Layers of a wall / floor type | Build-up, Layer (alone), Ply |
 | `WallType` / `FloorType` | System family types | WallStyle, Assembly |
-| `Opening` | Door or window hosted by a wall | Hole, Cutout, Insert (as a type) |
+| `Opening` | Door or window hosted by a wall: a `FamilyInstance` of `Doors` / `Windows` with a host cut (ADR 0013; the `Opening` body is read only by the migration) | Hole, Cutout, Insert (as a type) |
 | `LocationLine` | Which line of a wall its curve follows | Justification, Alignment |
 | `WallJoin` (`join_start` / `join_end`) | Join state of a wall end: `auto` (joins walls it meets) or `disallow` (stays square; Revit Allow / Disallow Join) | Join mode, Join flag, Cleanup |
 | Join order | Which element of a `join` row wins: the first (it runs through a wall corner, it keeps the overlap of a geometry join); *Switch Join Order* reverses the row (`set_relationship`, `reverse`) | Join priority, Winner (as a field) |
@@ -155,6 +163,9 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   (merge a proposal or a design option into the shared model:
   `accept_design_option`), `apply` (replay a change list: `apply_changes`),
   `diff` (compute a change list between two documents: `diff_documents`).
+- Verbs of families (ADR 0013): `load` (bring a family definition into
+  the document, or reload it: `load_family`), `place` (create an instance
+  of a type at a point: `place_family_instance`).
 - Verbs of scripts (ADR 0005): `run` (start a script: `run_python`),
   `cancel` (stop a running script and roll it back: `cancel_python`).
 - Plural noun when the command takes many ids (`delete_elements`).
