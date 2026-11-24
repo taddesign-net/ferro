@@ -35,7 +35,7 @@ The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running comman
 
 - enum `Autonomy` — How much an AI agent may do on its own (D-26 autonomy slider).
 - struct `Proposal` — Changes an agent made that wait for the user's decision.
-- enum `ChatLine`
+- enum `ChatLine` — One line of the AI Console scrollback.
 - struct `Chat`
 - enum `Workspace`
 - struct `Status`
@@ -113,6 +113,7 @@ Plugins in the app (ADR 0009, M5-28): the loaded plugins' commands in the comman
 Views in the app (D-33, M5-22): the screen shows the *active view*, an element of category `Views`; the Views panel creates, renames, switches and deletes views.
 
 - struct `ViewState` — View state of the app (not saved itself: views are elements).
+- struct `ViewTab` — One View tab: the view, its label and its short type label.
 - fn `camera_to_view` — The app's orbit camera as a view camera (eye / target / up, mm).
 - fn `camera_from_view` — A view camera as the app's orbit camera. Pitch is limited to ±1.55 rad
 - fn `same_camera` — `true` if two cameras are the same within the tolerances (VERTEX_TOL on
@@ -128,6 +129,7 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 - fn `OrbitStyle::label` — UI label.
 - struct `RecentProject` — A project opened or saved recently (Start screen list).
 - struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
+- struct `HomeView` — A saved camera pose: the View Cube's Home view.
 - fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
 - fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
 - fn `read_key` — One top-level key of `settings.json`, if present.
@@ -285,6 +287,10 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - const `LOGO_DARK` — Logo on a dark ground.
 - const `LOGO_APP` — Logo on the green app tile ([`APP_TILE`]).
 - const `APP_TILE` — Fill of the app icon tile (TaD Sage, the same in both modes).
+- struct `IconInks` — The colours of Ribbon and Tool Strip icons on one ground (see
+- const `ICON_LIGHT` — Icons on a light ground.
+- const `ICON_DARK` — Icons on a dark ground.
+- fn `icon_inks` — The icon inks for `dark_mode`.
 - fn `for_mode` — The theme for `dark_mode`.
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
@@ -341,8 +347,20 @@ The workspace UI (ADR 0010): Ribbon on top, Dock in the middle (the viewport wit
 
 ### `ferro_app::ui::ai_console`
 
-The AI Console (glossary, ADR 0010 §9): the dock panel for chatting with an agent. It uses the chat backend in `app.rs` (`send_chat`, `poll_chat`) and Ferro Link, so the agent's changes arrive as a proposal.
+The AI Console (glossary, ADR 0010 §9): the terminal-styled dock panel for chatting with an agent. It uses the chat backend in `app.rs` (`send_chat`, `poll_chat`) and Ferro Link, so the agent's changes go through commands and arrive as a proposal (or apply directly).
 
+- struct `ConsoleState` — Console state kept on the app between frames.
+- struct `SeenAgent` — An external agent (MCP client) seen on Ferro Link.
+- fn `ConsoleState::note_agent` — Record a Ferro Link request from an external agent at `now_ms`
+- struct `InputHistory` — Prompt-line history with shell-style ↑ / ↓ recall.
+- fn `InputHistory::push` — Add a sent line (trimmed; blank lines and repeats of the last entry
+- fn `InputHistory::up` — The previous entry (↑), or `None` when there is nothing older.
+- fn `InputHistory::down` — The next entry (↓); past the newest it returns the draft and leaves
+- fn `InputHistory::reset` — Leave recall mode and forget the draft.
+- enum `Slash` — A console command typed on the prompt line (a line starting with `/`).
+- fn `parse_slash` — Parse `line` as a console command. `None` when it is a message for the
+- fn `tool_call_summary` — The one-line form of a tool call: `name {key: value, …}` (the console
+- fn `args_summary` — A compact, readable summary of tool arguments: objects as
 - fn `ai_console` — Draw the AI Console panel into `ui` (the AI Console dock tab).
 - fn `chat_settings_window` — The *Chat settings* window (provider, model, endpoint, key), shown
 
@@ -353,7 +371,8 @@ The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can b
 - enum `DockPanel` — A panel of the Dock (glossary: Dock / dock panel). The serde names are
 - fn `DockPanel::title` — Tab title (UI label, glossary term).
 - struct `DockLayout` — The dock tree and the requests queued for it.
-- fn `default_layout` — The default layout (ADR 0010 §5): viewport in the centre; a right
+- const `LAYOUT_VERSION` — Version of [`default_layout`]; a saved layout of another version is replaced once.
+- fn `default_layout` — The default layout: panels column left, viewport centre, AI Console over Messages right.
 - fn `DockLayout::from_settings` — The saved layout from the app settings, or the default.
 - fn `DockLayout::is_open` — Whether `p` is a tab somewhere in the tree.
 - fn `open_panel` — Show `p` (open it beside its default neighbours if closed) and make it
@@ -365,8 +384,10 @@ The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can b
 
 ### `ferro_app::ui::handles`
 
-Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to a selected element, and drag grips that run one command on release (`set_wall`, `set_floor`, `move_elements`, `scale_elements`).
+Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to a selected element (ArchiCAD pet palette), and drag grips that run one command on release (Revit grips: `set_wall`, `set_floor`, `move_elements`, `scale_elements`).
 
+- struct `HandleState` — Edit handle state kept between frames (`FerroApp::handles`): the open
+- fn `cancel` — Cancel what the edit handles are doing (a drag, the radial menu, *Add
 - fn `edit_handles` — Draw the edit handles of the selection in `viewport_rect` and handle
 
 ### `ferro_app::ui::icons`
@@ -377,7 +398,8 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - const `RED` — Red accent (delete, demolish).
 - enum `Icon` — An icon of the Ribbon or the Tool Strip (some are there for the M7
 - fn `Icon::of_tool` — The icon of a tool.
-- fn `paint` — Draw `icon` into `rect` (square-fitted) with stroke colour `fg`.
+- fn `paint` — Draw `icon` into `rect` (square-fitted) in the brand icon colours of the
+- fn `paint_mono` — Draw `icon` into `rect` in shades of `color` only (icons on an accent
 
 ### `ferro_app::ui::materials`
 
@@ -402,27 +424,36 @@ The Properties panel: what the selection is and its editable parameters (name, c
 
 ### `ferro_app::ui::ribbon`
 
-The Ribbon (glossary, ADR 0010 §3): the logo, the File (application) button, a quick-access row, and tabs of grouped buttons with their caption beneath (Revit). While the selection is non-empty a contextual *Modify | <Category>* tab is added and selected.
+The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the logo, the File (application) button, the Quick Access Toolbar and the project name centred; the tab row; and the ribbon panel of grouped buttons with their caption beneath. While the selection is non-empty a contextual *Modify | <Category>* tab is added and selected.
 
+- const `QUICK_ROW` — Height of the Quick Access row, points.
+- const `TAB_ROW` — Height of the tab row, points.
+- const `PANEL` — Height of the ribbon panel (groups and captions), points.
+- const `HEIGHT` — The whole Ribbon's fixed height, points.
 - enum `RibbonTab` — A tab of the Ribbon.
 - fn `RibbonTab::label` — Tab label.
 - struct `RibbonState` — Which tab is shown, and what to go back to when the contextual tab
 - fn `update_contextual` — Select the contextual tab when the selection becomes non-empty, and go
 - fn `contextual_label` — *Modify | <Category>*: the selection's category, or "Multi-Select".
-- fn `frame` — The Ribbon's panel frame.
+- fn `frame` — The Ribbon's panel frame (no vertical margin: the rows have fixed
 - fn `large_button` — A large Ribbon button: 28 pt icon over its label. Disabled buttons
 - fn `small_button` — A small Ribbon button (icon and label on one line), stacked three
 - fn `large_dropdown` — A large button that opens a menu below it.
 - fn `small_dropdown` — A small button that opens a menu below it.
 - fn `stack` — Up to three small buttons stacked in one column of a group.
 - fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
-- fn `ribbon` — Draw the Ribbon (top panel).
+- fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
 ### `ferro_app::ui::start`
 
-The Start screen (glossary, ADR 0010 §2): shown instead of the workspace while `app.show_start` (on launch without a file, and after *File → Home*).
+The Start screen (glossary, ADR 0010 §2; Revit Home / SketchUp Welcome): shown instead of the workspace while `app.show_start` (on launch without a file, and after *File → Home* or a click on the logo).
 
+- enum `ProjectTemplate` — A project template (glossary): a recipe of commands run on a new
+- fn `ProjectTemplate::label` — Card title (UI label).
+- fn `ProjectTemplate::description` — One-line description under the title.
+- fn `new_from_template` — Start a new project from `t`: a fresh document (asking to discard
+- fn `relative_time` — "just now", "5 minutes ago", "yesterday", "3 months ago"… for a time
 - fn `start_screen` — Draw the Start screen filling `ui`.
 
 ### `ferro_app::ui::status`
@@ -445,18 +476,54 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 
 ### `ferro_app::ui::type_edit`
 
-Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), the Type panel and the ghosting hook.
+Double-click editing (ADR 0010 §8): Form editing and Type editing (glossary), the Type panel, the viewport banner and the ghosting hook.
 
+- const `GHOST_TYPE` — Opacity of elements ghosted during Type editing.
+- const `GHOST_FORM` — Opacity of the rest of the model during Form editing (faded, as in
 - enum `EditState` — What a double-click is editing (`app.editing`).
+- const `TYPED_CATEGORIES` — Categories whose elements have types today (system family types,
+- fn `is_type_of` — Whether `e` is a type of `category` (a wall type for walls, a floor
+- fn `type_category` — The category whose types `e` is one of, if `e` is a type.
+- fn `takes_type_of` — Whether `e` can take a type of `category` (`set_element_type`): a
+- fn `structure_of` — The compound structure of a wall or floor type.
+- fn `types_of` — Every type of `category` in `doc`, sorted by name (then id).
+- fn `instances_of` — The instances of type `type_id`: elements (not definitions) whose
+- fn `instance_counts` — Number of instances of every type that has at least one, in one pass.
+- fn `edit_target` — What double-clicking `element` edits: a Form → Form editing; a typed
+- fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked with the
-- fn `type_panel` — Draw the Type panel (the Type dock tab).
+- fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
+- fn `finish` — Leave Form or Type editing.
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
+- fn `highlighted` — Elements the viewport tints with the accent colour: during Type
+- fn `banner` — The banner at the top centre of the viewport while something is
+- fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
 
 ### `ferro_app::ui::view_cube`
 
 The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
 
+- type `CubeDir` — A cube direction: each component −1, 0 or 1, not all 0. A face has one
+- fn `hit_test` — The face, edge or corner of the cube under a screen offset `local`
+- fn `target_view` — The camera yaw and pitch (radians) looking from cube direction `dir`
+- fn `dir_name` — Human name of a cube direction, for tooltips ("Top", "Front Right",
+- struct `Pose` — A camera pose the View Cube animates between.
+- fn `Pose::of` — The pose of `cam`.
+- fn `Pose::apply` — Put `cam` in this pose (projection unchanged).
+- fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
+- fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
+- fn `go_home` — Go to the Home view, animated.
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
+- fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
+- fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
+
+### `ferro_app::ui::view_tabs`
+
+View tabs (glossary): a tab bar above the viewport with one tab per open View, as Revit's document tabs. A click shows the view, × closes its tab, + creates a 3D view. The open tabs are app state only.
+
+- const `HEIGHT` — Height of the View tab bar, points.
+- fn `frame` — The bar's frame.
+- fn `view_tabs` — Draw the View tab bar.
 
 ### `ferro_app::ui::viewport`
 
