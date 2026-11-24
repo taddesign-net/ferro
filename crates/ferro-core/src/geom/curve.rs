@@ -1,4 +1,4 @@
-use super::tessellate::{tessellate_arc, tessellate_nurbs};
+use super::tessellate::{arc_params, nurbs_params, tessellate_arc, tessellate_nurbs};
 use super::{Arc, GeomError, Line, NurbsCurve, Plane, TessellationSpec};
 use crate::math::{tol, BoundingBox3, Point3, Transform, UnitVec3, Vec3};
 use serde::{Deserialize, Serialize};
@@ -224,6 +224,16 @@ impl Curve {
             Curve::Line(l) => vec![l.start(), l.end()],
             Curve::Arc(a) => tessellate_arc(a, spec),
             Curve::Nurbs(n) => tessellate_nurbs(n, spec),
+        }
+    }
+
+    /// Parameters of [`Curve::tessellate_with`]'s points, increasing from 0
+    /// to 1 (the seeds of intersection and sampling searches).
+    pub fn tessellate_params_with(&self, spec: &TessellationSpec) -> Vec<f64> {
+        match self {
+            Curve::Line(_) => vec![0.0, 1.0],
+            Curve::Arc(a) => arc_params(a, spec),
+            Curve::Nurbs(n) => nurbs_params(n, spec),
         }
     }
 

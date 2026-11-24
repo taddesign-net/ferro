@@ -23,6 +23,7 @@ pub use curve_chain::CurveChain;
 pub use curve_loop::{CurveLoop, Orientation};
 pub use error::GeomError;
 pub use line::Line;
+pub(crate) use nurbs::{basis_ders, find_span, uniform_knots};
 pub use nurbs::{NurbsCurve, MAX_DEGREE};
 pub use plane::Plane;
 pub use profile::Profile;

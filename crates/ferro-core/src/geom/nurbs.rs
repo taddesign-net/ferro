@@ -674,6 +674,46 @@ impl NurbsCurve {
         Self::from_parts(p, pts, weights, knots)
     }
 
+    /// The polynomial continuation of the last knot span past the end, as
+    /// a Bezier curve starting at [`NurbsCurve::end`] and reaching `s` times
+    /// the last span's parameter length further (de Casteljau
+    /// extrapolation, so joining it to the curve is smooth to every order).
+    /// Fails with `Degenerate` for `s` not finite and positive and
+    /// `InvalidNurbs` when a weight would not stay positive (a rational
+    /// curve continued too far).
+    pub fn end_extension(&self, s: f64) -> Result<NurbsCurve, GeomError> {
+        if !(s.is_finite() && s > 0.0) {
+            return Err(GeomError::Degenerate);
+        }
+        let p = self.degree;
+        let pieces = self.bezier_pieces();
+        let Some((q, _, _)) = pieces.last() else {
+            return Err(GeomError::Degenerate);
+        };
+        let casteljau = |pts: &[Hpt], lam: f64| -> (Vec<Hpt>, Vec<Hpt>) {
+            let mut row = pts.to_vec();
+            let mut left = vec![row[0]];
+            let mut right = vec![row[row.len() - 1]];
+            for _ in 1..pts.len() {
+                row = row.windows(2).map(|w| lerp4(w[0], w[1], lam)).collect();
+                left.push(row[0]);
+                right.push(row[row.len() - 1]);
+            }
+            right.reverse();
+            (left, right)
+        };
+        let lam = 1.0 + s;
+        let (whole, _) = casteljau(q, lam);
+        let (_, ext) = casteljau(&whole, 1.0 / lam);
+        let mut knots = vec![0.0; p + 1];
+        knots.extend(vec![1.0; p + 1]);
+        if ext.iter().any(|h| !(h[3].is_finite() && h[3] > 0.0)) {
+            return Err(GeomError::InvalidNurbs);
+        }
+        let c = Self::from_homogeneous(p, &ext, knots);
+        Self::from_parts(c.degree, c.control_points, c.weights, c.knots)
+    }
+
     /// Exact NURBS of a line: degree 1, two control points.
     pub fn from_line(l: &Line) -> NurbsCurve {
         NurbsCurve {

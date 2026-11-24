@@ -33,6 +33,11 @@ impl TessellationSpec {
 
 /// Arc split by both the angle and the chord rule, both ends included.
 pub(crate) fn tessellate_arc(a: &Arc, spec: &TessellationSpec) -> Vec<Point3> {
+    arc_params(a, spec).iter().map(|t| a.point_at(*t)).collect()
+}
+
+/// Parameters of [`tessellate_arc`]'s points, increasing from 0 to 1.
+pub(crate) fn arc_params(a: &Arc, spec: &TessellationSpec) -> Vec<f64> {
     let sweep = a.sweep().rad();
     let by_angle = sweep / spec.max_angle.rad().max(1e-3);
     let by_chord = if spec.max_chord > 0.0 && spec.max_chord < a.radius() {
@@ -41,13 +46,21 @@ pub(crate) fn tessellate_arc(a: &Arc, spec: &TessellationSpec) -> Vec<Point3> {
         1.0
     };
     let n = (by_angle.max(by_chord).ceil() as u32).clamp(1, spec.max_segments.max(1)) as usize;
-    (0..=n).map(|i| a.point_at(i as f64 / n as f64)).collect()
+    (0..=n).map(|i| i as f64 / n as f64).collect()
 }
 
 /// Adaptive subdivision of a NURBS curve: every span starts with
 /// `degree + 1` segments, then whole passes split each segment that breaks
 /// the chord or angle rule until none does or the cap is reached.
 pub(crate) fn tessellate_nurbs(c: &NurbsCurve, spec: &TessellationSpec) -> Vec<Point3> {
+    nurbs_params(c, spec)
+        .iter()
+        .map(|t| c.point_at(*t))
+        .collect()
+}
+
+/// Parameters of [`tessellate_nurbs`]'s points, increasing from 0 to 1.
+pub(crate) fn nurbs_params(c: &NurbsCurve, spec: &TessellationSpec) -> Vec<f64> {
     let cap = spec.max_segments.max(1) as usize;
     let mut bounds = vec![0.0];
     bounds.extend(c.knot_params());
@@ -100,5 +113,5 @@ pub(crate) fn tessellate_nurbs(c: &NurbsCurve, spec: &TessellationSpec) -> Vec<P
             break;
         }
     }
-    ts.iter().map(|t| c.point_at(*t)).collect()
+    ts
 }
