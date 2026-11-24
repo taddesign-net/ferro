@@ -762,3 +762,18 @@ fn resolve_node_elbow_between_sizes_chains_a_transition() {
     assert!(parts.contains(&Some(FittingPartType::Transition)));
     assert_eq!(connections(&s), 3);
 }
+
+#[test]
+fn rectangular_runs_turning_down_get_an_elbow() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    for (tool, y) in [("create_cable_tray", 0.0), ("create_duct", 5000.0)] {
+        let o = expect_ok(
+            &mut s,
+            tool,
+            json!({"level": l, "points": [p(0.0, y, 3000.0), p(4000.0, y, 3000.0), p(4000.0, y, 1000.0)]}),
+        );
+        assert!(o.warnings.is_empty(), "{tool}: {:?}", o.warnings);
+        assert_eq!(ids(&o.output["fittings"]).len(), 1, "{tool}");
+    }
+}

@@ -641,6 +641,36 @@ fn sloped(points: &[Point3], slope: f64, dir: SlopeDirection) -> Vec<Point3> {
     out
 }
 
+/// Section roll of each segment of a run (radians): `roll` for every
+/// segment, plus, on a vertical segment, the turn that keeps the width axis
+/// of the nearest non-vertical segment, so a rectangular section stays
+/// continuous through risers and drops (their own frame is arbitrary).
+fn vertical_rolls(points: &[Point3], roll: f64) -> Vec<f64> {
+    use crate::model::mep::curve::section_frame;
+    let dirs: Vec<Option<crate::math::UnitVec3>> = points
+        .windows(2)
+        .map(|w| (w[1] - w[0]).normalize())
+        .collect();
+    let vertical = |d: &Option<crate::math::UnitVec3>| {
+        d.is_some_and(|d| d.as_vec().x.hypot(d.as_vec().y) < 1e-9)
+    };
+    (0..dirs.len())
+        .map(|k| {
+            let Some(d) = dirs[k].filter(|_| vertical(&dirs[k])) else {
+                return roll;
+            };
+            let near = (0..k)
+                .rev()
+                .chain(k + 1..dirs.len())
+                .find_map(|i| dirs[i].filter(|_| !vertical(&dirs[i])));
+            let Some(n) = near else { return roll };
+            let target = section_frame(n, roll).0;
+            let (s0, u0) = section_frame(d, 0.0);
+            target.dot(u0).atan2(target.dot(s0))
+        })
+        .collect()
+}
+
 /// Centre-line points of a run drawn with a justification: the body's
 /// left or right edge, or its top or bottom, on the drawn line.
 fn justified(
@@ -1080,7 +1110,8 @@ fn create_run(
         &size,
     );
     let mut curves = Vec::new();
-    for w in pts.windows(2) {
+    let rolls = vertical_rolls(&pts, a.roll.unwrap_or(Angle::ZERO).rad());
+    for (k, w) in pts.windows(2).enumerate() {
         let curve = line_of(w[0], w[1])?;
         let id = tx.create(
             cat,
@@ -1092,7 +1123,7 @@ fn create_run(
                 system_type: a.system_type,
                 horizontal_justification: a.horizontal_justification,
                 vertical_justification: a.vertical_justification,
-                roll: a.roll.unwrap_or(Angle::ZERO),
+                roll: Angle::from_rad(rolls[k]),
                 geometry: Default::default(),
             }),
         )?;

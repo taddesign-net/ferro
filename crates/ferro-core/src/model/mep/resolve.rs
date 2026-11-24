@@ -225,20 +225,21 @@ fn place(
     let (Some(lf), Some(wf)) = (lf, wf) else {
         return Err("the node has no orientation".into());
     };
-    // Sizes, with the rectangular axes swapped where the section turns.
+    // Sizes, with the rectangular axes swapped when the fitting's section
+    // is turned by 90° against the first curve's (one decision for the
+    // whole fitting, so its section stays continuous).
+    let local_up = if local[0].1.is_parallel(UnitVec3::Z) {
+        Vec3::Y
+    } else {
+        Vec3::Z
+    };
+    let swapped = rotate(&lf, &wf, local_up).dot(wants[0].up).abs() < 0.5;
     for (j, c) in m.connectors.iter().enumerate() {
-        let local_up = if local[j].1.is_parallel(UnitVec3::Z) {
-            Vec3::Y
-        } else {
-            Vec3::Z
-        };
-        let up = rotate(&lf, &wf, local_up);
         let (w, h) = match wants[j].size {
             MepSize::Round { diameter } => (diameter, diameter),
             MepSize::Rectangular { width, height } => (width, height),
             MepSize::Oval { oval } => (oval.width, oval.height),
         };
-        let swapped = up.dot(wants[j].up).abs() < 0.5;
         let (w, h) = if swapped { (h, w) } else { (w, h) };
         let mut set = |name: &Option<String>, v: f64| -> Result<(), String> {
             let Some(name) = name else { return Ok(()) };

@@ -645,7 +645,11 @@ Decisions taken while building the core, to review with the wave:
   turns the drawn points into the centre line (horizontal: the polyline
   offset to the right or left by half the width; vertical: half the height
   up or down). Fittings then always sit on the centre-line nodes, as in
-  Revit, whose location curve is the centre line too.
+  Revit, whose location curve is the centre line too. A vertical segment of a run
+  takes the roll that keeps the width axis of the nearest non-vertical
+  segment, so rectangular sections stay continuous through risers and
+  drops, and a fitting writes its rectangular sizes with one width / height
+  decision for all its connectors.
 - **Sizes are stored rounded.** The command that rounds warns
   `ferro.mep.size_rounded` once; regeneration warns only for a size that is
   not listed after a type edit.
