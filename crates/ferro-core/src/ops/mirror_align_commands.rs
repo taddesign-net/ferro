@@ -177,6 +177,16 @@ fn mirror_elements(
     for id in ids {
         let e = tx.element(*id)?.clone();
         match &e.body {
+            ElementBody::FamilyInstance(fi) => {
+                if !vertical {
+                    return Err(not_vertical(*id));
+                }
+                let host = fi.host.as_ref().map(|h| h.element).or(e.host_id);
+                if host.is_some_and(|h| set.contains(&h)) {
+                    continue;
+                }
+                super::family_commands::mirror_instance(tx, *id, m)?;
+            }
             ElementBody::Opening(o) => {
                 if !vertical {
                     return Err(not_vertical(*id));
@@ -240,6 +250,7 @@ fn mirror_elements(
                         Ok(())
                     })?;
                 }
+                super::family_commands::mirror_wall_hosted(tx, *id, len)?;
             }
             ElementBody::Floor(_) => {
                 if !vertical {

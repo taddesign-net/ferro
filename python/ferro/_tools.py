@@ -2576,6 +2576,279 @@ def delete_view(*, view: ElementId, in_design_option: Optional[Any] = None) -> D
     return _call("delete_view", args)
 
 
+def load_family(
+    *,
+    as_name: Optional[str] = None,
+    family: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    library: Optional[str] = None,
+    path: Optional[str] = None,
+    types: Optional[Sequence[str]] = None,
+    values: Optional[Literal["keep", "overwrite"]] = None,
+) -> Dict[str, Any]:
+    """Load a loadable family (ADR 0013) into the project, or reload one with the same
+    uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that
+    read files also take `path` (an .ffa file) or `library` (a library id) instead.
+    `types` picks catalog types (default all). A reload keeps instance uids; `values`:
+    keep (default, the project's type values) or overwrite (the file's). Values of
+    removed parameters are dropped with warning ferro.family.parameter_dropped; if any
+    instance fails to regenerate the load is rolled back. Doors, windows, furniture and
+    generic models can be placed. Fails with ferro.family.category_not_loadable,
+    invalid_definition, name_conflict (use as_name), duplicate_type_name,
+    unknown_reference and the regeneration codes (formula_syntax, formula_units,
+    formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form,
+    value_out_of_range). Returns {family, types, reloaded}.
+
+    Args:
+        as_name: Load under another name. Optional.
+        family: The .ffa content: {family: {uid, name, category, host, version,
+            parameters, reference_planes, forms, host_cut}, types: [{name, values}]}.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        library: A library id, e.g. standard/doors/basic_door (hosts that read files).
+            Optional.
+        path: An .ffa file (hosts that read files). Optional.
+        types: Catalog type names to load (default all). Optional.
+        values: One of: keep, overwrite. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if as_name is not None:
+        args["as_name"] = as_name
+    if family is not None:
+        args["family"] = family
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if library is not None:
+        args["library"] = library
+    if path is not None:
+        args["path"] = path
+    if types is not None:
+        args["types"] = types
+    if values is not None:
+        args["values"] = values
+    return _call("load_family", args)
+
+
+def create_family_type(
+    *,
+    family: ElementId,
+    name: str,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    values: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Create a type of a loaded family (Revit Duplicate): from `from_type` when given,
+    else the catalog type of that name, else the defaults; then `values` by parameter
+    name (lengths in mm or with units like "0.9m", angles in degrees). Fails with
+    ferro.family.not_a_family, duplicate_type_name, unknown_reference,
+    ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.
+
+    Args:
+        family: Family id.
+        name: Text.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"family": family, "name": name}
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if values is not None:
+        args["values"] = values
+    return _call("create_family_type", args)
+
+
+def set_family_type(
+    *,
+    type: ElementId,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    values: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Edit a family type in place (Revit Edit Type): rename it and / or set type
+    parameter values by name (null resets to the default). Every instance regenerates in
+    the same step; a value that makes any instance fail rolls back (e.g.
+    ferro.family.value_out_of_range). Returns {element, instances}.
+
+    Args:
+        type: Family type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"type": type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if values is not None:
+        args["values"] = values
+    return _call("set_family_type", args)
+
+
+def place_family_instance(
+    *,
+    point: Point,
+    family: Optional[int] = None,
+    flip_facing: Optional[bool] = None,
+    flip_hand: Optional[bool] = None,
+    host: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    rotation: Optional[Length] = None,
+    type: Optional[ElementId] = None,
+    type_name: Optional[str] = None,
+    values: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Place one instance of a family type at `point`. Give `type`, or `family` +
+    `type_name` (a catalog type not loaded yet is created). Hosts follow the family:
+    level-based (z = level + offset; offset defaults to point z above the level),
+    work_plane / face (`host` {element, face}), wall (`host` {element}: position along
+    the wall from point, offset above the wall base, e.g. a window sill; a door or
+    window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in
+    degrees about Z; flip_hand / flip_facing mirror the family. Fails with
+    ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the
+    regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall
+    / overlap / curved_host. Returns {element, type}.
+
+    Args:
+        point: Insertion point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up.
+        family: Family id (with type_name). Optional.
+        flip_facing: True or False. Optional.
+        flip_hand: True or False. Optional.
+        host: {element, face?}. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        type: Family type id. Optional.
+        type_name: Text. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"point": point}
+    if family is not None:
+        args["family"] = family
+    if flip_facing is not None:
+        args["flip_facing"] = flip_facing
+    if flip_hand is not None:
+        args["flip_hand"] = flip_hand
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if rotation is not None:
+        args["rotation"] = rotation
+    if type is not None:
+        args["type"] = type
+    if type_name is not None:
+        args["type_name"] = type_name
+    if values is not None:
+        args["values"] = values
+    return _call("place_family_instance", args)
+
+
+def set_family_instance(
+    *,
+    element: ElementId,
+    flip_facing: Optional[bool] = None,
+    flip_hand: Optional[bool] = None,
+    host: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    values: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Change a family instance: re-host it where it is (`host` {element, face?}), flip
+    it (flip_hand, flip_facing) or set instance values by parameter name (null resets).
+    Move it with move_elements; change its type with set_element_type. Returns
+    {element}.
+
+    Args:
+        element: Family instance id.
+        flip_facing: True or False. Optional.
+        flip_hand: True or False. Optional.
+        host: {element, face?}. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if flip_facing is not None:
+        args["flip_facing"] = flip_facing
+    if flip_hand is not None:
+        args["flip_hand"] = flip_hand
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if values is not None:
+        args["values"] = values
+    return _call("set_family_instance", args)
+
+
+def get_family(*, family: ElementId) -> Dict[str, Any]:
+    """A loaded family as .ffa JSON: {format, format_version, family, types} with the
+    project's type values (loaded types first, then catalog types not loaded). Edit it
+    and pass it back to load_family.
+
+    Args:
+        family: Family, family type or family instance id.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_family", {"family": family})
+
+
 def get_selection() -> Dict[str, Any]:
     """Elements the user has selected in the Ferro app, with their summaries. Use it for
     requests like "make the selected wall taller".
@@ -2929,6 +3202,12 @@ TOOL_NAMES = (
     "create_view",
     "set_view",
     "delete_view",
+    "load_family",
+    "create_family_type",
+    "set_family_type",
+    "place_family_instance",
+    "set_family_instance",
+    "get_family",
     "get_selection",
     "select_elements",
     "get_document_version",

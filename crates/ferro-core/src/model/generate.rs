@@ -9,7 +9,7 @@
 
 use super::bim::{CompoundStructure, Floor, LocationLine, OpeningKind, Wall, WallTop};
 use super::join::{self, EndCorners, StraightWall};
-use super::{cut, Category, Document, Element, ElementBody, ElementId};
+use super::{cut, family, family_instance, Category, Document, Element, ElementBody, ElementId};
 use crate::algo::{extrude_profile, Kernel};
 use crate::geom::{polygon, Arc, Curve, CurveLoop, Line, Plane, Profile};
 use crate::math::{tol, Length, Point2, Point3, Vec2, Vec3};
@@ -75,6 +75,8 @@ pub struct Regenerated {
     pub issues: Vec<GenIssue>,
     /// Problems of `cut` rows (`ferro.kernel.*`): always warnings.
     pub cut_issues: Vec<GenIssue>,
+    /// New derived locations of family instances (ADR 0013 §4), by id.
+    pub locations: Vec<(ElementId, family_instance::InstanceLocation)>,
 }
 
 /// Elevation (mm) of a level element; 0 when missing.
@@ -341,7 +343,8 @@ fn topo_issue(e: crate::topo::TopoError, id: ElementId) -> GenIssue {
 #[derive(Debug, Clone, Copy)]
 struct Cut {
     id: ElementId,
-    kind: OpeningKind,
+    /// `None` for a family instance: it draws its own geometry.
+    kind: Option<OpeningKind>,
     a: f64,
     b: f64,
     /// Bottom and top above the wall base.
@@ -361,11 +364,36 @@ fn resolve_cuts(
     lay: &WallLayout,
     range: (f64, f64),
     issues: &mut Vec<GenIssue>,
+    family_cuts: &BTreeMap<ElementId, (f64, f64, f64, f64)>,
 ) -> Vec<Cut> {
     let mut cuts: Vec<Cut> = Vec::new();
     for e in doc.elements().filter(|e| e.host_id == Some(wall.id)) {
-        let ElementBody::Opening(o) = &e.body else {
-            continue;
+        let (kind, (a, b, zb, zt)) = match &e.body {
+            ElementBody::Opening(o) => {
+                let sill = if o.sill.mm() < NOTCH_SILL {
+                    0.0
+                } else {
+                    o.sill.mm()
+                };
+                let (w, h) = (o.width.mm(), o.height.mm());
+                (
+                    Some(o.kind),
+                    (
+                        o.position.mm() - w * 0.5,
+                        o.position.mm() + w * 0.5,
+                        sill,
+                        sill + h,
+                    ),
+                )
+            }
+            ElementBody::FamilyInstance(_) => match family_cuts.get(&e.id) {
+                Some(&(a, b, zb, zt)) => {
+                    let zb = if zb < NOTCH_SILL { 0.0 } else { zb };
+                    (None, (a, b, zb, zt))
+                }
+                None => continue,
+            },
+            _ => continue,
         };
         if lay.frame().is_none() {
             issues.push(GenIssue::warning(
@@ -375,19 +403,14 @@ fn resolve_cuts(
             ));
             continue;
         }
-        let (w, h) = (o.width.mm(), o.height.mm());
-        let sill = if o.sill.mm() < NOTCH_SILL {
-            0.0
-        } else {
-            o.sill.mm()
-        };
+        let (w, h) = (b - a, zt - zb);
         let c = Cut {
             id: e.id,
-            kind: o.kind,
-            a: o.position.mm() - w * 0.5,
-            b: o.position.mm() + w * 0.5,
-            zb: sill,
-            zt: sill + h,
+            kind,
+            a,
+            b,
+            zb,
+            zt,
         };
         if w < tol::SHORT_CURVE_TOL || h < tol::SHORT_CURVE_TOL {
             issues.push(GenIssue::warning(
@@ -640,7 +663,7 @@ fn arc_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
     let (s, d, n) = lay.frame()?;
     let mid = (lay.ext + lay.int) * 0.5;
-    let (half, inset) = match c.kind {
+    let (half, inset) = match c.kind? {
         OpeningKind::Door => (20.0_f64, 10.0_f64),
         OpeningKind::Window => (10.0, 50.0),
     };
@@ -707,6 +730,9 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::Wall(_)
             | ElementBody::Floor(_)
             | ElementBody::Opening(_)
+            | ElementBody::Family(_)
+            | ElementBody::FamilyType(_)
+            | ElementBody::FamilyInstance(_)
     )
 }
 
@@ -747,6 +773,17 @@ pub(crate) fn straight_walls(doc: &Document) -> Vec<StraightWall> {
 /// Generated geometry of every wall, floor and opening of `doc`, before
 /// cuts, with the problems found (errors and warnings).
 fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
+    let out = generate_full(doc, None, &family::FamilyCache::new());
+    (out.bodies, out.issues)
+}
+
+/// [`generate_all`] with the derived locations and `forms` host cuts of
+/// family instances; family voids go through `kernel`.
+fn generate_full(
+    doc: &Document,
+    kernel: Option<&dyn Kernel>,
+    families: &family::FamilyCache,
+) -> Generated {
     let mut out = Generated::default();
     let mut layouts: Vec<(ElementId, WallLayout)> = Vec::new();
     for e in doc.by_category(Category::Walls) {
@@ -759,6 +796,22 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
     let straight = straight_walls_of(doc, &layouts);
     let joined = join::wall_ends(doc, &straight).corners;
 
+    // Wall-hosted family instances first: their rectangle cuts shape walls.
+    let mut instances: BTreeMap<ElementId, family_instance::InstanceRegen> = BTreeMap::new();
+    let mut family_cuts: BTreeMap<ElementId, (f64, f64, f64, f64)> = BTreeMap::new();
+    let wall_hosted = |e: &Element| family_instance::is_wall_hosted(doc, e);
+    for e in doc.elements().filter(|e| wall_hosted(e)) {
+        let none = |_: ElementId| None;
+        let (r, mut issues) = family_instance::regenerate_instance(doc, e, &none, kernel, families);
+        out.issues.append(&mut issues);
+        if let Some(r) = r {
+            if let Some(c) = r.wall_cut {
+                family_cuts.insert(e.id, c);
+            }
+            instances.insert(e.id, r);
+        }
+    }
+
     let mut opening_geom: HashMap<ElementId, Body> = HashMap::new();
     for (id, lay) in &layouts {
         let Some(e) = doc.get(*id) else { continue };
@@ -769,7 +822,7 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
                 let r = straight_wall(
                     lay,
                     ends,
-                    |range| resolve_cuts(doc, e, lay, range, &mut issues),
+                    |range| resolve_cuts(doc, e, lay, range, &mut issues, &family_cuts),
                     *id,
                 );
                 out.issues.append(&mut issues);
@@ -784,7 +837,7 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
             }
             Curve::Arc(_) => {
                 let mut issues = Vec::new();
-                resolve_cuts(doc, e, lay, (0.0, 0.0), &mut issues);
+                resolve_cuts(doc, e, lay, (0.0, 0.0), &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
                 arc_wall(lay, *id)
             }
@@ -823,13 +876,46 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
             _ => {}
         }
     }
-    (out.bodies, out.issues)
+
+    // Other family instances, on the bodies generated above.
+    for e in doc.elements() {
+        if e.as_family_instance().is_none() || wall_hosted(e) {
+            continue;
+        }
+        let bodies = &out.bodies;
+        let host_body = |id: ElementId| -> Option<Body> {
+            bodies.get(&id).cloned().or_else(|| {
+                let h = doc.get(id)?;
+                match &h.body {
+                    ElementBody::Form(f) => Some(f.body.clone()),
+                    _ => h.geometry().cloned(),
+                }
+            })
+        };
+        let (r, mut issues) =
+            family_instance::regenerate_instance(doc, e, &host_body, kernel, families);
+        out.issues.append(&mut issues);
+        if let Some(r) = r {
+            instances.insert(e.id, r);
+        }
+    }
+    for (id, r) in instances {
+        if let (Some(c), Some(h)) = (&r.cut_body, &r.placement.host) {
+            out.host_cuts.push((h.element, c.clone()));
+        }
+        out.bodies.insert(id, r.body);
+        out.locations.insert(id, r.placement);
+    }
+    out
 }
 
 #[derive(Default)]
 struct Generated {
     bodies: BTreeMap<ElementId, Body>,
     issues: Vec<GenIssue>,
+    locations: BTreeMap<ElementId, family_instance::InstanceLocation>,
+    /// `forms` host cuts: (host, placed void body).
+    host_cuts: Vec<(ElementId, Body)>,
 }
 
 /// Uncut bodies of every element with geometry: generated walls, floors
@@ -884,11 +970,23 @@ pub fn regenerate_cached(
     kernel: Option<&dyn Kernel>,
     cache: Option<&cut::CutCache>,
 ) -> Regenerated {
-    let (bodies, issues) = generate_all(doc);
+    let families = family::FamilyCache::new();
+    let generated = generate_full(doc, kernel, &families);
+    let (bodies, issues) = (generated.bodies, generated.issues);
     let mut out = Regenerated {
         issues,
         ..Default::default()
     };
+    for (id, p) in generated.locations {
+        let Some(fi) = doc.get(id).and_then(|e| e.as_family_instance()) else {
+            continue;
+        };
+        if fi.point != p.point || fi.rotation != p.rotation || fi.up != p.up || fi.host != p.host {
+            out.locations.push((id, p));
+        }
+    }
+    let host_cuts = generated.host_cuts;
+    let mut warned_host_cut = false;
     let cutter_body = |c: ElementId| -> Option<Body> {
         let e = doc.get(c)?;
         match &e.body {
@@ -918,9 +1016,17 @@ pub fn regenerate_cached(
             ElementBody::Wall(_) | ElementBody::Floor(_) => {
                 let joined = joiner.apply(kernel, *id, body, &cutter_body, &mut out.cut_issues);
                 let base = joined.as_ref().unwrap_or(body);
-                cut_body(*id, base, &mut out)
+                let shaped = cut_body(*id, base, &mut out)
                     .or(joined)
-                    .unwrap_or_else(|| body.clone())
+                    .unwrap_or_else(|| body.clone());
+                apply_host_cuts(
+                    kernel,
+                    *id,
+                    shaped,
+                    &host_cuts,
+                    &mut warned_host_cut,
+                    &mut out.cut_issues,
+                )
             }
             _ => body.clone(),
         };
@@ -942,6 +1048,38 @@ pub fn regenerate_cached(
     out
 }
 
+/// `forms` host cuts of family instances (ADR 0013 §2.6) subtracted from
+/// their host through `kernel`; without one they are skipped with one
+/// `ferro.kernel.unavailable` warning.
+fn apply_host_cuts(
+    kernel: Option<&dyn Kernel>,
+    host: ElementId,
+    mut body: Body,
+    cuts: &[(ElementId, Body)],
+    warned: &mut bool,
+    issues: &mut Vec<GenIssue>,
+) -> Body {
+    for (h, c) in cuts.iter().filter(|(h, _)| *h == host) {
+        let Some(k) = kernel else {
+            if !*warned {
+                *warned = true;
+                let e = crate::algo::KernelError::unavailable();
+                issues.push(GenIssue::warning(
+                    e.code,
+                    "family host cuts are skipped without a geometry kernel",
+                    *h,
+                ));
+            }
+            return body;
+        };
+        match k.boolean(crate::algo::BooleanOp::Difference, &body, c) {
+            Ok(r) => body = r.body,
+            Err(e) => issues.push(GenIssue::warning(e.code, e.message, *h)),
+        }
+    }
+    body
+}
+
 /// Replace an element's derived geometry (used by `ops::Transaction`).
 pub fn set_geometry(e: &mut Element, body: Body) {
     match &mut e.body {
@@ -949,7 +1087,18 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::Wall(w) => w.geometry = body,
         ElementBody::Floor(f) => f.geometry = body,
         ElementBody::Opening(o) => o.geometry = body,
+        ElementBody::FamilyInstance(i) => i.geometry = body,
         _ => {}
+    }
+}
+
+/// Write a derived family instance placement (used by `ops::Transaction`).
+pub fn set_instance_location(e: &mut Element, p: family_instance::InstanceLocation) {
+    if let ElementBody::FamilyInstance(i) = &mut e.body {
+        i.point = p.point;
+        i.rotation = p.rotation;
+        i.up = p.up;
+        i.host = p.host;
     }
 }
 

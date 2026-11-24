@@ -38,10 +38,10 @@ const LENGTH_FIELDS: &[&str] = &[
     // wave1 WP8 kernel and model curves
 ];
 const POINT_FIELDS: &[&str] = &[
-    "origin", "center", "vector", "start", "end", "mid",
-    "normal",
+    "origin", "center", "vector", "start", "end", "mid", "normal",
     // wave1 WP2 curves
     // wave1 WP3 families
+    "point",
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
@@ -320,6 +320,18 @@ pub fn list() -> Vec<Value> {
             json!({"view": id("View id")}), &["view"]),
         // wave1 WP2 curves
         // wave1 WP3 families
+        tool("load_family", "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
+            json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
+        tool("create_family_type", "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
+            json!({"family": id("Family id"), "name": {"type":"string"}, "values": family_values_schema(), "from_type": id("Type to copy")}), &["family", "name"]),
+        tool("set_family_type", "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
+            json!({"type": id("Family type id"), "name": {"type":"string"}, "values": family_values_schema()}), &["type"]),
+        tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
+            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}}), &["point"]),
+        tool("set_family_instance", "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
+            json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
+        tool("get_family", "A loaded family as .ffa JSON: {format, format_version, family, types} with the project's type values (loaded types first, then catalog types not loaded). Edit it and pass it back to load_family.",
+            json!({"family": id("Family, family type or family instance id")}), &["family"]),
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
@@ -521,7 +533,7 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         obj.insert(key.into(), Value::Object(inner));
     }
     // Angles are degrees at this edge, radians inside (D-02).
-    for f in ["angle", "latitude", "longitude"] {
+    for f in ["angle", "latitude", "longitude", "rotation"] {
         if let Some(v) = obj.get(f).cloned() {
             let deg = match &v {
                 Value::Number(n) => n.as_f64().ok_or(format!("{f} must be a number"))?,
@@ -575,6 +587,89 @@ fn parse_point(v: &Value, field: &str) -> Result<Value, String> {
         })),
         _ => Err(format!("{field} must be [x, y, z]")),
     }
+}
+
+fn family_values_schema() -> Value {
+    json!({"type": "object", "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one."})
+}
+
+/// The family definition behind a family command's arguments.
+fn family_of_command<'a>(
+    doc: &'a Document,
+    name: &str,
+    args: &Value,
+) -> Option<&'a ferro_core::model::FamilyDefinition> {
+    use ferro_core::model::family_type::definition_of;
+    let get = |k: &str| {
+        args.get(k)
+            .and_then(Value::as_u64)
+            .and_then(|i| doc.get(ElementId(i)))
+    };
+    let e = match name {
+        "create_family_type" => get("family"),
+        "set_family_type" => get("type"),
+        "place_family_instance" => get("type").or_else(|| get("family")),
+        "set_family_instance" => get("element"),
+        _ => None,
+    }?;
+    definition_of(doc, e)
+}
+
+/// Angle values of family commands: degrees at this edge, radians inside
+/// (D-02). Other values pass through (lengths in mm or with units are read
+/// by the command).
+fn family_values_to_core(doc: &Document, name: &str, args: &mut Value) -> Result<(), String> {
+    use ferro_core::model::ParameterDataType;
+    let Some(def) = family_of_command(doc, name, args) else {
+        return Ok(());
+    };
+    let Some(values) = args.get_mut("values").and_then(Value::as_object_mut) else {
+        return Ok(());
+    };
+    for (k, v) in values.iter_mut() {
+        let is_angle = def.parameter(k).is_some_and(|p| {
+            p.data_type == ParameterDataType::Quantity(ferro_core::math::QuantitySpec::Angle)
+        });
+        if is_angle && v.is_number() {
+            *v = json!(degrees(v, k)?);
+        }
+    }
+    Ok(())
+}
+
+/// `get_family`: a loaded family as `.ffa` JSON with the project's types.
+pub fn get_family(doc: &Document, id: ElementId) -> Result<Value, String> {
+    use ferro_core::model::family::{value_from_param, CatalogType};
+    use ferro_core::model::family_type::{family_of, types_of};
+    let e = doc.get(id).ok_or(format!("element {id} not found"))?;
+    let fid = family_of(doc, e).ok_or(format!(
+        "{id} is not a family, family type or family instance (ferro.family.not_a_family)"
+    ))?;
+    let fam = doc
+        .get(fid)
+        .and_then(|f| f.as_family())
+        .ok_or(format!("{fid} is not a family (ferro.family.not_a_family)"))?;
+    let def = &fam.family;
+    let mut types: Vec<CatalogType> = types_of(doc, fid)
+        .iter()
+        .map(|t| CatalogType {
+            name: t.name.clone().unwrap_or_default(),
+            values: def
+                .parameters
+                .iter()
+                .filter_map(|p| {
+                    let v = value_from_param(p, t.params.get(&p.key)?)?;
+                    Some((p.name.clone(), v.to_family_value()))
+                })
+                .collect(),
+        })
+        .collect();
+    for c in &fam.catalog {
+        if !types.iter().any(|t| t.name == c.name) {
+            types.push(c.clone());
+        }
+    }
+    Ok(json!({"format": "ferro-family", "format_version": 1, "family": def, "types": types}))
 }
 
 /// Failures as JSON for tool results.
@@ -703,6 +798,41 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("sill_mm".into(), json!(o.sill.mm()));
                 }
                 // wave1 WP3 families
+                ElementBody::Family(f) => {
+                    m.insert("host".into(), json!(f.family.host));
+                    m.insert("version".into(), json!(f.family.version));
+                    m.insert("family_uid".into(), json!(f.family.uid.to_string()));
+                    let types: Vec<ElementId> =
+                        ferro_core::model::family_type::types_of(doc, e.id)
+                            .iter()
+                            .map(|t| t.id)
+                            .collect();
+                    m.insert("types".into(), json!(types));
+                    m.insert(
+                        "catalog".into(),
+                        json!(f.catalog.iter().map(|c| &c.name).collect::<Vec<_>>()),
+                    );
+                }
+                ElementBody::FamilyType(t) => {
+                    m.insert("family".into(), json!(t.family));
+                    m.insert("values".into(), family_values(doc, e));
+                }
+                ElementBody::FamilyInstance(i) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("host".into(), json!(i.host.as_ref().map(|h| h.element)));
+                    m.insert(
+                        "point_mm".into(),
+                        json!([round(i.point.x), round(i.point.y), round(i.point.z)]),
+                    );
+                    m.insert("rotation_deg".into(), json!(round(i.rotation.deg())));
+                    if i.flip_hand {
+                        m.insert("flip_hand".into(), json!(true));
+                    }
+                    if i.flip_facing {
+                        m.insert("flip_facing".into(), json!(true));
+                    }
+                    m.insert("values".into(), family_values(doc, e));
+                }
                 // wave1 WP4 structure and datums
                 // wave1 WP5 envelope
                 // wave1 WP6 circulation and rooms
@@ -713,6 +843,31 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
         })
         .collect();
     json!({"project": doc.project().name, "elements": items})
+}
+
+/// Evaluated family values of a type or an instance by parameter name:
+/// lengths in mm, angles in degrees.
+fn family_values(doc: &Document, e: &ferro_core::Element) -> Value {
+    use ferro_core::model::family::Evaluated;
+    let Some(vals) = ferro_core::model::family_type::evaluated(doc, e) else {
+        return Value::Null;
+    };
+    let mut m = Map::new();
+    for (k, v) in vals {
+        let j = match v {
+            Evaluated::Number {
+                value,
+                spec: ferro_core::math::QuantitySpec::Angle,
+            } => json!(round(value.to_degrees())),
+            Evaluated::Number { value, .. } => json!(round(value)),
+            Evaluated::Integer(i) => json!(i),
+            Evaluated::Bool(b) => json!(b),
+            Evaluated::Text(t) => json!(t),
+            Evaluated::Ref(r) => json!(r),
+        };
+        m.insert(k, j);
+    }
+    Value::Object(m)
 }
 
 /// Computed, read-only quantities of a wall / floor type from its layer
@@ -903,6 +1058,9 @@ pub fn call(
                 norm["position"] = p.clone();
             }
         }
+        if let Err(m) = family_values_to_core(session.doc(), name, &mut norm) {
+            return Some(err(m));
+        }
         if name == "set_parameter" {
             let key = norm
                 .get("key")
@@ -963,6 +1121,10 @@ pub fn call(
         )
         .or_else(err),
         "list_relationships" => Ok(relationships(session.doc(), args)),
+        "get_family" => match args.get("family").and_then(Value::as_u64) {
+            Some(id) => get_family(session.doc(), ElementId(id)).or_else(err),
+            None => err("missing family".into()),
+        },
         "undo" => match session.undo() {
             Some(c) => Ok(json!({"changed": c})),
             None => err("nothing to undo".into()),

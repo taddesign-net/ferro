@@ -16,6 +16,7 @@ use super::relationship_commands::*;
 use super::view_commands::*;
 // wave1 WP2 curves
 // wave1 WP3 families
+use super::family_commands::*;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
@@ -320,6 +321,14 @@ pub(super) fn transform_elements(
     let dz = t.apply(Point3::ORIGIN).z;
     for id in ids {
         let e = tx.element(*id)?.clone();
+        if let ElementBody::FamilyInstance(fi) = &e.body {
+            let host = fi.host.as_ref().map(|h| h.element).or(e.host_id);
+            if host.is_some_and(|h| set.contains(&h)) {
+                continue;
+            }
+            transform_instance(tx, *id, t)?;
+            continue;
+        }
         // Hosted openings follow their host; alone they slide along it.
         let mut host_frame = None;
         if let ElementBody::Opening(_) = e.body {
@@ -358,6 +367,12 @@ pub(super) fn transform_elements(
             )
             .on(e.id)),
             // wave1 WP3 families
+            ElementBody::Family(_) | ElementBody::FamilyType(_) => Err(CommandError::new(
+                "ferro.model.not_movable",
+                "families and family types have no location",
+            )
+            .on(e.id)),
+            ElementBody::FamilyInstance(_) => Ok(()),
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
@@ -484,6 +499,11 @@ impl Command for CopyElements {
                     let c = tx.duplicate(h)?;
                     tx.modify(c, |e| {
                         e.host_id = Some(new);
+                        if let ElementBody::FamilyInstance(i) = &mut e.body {
+                            if let Some(r) = &mut i.host {
+                                r.element = new;
+                            }
+                        }
                         Ok(())
                     })?;
                     created.push(c);
@@ -767,6 +787,11 @@ any_command!(
     AlignElements,
     // wave1 WP2 curves
     // wave1 WP3 families
+    LoadFamily,
+    CreateFamilyType,
+    SetFamilyType,
+    PlaceFamilyInstance,
+    SetFamilyInstance,
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms

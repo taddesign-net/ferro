@@ -1340,6 +1340,20 @@ impl FerroApp {
                     return answer(Err(json!({ "error": m })));
                 }
             };
+        let args = if tool == "load_family" {
+            match ferro_io::resolve_load_family(&args, &ferro_io::library_roots()) {
+                Ok(v) => v,
+                Err(e) => {
+                    if self.proposal.as_ref().is_some_and(|p| p.steps == 0) {
+                        self.session.cancel_group();
+                        self.proposal = None;
+                    }
+                    return answer(Err(json!({"error": e.message, "code": e.code})));
+                }
+            }
+        } else {
+            args
+        };
         let r = ferro_tools::call(&mut self.session, &ctx, tool, &args)
             .unwrap_or_else(|| Err(json!({"error": format!("unknown tool: {tool}")})));
         // An import that changed nothing is not a step.

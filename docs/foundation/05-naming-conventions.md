@@ -17,6 +17,8 @@ for the same concept.
 | `Category` | Fixed classification | Kind, Class, Layer |
 | `Family` / `FamilyType` | Definition / named type | Template, Style, Preset, Component (for this) |
 | `FamilyInstance` | A placed element of a loadable `FamilyType` (Revit `FamilyInstance`): origin point and rotation, flips, host reference, instance values (ADR 0013) | Block, Insert (as a type), Placement (as a type), Component instance |
+| `HostReference` | Where a hosted `FamilyInstance` sits in its host: the host element, a persistent face id for face and work-plane hosts, and the position in the host's frame (along a wall's location curve, in a face's plane) (ADR 0013 §4) | Anchor, Attachment (for this), Mount point |
+| Host cut | What a hosted family removes from its host: a `rectangle` of four planes through the host (doors, windows; no kernel on straight walls) or named void `forms` cut through the kernel (ADR 0013 §2.6) | Hole, Cutout, Void (alone, for this) |
 | `FamilyHost` | What a loadable family is placed on, fixed by its definition: `level`, `work_plane`, `face`, `wall`, `floor`, `ceiling`, `roof` (Revit family template hosting) | Mount, Attachment (for this), Placement type |
 | Label (family) | A family reference plane's position as `from` plane + value (constant, parameter or formula); drawn as a labelled dimension, EQ for symmetric pairs (Revit label, ADR 0013) | Driver, Binding, Constraint (alone) |
 | Type catalog | The list of named types with their values carried by a family file (Revit type catalog) | Size table, Preset list, Design table (as a name) |

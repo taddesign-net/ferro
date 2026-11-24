@@ -106,6 +106,24 @@ pub fn visit_element_refs<E>(
                 }
             }
         }
+        // Families (ADR 0013): a type's family, an instance's host.
+        match body.get("kind").and_then(Value::as_str) {
+            Some("family_type") => {
+                if let Some(v) = body.get_mut("family").filter(|v| !v.is_null()) {
+                    f(v, false)?;
+                }
+            }
+            Some("family_instance") => {
+                if let Some(v) = body
+                    .get_mut("host")
+                    .and_then(|h| h.get_mut("element"))
+                    .filter(|v| !v.is_null())
+                {
+                    f(v, false)?;
+                }
+            }
+            _ => {}
+        }
         // Views (M5-22): the view phase, hidden elements and the reserved
         // design-option combination.
         if body.get("kind").and_then(Value::as_str) == Some("view") {

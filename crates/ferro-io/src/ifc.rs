@@ -720,6 +720,24 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 ),
             },
             // wave1 WP3 families
+            ElementBody::FamilyInstance(_)
+                if matches!(e.category, Category::Doors | Category::Windows) =>
+            {
+                use ferro_core::model::family::keys as fk;
+                use ferro_core::model::family_type::length_by_key;
+                let height = length_by_key(doc, e, fk::HEIGHT).unwrap_or(0.0);
+                let width = length_by_key(doc, e, fk::WIDTH).unwrap_or(0.0);
+                let (class, kind) = if e.category == Category::Doors {
+                    ("IFCDOOR", ".DOOR.")
+                } else {
+                    ("IFCWINDOW", ".WINDOW.")
+                };
+                format!(
+                    "{class}({guid},$,{name},$,$,#{pl},#{shape},$,{},{},{kind},$,$)",
+                    f(height),
+                    f(width)
+                )
+            }
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms

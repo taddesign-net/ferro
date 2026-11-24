@@ -296,6 +296,45 @@ impl FerroApp {
                         ui.end_row();
                     }
                     // wave1 WP3 families
+                    ElementBody::Family(f) => {
+                        ui.label("Host");
+                        ui.label(f.family.host.name());
+                        ui.end_row();
+                        ui.label("Version");
+                        ui.label(f.family.version.to_string());
+                        ui.end_row();
+                        ui.label("Types");
+                        ui.label(
+                            ferro_core::model::family_type::types_of(self.doc(), id)
+                                .len()
+                                .to_string(),
+                        );
+                        ui.end_row();
+                    }
+                    ElementBody::FamilyType(t) => {
+                        ui.label("Family");
+                        ui.label(self.doc().get(t.family).map(|f| f.label()).unwrap_or_default());
+                        ui.end_row();
+                    }
+                    ElementBody::FamilyInstance(i) => {
+                        ui.label("Type");
+                        ui.label(
+                            e.type_id
+                                .and_then(|t| self.doc().get(t))
+                                .map(|t| t.label())
+                                .unwrap_or_default(),
+                        );
+                        ui.end_row();
+                        ui.label("Host");
+                        ui.label(
+                            i.host
+                                .as_ref()
+                                .and_then(|h| self.doc().get(h.element))
+                                .map(|h| h.label())
+                                .unwrap_or_else(|| "—".into()),
+                        );
+                        ui.end_row();
+                    }
                     // wave1 WP4 structure and datums
                     // wave1 WP5 envelope
                     // wave1 WP6 circulation and rooms

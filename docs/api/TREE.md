@@ -1103,6 +1103,121 @@ Design options (ADR 0006 §Design options, M5-23.9): option sets, options as lay
 - fn `Element::pin_moved` — `true` when `after` is this element moved (ADR 0008 §2, as Revit):
 - fn `Element::label` — Display label: name, else category and id.
 
+### `ferro_core::model::family`
+
+Loadable families (ADR 0013): the `Family` body that holds a family definition, the definition itself (parameters, reference planes with labels, forms, host cut, type catalog) and its pure regeneration, [`regenerate_family`].
+
+- struct `FamilyError` — A family regeneration or definition problem with its stable code.
+- fn `is_loadable` — `true` for categories that can hold a loadable family placed with
+- fn `is_profile_category` — `true` for categories whose families are only the look of a Profile
+- enum `FamilyKind` — What a family draws: `model` (3D) or `annotation` (reserved, ADR 0016).
+- enum `FamilyHost` — What a family is placed on (Revit family template hosting, ADR 0013 §4).
+- fn `FamilyHost::name` — Stable name, as in files and MCP.
+- fn `FamilyHost::host_category` — The host category an element-hosted family needs; `None` for level,
+- fn `FamilyHost::deleted_with_host` — `true` when the instance is deleted with its host (`host_id` set).
+- enum `ParameterScope` — Whether a parameter's value belongs to the type or to each instance.
+- enum `FamilyValue` — A value as written in a family file or a command: a number in storage
+- enum `Expr` — A constant or a formula (`-Width / 2`); in a profile vertex or a label
+- struct `FamilyParameter` — One family parameter (ADR 0013 §2.2).
+- enum `Axis` — An axis of the family's local frame (X hand, Y facing, Z up).
+- fn `Axis::origin_plane` — The origin plane with this normal.
+- const `ORIGIN_PLANES` — The three origin planes that always exist: `center_lr` (normal X),
+- struct `ReferencePlane` — A reference plane and its label (ADR 0013 §2.4): its position is the
+- enum `FormKind` — Kind of a family form.
+- enum `DetailLevel` — Detail level of a form (D-69).
+- enum `ProfileVertex` — A profile vertex `[u, v]`; with `through`, the edge to the next vertex
+- struct `FormRotate` — A rotation of a form about the line where two named planes meet.
+- struct `FamilyForm` — One form of a family (ADR 0013 §2.5). Fields that a kind does not use
+- enum `HostCut` — What a hosted instance removes from its host (ADR 0013 §2.6).
+- struct `RevitFamilyMapping` — Revit mapping overrides (ADR 0013 §10).
+- struct `IfcFamilyMapping` — IFC mapping overrides (ADR 0013 §9).
+- struct `FamilyDefinition` — A family definition (ADR 0013 §2): the `family` object of a `.ffa`.
+- struct `CatalogType` — A named type of the type catalog with its type parameter values, keyed
+- struct `Family` — The `Family` element body: the definition and its type catalog, so a
+- struct `FamilyPackage` — A family and its catalog as one value: the `load_family` argument and
+- fn `FamilyDefinition::parameter` — The parameter with this name.
+- fn `FamilyDefinition::parameter_by_key` — The parameter stored under this key.
+- fn `FamilyDefinition::validate` — Check the schema rules that regeneration does not: unique parameter,
+- fn `valid_family_key` — A family parameter key: a built-in `ferro.family.*` key, or any
+- enum `Evaluated` — An evaluated parameter value.
+- fn `Evaluated::to_param` — The value as a typed element parameter (ADR 0004 §2).
+- fn `Evaluated::mm` — A length in mm, if this is one.
+- fn `Evaluated::to_family_value` — The value as written in a family file or a command.
+- fn `value_of` — Convert a file or command value to the parameter's data type.
+- fn `value_from_param` — Read a stored element parameter as the parameter's data type; `None`
+- struct `FamilyInputs` — Values of one placement: by parameter key, from the instance then the
+- fn `evaluate_parameters` — Evaluate every parameter (ADR 0013 §3 step 1): instance values, then
+- fn `place_planes` — Positions of every reference plane (mm along its normal), origin planes
+- struct `CutRect` — A rectangle host cut in the family frame (mm): X from `x0` to `x1`,
+- struct `FamilyBody` — The result of [`regenerate_family`], in the family frame.
+- fn `regenerate_family` — Regenerate a family for one set of values (ADR 0013 §3), pure and
+- struct `FamilyCache` — Cache of local family bodies (ADR 0013 §3), keyed by the definition,
+- fn `FamilyCache::new` — An empty cache.
+- fn `FamilyCache::regenerate` — [`regenerate_family`] through the cache.
+- fn `FamilyCache::hits` — How many calls were answered from the cache.
+- const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
+- const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
+- fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
+- fn `basic_door` — The built-in Basic Door.
+- fn `basic_window` — The built-in Basic Window.
+- fn `size_type_name` — Name of the type of a built-in door or window of this size, e.g.
+- fn `location_transform` — The world transform of a placement: origin, hand direction (local X)
+
+### `ferro_core::model::family_instance`
+
+The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit `FamilyInstance`), and how its placement follows its host.
+
+- struct `HostReference` — Where a hosted instance sits in its host's frame.
+- struct `FamilyInstance` — A placed family type. The type is `Element::type_id`; a host that
+- fn `Element::as_family_instance` — The family instance body, if this is a `FamilyInstance` element.
+- fn `reference_axis` — The reference axis rotations are measured from in the plane normal to
+- fn `hand_of` — The hand direction for a rotation about `up`.
+- fn `rotation_of` — The rotation about `up` that gives `hand`.
+- struct `InstanceLocation` — A resolved placement: the derived fields and the world transform.
+- fn `offset_of` — `ferro.family.offset` of an instance (mm): its own value, else the
+- fn `face_plane` — The plane of a planar face of `body`.
+- fn `resolve_placement` — Resolve where an instance sits now (ADR 0013 §4). `host_body` gives the
+- struct `InstanceRegen` — Everything regeneration derives for one instance.
+- fn `regenerate_instance` — Regenerate one instance: its family body at the instance's values,
+- fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
+- fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.
+
+### `ferro_core::model::family_type`
+
+The `FamilyType` body (ADR 0013 §1): one named type of a loaded family (Revit `FamilySymbol`). Its type parameter values are the element's `params`, keyed by the family parameter keys; its name is the element name.
+
+- struct `FamilyType` — A type of a loaded family; `family` is the `Family` element.
+- fn `Element::as_family` — The family body, if this is a `Family` element.
+- fn `Element::as_family_type` — The family type body, if this is a `FamilyType` element.
+- fn `definition_of` — The family definition of a `Family`, `FamilyType` or `FamilyInstance`
+- fn `family_of` — The `Family` element id of a type or an instance.
+- fn `types_of` — The types of a family, in id order.
+- fn `inputs_of` — The values a placement of `instance` regenerates from: its own
+- fn `evaluated` — The evaluated parameters of a type or an instance (by parameter name);
+- fn `length_by_key` — A length parameter of a type or an instance, read by key (mm).
+
+### `ferro_core::model::formula`
+
+Family formulas (ADR 0013 §2.3): numbers with an optional unit, parameter names, arithmetic, comparisons, logic and a few functions.
+
+- const `SYNTAX` — Formula text that does not parse.
+- const `UNITS` — Dimensions that do not fit (adding a length to an angle...).
+- const `INVALID` — Division by zero or a value outside a function's domain.
+- const `UNKNOWN` — A name that is not a parameter of the family.
+- struct `FormulaError` — A formula problem with its stable `ferro.family.*` code.
+- struct `Dim` — Physical dimension of a formula value: powers of length and angle.
+- fn `Dim::of_spec` — The dimension of a quantity spec; `None` for specs formulas do not
+- enum `FormulaValue` — A formula value: a number with a dimension (storage units), or a
+- fn `FormulaValue::length` — A length in mm.
+- fn `FormulaValue::number` — A plain number.
+- fn `FormulaValue::as_dim` — The value in storage units when it has dimension `dim`.
+- fn `FormulaValue::as_bool` — The boolean.
+- struct `Formula` — A parsed formula.
+- fn `Formula::parse` — Parse formula text.
+- fn `Formula::names` — Parameter names the formula reads, in first-use order.
+- fn `Formula::constant` — The constant value when the formula reads no parameter.
+- fn `Formula::eval` — Evaluate with `lookup` giving each parameter's value.
+
 ### `ferro_core::model::generate`
 
 Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
@@ -1130,6 +1245,7 @@ Regeneration of derived BIM geometry (Foundation Spec §4.4, D-41).
 - fn `regenerate_with` — Rebuild the geometry of every wall, floor and opening in `doc`, then
 - fn `regenerate_cached` — [`regenerate_with`] through a [`cut::CutCache`] (M5-5.7): `cut` rows
 - fn `set_geometry` — Replace an element's derived geometry (used by `ops::Transaction`).
+- fn `set_instance_location` — Write a derived family instance placement (used by `ops::Transaction`).
 - fn `point_on_wall` — Opening geometry helper for commands: plan point and wall-local frame of
 
 ### `ferro_core::model::ids`
@@ -1400,6 +1516,19 @@ Design-option commands (ADR 0006 §Design options, M5-23.9) and the change-list 
 - fn `CommandError::not_found`
 - fn `CommandError::into_failure`
 
+### `ferro_core::ops::family_commands`
+
+Family commands (ADR 0013 §7): load a family, create and edit its types, place and edit instances. Each `NAME` is also the MCP tool name. Values are given by parameter name: numbers in storage units (mm, rad), text with a unit (`"0.9m"`, `"30°"`), booleans.
+
+- enum `ReloadValues` — How a reload treats the values of types that exist in the project.
+- struct `LoadFamily` — Load a family (definition and type catalog), or reload one with the same
+- struct `CreateFamilyType` — Create a type of a loaded family (Revit Duplicate): from `from_type`
+- struct `SetFamilyType` — Set type parameter values of a family type (a type edit, ADR 0018) and
+- struct `HostArgument` — A host given to a placement: an element and, for faces, a face id.
+- struct `PlaceFamilyInstance` — Place one instance of a family type at `point` (ADR 0013 §4, §7). The
+- struct `SetFamilyInstance` — Change a family instance: re-host it at its current place (`host`),
+- fn `builtin_placement` — The command that puts a built-in Basic Door (`door`) or Basic Window in
+
 ### `ferro_core::ops::form_commands`
 
 SketchUp-style editing of Forms (milestone 4): drawing on faces, circles, offset, stretching vertices / edges / faces, scaling and erasing edges.
@@ -1646,6 +1775,25 @@ Mesh export. Both formats are written Y-up in metres (the glTF convention, also 
 
 - fn `export_obj` — Wavefront OBJ text, one object per Form.
 - fn `export_glb` — Binary glTF 2.0 (GLB), one node + mesh per Form.
+
+### `ferro_io::ffa`
+
+`.ffa` family files (ADR 0013 §6): UTF-8 JSON with a `family` definition, its type catalog, materials and an optional preview.
+
+- const `FFA_FORMAT_VERSION` — Current `.ffa` format version.
+- const `FFA_FORMAT` — The `format` tag of a family file.
+- const `UNSUPPORTED_VERSION` — A newer `.ffa` than this app reads.
+- const `INVALID_DEFINITION` — A file that is not a valid family file.
+- const `PREVIEW_LIMIT` — Largest preview image kept (bytes of the data URL).
+- struct `FamilyFile` — A parsed `.ffa` file.
+- fn `FamilyFile::new` — A file for a family and its catalog, written by this app.
+- fn `FamilyFile::package` — The family and its catalog, as `load_family` takes them.
+- fn `read_ffa` — Parse `.ffa` text.
+- fn `write_ffa` — Write `.ffa` text: pretty JSON with a final newline.
+- fn `load_ffa` — Read an `.ffa` file from disk.
+- fn `save_ffa` — Write an `.ffa` file to disk.
+- fn `library_roots` — Folders searched for a `library` id, in order: `$FERRO_LIBRARY`, the
+- fn `resolve_load_family` — `load_family` arguments with `path` (an `.ffa` file) or `library` (an id
 
 ### `ferro_io::fro`
 
@@ -1988,6 +2136,7 @@ Shared tool surface (D-17, D-44) for MCP and Ferro Link: every kernel command is
 - fn `design_option_argument` — Read an `in_design_option` argument. `Ok(None)`: not given (absent or
 - fn `with_default_design_option` — Apply the default target of a command tool call (ADR 0006: while the
 - fn `normalize` — Convert agent-friendly arguments to kernel units.
+- fn `get_family` — `get_family`: a loaded family as `.ffa` JSON with the project's types.
 - fn `failures_json` — Failures as JSON for tool results.
 - fn `summary` — Model summary (`list_elements`).
 - fn `summary_of` — Summary restricted to some elements (selection).

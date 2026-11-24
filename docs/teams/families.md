@@ -37,14 +37,16 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 
 ## Done
 - [x] ADR accepted and glossary updated (ADR 0013).
-- [ ] Format and migration in place.
+- [x] Format in place: `Family`, `FamilyType`, `FamilyInstance` bodies in `.fro` format 8, `.ffa` format 1 (`ferro-io/src/ffa.rs`).
+- [ ] Opening to `FamilyInstance` migration and the `create_opening` / `set_opening` wrappers (M7-7.3.9).
 - [ ] A corpus model with instances.
-- [ ] An MCP tool for each command.
+- [x] An MCP tool for each command (`load_family`, `create_family_type`, `set_family_type`, `place_family_instance`, `set_family_instance`, read-only `get_family`).
 
 ## Verify
-Planned: these targets exist once M7-7.3.2 and later leaves land.
 ```
 cargo test -p ferro-core family
+cargo test -p ferro-core formula
+cargo test -p ferro-io ffa
 cargo test -p ferro-io --test roundtrip
-cargo test -p ferro-cli --test corpus
+cargo test -p ferro-kernel --test family
 ```

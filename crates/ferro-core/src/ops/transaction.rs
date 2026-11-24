@@ -222,6 +222,26 @@ impl<'a> Transaction<'a> {
     /// a phase that is still used with `ferro.model.phase_in_use`.
     pub fn delete(&mut self, id: ElementId) -> Result<(), CommandError> {
         let target = self.element(id)?.clone();
+        // A family type goes with its instances, a family with its types
+        // (ADR 0013 §7.3, Revit delete type).
+        let family_users: Vec<ElementId> = match &target.body {
+            ElementBody::FamilyType(_) => self
+                .work
+                .elements()
+                .filter(|e| e.type_id == Some(id) && e.as_family_instance().is_some())
+                .map(|e| e.id)
+                .collect(),
+            ElementBody::Family(_) => crate::model::family_type::types_of(&self.work, id)
+                .iter()
+                .map(|e| e.id)
+                .collect(),
+            _ => Vec::new(),
+        };
+        for u in family_users {
+            if self.work.contains(u) {
+                self.delete(u)?;
+            }
+        }
         if target.is_definition() {
             if let Some(user) = self
                 .work
@@ -478,7 +498,15 @@ impl<'a> Transaction<'a> {
             .filter_map(|id| self.work.get(*id))
             .chain(pre.deleted.iter().filter_map(|id| self.base.get(*id)))
             .any(generate::affects_bim);
-        if bim_touched || self.cuts_touched(&pre) {
+        let touched: Vec<ElementId> = pre
+            .added
+            .iter()
+            .chain(&pre.modified)
+            .chain(&pre.deleted)
+            .copied()
+            .collect();
+        let family_hosts_touched = crate::model::family_instance::hosts_any(&self.work, &touched);
+        if bim_touched || family_hosts_touched || self.cuts_touched(&pre) {
             let regen = generate::regenerate_cached(
                 &self.work,
                 self.kernel.as_deref(),
@@ -488,6 +516,13 @@ impl<'a> Transaction<'a> {
                 if let Some(e) = self.work.get(id) {
                     let mut e = e.clone();
                     generate::set_geometry(&mut e, body);
+                    self.work.put(e);
+                }
+            }
+            for (id, p) in regen.locations {
+                if let Some(e) = self.work.get(id) {
+                    let mut e = e.clone();
+                    generate::set_instance_location(&mut e, p);
                     self.work.put(e);
                 }
             }

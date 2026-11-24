@@ -8,6 +8,7 @@
 //! * [`SystemIds`]: time + random UUID v7 source for apps.
 
 mod export;
+mod ffa;
 mod fro;
 mod ids;
 mod ifc;
@@ -15,6 +16,10 @@ mod json;
 mod migrate;
 
 pub use export::{export_glb, export_obj};
+pub use ffa::{
+    library_roots, load_ffa, read_ffa, resolve_load_family, save_ffa, write_ffa, FamilyFile,
+    FFA_FORMAT, FFA_FORMAT_VERSION,
+};
 pub use fro::{load_fro, save_fro, FroStore};
 pub use ids::SystemIds;
 pub use ifc::{export_ifc, export_ifc_combination, export_ifc_phase, ifc_guid};

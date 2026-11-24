@@ -749,6 +749,71 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 },
             ),
             // wave1 WP3 families
+            // Families and types travel with their instances.
+            ElementBody::Family(_) | ElementBody::FamilyType(_) => continue,
+            // A wall-hosted door or window goes as a Revit opening: the
+            // first loaded family of its category (ADR 0002 §6).
+            ElementBody::FamilyInstance(fi)
+                if matches!(
+                    e.category,
+                    ferro_core::Category::Doors | ferro_core::Category::Windows
+                ) && e.host_id.is_some() =>
+            {
+                use ferro_core::model::family::keys as fk;
+                use ferro_core::model::family_type::length_by_key;
+                let Some(host) = e.host_id.and_then(|h| doc.get(h)) else {
+                    continue;
+                };
+                let host_level = generate::level_elevation(doc, host.level_id);
+                let (kind, category) = if e.category == ferro_core::Category::Doors {
+                    ("door", "OST_Doors")
+                } else {
+                    ("window", "OST_Windows")
+                };
+                let mm = |k: &str| length_by_key(doc, e, k).unwrap_or(0.0);
+                (
+                    5,
+                    RevitOp::Opening {
+                        uid,
+                        signature: String::new(),
+                        name: e.name.clone(),
+                        kind: kind.into(),
+                        category: category.into(),
+                        host_uid: host.uid.to_string(),
+                        level_uid: level_uid(host),
+                        point: p3(fi.point.x, fi.point.y, host_level),
+                        width: r(ft(mm(fk::WIDTH))),
+                        height: r(ft(mm(fk::HEIGHT))),
+                        sill: r(ft(fi.point.z - host_level)),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            // Other instances go as shapes of their category.
+            ElementBody::FamilyInstance(fi) => {
+                let Ok(m) = body_mesh(&fi.geometry) else {
+                    continue;
+                };
+                if m.indices.is_empty() {
+                    continue;
+                }
+                (
+                    6,
+                    RevitOp::DirectShape {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        category: e.category.revit_builtin().into(),
+                        vertices: m.positions.iter().map(|p| p3(p.x, p.y, p.z)).collect(),
+                        triangles: m.indices.clone(),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms

@@ -18,6 +18,14 @@ pub(crate) struct CreateEntry {
 pub(crate) const ENTRIES: &[CreateEntry] = &[
     // wave1 WP2 curves
     // wave1 WP3 families
+    CreateEntry {
+        label: "Basic Door (load the family, then place in a wall)",
+        build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, true),
+    },
+    CreateEntry {
+        label: "Basic Window (load the family, then place in a wall)",
+        build: |doc, level| ferro_core::ops::family_commands::builtin_placement(doc, level, false),
+    },
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
