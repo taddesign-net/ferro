@@ -19,6 +19,10 @@ pub const WARM: Color32 = Color32::from_rgb(222, 120, 48);
 pub const RED: Color32 = Color32::from_rgb(214, 64, 56);
 /// Success green of the Accept tick.
 const OK: Color32 = Color32::from_rgb(60, 170, 90);
+/// White faces of the hidden line style and the clock face.
+const PAPER: Color32 = Color32::WHITE;
+/// Lit light bulb (Reveal hidden elements).
+const BULB: Color32 = Color32::from_rgb(255, 214, 92);
 /// Door leaf (wood).
 const WOOD: Color32 = Color32::from_rgb(196, 140, 84);
 /// Faces of an existing (grey) element.
@@ -104,6 +108,25 @@ pub enum Icon {
     NewConstruction,
     EditType,
     Orbit,
+    ViewScale,
+    DetailCoarse,
+    DetailMedium,
+    DetailFine,
+    StyleWireframe,
+    StyleHiddenLine,
+    StyleShaded,
+    StyleXray,
+    SunPath,
+    Shadows,
+    CropView,
+    CropRegion,
+    TemporaryViewProperties,
+    HideIsolate,
+    RevealHidden,
+    SectionBox,
+    WorksharingDisplay,
+    Workset,
+    AnalyticalModel,
 }
 
 impl Icon {
@@ -855,6 +878,170 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                 pen.circle(c, 5.0, 1.0, ln);
             }
         }
+        Icon::ViewScale => {
+            pen.fill(&[(2.0, 14.0), (22.0, 8.0), (22.0, 13.0), (2.0, 19.0)], top);
+            pen.closed(
+                &[(2.0, 14.0), (22.0, 8.0), (22.0, 13.0), (2.0, 19.0)],
+                1.3,
+                ln,
+            );
+            for (i, l) in [(0.0, 3.0), (1.0, 2.0), (2.0, 3.0), (3.0, 2.0), (4.0, 3.0)] {
+                let x = 5.0 + i * 3.7;
+                let y = 14.0 - (x - 2.0) * 0.3;
+                pen.line(&[(x, y), (x, y + l)], 1.1, if l > 2.5 { new } else { ln });
+            }
+        }
+        Icon::DetailCoarse | Icon::DetailMedium | Icon::DetailFine => {
+            pen.rect_fill(5.0, 3.0, 19.0, 21.0, top);
+            let n = match icon {
+                Icon::DetailCoarse => 1,
+                Icon::DetailMedium => 2,
+                _ => 3,
+            };
+            let w = 14.0 / n as f32;
+            for i in 0..n {
+                let x0 = 5.0 + w * i as f32;
+                if i % 2 == 1 {
+                    pen.rect_fill(x0, 3.0, x0 + w, 21.0, left);
+                }
+                if i > 0 {
+                    pen.line(&[(x0, 3.0), (x0, 21.0)], 1.0, ln);
+                }
+            }
+            if n == 3 {
+                for k in 0..4 {
+                    let y = 6.0 + k as f32 * 4.0;
+                    pen.line(&[(5.6, y + 2.5), (9.2, y)], 0.9, new);
+                }
+            }
+            pen.rect(5.0, 3.0, 19.0, 21.0, 1.4, ln);
+        }
+        Icon::StyleWireframe | Icon::StyleHiddenLine | Icon::StyleShaded | Icon::StyleXray => {
+            let o = Pen::fit((12.0, 12.5), 10.0, 10.0, 10.0);
+            let (lo, hi) = ([0.0; 3], [10.0, 10.0, 10.0]);
+            match icon {
+                Icon::StyleShaded => pen.block(o, lo, hi),
+                Icon::StyleHiddenLine => {
+                    pen.block_with(o, lo, hi, [PAPER; 3]);
+                }
+                Icon::StyleXray => {
+                    let f = [
+                        top.gamma_multiply(0.55),
+                        left.gamma_multiply(0.55),
+                        right.gamma_multiply(0.55),
+                    ];
+                    pen.edges(o, &[[0.0, 0.0, 0.0], [0.0, 10.0, 0.0]], 0.9, ln);
+                    pen.edges(o, &[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], 0.9, ln);
+                    pen.edges(o, &[[0.0, 0.0, 0.0], [0.0, 0.0, 10.0]], 0.9, ln);
+                    pen.block_with(o, lo, hi, f);
+                }
+                _ => {
+                    pen.box_lines(o, lo, hi, 1.2, ln);
+                    pen.edges(o, &[[0.0, 0.0, 0.0], [0.0, 10.0, 0.0]], 1.0, ln);
+                    pen.edges(o, &[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], 1.0, ln);
+                    pen.edges(o, &[[0.0, 0.0, 0.0], [0.0, 0.0, 10.0]], 1.0, ln);
+                }
+            }
+        }
+        Icon::SunPath => {
+            pen.dashed(&Pen::arc_pts((12.0, 18.0), 9.5, 9.5, PI, TAU), 1.2, ln);
+            pen.line(&[(2.0, 18.0), (22.0, 18.0)], 1.3, ln);
+            pen.dot((15.5, 9.3), 3.2, pen.sem(WARM));
+            pen.circle((15.5, 9.3), 3.2, 1.0, ln);
+        }
+        Icon::Shadows => {
+            pen.fill(
+                &[(10.0, 17.0), (17.0, 17.0), (22.0, 21.0), (15.0, 21.0)],
+                ln,
+            );
+            let o = Pen::fit((9.0, 11.0), 7.0, 7.0, 9.0);
+            pen.block(o, [0.0; 3], [7.0, 7.0, 9.0]);
+        }
+        Icon::CropView => {
+            pen.line(&[(7.0, 2.0), (7.0, 17.0), (22.0, 17.0)], 1.8, ln);
+            pen.line(&[(2.0, 7.0), (17.0, 7.0), (17.0, 22.0)], 1.8, new);
+        }
+        Icon::CropRegion => {
+            pen.dashed(
+                &[
+                    (4.0, 5.0),
+                    (20.0, 5.0),
+                    (20.0, 19.0),
+                    (4.0, 19.0),
+                    (4.0, 5.0),
+                ],
+                1.3,
+                ln,
+            );
+            for c in [(4.0, 5.0), (20.0, 5.0), (20.0, 19.0), (4.0, 19.0)] {
+                pen.rect_fill(c.0 - 1.8, c.1 - 1.8, c.0 + 1.8, c.1 + 1.8, new);
+            }
+        }
+        Icon::TemporaryViewProperties => {
+            pen.rect_fill(2.0, 4.0, 18.0, 17.0, top);
+            pen.rect(2.0, 4.0, 18.0, 17.0, 1.4, ln);
+            pen.dot((17.0, 16.0), 5.5, pen.sem(PAPER));
+            pen.circle((17.0, 16.0), 5.5, 1.3, ln);
+            pen.line(&[(17.0, 12.5), (17.0, 16.0), (19.6, 17.5)], 1.3, md);
+        }
+        Icon::HideIsolate => {
+            pen.line(&[(2.0, 10.0), (22.0, 10.0)], 1.3, ln);
+            for cx in [7.0, 17.0] {
+                let lens = Pen::arc_pts((cx, 10.5), 4.5, 4.5, 0.0, PI);
+                let mut l = vec![(cx - 4.5, 10.0), (cx + 4.5, 10.0)];
+                l.extend(lens);
+                pen.fill(&l, left);
+                pen.closed(&l, 1.3, ln);
+            }
+            pen.arc((12.0, 11.5), 1.8, PI, TAU, 1.3, ln);
+        }
+        Icon::RevealHidden => {
+            let bulb = Pen::arc_pts((12.0, 9.5), 6.5, 6.5, 0.75 * PI, 2.25 * PI);
+            let mut b = bulb.clone();
+            b.push((9.5, 16.0));
+            pen.fill(&b, pen.sem(BULB));
+            pen.line(&bulb, 1.3, ln);
+            pen.line(&[(7.4, 14.1), (9.5, 16.5), (9.5, 18.0)], 1.3, ln);
+            pen.line(&[(16.6, 14.1), (14.5, 16.5), (14.5, 18.0)], 1.3, ln);
+            pen.line(&[(9.5, 18.5), (14.5, 18.5)], 1.3, ln);
+            pen.line(&[(10.0, 20.5), (14.0, 20.5)], 1.3, ln);
+        }
+        Icon::SectionBox => {
+            let o = Pen::fit((12.0, 12.5), 11.0, 11.0, 10.0);
+            let (lo, hi) = ([0.0; 3], [11.0, 11.0, 10.0]);
+            pen.box_lines(o, lo, hi, 1.2, ln);
+            pen.edges(o, &[[0.0, 0.0, 0.0], [0.0, 11.0, 0.0]], 0.9, ln);
+            pen.edges(o, &[[0.0, 0.0, 0.0], [11.0, 0.0, 0.0]], 0.9, ln);
+            pen.edges(o, &[[0.0, 0.0, 0.0], [0.0, 0.0, 10.0]], 0.9, ln);
+            let g = iso(o, [5.5, 5.5, 10.0]);
+            pen.arrow((g.0, g.1), (g.0, g.1 - 5.5), 1.3, 2.0, md);
+        }
+        Icon::WorksharingDisplay => {
+            for (c, f) in [((9.0, 8.0), left), ((15.0, 10.0), top)] {
+                pen.dot(c, 3.2, f);
+                pen.circle(c, 3.2, 1.2, ln);
+                let body = Pen::arc_pts((c.0, c.1 + 10.0), 5.5, 5.0, PI, TAU);
+                pen.fill(&body, f);
+                pen.line(&body, 1.2, ln);
+            }
+        }
+        Icon::Workset => {
+            for (k, f) in [(2.0, right), (1.0, left), (0.0, top)] {
+                let y = 8.0 + k * 3.5;
+                let s = [(12.0, y - 5.0), (21.0, y), (12.0, y + 5.0), (3.0, y)];
+                pen.fill(&s, f);
+                pen.closed(&s, 1.2, ln);
+            }
+        }
+        Icon::AnalyticalModel => {
+            let pts = [(4.0, 20.0), (4.0, 6.0), (20.0, 6.0), (20.0, 20.0)];
+            pen.line(&pts, 1.3, ln);
+            pen.line(&[(4.0, 13.0), (20.0, 13.0)], 1.3, ln);
+            pen.line(&[(4.0, 13.0), (20.0, 6.0)], 1.0, ln);
+            for p in [pts[0], pts[1], pts[2], pts[3], (4.0, 13.0), (20.0, 13.0)] {
+                pen.dot(p, 1.9, new);
+            }
+        }
         Icon::Phases => {
             pen.line(&[(3.0, 12.0), (21.0, 12.0)], 1.3, ln);
             pen.dot((5.0, 12.0), 2.4, pen.sem(GREY[1]));
@@ -999,7 +1186,7 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 68] = [
+    const ALL: [Icon; 87] = [
         Icon::Select,
         Icon::Line,
         Icon::Rectangle,
@@ -1068,6 +1255,25 @@ mod tests {
         Icon::NewConstruction,
         Icon::EditType,
         Icon::Orbit,
+        Icon::ViewScale,
+        Icon::DetailCoarse,
+        Icon::DetailMedium,
+        Icon::DetailFine,
+        Icon::StyleWireframe,
+        Icon::StyleHiddenLine,
+        Icon::StyleShaded,
+        Icon::StyleXray,
+        Icon::SunPath,
+        Icon::Shadows,
+        Icon::CropView,
+        Icon::CropRegion,
+        Icon::TemporaryViewProperties,
+        Icon::HideIsolate,
+        Icon::RevealHidden,
+        Icon::SectionBox,
+        Icon::WorksharingDisplay,
+        Icon::Workset,
+        Icon::AnalyticalModel,
     ];
 
     #[test]

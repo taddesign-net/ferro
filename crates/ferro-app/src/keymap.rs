@@ -49,6 +49,17 @@ pub enum Target {
     Hide,
     /// Show everything hidden.
     UnhideAll,
+    /// Temporary hide / isolate of the View tab (ADR 0021 §4, app state):
+    /// Revit `HH`, `HI`, `HC`, `IC`, `HR`.
+    TemporaryHide,
+    TemporaryIsolate,
+    TemporaryHideCategory,
+    TemporaryIsolateCategory,
+    ResetTemporaryHide,
+    /// Reveal hidden elements (ADR 0021 §5; Revit `RH`).
+    RevealHidden,
+    /// Hide the selection's categories in the view (view state; Revit `VH`).
+    HideCategory,
     ZoomExtents,
     Delete,
     /// Pin the selection (ADR 0008; Revit `PN`).
@@ -77,7 +88,7 @@ pub enum Target {
 }
 
 impl Target {
-    pub const ALL: [Target; 34] = [
+    pub const ALL: [Target; 41] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -101,6 +112,13 @@ impl Target {
         Target::Window,
         Target::Hide,
         Target::UnhideAll,
+        Target::TemporaryHide,
+        Target::TemporaryIsolate,
+        Target::TemporaryHideCategory,
+        Target::TemporaryIsolateCategory,
+        Target::ResetTemporaryHide,
+        Target::RevealHidden,
+        Target::HideCategory,
         Target::ZoomExtents,
         Target::Delete,
         Target::Pin,
@@ -147,6 +165,13 @@ impl Target {
             Target::SwitchJoinOrder => ToolKind::SwitchJoinOrder,
             Target::Hide
             | Target::UnhideAll
+            | Target::TemporaryHide
+            | Target::TemporaryIsolate
+            | Target::TemporaryHideCategory
+            | Target::TemporaryIsolateCategory
+            | Target::ResetTemporaryHide
+            | Target::RevealHidden
+            | Target::HideCategory
             | Target::ZoomExtents
             | Target::Delete
             | Target::Pin
@@ -169,8 +194,15 @@ impl Target {
         match self.tool() {
             Some(t) => t.label(),
             None => match self {
-                Target::Hide => "Hide",
+                Target::Hide => "Hide in view",
                 Target::UnhideAll => "Unhide all",
+                Target::TemporaryHide => "Temporary hide element",
+                Target::TemporaryIsolate => "Temporary isolate element",
+                Target::TemporaryHideCategory => "Temporary hide category",
+                Target::TemporaryIsolateCategory => "Temporary isolate category",
+                Target::ResetTemporaryHide => "Reset temporary hide / isolate",
+                Target::RevealHidden => "Reveal hidden elements",
+                Target::HideCategory => "Hide category in view",
                 Target::ZoomExtents => "Zoom extents",
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
@@ -243,8 +275,14 @@ const REVIT: &[(&str, Target)] = &[
     ("AL", Target::Align),
     ("PT", Target::Paint),
     ("DE", Target::Delete),
-    ("HH", Target::Hide),
-    ("HR", Target::UnhideAll),
+    ("HH", Target::TemporaryHide),
+    ("HI", Target::TemporaryIsolate),
+    ("HC", Target::TemporaryHideCategory),
+    ("IC", Target::TemporaryIsolateCategory),
+    ("HR", Target::ResetTemporaryHide),
+    ("RH", Target::RevealHidden),
+    ("EH", Target::Hide),
+    ("VH", Target::HideCategory),
     ("ZE", Target::ZoomExtents),
     ("ZF", Target::ZoomExtents),
     ("ZX", Target::ZoomExtents),

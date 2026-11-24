@@ -1,5 +1,5 @@
 //! The Project Browser (glossary): project name, levels, views, phases,
-//! design options and tags, as collapsible sections.
+//! design options, worksets and tags, as collapsible sections.
 
 use crate::app::FerroApp;
 use crate::units;
@@ -166,6 +166,9 @@ impl FerroApp {
         egui::CollapsingHeader::new(RichText::new("Design options").strong())
             .default_open(false)
             .show(ui, |ui| self.design_options_ui(ui));
+        egui::CollapsingHeader::new(RichText::new("Worksets").strong())
+            .default_open(false)
+            .show(ui, |ui| self.worksets_ui(ui));
         egui::CollapsingHeader::new(RichText::new("Tags").strong())
             .default_open(false)
             .show(ui, |ui| self.tags_ui(ui));

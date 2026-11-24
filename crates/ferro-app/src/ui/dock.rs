@@ -271,12 +271,22 @@ impl TabViewer for Viewer<'_> {
                     .exact_size(super::view_tabs::HEIGHT)
                     .frame(super::view_tabs::frame(ui.style()))
                     .show(ui, |ui| super::view_tabs::view_tabs(app, ui));
+                egui::Panel::bottom("view_control_bar")
+                    .resizable(false)
+                    .exact_size(super::view_control_bar::HEIGHT)
+                    .frame(super::view_control_bar::frame(ui.style()))
+                    .show(ui, |ui| super::view_control_bar::view_control_bar(app, ui));
                 egui::Panel::left("tool_strip")
                     .resizable(false)
                     .exact_size(super::tool_strip::WIDTH)
                     .frame(super::tool_strip::frame(ui.style()))
                     .show(ui, |ui| super::tool_strip::tool_strip(app, ui));
-                egui::CentralPanel::no_frame().show(ui, |ui| app.viewport(ui, self.frame));
+                egui::CentralPanel::no_frame().show(ui, |ui| {
+                    app.viewport(ui, self.frame);
+                    if let Some(r) = app.viewport_rect {
+                        super::view_control_bar::frames(app, ui, r);
+                    }
+                });
             }
             // Panel actions are dimmed while a command runs.
             DockPanel::Properties

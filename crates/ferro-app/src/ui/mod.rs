@@ -50,6 +50,7 @@ pub mod status;
 pub mod structure_props;
 pub mod tool_strip;
 pub mod type_edit;
+pub mod view_control_bar;
 pub mod view_cube;
 pub mod view_tabs;
 pub mod viewport;

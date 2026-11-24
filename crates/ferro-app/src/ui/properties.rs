@@ -174,7 +174,16 @@ impl FerroApp {
                             );
                         }
                 }
+                self.workset_row(ui, &e);
                 match &e.body {
+                    ElementBody::Workset(w) => {
+                        ui.label("Visible in all views");
+                        ui.label(if w.visible_by_default { "Yes" } else { "No" });
+                        ui.end_row();
+                        ui.label("Default");
+                        ui.label(if w.is_default { "Yes" } else { "No" });
+                        ui.end_row();
+                    }
                     ElementBody::Form(f) => {
                         ui.label("Faces");
                         ui.label(format!(

@@ -133,7 +133,13 @@ impl FerroApp {
                 let combo = combination_of(self.session.doc(), &self.options.picks, None);
                 self.session.execute_in_option(o, &combo, cmd, &ctx)
             }
-            None => self.session.execute(cmd, &ctx),
+            None => match self
+                .active_workset()
+                .filter(|_| ferro_tools::creates_elements(cmd.name()))
+            {
+                Some(w) => self.session.execute_in_workset(w, cmd, &ctx),
+                None => self.session.execute(cmd, &ctx),
+            },
         };
         self.refresh_view();
         r
@@ -145,6 +151,41 @@ impl FerroApp {
         cmd: &AnyCommand,
     ) -> Result<(Document, CommandOutput), Vec<Failure>> {
         self.session.preview_on(self.doc(), cmd)
+    }
+
+    /// The option shown for each option set (the picks, else the primary),
+    /// as (set, option) pairs, for the View Control Bar picker.
+    pub(crate) fn shown_options(&self) -> Vec<(ElementId, ElementId)> {
+        let doc = self.session.doc();
+        let combo = combination_of(doc, &self.options.picks, None);
+        combo
+            .chosen(doc)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|o| doc.get(o).and_then(|e| e.host_id).map(|s| (s, o)))
+            .collect()
+    }
+
+    /// Show option `o` for its set (app state, as the Design options panel).
+    pub(crate) fn pick_option(&mut self, o: ElementId) {
+        let doc = self.session.doc().clone();
+        let c = Combination {
+            options: self.options.picks.clone(),
+        }
+        .with(&doc, o);
+        self.options.picks = c.options;
+        if self.options.editing.is_some_and(|e| {
+            doc.get(e).and_then(|x| x.host_id) == doc.get(o).and_then(|x| x.host_id)
+        }) {
+            self.options.editing = None;
+        }
+        self.refresh_view();
+    }
+
+    /// Edit option `o` (`None` = the shared model): commands run inside it.
+    pub(crate) fn edit_option(&mut self, o: Option<ElementId>) {
+        self.options.editing = o.filter(|o| open(self.session.doc(), *o));
+        self.refresh_view();
     }
 
     /// Status-line note while an option is edited or shown.

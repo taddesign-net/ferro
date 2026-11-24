@@ -35,6 +35,7 @@ pub(crate) mod phases;
 pub(crate) mod pins;
 pub(crate) mod plugins;
 pub(crate) mod python;
+pub(crate) mod view_control;
 pub(crate) mod views;
 
 /// How much an AI agent may do on its own (D-26 autonomy slider).
@@ -384,6 +385,9 @@ pub struct FerroApp {
     pub(crate) phasing: phases::PhaseState,
     /// The active view (M5-22, `views`).
     pub(crate) views: views::ViewState,
+    /// View Control Bar app state: temporary hide / isolate, reveal hidden
+    /// elements and the active workset (ADR 0021 §2).
+    pub(crate) view_control: view_control::ViewControlState,
     /// Design-option combination shown and option edited (M5-23.9; view
     /// state, not saved).
     pub(crate) options: design_options::DesignOptionsState,
@@ -509,6 +513,7 @@ impl FerroApp {
             console: Default::default(),
             phasing: Default::default(),
             views: Default::default(),
+            view_control: Default::default(),
             options: Default::default(),
             show_start: open.is_none(),
             dock: crate::ui::dock::DockLayout::from_settings(&settings),
@@ -831,8 +836,18 @@ impl FerroApp {
         }
     }
 
-    /// Elements not shown: hidden ones and those on a hidden Tag.
+    /// Elements not shown: [`Self::view_hidden_elements`], or none while
+    /// reveal hidden elements is on (they are drawn and pickable then).
     pub(crate) fn hidden_elements(&self) -> HashSet<ElementId> {
+        if self.revealing() {
+            return HashSet::new();
+        }
+        self.view_hidden_elements()
+    }
+
+    /// Elements the active view hides: by id, on a hidden Tag, by
+    /// category, by workset, and the View tab's temporary hide / isolate.
+    pub(crate) fn view_hidden_elements(&self) -> HashSet<ElementId> {
         let mut h: HashSet<ElementId> = self
             .hidden
             .iter()
@@ -849,6 +864,8 @@ impl FerroApp {
                 }
             }
         }
+        h.extend(self.hidden_by_view_settings());
+        h.extend(self.temporarily_hidden());
         h
     }
 
@@ -1293,6 +1310,8 @@ impl FerroApp {
                 } else {
                     self.sub_sel.clear();
                 }
+            } else if self.revealing() {
+                self.leave_reveal_hidden();
             } else {
                 self.selection.clear();
                 self.section_grip.selected = false;
@@ -1351,6 +1370,13 @@ impl FerroApp {
             (Some(k), _) => self.set_tool(k),
             (None, Target::Hide) => self.hide_selection(),
             (None, Target::UnhideAll) => self.unhide_all_in_view(),
+            (None, Target::TemporaryHide) => self.temporary_hide(false, false),
+            (None, Target::TemporaryIsolate) => self.temporary_hide(true, false),
+            (None, Target::TemporaryHideCategory) => self.temporary_hide(false, true),
+            (None, Target::TemporaryIsolateCategory) => self.temporary_hide(true, true),
+            (None, Target::ResetTemporaryHide) => self.reset_temporary_hide(),
+            (None, Target::RevealHidden) => self.toggle_reveal_hidden(),
+            (None, Target::HideCategory) => self.hide_selected_categories(),
             (None, Target::ZoomExtents) => self.camera.zoom_extents(scene::doc_bounds(self.doc())),
             (None, Target::Pin) => self.pin_selection(true),
             (None, Target::Unpin) => self.pin_selection(false),
@@ -1641,6 +1667,7 @@ impl FerroApp {
                     return answer(Err(json!({ "error": m })));
                 }
             };
+        let args = ferro_tools::with_default_workset(tool, &args, self.active_workset());
         let args = if tool == "load_family" {
             match ferro_io::resolve_load_family(&args, &ferro_io::library_roots()) {
                 Ok(v) => v,
@@ -1828,6 +1855,7 @@ impl eframe::App for FerroApp {
         self.poll_python(&ctx);
         self.poll_plugins(&ctx);
         self.sync_view();
+        self.sync_view_control();
         self.poll_chat();
         self.shortcuts(&ctx);
         let title = format!(
