@@ -9,7 +9,8 @@ Scene, renderer, camera, view cube.
 
 ## Read first
 - D-05 (camera-relative rendering), D-33, D-48, D-49, D-62 (performance budgets), D-69.
-- ADR 0004 §6, ADR 0006 §5 (phase graphics), ADR 0010 §6, ADR 0011 §4.
+- ADR 0004 §6, ADR 0006 §5 (phase graphics), ADR 0010 §6, ADR 0011 §4, ADR 0020 §2.6–§2.8 (workset visibility, worksharing display).
+- ADR 0021 §5 and §9: view frames (cyan, magenta, purple: semantic colours), reveal hidden drawing, crop and section box clipping and grips, paper × scale.
 
 ## Rules
 - The scene is derived from a document snapshot by an incremental `sync` with structural sharing. View state stays out of the scene.

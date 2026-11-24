@@ -10,7 +10,9 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 ## Read first
 - D-26, D-27, D-68, D-74.
 - ADR 0003 §3 and §4 (`tr!`, problem reports).
+- [ADR 0020](../decisions/0020-worksharing.md) §2.5–§2.8, §4, §7 (Worksets dialog, active workset, Synchronize with Central, editing requests).
 - [ADR 0010](../decisions/0010-workspace-ui.md), [ADR 0011](../decisions/0011-brand-and-theme.md), [`brand/README.md`](../../brand/README.md).
+- [ADR 0021](../decisions/0021-view-control-bar.md) (View Control Bar: `ui/view_control_bar.rs`, temporary hide / isolate and reveal hidden state, keymap defaults).
 
 ## Rules
 - The UI talks to the core only through commands, queries and events. Each edit is one undo step.
@@ -25,6 +27,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - Displayed values use project units (M5-24.2).
 - Settings live in `~/.ferro/settings.json` and honour `FERRO_HOME`.
 - Labels use glossary wording.
+- View state goes through `set_view`; app state of a View tab (temporary hide / isolate, reveal hidden elements, temporary view properties, active workset) never writes the document (ADR 0021 §2); the worksharing display is view state (ADR 0020 §2.8).
 
 ## Never
 - Write a colour inline.

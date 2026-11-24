@@ -27,7 +27,8 @@ split the change out as the owner's leaf.
 | File | Owner | Why |
 |---|---|---|
 | `ferro-core/src/ops/{commands,transaction,session,failure}.rs` | bim-model | Every command, central invariants, kernel injection |
-| `ferro-tools/src/lib.rs` (`list`, `normalize`, `with_default_design_option`) | ai-agents | Every tool schema; the one target rule |
+| `ferro-tools/src/lib.rs` (`list`, `normalize`, `with_default_design_option`, `with_default_workset`) | ai-agents | Every tool schema; the one target rules (ADR 0006, ADR 0020 §2.5) |
+| `ferro-core/src/model/change.rs` | bim-model, interop reviews | The change format is the worksharing wire format (ADR 0020 §5): paths never renamed |
 | `docs/foundation/05-naming-conventions.md`, `docs/decisions/*` | coordinator | Glossary and ADR gate |
 | `ferro-io/src/migrate.rs` (`FORMAT_VERSION`) | interop | Format bumps |
 | `ferro-app/src/app.rs`, `ui/ribbon.rs`, `ui/dock.rs` | app-ui | Integration point |

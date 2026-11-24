@@ -85,10 +85,9 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 | Furniture system | OST_FurnitureSystems | L | Common rule | N | P2 |
 | Casework | OST_Casework | L | Along wall by default; `*n` fills a typed run length | N | P1 |
 | Plumbing fixture / equipment | OST_PlumbingFixtures / OST_PlumbingEquipment | L | Host inferred: wall vs floor | N | P1 |
-| Mechanical, lighting, electrical, specialty equipment | OST_MechanicalEquipment, OST_LightingFixtures, OST_ElectricalFixtures, OST_ElectricalEquipment, OST_SpecialityEquipment | L | Ceiling hover hosts on ceiling | N | P2 |
+| Mechanical, lighting, electrical, specialty equipment | OST_MechanicalEquipment, OST_LightingFixtures, OST_ElectricalFixtures, OST_ElectricalEquipment, OST_SpecialityEquipment | L | Ceiling hover hosts on ceiling; MEP families carry connectors ([§ MEP](#mep)) | N | P2 |
 | Entourage, planting, signage, food service, medical, AV, vertical circulation | OST_Entourage, OST_Planting, OST_Signage, OST_FoodServiceEquipment, OST_MedicalEquipment, OST_AudioVisualDevices, OST_VerticalCirculation | L | Common rule | N | P2 |
 | Generic model | OST_GenericModel | L/IP/Ad | Common rule; a `Form` classified `GenericModels` works today | C · set_category | P0 |
-| Duct / pipe / cable tray / conduit | OST_DuctCurves, OST_PipeCurves, OST_CableTray, OST_Conduit | S | Point-to-point 3D, auto elbows. Deferred (MEP needs ADR) | N | P2 |
 
 ### Spatial
 
@@ -153,6 +152,79 @@ Revit rule for all: load family, Place on host, Space flips/rotates, Vertical Fa
 | Group | OST_IOSModelGroups, OST_IOSDetailGroups | S | Create from selection, place, edit | Conflicts with D-71 (no group concept; Form types instead): resolve in ADR | N | P2 |
 | Assembly / part | OST_Assemblies, OST_Parts | S | From selection / split layered element | Parts: divide by drawing a 3D curve on the face | N | P2 |
 
+## MEP
+
+Spec: [ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md). MEP curves share one body (`MepCurve`) and the methods of ADR 0019 §12 in Tab order: 1 *Revit* plan run at offset (`o=` mid-run adds a riser) · 2 point to point 3D (picks keep Z; ↑ riser) · 3 from connector (`+` glyph; size, elevation, system inherited) · 4 connect into (route ends on a picked connector or curve; Tab flips the jog) · 5 pick lines · 6 parallel runs (`*n`, spacing). VCB `d=`, `w=,h=`, `o=`, `s=1%`, `t=`. Fittings are placed automatically by the type's routing preferences (elbow, tee / tap, cross, transition, union, cap); the preview shows them. Every element can be frozen (`Direct`) and edited by hand; frozen curves keep their connectors.
+
+| Element | OST | S/L | Revit creation | Ferro free-3D methods (Tab order) | Core · Cmd | Pri |
+|---|---|---|---|---|---|---|
+| Pipe | OST_PipeCurves | S | Pipe tool: plan / section, Middle Elevation, slope up / down, Inherit Elevation / Size, Tag on Placement, Justification; drag from connector; Connect Into | ADR 0019 §12 methods 1–6; `s=` slope applied along the run | N · create_pipe, set_pipe, create_pipe_type, set_pipe_type | P1 |
+| Duct | OST_DuctCurves | S | Duct tool (round / rectangular / oval types), offset, justification, drag from connector | §12 methods 1–6; Ctrl rolls a rectangular section | N · create_duct, set_duct, create_duct_type, set_duct_type | P1 |
+| Cable tray | OST_CableTray | S | Cable Tray tool (with / without fittings), offset, justification | §12 methods 1–6 | N · create_cable_tray, set_cable_tray, create_cable_tray_type | P2 |
+| Conduit | OST_Conduit | S | Conduit tool, Parallel Conduits | §12 methods 1–6 (6 = Parallel Conduits) | N · create_conduit, set_conduit, create_conduit_type | P2 |
+| Flex pipe / flex duct | OST_FlexPipeCurves, OST_FlexDuctCurves | S | Spline through points; from connector | 1 spline through 3D picks · 2 from connector · 3 pick a model curve | N · create_flex_pipe, create_flex_duct (+ set_…) | P2 |
+| Pipe / duct / tray / conduit fitting | OST_PipeFitting, OST_DuctFitting, OST_CableTrayFitting, OST_ConduitFitting | L | Placed by routing preferences; manual place; `+` / `−` upgrade elbow ↔ tee; Cap Open Ends | Automatic (ADR 0019 §7.5) · manual: common rule, snaps onto open connectors · `+` / `−` glyphs | N · place_family_instance, regenerate_mep_fittings, create_mep_caps | P1 |
+| Pipe / duct accessory | OST_PipeAccessory, OST_DuctAccessory | L | Click on a pipe / duct: splits and connects inline | Hover a curve: snaps into it, curve splits, both halves connect · common rule elsewhere | N · place_family_instance (`connect`) | P1 |
+| Air terminal | OST_DuctTerminal | L | Place on ceiling / face, or on a duct face | Ceiling hover hosts on ceiling · on a duct face connects to it | N · place_family_instance (`connect`) | P1 |
+| Sprinkler | OST_Sprinklers | L | Place on ceiling / face, connect to pipe | Ceiling hover · then pipe from connector (method 3) | N · place_family_instance | P2 |
+| Mechanical equipment, plumbing fixture / equipment, electrical equipment / fixture, lighting fixture | OST_MechanicalEquipment, OST_PlumbingFixtures, OST_PlumbingEquipment, OST_ElectricalEquipment, OST_ElectricalFixtures, OST_LightingFixtures | L | Place family; connectors drawn as `+` glyphs to start pipes / ducts | Common loadable rule; `+` glyph starts method 3 | N · place_family_instance | P1 |
+| Connect | — | — | Connect Into, drag end onto connector, Disconnect | Drag a curve end onto a connector or curve body · Disconnect = delete the connection row | N · connect_mep, delete_relationship | P1 |
+| Piping / duct / electrical system | OST_PipingSystem, OST_DuctSystem, OST_ElectricalCircuit | — | Create System from selection, System Browser, Select Equipment, Edit System | Select terminals / fixtures → Create System; System Browser panel; members derived by connectivity | N · create_mep_system, set_mep_system, create_mep_system_type | P1 |
+| Insulation / lining | OST_PipeInsulations, OST_DuctInsulations, OST_DuctLinings | — | Add Insulation / Lining to selection | Properties: thickness and material on the curve or type (parameters, no element) | N · set_pipe, set_duct (`insulation`, `lining`) | P2 |
+| Generate Layout, placeholders, fabrication parts, wires / circuits, sizing | OST_DuctCurvesPlaceholder, OST_PipeCurvesPlaceholder, OST_FabricationParts, OST_Wire, OST_ElectricalCircuit | — | Routing solutions, Duct / Pipe Sizing, panel circuits | Out of scope: each needs its own ADR (ADR 0019 §1) | N | P2 |
+
+## Collaboration (worksharing)
+
+Spec: [ADR 0020](../decisions/0020-worksharing.md); tasks M7-15. These are
+Revit's *Collaborate* tab tools, not drawn elements: "Ferro method" is the
+click path; phase = ADR 0020 §1. Display controls sit in the View Control
+Bar ([ADR 0021](../decisions/0021-view-control-bar.md) §7).
+
+| Revit tool / concept | Revit API | Revit behaviour | Ferro | Core · Cmd | Phase · Pri |
+|---|---|---|---|---|---|
+| Worksets (user-created) | `Workset`, `WorksetTable` (no OST category) | Worksets dialog: New, Rename, Delete (move elements), Visible in all views; first open enables worksharing with Workset1 + Shared Levels and Grids | Same dialog; *Enable worksharing* = one transaction; category `worksets` | N · create_workset, set_workset, delete_workset | 1 · P1 |
+| View / family / standards worksets | `WorksetKind` | One per view, per loaded family, per settings kind; automatic | Derived from category and scope (`workset_of`), never stored | N · list_worksets | 1 · P1 |
+| Element workset | `ELEM_PARTITION_PARAM` | Properties › Workset | Properties › Workset combo; multi-select | N · set_element_workset | 1 · P1 |
+| Active workset | status bar | New elements go to it | Picker 16 at the right of the View Control Bar (ADR 0021 §1); session writes it into creating commands | N · (app state) | 1 · P1 |
+| V/G › Worksets | view setting | Use Global Setting / Shown / Hidden per view | View `workset_visibility` | N · set_view | 1 · P1 |
+| Open / close worksets | `WorksetConfiguration` | Closed = not loaded | Per local copy, hidden everywhere | N · (local) | 1 · P2 |
+| Worksharing Display | `WorksharingDisplayMode` | Off, Checkout Status, Owners, Model Updates, Worksets | View `worksharing_display`, View Control Bar control 12 (ADR 0021) | N · set_view | 1 (worksets) / 2 · P1 |
+| Save as central / Create New Local | `SaveAsOptions.WorksharingOptions`, `WorksharingUtils.CreateNewLocal` | Central `.rvt` on a share; local copy | Central **folder** (append-only change sets, lock files); local `.fro` with sync base | N · create_central, create_local | 2 · P1 |
+| Synchronize with Central | `Document.SynchronizeWithCentral` | Reload, merge, write, relinquish checkboxes, comment | Same dialog; conflict list per property for offline edits; undo cleared | N · synchronize_central | 2 · P1 |
+| Reload Latest | `Document.ReloadLatest` | Pull only | Same | N · reload_central | 2 · P1 |
+| Relinquish All Mine | `WorksharingUtils.RelinquishOwnership` | Give back without writing | Same; refused with unsynced changes | N · relinquish_elements | 2 · P1 |
+| Borrowing / Editable | `WorksharingUtils.CheckoutElements`, `CheckoutWorksets` | Borrow on edit if free and up to date; workset Editable | Same rules at commit via `OwnershipCheck`; owner = user + local copy | N · (commit), get_element_ownership | 2 · P1 |
+| Editing Requests | Editing Requests dialog | Place / grant / deny | Notice in the app; folder polled (server pushes in phase 3) | N · request_elements, set_editing_request, list_editing_requests | 2 · P2 |
+| Show History | `WorksharingUtils.GetWorksharingTooltipInfo` (file-level) | Who last changed an element; history is per sync only | Per element history and per property blame | N · get_element_history, get_blame | 2 · P2 |
+| Detach from Central | `OpenOptions.DetachFromCentralOption` | Copy without central | Open detached: drops the `worksharing` table | N · (open option) | 2 · P2 |
+| Cloud worksharing (BIM 360 / ACC) | — | Hosted central, live | Ferro sync server, self-hostable or Ferro Cloud; soft ownership mode | N · (own ADR) | 3 · P2 |
+
+## View Control Bar
+
+Not elements: the controls Revit puts at the bottom of every view window,
+and where each one lives in Ferro. Spec: [ADR 0021](../decisions/0021-view-control-bar.md).
+**State:** *view* = saved in the `View`, changed by `set_view` (undo, agents);
+*app* = per open View tab, not saved, not undone.
+
+| Revit control | Revit API / setting | Ferro | State | Core · Cmd | Pri |
+|---|---|---|---|---|---|
+| Scale | `View.Scale` | `View.scale` (1 : *n*), menu of ISO 5455 scales + custom | view | N · set_view | P1 |
+| Detail Level | `View.DetailLevel` | `View.detail_level`: coarse / medium / fine (D-69) | view | N · set_view | P1 |
+| Visual Style | `View.DisplayStyle` | `View.display_style` (wireframe, hidden line, shaded, X-ray); realistic / consistent colours disabled until `RenderStyle` (D-49) | view | Y · set_view | P0 |
+| Sun Path, Shadows | `SunAndShadowSettings`, `View.ShadowIntensity` | shown disabled with reason (later ADR) | — | N | P2 |
+| Crop View, Show Crop Region | `View.CropBoxActive`, `View.CropBoxVisible`, `View.CropBox` | `View.crop_view`, `View.show_crop_region`, `View.crop_region` (plan / section) | view | N · set_view | P1 |
+| Temporary View Properties | `View.EnableTemporaryViewPropertiesMode` | copy of the view state edited without undo; restore or apply | app | — | P2 |
+| Temporary Hide/Isolate | `View.HideElementsTemporary`, `IsolateElementsTemporary`, `IsolateCategoriesTemporary`, `DisableTemporaryViewMode` | per View tab; cyan frame; `HH` `HI` `HC` `HR`; *Apply to view* → `set_view` | app | — | P0 |
+| Reveal Hidden Elements | `View.EnableRevealHiddenMode` | magenta mode; *Unhide element / category* → `set_view` (`RH`) | app | — | P0 |
+| Hide in View: Elements / Category | `View.HideElements`, `View.SetCategoryHidden` | `View.hidden_elements` (exists), `View.hidden_categories` (new); `EH`, `VH` | view | partial · set_view | P0 |
+| Section Box | `View3D.IsSectionBoxActive`, `SetSectionBox` | `section_box` (exists) + `section_box_active`; drawn with grips | view | partial · set_view | P0 |
+| Worksharing Display | `View.SetWorksharingDisplayMode` | menu; saved per view in `View.worksharing_display` (ADR 0020 §2.8 names the modes) | view | N · set_view | P1 |
+| Analytical Model | `View.AreAnalyticalModelCategoriesHidden` | shown disabled with reason | — | N | P2 |
+| Active Workset (status bar) | `WorksetTable.SetActiveWorksetId` | picker at the bar's right (ADR 0020) | app | N | P1 |
+| Design Options (status bar) | `DesignOption.GetActiveDesignOptionId`, view *Visibility of design options* | combination picker → `View.design_options`; *Edit option* stays app state | view + app | partial · set_view | P1 |
+| Phase / Phase Filter (view properties) | `VIEW_PHASE`, `VIEW_PHASE_FILTER` | quick picker at the bar's right | view | Y · set_view | P0 |
+| Lock 3D View, Reveal Constraints, Highlight Displacement | `View3D.SaveOrientationAndLock`, … | not in ADR 0021 | — | N | P2 |
+
 ## Gaps: spec or ADR before code
 
 Items 1–4 are decided in [ADR 0015](../decisions/0015-revit-element-set.md) (categories, kinds, commands, waves), with families in ADR 0013, model lines in ADR 0014 and annotation in ADR 0016; item 5 in ADR 0012.
@@ -162,3 +234,4 @@ Items 1–4 are decided in [ADR 0015](../decisions/0015-revit-element-set.md) (c
 3. **Model:** sloped/3D `Floor` (plane fit, shape points); `OpeningKind` wall / shaft / vertical / by-face / dormer; wall profile edit and slanted/tapered section; system bodies for roof, ceiling, column, stair, railing, room; loadable family model ([../families/README.md](../families/README.md), M7-7.3).
 4. **Commands** (decided; the ADRs are the source): create_grid, create_reference_plane, create_roof, create_ceiling, create_column (`category` for structural), create_beam (`usage: brace` for braces), create_foundation (`kind`), create_stair, create_railing, create_ramp, create_room, set_curtain_grid / set_mullions / set_curtain_panels, create_opening (`kind: shaft` …), create_toposolid ([ADR 0015](../decisions/0015-revit-element-set.md) §5); load_family, place_family_instance ([ADR 0013](../decisions/0013-loadable-families.md) §7); create_model_curve ([ADR 0014](../decisions/0014-curves-nurbs-and-curve-tools.md) §7); create_dimension, create_annotation_tag (not `create_tag`: Tag is the visibility tag), create_text_note ([ADR 0016](../decisions/0016-annotation-text-notes-dimensions-tags.md) §4); mirror_elements, align_elements ([ADR 0017](../decisions/0017-mirror-and-align.md)). Groups stay deferred ([ADR 0015 §7](../decisions/0015-revit-element-set.md#7-deferred)).
 5. **Tool contract (D-72 amendment):** done in [ADR 0012](../decisions/0012-free-3d-drawing-grammar.md) (code: M7-7.4).
+6. **MEP** (ADR 0015 §7 deferral): decided in [ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md): connectors, connections, `MepCurve`, routing preferences, automatic fittings, systems, commands create_pipe / create_duct / create_cable_tray / create_conduit / create_flex_pipe / create_flex_duct, connect_mep, create_mep_system, set_mep_system (code: M7-14).

@@ -98,7 +98,7 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
 - New dependency `egui_dock` (MIT, egui 0.37) in `ferro-app` only.
 - `app.rs` is split: `ui/ribbon.rs`, `ui/tool_strip.rs`, `ui/dock.rs`,
   `ui/start.rs`, `ui/view_cube.rs`, `ui/handles.rs`, `ui/type_edit.rs`,
-  `ui/ai_console.rs`, `logo.rs`.
+  `ui/ai/` (was `ui/ai_console.rs`), `logo.rs`.
 - App settings gain `dock_layout`, `recent_projects`, `orbit_style`
   (and `dock_layout_version`, 2026-11-24 amendment).
 
@@ -215,6 +215,12 @@ of §3 and §5.
    *Section Box* adds a box around the selection (or the model) with a
    5 % margin, or removes it; *Clear section* removes plane and box. No
    new command: only `set_view`.
+7. **View Control Bar** (owner direction 2026-11-24). Revit's View Control
+   Bar sits at the bottom of the *Viewport* dock tab, under the viewport: scale, detail level, display
+   style, crop, temporary hide / isolate, reveal hidden elements, section
+   box, worksharing display, and the phase, design option and active
+   workset pickers. It adds view concepts (new `View` fields), so it is
+   specified in [ADR 0021](0021-view-control-bar.md).
 
 ## AI panel (2026-11-24, second amendment)
 

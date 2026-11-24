@@ -601,6 +601,123 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app connect` passes (commands and config patch built, never run); on screen *Add Ferro to Claude Code* registers the server and Claude's calls show under Connected agents
     - note: no consumer-subscription login inside Ferro (ADR 0010 second amendment §5)
 
+- [ ] **M7-14 MEP** ([ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md): connectors, connections, pipes, ducts, cable trays, conduits, flex, automatic fittings, systems; calculation, electrical circuits and auto-route stay out, §1)
+  - [x] M7-14.1 ADR 0019, glossary terms, catalog § MEP, team ownership · coordinator @agent-mep · branch `m7/w3-mep`
+    - accept: `python3 scripts/lint.py` passes; glossary has `Connector`, `MepCurve`, `MepSystem`, `FittingPartType` and the verb `connect`
+  - [ ] M7-14.2 Spec: Foundation 03 (§3.8 `connect` rows with `connectors`; MEP bodies), 04 §4.5 (`ferro.mep.*`, `ferro.family.mep_invalid`), 06 (IFC ports and systems, Revit MEP) · coordinator (blocked: M7-14.1)
+    - accept: every code of ADR 0019 §9 is listed in 04 §4.5; `python3 scripts/lint.py` passes
+  - [ ] M7-14.3 bim-model: `Connector`, `ConnectorDomain`, `ConnectorShape`, `FlowDirection`, compatibility rule; `Relationship.connectors` with validation (`connector_in_use`, `cannot_connect`, `connection_broken`); categories `PipeCurves` … `ElectricalSystems` added with their first element (ADR 0019 §2, §3, §5) · bim-model (blocked: M7-14.2)
+    - accept: `cargo test -p ferro-core mep::connector` passes: compatible pair at 0° / 30° / 45° and 5 km out; size off by `VERTEX_TOL` ± ε accepted / refused; rectangular with swapped axes accepted; a second row on one connector fails `ferro.mep.connector_in_use`; a non-MEP `connect` row without indices loads unchanged
+  - [ ] M7-14.4 families: `mep` block in family definitions (connectors bound to planes, `size` linked parameters, `part_type`, angle parameter), `ferro.family.mep_invalid`; connectors regenerate with the instance transform (ADR 0019 §4) · families (blocked: M7-7.3, M7-14.3)
+    - accept: `cargo test -p ferro-core family_connectors` passes: a 90° elbow family flexed to 30° moves `c2` onto the 30° direction within `ANGLE_TOL`; an elbow with 3 connectors fails `ferro.family.mep_invalid`; reload matches connectors by name
+  - [ ] M7-14.5 families: built-in fitting families per domain and part type (pipe, round and rectangular duct, tray, conduit: elbow, tee, tap, cross, transition, union, cap) compiled into core and mirrored in `library/` with the same `uid` (ADR 0019 §4) · families (blocked: M7-14.4)
+    - accept: a test keeps the compiled and library copies identical; every built-in fitting passes flex all at its size range ends
+  - [ ] M7-14.6 bim-model: `MepCurve` + `MepCurveType` bodies (kinds `mep_curve`, `mep_curve_type`), segments and size rounding, routing preferences, effective ends, body generation (round, rectangular, oval, tray, conduit; coarse centre line), `ferro.mep.*` curve codes (ADR 0019 §7.1–§7.4) · bim-model (blocked: M7-14.3)
+    - accept: `cargo test -p ferro-core mep_curve` passes: basic pipe body volume within `QUANTITY_REL_TOL`; zero-length and reversed effective ends fail `ferro.mep.curve_too_short`; DN 47 rounds up to DN 50 with `ferro.mep.size_rounded`; above the largest size fails `ferro.mep.size_out_of_range`; a non-line rigid curve fails `ferro.mep.invalid_curve`
+  - [ ] M7-14.7 bim-model: automatic fittings `model::mep::resolve_node` (elbow, transition, union, tee / tap, cross, split onto a curve body, no-fitting warning) and follow (ADR 0019 §7.5, §7.6) · bim-model (blocked: M7-14.5, M7-14.6)
+    - accept: `cargo test -p ferro-core mep::resolve_node` passes: an L of two DN 50 pipes gets one elbow at 90° and a 45° one at 45°; collinear DN 50 / DN 32 gets a transition; a T gets a tee, main = collinear pair; 5 curves at a node warn `ferro.mep.too_many_connections`; a type with no elbow rule warns `ferro.mep.no_fitting` and still commits; the same command twice gives the same fitting uids; moving the middle pipe of a U moves both elbows and stretches both legs in one undo step
+  - [ ] M7-14.8 bim-model: commands `create_pipe` / `create_duct` / `create_cable_tray` / `create_conduit`, `set_…`, `create_flex_pipe` / `create_flex_duct` (+ `set_…`), the twelve type commands, `connect_mep`, `create_mep_caps`, `regenerate_mep_fittings`; `place_family_instance` `connect` argument (ADR 0019 §9, §12.3) · bim-model (blocked: M7-14.7)
+    - note: creating commands take the optional `workset` of ADR 0020 §2.5 if M7-15.1.1 landed first; otherwise M7-15.1.1 adds it here too
+    - accept: every command is in `valid_calls_cover_every_command` and passes the full scenario set (lesson M5-15.1/.2) plus the pinned fixture; `create_pipe` with 4 points and `slope: 1%` down gives 3 pipes, 2 elbows and end z = start z − 1 % of the run length within `VERTEX_TOL`; undo restores the document byte-equal
+  - [ ] M7-14.9 bim-model: `MepSystem` + `MepSystemType` (kinds `mep_system`, `mep_system_type`), `SystemClassification`, derived membership walk, system warnings; `create_mep_system_type`, `set_mep_system_type`, `create_mep_system`, `set_mep_system` (ADR 0019 §6) · bim-model (blocked: M7-14.8)
+    - accept: `cargo test -p ferro-core mep_system` passes: a sink + WC + pipes seeded as `sanitary` lists every connected pipe and fitting and stops at non-seed equipment; two systems reaching one pipe warn `ferro.mep.systems_overlap` and the lower uid wins; deleting all seeds warns `ferro.mep.system_empty`
+  - [ ] M7-14.10 ai-agents: MCP schemas for M7-14.8 / .9 (sizes and slopes converted at the edge), `tools.json`, `gen_python` (blocked: M7-14.8)
+    - accept: `python3 scripts/gen_python.py --check` passes; an agent script creates a duct run from an AHU connector to two air terminals with `create_duct` + `connect_mep`
+  - [ ] M7-14.11 interop: format bump (`connectors` on rows, four body kinds, family `mep` block, Form `mep.connectors`) with a migration test (blocked: M7-14.6)
+    - accept: a v(n) file loads unchanged; a saved MEP model reopens byte-equal
+  - [ ] M7-14.12 interop: IFC segments, fittings, `IfcDistributionPort` nested by `IfcRelNests`, `IfcRelConnectsPorts`, `IfcDistributionSystem` / `IfcDistributionCircuit`, insulation as `IfcCovering` (ADR 0019 §10) (blocked: M7-14.9)
+    - accept: `cargo test -p ferro-io ifc_mep` passes; exporting twice is identical; port GlobalIds stay equal after an unrelated edit
+  - [ ] M7-14.13 interop: Revit `RevitOp`s for pipes, ducts, trays, conduits, flex; fittings (mapped family or `New*Fitting` with `ferro.revit.fitting_substituted`); `Connector.ConnectTo`; system types and systems; insulation / lining; import with connectors and `PartType` (ADR 0019 §11) (blocked: M7-14.9)
+    - accept: `cargo test -p ferro-revit mep_plan` passes; on Revit: an exported L-shaped pipe run shows one connected elbow and the system in the System Browser
+  - [ ] M7-14.14 drawing-tools: Pipe, Duct, Cable Tray, Conduit tools with methods 1–6 in Tab order, VCB `d=`, `w=,h=`, `o=`, `s=`, `t=`; flex tools; connector `+` glyph snapping; accessory snap-into-curve; preview shows the fittings; tool briefs `docs/tools/pipe.md`, `duct.md`, `cable-tray.md`, `conduit.md` (ADR 0019 §12) (blocked: M7-14.8, M7-7.4)
+    - accept: in the app, Pipe tool: click a WC outlet `+`, two points in 3D, double-click → one `create_pipe` in the journal with 2 elbows previewed and committed; typing `o=3000` mid-run adds a riser
+  - [ ] M7-14.15 viewport-render: MEP draw records: coarse centre lines with fitting symbols, medium / fine bodies, insulation shell, system colours, open-connector glyphs (ADR 0019 §7.1, §8) (blocked: M7-14.6)
+    - accept: 2 000 pipe segments with fittings keep the D-62 frame budget; switching detail level never re-meshes
+  - [ ] M7-14.16 app-ui: Systems ribbon tab (HVAC, Plumbing & Piping, Electrical), keymap codes `DT`, `PI`, `CT`, `CN`, `FD`, `FP`, `AT`, `ME`; Properties and Type panel for MEP curves with routing preferences editor; System Browser dock panel (ADR 0019 §13) (blocked: M7-14.9)
+    - accept: on screen: select two fixtures → Create System → System Browser lists the system with its members; edit an elbow rule in the Type panel → one `set_pipe_type`
+  - [ ] M7-14.17 families: MEP starter sets with connectors: valves and dampers, air terminals, sprinkler, AHU / fan coil, sink, WC, floor drain, lighting fixture, panel board; TCVN sizes where they apply (blocked: M7-14.5, M7-7.12.1)
+    - accept: every family passes the library gate (M7-7.12.11) and each connector connects to a pipe or duct of its size
+  - [ ] M7-14.18 qa-release: corpus script with a plumbing run, a duct run and a cable tray run, systems and fittings; `ferro-cli check`; verification by a non-author (blocked: M7-14.9)
+    - accept: corpus fingerprint stable across two runs; `ferro-cli check` clean
+  - note: later ADRs: MEP calculation (flow, velocity, pressure, sizing), electrical circuits and panels, Generate Layout, placeholders, fabrication parts (ADR 0019 §1)
+
+- [ ] **M7-15 Worksharing** ([ADR 0020](../decisions/0020-worksharing.md)): phase 1 worksets (organisation and visibility, single user); phase 2 file-share central with strict ownership; phase 3 sync server
+  - [x] M7-15.0 ADR 0020, glossary terms and verbs, catalog *Collaboration*, team docs @agent-worksharing · branch `m7/w3-worksharing`
+  - [ ] M7-15.1 Phase 1: worksets (no multi-user)
+    - [ ] M7-15.1.1 bim-model: category `Worksets`, `Workset` body, `WorksetKind`, `WorksetRef`, `workset_of`; `Element.workset`; commands `create_workset` (first one assigns all), `set_workset`, `delete_workset {move_to}`, `set_element_workset`; optional `workset` on every creating command; `ferro.model.*workset*` codes (ADR 0020 §2.1–§2.4, §9)
+      - accept: `cargo test -p ferro-core workset` passes (first workset assigns every model element and datum in one undo step; view-scoped annotation, types and views refused by `set_element_workset` with `workset_not_user`; delete moves elements then undoes; default cannot be deleted; names unique case-insensitively; copies take the given workset; invariant fails on an unassigned element)
+    - [ ] M7-15.1.2 bim-model: View fields `workset_visibility`, `worksharing_display` through `set_view`; `worksets` refused by `hide_categories` (`not_hideable`, ADR 0021 §3); spec 03 §3.14 *Worksets*, 04 §4.5 codes (ADR 0020 §2.6, §2.8) (blocked: M7-15.1.1, M7-16.2: one PR at a time on `View`)
+      - accept: `cargo test -p ferro-core view` passes with a hidden workset round trip and undo
+    - [ ] M7-15.1.3 ai-agents: MCP schemas for .1.1 / .1.2 and `list_worksets`; `with_default_workset` beside `with_default_design_option`; `gen_python`; Python `Workset` (blocked: M7-15.1.1)
+      - accept: `cargo test -p ferro-tools workset` and `python3 scripts/gen_python.py --check` pass; an MCP `create_wall` without `workset` in a session with active workset W lands in W, with `workset` given lands there
+    - [ ] M7-15.1.4 interop: format bump with migration fixture; `.fro.json` keys; Revit export / import of user worksets (`ferro.revit.worksets_not_sent`); IFC `IfcGroup` "Workset" + `IfcRelAssignsToGroup` (ADR 0020 §10) (blocked: M7-15.1.1)
+      - accept: `cargo test -p ferro-io workset` (round trip, older file loads without worksets, newer refused) and `cargo test -p ferro-revit worksets` pass; IfcOpenShell validates an export with two worksets
+    - [ ] M7-15.1.5 viewport-render: `ferro-scene` filters hidden and closed worksets; worksharing display `worksets` colours per workset from the theme (blocked: M7-15.1.2)
+      - accept: `cargo test -p ferro-scene workset` passes; on screen: hide a workset in the view → its elements vanish, other views unchanged
+    - [ ] M7-15.1.6 app-ui: *Enable worksharing* (Workset1 + Shared Levels and Grids, datums moved: one undo step); Worksets dialog (new, rename, delete with move, visible by default, open / close); Properties › Workset combo; active-workset picker and worksharing-display menu in the View Control Bar (ADR 0021 §1 control 12, picker 16; wired through M7-16.13); V/G worksets tab (blocked: M7-15.1.3, M7-16.5)
+      - accept: on screen: enable worksharing on the sample house → two worksets, levels in Shared Levels and Grids; set active workset "Facade", draw a wall → Properties shows Facade; display *Worksets* colours it
+    - [ ] M7-15.1.7 qa-release: corpus script `worksets.json` (enable, assign, hide per view, delete with move); fingerprint; verification by a non-author (blocked: M7-15.1.4)
+      - accept: `cargo test -p ferro-cli --test corpus` passes; `ferro-cli check` on the saved file is ok
+  - [ ] M7-15.2 Phase 2: file-share central with ownership (blocked: M7-15.1)
+    - [ ] M7-15.2.1 bim-model: `OwnershipCheck` trait injected into `Transaction` commit; touched uids from the commit diff without derived data (MEP follow and fitting edits count, ADR 0020 §3.5); relationship rows need every linked element, deletes need hosted elements; offline *unconfirmed* marks (ADR 0020 §3.4–§3.6)
+      - accept: `cargo test -p ferro-core ownership` passes with a stand-in check (refusal rolls back with the check's code; regenerated neighbours not asked; no check = granted; pin and ownership checked independently)
+    - [ ] M7-15.2.2 interop: crate `ferro-worksharing`: central folder layout, `central.json`, change set format 1, temp + rename writes, exclusive-create seq / locks / `sync.lock`, unsupported-share detection (ADR 0020 §4.1, §5)
+      - accept: `cargo test -p ferro-worksharing central` passes (two writers racing for one seq: exactly one wins; a killed write leaves no partial file; a planted broken change set gives `invalid_central`)
+    - [ ] M7-15.2.3 interop: `create_central`, `create_local` (sync base, local copy uid, `worksharing` table in `.fro`), detach (ADR 0020 §4.2, §4.3, §4.9) (blocked: M7-15.2.2)
+      - accept: `cargo test -p ferro-worksharing local` passes; a local copy opens with the central folder removed
+    - [ ] M7-15.2.4 interop: `synchronize_central`, `reload_central` (pull, rebase with `change::conflicts`, regenerate with the kernel, write, relinquish options; all or nothing; undo cleared), compaction (ADR 0020 §4.4, §4.5, §4.8) (blocked: M7-15.2.3, M7-15.2.1)
+      - accept: `cargo test -p ferro-worksharing sync` passes (two local copies edit different walls and both sync to the same state; same property offline → conflict list, nothing merged silently; sync killed between steps leaves central and local unchanged; an option layer broken by a pulled delete gets `option_layer_stale`; compaction gives the same document)
+    - [ ] M7-15.2.5 interop: ownership implementation of `OwnershipCheck` (borrow if free and up to date, `owned_by_other`, `out_of_date`, workset editable, owner = user + local copy), `relinquish_elements`, `request_elements`, `set_editing_request` with expiry (ADR 0020 §3, §4.6, §4.7) (blocked: M7-15.2.4)
+      - accept: `cargo test -p ferro-worksharing ownership` passes (A borrows a wall, B's edit fails with `owned_by_other` naming A; B requests, A grants, B edits; same user on two local copies are two owners; relinquish with unsynced changes refused)
+    - [ ] M7-15.2.6 interop: history and blame from pulled and archived change sets: `get_element_history`, `get_blame` (ADR 0020 §6) (blocked: M7-15.2.4)
+      - accept: `cargo test -p ferro-worksharing history` passes (three syncs by two users: blame names the right change set per path)
+    - [ ] M7-15.2.7 ai-agents: MCP tools and Python for every worksharing tool and query of §8; agents use the user's ownership; proposals checked at accept (blocked: M7-15.2.5)
+      - accept: `cargo test -p ferro-tools worksharing` passes; an agent proposal touching a wall owned by another user fails at accept with `owned_by_other`
+    - [ ] M7-15.2.8 app-ui: Save as central, Create local, Synchronize with Central dialog (comment, relinquish checkboxes), Reload Latest, Relinquish All Mine, editing request notices, conflict list, offline-mode banner, element history panel; worksharing display `checkout_status`, `owners`, `model_updates` (with viewport-render) (blocked: M7-15.2.7)
+      - accept: on screen, two app instances on one shared folder: A edits a wall, B's edit of it shows "owned by A" with *Request*; A grants; B edits and syncs; A reloads and sees it; *Owners* display colours by user
+    - [ ] M7-15.2.9 qa-release: multi-client test harness on a temporary folder (concurrent syncs, killed sync, broken change set), CI job; verification by a non-author (blocked: M7-15.2.5)
+      - accept: the CI job runs 100 random two-client sessions and every final central resolves to one document equal in both local copies
+  - [ ] M7-15.3 Phase 3: Ferro sync server (blocked: M7-15.2)
+    - [ ] M7-15.3.1 coordinator: server ADR (transport on Ferro Link, auth, roles Q-I4, hosting, Ferro Cloud), `ownership_mode` soft rules in detail
+      - accept: ADR accepted by the owner
+    - [ ] M7-15.3.2 interop: `ferro-sync-server` crate and binary: ordered change sets, locks, requests, live push; the `ferro-worksharing` client speaks it (blocked: M7-15.3.1)
+      - accept: the M7-15.2.9 harness passes against the server
+    - [ ] M7-15.3.3 interop + bim-model: soft ownership mode (soft locks while editing geometry, per-property server order, loser told) (blocked: M7-15.3.2)
+      - accept: two clients edit different properties of one wall at once: both kept; same property: the later write wins and the other client gets a notice
+    - [ ] M7-15.3.4 interop: move a folder central to a server with its history (blocked: M7-15.3.2)
+      - accept: history and blame after the move equal those before
+
+- [ ] **M7-16 View Control Bar** ([ADR 0021](../decisions/0021-view-control-bar.md); ADR 0010 amendment item 7)
+  - [x] M7-16.1 ADR 0021, glossary terms (View Control Bar, view scale, `DetailLevel`, `CropRegion`, hidden categories, temporary hide / isolate, reveal hidden elements, temporary view properties), catalog section, team docs @agent-viewbar · branch `m7/w3-viewbar`
+    - accept: `python3 scripts/lint.py` passes; ADR 0021 lists every control with its state kind (view / app)
+  - [ ] M7-16.2 bim-model: `View` fields `scale`, `detail_level` (`DetailLevel`), `crop_region` (`CropRegion`), `crop_view`, `show_crop_region`, `section_box_active` (view_3d), `hidden_categories`; `create_view` / `set_view` arguments incl. `hide_categories` / `unhide_categories`; validation (`invalid_view`, `not_hideable`); defaults for old files; spec 03 §3.11 and 04 (ADR 0021 §3)
+    - accept: `cargo test -p ferro-core view` passes (scale 0 / 1 / 100 000 / 100 001; crop region zero width and at `SHORT_CURVE_TOL`; crop field on a 3D view refused; `crop_view` without a region refused; hiding `views`, `worksets` or `piping_systems` refused; an old view JSON reads with the defaults and `section_box_active: true`)
+  - [ ] M7-16.3 interop: format decision for the new `View` fields (bump + migration test or additive note in Foundation 06) (blocked: M7-16.2)
+    - note: M7-14.11, M7-15.1.4 and M7-16.3 each bump the format; interop numbers them in merge order (D-82) and may fold bumps that land in one release into one number
+    - accept: a file saved before M7-16.2 opens unchanged; a round trip keeps every new field
+  - [ ] M7-16.4 ai-agents: `create_view` / `set_view` schemas with the new fields, `gen_python` (blocked: M7-16.2)
+    - accept: `cargo test -p ferro-mcp` and `python3 scripts/gen_python.py --check` pass; an agent sets `detail_level: fine` and reads it back with `get_element`
+  - [ ] M7-16.5 app-ui: `ui/view_control_bar.rs`: the 24 pt bar at the bottom of the Viewport dock tab, controls 1–13 and pickers 14–16 in Revit order, per view type enable / disable with reasons (ADR 0021 §1, §8); display style shared with the ribbon
+    - accept: `cargo test -p ferro-app view_control_bar` passes (each view type enables the §8 set; disabled controls have a reason); on screen: a plan view at 1:100, change to 1:50 → one undo step, the bar shows 1:50 after reopening the file
+  - [ ] M7-16.6 app-ui: icons of ADR 0021 §10 in `ui/icons.rs` (brand rules, no glyphs), with the icon sheet test
+    - accept: `cargo test -p ferro-app icons` passes; on screen, checked by a non-author: every bar icon is readable at 22 pt in light and dark mode
+  - [ ] M7-16.7 app-ui + viewport-render: temporary hide / isolate per View tab (element / category, add up, isolate replaces, new elements join an isolate, *Reset*, *Apply to view* → one `set_view`), cyan frame and label; not pickable, not snapped, out of the selection; keys `HH` `HI` `HC` `HR`, permanent hide on `EH` / `VH`, new keymap targets (ADR 0021 §4, §9)
+    - accept: `cargo test -p ferro-app temporary_hide` passes (isolate then create a wall: the wall shows; *Apply* writes one `set_view` and resets; no undo step before *Apply*; no re-mesh on hide); on screen: select a wall, `HI` → only it shows inside a cyan frame, `HR` → all back
+  - [ ] M7-16.8 app-ui + viewport-render: reveal hidden elements mode (magenta frame, hidden elements magenta and pickable, the rest ghosted; *Unhide element / category*, *Show tag*; phase-hidden and voids not revealed; leaves on Esc / tab switch), `RH` (ADR 0021 §5) (blocked: M7-16.2 for categories)
+    - accept: `cargo test -p ferro-app reveal_hidden` passes; on screen: hide a door, `RH` → the door draws magenta, select it, *Unhide element* → one undo step, the door shows after leaving the mode
+  - [ ] M7-16.9 app-ui: temporary view properties (copy edited without undo, purple frame, restore / apply with one `set_view`; *Temporarily apply template…* disabled with reason) (ADR 0021 §6)
+    - accept: `cargo test -p ferro-app temporary_view_properties` passes (three changes in the mode make no undo step; *Apply* makes exactly one)
+  - [ ] M7-16.10 viewport-render: crop region (clip with `crop_view`, frame and four edge grips with `show_crop_region`, auto region on first use) and section box (clip when active, frame and six face grips while selected or in the Section tool, auto box on first use; toggle keeps the box) (ADR 0021 §3, §9) (blocked: M7-16.2)
+    - accept: `cargo test -p ferro-app crop_region section_box` passes (toggling the section box off and on restores the same extents; dragging a grip is one `set_view` on release); on screen, checked by a non-author: a plan cropped to one room shows nothing outside it
+  - [ ] M7-16.11 viewport-render: `scale` drives paper-basis annotation (text, dimension ticks, tag frames) in plan, section and parallel 3D views; perspective keeps constant screen size; `detail_level` drives family detail visibility and layer drawing in cut (ADR 0021 §3, ADR 0016 §3.3) (blocked: M7-16.2, M7-7.13.7)
+    - accept: on screen: a 2.5 mm paper text in a plan at 1:100 measures 250 mm in the model with Tape, at 1:50 measures 125 mm; coarse shows a wall cut as one outline, medium shows its layers
+  - [ ] M7-16.12 app-ui: phase / phase filter and design option pickers at the bar's right; the combination moves from app state to `View.design_options`; *Edit option…* stays app state (ADR 0021 §1, §3) (blocked: M7-16.2)
+    - accept: `cargo test -p ferro-app design_options` passes; on screen: pick option B in view "3D View", switch to another view and back → B still shown; save, reopen → B still shown
+  - [ ] M7-16.13 app-ui: worksharing display menu (one `set_view { worksharing_display }`, view state per ADR 0020 §2.8) and active workset picker (app state), disabled with reason until worksharing lands; phase 2 modes disabled until M7-15.2.8 (ADR 0021 §7) (blocked: M7-16.5, M7-15.1.2, M7-15.1.3)
+    - accept: in a non-workshared document both are disabled with "This project is not workshared"; in a workshared one, *Worksets* display survives save and reopen and is one undo step
+  - [ ] M7-16.14 qa-release: corpus file with every new `View` field; `ferro-cli check`; on-screen verification of .5–.12 by a non-author (blocked: M7-16.2–.12)
+    - accept: the corpus gate passes and the verifier ticks each on-screen line
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

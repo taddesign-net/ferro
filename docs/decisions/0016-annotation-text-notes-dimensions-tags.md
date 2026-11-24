@@ -46,6 +46,8 @@ options one for one.
 1. Annotation that belongs to Ferro's own views and model is in scope:
    text notes, dimensions and annotation tags. **Sheets, title blocks,
    schedules on sheets and view scale stay with Revit**, as before.
+   *Update (ADR 0021): view scale moves into Ferro as `View.scale`;
+   sheets, title blocks and schedules on sheets stay with Revit.*
 2. Three categories are added to the closed `Category` enum (ADR 0015 keeps
    them in its list unchanged):
 
@@ -124,6 +126,9 @@ loadable families. It holds
   so paper text is drawn at a **constant screen size**: 1 paper mm = 1 mm
   on screen at 100 % UI scale. When view scale lands (with sheets, not in
   this ADR) the model height becomes paper × scale.
+  *Update (ADR 0021): views get a `scale`; plan, section and parallel 3D
+  views draw paper text at paper × scale, perspective views keep the
+  constant screen size.*
 - `model`: `height` is the real height in the model (mm); it gets smaller
   as the camera moves away.
 
