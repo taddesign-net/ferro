@@ -104,6 +104,18 @@ for the same concept.
 | `OptionStatus` | `open` / `accepted` (merged into the shared model) / `archived` (another option of the set was accepted; kept) | Option state, Lifecycle |
 | `Combination` | One design option per option set, primary by default (ArchiCAD design option combination); what a view shows | Configuration, Scenario, Variant |
 | `Change` | One edit in the change format (M5-26): set or remove the value at a uid-keyed JSON-pointer path | Patch, Delta, Diff (for one edit) |
+| `Workset` | A user-created group every element of a model category belongs to exactly once (Revit user workset), an element of category `Worksets`: name, order, visible by default; the unit of visibility and, in worksharing, of ownership (ADR 0020) | Layer, Group (for this), Zone (for this), Revit partition (as a name) |
+| `WorksetKind` / `WorksetRef` | `user`, `view`, `family`, `standards` (Revit workset kinds; only `user` worksets are elements) / which workset an element belongs to, derived by `workset_of` (ADR 0020 §2) | Workset type, Workset category |
+| Active workset | The workset new elements go to; per user, app state, written into creating commands by the session (Revit status bar) | Current layer, Default layer |
+| `WorksharingDisplay` | A view's colouring by worksharing data: `off`, `worksets`, `checkout_status`, `owners`, `model_updates` (Revit Worksharing Display) | Collaboration view, Team colours |
+| Central | The shared copy of a workshared project: a central folder on a file share or a Ferro sync server, holding a base, change sets, ownership and editing requests (Revit central model, ADR 0020 §4) | Master, Server file, Hub (for this) |
+| Local copy | A user's `.fro` made from a central, with its sync base and local copy uid; works offline (Revit local model) | Checkout (for this), Clone, Working copy |
+| Change set | The `Change`s of one Synchronize with Central with seq, author, time and comment; written to a central or sent to a server, read for history and blame (ADR 0020 §5) | Commit (for this), Revision, Patch |
+| Ownership / borrow | Who may edit an element, a relationship row or a whole workset in worksharing; *borrow* = take ownership of a free, up-to-date element on edit (Revit borrowing, *Editable*); central state, never document data | Lock (as a type or field), Checkout, Reservation |
+| Synchronize with Central | Pull the central's change sets, rebase local changes (conflicts resolved per property), write one change set, relinquish (Revit SWC; tool `synchronize_central`) | Push, Commit, Save to central |
+| Relinquish | Give back ownership without writing changes (Revit Relinquish All Mine; `relinquish_elements`) | Release, Unlock, Check in |
+| Editing request | A request to an owner to give up elements, granted or denied (Revit editing request) | Lock request, Ownership request |
+| `OwnershipCheck` | The trait a `Transaction` commit asks whether the uids it touches may be edited; injected like `Kernel`; absent = granted (ADR 0020 §3.4) | Lock manager, Permission engine |
 | `Kernel` | The B-rep library behind Ferro's seam (booleans, later blends and curved geometry): a trait in `ferro_core::algo`, implemented by `ferro-kernel` on solidcore (ADR 0007) | Engine, Backend, Modeler, CAD core |
 | `BooleanOp` | Which boolean a `Kernel` computes: `union`, `difference`, `intersection`; a value, not a `Command` | BooleanType, CsgOp, Operation |
 | Void | A Form of category `Forms` that is the cutter of a `cut` relationship (Revit *void form*): derived from the relationship table, drawn faint, not exported as an element (M5-5.3) | Negative, Hole (as a type), Opening (for this), Cutter (as a category) |
@@ -183,6 +195,12 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   (merge a proposal or a design option into the shared model:
   `accept_design_option`), `apply` (replay a change list: `apply_changes`),
   `diff` (compute a change list between two documents: `diff_documents`).
+- Verbs of worksharing (ADR 0020): `synchronize` (pull, rebase and write
+  local changes to a central: `synchronize_central`), `reload` (pull only:
+  `reload_central`), `relinquish` (give back ownership:
+  `relinquish_elements`), `request` (ask an owner for elements:
+  `request_elements`), `compact` (fold change sets into a new base:
+  `compact_central`).
 - Verbs of families (ADR 0013): `load` (bring a family definition into
   the document, or reload it: `load_family`), `place` (create an instance
   of a type at a point: `place_family_instance`).

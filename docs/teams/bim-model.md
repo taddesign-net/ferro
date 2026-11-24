@@ -1,6 +1,6 @@
 # bim-model
 
-Elements, types, parameters, relationships, phases, options, views, pins, `Transaction`, `Session`.
+Elements, types, parameters, relationships, phases, options, views, pins, worksets, `Transaction`, `Session`.
 
 ## Owns
 - `crates/ferro-core/src/model/**`
@@ -8,7 +8,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, `Trans
 
 ## Read first
 - Foundation 03, 04, and 05 (§5.5 verbs, §5.6 codes).
-- ADRs 0001, 0002 (T-joins), 0004, 0006, 0008.
+- ADRs 0001, 0002 (T-joins), 0004, 0006, 0008, 0020 (worksets §2, `OwnershipCheck` §3.4).
 - D-12…D-18, D-24, D-26, D-32, D-33, D-41, D-70…D-73, D-76, D-77, D-79.
 
 ## Rules
@@ -25,6 +25,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, `Trans
 - Model relationships as a category. They are a `Document` table keyed by `Uid`.
 - Delete and recreate a row whose uid should be kept. Switch Join Order is `set_relationship {reverse}`.
 - Give new projects default phases.
+- Store ownership in elements or seed workset names in core (ADR 0020 §2.4, §3.3).
 
 ## Lessons
 - M5-27.1: pin refusals are judged against the state when the transaction began. Covered: delete or move of pinned elements, delete of a pinned element's host, option layers that move one. Copies are not pinned. Unpinning needs no special right (ADR 0008).

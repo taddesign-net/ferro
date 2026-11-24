@@ -80,7 +80,7 @@ decision requires a new ADR in [`../decisions/`](../decisions/).
 | D-31 | **The design pipeline is data**: `Brief` and `Program` are core elements; each stage (brief, program, site, massing, layout, facade, images, boards, video, handover) has a status and is checked against earlier stages; stages may be visited in any order (Q-H8) | **Accepted** |
 | D-32 | **Design options are core**: every element belongs to the shared model or to one option of an option set; options can be viewed side by side and one is primary; phase fields (existing / demolished / new) are reserved from the start (Q-E7) | **Accepted** |
 | D-33 | **Views are elements**: `View3D`, `PlanView`, `SectionView`, `Elevation`, `Scene`, plus view templates; they carry camera, cut, style, filters and active option (Q-E9) | **Accepted** |
-| D-34 | **Collaboration target is real-time, Figma-style**: local-first, server-ordered changes, conflicts resolved per element property, soft locks while editing geometry; sync transmits results, not command replays; ships after single-user (Q-I1) | **Accepted** |
+| D-34 | **Collaboration target is real-time, Figma-style**: local-first, server-ordered changes, conflicts resolved per element property, soft locks while editing geometry; sync transmits results, not command replays; ships after single-user (Q-I1) *Amended by ADR 0020: a serverless file-share central with strict Revit-style ownership comes first (phase 2); the real-time server with soft ownership is phase 3.* | **Accepted** |
 | D-35 | **`ferro-core` must build for `wasm32-unknown-unknown`**, enforced in CI; no dependency that prevents it (Q-L2) | **Accepted** |
 | D-36 | **Element schema is hybrid**: core categories are typed Rust structs; users add typed parameters; plugins register versioned schemas before storing data; unknown plugin data is preserved when the plugin is absent (Q-B2) | **Accepted** |
 | D-37 | **Large projects use federation**: a `Project` groups linked `Document`s (discipline, building, site) sharing coordinates and referencing each other by `Uid`; region streaming / partial loading comes later (Q-B5) | **Accepted** |
@@ -134,6 +134,7 @@ decision requires a new ADR in [`../decisions/`](../decisions/).
 | D-85 | **Annotation** (ADR 0016, amends §3.9 and ADR 0003 §2): text notes, dimensions and annotation tags in Ferro's views and model, with view or model `AnnotationScope`; sheets, title blocks and view scale stay with Revit | **Accepted** |
 | D-86 | **Mirror and align** (ADR 0017): `mirror_elements` (Revit handedness: walls reversed, joins swapped, hosted openings follow) and `align_elements` (`target_reference`, no locks) | **Accepted** |
 | D-87 | **Edit types in place** (ADR 0018): `set_<noun>_type` keeps the type's id and uid and regenerates its instances in one transaction; the pattern for every system type | **Accepted** |
+| D-89 | **Worksharing** (ADR 0020, amends D-34): user `Workset` elements (one per element; view / family / standards worksets derived), active workset, visibility per view; phase 2 a serverless central folder with strict element / workset ownership, Synchronize with Central, Reload Latest, Relinquish, editing requests, offline mode, history and blame from uid-keyed change sets; phase 3 an open sync server with soft ownership (D-34) | **Accepted** |
 
 ## Status of the current code
 

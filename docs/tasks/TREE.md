@@ -570,6 +570,52 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
 
+- [ ] **M7-15 Worksharing** ([ADR 0020](../decisions/0020-worksharing.md)): phase 1 worksets (organisation and visibility, single user); phase 2 file-share central with strict ownership; phase 3 sync server
+  - [x] M7-15.0 ADR 0020, glossary terms and verbs, catalog *Collaboration*, team docs @agent-worksharing · branch `m7/w3-worksharing`
+  - [ ] M7-15.1 Phase 1: worksets (no multi-user)
+    - [ ] M7-15.1.1 bim-model: category `Worksets`, `Workset` body, `WorksetKind`, `WorksetRef`, `workset_of`; `Element.workset`; commands `create_workset` (first one assigns all), `set_workset`, `delete_workset {move_to}`, `set_element_workset`; optional `workset` on every creating command; `ferro.model.*workset*` codes (ADR 0020 §2.1–§2.4, §9)
+      - accept: `cargo test -p ferro-core workset` passes (first workset assigns every model element and datum in one undo step; view-scoped annotation, types and views refused by `set_element_workset` with `workset_not_user`; delete moves elements then undoes; default cannot be deleted; names unique case-insensitively; copies take the given workset; invariant fails on an unassigned element)
+    - [ ] M7-15.1.2 bim-model: View fields `workset_visibility`, `worksharing_display` through `set_view`; spec 03 §3.14 *Worksets*, 04 §4.5 codes (ADR 0020 §2.6, §2.8) (blocked: M7-15.1.1)
+      - accept: `cargo test -p ferro-core view` passes with a hidden workset round trip and undo
+    - [ ] M7-15.1.3 ai-agents: MCP schemas for .1.1 / .1.2 and `list_worksets`; `with_default_workset` beside `with_default_design_option`; `gen_python`; Python `Workset` (blocked: M7-15.1.1)
+      - accept: `cargo test -p ferro-tools workset` and `python3 scripts/gen_python.py --check` pass; an MCP `create_wall` without `workset` in a session with active workset W lands in W, with `workset` given lands there
+    - [ ] M7-15.1.4 interop: format bump with migration fixture; `.fro.json` keys; Revit export / import of user worksets (`ferro.revit.worksets_not_sent`); IFC `IfcGroup` "Workset" + `IfcRelAssignsToGroup` (ADR 0020 §10) (blocked: M7-15.1.1)
+      - accept: `cargo test -p ferro-io workset` (round trip, older file loads without worksets, newer refused) and `cargo test -p ferro-revit worksets` pass; IfcOpenShell validates an export with two worksets
+    - [ ] M7-15.1.5 viewport-render: `ferro-scene` filters hidden and closed worksets; worksharing display `worksets` colours per workset from the theme (blocked: M7-15.1.2)
+      - accept: `cargo test -p ferro-scene workset` passes; on screen: hide a workset in the view → its elements vanish, other views unchanged
+    - [ ] M7-15.1.6 app-ui: *Enable worksharing* (Workset1 + Shared Levels and Grids, datums moved: one undo step); Worksets dialog (new, rename, delete with move, visible by default, open / close); Properties › Workset combo; active-workset combo and worksharing-display button in the View Control Bar (placement per its ADR); V/G worksets tab (blocked: M7-15.1.3, View Control Bar)
+      - accept: on screen: enable worksharing on the sample house → two worksets, levels in Shared Levels and Grids; set active workset "Facade", draw a wall → Properties shows Facade; display *Worksets* colours it
+    - [ ] M7-15.1.7 qa-release: corpus script `worksets.json` (enable, assign, hide per view, delete with move); fingerprint; verification by a non-author (blocked: M7-15.1.4)
+      - accept: `cargo test -p ferro-cli --test corpus` passes; `ferro-cli check` on the saved file is ok
+  - [ ] M7-15.2 Phase 2: file-share central with ownership (blocked: M7-15.1)
+    - [ ] M7-15.2.1 bim-model: `OwnershipCheck` trait injected into `Transaction` commit; touched uids from the commit diff without derived data; relationship rows need every linked element, deletes need hosted elements; offline *unconfirmed* marks (ADR 0020 §3.4–§3.6)
+      - accept: `cargo test -p ferro-core ownership` passes with a stand-in check (refusal rolls back with the check's code; regenerated neighbours not asked; no check = granted; pin and ownership checked independently)
+    - [ ] M7-15.2.2 interop: crate `ferro-worksharing`: central folder layout, `central.json`, change set format 1, temp + rename writes, exclusive-create seq / locks / `sync.lock`, unsupported-share detection (ADR 0020 §4.1, §5)
+      - accept: `cargo test -p ferro-worksharing central` passes (two writers racing for one seq: exactly one wins; a killed write leaves no partial file; a planted broken change set gives `invalid_central`)
+    - [ ] M7-15.2.3 interop: `create_central`, `create_local` (sync base, local copy uid, `worksharing` table in `.fro`), detach (ADR 0020 §4.2, §4.3, §4.9) (blocked: M7-15.2.2)
+      - accept: `cargo test -p ferro-worksharing local` passes; a local copy opens with the central folder removed
+    - [ ] M7-15.2.4 interop: `synchronize_central`, `reload_central` (pull, rebase with `change::conflicts`, regenerate with the kernel, write, relinquish options; all or nothing; undo cleared), compaction (ADR 0020 §4.4, §4.5, §4.8) (blocked: M7-15.2.3, M7-15.2.1)
+      - accept: `cargo test -p ferro-worksharing sync` passes (two local copies edit different walls and both sync to the same state; same property offline → conflict list, nothing merged silently; sync killed between steps leaves central and local unchanged; an option layer broken by a pulled delete gets `option_layer_stale`; compaction gives the same document)
+    - [ ] M7-15.2.5 interop: ownership implementation of `OwnershipCheck` (borrow if free and up to date, `owned_by_other`, `out_of_date`, workset editable, owner = user + local copy), `relinquish_elements`, `request_elements`, `set_editing_request` with expiry (ADR 0020 §3, §4.6, §4.7) (blocked: M7-15.2.4)
+      - accept: `cargo test -p ferro-worksharing ownership` passes (A borrows a wall, B's edit fails with `owned_by_other` naming A; B requests, A grants, B edits; same user on two local copies are two owners; relinquish with unsynced changes refused)
+    - [ ] M7-15.2.6 interop: history and blame from pulled and archived change sets: `get_element_history`, `get_blame` (ADR 0020 §6) (blocked: M7-15.2.4)
+      - accept: `cargo test -p ferro-worksharing history` passes (three syncs by two users: blame names the right change set per path)
+    - [ ] M7-15.2.7 ai-agents: MCP tools and Python for every worksharing tool and query of §8; agents use the user's ownership; proposals checked at accept (blocked: M7-15.2.5)
+      - accept: `cargo test -p ferro-tools worksharing` passes; an agent proposal touching a wall owned by another user fails at accept with `owned_by_other`
+    - [ ] M7-15.2.8 app-ui: Save as central, Create local, Synchronize with Central dialog (comment, relinquish checkboxes), Reload Latest, Relinquish All Mine, editing request notices, conflict list, offline-mode banner, element history panel; worksharing display `checkout_status`, `owners`, `model_updates` (with viewport-render) (blocked: M7-15.2.7)
+      - accept: on screen, two app instances on one shared folder: A edits a wall, B's edit of it shows "owned by A" with *Request*; A grants; B edits and syncs; A reloads and sees it; *Owners* display colours by user
+    - [ ] M7-15.2.9 qa-release: multi-client test harness on a temporary folder (concurrent syncs, killed sync, broken change set), CI job; verification by a non-author (blocked: M7-15.2.5)
+      - accept: the CI job runs 100 random two-client sessions and every final central resolves to one document equal in both local copies
+  - [ ] M7-15.3 Phase 3: Ferro sync server (blocked: M7-15.2)
+    - [ ] M7-15.3.1 coordinator: server ADR (transport on Ferro Link, auth, roles Q-I4, hosting, Ferro Cloud), `ownership_mode` soft rules in detail
+      - accept: ADR accepted by the owner
+    - [ ] M7-15.3.2 interop: `ferro-sync-server` crate and binary: ordered change sets, locks, requests, live push; the `ferro-worksharing` client speaks it (blocked: M7-15.3.1)
+      - accept: the M7-15.2.9 harness passes against the server
+    - [ ] M7-15.3.3 interop + bim-model: soft ownership mode (soft locks while editing geometry, per-property server order, loser told) (blocked: M7-15.3.2)
+      - accept: two clients edit different properties of one wall at once: both kept; same property: the later write wins and the other client gets a notice
+    - [ ] M7-15.3.4 interop: move a folder central to a server with its history (blocked: M7-15.3.2)
+      - accept: history and blame after the move equal those before
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)
