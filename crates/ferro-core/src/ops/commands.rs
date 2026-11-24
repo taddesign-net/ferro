@@ -21,6 +21,7 @@ use super::view_commands::*;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
+use super::curve_commands::*;
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
 use crate::geom::{polygon, Plane};
@@ -363,6 +364,10 @@ pub(super) fn transform_elements(
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(m) => {
+                *m = m.transformed(t)?;
+                Ok(())
+            }
             ElementBody::Wall(w) => {
                 w.curve = match w.curve.transformed(t)? {
                     crate::geom::Curve::Line(l) => {
@@ -772,6 +777,8 @@ any_command!(
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
+    CreateModelCurve,
+    SetModelCurve,
 );
 
 impl AnyCommand {

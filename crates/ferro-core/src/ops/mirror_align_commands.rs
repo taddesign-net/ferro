@@ -261,6 +261,14 @@ fn mirror_elements(
                     Ok(())
                 })?;
             }
+            // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(c) => {
+                let mirrored = c.transformed(m)?;
+                tx.modify(*id, |e| {
+                    e.body = ElementBody::ModelCurve(mirrored);
+                    Ok(())
+                })?;
+            }
             ElementBody::Level(_) => {
                 return Err(err(
                     "ferro.model.not_movable",

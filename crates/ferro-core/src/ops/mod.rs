@@ -33,6 +33,7 @@ pub mod view_commands;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
+pub mod curve_commands;
 
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
@@ -87,3 +88,5 @@ mod view_tests;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
+#[cfg(test)]
+mod curve_tests;

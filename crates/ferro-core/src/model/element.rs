@@ -77,6 +77,9 @@ pub enum ElementBody {
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
+    /// A model line: a chain of curves (category `ModelLines`, ADR 0014
+    /// §4.1).
+    ModelCurve(super::model_curve::ModelCurve),
 }
 
 impl ElementBody {
@@ -103,6 +106,7 @@ impl ElementBody {
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(_) => "model_curve",
         }
     }
 }
@@ -264,6 +268,7 @@ impl Element {
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(_) => Some(GeometrySource::Direct),
             _ => None,
         }
     }
@@ -328,6 +333,13 @@ impl Element {
             }
             (ElementBody::Form(a), ElementBody::Form(b)) => {
                 paired_vertices(&a.body, &b.body).is_some_and(|(pa, pb)| rigid_motion(&pa, &pb))
+            }
+            // wave1 WP8 kernel and model curves
+            (ElementBody::ModelCurve(a), ElementBody::ModelCurve(b)) => {
+                let pts = |m: &super::model_curve::ModelCurve| -> Vec<Point3> {
+                    m.curves().iter().flat_map(curve_points).collect()
+                };
+                rigid_motion(&pts(a), &pts(b))
             }
             _ => false,
         }

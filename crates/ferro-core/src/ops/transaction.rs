@@ -469,6 +469,14 @@ impl<'a> Transaction<'a> {
             }
         }
 
+        // wave1 WP8 kernel and model curves
+        // 1b. Drives (ADR 0014 §6.3): driven walls follow their model curve,
+        // or lose the row when their curve was edited directly.
+        let drive_errors = self.apply_drives();
+        if !drive_errors.is_empty() {
+            return Err(drive_errors);
+        }
+
         // 2. Derived BIM geometry (walls, floors, openings).
         let pre = DocumentChanged::between(&self.name, &self.base, &self.work);
         let bim_touched = pre
@@ -532,6 +540,13 @@ impl<'a> Transaction<'a> {
                 continue;
             };
             let mut e = e.clone();
+            // wave1 WP8 kernel and model curves
+            if let ElementBody::ModelCurve(m) = &e.body {
+                if let Err(err) = m.validate() {
+                    errors.push(Failure::error(err.code(), err.to_string(), vec![*id]));
+                    continue;
+                }
+            }
             if let ElementBody::Form(f) = &e.body {
                 if let Err(err) = f.body.validate() {
                     errors.push(Failure::error(err.code(), err.to_string(), vec![*id]));
@@ -741,6 +756,57 @@ impl<'a> Transaction<'a> {
 
     /// Computed dimensions of walls and floors, parametric or direct
     /// (ADR 0004 §1: quantities come from the solid for every category).
+    // wave1 WP8 kernel and model curves
+    /// Step 1b of `finish`: apply `model::model_curve::drive_updates`.
+    /// A drive may not move a wall pinned when the transaction began
+    /// (ADR 0008 §2): one `ferro.model.pinned` error each.
+    fn apply_drives(&mut self) -> Vec<Failure> {
+        use crate::model::model_curve::drive_updates;
+        let u = drive_updates(&self.base, &self.work);
+        let pinned: Vec<Failure> = u
+            .walls
+            .iter()
+            .filter(|(w, _)| self.base.get(*w).is_some_and(|e| e.pinned))
+            .map(|(w, _)| {
+                Failure::error(
+                    "ferro.model.pinned",
+                    format!("{w} is pinned: unpin it before its model curve moves it"),
+                    vec![*w],
+                )
+            })
+            .collect();
+        if !pinned.is_empty() {
+            return pinned;
+        }
+        for (uid, driven) in u.removed {
+            self.work.remove_relationship(uid);
+            self.warnings.push(Failure::warning(
+                "ferro.model.drive_removed",
+                format!(
+                    "{driven}'s curve was edited directly, so its model curve no longer drives it"
+                ),
+                vec![driven],
+            ));
+        }
+        for (driven, curve) in u.walls {
+            if let Some(e) = self.work.get(driven) {
+                let mut e = e.clone();
+                if let ElementBody::Wall(w) = &mut e.body {
+                    w.curve = curve;
+                }
+                self.work.put(e);
+            }
+        }
+        for (driven, why) in u.unsupported {
+            self.warnings.push(Failure::warning(
+                "ferro.model.drive_unsupported",
+                format!("{driven} keeps its last curve: {why}"),
+                vec![driven],
+            ));
+        }
+        Vec::new()
+    }
+
     fn bim_params(&self, e: &mut Element) {
         let snapshot = e.clone();
         let mut out: Vec<(&str, ParamValue)> = Vec::new();
@@ -755,6 +821,10 @@ impl<'a> Transaction<'a> {
                     set(keys::THICKNESS, ParamValue::Length(len(lay.thickness())));
                 }
                 set(keys::VOLUME, ParamValue::Volume(body_volume(&w.geometry)));
+            }
+            // wave1 WP8 kernel and model curves
+            ElementBody::ModelCurve(m) => {
+                set(keys::LENGTH, ParamValue::Length(len(m.length())));
             }
             ElementBody::Floor(f) => {
                 let t = generate::floor_structure(&self.work, &snapshot).thickness();

@@ -40,10 +40,15 @@ pub enum RelationshipKind {
     /// `[whole, part, part, …]`: the parts make up the whole (an assembly).
     /// IFC `IfcRelAggregates`.
     Aggregate,
+    /// `[model curve, element]`: the element's location curve follows the
+    /// `ModelCurve` (ADR 0014 §6.3; Rhino History, Revit pick lines). Only
+    /// a model curve can be first, so there are no cycles; an element has
+    /// at most one driving curve.
+    Drive,
 }
 
 impl RelationshipKind {
-    pub const ALL: [RelationshipKind; 7] = [
+    pub const ALL: [RelationshipKind; 8] = [
         RelationshipKind::Join,
         RelationshipKind::Cut,
         RelationshipKind::Host,
@@ -51,6 +56,7 @@ impl RelationshipKind {
         RelationshipKind::Bounds,
         RelationshipKind::Connect,
         RelationshipKind::Aggregate,
+        RelationshipKind::Drive,
     ];
 
     /// Stable snake_case name, as in files and MCP.
@@ -63,6 +69,7 @@ impl RelationshipKind {
             RelationshipKind::Bounds => "bounds",
             RelationshipKind::Connect => "connect",
             RelationshipKind::Aggregate => "aggregate",
+            RelationshipKind::Drive => "drive",
         }
     }
 
@@ -206,6 +213,9 @@ impl Relationship {
                     e.label()
                 )));
             }
+        }
+        if self.kind == RelationshipKind::Drive {
+            super::model_curve::validate_drive(self, doc).map_err(invalid)?;
         }
         if let Some(p) = self.phase {
             if doc.get(p).and_then(|e| e.as_phase()).is_none() {

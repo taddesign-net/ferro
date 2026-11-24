@@ -31,6 +31,7 @@ pub mod view;
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
+pub mod model_curve;
 
 pub use category::Category;
 pub use design_option::{Combination, DesignOption, OptionSet, OptionStatus};
@@ -56,3 +57,4 @@ pub use view::{
 // wave1 WP6 circulation and rooms
 // wave1 WP7 annotation
 // wave1 WP8 kernel and model curves
+pub use model_curve::ModelCurve;

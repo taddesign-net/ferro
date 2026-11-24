@@ -172,6 +172,7 @@ a command. Geometry is derived from location + parameters + type.
   | `bounds` | `[space, boundary]` | Room Bounding / `IfcRelSpaceBoundary` |
   | `connect` | `[a, b]`; no geometric effect | `IfcRelConnectsElements` |
   | `aggregate` | `[whole, part, …]` | `IfcRelAggregates` |
+  | `drive` | `[model curve, element]`; the element's location curve follows the `ModelCurve` (ADR 0014 §6.3) | pick lines / — |
 
   Rules: only elements with geometry take part; elements are distinct; one
   row per kind and pair (a reversed `join` is the same pair, a reversed `cut`
@@ -294,6 +295,27 @@ a command. Geometry is derived from location + parameters + type.
   element joined to a Form is sent unjoined with `ferro.revit.join_not_sent`
   (the Form sends its joined body).
 - Hosted openings use `host_id` and are deleted with their host.
+- **Model curves** (ADR 0014 §4, M7-7.11.6): a `ModelCurve` element
+  (category `model_lines`, body kind `model_curve`, `GeometrySource::Direct`,
+  no solid) holds a chain of curves end to end within `VERTEX_TOL`, open or
+  closed, planar or not, saved as `curves` (lines and arcs until
+  `NurbsCurve` / `CurveChain` land, M7-7.11.1 / M7-7.11.2). Its computed
+  `Length` is exact. A curve drawn while a Form is edited has the Form as
+  `host_id` and is deleted with it. Move, rotate, copy, mirror and delete
+  apply as to any element; a pinned model curve refuses moves, not
+  reshapes. Not exported to IFC or Revit yet (ADR 0014 §9, M7-7.11.15).
+- **Drives** (ADR 0014 §6.3): a `drive [model curve, wall]` row makes the
+  wall's location curve the model curve's single curve on the plan (z
+  ignored; a horizontal line or arc), in the transaction that creates the
+  row or edits the curve. A wall has at most one driving curve; one curve
+  may drive several walls. Editing the wall's curve directly (moving it
+  alone, `set_wall`) removes the row in the same transaction with the
+  warning `ferro.model.drive_removed`; moving curve and wall together keeps
+  it. Deleting the model curve deletes the row and the wall keeps its last
+  curve. A chain the wall cannot follow (several curves, a sloped arc, a
+  vertical line) leaves the wall as it is with the warning
+  `ferro.model.drive_unsupported`. A drive may not move a pinned wall
+  (`ferro.model.pinned`).
 - Loadable family instances are hosted per their family's `FamilyHost`; a
   family with a host cut cuts its host like an opening (ADR 0013 §4).
 - **Groups** (later) are elements referencing members; a group is not a Form.

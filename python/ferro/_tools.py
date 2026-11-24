@@ -2092,7 +2092,7 @@ def get_phase_quantities(*, phase: Optional[int] = None) -> Dict[str, Any]:
 
 def create_relationship(
     *,
-    kind: Literal["join", "cut", "host", "attach", "bounds", "connect", "aggregate"],
+    kind: Literal["join", "cut", "host", "attach", "bounds", "connect", "aggregate", "drive"],
     elements: Sequence[ElementId],
     in_design_option: Optional[Any] = None,
     phase: Optional[ElementId] = None,
@@ -2105,12 +2105,15 @@ def create_relationship(
     element, a wall, floor or Form, shows its body minus the cutter's, regenerated when
     either changes; a Form used only as a cutter becomes a hidden void), host [host,
     hosted], attach [attached, target], bounds [space, boundary], connect [a, b],
-    aggregate [whole, part, ...]. Only elements with geometry. `phase`: the phase it is
-    made in. Returns {relationship: uid}. Fails with ferro.model.invalid_relationship,
-    missing_element or duplicate_relationship.
+    aggregate [whole, part, ...], drive [model curve, wall] (the wall's location curve
+    follows the model curve, which must be one horizontal line or arc; editing the
+    wall's curve directly removes the row with the warning ferro.model.drive_removed).
+    Only elements with geometry. `phase`: the phase it is made in. Returns
+    {relationship: uid}. Fails with ferro.model.invalid_relationship, missing_element or
+    duplicate_relationship.
 
     Args:
-        kind: One of: join, cut, host, attach, bounds, connect, aggregate.
+        kind: One of: join, cut, host, attach, bounds, connect, aggregate, drive.
         elements: Element ids, ordered as the kind says.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
@@ -2710,6 +2713,131 @@ def get_journal(*, limit: Optional[int] = None) -> Dict[str, Any]:
     return _call("get_journal", args)
 
 
+def create_model_curve(
+    *,
+    closed: Optional[bool] = None,
+    control_points: Optional[Sequence[Point]] = None,
+    curves: Optional[Sequence[Dict[str, Any]]] = None,
+    degree: Optional[int] = None,
+    host: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    through_points: Optional[Sequence[Point]] = None,
+) -> Dict[str, Any]:
+    """Create a model curve (Revit model line, category model_lines): visible 3D curve
+    geometry, open or closed, planar or not, that can drive a wall's location
+    (create_relationship kind drive). Give exactly one of `curves`, `through_points` or
+    `control_points`. Points are 3D (z kept). `host`: the Form being edited when the
+    curve is drawn in it (deleted with that Form). Returns {element, length_mm}. Fails
+    with ferro.model.invalid_curve_input, ferro.geom.loop_not_connected (a gap in
+    `curves`), ferro.geom.short_curve, ferro.geom.degenerate or
+    ferro.model.nurbs_unsupported.
+
+    Args:
+        closed: through_points / control_points: close the curve back to the first
+            point. Optional.
+        control_points: Control points (Rhino Curve). List of points [x, y, z] in
+            millimetres. Each: Point. Optional.
+        curves: Exact curves end to end (each end within 0.01 mm of the next start): a
+            line {start, end} or the arc {start, mid, end} through mid.. Each item:
+            {end: Point, mid?: Point, start: Point}. Optional.
+        degree: Degree for through_points / control_points, default 3. Degree 1 is the
+            polyline through the points; degree 2 and up (NURBS) fail with
+            ferro.model.nurbs_unsupported until NURBS curves land. minimum=1.
+            maximum=11. Optional.
+        host: Form id the curve is drawn in. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Home level id. Optional.
+        name: Text. Optional.
+        through_points: Points the curve passes through (interpolated, Rhino InterpCrv).
+            List of points [x, y, z] in millimetres. Each: Point. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if closed is not None:
+        args["closed"] = closed
+    if control_points is not None:
+        args["control_points"] = control_points
+    if curves is not None:
+        args["curves"] = curves
+    if degree is not None:
+        args["degree"] = degree
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if through_points is not None:
+        args["through_points"] = through_points
+    return _call("create_model_curve", args)
+
+
+def set_model_curve(
+    *,
+    model_curve: ElementId,
+    closed: Optional[bool] = None,
+    control_points: Optional[Sequence[Point]] = None,
+    curves: Optional[Sequence[Dict[str, Any]]] = None,
+    degree: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    reverse: Optional[bool] = None,
+    through_points: Optional[Sequence[Point]] = None,
+) -> Dict[str, Any]:
+    """Replace a model curve's shape (as create_model_curve: exactly one of `curves`,
+    `through_points`, `control_points`) and / or `reverse` its direction. Walls it
+    drives follow in the same step. Returns {element, length_mm}.
+
+    Args:
+        model_curve: Model curve id.
+        closed: through_points / control_points: close the curve back to the first
+            point. Optional.
+        control_points: Control points (Rhino Curve). List of points [x, y, z] in
+            millimetres. Each: Point. Optional.
+        curves: Exact curves end to end (each end within 0.01 mm of the next start): a
+            line {start, end} or the arc {start, mid, end} through mid.. Each item:
+            {end: Point, mid?: Point, start: Point}. Optional.
+        degree: Degree for through_points / control_points, default 3. Degree 1 is the
+            polyline through the points; degree 2 and up (NURBS) fail with
+            ferro.model.nurbs_unsupported until NURBS curves land. minimum=1.
+            maximum=11. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        reverse: Run the curve the other way. Optional.
+        through_points: Points the curve passes through (interpolated, Rhino InterpCrv).
+            List of points [x, y, z] in millimetres. Each: Point. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"model_curve": model_curve}
+    if closed is not None:
+        args["closed"] = closed
+    if control_points is not None:
+        args["control_points"] = control_points
+    if curves is not None:
+        args["curves"] = curves
+    if degree is not None:
+        args["degree"] = degree
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if reverse is not None:
+        args["reverse"] = reverse
+    if through_points is not None:
+        args["through_points"] = through_points
+    return _call("set_model_curve", args)
+
+
 def new_document(*, name: Optional[str] = None) -> Dict[str, Any]:
     """Start a new empty project.
 
@@ -2939,6 +3067,8 @@ TOOL_NAMES = (
     "undo",
     "redo",
     "get_journal",
+    "create_model_curve",
+    "set_model_curve",
     "new_document",
     "open_document",
     "save_document",

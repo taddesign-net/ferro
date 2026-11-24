@@ -53,6 +53,8 @@ struct Fx {
     // wave1 WP6 circulation and rooms
     // wave1 WP7 annotation
     // wave1 WP8 kernel and model curves
+    /// Model curve along `wall2`'s location line (ADR 0014 §4.1).
+    mc: ElementId,
 }
 
 impl Fx {
@@ -172,6 +174,11 @@ impl Fx {
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
+        let mc = id(&run(
+            &mut s,
+            "create_model_curve",
+            json!({"curves": [{"start": p(6000.0, 0.0, 0.0), "end": p(6000.0, 4000.0, 0.0)}]}),
+        ));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -205,6 +212,7 @@ impl Fx {
             // wave1 WP6 circulation and rooms
             // wave1 WP7 annotation
             // wave1 WP8 kernel and model curves
+            mc,
         }
     }
 
@@ -1793,6 +1801,20 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         // wave1 WP6 circulation and rooms
         // wave1 WP7 annotation
         // wave1 WP8 kernel and model curves
+        // model curves (ADR 0014 §7)
+        (
+            "create_model_curve",
+            json!({"curves": [{"start": p(0.0, -3000.0, 0.0), "end": p(3000.0, -3000.0, 0.0)},
+                              {"start": p(3000.0, -3000.0, 0.0), "mid": p(4000.0, -2000.0, 500.0), "end": p(3000.0, -1000.0, 1000.0)}]}),
+        ),
+        (
+            "set_model_curve",
+            json!({"model_curve": f.mc, "control_points": [p(6000.0, 0.0, 0.0), p(6000.0, 2000.0, 0.0), p(5000.0, 4000.0, 0.0)], "degree": 1}),
+        ),
+        (
+            "create_relationship",
+            json!({"kind": "drive", "elements": [f.mc, f.wall2]}),
+        ),
     ]
 }
 

@@ -1182,6 +1182,27 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 - fn `EnvironmentalAsset::gwp_stages` — The stages as `(key, value)` pairs in life-cycle order; keys are the
 - struct `CostAsset` — Unit price for estimates.
 
+### `ferro_core::model::model_curve`
+
+Model curves (ADR 0014 §4.1) and the `drive` relationship (§6.3).
+
+- const `MAX_CHAIN_CURVES` — Most curves in one model curve's chain.
+- struct `ModelCurve` — A model line: a chain of curves, each `end()` within `VERTEX_TOL` of the
+- fn `ModelCurve::from_curves` — A model curve along `curves`, in order.
+- fn `ModelCurve::validate` — Check the chain: one to [`MAX_CHAIN_CURVES`] curves
+- fn `ModelCurve::curves` — The curves of the chain, in order.
+- fn `ModelCurve::start` — Start of the first curve (mm).
+- fn `ModelCurve::end` — End of the last curve (mm).
+- fn `ModelCurve::length` — Exact length (mm): the sum of the curves' lengths.
+- fn `ModelCurve::is_closed` — `true` when the chain ends where it starts (within `VERTEX_TOL`).
+- fn `ModelCurve::reversed` — The same chain run the other way.
+- fn `ModelCurve::transformed` — The chain under `t`.
+- fn `ModelCurve::polyline` — Points along the chain at the facet preset (each curve's
+- fn `ModelCurve::wall_curve` — The location curve this chain gives a wall it drives (ADR 0014
+- fn `validate_drive` — Check a `drive` row against `doc` (called by `Relationship::validate`,
+- struct `DriveUpdates` — What the `drive` rows (ADR 0014 §6.3) do in one transaction, from the
+- fn `drive_updates` — The `drive` rows' effect: for each row `[model curve, wall]` in `work`,
+
 ### `ferro_core::model::parameter`
 
 - enum `ParamValue` — A typed parameter value (D-15, ADR 0004 §2). Lengths in mm, angles in
@@ -1366,6 +1387,16 @@ Core commands (milestone 1) and the dispatch enum; BIM commands live in `bim_com
 - struct `SetCategory` — Classify directly edited geometry as a BIM category (D-12, ADR 0004),
 - struct `SetProjectName` — Rename the project and / or switch project-wide behaviour: with
 - fn `AnyCommand::from_tool` — Build from a tool name and JSON arguments (MCP).
+
+### `ferro_core::ops::curve_commands`
+
+Model curve commands (ADR 0014 §7, M7-7.11.6): `create_model_curve` and `set_model_curve`. Points are mm in model coordinates (z kept: model curves are 3D).
+
+- const `MAX_DEGREE` — Highest degree a curve may have (Rhino's maximum, ADR 0014 §1.1).
+- struct `CurvePoints` — One curve of a chain by its points: a line `start` → `end`, or the arc
+- fn `CurvePoints::curve` — The exact curve.
+- struct `CreateModelCurve` — Create a `ModelCurve` (category `ModelLines`, ADR 0014 §4.1) from
+- struct `SetModelCurve` — Replace a model curve's chain (grip and control-point edits) from
 
 ### `ferro_core::ops::design_option_commands`
 
@@ -2045,6 +2076,14 @@ Ferro Link (D-65): lets an agent drive the Ferro app that is open on the same co
 - fn `send` — Send one request to the app and wait for its answer.
 - fn `read_request` — Read one request line from a client (app side).
 - fn `write_response` — Write one response line (app side).
+
+### `ferro_tools::model_curve`
+
+Model curve tools (ADR 0014 §7, M7-7.11.6): `create_model_curve`, `set_model_curve`, the unit conversion of their point lists, and the summary fields of a model curve.
+
+- fn `tools` — Tool definitions for model curves.
+- fn `normalize` — Convert the point lists of the model curve tools to mm (`curves`,
+- fn `summary` — Summary fields of a model curve: its curves as stored, length, whether
 
 ### `ferro_tools::parameter`
 

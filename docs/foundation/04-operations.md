@@ -136,7 +136,7 @@ to the table of its area, as the ADR proposes them:
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
 | Circulation and rooms (ADR 0015 §5) | |
 | Annotation (ADR 0016) | |
-| Model curves (ADR 0014 §4) | |
+| Model curves (ADR 0014 §4) | `ferro.model.invalid_curve_input` (not exactly one of `curves`, `through_points`, `control_points`), `ferro.model.nurbs_unsupported` (a curve of degree 2 or more before `NurbsCurve` exists), `ferro.model.not_a_model_curve`; warnings `ferro.model.drive_removed` (a driven wall's curve was edited directly; the row is removed), `ferro.model.drive_unsupported` (the driving chain cannot be a wall's location curve; the wall keeps its last curve) |
 
 Script codes. `run_python` (ADR 0005 part 2, §6.2) reports these as the
 first failure; failures of the script's last failed tool call follow:
@@ -263,3 +263,15 @@ Both move elements, so a pinned element refuses them (`ferro.model.pinned`,
 | `ferro.ops.not_parallel` | The align target face or edge is not parallel to the reference plane (`ANGLE_TOL`) |
 | `ferro.ops.lock_not_supported` | `align_elements` with `lock: true` (no constraints yet) |
 | `ferro.ops.nothing_selected` | `elements` is empty |
+
+## 4.11 Model curves (ADR 0014 §4, §7)
+
+| Command | What |
+|---|---|
+| `create_model_curve {curves? \| through_points? \| control_points?, degree?: 3, closed?: false, level?, host?, name?}` | Create a `ModelCurve` (§3.8). `curves`: exact curves end to end, each `{start, end}` (a line) or `{start, mid, end}` (the arc through `mid`). `through_points` (interpolated) / `control_points` with `degree`: degree 1 is the polyline through the points (`closed` adds the closing segment); degree 2 and up fail `ferro.model.nurbs_unsupported` until M7-7.11.1. Points are 3D, mm. `host`: the Form being edited (`ferro.model.not_a_form` otherwise). Output: `element`, `length_mm` |
+| `set_model_curve {model_curve, curves? \| through_points? \| control_points?, degree?, closed?, reverse?: false}` | Replace the chain (as `create_model_curve`) and / or reverse it. Walls it drives follow in the same transaction. Output: `element`, `length_mm` |
+
+Chains fail with `ferro.geom.loop_not_connected` (a joint farther apart
+than `VERTEX_TOL`), `ferro.geom.short_curve` (a curve shorter than
+`SHORT_CURVE_TOL`) and `ferro.geom.degenerate` (no curve, collinear arc
+points, a degree outside 1 to 11, too few points, beyond 10 km).
