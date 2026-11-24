@@ -1,0 +1,150 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "8160f71a-676e-85a5-9053-3f782717cec4",
+    "name": "Ferro Rectangular Duct Transition",
+    "category": "duct_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.mep.width",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.mep.height",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Width 2",
+        "key": "family.width_2",
+        "uid": "3fb50023-81d6-8d73-8d06-499ba6d158b5",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Height 2",
+        "key": "family.height_2",
+        "uid": "89bb7b79-ee00-8d55-a0d6-aa1f6c94772e",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Length",
+        "key": "family.length",
+        "uid": "b3df90e9-58a4-88a0-b7f5-c720a55b60f8",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max(max(abs([Width] - [Width 2]), abs([Height] - [Height 2])) * 1.5, 25mm)"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          [
+            "-[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "[Height] * 0.5"
+          ],
+          [
+            "-[Width] * 0.5",
+            "[Height] * 0.5"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-[Width 2] * 0.5",
+            "-[Height 2] * 0.5"
+          ],
+          [
+            "[Width 2] * 0.5",
+            "-[Height 2] * 0.5"
+          ],
+          [
+            "[Width 2] * 0.5",
+            "[Height 2] * 0.5"
+          ],
+          [
+            "-[Width 2] * 0.5",
+            "[Height 2] * 0.5"
+          ]
+        ],
+        "start": "-Length / 2",
+        "end": "Length / 2"
+      }
+    ],
+    "mep": {
+      "part_type": "transition",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "-Length / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "Length / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "width": "Width 2",
+            "height": "Height 2"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

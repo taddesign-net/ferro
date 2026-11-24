@@ -1654,6 +1654,7 @@ Dimensions (ADR 0003 §2, ADR 0016 §5): a measured distance or angle between [`
 Loadable families (ADR 0013): the `Family` body that holds a family definition, the definition itself (parameters, reference planes with labels, forms, host cut, type catalog) and its pure regeneration, [`regenerate_family`].
 
 - struct `FamilyError` — A family regeneration or definition problem with its stable code.
+- fn `FamilyError::new` — A problem with this code and message.
 - fn `is_loadable` — `true` for categories that can hold a loadable family placed with
 - fn `is_profile_category` — `true` for categories whose families are only the look of a Profile
 - enum `FamilyKind` — What a family draws: `model` (3D) or `annotation` (reserved, ADR 0016).
@@ -1684,7 +1685,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - fn `FamilyDefinition::parameter` — The parameter with this name.
 - fn `FamilyDefinition::parameter_by_key` — The parameter stored under this key.
 - fn `FamilyDefinition::validate` — Check the schema rules that regeneration does not: unique parameter,
-- fn `valid_family_key` — A family parameter key: a built-in `ferro.family.*` key, or any
+- fn `valid_family_key` — A family parameter key: a built-in `ferro.family.*` or shared MEP
 - enum `Evaluated` — An evaluated parameter value.
 - fn `Evaluated::to_param` — The value as a typed element parameter (ADR 0004 §2).
 - fn `Evaluated::mm` — A length in mm, if this is one.
@@ -1694,6 +1695,8 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - struct `FamilyInputs` — Values of one placement: by parameter key, from the instance then the
 - fn `evaluate_parameters` — Evaluate every parameter (ADR 0013 §3 step 1): instance values, then
 - fn `place_planes` — Positions of every reference plane (mm along its normal), origin planes
+- fn `coord_value` — [`coord`] for other modules: a plane name or a length along `axis`.
+- fn `angle_value` — An angle value (radians, or a formula with a unit).
 - struct `CutRect` — A rectangle host cut in the family frame (mm): X from `x0` to `x1`,
 - struct `FamilyBody` — The result of [`regenerate_family`], in the family frame.
 - fn `regenerate_family` — Regenerate a family for one set of values (ADR 0013 §3), pure and
@@ -1871,6 +1874,133 @@ Joins (ADR 0004 §5, M5-5.2; Foundation §3.8): wall-end joins and geometry join
 - struct `EnvironmentalAsset` — Embodied carbon from an EPD (EN 15804 life-cycle modules). Global warming
 - fn `EnvironmentalAsset::gwp_stages` — The stages as `(key, value)` pairs in life-cycle order; keys are the
 - struct `CostAsset` — Unit price for estimates.
+
+### `ferro_core::model::mep`
+
+MEP (ADR 0019): connectors, MEP curves and their types, systems, connectors on families with the built-in fittings, automatic fittings at nodes and connected elements that follow a move.
+
+- fn `is_connector_category` — `true` for categories whose families may carry connectors: the MEP
+- fn `is_system_category` — `true` for the three MEP system categories.
+- fn `connectors_of` — The connectors of any element (ADR 0019 §3): an MEP curve's two ends, a
+- fn `check_connection` — Check an MEP connection row against `doc` (ADR 0019 §5): a `connect`
+
+### `ferro_core::model::mep::connector`
+
+Connectors (ADR 0019 §3): the points where a flow, a cable or a duct enters or leaves an MEP element. Connectors are derived at regeneration and never saved; only their indices are stored, in `connect` rows.
+
+- enum `ConnectorDomain` — What runs through a connector (Revit `Domain`). Stable strings.
+- fn `ConnectorDomain::name` — Stable snake_case name.
+- fn `ConnectorDomain::has_flow` — `true` for domains that carry a flow and a system (piping, duct).
+- enum `ConnectorShape` — Section of a connector (mm). `none` connects only to `none`.
+- fn `ConnectorShape::name` — Stable shape name: `round`, `rectangular`, `oval`, `none`.
+- fn `ConnectorShape::nominal` — The governing size (mm): the diameter, else the larger side.
+- enum `FlowDirection` — Flow through a connector, seen from its element (Revit
+- struct `Connector` — A connection point of an MEP element (Revit `Connector`, IFC
+- struct `CannotConnect` — Why two connectors cannot connect (`ferro.mep.cannot_connect`), with
+- fn `opposite` — `true` when two directions are opposite within `ANGLE_TOL`.
+- fn `same_way` — `true` when two directions are parallel and the same way within
+- fn `sizes_match` — The size rule of ADR 0019 §3 alone: equal domains, equal shapes, equal
+- fn `compatible` — Check two connectors against ADR 0019 §3: [`sizes_match`], origins
+- fn `side_of` — A unit vector perpendicular to `d`: horizontal for a non-vertical `d`
+
+### `ferro_core::model::mep::curve`
+
+MEP curves and their types (ADR 0019 §7.1–§7.4): one body for pipes, ducts, cable trays, conduits, flex pipes and flex ducts; sizes snapped to the type's segments; effective ends at connected fittings; the body generated between them. Lengths in mm, angles in radians.
+
+- const `ROUND_FACETS` — Facets of a round section.
+- const `DEFAULT_TRAY_THICKNESS` — Wall and bottom thickness of a cable tray whose type gives none (mm).
+- struct `WidthHeight` — Width and height of a rectangular or oval section (mm).
+- enum `MepSize` — Size of an MEP curve (mm): `{diameter}` (round; pipes and conduits store
+- fn `MepSize::nominal` — The governing size (mm): the diameter, else the larger side.
+- fn `MepSize::shape_name` — Stable shape name: `round`, `rectangular` or `oval`.
+- fn `MepSize::label` — Short label such as `Ø50` or `400 × 200`.
+- enum `MepShape` — Section shape of an MEP curve type. Pipes, conduits and flex pipes are
+- fn `MepShape::is_tray` — `true` for the cable tray shapes.
+- fn `MepShape::size_shape` — The size shape name a curve of this type must have.
+- struct `SegmentSize` — One listed size of a segment (mm).
+- struct `MepSegment` — A segment of a type (Revit `PipeSegment` + schedule, or a duct / tray /
+- struct `RoutingRule` — A routing rule: a fitting type used for nominal sizes in `[min, max]`
+- fn `RoutingRule::fits` — `true` when `size` (mm) is within the rule's range.
+- enum `JunctionKind` — How a branch joins a main: a `tee` fitting or a `tap` on the main's body.
+- struct `Routing` — Routing preferences (ADR 0019 §7.3): per rule group, an ordered list of
+- fn `Routing::rules` — Every rule with its group name, in group order.
+- struct `Covering` — Insulation or lining (ADR 0019 §8): a thickness (mm) and a material.
+- struct `MepCurveType` — An MEP curve type (body kind `mep_curve_type`; Revit `PipeType`,
+- struct `MepCurve` — An MEP curve (body kind `mep_curve`; Revit `MEPCurve`). Its type is
+- enum `HorizontalJustification` — Where the drawn line sits across the body, looking along it.
+- enum `VerticalJustification` — Where the drawn line sits on the body vertically.
+- fn `is_curve_category` — `true` for the six MEP curve categories.
+- fn `is_flex` — `true` for flex pipe and flex duct.
+- fn `domain_of` — The connector domain of an MEP curve category.
+- fn `fitting_category` — The fitting category of an MEP curve category.
+- fn `allowed_shapes` — The shapes a type of this curve category may have.
+- struct `SizeError` — A size problem: `ferro.mep.size_out_of_range` or
+- struct `ResolvedSize` — A size after snapping to the type's segments.
+- fn `resolve_size` — Snap `size` to the type's sizes (ADR 0019 §7.2): a size not listed
+- fn `curve_type` — The type of an MEP curve element, if it has one.
+- fn `section_frame` — Section frame `(side, up)` of a curve running along `d`, rolled by
+- fn `section_outline` — Section outline of a curve (counter-clockwise in `(side, up)`), mm.
+- fn `end_tangents` — Direction of the curve at its start and end (unit, along the curve).
+- fn `effective_ends` — The two effective ends (ADR 0019 §7.4) and the problems found: a curve
+- fn `curve_connectors` — The connectors of an MEP curve: index 0 at the effective start pointing
+- fn `check_curve` — Check what a curve's category allows: a curve category, a rigid curve
+- fn `mep_curve_body` — Build an MEP curve body (ADR 0019 §7.1) between its effective ends, with
+- fn `transform_curve` — Move an MEP curve rigidly.
+
+### `ferro_core::model::mep::fitting`
+
+Connectors on families (ADR 0019 §4, an amendment of ADR 0013 §2): the `mep` block of a family definition, its validation (`ferro.family.mep_invalid`), connectors of placed instances, and the built-in fitting families compiled into core.
+
+- const `MEP_INVALID` — Failure code of the connector and part type rules of §4.
+- enum `FittingPartType` — Kind of fitting (Revit `PartType`). Stable strings.
+- fn `FittingPartType::name` — Stable snake_case name.
+- fn `FittingPartType::connector_count_ok` — `true` when `n` connectors fit the part type (ADR 0019 §4).
+- enum `ConnectorShapeKind` — Section kind of a family connector; its size comes from parameters.
+- struct `ConnectorSize` — Family parameters that hold a connector's size (Revit linked
+- enum `ConnectorDirection` — Direction of a family connector: an axis (`+x`, `-y`, `z`…) or an
+- struct `FamilyConnector` — A connector of a family definition (family coordinates).
+- struct `FamilyMep` — The `mep` block of a family definition (ADR 0019 §4).
+- fn `is_fitting_category` — `true` for the four fitting categories.
+- fn `is_mep_loadable` — `true` for the loadable categories of ADR 0019 §2 (fittings,
+- fn `validate_mep` — Check a definition's `mep` block (ADR 0019 §4): MEP categories only;
+- fn `instance_connectors` — The connectors of a family instance (ADR 0019 §4): the definition's
+- fn `part_type_of` — The part type of an instance's family, if it is a fitting.
+- fn `local_directions` — Local connectors of a definition at default values (family frame):
+- fn `builtin_set` — The built-in fitting set of a curve category and type shape: `pipe`,
+- fn `builtin_fitting` — A built-in fitting family by set and part type; `None` only if the
+
+### `ferro_core::model::mep::resolve`
+
+Automatic fittings at nodes (ADR 0019 §7.5), as a pure plan: which fittings go at a node, how they sit and which connection rows join them to the curves. Commands apply the plan in their transaction; regeneration never places fittings.
+
+- struct `NodeEnd` — One curve end at a node: the curve and its connector index (0 start,
+- enum `Target` — One side of a planned connection row: an existing element's connector,
+- struct `PlannedFitting` — A fitting to create (or to update in place when `reuse` is set).
+- struct `NodePlan` — What [`resolve_node`] decided for one node.
+- fn `node_point` — The drawn point of a curve end.
+- fn `resolve_node` — Decide the fittings at a node (ADR 0019 §7.5) where the curve ends
+- fn `cap_plan` — A cap on an open curve end (Revit *Cap Open Ends*), from the cap rule of
+- fn `connected_to` — The connector of `e` connected to curve end `at`, through an MEP
+- fn `node_of` — The curve ends at the node of curve end `at` and the fitting there:
+
+### `ferro_core::model::mep::system`
+
+MEP systems (ADR 0019 §6): system types with a classification, systems seeded by terminals, fixtures and equipment, and their derived membership walked along MEP connection rows.
+
+- enum `SystemClassification` — What a system carries (Revit `MEPSystemClassification`). Stable strings.
+- fn `SystemClassification::domain` — The connector domain of the classification.
+- fn `SystemClassification::category` — The system category of the classification.
+- fn `SystemClassification::ifc_predefined` — IFC4 `IfcDistributionSystemEnum` value (ADR 0019 §6).
+- fn `SystemClassification::revit_name` — Revit `MEPSystemClassification` member name.
+- fn `SystemClassification::abbreviation` — Default abbreviation of a system type of this classification.
+- struct `MepSystemType` — A system type (body kind `mep_system_type`; Revit `PipingSystemType` /
+- struct `MepSystem` — A system (body kind `mep_system`; Revit `PipingSystem` /
+- fn `classification_of_type` — The classification of a system type element, if it is one.
+- fn `classification_of_system` — The classification of a system element, from its type.
+- fn `connection_graph` — Neighbours of each element through MEP connection rows (rows with
+- struct `Membership` — Derived membership (ADR 0019 §6): for each system in uid order, the
+- fn `membership` — Compute the [`Membership`] of every system of `doc`.
+- fn `system_issues` — System warnings of ADR 0019 §6: `ferro.mep.system_empty` for a system
 
 ### `ferro_core::model::model_curve`
 
@@ -2421,6 +2551,32 @@ Material commands (ADR 0004 §3): `create_material` and `set_material`. Each `NA
 - enum `MaterialAsset` — An asset of a material, named as in the file and tool arguments.
 - struct `SetMaterial` — Edit a material; omitted fields keep their value. `color` / `roughness`
 
+### `ferro_core::ops::mep_commands`
+
+MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves with their types, connections, caps, fittings and systems. Every command that creates or changes MEP curves resolves the nodes it touched (§7.5) and makes connected elements follow (§7.6) in its transaction. Lengths mm, angles radians; each `NAME` is also the MCP tool name.
+
+- fn `default_type_name` — Default name of the type created on demand for a curve category and
+- fn `default_size` — Default size of a new curve of this category and shape (mm).
+- fn `default_pipe_segment` — Steel pipe segment (ISO 65 medium): DN 15 to DN 300 with outer and
+- fn `default_conduit_segment` — Conduit sizes 16 to 50 mm.
+- fn `builtin_routing` — Routing preferences that use the built-in fittings of the category and
+- fn `noun` — The command noun of a curve category (`pipe`, `duct`, …).
+- struct `ConnectorRef` — A connector of an element; `connector` omitted = the nearest open one.
+- enum `SlopeDirection` — Which way a sloped run goes from its first point.
+- struct `CreateRunArgs` — The shared body of `create_pipe`, `create_duct`, `create_cable_tray`
+- struct `SetCurveArgs` — The shared body of `set_pipe`, `set_duct`, `set_cable_tray` and
+- struct `CreateFlexArgs` — The shared body of `create_flex_pipe` and `create_flex_duct`.
+- struct `SetFlexArgs` — The shared body of `set_flex_pipe` and `set_flex_duct`.
+- struct `CreateTypeArgs` — The shared body of the six `create_<noun>_type` commands. `from_type`
+- struct `SetTypeArgs` — The shared body of the six `set_<noun>_type` commands (edit in place,
+- struct `ConnectMep` — Connect two MEP elements (ADR 0019 §9, verb `connect`, Revit *Connect
+- struct `CreateMepCaps` — Cap open curve ends (ADR 0019 §9, Revit *Cap Open Ends*) with the cap
+- struct `RegenerateMepFittings` — Re-apply routing preferences (ADR 0019 §7.3) at the nodes of
+- struct `CreateMepSystemType` — Create an MEP system type (ADR 0019 §6). The category follows the
+- struct `SetMepSystemType` — Edit an MEP system type in place. A new classification must stay in the
+- struct `CreateMepSystem` — Create a system (ADR 0019 §6, Revit *Create System*) of `system_type`
+- struct `SetMepSystem` — Edit a system: rename, add or remove seeds, change base equipment or
+
 ### `ferro_core::ops::mirror_align_commands`
 
 Mirror and align (ADR 0017): `mirror_elements` reflects elements across a plane keeping BIM handedness rules; `align_elements` translates elements so a picked edge or face lies on a reference plane. Each `NAME` is also the MCP tool name.
@@ -2596,6 +2752,7 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 - fn `Transaction::duplicate` — Duplicate an element with a new id and uid (Q-B7: copies get both).
 - fn `Transaction::modify` — Modify an element in place.
 - fn `Transaction::add_relationship` — Add a relationship row (ADR 0004 §5) with a new uid; returns it.
+- fn `Transaction::add_connection` — Add an MEP connection row (ADR 0019 §5): a `connect` row joining
 - fn `Transaction::put_relationship` — Insert or replace a relationship row (same uid = replace) after
 - fn `Transaction::remove_relationship` — Remove a relationship row. Fails with `ferro.model.missing_relationship`.
 - fn `Transaction::delete` — Delete an element. Hosted elements (doors, windows) are deleted with
@@ -2742,6 +2899,11 @@ IFC4 export (D-75, milestone 3): STEP physical file (ISO 10303-21), Reference Vi
 ### `ferro_io::ifc::envelope`
 
 IFC for roofs (ADR 0015 §3): an `IfcRoof` aggregating one `IfcSlab` `.ROOF.` per roof plane through `IfcRelAggregates`. Ceilings need no more than their `IfcCovering` `.CEILING.` entity.
+
+
+### `ferro_io::ifc::mep`
+
+IFC for MEP (ADR 0019 §10): segment and fitting classes with their `PredefinedType`, `IfcDistributionPort`s nested in each element with stable GlobalIds, `IfcRelConnectsPorts` per connection row, and `IfcDistributionSystem` / `IfcDistributionCircuit` groups serving the building.
 
 
 ### `ferro_io::json`
@@ -2993,6 +3155,19 @@ Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary co
 - struct `ImportReport` — What an import did.
 - fn `import` — Apply a Revit snapshot to the session. Each change is a normal command,
 
+### `ferro_revit::mep`
+
+Revit link for MEP (ADR 0019 §11): system types, pipes, ducts, cable trays, conduits and flex curves, fittings, connections and systems as add-in operations. Lengths in feet.
+
+- struct `OpMepSystemType` — `PipingSystemType` / `MechanicalSystemType` by name, else
+- struct `OpMepCurve` — `Pipe.Create(doc, systemTypeId, typeId, levelId, p1, p2)`,
+- struct `OpConnectorRef` — One connector of a connected element: its Ferro uid and connector index.
+- struct `OpMepFitting` — A fitting: the mapped family when it is loaded in Revit
+- struct `OpMepConnection` — A connection row: `Connector.ConnectTo` between the two elements'
+- struct `OpMepSystem` — `doc.Create.NewPipingSystem(base, connectors, type)` /
+- fn `is_fitting` — `true` for fittings, which go as [`OpMepFitting`] instead of a shape.
+- fn `mep_ops` — Every MEP operation of `doc` in creation order: system types, curves,
+
 ### `ferro_revit::plan`
 
 Ferro → Revit: the operations that make a Revit model match a document.
@@ -3158,6 +3333,14 @@ Ferro Link (D-65): lets an agent drive the Ferro app that is open on the same co
 - fn `send` — Send one request to the app and wait for its answer.
 - fn `read_request` — Read one request line from a client (app side).
 - fn `write_response` — Write one response line (app side).
+
+### `ferro_tools::mep`
+
+MEP tools (ADR 0019 §9): pipes, ducts, cable trays, conduits, flex curves, their types, connections, caps, fittings and systems. Tool schemas, the unit conversion of their nested fields (sizes, segment and routing ranges, coverings in mm or with units; `roll` in degrees; a run's `slope` goes through the envelope slope conversion) and their summary fields.
+
+- fn `tools` — Tool definitions of the MEP commands.
+- fn `normalize` — Convert the nested MEP fields of a tool call to mm and radians.
+- fn `summarize` — Summary fields of MEP curves, types, systems, and MEP fields of family
 
 ### `ferro_tools::model_curve`
 

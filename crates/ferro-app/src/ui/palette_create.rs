@@ -168,7 +168,48 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
             AnyCommand::from_tool("create_model_curve", &args).ok()
         },
     },
+    CreateEntry {
+        label: "Pipe (DN 50 run with an elbow, 2.7 m up)",
+        build: |doc, level| mep::run(doc, level, "create_pipe", -4000.0, None),
+    },
+    CreateEntry {
+        label: "Duct (400 × 200 run with an elbow, 3 m up)",
+        build: |doc, level| mep::run(doc, level, "create_duct", -6000.0, Some(300.0)),
+    },
+    CreateEntry {
+        label: "Cable tray (300 × 100, 3 m up)",
+        build: |doc, level| mep::run(doc, level, "create_cable_tray", -8000.0, Some(300.0)),
+    },
+    CreateEntry {
+        label: "Conduit (Ø20 run with an elbow, 2.7 m up)",
+        build: |doc, level| mep::run(doc, level, "create_conduit", -10000.0, None),
+    },
 ];
+
+/// Defaults of the MEP entries (ADR 0019 §9): an L-shaped run on the active
+/// level, south of the origin, so the automatic elbow shows. Interactive
+/// routing tools come with M7-14.14.
+mod mep {
+    use ferro_core::{AnyCommand, Document, ElementId};
+    use serde_json::json;
+
+    pub(super) fn run(
+        doc: &Document,
+        level: Option<ElementId>,
+        tool: &str,
+        y: f64,
+        lift: Option<f64>,
+    ) -> Option<AnyCommand> {
+        let level = level?;
+        let z = super::level_z(doc, Some(level)) + 2700.0 + lift.unwrap_or(0.0);
+        let p = |x: f64, y: f64| json!({"x": x, "y": y, "z": z});
+        AnyCommand::from_tool(
+            tool,
+            &json!({"points": [p(0.0, y), p(4000.0, y), p(4000.0, y - 1500.0)], "level": level}),
+        )
+        .ok()
+    }
+}
 
 /// Elevation of the active level (0 without one), mm.
 fn level_z(doc: &Document, level: Option<ElementId>) -> f64 {

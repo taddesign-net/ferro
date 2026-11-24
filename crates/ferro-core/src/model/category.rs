@@ -56,10 +56,44 @@ pub enum Category {
     /// structure package, WP4). A body refines the IFC class by its kind
     /// (ADR 0015 §3).
     StructuralFoundation,
+    /// Pipes (ADR 0019 §2): MEP curves.
+    PipeCurves,
+    /// Flex pipes (ADR 0019 §2): MEP curves.
+    FlexPipeCurves,
+    /// Pipe fittings (ADR 0019 §2): loadable, with a part type.
+    PipeFittings,
+    /// Pipe accessories such as valves (ADR 0019 §2): loadable.
+    PipeAccessories,
+    /// Ducts (ADR 0019 §2): MEP curves.
+    DuctCurves,
+    /// Flex ducts (ADR 0019 §2): MEP curves.
+    FlexDuctCurves,
+    /// Duct fittings (ADR 0019 §2): loadable, with a part type.
+    DuctFittings,
+    /// Duct accessories such as dampers (ADR 0019 §2): loadable.
+    DuctAccessories,
+    /// Air terminals (ADR 0019 §2): loadable.
+    AirTerminals,
+    /// Cable trays (ADR 0019 §2): MEP curves.
+    CableTrays,
+    /// Cable tray fittings (ADR 0019 §2): loadable, with a part type.
+    CableTrayFittings,
+    /// Conduits (ADR 0019 §2): MEP curves.
+    Conduits,
+    /// Conduit fittings (ADR 0019 §2): loadable, with a part type.
+    ConduitFittings,
+    /// Sprinklers (ADR 0019 §2): loadable.
+    Sprinklers,
+    /// Piping systems and their types (ADR 0019 §6). Groups, not products.
+    PipingSystems,
+    /// Duct systems and their types (ADR 0019 §6). Groups, not products.
+    DuctSystems,
+    /// Electrical systems and their types (ADR 0019 §6). Groups, not products.
+    ElectricalSystems,
 }
 
 impl Category {
-    pub const ALL: [Category; 28] = [
+    pub const ALL: [Category; 45] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -88,6 +122,23 @@ impl Category {
         Category::Dimensions,
         Category::AnnotationTags,
         Category::StructuralFoundation,
+        Category::PipeCurves,
+        Category::FlexPipeCurves,
+        Category::PipeFittings,
+        Category::PipeAccessories,
+        Category::DuctCurves,
+        Category::FlexDuctCurves,
+        Category::DuctFittings,
+        Category::DuctAccessories,
+        Category::AirTerminals,
+        Category::CableTrays,
+        Category::CableTrayFittings,
+        Category::Conduits,
+        Category::ConduitFittings,
+        Category::Sprinklers,
+        Category::PipingSystems,
+        Category::DuctSystems,
+        Category::ElectricalSystems,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -123,6 +174,23 @@ impl Category {
             Category::Dimensions => "OST_Dimensions",
             Category::AnnotationTags => "OST_MultiCategoryTags",
             Category::StructuralFoundation => "OST_StructuralFoundation",
+            Category::PipeCurves => "OST_PipeCurves",
+            Category::FlexPipeCurves => "OST_FlexPipeCurves",
+            Category::PipeFittings => "OST_PipeFitting",
+            Category::PipeAccessories => "OST_PipeAccessory",
+            Category::DuctCurves => "OST_DuctCurves",
+            Category::FlexDuctCurves => "OST_FlexDuctCurves",
+            Category::DuctFittings => "OST_DuctFitting",
+            Category::DuctAccessories => "OST_DuctAccessory",
+            Category::AirTerminals => "OST_DuctTerminal",
+            Category::CableTrays => "OST_CableTray",
+            Category::CableTrayFittings => "OST_CableTrayFitting",
+            Category::Conduits => "OST_Conduit",
+            Category::ConduitFittings => "OST_ConduitFitting",
+            Category::Sprinklers => "OST_Sprinklers",
+            Category::PipingSystems => "OST_PipingSystem",
+            Category::DuctSystems => "OST_DuctSystem",
+            Category::ElectricalSystems => "OST_ElectricalCircuit",
         }
     }
 
@@ -162,11 +230,29 @@ impl Category {
                 "IfcAnnotation"
             }
             Category::StructuralFoundation => "IfcFooting",
+            Category::PipeCurves => "IfcPipeSegment",
+            Category::FlexPipeCurves => "IfcPipeSegment",
+            Category::PipeFittings => "IfcPipeFitting",
+            Category::PipeAccessories => "IfcValve",
+            Category::DuctCurves => "IfcDuctSegment",
+            Category::FlexDuctCurves => "IfcDuctSegment",
+            Category::DuctFittings => "IfcDuctFitting",
+            Category::DuctAccessories => "IfcDamper",
+            Category::AirTerminals => "IfcAirTerminal",
+            Category::CableTrays => "IfcCableCarrierSegment",
+            Category::CableTrayFittings => "IfcCableCarrierFitting",
+            Category::Conduits => "IfcCableCarrierSegment",
+            Category::ConduitFittings => "IfcCableCarrierFitting",
+            Category::Sprinklers => "IfcFireSuppressionTerminal",
+            Category::PipingSystems => "IfcDistributionSystem",
+            Category::DuctSystems => "IfcDistributionSystem",
+            Category::ElectricalSystems => "IfcDistributionCircuit",
         }
     }
 
     /// `true` when elements of this category export as IFC products by
-    /// default. Not products: materials, phases, views, design options; left
+    /// default. Not products: materials, phases, views, design options, MEP
+    /// systems (groups, ADR 0019 §10); left
     /// out unless asked: room separation lines, model lines and annotation
     /// (ADR 0014 §4.1, ADR 0015 §2, ADR 0016 §7).
     pub fn ifc_product_by_default(&self) -> bool {
@@ -178,6 +264,9 @@ impl Category {
                 | Category::DesignOptions
                 | Category::RoomSeparationLines
                 | Category::ModelLines
+                | Category::PipingSystems
+                | Category::DuctSystems
+                | Category::ElectricalSystems
         ) && !self.is_annotation()
     }
 
@@ -215,6 +304,9 @@ impl Category {
                 | Category::TextNotes
                 | Category::Dimensions
                 | Category::AnnotationTags
+                | Category::PipingSystems
+                | Category::DuctSystems
+                | Category::ElectricalSystems
         )
     }
 }

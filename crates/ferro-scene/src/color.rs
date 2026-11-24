@@ -24,6 +24,14 @@ pub fn element_color(doc: &Document, e: &Element) -> [f32; 4] {
         ElementBody::FoundationType(f) => f.material,
         _ => None,
     });
+    // MEP curves (ADR 0019 §13): the system type's material.
+    let type_material = type_material.or_else(|| match &e.body {
+        ElementBody::MepCurve(c) => match c.system_type.and_then(|s| doc.get(s)).map(|s| &s.body) {
+            Some(ElementBody::MepSystemType(st)) => st.material,
+            _ => None,
+        },
+        _ => None,
+    });
     let material = type_material
         .and_then(|m| doc.get(m))
         .and_then(|m| match &m.body {
@@ -52,6 +60,14 @@ fn category_color(c: Category) -> [f32; 4] {
         // Rooms are volumes to see through, as Revit's room fill.
         Category::Rooms => [0.55, 0.75, 0.95, 0.18],
         Category::RoomSeparationLines => [0.20, 0.45, 0.85, 1.0],
+        Category::PipeCurves | Category::FlexPipeCurves | Category::PipeFittings => {
+            [0.36, 0.55, 0.78, 1.0]
+        }
+        Category::DuctCurves | Category::FlexDuctCurves | Category::DuctFittings => {
+            [0.66, 0.72, 0.78, 1.0]
+        }
+        Category::CableTrays | Category::CableTrayFittings => [0.80, 0.62, 0.30, 1.0],
+        Category::Conduits | Category::ConduitFittings => [0.58, 0.58, 0.60, 1.0],
         _ => [0.90, 0.90, 0.88, 1.0],
     }
 }

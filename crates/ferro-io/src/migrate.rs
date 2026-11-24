@@ -91,7 +91,10 @@ fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
 }
 
 /// 8 → 9: wave 3. Foundation bodies and the `mirrored` flag only add
-/// data; version 8 files have neither. Nothing to rewrite.
+/// data; version 8 files have neither. MEP (ADR 0019): bodies `mep_curve`, `mep_curve_type`,
+/// `mep_system`, `mep_system_type`, the MEP categories, `connectors` on
+/// `connect` rows and the `mep` block of family definitions only add data;
+/// version 8 files have none. Nothing to rewrite.
 fn v8_to_v9(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
     Ok(())
 }
@@ -364,6 +367,55 @@ mod file_tests {
             let b = back.elements().find(|x| x.uid == e.uid).expect("kept");
             assert_eq!(b.body, e.body, "{}", e.label());
         }
+    }
+
+    /// Format 9, MEP (ADR 0019): a pipe run with its fittings, a duct, a
+    /// system and its type round-trip with their kind tags, connection rows
+    /// keep their connector indices, and the saved model reopens byte-equal.
+    #[test]
+    fn mep_model_round_trips_byte_equal() {
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let mut s = Session::new(
+            document_from_json(M4_HOUSE).unwrap(),
+            Box::new(SequentialIds::new(3_000)),
+        );
+        let user = ExecContext::user();
+        for (name, args) in [
+            (
+                "create_mep_system_type",
+                serde_json::json!({"name": "Sanitary", "classification": "sanitary"}),
+            ),
+            (
+                "create_pipe",
+                serde_json::json!({"points": [{"x": 0, "y": 20000, "z": 2500}, {"x": 3000, "y": 20000, "z": 2500}, {"x": 3000, "y": 23000, "z": 2500}],
+                    "size": {"diameter": 50}}),
+            ),
+            (
+                "create_duct",
+                serde_json::json!({"points": [{"x": 0, "y": 25000, "z": 2800}, {"x": 4000, "y": 25000, "z": 2800}]}),
+            ),
+        ] {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        }
+        let text = document_to_json(s.doc()).unwrap();
+        for tag in ["mep_curve", "mep_curve_type", "mep_system_type"] {
+            assert!(text.contains(&format!("\"kind\": \"{tag}\"")), "{tag}");
+        }
+        assert!(
+            text.contains("\"connectors\""),
+            "connection rows keep indices"
+        );
+        let back = document_from_json(&text).unwrap();
+        assert_eq!(document_to_json(&back).unwrap(), text, "byte-equal");
+        let rows = back
+            .relationships()
+            .filter(|r| r.connectors.is_some())
+            .count();
+        assert_eq!(rows, 2);
+        // A version 8 file still opens.
+        let v8 = text.replace("\"format_version\": 9", "\"format_version\": 8");
+        assert!(document_from_json(&v8).is_ok());
     }
 
     /// Pins round-trip in JSON and `.fro`; a format 6 file (written before

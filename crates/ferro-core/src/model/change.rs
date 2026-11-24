@@ -126,10 +126,47 @@ pub fn visit_element_refs<E>(
             }
             _ => {}
         }
-        // Profile types (ADR 0015 §5): the type material.
+        // MEP (ADR 0019): a curve's system type, a type's routing fitting
+        // types, a system's seeds and base equipment.
+        if let Some(v) = body.get_mut("system_type").filter(|v| !v.is_null()) {
+            f(v, false)?;
+        }
+        if let Some(v) = body.get_mut("base_equipment").filter(|v| !v.is_null()) {
+            f(v, false)?;
+        }
+        if let Some(items) = body.get_mut("seeds").and_then(Value::as_array_mut) {
+            for v in items.iter_mut().filter(|v| !v.is_null()) {
+                f(v, false)?;
+            }
+        }
+        if let Some(routing) = body.get_mut("routing").and_then(Value::as_object_mut) {
+            for rules in routing.values_mut().filter_map(Value::as_array_mut) {
+                for r in rules {
+                    if let Some(v) = r.get_mut("family_type").filter(|v| !v.is_null()) {
+                        f(v, false)?;
+                    }
+                }
+            }
+        }
+        for cover in ["insulation", "lining"] {
+            if let Some(v) = body
+                .get_mut(cover)
+                .and_then(|c| c.get_mut("material"))
+                .filter(|v| !v.is_null())
+            {
+                f(v, false)?;
+            }
+        }
+        // Profile types (ADR 0015 §5) and MEP types: the type material.
         if matches!(
             body.get("kind").and_then(Value::as_str),
-            Some("column_type" | "beam_type" | "foundation_type")
+            Some(
+                "column_type"
+                    | "beam_type"
+                    | "foundation_type"
+                    | "mep_curve_type"
+                    | "mep_system_type"
+            )
         ) {
             if let Some(m) = body.get_mut("material").filter(|m| !m.is_null()) {
                 f(m, false)?;
@@ -248,6 +285,9 @@ pub fn relationship_value(
     if let Some(p) = r.phase {
         m.insert("phase".into(), to_uid(p)?);
     }
+    if let Some(c) = r.connectors {
+        m.insert("connectors".into(), serde_json::json!(c));
+    }
     Ok(Value::Object(m))
 }
 
@@ -284,11 +324,19 @@ pub fn relationship_from_value(
         None | Some(Value::Null) => None,
         Some(p) => Some(to_id(p)?),
     };
+    let connectors = match v.get("connectors") {
+        None | Some(Value::Null) => None,
+        Some(c) => Some(
+            serde_json::from_value(c.clone())
+                .map_err(|e| invalid(format!("relationship {uid} connectors: {e}")))?,
+        ),
+    };
     Ok(Relationship {
         uid,
         kind,
         elements,
         phase,
+        connectors,
     })
 }
 

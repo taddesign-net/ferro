@@ -92,6 +92,19 @@ struct Fx {
     mc3: ElementId,
     /// Isolated footing on `l1` (default type).
     pad: ElementId,
+    /// MEP (ADR 0019), apart at y = 60 m: an L pipe run `pipe` → `pipe2`
+    /// with its elbow, a sanitary system type and a system seeded by
+    /// `pipe`; a duct, a cable tray, a conduit, a flex pipe starting at
+    /// `pipe2`'s open end (not connected) and a flex duct.
+    pipe: ElementId,
+    pipe2: ElementId,
+    sys_type: ElementId,
+    system: ElementId,
+    duct: ElementId,
+    tray: ElementId,
+    conduit: ElementId,
+    flex_pipe: ElementId,
+    flex_duct: ElementId,
 }
 
 impl Fx {
@@ -344,6 +357,54 @@ impl Fx {
             "create_foundation",
             json!({"kind": "isolated", "location": p(-3000.0, -3000.0, 0.0), "level": l1}),
         ));
+        let sys_type = id(&run(
+            &mut s,
+            "create_mep_system_type",
+            json!({"name": "Sanitary", "classification": "sanitary"}),
+        ));
+        let run_out = run(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [p(0.0, 60_000.0, 3000.0), p(4000.0, 60_000.0, 3000.0), p(4000.0, 64_000.0, 3000.0)],
+                   "size": {"diameter": 50}, "system_type": sys_type}),
+        );
+        let curves: Vec<ElementId> =
+            serde_json::from_value(run_out.output["curves"].clone()).expect("curves");
+        let (pipe, pipe2) = (curves[0], curves[1]);
+        let system = id(&run(
+            &mut s,
+            "create_mep_system",
+            json!({"system_type": sys_type, "elements": [pipe]}),
+        ));
+        let first = |o: Outcome| -> ElementId {
+            serde_json::from_value(o.output["curves"][0].clone()).expect("curve")
+        };
+        let duct = first(run(
+            &mut s,
+            "create_duct",
+            json!({"level": l1, "points": [p(0.0, 66_000.0, 3000.0), p(4000.0, 66_000.0, 3000.0)], "size": {"width": 400, "height": 200}}),
+        ));
+        let tray = first(run(
+            &mut s,
+            "create_cable_tray",
+            json!({"level": l1, "points": [p(0.0, 68_000.0, 3000.0), p(4000.0, 68_000.0, 3000.0)]}),
+        ));
+        let conduit = first(run(
+            &mut s,
+            "create_conduit",
+            json!({"level": l1, "points": [p(0.0, 70_000.0, 3000.0), p(4000.0, 70_000.0, 3000.0)]}),
+        ));
+        let flex_pipe = id(&run(
+            &mut s,
+            "create_flex_pipe",
+            json!({"level": l1, "points": [p(4000.0, 64_000.0, 3000.0), p(4000.0, 65_000.0, 3000.0), p(4500.0, 65_500.0, 3000.0)],
+                   "start_tangent": {"x": 0, "y": 1, "z": 0}, "end_tangent": {"x": 1, "y": 0, "z": 0}}),
+        ));
+        let flex_duct = id(&run(
+            &mut s,
+            "create_flex_duct",
+            json!({"level": l1, "points": [p(0.0, 72_000.0, 3000.0), p(1000.0, 72_500.0, 3000.0), p(2000.0, 72_000.0, 3000.0)], "size": {"diameter": 200}}),
+        ));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -396,6 +457,15 @@ impl Fx {
             mc2,
             mc3,
             pad,
+            pipe,
+            pipe2,
+            sys_type,
+            system,
+            duct,
+            tray,
+            conduit,
+            flex_pipe,
+            flex_duct,
         }
     }
 
@@ -1384,6 +1454,78 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             json!({"target": bx, "other": 9999}),
             "ferro.model.not_found",
         ),
+        // MEP (ADR 0019)
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0)]}),
+            "ferro.mep.invalid_curve",
+        ),
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(0.3, 80_000.0, 0.0)]}),
+            "ferro.mep.curve_too_short",
+        ),
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(1000.0, 80_000.0, 0.0)], "size": {"diameter": 5000}}),
+            "ferro.mep.size_out_of_range",
+        ),
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(1000.0, 80_000.0, 0.0)], "type": wt}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "create_duct",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(1000.0, 80_000.0, 0.0)], "system_type": f.sys_type}),
+            "ferro.mep.domain_mismatch",
+        ),
+        (
+            "set_pipe",
+            json!({"id": f.duct, "size": {"diameter": 50}}),
+            "ferro.model.wrong_type",
+        ),
+        ("set_pipe", json!({"id": 9999}), "ferro.model.not_found"),
+        (
+            "create_pipe_type",
+            json!({"name": "Bad", "routing": {"elbow": [{"family_type": wt}]}}),
+            "ferro.mep.routing_invalid",
+        ),
+        (
+            "create_duct_type",
+            json!({"name": "Bad", "shape": "ladder"}),
+            "ferro.mep.invalid_curve",
+        ),
+        (
+            "connect_mep",
+            json!({"a": {"element": f.pipe, "connector": 0}, "b": {"element": f.duct, "connector": 0}}),
+            "ferro.mep.cannot_connect",
+        ),
+        (
+            "connect_mep",
+            json!({"a": {"element": f.pipe, "connector": 5}, "b": {"element": f.pipe2}}),
+            "ferro.mep.not_a_connector",
+        ),
+        (
+            "create_mep_system",
+            json!({"system_type": f.sys_type, "elements": [bx]}),
+            "ferro.mep.not_a_connector",
+        ),
+        (
+            "create_mep_system",
+            json!({"system_type": wt, "elements": [f.pipe]}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "create_mep_system_type",
+            json!({"name": "", "classification": "vent"}),
+            "ferro.model.invalid_name",
+        ),
+        (
+            "regenerate_mep_fittings",
+            json!({"elements": [bx]}),
+            "ferro.model.wrong_type",
+        ),
     ];
     let mut failures = Vec::new();
     for (tool, args, code) in cases {
@@ -2242,6 +2384,118 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "divide_curves",
             json!({"curves": [f.mc], "count": 4, "split": true}),
         ),
+        // MEP (ADR 0019 §9)
+        (
+            "create_pipe",
+            json!({"level": f.l1, "points": [p(10_000.0, 60_000.0, 3000.0), p(14_000.0, 60_000.0, 3000.0), p(14_000.0, 63_000.0, 4000.0)],
+                   "size": {"diameter": 32}, "system_type": f.sys_type, "vertical_justification": "bottom"}),
+        ),
+        ("set_pipe", json!({"id": f.pipe2, "size": {"diameter": 40}})),
+        (
+            "create_pipe_type",
+            json!({"name": "Copper", "from_type": type_of(f, f.pipe)}),
+        ),
+        (
+            "set_pipe_type",
+            json!({"curve_type": type_of(f, f.pipe), "name": "Steel DN"}),
+        ),
+        (
+            "create_duct",
+            json!({"level": f.l1, "points": [p(10_000.0, 66_000.0, 3000.0), p(14_000.0, 66_000.0, 3000.0), p(14_000.0, 69_000.0, 3000.0)],
+                   "size": {"width": 500, "height": 250}}),
+        ),
+        (
+            "set_duct",
+            json!({"id": f.duct, "size": {"width": 500, "height": 250}}),
+        ),
+        (
+            "create_duct_type",
+            json!({"name": "Spiral", "shape": "round"}),
+        ),
+        (
+            "set_duct_type",
+            json!({"curve_type": type_of(f, f.duct), "default_size": {"width": 600, "height": 300}}),
+        ),
+        (
+            "create_cable_tray",
+            json!({"level": f.l1, "points": [p(10_000.0, 68_000.0, 3000.0), p(14_000.0, 68_000.0, 3000.0)], "size": {"width": 450, "height": 100}}),
+        ),
+        ("set_cable_tray", json!({"id": f.tray, "roll": 0.1})),
+        (
+            "create_cable_tray_type",
+            json!({"name": "Channel", "shape": "channel", "thickness": 3}),
+        ),
+        (
+            "set_cable_tray_type",
+            json!({"curve_type": type_of(f, f.tray), "thickness": 2.5}),
+        ),
+        (
+            "create_conduit",
+            json!({"level": f.l1, "points": [p(10_000.0, 70_000.0, 3000.0), p(14_000.0, 70_000.0, 3000.0), p(14_000.0, 70_000.0, 5000.0)]}),
+        ),
+        (
+            "set_conduit",
+            json!({"id": f.conduit, "end": p(5000.0, 70_000.0, 3000.0)}),
+        ),
+        (
+            "create_conduit_type",
+            json!({"name": "EMT", "standard": "EMT"}),
+        ),
+        (
+            "set_conduit_type",
+            json!({"curve_type": type_of(f, f.conduit), "standard": "IMC"}),
+        ),
+        (
+            "create_flex_pipe",
+            json!({"level": f.l1, "points": [p(20_000.0, 60_000.0, 3000.0), p(21_000.0, 61_000.0, 3000.0), p(22_000.0, 60_000.0, 3000.0)]}),
+        ),
+        (
+            "set_flex_pipe",
+            json!({"id": f.flex_pipe, "size": {"diameter": 40}}),
+        ),
+        ("create_flex_pipe_type", json!({"name": "Braided"})),
+        (
+            "set_flex_pipe_type",
+            json!({"curve_type": type_of(f, f.flex_pipe), "name": "Flex 2"}),
+        ),
+        (
+            "create_flex_duct",
+            json!({"level": f.l1, "points": [p(20_000.0, 72_000.0, 3000.0), p(21_000.0, 72_000.0, 3500.0)], "size": {"diameter": 250}}),
+        ),
+        (
+            "set_flex_duct",
+            json!({"id": f.flex_duct, "points": [p(0.0, 72_000.0, 3000.0), p(2000.0, 72_000.0, 3000.0)]}),
+        ),
+        (
+            "create_flex_duct_type",
+            json!({"name": "Flex Rect", "shape": "rectangular"}),
+        ),
+        (
+            "set_flex_duct_type",
+            json!({"curve_type": type_of(f, f.flex_duct), "name": "Flex R"}),
+        ),
+        (
+            "connect_mep",
+            json!({"a": {"element": f.flex_pipe, "connector": 0}, "b": {"element": f.pipe2, "connector": 1}}),
+        ),
+        ("create_mep_caps", json!({"elements": [f.pipe]})),
+        ("regenerate_mep_fittings", json!({"elements": [f.pipe]})),
+        (
+            "create_mep_system_type",
+            json!({"name": "Supply air", "classification": "supply_air", "abbreviation": "SA"}),
+        ),
+        (
+            "set_mep_system_type",
+            json!({"mep_system_type": f.sys_type, "abbreviation": "SN"}),
+        ),
+        (
+            "create_mep_system",
+            json!({"system_type": f.sys_type, "elements": [f.pipe2], "name": "SAN 2"}),
+        ),
+        (
+            "set_mep_system",
+            json!({"id": f.system, "name": "SAN 9", "add": [f.pipe2]}),
+        ),
     ]
 }
 
@@ -2319,7 +2573,8 @@ fn pinned_fixture_refuses_moves_and_deletes_only() {
 /// `valid_calls` (parameters, types, phases, shape edits, copies, option
 /// layers that do not move or delete) passes.
 /// (`erase_faces` erases the sheet's only face, which deletes it;
-/// `subtract_forms` deletes its cutter; this `set_wall` drags an end.)
+/// `subtract_forms` deletes its cutter; this `set_wall` drags an end;
+/// `regenerate_mep_fittings` replaces the pinned elbow.)
 const PINNED_REFUSED: &[&str] = &[
     "align_elements",
     "delete_design_option",
@@ -2331,6 +2586,7 @@ const PINNED_REFUSED: &[&str] = &[
     "merge_curves",
     "mirror_elements",
     "move_elements",
+    "regenerate_mep_fittings",
     "rotate_elements",
     "set_level_elevation",
     "set_wall",
@@ -2376,6 +2632,10 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
     let base = Fx::new();
     let all = base.all_ids();
     let calls = valid_calls(&base);
+    // One session, the fixture document restored before each call: a
+    // fresh fixture per call costs minutes.
+    let mut f = Fx::new();
+    let pristine = f.s.doc().clone();
     let mut tried = 0;
     for (tool, args) in &calls {
         let obj = args.as_object().expect("object");
@@ -2383,7 +2643,7 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
             for v in &all {
                 let mut a = obj.clone();
                 a.insert((*field).into(), json!(v));
-                let mut f = Fx::new();
+                f.s.replace_document(pristine.clone());
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let _ = checked(&mut f.s, tool, Value::Object(a.clone()));
                 }));
@@ -2395,7 +2655,7 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
             for v in &all {
                 let mut a = obj.clone();
                 a.insert("elements".into(), json!([v]));
-                let mut f = Fx::new();
+                f.s.replace_document(pristine.clone());
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let _ = checked(&mut f.s, tool, Value::Object(a.clone()));
                 }));

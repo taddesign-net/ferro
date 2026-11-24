@@ -41,6 +41,7 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 mod envelope;
+mod mep;
 
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
@@ -779,6 +780,9 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 "IFCSPACE({guid},$,{},$,$,#{pl},#{shape},{name},.ELEMENT.,.SPACE.,$)",
                 s(&rm.number)
             ),
+            _ if mep::entity(doc, e, &guid, &name, pl, shape).is_some() => {
+                mep::entity(doc, e, &guid, &name, pl, shape).unwrap_or_default()
+            }
             _ => {
                 let class = e.category.ifc_class().to_uppercase();
                 match class.as_str() {
@@ -874,11 +878,25 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     ("Qto_FootingBaseQuantities", vec![("Height", depth)])
                 }
             }
+            // MEP curves (ADR 0019 §10): length between the effective ends.
+            ElementBody::MepCurve(c) => (
+                mep::qto_name(e.category),
+                vec![(
+                    "Length",
+                    Some({
+                        let (ends, _) = ferro_core::model::mep::curve::effective_ends(doc, e, c);
+                        ends[0].distance_to(ends[1])
+                    }),
+                )],
+            ),
             _ => ("", vec![]),
         };
         // Profile elements carry no volume parameter: the body gives it.
         let volume = match &e.body {
-            ElementBody::Column(_) | ElementBody::Beam(_) | ElementBody::Foundation(_)
+            ElementBody::Column(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Foundation(_)
+            | ElementBody::MepCurve(_)
                 if g.is_closed() =>
             {
                 Some(g.volume() / 1e9)
@@ -940,6 +958,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
     // Grids (ADR 0015 §5): one `IfcGrid` holding every grid as an
     // `IfcGridAxis`; axes running more along Y are U axes, the rest V axes.
     grids(&mut w, doc, body_ctx, &mut contained);
+    // MEP ports, port connections and systems (ADR 0019 §10).
+    mep::write(&mut w, doc, &ifc_of, building);
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
@@ -1956,5 +1976,59 @@ pub(crate) mod tests {
         assert!((v - 1.0 / (0.13 + 0.2 / 0.77 + 0.04)).abs() < 1e-9);
         assert!(ifc.contains("'Pset_WallCommon'"));
         assert!(ifc.contains(".THERMALTRANSMITTANCEUNIT."));
+    }
+
+    /// ADR 0019 §10: segments and fittings by class, ports nested in their
+    /// elements and connected by rows, a system grouping its members; the
+    /// export is repeatable and port GlobalIds survive unrelated edits.
+    #[test]
+    fn ifc_mep_segments_fittings_ports_and_systems() {
+        let mut s = house();
+        let st = exec(
+            &mut s,
+            "create_mep_system_type",
+            json!({"name": "Cold water", "classification": "domestic_cold_water"}),
+        );
+        let run = s
+            .execute(
+                AnyCommand::from_tool(
+                    "create_pipe",
+                    &json!({"points": [{"x": 0, "y": 20000, "z": 2500}, {"x": 3000, "y": 20000, "z": 2500}, {"x": 3000, "y": 23000, "z": 2500}],
+                        "system_type": st}),
+                )
+                .unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap();
+        let pipe = run.output["curves"][0].clone();
+        exec(
+            &mut s,
+            "create_mep_system",
+            json!({"system_type": st, "elements": [pipe]}),
+        );
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(text.contains("IFCPIPESEGMENT(") && text.contains(".RIGIDSEGMENT."));
+        assert!(text.contains("IFCPIPEFITTING(") && text.contains(".BEND."));
+        assert_eq!(text.matches("IFCDISTRIBUTIONPORT(").count(), 6);
+        assert_eq!(text.matches("IFCRELCONNECTSPORTS(").count(), 2);
+        assert!(text.contains("IFCDISTRIBUTIONSYSTEM(") && text.contains(".DOMESTICCOLDWATER."));
+        assert!(
+            text.contains("IFCRELASSIGNSTOGROUP(") && text.contains("IFCRELSERVICESBUILDINGS(")
+        );
+        assert!(text.contains("'Qto_PipeSegmentBaseQuantities'"));
+        assert_eq!(export_ifc(s.doc(), None).unwrap(), text, "repeatable");
+        let ports = |t: &str| -> Vec<String> {
+            t.lines()
+                .filter(|l| l.contains("IFCDISTRIBUTIONPORT("))
+                .map(|l| l.split('\'').nth(1).unwrap_or_default().to_string())
+                .collect()
+        };
+        let before = ports(&text);
+        exec(
+            &mut s,
+            "create_box",
+            json!({"origin": {"x": 90000, "y": 0, "z": 0}, "width": 500, "depth": 500, "height": 500}),
+        );
+        assert_eq!(ports(&export_ifc(s.doc(), None).unwrap()), before);
     }
 }

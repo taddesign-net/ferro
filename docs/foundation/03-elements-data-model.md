@@ -265,7 +265,7 @@ a command. Geometry is derived from location + parameters + type.
   | `host` | `[host, hosted]` | `FamilyInstance.Host` / `IfcRelFillsElement` |
   | `attach` | `[attached, target]` | Attach Top/Base |
   | `bounds` | `[space, boundary]` | Room Bounding / `IfcRelSpaceBoundary` |
-  | `connect` | `[a, b]`; no geometric effect | `IfcRelConnectsElements` |
+  | `connect` | `[a, b]`; no geometric effect; between MEP elements it carries `connectors: [i, j]` (an MEP connection, §3.16) | `IfcRelConnectsElements` / `IfcRelConnectsPorts` |
   | `aggregate` | `[whole, part, …]` | `IfcRelAggregates` |
   | `drive` | `[model curve, element]`; the element's location curve follows the `ModelCurve` (ADR 0014 §6.3) | pick lines / — |
 
@@ -813,3 +813,61 @@ Rules:
    (ADR 0015 §3). Revit: direct shapes of `OST_StructuralFoundation` until
    the add-in creates isolated footings, `WallFoundation`s and foundation
    slabs (ADR 0004 §1.5 fallback).
+
+## 3.16 MEP: connectors, curves, fittings, systems (ADR 0019)
+
+| Body (`kind`) | Categories | Holds |
+|---|---|---|
+| `MepCurve` (`mep_curve`) | `pipe_curves`, `flex_pipe_curves`, `duct_curves`, `flex_duct_curves`, `cable_trays`, `conduits` | `curve` (the centre line between the two nodes, model coordinates: a `Line`; flex: an interpolated NURBS curve or a line), `size` (`MepSize`: `{diameter}` \| `{width, height}` \| `{oval: {width, height}}`, mm; pipes and conduits the nominal size), `system_type`, `horizontal_justification`, `vertical_justification` (what the drawn points were, applied by `create_<noun>`), `roll` (rad); type = `Element::type_id` |
+| `MepCurveType` (`mep_curve_type`) | the six curve categories | `shape`, `segments` (`{material, schedule, sizes: [{nominal, inner, outer}], min, max}`), `routing` (`elbow`, `junction` + `junction_kind`, `cross`, `transition`, `union`, `cap`: ordered `{family_type, min, max}`), `material`, `default_size`, `standard`, `insulation`, `lining`, `thickness` (trays) |
+| `MepSystemType` (`mep_system_type`) | `piping_systems`, `duct_systems`, `electrical_systems` | `classification` (`SystemClassification`), `abbreviation`, `material` (system colour), `ifc_predefined` |
+| `MepSystem` (`mep_system`) | the system categories | `seeds`, `base_equipment`; type = `Element::type_id`; members derived |
+
+Rules:
+
+1. **Connectors are derived** (`model::mep::connectors_of`): an MEP curve has
+   connector 0 at its effective start pointing back along it and 1 at its
+   effective end; a family instance has its definition's `mep` connectors
+   placed by its transform. Two connectors may connect when domain, shape
+   and size (rectangles also swapped) match within `VERTEX_TOL`, origins
+   coincide and directions are opposite within `ANGLE_TOL`; a curve end may
+   also join a fitting connector on the curve's line. Otherwise
+   `ferro.mep.cannot_connect` names the failing rule.
+2. **Connections are `connect` rows with `connectors`** and the only stored
+   connectivity; a connector is in at most one row
+   (`ferro.mep.connector_in_use`), an index must exist
+   (`ferro.mep.not_a_connector`). Rows change no geometry except that a
+   curve end joined to a fitting, accessory or equipment connector on its
+   line ends there (the effective end); one off the line warns
+   `ferro.mep.connection_broken` and keeps the drawn end.
+3. **Sizes** snap up to the type's listed sizes (`ferro.mep.size_rounded`,
+   stored rounded); above the largest or under 0.5 mm fails
+   `ferro.mep.size_out_of_range`; a shape the type does not have, or a rigid
+   curve that is not a line, fails `ferro.mep.invalid_curve`; effective ends
+   closer than 0.5 mm or reversed fail `ferro.mep.curve_too_short`.
+4. **Fittings are family instances** of the fitting categories, placed by
+   the command that changed the curves (never by regeneration): elbow at the
+   angle between two curves, transition between two sizes in line (larger
+   first), tee where a curve ends on another (the in-line pair is the main),
+   cross for two in-line pairs, none for two curves of one size in line (a
+   direct row), and a `ferro.mep.no_fitting` warning (the command still
+   commits) when no routing rule fits or the family cannot make the angle;
+   five curves at a node warn `ferro.mep.too_many_connections`. The
+   built-in fitting families (`Ferro Pipe Elbow` …, 30 for pipe, round duct,
+   rectangular duct, cable tray and conduit × elbow, tee, cross,
+   transition, union, cap) are face-based families placed without a host,
+   compiled into core from `library/standard/mep/`.
+5. **Follow**: moving or editing an MEP curve moves the fittings at its
+   moved ends, stretches the curves beyond them and re-resolves those nodes
+   keeping fittings of the same type; a moved fitting stretches its curves.
+   One level deep, one transaction.
+6. **Systems**: membership is derived by walking MEP connections from the
+   seeds through curves, fittings and accessories, stopping at equipment
+   that is not a seed; an element reached by two systems belongs to the
+   lower uid (`ferro.mep.systems_overlap`); a system without seeds warns
+   `ferro.mep.system_empty`; a member curve of another system type warns
+   `ferro.mep.classification_mismatch`.
+7. **Parameters** (`ferro.mep.*`, `model::mep::keys`): insulation and
+   lining thickness / material are stored on curves (`set_<noun>`); a
+   fitting stores its sizes and `ferro.mep.angle`. Length, slope and offsets
+   are computed on read.

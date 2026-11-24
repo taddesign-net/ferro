@@ -449,6 +449,7 @@ mod tests {
             kind: RelationshipKind::Cut,
             elements: vec![ElementId(1), ElementId(2)],
             phase,
+            connectors: None,
         };
         let a = r(3, None);
         let b = r(1, None);
@@ -468,6 +469,7 @@ mod tests {
             kind: RelationshipKind::Cut,
             elements: vec![ElementId(2), ElementId(1)],
             phase: None,
+            connectors: None,
         };
         let o = apply_cuts(None, ElementId(1), &body, &[&row], &|_| None, true);
         assert_eq!(o.body, body);

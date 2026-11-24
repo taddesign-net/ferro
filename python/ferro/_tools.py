@@ -548,7 +548,7 @@ def set_parameter_definition(
 def set_category(
     *,
     element: int,
-    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models", "structural_columns", "structural_framing", "structural_foundation"],
+    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models", "structural_columns", "structural_framing", "structural_foundation", "pipe_curves", "flex_pipe_curves", "pipe_fittings", "pipe_accessories", "duct_curves", "flex_duct_curves", "duct_fittings", "duct_accessories", "air_terminals", "cable_trays", "cable_tray_fittings", "conduits", "conduit_fittings", "sprinklers"],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Classify directly edited geometry (a Form, or a frozen wall / floor) as a BIM
@@ -560,7 +560,10 @@ def set_category(
         element: Element with direct geometry.
         category: One of: forms, walls, floors, roofs, ceilings, columns, doors,
             windows, stairs, railings, furniture, generic_models, structural_columns,
-            structural_framing, structural_foundation.
+            structural_framing, structural_foundation, pipe_curves, flex_pipe_curves,
+            pipe_fittings, pipe_accessories, duct_curves, flex_duct_curves,
+            duct_fittings, duct_accessories, air_terminals, cable_trays,
+            cable_tray_fittings, conduits, conduit_fittings, sprinklers.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -3299,6 +3302,2152 @@ def set_reference_plane(
     if x_dir is not None:
         args["x_dir"] = x_dir
     return _call("set_reference_plane", args)
+
+
+def create_pipe(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    system_type: Optional[int] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Create a pipe run (Revit Pipe) through `points`: one curve per segment, and at
+    every inner node the fitting the type's routing preferences give (elbow at the angle
+    between the curves, transition between two sizes in line, tee where a curve ends on
+    another, none and a direct connection for two curves of one size in line). `start` /
+    `end` connect the first / last node to a connector or onto another curve's body. A
+    node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails
+    with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch,
+    cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        system_type: MEP system type id (piping for pipes, duct for ducts). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("create_pipe", args)
+
+
+def set_pipe(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one pipe: move its start / end nodes, size, type, justification, roll,
+    insulation or lining. Connected fittings move with a moved end, the curves beyond
+    them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_pipe", args)
+
+
+def create_pipe_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a pipe type (Revit PipeType), or duplicate `from_type`; given fields
+    replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_pipe_type", args)
+
+
+def set_pipe_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a pipe type in place (Revit Edit Type): same id, its curves regenerate.
+    Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns
+    {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_pipe_type", args)
+
+
+def create_duct(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    system_type: Optional[int] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Create a duct run (Revit Duct) through `points`: one curve per segment, and at
+    every inner node the fitting the type's routing preferences give (elbow at the angle
+    between the curves, transition between two sizes in line, tee where a curve ends on
+    another, none and a direct connection for two curves of one size in line). `start` /
+    `end` connect the first / last node to a connector or onto another curve's body. A
+    node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails
+    with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch,
+    cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        system_type: MEP system type id (piping for pipes, duct for ducts). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("create_duct", args)
+
+
+def set_duct(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one duct: move its start / end nodes, size, type, justification, roll,
+    insulation or lining. Connected fittings move with a moved end, the curves beyond
+    them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_duct", args)
+
+
+def create_duct_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a duct type (Revit DuctType), or duplicate `from_type`; given fields
+    replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_duct_type", args)
+
+
+def set_duct_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a duct type in place (Revit Edit Type): same id, its curves regenerate.
+    Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns
+    {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_duct_type", args)
+
+
+def create_cable_tray(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Create a cable tray run (Revit CableTray) through `points`: one curve per
+    segment, and at every inner node the fitting the type's routing preferences give
+    (elbow at the angle between the curves, transition between two sizes in line, tee
+    where a curve ends on another, none and a direct connection for two curves of one
+    size in line). `start` / `end` connect the first / last node to a connector or onto
+    another curve's body. A node with no fitting rule still commits with warning
+    ferro.mep.no_fitting. Fails with ferro.mep.invalid_curve, curve_too_short,
+    size_out_of_range, domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns
+    {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("create_cable_tray", args)
+
+
+def set_cable_tray(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one cable tray: move its start / end nodes, size, type, justification,
+    roll, insulation or lining. Connected fittings move with a moved end, the curves
+    beyond them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_cable_tray", args)
+
+
+def create_cable_tray_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a cable tray type (Revit CableTrayType), or duplicate `from_type`; given
+    fields replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_cable_tray_type", args)
+
+
+def set_cable_tray_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a cable tray type in place (Revit Edit Type): same id, its curves
+    regenerate. Existing fittings stay (run regenerate_mep_fittings to re-apply
+    routing). Returns {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_cable_tray_type", args)
+
+
+def create_conduit(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Create a conduit run (Revit Conduit) through `points`: one curve per segment, and
+    at every inner node the fitting the type's routing preferences give (elbow at the
+    angle between the curves, transition between two sizes in line, tee where a curve
+    ends on another, none and a direct connection for two curves of one size in line).
+    `start` / `end` connect the first / last node to a connector or onto another curve's
+    body. A node with no fitting rule still commits with warning ferro.mep.no_fitting.
+    Fails with ferro.mep.invalid_curve, curve_too_short, size_out_of_range,
+    domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("create_conduit", args)
+
+
+def set_conduit(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one conduit: move its start / end nodes, size, type, justification, roll,
+    insulation or lining. Connected fittings move with a moved end, the curves beyond
+    them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_conduit", args)
+
+
+def create_conduit_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a conduit type (Revit ConduitType), or duplicate `from_type`; given fields
+    replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_conduit_type", args)
+
+
+def set_conduit_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a conduit type in place (Revit Edit Type): same id, its curves regenerate.
+    Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns
+    {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_conduit_type", args)
+
+
+def create_flex_pipe(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Create one flex pipe (Revit FlexPipe) interpolated through `points`, optional end
+    tangents, connected at `start` / `end`. Returns {element, fittings}.
+
+    Args:
+        points: The curve is interpolated through these points. List of points [x, y, z]
+            in millimetres. Each: Point. minItems=2.
+        end: Connect the end to: {element, connector?}. A curve has connectors 0 (start)
+            and 1 (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+            Optional.
+        end_tangent: Direction at the end. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: Connect the start to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        start_tangent: Direction at the start (give both tangents or neither). Point [x,
+            y] or [x, y, z] in millimetres (or strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Flex curve type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    return _call("create_flex_pipe", args)
+
+
+def set_flex_pipe(
+    *,
+    id: ElementId,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    points: Optional[Sequence[Point]] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Change a flex pipe: new points (and tangents), size, type or system type. Returns
+    {element}.
+
+    Args:
+        id: Flex curve id.
+        end_tangent: End direction. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start_tangent: Start direction. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if points is not None:
+        args["points"] = points
+    if size is not None:
+        args["size"] = size
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    return _call("set_flex_pipe", args)
+
+
+def create_flex_pipe_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a flex pipe type, or duplicate `from_type`. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_flex_pipe_type", args)
+
+
+def set_flex_pipe_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a flex pipe type in place. Returns {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_flex_pipe_type", args)
+
+
+def create_flex_duct(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Create one flex duct (Revit FlexDuct) interpolated through `points`, optional end
+    tangents, connected at `start` / `end`. Returns {element, fittings}.
+
+    Args:
+        points: The curve is interpolated through these points. List of points [x, y, z]
+            in millimetres. Each: Point. minItems=2.
+        end: Connect the end to: {element, connector?}. A curve has connectors 0 (start)
+            and 1 (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+            Optional.
+        end_tangent: Direction at the end. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: Connect the start to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        start_tangent: Direction at the start (give both tangents or neither). Point [x,
+            y] or [x, y, z] in millimetres (or strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Flex curve type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    return _call("create_flex_duct", args)
+
+
+def set_flex_duct(
+    *,
+    id: ElementId,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    points: Optional[Sequence[Point]] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Change a flex duct: new points (and tangents), size, type or system type. Returns
+    {element}.
+
+    Args:
+        id: Flex curve id.
+        end_tangent: End direction. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start_tangent: Start direction. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if points is not None:
+        args["points"] = points
+    if size is not None:
+        args["size"] = size
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    return _call("set_flex_duct", args)
+
+
+def create_flex_duct_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a flex duct type, or duplicate `from_type`. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("create_flex_duct_type", args)
+
+
+def set_flex_duct_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a flex duct type in place. Returns {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_flex_duct_type", args)
+
+
+def connect_mep(
+    *,
+    a: Dict[str, Any],
+    b: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Connect two MEP elements (Revit Connect Into): coincident compatible connectors
+    get a connection row; two curve ends at one point get the node's fitting (elbow,
+    tee…); a curve end on another curve's body splits it and gets a tee; a curve end on
+    the axis of a fitting or equipment connector moves onto it. Connections are stored
+    as connect relationships with connector indices (list_relationships shows them);
+    delete_relationship disconnects without moving anything. Fails with
+    ferro.mep.cannot_connect (with the failing rule: domain, shape, size, position,
+    direction), not_a_connector, connector_in_use. Returns {fittings} (or {relationship,
+    fittings} between two family connectors).
+
+    Args:
+        a: First element: {element, connector?}. A curve has connectors 0 (start) and 1
+            (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+        b: Second element: {element, connector?}. A curve has connectors 0 (start) and 1
+            (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"a": a, "b": b}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("connect_mep", args)
+
+
+def create_mep_caps(
+    *,
+    elements: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Cap open curve ends (Revit Cap Open Ends) with each curve type's cap rule;
+    `elements` empty = every open curve end. Ends without a cap rule warn
+    ferro.mep.no_fitting. Returns {fittings}.
+
+    Args:
+        elements: Curve ids (default all). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if elements is not None:
+        args["elements"] = elements
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("create_mep_caps", args)
+
+
+def regenerate_mep_fittings(
+    *,
+    elements: Sequence[int],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Re-apply routing preferences at the nodes of these curves or fittings: their
+    fittings are replaced by what the curve types give now (after set_<noun>_type
+    changed the routing). Returns {fittings}.
+
+    Args:
+        elements: Curve or fitting ids.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("regenerate_mep_fittings", args)
+
+
+def create_mep_system_type(
+    *,
+    name: str,
+    classification: str,
+    abbreviation: Optional[str] = None,
+    category: Optional[Literal["piping_systems", "duct_systems", "electrical_systems"]] = None,
+    ifc_predefined: Optional[str] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create an MEP system type (Revit Piping / Mechanical / Electrical System Type).
+    The category follows the classification: piping (supply_hydronic, return_hydronic,
+    domestic_hot_water, domestic_cold_water, sanitary, vent, storm, fire_protection_wet
+    / dry / pre_action / other, other_pipe), duct (supply_air, return_air, exhaust_air,
+    other_air) or electrical (power, lighting, data, communication, telephone, security,
+    fire_alarm, nurse_call, controls). `material` gives the system colour. Fails with
+    ferro.mep.domain_mismatch (a category that does not fit),
+    ferro.model.duplicate_name. Returns {element}.
+
+    Args:
+        name: Text.
+        classification: Text.
+        abbreviation: Text. Optional.
+        category: One of: piping_systems, duct_systems, electrical_systems. Optional.
+        ifc_predefined: IfcDistributionSystemEnum override, e.g. CHILLEDWATER. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id (system colour). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "classification": classification}
+    if abbreviation is not None:
+        args["abbreviation"] = abbreviation
+    if category is not None:
+        args["category"] = category
+    if ifc_predefined is not None:
+        args["ifc_predefined"] = ifc_predefined
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    return _call("create_mep_system_type", args)
+
+
+def set_mep_system_type(
+    *,
+    mep_system_type: ElementId,
+    abbreviation: Optional[str] = None,
+    classification: Optional[str] = None,
+    ifc_predefined: Optional[str] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Edit an MEP system type in place (the classification stays in its category).
+    Returns {element}.
+
+    Args:
+        mep_system_type: System type id.
+        abbreviation: Text. Optional.
+        classification: Text. Optional.
+        ifc_predefined: Text. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"mep_system_type": mep_system_type}
+    if abbreviation is not None:
+        args["abbreviation"] = abbreviation
+    if classification is not None:
+        args["classification"] = classification
+    if ifc_predefined is not None:
+        args["ifc_predefined"] = ifc_predefined
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    return _call("set_mep_system_type", args)
+
+
+def create_mep_system(
+    *,
+    system_type: ElementId,
+    elements: Sequence[int],
+    apply_to_curves: Optional[bool] = None,
+    base_equipment: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Create a system (Revit Create System) of `system_type` seeded by `elements`
+    (terminals, fixtures, equipment with a connector of the type's domain). Members are
+    derived: every curve, fitting and accessory connected to a seed, stopping at
+    equipment that is not a seed. An element reached by two systems belongs to the first
+    (warning ferro.mep.systems_overlap). Default name `<abbreviation> <n>`;
+    apply_to_curves (default true) writes the system type on member curves. Fails with
+    ferro.mep.not_a_connector, domain_mismatch. Returns {element, name}.
+
+    Args:
+        system_type: System type id.
+        elements: Seed element ids.
+        apply_to_curves: True or False. Optional.
+        base_equipment: Equipment the system starts from. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"system_type": system_type, "elements": elements}
+    if apply_to_curves is not None:
+        args["apply_to_curves"] = apply_to_curves
+    if base_equipment is not None:
+        args["base_equipment"] = base_equipment
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    return _call("create_mep_system", args)
+
+
+def set_mep_system(
+    *,
+    id: ElementId,
+    add: Optional[Sequence[int]] = None,
+    apply_to_curves: Optional[bool] = None,
+    base_equipment: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    remove: Optional[Sequence[int]] = None,
+    system_type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Edit a system: rename, add / remove seeds, base equipment, system type;
+    apply_to_curves (default true). A system without seeds stays with warning
+    ferro.mep.system_empty. Returns {element}.
+
+    Args:
+        id: System id.
+        add: Seeds to add. Optional.
+        apply_to_curves: True or False. Optional.
+        base_equipment: Base equipment. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        remove: Seeds to remove. Optional.
+        system_type: System type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if add is not None:
+        args["add"] = add
+    if apply_to_curves is not None:
+        args["apply_to_curves"] = apply_to_curves
+    if base_equipment is not None:
+        args["base_equipment"] = base_equipment
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if remove is not None:
+        args["remove"] = remove
+    if system_type is not None:
+        args["system_type"] = system_type
+    return _call("set_mep_system", args)
 
 
 def list_relationships(*, element: Optional[ElementId] = None) -> Dict[str, Any]:
@@ -6441,6 +8590,37 @@ TOOL_NAMES = (
     "set_grid",
     "create_reference_plane",
     "set_reference_plane",
+    "create_pipe",
+    "set_pipe",
+    "create_pipe_type",
+    "set_pipe_type",
+    "create_duct",
+    "set_duct",
+    "create_duct_type",
+    "set_duct_type",
+    "create_cable_tray",
+    "set_cable_tray",
+    "create_cable_tray_type",
+    "set_cable_tray_type",
+    "create_conduit",
+    "set_conduit",
+    "create_conduit_type",
+    "set_conduit_type",
+    "create_flex_pipe",
+    "set_flex_pipe",
+    "create_flex_pipe_type",
+    "set_flex_pipe_type",
+    "create_flex_duct",
+    "set_flex_duct",
+    "create_flex_duct_type",
+    "set_flex_duct_type",
+    "connect_mep",
+    "create_mep_caps",
+    "regenerate_mep_fittings",
+    "create_mep_system_type",
+    "set_mep_system_type",
+    "create_mep_system",
+    "set_mep_system",
     "list_relationships",
     "create_view",
     "set_view",

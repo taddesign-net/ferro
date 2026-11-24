@@ -14,6 +14,7 @@ mod annotation;
 mod design_option;
 mod envelope;
 pub mod link;
+mod mep;
 mod model_curve;
 mod parameter;
 mod structure;
@@ -323,6 +324,7 @@ pub fn list() -> Vec<Value> {
     .into_iter()
     .chain(design_option::tools())
     .chain(structure::tools())
+    .chain(mep::tools())
     .chain(vec![
         tool("list_relationships", "Relationship rows, all or those linking `element`: [{relationship, kind, elements, phase}].",
             json!({"element": id("Optional element id")}), &[]),
@@ -524,6 +526,11 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
     }
     for &f in POINT_FIELDS {
         if let Some(v) = obj.get(f).cloned() {
+            // An MEP connector reference ({element, connector}) is not a
+            // point (ADR 0019 §9).
+            if v.get("element").is_some() {
+                continue;
+            }
             obj.insert(f.into(), parse_point(&v, f)?);
         }
     }
@@ -639,6 +646,7 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
     annotation::normalize(&mut obj)?;
     model_curve::normalize(&mut obj)?;
     structure::normalize(&mut obj)?;
+    mep::normalize(&mut obj)?;
     // Angles are degrees at this edge, radians inside (D-02).
     for f in ["angle", "latitude", "longitude", "rotation"] {
         if let Some(v) = obj.get(f).cloned() {
@@ -938,6 +946,7 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                         m.insert("flip_facing".into(), json!(true));
                     }
                     m.insert("values".into(), family_values(doc, e));
+                    mep::summarize(doc, e, &mut m);
                 }
                 ElementBody::ColumnType(_)
                 | ElementBody::Column(_)
@@ -1019,6 +1028,10 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 | ElementBody::AnnotationTag(_)
                 | ElementBody::AnnotationTagType(_) => annotation::summary(doc, e, &mut m),
                 ElementBody::ModelCurve(c) => model_curve::summary(c, &mut m),
+                ElementBody::MepCurve(_)
+                | ElementBody::MepCurveType(_)
+                | ElementBody::MepSystem(_)
+                | ElementBody::MepSystemType(_) => mep::summarize(doc, e, &mut m),
             }
             Value::Object(m)
         })
@@ -1405,6 +1418,98 @@ mod tests {
         call(s, &ExecContext::user(), name, &args)
             .expect("handled")
             .unwrap_or_else(|e| panic!("{name}: {e}"))
+    }
+
+    fn duct_family(name: &str, uid: &str, category: &str, dir: &str, flow: &str) -> Value {
+        json!({"family": {
+            "uid": uid, "name": name, "category": category, "host": "level", "version": 1,
+            "parameters": [{"name": "Duct size", "key": "ferro.mep.diameter", "scope": "type",
+                "data_type": {"quantity": "length"}, "default": 300}],
+            "forms": [{"name": "box", "kind": "extrusion", "normal": "z",
+                "profile": [[-400, -400], [400, -400], [400, 400], [-400, 400]], "start": 2400, "end": 2600}],
+            "mep": {"connectors": [{"name": "c1", "domain": "duct", "shape": "round",
+                "origin": [0, 0, 2800], "direction": dir, "size": {"diameter": "Duct size"}, "flow": flow}]}
+        }, "types": [{"name": "Standard"}]})
+    }
+
+    /// ADR 0019 §9 (M7-14.10): an agent routes a duct from an AHU connector
+    /// to two air terminals with create_duct and connect_mep; sizes in
+    /// units, the tee and the elbow come by themselves.
+    #[test]
+    fn agent_routes_a_duct_from_an_ahu_to_two_terminals() {
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        ok(
+            &mut s,
+            "load_family",
+            json!({"family": duct_family("AHU", "01934d2c-0000-7000-8000-0000000a4001", "generic_models", "+x", "out")}),
+        );
+        ok(
+            &mut s,
+            "load_family",
+            json!({"family": duct_family("Diffuser", "01934d2c-0000-7000-8000-0000000a4002", "air_terminals", "-x", "in")}),
+        );
+        let type_of = |s: &Session, family: &str| {
+            s.doc()
+                .elements()
+                .find(|e| {
+                    e.as_family_type().is_some()
+                        && ferro_core::model::family_type::definition_of(s.doc(), e)
+                            .is_some_and(|d| d.name == family)
+                })
+                .map(|e| e.id)
+                .expect("type")
+        };
+        let (ahu_t, diff_t) = (type_of(&s, "AHU"), type_of(&s, "Diffuser"));
+        let place = |s: &mut Session, t, x: &str, y: &str| {
+            ok(
+                s,
+                "place_family_instance",
+                json!({"type": t, "point": [x, y, 0], "level": l}),
+            )["result"]["element"]
+                .clone()
+        };
+        let ahu = place(&mut s, ahu_t, "0", "0");
+        let t1 = place(&mut s, diff_t, "6m", "0");
+        let t2 = place(&mut s, diff_t, "6m", "3m");
+        let main = ok(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [[0, 0, "2.8m"], ["3m", 0, "2.8m"], ["6m", 0, "2.8m"]], "size": {"diameter": "300mm"},
+                   "start": {"element": ahu}, "end": {"element": t1}}),
+        );
+        let main_curves = main["result"]["curves"].clone();
+        let branch = ok(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [["3m", 0, "2.8m"], ["3m", "3m", "2.8m"], ["6m", "3m", "2.8m"]], "size": {"diameter": 300},
+                   "start": {"element": main_curves[0]}}),
+        );
+        let last = branch["result"]["curves"][1].clone();
+        ok(
+            &mut s,
+            "connect_mep",
+            json!({"a": {"element": last, "connector": 1}, "b": {"element": t2}}),
+        );
+        let parts: Vec<String> = s
+            .doc()
+            .elements()
+            .filter_map(|e| ferro_core::model::mep::fitting::part_type_of(s.doc(), e))
+            .map(|p| p.name().to_string())
+            .collect();
+        assert_eq!(parts, ["elbow", "tee"], "{parts:?}");
+        for t in [&ahu, &t1, &t2] {
+            let row = ok(&mut s, "get_element", json!({"element": t}));
+            let to = &row["connectors"][0]["connected_to"];
+            assert_eq!(to.as_array().map(Vec::len), Some(1), "{row}");
+        }
+        let row = ok(&mut s, "get_element", json!({"element": main_curves[0]}));
+        assert_eq!(row["size_label"], "Ø300");
     }
 
     #[test]
