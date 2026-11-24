@@ -99,5 +99,11 @@ the system family types that exist today: wall types and floor types.
   stable strings from this release on.
 - One type edit can regenerate many elements. The cost is the same
   regeneration as editing each wall, and it is still one transaction.
-- Door and window types still need an opening-types ADR. Loadable family
-  types get their edit commands in ADR 0013.
+- Door and window types become loadable family types (ADR 0013 §8) and
+  are edited with `set_family_type` (ADR 0013 §7); no opening-types ADR is
+  needed.
+- **Pattern for later system types.** Every system type that ADR 0015 or
+  ADR 0016 adds (`RoofType`, `CeilingType`, `ColumnType`, `TextNoteType`…)
+  gets `set_<noun>_type` with the rules of this ADR: id key `<noun>_type`,
+  identity kept, omitted fields kept, instances regenerate, one undo step,
+  `type_in_use` only on delete. D-register entry: D-87.

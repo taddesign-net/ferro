@@ -20,7 +20,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   3. run `brand/make_icons.sh`.
 - Light mode is the default. The primary and accent roles are set in ADR 0011 §4.
 - `egui_dock` is a dependency of the app only.
-- An unavailable feature is shown disabled with its reason, e.g. "Needs mirror_elements (ADR pending)".
+- An unavailable feature is shown disabled with its reason, e.g. "Needs a model-text ADR".
 - Stable strings (command names, codes, keys) are never translated.
 - Displayed values use project units (M5-24.2).
 - Settings live in `~/.ferro/settings.json` and honour `FERRO_HOME`.

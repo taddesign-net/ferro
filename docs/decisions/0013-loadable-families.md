@@ -62,10 +62,19 @@ Loadable families add three element bodies to `ElementBody`
   are ordinary elements: phases, design options, pins and relationships
   apply unchanged.
 - Only categories marked loadable can hold a `Family`: `Doors`, `Windows`,
-  `Furniture`, `Columns` and `GenericModels` now, plus the loadable
-  categories that ADR 0015 adds (casework, plumbing fixtures, structural
-  columns and framing, planting, site, parking…). Any other category fails
-  with `ferro.family.category_not_loadable`. This ADR adds no category.
+  `Furniture` and `GenericModels` now, plus the loadable categories that
+  ADR 0015 adds (casework, plumbing fixtures, planting, site, parking…).
+  Any other category fails with `ferro.family.category_not_loadable`. This
+  ADR adds no category.
+- **Profile categories.** Columns, structural columns, structural framing
+  and isolated foundations are core *Profile* elements (ADR 0015 §1), not
+  family instances. A `Family` of category `Columns`,
+  `StructuralColumns`, `StructuralFraming` or `StructuralFoundation` may be
+  loaded only as the look of a Profile type (a `ColumnType` / `BeamType` /
+  `FoundationType` pointing to it); it is placed with `create_column` /
+  `create_beam` / `create_foundation`. `place_family_instance` with such a
+  type fails with `ferro.family.category_not_loadable`. One column model
+  serves IFC, Revit and schedules.
 - `kind` in the definition is `model` (3D). `annotation` (2D symbols, tags,
   title blocks) is reserved for ADR 0016.
 
@@ -241,8 +250,8 @@ mechanism therefore covers components (M6-4) and loadable families:
 - Editing a Form type in the family editor (§11) and adding planes and
   labels turns it into a parametric family. Nothing else changes.
 - **No groups.** D-71 stays. A Revit model group is not cloned: Ferro uses
-  Form types, and multi-element families wait for a later ADR. ADR 0015
-  records groups as deferred.
+  Form types, and multi-element families wait for a later ADR. Groups are
+  deferred in one place, [ADR 0015 §7](0015-revit-element-set.md#7-deferred).
 
 ### 6. The `.ffa` file
 
@@ -302,7 +311,9 @@ mechanism therefore covers components (M6-4) and loadable families:
   interop). `ferro-core` only sees the parsed definition.
 - In a `.fro`, the `Family` body serialises the same `family` object. This
   takes a `.fro` format bump (owned by interop; the number is assigned at
-  merge). Openings migrate in a second bump (§8).
+  merge). Openings migrate in a second bump (§8). Interop assigns the
+  format numbers of all M7 ADRs (0013, 0014, 0015, 0016) in merge order;
+  no ADR fixes a number.
 
 ### 7. Commands and tools
 
@@ -373,11 +384,16 @@ command has an MCP tool and a Python SDK function with the same name:
    `FamilyInstance`. It keeps the uid, host, position and sill, makes one
    type per distinct width × height, and embeds the built-in families.
    Bodies match within `VERTEX_TOL` (corpus test). After the migration
-   ships, `ElementBody::Opening` is read only by the migration.
+   ships, `ElementBody::Opening` never holds a door or window again; ADR
+   0015 §5 (wave C) reuses it for host openings (wall, floor, roof,
+   ceiling and shaft openings), and `create_opening` routes by `kind`:
+   `door` / `window` place a family instance, the other kinds create an
+   `Opening` body.
 4. **Glossary.** `Opening` keeps its meaning: "a door or window hosted by
    a wall", now any `FamilyInstance` of category `Doors` or `Windows`
    whose family has a host cut. Openings that are not doors or windows
-   (shaft, by-face, wall opening) belong to ADR 0015.
+   (shaft, by-face, wall opening) belong to ADR 0015 §5 and keep the
+   `Opening` body.
 
 ### 9. IFC export
 
@@ -390,8 +406,7 @@ and an `IfcRelDefinesByType`:
 | `Doors` | `IfcDoor` (`OverallWidth` / `OverallHeight` from width / height) | `IfcDoorType` |
 | `Windows` | `IfcWindow` (same) | `IfcWindowType` |
 | `Furniture`, casework | `IfcFurniture` | `IfcFurnitureType` |
-| `Columns`, structural columns | `IfcColumn` | `IfcColumnType` |
-| Structural framing | `IfcBeam`, or `IfcMember` for braces | `IfcBeamType` / `IfcMemberType` |
+| `Columns`, structural columns, framing, foundations | exported by their Profile element (ADR 0015 §2, §3), with the family only as geometry | `IfcColumnType` / `IfcBeamType` / `IfcMemberType` / `IfcFootingType` |
 | Plumbing fixtures | `IfcSanitaryTerminal` | `IfcSanitaryTerminalType` |
 | Lighting fixtures | `IfcLightFixture` | `IfcLightFixtureType` |
 | Planting | `IfcGeographicElement` | `IfcGeographicElementType` |

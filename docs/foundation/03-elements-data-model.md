@@ -299,8 +299,10 @@ a command. Geometry is derived from location + parameters + type.
 Worksets, views and sheets are Revit concepts Ferro will
 need for collaboration and documentation (phases and design options landed,
 §3.10, §3.11). They are **reserved names**: do not use
-them for anything else. Documentation (views, sheets, annotation) is
-intentionally left to Revit.
+them for anything else. Sheets, title blocks and view scale are
+intentionally left to Revit. Annotation inside Ferro's own views and model
+(text notes, dimensions, annotation tags) is in scope since ADR 0016 (D-85);
+its chapter text lands with M7-7.13.2.
 
 ## 3.10 Phases (ADR 0006, D-77)
 

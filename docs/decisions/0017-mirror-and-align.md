@@ -1,6 +1,7 @@
 # 0017. Mirror and align
 
 - **Status:** Accepted (2026-11-24, owner asked to proceed; review at wave 1 build)
+- **Date:** 2026-11-24
 - **Affects:** chapter 4 (§4.10), chapter 5 (§5.5 verbs), ADR 0008 (pins), M7-7.1, M7-7.2; tools [mirror](../tools/mirror.md), [align](../tools/align.md)
 
 ## Context
@@ -92,9 +93,12 @@ is an element id in `subtract_forms` / `unite_forms` / `intersect_forms`.
 
 ### 4. Not decided here
 
-- Groups stay out (D-71); mirroring a group waits for that ADR.
+- Groups stay out (D-71; deferred in [ADR 0015 §7](0015-revit-element-set.md#7-deferred));
+  mirroring a group waits for that ADR.
 - Door / window hand and facing as parameters wait for loadable families
-  (ADR 0013); today they follow the host wall's direction.
+  (ADR 0013); today they follow the host wall's direction. Once doors and
+  windows are `FamilyInstance`s, mirroring one toggles `flip_hand` and
+  moves its point, never reflecting the family body (ADR 0013 §4).
 - Mirroring a wall about a horizontal plane, or align locks, need a
   constraints / sloped-wall ADR.
 
@@ -116,3 +120,5 @@ is an element id in `subtract_forms` / `unite_forms` / `intersect_forms`.
 - The app enables Mirror (`MM`) and Align (`AL`) in the Tool Strip, Ribbon
   and radial menu.
 - Scenario tests cover both commands (pins included: `PINNED_REFUSED`).
+- ADR 0010 §10 (Mirror / Align shown disabled) is superseded for these two
+  tools. D-register entry: D-86.

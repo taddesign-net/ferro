@@ -331,17 +331,17 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - note: Mirror enabled by M7-7.1; text bold / italic / case wait for a text element
   - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release @agent-workspace-ui
 - [x] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner) @agent-workspace-ui · branch `m7/workspace-ui`
-  - note: Apply layers / Rename / Properties layer thickness edit the type in place with `set_wall_type` / `set_floor_type` (ADR 0018, branch `m7/w1-type-edit`); door / window types need an opening-types ADR
+  - note: Apply layers / Rename / Properties layer thickness edit the type in place with `set_wall_type` / `set_floor_type` (ADR 0018, branch `m7/w1-type-edit`); door / window types become family types edited with `set_family_type` (ADR 0013, M7-7.3.5)
 - [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`
   - note: `/agents` lists agents that called Ferro Link this session, not live connections; history not kept across restarts
-- [~] **M7-7 Core follow-ups (need their own ADR)** · note: Mirror / Align done (M7-7.1, M7-7.2); ADRs 0012–0018 accepted in wave 1 · elements: ADR 0015 (waves A / B / C; groups deferred, D-71)
+- [~] **M7-7 Core follow-ups (need their own ADR)** · note: Mirror / Align done (M7-7.1, M7-7.2); ADRs 0012–0018 accepted in wave 1 · elements: ADR 0015 (waves A / B / C; groups deferred, D-71) @agent-integrator
   - [x] M7-7.1 `mirror_elements` command + MCP tool ([ADR 0017](../decisions/0017-mirror-and-align.md)) @agent-mirror-align · branch `m7/w1-mirror-align`
     - accept: `cargo test -p ferro-core mirror_align` (exterior side, doors, joins, floor winding, Form ids, copy, pins, 0.005 / 0.01 / 0.02 mm axis, 30°, 5 km), scenario suite covers `mirror_elements` (undo / redo, pins), corpus `mirror-align`; in the app select a wall with a door, `MM`, click an edge or two axis points (Ctrl copies): the ghost shows the mirrored wall with its exterior on the mirrored side and the door at the mirror image
   - [x] M7-7.2 `align_elements` command + MCP tool (ADR 0017) @agent-mirror-align · branch `m7/w1-mirror-align`
     - accept: `cargo test -p ferro-core mirror_align` (faces, plan edges, 30°, offset, not parallel, lock refused, pins, 0.005 / 0.01 / 0.02 mm, 5 km, door slides on its wall) and `cargo test -p ferro-tools mirror_and_align`; in the app `AL`, click a face of one box, then the parallel face of another: the second box moves onto the plane; a non-parallel target shows `not_parallel`
   - [~] M7-7.3 Loadable families, packaged family library, family editor ([ADR 0013](../decisions/0013-loadable-families.md)) @agent-families
     - [x] M7-7.3.1 ADR 0013 accepted; glossary (`FamilyInstance`, `FamilyHost`, label, type catalog, family document, flex test, Form type, family library, verbs `load` / `place`) and spec pointers in chapters 3 and 6 · branch `m7/w1-families` @agent-families
-      - accept: `python3 scripts/lint.py` passes; D-register entry added by the integrator
+      - accept: `python3 scripts/lint.py` passes; D-register entry D-82 added at the wave 1 merge
     - [ ] M7-7.3.2 Bodies `Family`, `FamilyType`, `FamilyInstance` in `model/family*.rs`; loadable-category check; `.fro` format bump with round trip (families + interop)
       - accept: `cargo test -p ferro-core family` (bodies, category check) and `cargo test -p ferro-io --test roundtrip` pass with a family, two types and three instances
     - [ ] M7-7.3.3 `regenerate_family`: parameters, formulas (grammar shared with M6-9), label tree from origin planes, extrusion / blend / revolve / sweep / fixed forms, voids, detail levels, stable face ids, `FamilyCache`
@@ -391,7 +391,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.5.8 Wall opening (`wall_openings`, `OpeningKind` `wall_rect`) · wave C · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcOpeningElement` voids the wall
   - [ ] M7-7.6 Free 3D methods: floors, ceilings, roofs, openings ([catalog](../catalog/revit-elements.md#floors-ceilings-roofs-openings))
-    - [ ] M7-7.6.1 Floor: free 3D methods and slope (`set_floor` `slope`) · wave A · ADR 0015 §5
+    - [ ] M7-7.6.1 Floor: free 3D methods and slope (`create_floor` / `set_floor` `slope`) · wave A · ADR 0015 §5
       - accept: 3 points at different Z give a floor sloped through them (`ferro.floor.slope_edge` on a bad edge); Revit gets `Floor.Create` with slope
     - [ ] M7-7.6.2 Ceiling (`create_ceiling`, `set_ceiling`, `create_ceiling_type`) · wave A · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: click in a room, `h=2700` ✓ → ceiling
@@ -469,17 +469,17 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; auto names 1, 2, 3 / A, B, C; a duplicate name fails `ferro.grid.name_taken`; IFC `IfcGrid`
     - [ ] M7-7.10.3 Reference plane (`create_reference_plane`, `set_reference_plane`) · wave A · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; 3 points give a 3D plane; tools snap to it
-    - [ ] M7-7.10.4 Annotation elements: leaves come from ADR 0016 · wave A–C · ADR 0015 §5
-      - accept: the ADR 0016 leaves are listed here
+    - [ ] M7-7.10.4 Annotation elements: tracked under M7-7.13 (ADR 0016) · wave A–C
+      - accept: every M7-7.13 leaf is done
     - [ ] M7-7.10.5 Masses (`masses`); `Forms` export to Revit as `OST_GenericModel` · wave C · ADR 0015 §5
       - accept: Revit plan tests for both mappings; release note
-    - [ ] M7-7.10.6 Model line (`model_lines`; name may move to ADR 0014) · wave C · ADR 0015 §5
-      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
+    - [ ] M7-7.10.6 Model line: tracked under M7-7.11.6 (`ModelCurve`, category `model_lines`, ADR 0014 §4)
+      - accept: M7-7.11.6 is done
     - [ ] M7-7.10.7 Mass floor (`mass_floors`) · wave C · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
-    - [ ] M7-7.10.8 Model text · wave C · ADR 0015 §5
-      - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
-    - [ ] M7-7.10.9 Adaptive component (ADR 0013) · wave C · ADR 0015 §5
+    - [ ] M7-7.10.8 Model text: deferred (ADR 0016 §3.6, needs glyph outlines in core); names `create_model_text` / `set_model_text` reserved
+      - accept: a model-text ADR is accepted before any code
+    - [ ] M7-7.10.9 Adaptive component (needs an ADR 0013 amendment for adaptive points first) · wave C · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
     - [ ] M7-7.10.10 Assemblies and parts (`assemblies`, `parts`) · wave C · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
@@ -492,9 +492,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: interpolated curve passes through every input point within `VERTEX_TOL`; TTR circle tangent to both inputs within `ANGLE_TOL`; collinear / coincident inputs return a `GeomError`, never panic
     - [ ] M7-7.11.4 `algo::{intersect, split, trim, extend, merge}` for curves · core-geometry (blocked: M7-7.11.1)
       - accept: NURBS × NURBS intersections match solidcore within `VERTEX_TOL` in a `ferro-kernel` oracle test; tangent and overlapping cases return the documented enum variants
-    - [ ] M7-7.11.5 `algo::{fillet, chamfer, blend, offset, rebuild}` incl. `simplify_curve`, `fit_tol`, `ferro.geom.{fit_failed, no_intersection, fillet_too_large, not_planar}` · core-geometry (blocked: M7-7.11.4)
+    - [ ] M7-7.11.5 `algo::{fillet, chamfer, blend, offset, rebuild}` incl. `simplify_curve`, `fit_tol`, `ferro.geom.{fit_failed, no_intersection, fillet_too_large}` (reuses `not_planar`) · core-geometry (blocked: M7-7.11.4)
       - accept: fillet arc tangent to both curves within `ANGLE_TOL`; G2 blend has matching curvature at both ends (relative 1e-6); NURBS offset deviates ≤ `fit_tol` from the true offset at 200 samples; too-large radius → `ferro.geom.fillet_too_large`
-    - [ ] M7-7.11.6 `ModelCurve` element (category `Lines`, kind `model_curve`), `host` to a Form while editing; commands + MCP tools `create_model_curve`, `set_model_curve`; next format version with a no-op migration · bim-model, interop (blocked: M7-7.11.2)
+    - [ ] M7-7.11.6 `ModelCurve` element (category `ModelLines` / `model_lines`, kind `model_curve`), `host` to a Form while editing; commands + MCP tools `create_model_curve`, `set_model_curve`; next format version with a no-op migration · bim-model, interop (blocked: M7-7.11.2)
       - accept: `ferro-cli run` of a script creating an interpolated curve, save, reopen → identical curve; `ferro-cli check` clean; a v7 file loads unchanged
     - [ ] M7-7.11.7 Curve edit commands + MCP tools `split_curves`, `trim_curves`, `extend_curves`, `merge_curves`, `fillet_curves`, `chamfer_curves`, `blend_curves`, `offset_curves`, `rebuild_curves`, `divide_curves`; Python SDK regenerated · bim-model, ai-agents (blocked: M7-7.11.5, M7-7.11.6)
       - accept: each command has a scenario test and undo restores the document byte-equal; `python3 scripts/gen_python.py --check` passes

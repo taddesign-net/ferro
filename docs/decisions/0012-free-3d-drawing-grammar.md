@@ -140,8 +140,10 @@ of the first two), the plane through them is fixed. Later picks and the cursor
 project onto it. The plane is drawn translucent while Planar mode is on.
 Backspace back to 2 picks turns it off. A planar result the target element
 cannot take is refused in the preview with text, and finishing is disabled.
-Today that is a tilted floor, until the sloped-floor model ADR. It is never
-flattened silently. This ADR adds no new failure code: the refusal is the
+A tilted floor commits only as the floor `slope` of ADR 0015 §5 (wave A):
+the plane must contain one outline edge that is horizontal within
+`VERTEX_TOL`, which becomes `slope.edge`. Until that lands, and for any
+other tilt, the result is refused. It is never flattened silently. This ADR adds no new failure code: the refusal is the
 preview text, as for any preview failure today.
 
 Chapter 2 §2.3 is amended. Sketching tools draw on the inferred `DrawPlane`.
@@ -231,10 +233,13 @@ the level is the active level, as today.
   `z_top − its elevation`. Otherwise the element is unconnected and `height`
   is `z_top − z_min`.
 - **Host** (only for commands that take one: openings, hosted families, later
-  face-hosted elements): the face under the first pick. A wall face means
-  wall-hosted. A floor, roof or ceiling face means face-hosted. A `Form` face
-  means the element sits on that face's plane. Empty space means the inferred
-  level. A host that the command cannot take is refused in the preview.
+  face-hosted elements): the face under the first pick. How that face is
+  used is the family's host kind (ADR 0013 §4), never guessed by the tool: a
+  `wall` family takes the wall, a `floor` / `ceiling` / `roof` family takes
+  that element, a `face` family takes the face, a `work_plane` family takes
+  the face's plane, and a `level` family takes only the level from §8. Empty
+  space means the inferred level. A host that the command cannot take is
+  refused in the preview.
 - Walls and floors have no host argument. Only the level rules apply to
   them.
 
@@ -255,7 +260,7 @@ refused with text until a sloped-base wall model exists.
 | 6 | `wall.length_height` | 3 points: length, then height | Fixed(3): base start, base end, then a point whose height above the base sets the height (↑ inferred) | `create_wall`, top from §8 |
 | 7 | `wall.height_length` | 3 points: height, then length | Fixed(3): base start, a point above it (Z locked), then the base end on the horizontal through pick 1 | `create_wall`, top from §8 |
 | 8 | `wall.diagonal` | 2 diagonal points | Fixed(2): one bottom corner and the opposite top corner of a vertical rectangle; base = the xy of both at the lower z, height = \|Δz\| | `create_wall`; refused when Δxy or Δz is below `VERTEX_TOL` |
-| 9 | `wall.vertical_sketch` | Vertical free sketch | Chain, region, `PlaneRule::Vertical`; Planar mode keeps it on one vertical plane | needs a wall-profile model change (element ADR 0015 or later); listed and refused with text until then |
+| 9 | `wall.vertical_sketch` | Vertical free sketch | Chain, region, `PlaneRule::Vertical`; Planar mode keeps it on one vertical plane | `create_wall` with `profile` (ADR 0015 §5 wave C, wall profile row); listed and refused with text until then |
 
 Polygon, circle and arc loops come from the curve toolset (ADR 0014,
 [rhino-curves](../catalog/rhino-curves.md)) inside methods 1 and 2. They are
@@ -265,8 +270,9 @@ not separate wall methods.
 
 Command for all of them: `create_floor`. The points are `Point2` in the
 floor's horizontal plane, with `level` and `offset` from §8 (the z of the
-plane). A non-horizontal Planar-mode plane is refused with text until the
-sloped-floor model ADR.
+plane). A non-horizontal Planar-mode plane becomes `create_floor` with
+`slope` (ADR 0015 §5 wave A) under the rule of §3; otherwise, and until
+that lands, it is refused with text.
 
 | # | Key | Label | Picks | Result |
 |---|---|---|---|---|
@@ -280,7 +286,7 @@ sloped-floor model ADR.
 A first pick on a wall top puts the floor top at that z (rule 4 or a point
 snap, then §8). Circles and arc edges wait for curved floor profiles (ADR
 0014). Until then they are refused with text. A circle is never turned
-silently into a polygon.
+silently into a polygon. Curved floor outlines come from ADR 0014 §4.3.
 
 ### 11. Other elements
 
@@ -336,9 +342,10 @@ lands. It is never faked with a different command.
   method keeps its behaviour, so this can happen one tool at a time (M7-7.4,
   then M7-7.5 to M7-7.10).
 - Walls and floors get their 3D methods with no core change, except
-  `floor.pick_walls` (a bounded-area helper in `algo`). Sloped floors,
-  sloped wall bases and the vertical wall sketch wait for the element ADR
-  (0015) or later model ADRs. They are listed and refused until then.
+  `floor.pick_walls` (a bounded-area helper in `algo`). Sloped floors wait
+  for ADR 0015's floor `slope` (wave A) and the vertical wall sketch for its
+  wall profile (wave C); sloped wall bases need a later model ADR. They are
+  listed and refused until then.
 - The arrow ↓ changes meaning (parallel / perpendicular instead of release),
   and pressing the same arrow again releases it. The shared mechanics in
   the tool briefs must be updated with the code.

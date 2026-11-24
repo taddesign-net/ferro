@@ -51,8 +51,9 @@ Target methods: [ADR 0012 §10](../decisions/0012-free-3d-drawing-grammar.md#10-
 (the owner's own example). Tool-specific gaps:
 1. Points are projected and z dropped; use the 3D point and infer `level` +
    `offset` from it (ADR 0012 §8). Today's behaviour becomes `floor.sketch`.
-2. Non-coplanar points need a sloped-floor model change (ADR first); until
-   then warn with a `Failure`, never flatten silently.
+2. Planar but tilted points become the floor `slope` of ADR 0015 §5 (wave A,
+   ADR 0012 §3); until then, and for non-coplanar points, warn with a
+   `Failure`, never flatten silently.
 3. No ✓ button, no double-click finish, no Tab (ADR 0012 §6, §7); holes, arc
    edges (ADR 0014) and the type picker are missing.
 4. `floor.pick_walls` needs a bounded-area helper in `ferro-core` `algo`

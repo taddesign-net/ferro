@@ -45,7 +45,7 @@ for the same concept.
 | `DrawingMethod` | One way a tool gathers picks (Revit line, 3 points, 2 diagonal points…), cycled by Tab; every method of a tool ends in that tool's commands; key `<tool>.<method>` (ADR 0012) | Draw mode, Tool mode, Input mode, Sub-tool |
 | Planar mode | A region method's state once 3 non-collinear picks fix its `DrawPlane`; later picks project onto it (ADR 0012) | Coplanar mode, Flat mode, Plane lock (for this) |
 | Finish button | The ✓ drawn by the cursor that finishes a chain or multi-pick method, like double-click or empty Enter (ADR 0012) | Check button, Confirm button, Done button |
-| `Form` | Geometry edited directly (geometry source `Direct`); any category, e.g. a free-form wall | Mass, Group, Blob, Mesh element |
+| `Form` | Geometry edited directly (geometry source `Direct`); any category, e.g. a free-form wall | Mass (for this; `Masses` is a category a Form may take, ADR 0015), Group, Blob, Mesh element |
 | `ProjectUnits` | How quantities are shown and typed in a project (display only) | Units settings, Display settings |
 | `SiteLocation` | The project's place on Earth: latitude, longitude, elevation, UTC offset, weather file | Location (that is an element's placement), Geo |
 | `GeometrySource` | Where an element's geometry comes from: `Parametric` (generated from parameters) or `Direct` | Mode, Kind, Origin (for this) |
@@ -56,7 +56,7 @@ for the same concept.
 | Control point / edit point | A NURBS control vertex (`control_points`) / a point on the curve at a knot or grip parameter (Rhino PointsOn / EditPtOn) | CV (as a name), Pole, Handle (for this) |
 | Knot / degree / weight | A parameter value of the knot vector / the polynomial degree (1–11) / a control point's rational weight (> 0) | Breakpoint, Order (for this) |
 | Continuity (G0–G4) | How smoothly two curves meet: G0 touching, G1 tangent, G2 curvature, G3 / G4 higher | Smoothness level, C-level (for this) |
-| `ModelCurve` | An element of category `Lines` holding a `CurveChain`: visible 3D model geometry (Revit `ModelCurve` / model line); a `ReferenceLine` is a guide instead | Model line (as a type), Sketch line, Drawing (for this) |
+| `ModelCurve` | An element of category `ModelLines` (`model_lines`, Revit `OST_Lines`) holding a `CurveChain`: visible 3D model geometry (Revit `ModelCurve` / model line); a `ReferenceLine` is a guide instead | Model line (as a type), Sketch line, Drawing (for this) |
 | Rail | The 3D `CurveChain` a railing, beam, kerb or sweep follows; the profile frame is Roadlike (stays upright) | Path (for this), Trajectory, Spine |
 | Blend / fillet / chamfer (curves) | A G1 / G2 bridge curve between two curve ends / an arc / a line that rounds / cuts a corner and trims both curves | Bridge, Round (for this), Bevel |
 | Rebuild | Refit a curve to a point count and degree, reporting the deviation (Rhino Rebuild) | Reparameterise (for this), Smooth (for this) |
@@ -76,7 +76,7 @@ for the same concept.
 | `StructureQuantities` | U-value, mass, GWP and cost per m² of a `CompoundStructure`, from its layer materials | Build-up data, Assembly properties |
 | `CompoundStructure` / `CompoundLayer` | Layers of a wall / floor type | Build-up, Layer (alone), Ply |
 | `WallType` / `FloorType` | System family types | WallStyle, Assembly |
-| `Opening` | Door or window hosted by a wall: a `FamilyInstance` of `Doors` / `Windows` with a host cut (ADR 0013; the `Opening` body is read only by the migration) | Hole, Cutout, Insert (as a type) |
+| `Opening` | Door or window hosted by a wall: a `FamilyInstance` of `Doors` / `Windows` with a host cut (ADR 0013 §8). From ADR 0015 wave C the `Opening` body holds only host openings (wall, floor, roof, ceiling, shaft openings) | Hole, Cutout, Insert (as a type) |
 | `LocationLine` | Which line of a wall its curve follows | Justification, Alignment |
 | `WallJoin` (`join_start` / `join_end`) | Join state of a wall end: `auto` (joins walls it meets) or `disallow` (stays square; Revit Allow / Disallow Join) | Join mode, Join flag, Cleanup |
 | Join order | Which element of a `join` row wins: the first (it runs through a wall corner, it keeps the overlap of a geometry join); *Switch Join Order* reverses the row (`set_relationship`, `reverse`) | Join priority, Winner (as a field) |
@@ -91,7 +91,7 @@ for the same concept.
 | `RenovationStatus` | Simple-mode choice existing / demolish / new, mapped to the first and last phase (ArchiCAD renovation status) | Phase type, Status (alone) |
 | `PhaseQuantities` | Volumes and areas per category split by `PhaseStatus` in one phase | Phase schedule, Demolition list |
 | `Relationship` | A row of the document's relationship table: a `Uid`, a `RelationshipKind` and the linked elements in kind order (ADR 0004 §5) | Link, Association, Connection (alone), Constraint |
-| `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect`, `aggregate` | RelationType, LinkType |
+| `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect`, `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
 | `View` (`View3D`, `PlanView`, `SectionView`) | An element of category `Views` (Revit `View`, `OST_Views`, D-33): camera, cut, display style, hidden elements / tags, phase and phase filter; `ViewType` says which kind | Viewport, Camera (as an element), Scene (for this), Sheet |
 | `ViewCamera` | A view's eye, target, up direction, projection (perspective / parallel) and vertical field of view | Viewpoint, Eye (as a type) |
 | `SectionPlane` / `SectionBox` | A plane cutting a view (a point and the normal of the side cut away) / a 3D view's box limiting what is drawn (Revit *Section Box*) | Clip plane, Cutting plane (as a type), Crop box (for this) |

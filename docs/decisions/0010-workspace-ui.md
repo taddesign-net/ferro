@@ -82,7 +82,9 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
 10. **Not in this ADR** (need core work and their own ADR): loadable
     families and a family editor, the `mirror_elements` and `align_elements`
     commands. Until they exist the Mirror / Align buttons are shown disabled
-    with "Needs mirror_elements (ADR pending)".
+    with "Needs mirror_elements (ADR pending)". *Update: the commands
+    landed with ADR 0017 and the buttons are enabled; families are ADR
+    0013.*
 
 ## Alternatives considered
 

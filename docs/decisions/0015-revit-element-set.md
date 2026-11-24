@@ -58,7 +58,8 @@ are core bodies, and their types hold a built-in parametric profile:
 - `custom {Profile}`.
 
 Once ADR 0013 lands, a type may point to a family. The instance stays a
-`Column` / `Beam` / `Foundation`.
+`Column` / `Beam` / `Foundation`, placed with this ADR's commands; ADR 0013
+§1 keeps these categories out of `place_family_instance`.
 
 Rules for **Sub-parts** (as Revit curtain panels and stair runs). An override,
 such as removing a mullion, swapping a panel type or changing a run's width, is
@@ -129,7 +130,7 @@ element. Nothing is added speculatively. In the "Form" column, ✓ means
 | `PropertyLines` | `property_lines` | `OST_SiteProperty` | `IfcAnnotation` (not exported) | ✗ | C |
 | `Masses` | `masses` | `OST_Mass` | `IfcBuildingElementProxy` | ✓ | C |
 | `MassFloors` | `mass_floors` | `OST_MassFloor` | `IfcVirtualElement` (not exported) | ✗ | C |
-| `ModelLines` | `model_lines` | `OST_Lines` | `IfcAnnotation` (not exported) | ✗ | C |
+| `ModelLines` | `model_lines` | `OST_Lines` | `IfcAnnotation` (not exported by default; ADR 0014 §4.1) | ✗ | ADR 0014 (M7-7.11.6) |
 | `Assemblies` | `assemblies` | `OST_Assemblies` | `IfcElementAssembly` | ✗ | C |
 | `Parts` | `parts` | `OST_Parts` | `IfcBuildingElementPart` | ✓ | C |
 
@@ -157,8 +158,10 @@ variants until their ADR exists:
 - `duct_curves`, `pipe_curves`, `cable_trays`, `conduits` (MEP ADR);
 - `model_groups`, `detail_groups` (deferred, see §7).
 
-Annotation categories (dimensions, tags, text notes, detail items, section
-marks, scope boxes, revision clouds…) are decided in ADR 0016.
+Annotation categories are decided in ADR 0016 §1, which adds `TextNotes`
+(`text_notes`), `Dimensions` (`dimensions`, from ADR 0003) and
+`AnnotationTags` (`annotation_tags`). They are not repeated here. Detail
+items, section marks, scope boxes and revision clouds stay with Revit.
 
 ### 3. IFC class refinements
 
@@ -229,7 +232,7 @@ Each table gives, per element:
 
 | Element | Cat. · kind | Inputs `instance` \| `type` | Commands | Rel. | IFC | Revit | Codes (proposed) |
 |---|---|---|---|---|---|---|---|
-| Floor (extension) | `floors` · System | adds `slope: Option<{edge: index, angle}>` (Revit slope arrow on an edge) | `set_floor` (`slope`) | — | `IfcSlab` · `FLOOR` | `Floor.Create(…, slope, slopedEdge)` | `ferro.floor.slope_edge` |
+| Floor (extension) | `floors` · System | adds `slope: Option<{edge: index, angle}>` (Revit slope arrow on an edge) | `create_floor`, `set_floor` (`slope`; one command per drawing method, ADR 0012 §10) | — | `IfcSlab` · `FLOOR` | `Floor.Create(…, slope, slopedEdge)` | `ferro.floor.slope_edge` |
 | Grid | `grids` · Datum | `curve` (line, arc, or chain of them, in plan), `name`, `extent {bottom, top}` (level or Z) | `create_grid`, `set_grid` | — | `IfcGrid` + `IfcGridAxis` | `Grid.Create(Line \| Arc)`, `MultiSegmentGrid.Create` | `ferro.grid.too_short`, `ferro.grid.name_taken` |
 | Reference plane | `reference_planes` · Datum | `origin: Point3`, `normal: Vec3`, `x_dir: Vec3`, `half_size {u, v}`, `name` | `create_reference_plane`, `set_reference_plane` | — | not exported | `NewReferencePlane(bubble, free, cut, view)` | `ferro.reference_plane.degenerate` |
 | Roof by footprint | `roofs` · System | `footprint: CurveLoop` (plan) + per edge `{defines_slope, slope, overhang}`, `base_offset` (eave Z), `cut_off: Option<height>` \| `CompoundStructure` | `create_roof`, `set_roof`, `create_roof_type` | `attach` [wall, roof] (Attach Top); `join` [roof, wall] | `IfcRoof` (§3) | `NewFootPrintRoof` + `set_DefinesSlope / SlopeAngle / Overhang` | `ferro.roof.open_footprint`, `ferro.roof.no_slope`, `ferro.roof.self_intersecting` |
@@ -266,10 +269,10 @@ before code, as an ADR amendment row in this table.
 | Element | Cat. · kind | Inputs (minimal) | Commands | Rel. | IFC | Revit |
 |---|---|---|---|---|---|---|
 | Stacked wall | `walls` · System | `WallType.kind: stacked {[sub-type, height]}` | `create_wall_type` (`kind`) | — | `IfcWall` aggregating `IfcWall` | `Wall.Create` with a stacked type (the type must already exist in Revit) |
-| Wall profile edit, slanted / tapered wall | `walls` | `profile: Option<Profile>` in the wall plane, `cross_section: vertical \| slanted {angle} \| tapered {ext, int}` | `set_wall` | — | `IfcWall` | `Wall.Create(curves profile)`, `WallCrossSection` |
+| Wall profile edit, slanted / tapered wall | `walls` | `profile: Option<Profile>` in the wall plane, `cross_section: vertical \| slanted {angle} \| tapered {ext, int}` | `create_wall` (`profile`, for `wall.vertical_sketch`, ADR 0012 §9), `set_wall` | — | `IfcWall` | `Wall.Create(curves profile)`, `WallCrossSection` |
 | Curtain system | `curtain_systems` · System + sub-parts | `faces: [face ref]` of Forms / masses, grid layout as curtain wall | `create_curtain_system`, `set_curtain_system` | `host` [form, curtain system] | `IfcCurtainWall` | `NewCurtainSystem(FaceArray, type)` |
 | Wall sweep / reveal | `wall_sweeps` / `wall_reveals` · System (swept) | `wall`, `orientation: horizontal \| vertical`, `offset`, `distance` \| `profile`, `material` | `create_wall_sweep`, `set_wall_sweep` (`kind: sweep \| reveal`) | `host` [wall, sweep]; a reveal also `cut` | §2 / §3 | `WallSweep.Create(wall, typeId, WallSweepInfo)` |
-| Wall / floor / roof / ceiling / shaft opening | `wall_openings`, `floor_openings`, `roof_openings`, `ceiling_openings`, `shaft_openings` · System | `Opening` with `OpeningKind` extended to `wall_rect`, `vertical`, `by_face`, `shaft`, `dormer`: host-face `Profile` or shaft `{outline, base, top}` | `create_opening` (`kind`), `set_opening` | `host` [host, opening]; a shaft cuts every floor / roof / ceiling in its range (derived) | `IfcOpeningElement` + `IfcRelVoidsElement` | `NewOpening(wall, p1, p2)` / `NewOpening(host, CurveArray, perpendicular)` / `NewOpening(bottom, top, CurveArray)` |
+| Wall / floor / roof / ceiling / shaft opening | `wall_openings`, `floor_openings`, `roof_openings`, `ceiling_openings`, `shaft_openings` · System | `Opening` body (doors and windows left it in ADR 0013 §8) with `OpeningKind` extended to `wall_rect`, `vertical`, `by_face`, `shaft`, `dormer`: host-face `Profile` or shaft `{outline, base, top}` | `create_opening` (`kind`; `door` / `window` stay the ADR 0013 wrapper), `set_opening` | `host` [host, opening]; a shaft cuts every floor / roof / ceiling in its range (derived) | `IfcOpeningElement` + `IfcRelVoidsElement` | `NewOpening(wall, p1, p2)` / `NewOpening(host, CurveArray, perpendicular)` / `NewOpening(bottom, top, CurveArray)` |
 | Roof by face | `roofs` · System | `RoofShape::Face {faces}` | `create_roof` (`shape`) | `host` [form, roof] | `IfcRoof` | `NewFaceRoof` (`FaceRoof`), else DS |
 | Roof soffit / fascia / gutter | `roof_soffits` / `fascias` / `gutters` | soffit: `outline`, `offset` \| structure. Fascia / gutter: `host` roof, `edges` \| `profile` | `create_roof_soffit`, `create_fascia`, `create_gutter` (+ `set_…`) | `host` [roof, …] | §2 / §3 | `NewFascia`, `NewGutter(type, ReferenceArray)`; soffit DS |
 | Stair by sketch | `stairs` | `StairRun::Sketch {boundary, risers, path}` | `create_stair` (run `sketch`) | as stair | `IfcStair` | `StairsRun.CreateSketchedRun` |
@@ -285,9 +288,9 @@ before code, as an ADR amendment row in this table.
 | Roads / hardscape | `roads` / `hardscape` | family instance, or a draped toposolid subdivision | ADR 0013 / `create_toposolid` | `host` | `IfcCivilElement` | family / subdivision |
 | Masses, conceptual mass | `masses` · In-place | `Form` (D-12) + loft / sweep / revolve (ADR 0014) | `set_category` | — | `IfcBuildingElementProxy` | DS / family (ADR 0004 §1.5) |
 | Mass floor | `mass_floors` | `mass` id, `level` | `create_mass_floor` | `host` [mass, mass floor] | not exported | `MassInstanceUtils.AddMassLevelDataToMassInstance` |
-| Model line | `model_lines` | `curve` (any ADR 0014 curve, 3D) | `create_model_line`, `set_model_line` (name may move to ADR 0014) | — | not exported | `NewModelCurve(curve, sketchPlane)` |
-| Model text | `generic_models` | `text`, `font`, `size`, `depth`, face placement | `create_model_text`, `set_model_text` | `host` [face owner, text] | `IfcBuildingElementProxy` | DS |
-| Adaptive component | `generic_models` · Loadable (adaptive) | family instance with ordered `Point3`s (ADR 0013) | ADR 0013 placement | `host` per point | §2 | `AdaptiveComponentInstanceUtils.CreateAdaptiveComponentInstance` |
+| Model line | `model_lines` | **decided in ADR 0014 §4** (`ModelCurve` body holding a `CurveChain`) | `create_model_curve`, `set_model_curve` (ADR 0014 §7) | `drive` (ADR 0014 §6) | not exported by default | `NewModelCurve(curve, sketchPlane)` |
+| Model text | `generic_models` | **deferred** (ADR 0016 §3.6: needs glyph outlines in core); names `create_model_text` / `set_model_text` reserved | — | — | `IfcBuildingElementProxy` | DS |
+| Adaptive component | `generic_models` · Loadable (adaptive) | family instance with ordered `Point3`s; needs an ADR 0013 amendment (adaptive points) before its leaf | ADR 0013 placement | `host` per point | §2 | `AdaptiveComponentInstanceUtils.CreateAdaptiveComponentInstance` |
 | Assembly / part | `assemblies` / `parts` | assembly: member ids. Part: source element + dividing curves | `create_assembly`; `create_parts`, `split_parts` | `aggregate` [assembly, member], `aggregate` [source, part] | `IfcElementAssembly` / `IfcBuildingElementPart` | `AssemblyInstance.Create`, `PartUtils.CreateParts / DivideParts` |
 
 Existing elements (walls, doors, windows, floors, levels, Forms) keep their
@@ -351,8 +354,9 @@ has one leaf per element under M7-7.5…M7-7.10.
   in each element's PR, and the scenario tests over `Category::ALL` cover each
   variant.
 - Every new body is a format bump with a migration (interop), plus a Revit op
-  in `ferro-revit/src/plan.rs` and the add-in. Ramps, roof soffits and model
-  text go to Revit as DirectShape or family because Revit has no creation API.
+  in `ferro-revit/src/plan.rs` and the add-in. Ramps and roof soffits (and
+  model text once its ADR lands) go to Revit as DirectShape or family
+  because Revit has no creation API.
 - `Forms` export to Revit as `OST_GenericModel` once `Masses` exists. This is
   a visible change for Revit users and is noted in the release notes.
 - The glossary gains the wave A and B nouns (Roof, Ceiling, Column, Beam,

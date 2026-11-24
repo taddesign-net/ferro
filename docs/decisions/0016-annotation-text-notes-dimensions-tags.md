@@ -94,7 +94,9 @@ A `TextNote` (category `TextNotes`, Revit `TextNote`) is an element with a
 
 #### 3.1 `TextNoteType`
 
-A `FamilyType` of the system family "Text" (Revit `TextNoteType`):
+A system type, like `WallType` (body tag `text_note_type`; Revit
+`TextNoteType`). It is not an ADR 0013 `FamilyType`, which is only for
+loadable families. It holds
 `font` (a name; the app falls back to its bundled font), `height`
 (Length), `size_basis` (`TextSizeBasis`), `format` (`TextFormat`),
 `leader_arrowhead` (`arrow` \| `dot` \| `tick` \| `none`), `background`
@@ -147,7 +149,8 @@ uses `origin`, leader ends and elbows as endpoints; the text is not a face.
 
 Revit Model Text (a 3D solid of letters) is **not** in this ADR: it needs
 glyph outlines in core (a new dependency). Reserved as a later ADR; the
-catalog row stays P2.
+catalog row stays P2. ADR 0015 §5 (wave C) points here and reserves the
+names `create_model_text` / `set_model_text`.
 
 ### 4. Commands and MCP tools
 
@@ -226,8 +229,8 @@ An `AnnotationTag` (category `AnnotationTags`, Revit `IndependentTag` /
   extension), `head: Point3`, `facing` as text notes, `leader: bool` with
   an optional free `end` / `elbow` (default: attached to the element's
   location).
-- An `AnnotationTagType` (system family "Tag" until loadable tag families
-  exist, ADR 0013) holds the label: an ordered list of parameter keys (a mark, the type name;
+- An `AnnotationTagType` (a system type like `TextNoteType` until loadable
+  annotation families exist; ADR 0013 reserves `kind: annotation`) holds the label: an ordered list of parameter keys (a mark, the type name;
   a built-in *Mark* key per category is added in the wave 1 build, Revit
   `ALL_MODEL_MARK`) with prefix / suffix, its text height and
   format, and a frame (`none`, `box`, `circle`, `ellipse`). The shown
@@ -276,7 +279,8 @@ IFC import (M4 roadmap) reads `IfcAnnotation` text literals back as model
 text notes.
 
 **File format.** New bodies and categories need a format bump (interop
-owns `FORMAT_VERSION`); one bump may be shared with the other M7 ADRs.
+owns `FORMAT_VERSION` and assigns the numbers of all M7 ADRs in merge order,
+ADR 0013 §6); one bump may be shared with the other M7 ADRs.
 
 ### 8. Rendering
 
@@ -314,7 +318,8 @@ While typing, an in-place editor sits at the note: **Enter** is a new line;
 **✓ by the cursor, Ctrl / Cmd + Enter or a click outside** commits one
 `create_text_note`. **Esc** commits when text was typed (Revit keeps
 typed text) and cancels when the editor is empty; a second Esc leaves the
-tool. This is a deliberate exception to D-72's "Esc cancels". Ctrl / Cmd +
+tool. This is a deliberate exception to D-72's "Esc cancels" (as amended by
+ADR 0012 §6, which keeps Esc clearing the picks). Ctrl / Cmd +
 B, I, U toggle the whole note's format in the editor.
 
 **Edit handles** (ADR 0010 §7) on a selected text note:
@@ -376,6 +381,5 @@ for tags) and grips on the dimension line, text and witness ends.
 - The Revit bridge has to resolve anchors to Revit `Reference`s; until it
   does, associative dimensions are not sent.
 - The catalog's `create_tag` becomes `create_annotation_tag`.
-- Proposes one D-register entry ("Annotation: text notes, dimensions, tags
-  in Ferro's views and model; sheets stay with Revit"); the coordinator
-  numbers it at merge.
+- D-register entry D-85 ("Annotation: text notes, dimensions, tags in
+  Ferro's views and model; sheets stay with Revit"); §3.9 now points here.

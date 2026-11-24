@@ -150,8 +150,9 @@ tests (deviation ≤ `fit_tol`).
 New failure codes (stable): `ferro.geom.invalid_nurbs`,
 `ferro.geom.fit_failed`, `ferro.geom.no_intersection` (trim / extend /
 fillet / chamfer where the curves never meet), `ferro.geom.fillet_too_large`
-(radius or distance does not fit the curves), `ferro.geom.not_planar`
-(an operation that needs a plane got a non-planar curve and no plane).
+(radius or distance does not fit the curves). The existing
+`ferro.geom.not_planar` (`GeomError::NotPlanar`) is reused, not added,
+when an operation that needs a plane gets a non-planar curve and no plane.
 
 ### 4. How curves live in the document
 
@@ -177,7 +178,7 @@ fillet / chamfer where the curves never meet), `ferro.geom.fillet_too_large`
    profiles) accept `Nurbs` curves in their `Profile` like arcs; their
    solids are generated with the facet preset; areas are exact.
 4. **File format**: `Curve` variant `nurbs`, element kind `model_curve`,
-   category `lines`, relationship kind `drive` (§6). Files that use none of
+   category `model_lines`, relationship kind `drive` (§6). Files that use none of
    them are unchanged. The format version goes up by one with a no-op
    migration so older builds reject newer files with a version error
    instead of a parse error.
@@ -201,8 +202,9 @@ from phase 2; on planar faces they stay core algorithms (imprint exists).
    curve offset both sides (`algo::offset`) × height, side faces faceted at
    the facet preset with a smooth group; length and area are exact. A chain
    drawn with the wall tool makes one wall per chain curve, joined (as
-   today). A non-horizontal 3D path makes a `Form`-backed wall (ADR 0012 /
-   0015 own that method).
+   today). A base path that is not horizontal is refused with text until a
+   sloped-base wall model exists (ADR 0012 §9); a vertical free sketch is
+   ADR 0015's wall profile (wave C).
 2. **Rails.** Railings, beams, kerbs, gutters, pipes and sweeps follow a
    **rail**: a `CurveChain` in 3D. The profile frame is Roadlike (§5 phase
    2). These elements are defined by ADR 0015; this ADR fixes only the rail
@@ -337,5 +339,4 @@ the same rules (algorithms in core unless they need surfaces).
 - Railings / beams can ship at wave 1 with faceted sweeps and get exact
   kernel sweeps in phase 2 without a file change (the rail is the source).
 - Revit export of spline walls is approximate by design (Revit limit).
-- Open: the D-register entry for this ADR is assigned by the integrator
-  (parallel ADRs 0012–0018 land together).
+- D-register entry: D-83.
