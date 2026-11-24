@@ -315,18 +315,23 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
   - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>*
   - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection
-- [x] **M7-2 Logo and Start screen**
+- [x] **M7-2 Logo and Start screen** @agent-workspace-ui · branch `m7/workspace-ui`
   - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns`
   - [x] M7-2.2 Start screen: project templates, Open, recent projects; File → Home
-- [ ] **M7-3 View Cube and orbit style**
-  - [ ] M7-3.1 Clickable faces / edges / corners with animation, home
-  - [ ] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
-- [ ] **M7-4 Edit handles** (ArchiCAD pet palette)
-  - [ ] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
-  - [ ] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
-- [ ] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner)
-- [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals)
-- [ ] **M7-7 Core follow-ups (need their own ADR)**
+    - note: no Windows `.ico` / Linux PNG yet; a template leaves one undo step
+- [x] **M7-3 View Cube and orbit style** @agent-workspace-ui · branch `m7/workspace-ui`
+  - [x] M7-3.1 Clickable faces / edges / corners with animation, home
+  - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved
+    - note: orbit style and Home are saved; Perspective / Parallel is camera state, not saved
+- [x] **M7-4 Edit handles** (ArchiCAD pet palette) @agent-workspace-ui · branch `m7/workspace-ui`
+  - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands
+    - note: Mirror is shown disabled until M7-7.1; text bold / italic / case wait for a text element
+  - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release
+- [x] **M7-5 Type editing**: double-click → Form editing or type editing (Type panel with all types and counts, highlight instances, ghost the rest, banner) @agent-workspace-ui · branch `m7/workspace-ui`
+  - note: Apply layers re-creates the type (new uid) until core has `set_wall_type` / `set_floor_type`; door / window types need an opening-types ADR
+- [x] **M7-6 AI Console** dock panel (terminal style, history, inline tool calls / proposals) @agent-workspace-ui · branch `m7/workspace-ui`
+  - note: `/agents` lists agents that called Ferro Link this session, not live connections; history not kept across restarts
+- [ ] **M7-7 Core follow-ups (need their own ADR)** · note: not started; the UI shows Mirror / Align disabled until these land
   - [ ] M7-7.1 `mirror_elements` command + MCP tool
   - [ ] M7-7.2 `align_elements` command + MCP tool
   - [ ] M7-7.3 Loadable families, packaged family library, family editor
