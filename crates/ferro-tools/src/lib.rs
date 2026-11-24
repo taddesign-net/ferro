@@ -203,7 +203,7 @@ pub fn list() -> Vec<Value> {
             json!({"elements": ids("Element ids"), "vector": point("Displacement")}), &["elements", "vector"]),
         tool("rotate_elements", "Rotate elements about a vertical axis through `center`. Angle in degrees, counter-clockwise positive.",
             json!({"elements": ids("Element ids"), "center": point("Axis point"), "angle": {"type":"number","description":"Degrees"}}), &["elements", "center", "angle"]),
-        tool("mirror_elements", "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids. Walls, floors, doors and windows need a vertical plane (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
+        tool("mirror_elements", "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids; columns and beams become mirrored instances (L / C sections reflected), stairs keep climbing and their railings change side; grids, rooms, ceilings, roofs, family instances, annotations and model curves are reflected. Only Forms, model curves, reference planes and annotations take a plane that is not vertical (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
             json!({"elements": ids("Element ids"),
                    "axis": {"type":"object","description":"Mirror axis in plan","properties":{"start": point("Axis start"), "end": point("Axis end")},"required":["start","end"]},
                    "plane": {"type":"object","description":"Mirror plane","properties":{"point": point("A point on the plane"), "normal": point("Plane normal (any length)")},"required":["point","normal"]},
@@ -941,6 +941,8 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 }
                 ElementBody::ColumnType(_)
                 | ElementBody::Column(_)
+                | ElementBody::FoundationType(_)
+                | ElementBody::Foundation(_)
                 | ElementBody::BeamType(_)
                 | ElementBody::Beam(_)
                 | ElementBody::Grid(_)

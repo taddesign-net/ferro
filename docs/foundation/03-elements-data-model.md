@@ -753,9 +753,9 @@ leave no web, opening or bore fail with `ferro.geom.invalid_profile`.
 | Body (kind tag) | Category | Stored inputs |
 |---|---|---|
 | `ColumnType` (`column_type`) | `columns` or `structural_columns` (the category of its columns) | `profile`, `material` |
-| `Column` (`column`) | `columns`, `structural_columns` | `location` (base point in plan), `rotation` (section about +Z, rad), `base_offset`, `top: WallTop`, `slant: Option<{top}>` (structural only: plan position of the top) |
+| `Column` (`column`) | `columns`, `structural_columns` | `location` (base point in plan), `rotation` (section about +Z, rad), `base_offset`, `top: WallTop`, `slant: Option<{top}>` (structural only: plan position of the top), `mirrored` (section reflected across its v axis; set by `mirror_elements`, ADR 0017 §1.6; omitted when false) |
 | `BeamType` (`beam_type`) | `structural_framing` | `profile`, `material` |
-| `Beam` (`beam`) | `structural_framing` | `curve` (3D line or arc, z from the level), `usage` (`BeamUsage`: `beam`), `z_justification` (`top` default, `center`, `bottom`), `y_justification` (`left`, `center` default, `right`), `rotation` (section roll, rad) |
+| `Beam` (`beam`) | `structural_framing` | `curve` (3D line or arc, z from the level), `usage` (`BeamUsage`: `beam`), `z_justification` (`top` default, `center`, `bottom`), `y_justification` (`left`, `center` default, `right`), `rotation` (section roll, rad), `mirrored` (as for `Column`) |
 
 Rules:
 
@@ -783,3 +783,33 @@ Rules:
    columns and beams go as direct shapes of their category until the
    add-in carries profile families (ADR 0004 §1.5 fallback); grids and
    reference planes are native (`grid`, `reference_plane` operations).
+
+### Foundations (ADR 0015 §5, wave B)
+
+| Body (kind tag) | Category | Stored inputs |
+|---|---|---|
+| `FoundationType` (`foundation_type`) | `structural_foundation` | `foundation_kind` (`isolated`, `wall`, `slab`), `profile` (isolated: the pad in plan), `thickness`, `width` (wall: bearing footing) or `heel` / `toe` (wall: retaining footing), `structure` (slab layers), `material` |
+| `Foundation` (`foundation`) | `structural_foundation` | `foundation_kind`, `location` + `rotation` (isolated), `outline` + `holes` (slab), `offset`; the host wall of a wall foundation is `Element::host_id` |
+
+1. Every foundation hangs down from its top by its type's depth. The top of
+   an isolated footing or slab is its level + `offset`; the top of a wall
+   foundation is its wall's base + `offset`.
+2. A wall foundation follows its wall (its section is the wall's location
+   curve offset to the footing edges: lines, arcs and NURBS) and is
+   deleted with it. `width` centres a bearing footing on the wall; without
+   it the footing reaches `heel` beyond the wall's interior face and `toe`
+   beyond its exterior face.
+3. A foundation's kind is its type's; `set_element_type` swaps types of
+   the same kind only. Moves, rotations and mirrors move isolated footings
+   and slabs; a wall foundation goes with its wall. A deleted level is
+   absorbed into `offset`.
+4. A thickness, width or pad size under 0.5 mm fails with
+   `ferro.foundation.zero_size`; slab layers under 0.5 mm with
+   `ferro.floor.thin`; a wall foundation without a wall with
+   `ferro.foundation.no_host`; inputs of another kind with
+   `ferro.foundation.invalid_input`.
+5. Interop: IFC `IfcFooting` `.PAD_FOOTING.` / `.STRIP_FOOTING.` with
+   `Qto_FootingBaseQuantities`, and `IfcSlab` `.BASESLAB.` for a slab
+   (ADR 0015 §3). Revit: direct shapes of `OST_StructuralFoundation` until
+   the add-in creates isolated footings, `WallFoundation`s and foundation
+   slabs (ADR 0004 §1.5 fallback).

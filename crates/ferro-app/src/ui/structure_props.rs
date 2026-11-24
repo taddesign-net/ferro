@@ -1,6 +1,7 @@
-//! Properties rows of columns, beams, their types, grids and reference
-//! planes (ADR 0015 §5): read-only sizes in display units, and the type of
-//! a column or beam (a type swap is one `set_element_type`).
+//! Properties rows of columns, beams, foundations, their types, grids and
+//! reference planes (ADR 0015 §5): read-only sizes in display units, and
+//! the type of a column, beam or foundation (a type swap is one
+//! `set_element_type`).
 
 use crate::app::FerroApp;
 use crate::units;
@@ -62,6 +63,45 @@ impl FerroApp {
                 row(ui, "y-justification", format!("{:?}", b.y_justification));
                 row(ui, "Rotation", units::angle(u, b.rotation.rad()));
             }
+            ElementBody::FoundationType(t) => {
+                row(ui, "Kind", t.kind.name().to_string());
+                if let Some(p) = &t.profile {
+                    let (w, d) = p.extent();
+                    row(ui, "Pad", units::lengths(u, &[w, d]));
+                }
+                row(ui, "Thickness", units::length(u, t.depth()));
+                if t.kind == ferro_core::model::FoundationKind::Wall {
+                    match t.width {
+                        Some(w) => row(ui, "Width", units::length(u, w.mm())),
+                        None => row(
+                            ui,
+                            "Heel / toe",
+                            units::lengths(u, &[t.heel.mm(), t.toe.mm()]),
+                        ),
+                    }
+                }
+            }
+            ElementBody::Foundation(f) => {
+                self.profile_type_row(ui, e);
+                row(ui, "Kind", f.kind.name().to_string());
+                row(ui, "Offset", units::length(u, f.offset.mm()));
+                match f.kind {
+                    ferro_core::model::FoundationKind::Isolated => {
+                        row(ui, "Rotation", units::angle(u, f.rotation.rad()));
+                    }
+                    ferro_core::model::FoundationKind::Wall => {
+                        let host = e
+                            .host_id
+                            .and_then(|h| self.doc().get(h))
+                            .map(|h| h.label())
+                            .unwrap_or_else(|| "—".into());
+                        row(ui, "Wall", host);
+                    }
+                    ferro_core::model::FoundationKind::Slab => {
+                        row(ui, "Outline", format!("{} points", f.outline.len()));
+                    }
+                }
+            }
             ElementBody::Grid(g) => {
                 row(ui, "Length", units::length(u, g.length()));
                 row(ui, "Segments", g.curves.len().to_string());
@@ -89,15 +129,21 @@ impl FerroApp {
         }
     }
 
-    /// Type combo of a column (types of its category) or beam.
+    /// Type combo of a column (types of its category), beam or foundation
+    /// (types of its kind).
     fn profile_type_row(&mut self, ui: &mut egui::Ui, e: &Element) {
         let is_column = matches!(e.body, ElementBody::Column(_));
+        let foundation_kind = match &e.body {
+            ElementBody::Foundation(f) => Some(f.kind),
+            _ => None,
+        };
         let types: Vec<(ElementId, String)> = self
             .doc()
             .elements()
             .filter(|t| match t.body {
                 ElementBody::ColumnType(_) => is_column && t.category == e.category,
-                ElementBody::BeamType(_) => !is_column,
+                ElementBody::BeamType(_) => matches!(e.body, ElementBody::Beam(_)),
+                ElementBody::FoundationType(ref ft) => Some(ft.kind) == foundation_kind,
                 _ => false,
             })
             .map(|t| (t.id, t.label()))

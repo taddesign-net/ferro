@@ -1,0 +1,16 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "w1", "tool": "create_wall", "args": {"start": [0, 0], "end": ["8m", 0], "level": {"$ref": "l1.result.element"}, "height": "3m"}},
+  {"id": "w2", "tool": "create_arc_wall", "args": {"start": ["8m", 0], "mid": ["10m", "3m"], "end": ["8m", "6m"], "level": {"$ref": "l1.result.element"}, "height": "3m"}},
+  {"tool": "create_foundation", "args": {"kind": "wall", "wall": {"$ref": "w1.result.element"}}},
+  {"id": "rt", "tool": "create_foundation_type", "args": {"name": "Retaining 600 / 300", "kind": "wall", "heel": "600mm", "toe": "300mm", "thickness": "400mm"}},
+  {"tool": "create_foundation", "args": {"foundation_type": {"$ref": "rt.result.element"}, "wall": {"$ref": "w2.result.element"}}},
+  {"id": "pt", "tool": "create_foundation_type", "args": {"name": "Pad 2000 x 1200", "kind": "isolated", "profile": {"shape": "rectangle", "w": "2m", "d": "1.2m"}, "thickness": "600mm"}},
+  {"id": "p1", "tool": "create_foundation", "args": {"foundation_type": {"$ref": "pt.result.element"}, "location": ["4m", "4m"], "rotation": 30, "level": {"$ref": "l1.result.element"}, "offset": "-300mm"}},
+  {"tool": "create_foundation", "args": {"kind": "isolated", "location": ["2m", "4m"], "level": {"$ref": "l1.result.element"}}},
+  {"id": "st", "tool": "create_foundation_type", "args": {"name": "Raft 500", "kind": "slab", "layers": [{"function": "structure", "thickness": "400mm"}, {"function": "substrate", "thickness": "100mm"}]}},
+  {"tool": "create_foundation", "args": {"foundation_type": {"$ref": "st.result.element"}, "outline": [["-12m", 0], ["-2m", 0], ["-2m", "8m"], ["-12m", "8m"]],
+    "holes": [[["-8m", "2m"], ["-6m", "2m"], ["-6m", "4m"], ["-8m", "4m"]]], "level": {"$ref": "l1.result.element"}, "offset": "-150mm"}},
+  {"tool": "move_elements", "args": {"elements": [{"$ref": "w1.result.element"}], "vector": [0, "-500mm", 0]}},
+  {"tool": "mirror_elements", "args": {"elements": [{"$ref": "p1.result.element"}], "axis": {"start": ["6m", 0], "end": ["6m", "1m"]}, "copy": true}}
+]

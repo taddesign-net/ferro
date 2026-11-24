@@ -6,10 +6,11 @@
 //! through a `mid` point, end to end), `through_points` (an interpolated
 //! curve) or `control_points` (a control-point curve), the last two with a
 //! `degree` (default 3). Degree 1 is the polyline through the points; higher
-//! degrees are NURBS, which wait for `NurbsCurve` (M7-7.11.1) and fail with
-//! `ferro.model.nurbs_unsupported` until then.
+//! degrees are one NURBS curve (interpolated: Rhino InterpCrv; control
+//! points: Rhino Curve, periodic when `closed`).
 
 use super::{Command, CommandError, CommandOutput, Transaction};
+use crate::algo;
 use crate::geom::{Arc, Curve, Line};
 use crate::math::Point3;
 use crate::model::{Category, ElementBody, ElementId, ModelCurve};
@@ -59,9 +60,9 @@ fn degenerate(message: impl Into<String>) -> CommandError {
 /// # Errors
 /// `ferro.model.invalid_curve_input` when not exactly one of `curves`,
 /// `through_points` and `control_points` is given; `ferro.geom.degenerate`
-/// for fewer than 2 points (3 when `closed`) or a degree outside 1 to
-/// [`MAX_DEGREE`]; `ferro.model.nurbs_unsupported` for degree 2 and up; the
-/// codes of [`ModelCurve::from_curves`] and [`CurvePoints::curve`].
+/// for fewer than 2 points (3 when `closed`), two consecutive points within
+/// `VERTEX_TOL` or a degree outside 1 to [`MAX_DEGREE`]; the codes of
+/// [`ModelCurve::from_curves`] and [`CurvePoints::curve`].
 fn chain(
     curves: &[CurvePoints],
     through_points: &[Point3],
@@ -105,12 +106,14 @@ fn chain(
         ));
     }
     if degree > 1 {
-        return Err(CommandError::new(
-            "ferro.model.nurbs_unsupported",
-            format!(
-                "a degree {degree} curve is a NURBS curve, not supported yet (M7-7.11.1); degree 1 gives the polyline through the points"
-            ),
-        ));
+        let d = degree as usize;
+        let c = match (through_points.is_empty(), closed) {
+            (false, false) => algo::interpolate_points(points, d, None)?,
+            (false, true) => algo::interpolate_closed(points, d)?,
+            (true, false) => algo::curve_from_control_points(points, d)?,
+            (true, true) => algo::closed_curve_from_control_points(points, d)?,
+        };
+        return Ok(ModelCurve::from_curves(vec![Curve::Nurbs(c)])?);
     }
     let segs = if closed { n } else { n - 1 };
     let cs = (0..segs)

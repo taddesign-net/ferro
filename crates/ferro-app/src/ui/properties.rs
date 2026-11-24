@@ -342,6 +342,8 @@ impl FerroApp {
                     }
                     ElementBody::ColumnType(_)
                     | ElementBody::Column(_)
+                    | ElementBody::FoundationType(_)
+                    | ElementBody::Foundation(_)
                     | ElementBody::BeamType(_)
                     | ElementBody::Beam(_)
                     | ElementBody::Grid(_)

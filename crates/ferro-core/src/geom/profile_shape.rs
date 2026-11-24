@@ -293,6 +293,30 @@ impl ProfileShape {
         })
     }
 
+    /// The section reflected across its v axis (u → −u; a mirrored column
+    /// or beam, ADR 0017 §1.6). Shapes symmetric about v come back
+    /// unchanged; `l`, `c` and `custom` come back as a `custom` outline
+    /// with its winding kept. Fails as [`ProfileShape::validate`].
+    pub fn mirrored_u(&self) -> Result<ProfileShape, ProfileShapeError> {
+        if !matches!(
+            self,
+            ProfileShape::L { .. } | ProfileShape::C { .. } | ProfileShape::Custom { .. }
+        ) {
+            self.validate()?;
+            return Ok(self.clone());
+        }
+        let flip = |l: &Vec<Point2>| -> Vec<Point2> {
+            l.iter().rev().map(|q| Point2::new(-q.x, q.y)).collect()
+        };
+        Ok(match self.section()? {
+            Section::Polygons(o, hs) => ProfileShape::Custom {
+                outer: flip(&o),
+                holes: hs.iter().map(flip).collect(),
+            },
+            Section::Circles(..) => self.clone(),
+        })
+    }
+
     /// The section on `plane`: `u` along the plane X axis, `v` along its Y
     /// axis, the section origin at the plane origin. Outer loop
     /// counter-clockwise about the plane normal. Fails as

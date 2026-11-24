@@ -44,6 +44,8 @@ pub struct ColumnSlant {
 /// ignored; the base sits at level + `base_offset`). `rotation` turns the
 /// section's u axis from +X about +Z (radians). `top` is a fixed height or
 /// a level + offset. `slant` (structural columns only) moves the top in plan.
+/// `mirrored` reflects the section across its v axis (Revit *Mirrored*,
+/// set by `mirror_elements`, ADR 0017 §1.6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Column {
     pub location: Point3,
@@ -54,6 +56,8 @@ pub struct Column {
     pub top: WallTop,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slant: Option<ColumnSlant>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirrored: bool,
     /// Derived geometry (regenerated).
     #[serde(default)]
     pub geometry: Body,
@@ -141,7 +145,13 @@ pub fn column_body(doc: &Document, e: &Element, c: &Column) -> Result<Body, GenI
             e.id,
         )
     })?;
-    let profile = column_profile(doc, e)
+    let mut shape = column_profile(doc, e);
+    if c.mirrored {
+        shape = shape
+            .mirrored_u()
+            .map_err(|err| GenIssue::error(err.code(), format!("{}: {err}", e.label()), e.id))?;
+    }
+    let profile = shape
         .profile(&plane)
         .map_err(|err| GenIssue::error(err.code(), format!("{}: {err}", e.label()), e.id))?;
     let (body, _) = extrude_profile(&profile, axis.length())
@@ -217,6 +227,7 @@ mod tests {
                 height: Length::from_mm(height),
             },
             slant: None,
+            mirrored: false,
             geometry: Body::default(),
         }
     }

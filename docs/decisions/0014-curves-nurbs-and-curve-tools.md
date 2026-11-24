@@ -241,12 +241,21 @@ people get the same result.
 | `blend_curves` | Add a G1 / G2 blend curve between two curve ends |
 | `offset_curves` | Offset on a plane: distance, side or both sides, cap, corner style (sharp / round / chamfer) |
 | `rebuild_curves` | Rebuild to a point count and degree, or simplify to lines / arcs |
-| `divide_curves` | Create `ReferencePoint`s along curves by count or length |
+| `divide_curves` | Division points along curves by count or length, returned as `points` (snap marks, array input); `split` also splits the curves there (amended wave 3: no `ReferencePoint` element exists yet, so none is created) |
 
 New standard verbs (glossary §5.5): `trim`, `extend`, `merge`, `fillet`,
 `chamfer`, `blend`, `rebuild`, `divide`. **`join` is not used for curves**:
 it stays the `RelationshipKind` of joined elements, so Rhino's Join is
 `merge_curves`.
+
+Amendment (wave 3, M7-7.11.7). Positions along a chain are fractions
+of its length (`params`) or the nearest point to a given point. A command
+that cuts a model curve keeps the element for the first piece and copies
+it (category, level, host, name, parameters) for the others, so a
+driving curve keeps its `drive` row. `trim_curves` takes
+`picks: [{curve, point}]`; `blend_curves` takes `first` / `second`
+`{curve, end}`. `ferro.model.nurbs_unsupported` is retired (no longer
+raised) now that `create_model_curve` builds NURBS curves.
 
 ### 8. Curve tools (drawing-tools, app)
 

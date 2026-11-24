@@ -7,10 +7,12 @@ use super::annotation_commands::*;
 use super::bim_commands::*;
 use super::ceiling_commands::*;
 use super::curve_commands::*;
+use super::curve_edit_commands::*;
 use super::datum_commands::*;
 use super::design_option_commands::*;
 use super::family_commands::*;
 use super::form_commands::*;
+use super::foundation_commands::*;
 use super::geometry_source::*;
 use super::mirror_align_commands::*;
 use super::parameter_commands::*;
@@ -382,6 +384,15 @@ pub(super) fn transform_elements(
                 Ok(())
             }
             ElementBody::Beam(b) => transform_beam(b, t),
+            ElementBody::FoundationType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            // A wall foundation follows its wall.
+            ElementBody::Foundation(_) if e.host_id.is_some() => Ok(()),
+            ElementBody::Foundation(f) => {
+                super::foundation_commands::transform_foundation(f, t, dz);
+                Ok(())
+            }
             ElementBody::Grid(g) => transform_grid(g, t, dz),
             ElementBody::ReferencePlane(r) => {
                 transform_reference_plane(r, t);
@@ -938,6 +949,20 @@ any_command!(
     SetAnnotationTagType,
     CreateModelCurve,
     SetModelCurve,
+    SplitCurves,
+    TrimCurves,
+    ExtendCurves,
+    MergeCurves,
+    FilletCurves,
+    ChamferCurves,
+    BlendCurves,
+    OffsetCurves,
+    RebuildCurves,
+    DivideCurves,
+    CreateFoundationType,
+    SetFoundationType,
+    CreateFoundation,
+    SetFoundation,
 );
 
 impl AnyCommand {

@@ -62,7 +62,8 @@ pub struct BeamType {
 /// A beam instance. Reference level = `Element::level_id`, type =
 /// `Element::type_id`. `curve` is a 3D line or arc whose z is measured from
 /// the level (the slope follows the points). `rotation` rolls the section
-/// about the curve (radians).
+/// about the curve (radians). `mirrored` reflects the section across its v
+/// axis (Revit *Mirrored*, set by `mirror_elements`, ADR 0017 §1.6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Beam {
     pub curve: Curve,
@@ -74,6 +75,8 @@ pub struct Beam {
     pub y_justification: YJustification,
     #[serde(default)]
     pub rotation: Angle,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirrored: bool,
     /// Derived geometry (regenerated).
     #[serde(default)]
     pub geometry: Body,
@@ -158,11 +161,14 @@ pub fn beam_body(doc: &Document, e: &Element, b: &Beam) -> Result<Body, GenIssue
     }
     let z = level_elevation(doc, e.level_id);
     let lift = Vec3::new(0.0, 0.0, z);
-    let profile = beam_profile(doc, e);
-    let off = justification(b, &profile);
     let shape_err = |err: crate::geom::ProfileShapeError| {
         GenIssue::error(err.code(), format!("{}: {err}", e.label()), e.id)
     };
+    let mut profile = beam_profile(doc, e);
+    if b.mirrored {
+        profile = profile.mirrored_u().map_err(shape_err)?;
+    }
+    let off = justification(b, &profile);
     let pts: Vec<Point3> = b.curve.tessellate().into_iter().map(|p| p + lift).collect();
     if let Curve::Line(_) = b.curve {
         let (s, t) = (pts[0], pts[pts.len() - 1]);
@@ -318,6 +324,7 @@ mod tests {
             z_justification: ZJustification::Top,
             y_justification: YJustification::Center,
             rotation: Angle::ZERO,
+            mirrored: false,
             geometry: Body::default(),
         }
     }

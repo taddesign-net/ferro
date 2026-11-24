@@ -784,6 +784,65 @@ fn arc_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
     Ok(body)
 }
 
+/// Body of a wall on a horizontal NURBS location curve (ADR 0014 §6.1):
+/// the curve offset to both faces within `VERTEX_TOL`, closed by straight
+/// ends and extruded to the wall height; side faces are faceted at the
+/// facet preset. Fails with `ferro.wall.not_horizontal`,
+/// `ferro.algo.unsupported` (a closed NURBS wall) or the offset's
+/// `ferro.geom.*` code (`offset_too_large` when the wall is thicker than
+/// the curve's radius of curvature).
+fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
+    let Curve::Nurbs(n) = &lay.curve else {
+        return Err(GenIssue::error(
+            "ferro.wall.too_short",
+            "not a NURBS curve",
+            id,
+        ));
+    };
+    let geo = |e: crate::geom::GeomError| GenIssue::error(e.code(), e.to_string(), id);
+    let z = n.control_points().first().map_or(0.0, |p| p.z);
+    if n.control_points()
+        .iter()
+        .any(|p| (p.z - z).abs() > tol::VERTEX_TOL)
+    {
+        return Err(GenIssue::error(
+            "ferro.wall.not_horizontal",
+            "wall curve must lie in a horizontal plane",
+            id,
+        ));
+    }
+    if n.is_closed() {
+        return Err(GenIssue::error(
+            "ferro.algo.unsupported",
+            "a wall on a closed NURBS curve is not supported; split the curve",
+            id,
+        ));
+    }
+    let lift = crate::math::Transform::translation(Vec3::new(0.0, 0.0, lay.z0 - z));
+    let c = lay.curve.transformed(&lift).map_err(geo)?;
+    let plane = Plane::horizontal(lay.z0);
+    let face = |off: f64| -> Result<Curve, GenIssue> {
+        if off.abs() <= tol::VERTEX_TOL {
+            return Ok(c.clone());
+        }
+        crate::algo::offset_curve(&c, off, &plane, tol::VERTEX_TOL)
+            .map(|o| o.curve)
+            .map_err(geo)
+    };
+    let (el, il) = (face(lay.ext)?, face(lay.int)?);
+    let lp = CurveLoop::from_curves(vec![
+        el.clone(),
+        Curve::Line(Line::from_points(el.end(), il.end()).map_err(geo)?),
+        il.reversed(),
+        Curve::Line(Line::from_points(il.start(), el.start()).map_err(geo)?),
+    ])
+    .map_err(geo)?;
+    let profile = Profile::from_loops(plane, lp, vec![]).map_err(geo)?;
+    let (body, _) = extrude_profile(&profile, lay.height())
+        .map_err(|e| GenIssue::error(e.code(), e.to_string(), id))?;
+    Ok(body)
+}
+
 /// Display geometry of an opening: a door leaf or a glass pane.
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
     let (s, d, n) = lay.frame()?;
@@ -878,6 +937,8 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::RoomSeparationLine(_)
             | ElementBody::ColumnType(_)
             | ElementBody::Column(_)
+            | ElementBody::FoundationType(_)
+            | ElementBody::Foundation(_)
             | ElementBody::BeamType(_)
             | ElementBody::Beam(_)
             | ElementBody::Grid(_)
@@ -1019,11 +1080,12 @@ fn generate_full(
                 out.issues.append(&mut issues);
                 arc_wall(lay, *id)
             }
-            Curve::Nurbs(_) => Err(GenIssue::error(
-                "ferro.algo.unsupported",
-                "walls on NURBS location curves are not supported yet",
-                *id,
-            )),
+            Curve::Nurbs(_) => {
+                let mut issues = Vec::new();
+                resolve_cuts(doc, e, lay, (0.0, 0.0), &mut issues, &family_cuts);
+                out.issues.append(&mut issues);
+                nurbs_wall(lay, *id)
+            }
         };
         match result {
             Ok(body) => {
@@ -1070,6 +1132,12 @@ fn generate_full(
             },
             // Structure and datums (ADR 0015 §5).
             ElementBody::Column(c) => match super::column::column_body(doc, e, c) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Foundation(f) => match super::foundation::foundation_body(doc, e, f) {
                 Ok(body) => {
                     out.bodies.insert(e.id, body);
                 }
@@ -1314,6 +1382,7 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::RoomSeparationLine(l) => l.geometry = body,
         ElementBody::Column(c) => c.geometry = body,
         ElementBody::Beam(b) => b.geometry = body,
+        ElementBody::Foundation(f) => f.geometry = body,
         _ => {}
     }
 }

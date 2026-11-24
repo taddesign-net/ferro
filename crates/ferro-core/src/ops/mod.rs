@@ -29,8 +29,10 @@ pub mod view_commands;
 pub mod annotation_commands;
 pub mod ceiling_commands;
 pub mod curve_commands;
+pub mod curve_edit_commands;
 pub mod datum_commands;
 pub mod family_commands;
+pub mod foundation_commands;
 pub mod railing_commands;
 pub mod roof_commands;
 pub mod room_commands;
@@ -65,6 +67,8 @@ mod material_tests;
 #[cfg(test)]
 mod mirror_align_tests;
 #[cfg(test)]
+mod mirror_body_tests;
+#[cfg(test)]
 mod phase_tests;
 #[cfg(test)]
 mod pin_tests;
@@ -88,10 +92,14 @@ mod annotation_tests;
 #[cfg(test)]
 mod circulation_tests;
 #[cfg(test)]
+mod curve_edit_tests;
+#[cfg(test)]
 mod curve_tests;
 #[cfg(test)]
 mod envelope_tests;
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod foundation_tests;
 #[cfg(test)]
 mod structure_tests;

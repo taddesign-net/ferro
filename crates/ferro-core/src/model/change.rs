@@ -129,7 +129,7 @@ pub fn visit_element_refs<E>(
         // Profile types (ADR 0015 §5): the type material.
         if matches!(
             body.get("kind").and_then(Value::as_str),
-            Some("column_type" | "beam_type")
+            Some("column_type" | "beam_type" | "foundation_type")
         ) {
             if let Some(m) = body.get_mut("material").filter(|m| !m.is_null()) {
                 f(m, false)?;

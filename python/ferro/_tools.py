@@ -296,8 +296,11 @@ def mirror_elements(
     in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or
     `plane` (any plane: point + normal). Mirrored walls keep their exterior on the
     mirrored side (the wall is reversed, its doors / windows follow, join states swap),
-    floors keep their outline winding, Forms keep outward faces and face ids. Walls,
-    floors, doors and windows need a vertical plane
+    floors keep their outline winding, Forms keep outward faces and face ids; columns
+    and beams become mirrored instances (L / C sections reflected), stairs keep climbing
+    and their railings change side; grids, rooms, ceilings, roofs, family instances,
+    annotations and model curves are reflected. Only Forms, model curves, reference
+    planes and annotations take a plane that is not vertical
     (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors
     copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns
     {elements} (the new ids with copy).
@@ -2391,6 +2394,273 @@ def diff_documents(*, from_: Optional[Any] = None, to: Optional[Any] = None) -> 
     if to is not None:
         args["to"] = to
     return _call("diff_documents", args)
+
+
+def create_foundation_type(
+    *,
+    name: str,
+    kind: Literal["isolated", "wall", "slab"],
+    heel: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    thickness: Optional[Length] = None,
+    toe: Optional[Length] = None,
+    width: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Create a foundation type (category structural_foundation) of `kind`. isolated:
+    `profile` (the pad in plan, default 1.5 x 1.5 m rectangle) and `thickness` (default
+    500 mm). wall: `thickness` (default 300) and either `width` (bearing footing centred
+    under the wall, default 900) or `heel` / `toe` (retaining footing reaching heel
+    beyond the wall's interior face and toe beyond its exterior face). slab: `layers`,
+    else one layer of `thickness` (default 300). Fails with ferro.foundation.zero_size
+    (a size under 0.5 mm), ferro.floor.thin (slab layers),
+    ferro.foundation.invalid_input (a size of another kind), ferro.model.duplicate_name.
+    Returns {element}.
+
+    Args:
+        name: Text.
+        kind: isolated: pad footing (Revit isolated foundation); wall: strip footing
+            under a wall; slab: foundation slab / raft. One of: isolated, wall, slab.
+        heel: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Slab layers, top to bottom. Each item: {function: Literal["structure",
+            "substrate", "insulation", "finish", "membrane"], material?: ElementId,
+            thickness: length mm}. Optional.
+        material: Optional material id. Optional.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        toe: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "kind": kind}
+    if heel is not None:
+        args["heel"] = heel
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if profile is not None:
+        args["profile"] = profile
+    if thickness is not None:
+        args["thickness"] = thickness
+    if toe is not None:
+        args["toe"] = toe
+    if width is not None:
+        args["width"] = width
+    return _call("create_foundation_type", args)
+
+
+def set_foundation_type(
+    *,
+    foundation_type: ElementId,
+    heel: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    thickness: Optional[Length] = None,
+    toe: Optional[Length] = None,
+    width: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a foundation type in place (Revit Edit Type): same id, uid and kind; its
+    foundations regenerate. Omitted fields keep their value; `width` makes a wall
+    footing bearing, `heel` / `toe` retaining. Returns {element, instances}.
+
+    Args:
+        foundation_type: Foundation type id.
+        heel: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Slab layers, top to bottom. Each item: {function: Literal["structure",
+            "substrate", "insulation", "finish", "membrane"], material?: ElementId,
+            thickness: length mm}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        toe: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"foundation_type": foundation_type}
+    if heel is not None:
+        args["heel"] = heel
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if profile is not None:
+        args["profile"] = profile
+    if thickness is not None:
+        args["thickness"] = thickness
+    if toe is not None:
+        args["toe"] = toe
+    if width is not None:
+        args["width"] = width
+    return _call("set_foundation_type", args)
+
+
+def create_foundation(
+    *,
+    foundation_type: Optional[ElementId] = None,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    kind: Optional[Literal["isolated", "wall", "slab"]] = None,
+    level: Optional[ElementId] = None,
+    location: Optional[Point] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    outline: Optional[Sequence[Point]] = None,
+    rotation: Optional[Length] = None,
+    wall: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Create a foundation (category structural_foundation; IFC IfcFooting / IfcSlab
+    BASESLAB). Its kind is its foundation_type's, else `kind` (a default type is made on
+    demand). isolated: `location` (plan point) and `rotation` (degrees); top at level +
+    offset, hanging down by the type thickness. wall: `wall` (the host: it follows the
+    wall and is deleted with it); top at the wall's base + offset. slab: `outline` (+
+    `holes`); top at level + offset. Fails with ferro.foundation.invalid_input (no kind,
+    or inputs of another kind), ferro.foundation.no_host (`wall` is not a wall),
+    ferro.model.wrong_type. Returns {element}.
+
+    Args:
+        foundation_type: Foundation type id. Optional.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        kind: isolated: pad footing (Revit isolated foundation); wall: strip footing
+            under a wall; slab: foundation slab / raft. One of: isolated, wall, slab.
+            Optional.
+        level: Level id. Optional.
+        location: Pad centre in plan. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        outline: List of points [x, y, z] in millimetres. Each: Outline vertex (z
+            ignored). minItems=3. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        wall: Host wall id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if foundation_type is not None:
+        args["foundation_type"] = foundation_type
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if kind is not None:
+        args["kind"] = kind
+    if level is not None:
+        args["level"] = level
+    if location is not None:
+        args["location"] = location
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if outline is not None:
+        args["outline"] = outline
+    if rotation is not None:
+        args["rotation"] = rotation
+    if wall is not None:
+        args["wall"] = wall
+    return _call("create_foundation", args)
+
+
+def set_foundation(
+    *,
+    foundation: ElementId,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    location: Optional[Point] = None,
+    offset: Optional[Length] = None,
+    outline: Optional[Sequence[Point]] = None,
+    rotation: Optional[Length] = None,
+    wall: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Change a foundation; omitted fields keep their value: location / rotation
+    (isolated), wall (wall foundation: move it to another wall), outline / holes (slab),
+    offset. Swap its type with set_element_type (same kind). Moving a pinned foundation
+    is refused (ferro.model.pinned).
+
+    Args:
+        foundation: Foundation id.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        location: Pad centre in plan. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        outline: List of points [x, y, z] in millimetres. Each: Outline vertex (z
+            ignored). minItems=3. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        wall: Host wall id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"foundation": foundation}
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if location is not None:
+        args["location"] = location
+    if offset is not None:
+        args["offset"] = offset
+    if outline is not None:
+        args["outline"] = outline
+    if rotation is not None:
+        args["rotation"] = rotation
+    if wall is not None:
+        args["wall"] = wall
+    return _call("set_foundation", args)
 
 
 def create_column_type(
@@ -5449,21 +5719,20 @@ def create_model_curve(
     `control_points`. Points are 3D (z kept). `host`: the Form being edited when the
     curve is drawn in it (deleted with that Form). Returns {element, length_mm}. Fails
     with ferro.model.invalid_curve_input, ferro.geom.loop_not_connected (a gap in
-    `curves`), ferro.geom.short_curve, ferro.geom.degenerate or
-    ferro.model.nurbs_unsupported.
+    `curves`), ferro.geom.short_curve, ferro.geom.degenerate (also two consecutive
+    points within 0.01 mm) or ferro.geom.invalid_nurbs.
 
     Args:
-        closed: through_points / control_points: close the curve back to the first
-            point. Optional.
+        closed: through_points / control_points: close the curve back to the first point
+            (a closed control-point NURBS curve is periodic). Optional.
         control_points: Control points (Rhino Curve). List of points [x, y, z] in
             millimetres. Each: Point. Optional.
         curves: Exact curves end to end (each end within 0.01 mm of the next start): a
             line {start, end} or the arc {start, mid, end} through mid.. Each item:
             {end: Point, mid?: Point, start: Point}. Optional.
         degree: Degree for through_points / control_points, default 3. Degree 1 is the
-            polyline through the points; degree 2 and up (NURBS) fail with
-            ferro.model.nurbs_unsupported until NURBS curves land. minimum=1.
-            maximum=11. Optional.
+            polyline through the points; degree 2 and up give one NURBS curve (lowered
+            to fit when there are few points). minimum=1. maximum=11. Optional.
         host: Form id the curve is drawn in. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
@@ -5516,17 +5785,16 @@ def set_model_curve(
 
     Args:
         model_curve: Model curve id.
-        closed: through_points / control_points: close the curve back to the first
-            point. Optional.
+        closed: through_points / control_points: close the curve back to the first point
+            (a closed control-point NURBS curve is periodic). Optional.
         control_points: Control points (Rhino Curve). List of points [x, y, z] in
             millimetres. Each: Point. Optional.
         curves: Exact curves end to end (each end within 0.01 mm of the next start): a
             line {start, end} or the arc {start, mid, end} through mid.. Each item:
             {end: Point, mid?: Point, start: Point}. Optional.
         degree: Degree for through_points / control_points, default 3. Degree 1 is the
-            polyline through the points; degree 2 and up (NURBS) fail with
-            ferro.model.nurbs_unsupported until NURBS curves land. minimum=1.
-            maximum=11. Optional.
+            polyline through the points; degree 2 and up give one NURBS curve (lowered
+            to fit when there are few points). minimum=1. maximum=11. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -5554,6 +5822,392 @@ def set_model_curve(
     if through_points is not None:
         args["through_points"] = through_points
     return _call("set_model_curve", args)
+
+
+def split_curves(
+    *,
+    curves: Sequence[int],
+    cutters: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    params: Optional[Sequence[float]] = None,
+    points: Optional[Sequence[Point]] = None,
+) -> Dict[str, Any]:
+    """Split model curves (Rhino Split / Explode): at `params` (fractions of each
+    curve's length, 0..1 exclusive), at the points of the curve nearest `points`, or
+    where the model curves `cutters` meet them; with none of these, a chain is split
+    into its separate curves. Each curve keeps its first piece; the other pieces are new
+    model curves. Returns {elements}.
+
+    Args:
+        curves: Model curve ids.
+        cutters: Model curves that cut. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        params: Fractions of the length, e.g. [0.5]. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Split point. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if cutters is not None:
+        args["cutters"] = cutters
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if params is not None:
+        args["params"] = params
+    if points is not None:
+        args["points"] = points
+    return _call("split_curves", args)
+
+
+def trim_curves(
+    *,
+    picks: Sequence[Dict[str, Any]],
+    cutters: Sequence[int],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Trim model curves (Rhino Trim): for each pick, remove the part of its curve
+    nearest the pick point, the parts being bounded by where the `cutters` (model
+    curves) meet it. A curve left with nothing is deleted. Returns {elements, deleted}.
+    Fails with ferro.geom.no_intersection when no cutter meets the curve.
+
+    Args:
+        picks: Each item: {curve: ElementId, point: Point}.
+        cutters: Model curves that cut.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"picks": picks, "cutters": cutters}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("trim_curves", args)
+
+
+def extend_curves(
+    *,
+    curves: Sequence[int],
+    curve_end: Literal["start", "end"],
+    boundaries: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    length: Optional[Length] = None,
+    style: Optional[Literal["line", "arc", "smooth"]] = None,
+) -> Dict[str, Any]:
+    """Extend model curves at `curve_end` (start or end; Rhino Extend): by `length`, or
+    to the first of the model curves `boundaries` the extension meets. style: line
+    (along the end tangent), arc (along the end curvature) or smooth (the curve's own
+    continuation, default). An extension under 0.5 mm fails with ferro.geom.short_curve.
+    Returns {elements}.
+
+    Args:
+        curves: Model curve ids.
+        curve_end: One of: start, end.
+        boundaries: Model curves to extend to. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        length: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        style: One of: line, arc, smooth. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "curve_end": curve_end}
+    if boundaries is not None:
+        args["boundaries"] = boundaries
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if length is not None:
+        args["length"] = length
+    if style is not None:
+        args["style"] = style
+    return _call("extend_curves", args)
+
+
+def merge_curves(
+    *,
+    curves: Sequence[int],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Combine touching model curves into chains (Rhino Join): ends within 0.01 mm are
+    connected, curves reversed as needed. Each chain keeps the first of its curves; the
+    others are deleted. Returns {elements, deleted}.
+
+    Args:
+        curves: Model curve ids.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("merge_curves", args)
+
+
+def fillet_curves(
+    *,
+    curves: Sequence[int],
+    radius: Length,
+    in_design_option: Optional[Any] = None,
+    join: Optional[bool] = None,
+    picks: Optional[Sequence[Point]] = None,
+    plane: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Fillet model curves (Rhino Fillet / FilletCorners): two curves are trimmed (lines
+    extended if needed) and connected by an arc of `radius` at the corner nearest the
+    `picks` (one point per curve, default each curve's middle); one curve gets every
+    sharp corner filleted. radius 0 trims them to meet. join: true makes one curve.
+    Returns {elements, deleted}. Fails with ferro.geom.fillet_too_large,
+    ferro.geom.no_intersection or ferro.geom.not_planar.
+
+    Args:
+        curves: One or two model curve ids.
+        radius: Length: number = millimetres, or a string with units ("3m", "300cm").
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        join: True or False. Optional.
+        picks: List of points [x, y, z] in millimetres. Each: Pick. maxItems=2.
+            Optional.
+        plane: Fillet plane (default: the curves' plane). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "radius": radius}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if join is not None:
+        args["join"] = join
+    if picks is not None:
+        args["picks"] = picks
+    if plane is not None:
+        args["plane"] = plane
+    return _call("fillet_curves", args)
+
+
+def chamfer_curves(
+    *,
+    curves: Sequence[int],
+    distance: Length,
+    in_design_option: Optional[Any] = None,
+    join: Optional[bool] = None,
+    picks: Optional[Sequence[Point]] = None,
+    second_distance: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Chamfer model curves (Rhino Chamfer): as fillet_curves with a straight cut
+    `distance` along the first curve and `second_distance` (default the same) along the
+    second from their corner; one curve gets every sharp corner chamfered. Returns
+    {elements, deleted}.
+
+    Args:
+        curves: One or two model curve ids.
+        distance: Length: number = millimetres, or a string with units ("3m", "300cm").
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        join: True or False. Optional.
+        picks: List of points [x, y, z] in millimetres. Each: Pick. maxItems=2.
+            Optional.
+        second_distance: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "distance": distance}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if join is not None:
+        args["join"] = join
+    if picks is not None:
+        args["picks"] = picks
+    if second_distance is not None:
+        args["second_distance"] = second_distance
+    return _call("chamfer_curves", args)
+
+
+def blend_curves(
+    *,
+    first: Dict[str, Any],
+    second: Dict[str, Any],
+    bulges: Optional[Sequence[float]] = None,
+    continuity: Optional[Literal["g1", "g2"]] = None,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Add a smooth blend curve (Rhino BlendCrv) from one model curve end to another,
+    tangent (g1) or tangent and curvature continuous (g2, default). bulges [a, b]
+    (default [1, 1]) stretch it along each end tangent. Returns {element, length_mm}.
+
+    Args:
+        first: JSON object.
+        second: JSON object.
+        bulges: minItems=2. maxItems=2. Optional.
+        continuity: One of: g1, g2. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"first": first, "second": second}
+    if bulges is not None:
+        args["bulges"] = bulges
+    if continuity is not None:
+        args["continuity"] = continuity
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("blend_curves", args)
+
+
+def offset_curves(
+    *,
+    curves: Sequence[int],
+    distance: Length,
+    both_sides: Optional[bool] = None,
+    cap: Optional[bool] = None,
+    corners: Optional[Literal["sharp", "round", "chamfer"]] = None,
+    fit_tol: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    plane: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Offset model curves on a plane (Rhino OffsetCrv) into new model curves:
+    `distance` positive to the left looking along the curve with the plane normal up
+    (default plane: the curve's own, normal towards +Z; a straight curve uses the
+    horizontal plane). both_sides offsets to both sides, cap closes an open curve's two
+    offsets into one loop. corners: sharp (default), round or chamfer. Returns
+    {elements}. Fails with ferro.geom.offset_too_large or ferro.geom.not_planar.
+
+    Args:
+        curves: Model curve ids.
+        distance: Length: number = millimetres, or a string with units ("3m", "300cm").
+        both_sides: True or False. Optional.
+        cap: True or False. Optional.
+        corners: One of: sharp, round, chamfer. Optional.
+        fit_tol: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        plane: JSON object. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "distance": distance}
+    if both_sides is not None:
+        args["both_sides"] = both_sides
+    if cap is not None:
+        args["cap"] = cap
+    if corners is not None:
+        args["corners"] = corners
+    if fit_tol is not None:
+        args["fit_tol"] = fit_tol
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if plane is not None:
+        args["plane"] = plane
+    return _call("offset_curves", args)
+
+
+def rebuild_curves(
+    *,
+    curves: Sequence[int],
+    degree: Optional[int] = None,
+    fit_tol: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    point_count: Optional[int] = None,
+    simplify: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Rebuild model curves (Rhino Rebuild): each curve becomes a NURBS curve of
+    `degree` (default 3) with `point_count` control points, ends kept; or simplify: true
+    turns curves within fit_tol (default 0.01 mm) of a line or arc into that exact line
+    or arc. Returns {elements, deviation_mm}.
+
+    Args:
+        curves: Model curve ids.
+        degree: minimum=1. maximum=11. Optional.
+        fit_tol: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        point_count: minimum=2. Optional.
+        simplify: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if degree is not None:
+        args["degree"] = degree
+    if fit_tol is not None:
+        args["fit_tol"] = fit_tol
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if point_count is not None:
+        args["point_count"] = point_count
+    if simplify is not None:
+        args["simplify"] = simplify
+    return _call("rebuild_curves", args)
+
+
+def divide_curves(
+    *,
+    curves: Sequence[int],
+    count: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    length: Optional[Length] = None,
+    split: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Divide model curves (Rhino Divide / DivideByLength) into `count` equal parts or
+    every `length` from the start. Returns {points} (one list per curve, for snapping or
+    arrays); split: true also splits the curves there (then also {elements}).
+
+    Args:
+        curves: Model curve ids.
+        count: minimum=1. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        length: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        split: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if count is not None:
+        args["count"] = count
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if length is not None:
+        args["length"] = length
+    if split is not None:
+        args["split"] = split
+    return _call("divide_curves", args)
 
 
 def new_document(*, name: Optional[str] = None) -> Dict[str, Any]:
@@ -5771,6 +6425,10 @@ TOOL_NAMES = (
     "apply_changes",
     "list_design_options",
     "diff_documents",
+    "create_foundation_type",
+    "set_foundation_type",
+    "create_foundation",
+    "set_foundation",
     "create_column_type",
     "set_column_type",
     "create_column",
@@ -5835,6 +6493,16 @@ TOOL_NAMES = (
     "get_journal",
     "create_model_curve",
     "set_model_curve",
+    "split_curves",
+    "trim_curves",
+    "extend_curves",
+    "merge_curves",
+    "fillet_curves",
+    "chamfer_curves",
+    "blend_curves",
+    "offset_curves",
+    "rebuild_curves",
+    "divide_curves",
     "new_document",
     "open_document",
     "save_document",

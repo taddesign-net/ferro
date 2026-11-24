@@ -12,8 +12,8 @@
 //! warning `ferro.model.drive_removed`; deleting the model curve deletes the
 //! row and the element keeps its last curve.
 //!
-//! Until `NurbsCurve` and `CurveChain` land in `geom` (M7-7.11.1, M7-7.11.2)
-//! the chain is lines and arcs, stored as `curves`.
+//! The chain holds lines, arcs and NURBS curves, stored as `curves` (the
+//! saved form of a `CurveChain`).
 
 use super::{Document, ElementBody, ElementId, RelationshipKind, Uid, EXTENT_LIMIT_MM};
 use crate::geom::{Curve, GeomError};
@@ -141,9 +141,9 @@ impl ModelCurve {
     /// (z = 0).
     ///
     /// # Errors
-    /// A message when the chain has more than one curve or holds an arc
-    /// whose plane is not horizontal (a wall has one location curve and
-    /// no sloped base yet).
+    /// A message when the chain has more than one curve, or holds an arc or
+    /// NURBS curve that is not horizontal (a wall has one location curve
+    /// and no sloped base yet).
     pub fn wall_curve(&self) -> Result<Curve, String> {
         let [c] = self.curves.as_slice() else {
             return Err(format!(
@@ -165,7 +165,17 @@ impl ModelCurve {
                 let down = Transform::translation(Vec3::new(0.0, 0.0, -a.center().z));
                 c.transformed(&down).map_err(|e| e.to_string())
             }
-            Curve::Nurbs(_) => Err("a wall cannot follow a NURBS curve yet (M7-7.11.13)".into()),
+            Curve::Nurbs(n) => {
+                let z = n.control_points().first().map_or(0.0, |p| p.z);
+                if n.control_points()
+                    .iter()
+                    .any(|p| (p.z - z).abs() > tol::VERTEX_TOL)
+                {
+                    return Err("a wall cannot follow a curve that is not horizontal".into());
+                }
+                let down = Transform::translation(Vec3::new(0.0, 0.0, -z));
+                c.transformed(&down).map_err(|e| e.to_string())
+            }
         }
     }
 }

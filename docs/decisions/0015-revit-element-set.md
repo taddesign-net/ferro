@@ -260,6 +260,20 @@ Each table gives, per element:
 | Isolated foundation | `structural_foundation` · Profile | `location: Point3`, `rotation`, `kind: isolated` \| `profile` (plan), `thickness`, `material` | `create_foundation`, `set_foundation`, `create_foundation_type` | `attach` [column, foundation] (column base) | `IfcFooting` · `PAD_FOOTING` | `NewFamilyInstance(pt, symbol, level, StructuralType.Footing)` | `ferro.foundation.zero_size` |
 | Wall foundation | `structural_foundation` · System | `kind: wall`, `wall` id \| `width`, `thickness`, `heel`, `toe`, `material` | as above | `host` [wall, foundation] | `IfcFooting` · `STRIP_FOOTING` | `WallFoundation.Create(doc, typeId, wallId)` | `ferro.foundation.no_host` |
 | Foundation slab | `structural_foundation` · System | `kind: slab`, `outline: Profile`, `offset` \| `CompoundStructure` | as above | — | `IfcSlab` · `BASESLAB` | `Floor.Create` with a foundation slab type | `ferro.floor.thin` (reused) |
+
+Foundations amendment (wave 3, M7-7.8.5–7.8.7). One `Foundation` body and
+one `FoundationType` body serve the three rows; their kind is saved as
+`foundation_kind` (`kind` is the body tag). The type holds every size:
+`profile` + `thickness` (isolated), `thickness` + `width` (bearing, centred
+under the wall) or `heel` / `toe` (retaining, beyond the wall's interior /
+exterior face) (wall), `structure` or `thickness` (slab). Tops: level +
+`offset` (isolated, slab), the wall's base + `offset` (wall). The wall host
+is `Element::host_id`, as for openings and railings (no extra `host` row).
+Commands add `set_foundation_type` (ADR 0018 type edits) and the code
+`ferro.foundation.invalid_input` (no kind, missing inputs, or inputs of
+another kind). The `attach` row to a column base and the native Revit
+calls are not done yet: Revit gets direct shapes of
+`OST_StructuralFoundation` (ADR 0004 §1.5).
 | Slab edge | `slab_edges` · System (swept) | `host` floor / roof, `edges: [edge key]` (outline index; top / bottom), `offset` \| `profile`, `material` | `create_slab_edge`, `set_slab_edge`, `create_slab_edge_type` | `host` [floor \| roof, slab edge] | `IfcBeam` (§3) | `NewSlabEdge(type, ReferenceArray)` | `ferro.slab_edge.bad_edge` |
 | Toposolid | `toposolid` · System | `boundary: CurveLoop` (3D points keep Z), `points: [Point3]` (interior), `base_offset` \| `CompoundStructure` (top layers + fill) | `create_toposolid`, `set_toposolid`, `create_toposolid_type` | `cut` [element, toposolid] (excavate, wave C), `host` [toposolid, site component] (drape) | `IfcGeographicElement` · `TERRAIN` | `Toposolid.Create(doc, profiles, points, typeId, levelId)` (Revit 2024+; older: DS) | `ferro.toposolid.too_few_points`, `ferro.toposolid.self_intersecting` |
 | Project base / survey point | — (`SiteLocation`) | `SiteLocation` gains `project_base {position, angle_to_true_north}`, `survey_point {position}` | `set_site_location` (extended) | — | `IfcSite` placement, `IfcMapConversion` | `ProjectLocation.SetProjectPosition`, `BasePoint` | `ferro.site.bad_angle` |

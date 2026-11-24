@@ -621,6 +621,9 @@ impl Command for SetElementType {
                 | (ElementBody::Roof(_), ElementBody::RoofType(_))
                 | (ElementBody::Ceiling(_), ElementBody::CeilingType(_))
                 | (ElementBody::Beam(_), ElementBody::BeamType(_))
+        ) || matches!(
+            (&e.body, &t.body),
+            (ElementBody::Foundation(f), ElementBody::FoundationType(ft)) if f.kind == ft.kind
         ) || (matches!(
             (&e.body, &t.body),
             (ElementBody::Column(_), ElementBody::ColumnType(_))

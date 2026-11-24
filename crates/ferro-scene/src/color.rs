@@ -5,7 +5,7 @@ use ferro_core::Element;
 
 /// Display colour (sRGB + alpha, 0–1): the element's material parameter, else
 /// the core-layer material of its wall / floor type or the material of its
-/// column / beam type, else a category colour.
+/// column / beam / foundation type, else a category colour.
 /// Missing or wrong-kind references fall through to the next rule.
 pub fn element_color(doc: &Document, e: &Element) -> [f32; 4] {
     if let Some(ParamValue::ElementRef(m)) = e.param(keys::MATERIAL) {
@@ -21,6 +21,7 @@ pub fn element_color(doc: &Document, e: &Element) -> [f32; 4] {
         // Profile types (ADR 0015 §5): the type material.
         ElementBody::ColumnType(c) => c.material,
         ElementBody::BeamType(b) => b.material,
+        ElementBody::FoundationType(f) => f.material,
         _ => None,
     });
     let material = type_material

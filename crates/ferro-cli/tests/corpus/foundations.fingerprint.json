@@ -1,0 +1,1458 @@
+{
+  "elements": {
+    "1": {
+      "body": "level",
+      "category": "levels",
+      "name": "Ground"
+    },
+    "10": {
+      "body": "foundation",
+      "bounding_box": [
+        [
+          2833.975,
+          2980.385,
+          -900.0
+        ],
+        [
+          5166.025,
+          5019.615,
+          -300.0
+        ]
+      ],
+      "category": "structural_foundation",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 2400000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2400000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 720000.0,
+          "face": 21,
+          "normal": [
+            -0.866,
+            -0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 27,
+          "normal": [
+            -0.5,
+            0.866,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 720000.0,
+          "face": 33,
+          "normal": [
+            0.866,
+            0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 39,
+          "normal": [
+            0.5,
+            -0.866,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 9,
+      "volume": 1440000000.0
+    },
+    "11": {
+      "body": "foundation_type",
+      "category": "structural_foundation",
+      "name": "Footing-Rectangular 1500 x 1500 x 500"
+    },
+    "12": {
+      "body": "foundation",
+      "bounding_box": [
+        [
+          1250.0,
+          3250.0,
+          -500.0
+        ],
+        [
+          2750.0,
+          4750.0,
+          0.0
+        ]
+      ],
+      "category": "structural_foundation",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 2250000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2250000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 750000.0,
+          "face": 21,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 750000.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 750000.0,
+          "face": 33,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 750000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 11,
+      "volume": 1125000000.0
+    },
+    "13": {
+      "body": "foundation_type",
+      "category": "structural_foundation",
+      "name": "Raft 500"
+    },
+    "14": {
+      "body": "foundation",
+      "bounding_box": [
+        [
+          -12000.0,
+          0.0,
+          -650.0
+        ],
+        [
+          -2000.0,
+          8000.0,
+          -150.0
+        ]
+      ],
+      "category": "structural_foundation",
+      "closed": true,
+      "counts": {
+        "edges": 24,
+        "faces": 10,
+        "vertices": 16
+      },
+      "faces": [
+        {
+          "area": 76000000.0,
+          "face": 17,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 76000000.0,
+          "face": 28,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 4000000.0,
+          "face": 39,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 5000000.0,
+          "face": 45,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 4000000.0,
+          "face": 51,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 5000000.0,
+          "face": 57,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 63,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 69,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 75,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 81,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 13,
+      "volume": 38000000000.0
+    },
+    "15": {
+      "body": "foundation",
+      "bounding_box": [
+        [
+          6833.975,
+          2980.385,
+          -900.0
+        ],
+        [
+          9166.025,
+          5019.615,
+          -300.0
+        ]
+      ],
+      "category": "structural_foundation",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 2400000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2400000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 720000.0,
+          "face": 21,
+          "normal": [
+            0.866,
+            -0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 27,
+          "normal": [
+            -0.5,
+            -0.866,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 720000.0,
+          "face": 33,
+          "normal": [
+            -0.866,
+            0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 39,
+          "normal": [
+            0.5,
+            0.866,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 9,
+      "volume": 1440000000.0
+    },
+    "2": {
+      "body": "wall_type",
+      "category": "walls",
+      "name": "Generic - 200mm"
+    },
+    "3": {
+      "body": "wall",
+      "bounding_box": [
+        [
+          0.0,
+          -600.0,
+          0.0
+        ],
+        [
+          8000.0,
+          -400.0,
+          3000.0
+        ]
+      ],
+      "category": "walls",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 24000000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 24000000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1600000.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1600000.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 600000.0,
+          "face": 33,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 600000.0,
+          "face": 39,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 2,
+      "volume": 4800000000.0
+    },
+    "4": {
+      "body": "wall",
+      "bounding_box": [
+        [
+          7961.538,
+          -92.308,
+          0.0
+        ],
+        [
+          10100.0,
+          6092.308,
+          3000.0
+        ]
+      ],
+      "category": "walls",
+      "closed": true,
+      "counts": {
+        "edges": 114,
+        "faces": 40,
+        "vertices": 76
+      },
+      "faces": [
+        {
+          "area": 1524460.025,
+          "face": 79,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 38
+        },
+        {
+          "area": 1524460.025,
+          "face": 119,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 38
+        },
+        {
+          "area": 600000.0,
+          "face": 159,
+          "normal": [
+            -0.923,
+            -0.385,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 165,
+          "normal": [
+            0.444,
+            -0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 171,
+          "normal": [
+            0.557,
+            -0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 177,
+          "normal": [
+            0.66,
+            -0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 183,
+          "normal": [
+            0.753,
+            -0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 189,
+          "normal": [
+            0.832,
+            -0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 195,
+          "normal": [
+            0.897,
+            -0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 201,
+          "normal": [
+            0.947,
+            -0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 207,
+          "normal": [
+            0.981,
+            -0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 213,
+          "normal": [
+            0.998,
+            -0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 219,
+          "normal": [
+            0.998,
+            0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 225,
+          "normal": [
+            0.981,
+            0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 231,
+          "normal": [
+            0.947,
+            0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 237,
+          "normal": [
+            0.897,
+            0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 243,
+          "normal": [
+            0.832,
+            0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 249,
+          "normal": [
+            0.753,
+            0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 255,
+          "normal": [
+            0.66,
+            0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 261,
+          "normal": [
+            0.557,
+            0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1312271.781,
+          "face": 267,
+          "normal": [
+            0.444,
+            0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 600000.0,
+          "face": 273,
+          "normal": [
+            -0.923,
+            0.385,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 279,
+          "normal": [
+            -0.444,
+            -0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 285,
+          "normal": [
+            -0.557,
+            -0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 291,
+          "normal": [
+            -0.66,
+            -0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 297,
+          "normal": [
+            -0.753,
+            -0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 303,
+          "normal": [
+            -0.832,
+            -0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 309,
+          "normal": [
+            -0.897,
+            -0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 315,
+          "normal": [
+            -0.947,
+            -0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 321,
+          "normal": [
+            -0.981,
+            -0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 327,
+          "normal": [
+            -0.998,
+            -0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 333,
+          "normal": [
+            -0.998,
+            0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 339,
+          "normal": [
+            -0.981,
+            0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 345,
+          "normal": [
+            -0.947,
+            0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 351,
+          "normal": [
+            -0.897,
+            0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 357,
+          "normal": [
+            -0.832,
+            0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 363,
+          "normal": [
+            -0.753,
+            0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 369,
+          "normal": [
+            -0.66,
+            0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 375,
+          "normal": [
+            -0.557,
+            0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1233927.197,
+          "face": 381,
+          "normal": [
+            -0.444,
+            0.896,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 2,
+      "volume": 4573380075.952
+    },
+    "5": {
+      "body": "foundation_type",
+      "category": "structural_foundation",
+      "name": "Bearing Footing - 900 x 300"
+    },
+    "6": {
+      "body": "foundation",
+      "bounding_box": [
+        [
+          0.0,
+          -950.0,
+          -300.0
+        ],
+        [
+          8000.0,
+          -50.0,
+          0.0
+        ]
+      ],
+      "category": "structural_foundation",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 7200000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 7200000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2400000.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 270000.0,
+          "face": 27,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2400000.0,
+          "face": 33,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 270000.0,
+          "face": 39,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "host": 3,
+      "level": 1,
+      "type": 5,
+      "volume": 2160000000.0
+    },
+    "7": {
+      "body": "foundation_type",
+      "category": "structural_foundation",
+      "name": "Retaining 600 / 300"
+    },
+    "8": {
+      "body": "foundation",
+      "bounding_box": [
+        [
+          7846.154,
+          -646.154,
+          -400.0
+        ],
+        [
+          10700.0,
+          6646.154,
+          0.0
+        ]
+      ],
+      "category": "structural_foundation",
+      "closed": true,
+      "counts": {
+        "edges": 114,
+        "faces": 40,
+        "vertices": 76
+      },
+      "faces": [
+        {
+          "area": 8771508.453,
+          "face": 79,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 38
+        },
+        {
+          "area": 8771508.453,
+          "face": 119,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 38
+        },
+        {
+          "area": 148854.71,
+          "face": 159,
+          "normal": [
+            -0.444,
+            0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 165,
+          "normal": [
+            -0.557,
+            0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 171,
+          "normal": [
+            -0.66,
+            0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 177,
+          "normal": [
+            -0.753,
+            0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 183,
+          "normal": [
+            -0.832,
+            0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 189,
+          "normal": [
+            -0.897,
+            0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 195,
+          "normal": [
+            -0.947,
+            0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 201,
+          "normal": [
+            -0.981,
+            0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 207,
+          "normal": [
+            -0.998,
+            0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 213,
+          "normal": [
+            -0.998,
+            -0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 219,
+          "normal": [
+            -0.981,
+            -0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 225,
+          "normal": [
+            -0.947,
+            -0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 231,
+          "normal": [
+            -0.897,
+            -0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 237,
+          "normal": [
+            -0.832,
+            -0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 243,
+          "normal": [
+            -0.753,
+            -0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 249,
+          "normal": [
+            -0.66,
+            -0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 255,
+          "normal": [
+            -0.557,
+            -0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 148854.71,
+          "face": 261,
+          "normal": [
+            -0.444,
+            -0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 440000.0,
+          "face": 267,
+          "normal": [
+            -0.923,
+            0.385,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 273,
+          "normal": [
+            0.444,
+            0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 279,
+          "normal": [
+            0.557,
+            0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 285,
+          "normal": [
+            0.66,
+            0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 291,
+          "normal": [
+            0.753,
+            0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 297,
+          "normal": [
+            0.832,
+            0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 303,
+          "normal": [
+            0.897,
+            0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 309,
+          "normal": [
+            0.947,
+            0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 315,
+          "normal": [
+            0.981,
+            0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 321,
+          "normal": [
+            0.998,
+            0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 327,
+          "normal": [
+            0.998,
+            -0.065,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 333,
+          "normal": [
+            0.981,
+            -0.195,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 339,
+          "normal": [
+            0.947,
+            -0.321,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 345,
+          "normal": [
+            0.897,
+            -0.442,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 351,
+          "normal": [
+            0.832,
+            -0.555,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 357,
+          "normal": [
+            0.753,
+            -0.658,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 363,
+          "normal": [
+            0.66,
+            -0.751,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 369,
+          "normal": [
+            0.557,
+            -0.83,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 206307.404,
+          "face": 375,
+          "normal": [
+            0.444,
+            -0.896,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 440000.0,
+          "face": 381,
+          "normal": [
+            -0.923,
+            -0.385,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "host": 4,
+      "level": 1,
+      "type": 7,
+      "volume": 3508603381.346
+    },
+    "9": {
+      "body": "foundation_type",
+      "category": "structural_foundation",
+      "name": "Pad 2000 x 1200"
+    }
+  },
+  "settings": {}
+}
