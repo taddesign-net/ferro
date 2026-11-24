@@ -1,0 +1,560 @@
+//! Family commands (ADR 0013 §4, §7): load and reload, types, placement on
+//! every host kind, host follow and delete rules, host cuts.
+
+use super::scenario_common_tests::*;
+use super::*;
+use crate::math::tol;
+use crate::model::family::{self, codes};
+use crate::model::{ElementBody, ElementId};
+use serde_json::{json, Value};
+
+fn table_json(version: u32, extra_param: bool) -> Value {
+    let mut params = vec![
+        json!({"name": "Width", "key": "ferro.family.width", "scope": "type",
+               "data_type": {"quantity": "length"}, "default": 1200, "min": 400}),
+        json!({"name": "Height", "key": "ferro.family.height", "scope": "type",
+               "data_type": {"quantity": "length"}, "default": 750}),
+    ];
+    if extra_param {
+        params.push(
+            json!({"name": "Finish", "key": "family.finish", "scope": "instance",
+                           "data_type": "text", "default": "oak"}),
+        );
+    }
+    json!({
+        "family": {
+            "uid": "01934d2c-0000-7000-8000-0000000000aa",
+            "name": "Table", "category": "furniture", "version": version,
+            "parameters": params,
+            "reference_planes": [
+                {"name": "left", "normal": "x", "from": "center_lr", "value": "-Width / 2"},
+                {"name": "right", "normal": "x", "from": "center_lr", "value": "Width / 2"},
+                {"name": "top", "normal": "z", "from": "ref_level", "value": "Height"}
+            ],
+            "forms": [{"name": "block", "kind": "extrusion", "normal": "y",
+                       "profile": [["left", "ref_level"], ["right", "ref_level"], ["right", "top"], ["left", "top"]],
+                       "start": -400, "end": 400}]
+        },
+        "types": [
+            {"name": "1200", "values": {"Width": 1200}},
+            {"name": "1600", "values": {"Width": 1600}}
+        ]
+    })
+}
+
+fn fixture() -> (Session, ElementId, ElementId) {
+    let mut s = kernel_session();
+    let l1 = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 0.0, 0.0), "end": p(6000.0, 0.0, 0.0), "level": l1, "height": 3000}),
+    ));
+    (s, l1, wall)
+}
+
+fn load(s: &mut Session, v: Value) -> (ElementId, Vec<ElementId>) {
+    let o = run(s, "load_family", json!({ "family": v }));
+    let f: ElementId = serde_json::from_value(o.output["family"].clone()).unwrap();
+    let t: Vec<ElementId> = serde_json::from_value(o.output["types"].clone()).unwrap();
+    (f, t)
+}
+
+fn door(s: &mut Session) -> (ElementId, ElementId) {
+    let pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+    let (f, t) = load(s, pkg);
+    (f, t[0])
+}
+
+fn instance(s: &Session, e: ElementId) -> &crate::model::FamilyInstance {
+    s.doc().get(e).and_then(|e| e.as_family_instance()).unwrap()
+}
+
+#[test]
+fn load_family_adds_family_and_types_and_reload_keeps_instances() {
+    let (mut s, l1, _) = fixture();
+    let (f, types) = load(&mut s, table_json(1, true));
+    assert_eq!(types.len(), 2);
+    assert_eq!(s.doc().get(f).unwrap().body.kind(), "family");
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(10_000.0, 0.0, 0.0), "level": l1,
+               "values": {"Finish": "walnut"}}),
+    ));
+    let uid = s.doc().get(inst).unwrap().uid;
+    assert!(s
+        .doc()
+        .get(inst)
+        .unwrap()
+        .params
+        .contains_key("family.finish"));
+    // Same content again: nothing happens.
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({"family": table_json(1, true)}),
+    );
+    assert_eq!(o.output["reloaded"], json!(false));
+    // A new version without Finish: uids kept, the value dropped with a warning.
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({"family": table_json(2, false)}),
+    );
+    assert_eq!(o.output["reloaded"], json!(true));
+    assert!(o
+        .warnings
+        .iter()
+        .any(|w| w.code == codes::PARAMETER_DROPPED));
+    let e = s.doc().get(inst).unwrap();
+    assert_eq!(e.uid, uid);
+    assert!(!e.params.contains_key("family.finish"));
+    // A reload that makes an instance fail rolls back.
+    let mut bad = table_json(3, false);
+    bad["family"]["parameters"][0]["min"] = json!(5000);
+    let before = snapshot(&s);
+    let fails = try_run(&mut s, "load_family", json!({ "family": bad })).unwrap_err();
+    assert_eq!(fails[0].code, codes::VALUE_OUT_OF_RANGE);
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn load_family_failures() {
+    let (mut s, _, _) = fixture();
+    let mut wall_family = table_json(1, false);
+    wall_family["family"]["category"] = json!("walls");
+    let e = try_run(&mut s, "load_family", json!({ "family": wall_family })).unwrap_err();
+    assert_eq!(e[0].code, codes::CATEGORY_NOT_LOADABLE);
+    load(&mut s, table_json(1, false));
+    let mut other = table_json(1, false);
+    other["family"]["uid"] = json!("01934d2c-0000-7000-8000-0000000000bb");
+    let e = try_run(&mut s, "load_family", json!({ "family": other.clone() })).unwrap_err();
+    assert_eq!(e[0].code, codes::NAME_CONFLICT);
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({"family": other, "as_name": "Table 2"}),
+    );
+    assert_eq!(o.output["reloaded"], json!(false));
+    let mut dup = table_json(1, false);
+    dup["family"]["uid"] = json!("01934d2c-0000-7000-8000-0000000000cc");
+    dup["family"]["name"] = json!("Dup");
+    dup["types"][1]["name"] = json!("1200");
+    let e = try_run(&mut s, "load_family", json!({ "family": dup })).unwrap_err();
+    assert_eq!(e[0].code, codes::DUPLICATE_TYPE_NAME);
+}
+
+#[test]
+fn family_types_are_created_and_set_and_delete_cascades() {
+    let (mut s, l1, _) = fixture();
+    let (f, types) = load(&mut s, table_json(1, false));
+    let t = id(&run(
+        &mut s,
+        "create_family_type",
+        json!({"family": f, "name": "2000", "values": {"Width": "2m"}, "from_type": types[0]}),
+    ));
+    let w = |s: &Session, t: ElementId| {
+        s.doc().get(t).unwrap().params["ferro.family.width"]
+            .as_quantity()
+            .unwrap()
+            .1
+    };
+    assert!(tol::eq_len(w(&s, t), 2000.0));
+    let e = try_run(
+        &mut s,
+        "create_family_type",
+        json!({"family": f, "name": "2000"}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, codes::DUPLICATE_TYPE_NAME);
+    let e = try_run(
+        &mut s,
+        "create_family_type",
+        json!({"family": l1, "name": "x"}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, codes::NOT_A_FAMILY);
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(0.0, 5000.0, 0.0), "level": l1}),
+    ));
+    let bb = |s: &Session| s.doc().get(inst).unwrap().bounding_box().unwrap();
+    assert!(tol::eq_len(bb(&s).max.x, 1000.0));
+    let o = run(
+        &mut s,
+        "set_family_type",
+        json!({"type": t, "name": "2400", "values": {"Width": 2400}}),
+    );
+    assert_eq!(o.output["instances"], json!(1));
+    assert!(
+        tol::eq_len(bb(&s).max.x, 1200.0),
+        "the instance regenerated"
+    );
+    let e = try_run(
+        &mut s,
+        "set_family_type",
+        json!({"type": t, "values": {"Width": 100}}),
+    )
+    .unwrap_err();
+    assert_eq!(
+        e[0].code,
+        codes::VALUE_OUT_OF_RANGE,
+        "a type that cannot be made"
+    );
+    // Deleting the type deletes its instances; deleting the family its types.
+    run(&mut s, "delete_elements", json!({"elements": [t]}));
+    assert!(s.doc().get(inst).is_none());
+    run(&mut s, "delete_elements", json!({"elements": [f]}));
+    assert!(types.iter().all(|t| s.doc().get(*t).is_none()));
+}
+
+#[test]
+fn level_based_instances_follow_their_level_and_move_freely() {
+    let (mut s, l1, _) = fixture();
+    let (_, types) = load(&mut s, table_json(1, false));
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 5000.0, 200.0), "level": l1, "rotation": std::f64::consts::FRAC_PI_2}),
+    ));
+    assert!(tol::eq_len(instance(&s, inst).point.z, 200.0));
+    run(
+        &mut s,
+        "set_level_elevation",
+        json!({"level": l1, "elevation": 1000}),
+    );
+    assert!(
+        tol::eq_len(instance(&s, inst).point.z, 1200.0),
+        "follows its level"
+    );
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [inst], "vector": {"x": 500, "y": 0, "z": 100}}),
+    );
+    let i = instance(&s, inst);
+    assert!(tol::eq_len(i.point.x, 1500.0) && tol::eq_len(i.point.z, 1300.0));
+    // Rotated a quarter turn: the 1200 width runs along Y.
+    let bb = s.doc().get(inst).unwrap().bounding_box().unwrap();
+    assert!(tol::eq_len(bb.max.y - bb.min.y, 1200.0));
+    run(
+        &mut s,
+        "set_family_instance",
+        json!({"element": inst, "flip_hand": true}),
+    );
+    assert!(instance(&s, inst).flip_hand);
+}
+
+#[test]
+fn wall_hosted_doors_cut_their_wall_without_a_kernel_and_follow_it() {
+    let mut s = Session::new(
+        crate::model::Document::new("t"),
+        Box::new(SequentialIds::new(1)),
+    );
+    let l1 = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 0.0, 0.0), "end": p(6000.0, 0.0, 0.0), "level": l1, "height": 3000}),
+    ));
+    let (_, t) = door(&mut s);
+    let faces = |s: &Session| s.doc().get(wall).unwrap().geometry().unwrap().face_count();
+    let uncut = faces(&s);
+    let d = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(1500.0, 0.0, 0.0), "host": {"element": wall}}),
+    ));
+    assert!(
+        faces(&s) > uncut,
+        "the door notches the wall with no kernel"
+    );
+    let e = s.doc().get(d).unwrap();
+    assert_eq!(e.host_id, Some(wall));
+    assert_eq!(e.level_id, Some(l1));
+    let bb = e.bounding_box().unwrap();
+    assert!(tol::eq_len(bb.min.x, 1060.0) && tol::eq_len(bb.max.x, 1940.0));
+    assert!(tol::eq_len(bb.max.z, 2090.0));
+    // Overlap reuses the opening code.
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(1700.0, 0.0, 0.0), "host": {"element": wall}}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, "ferro.opening.overlap");
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(1700.0, 0.0, 0.0)}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, codes::HOST_REQUIRED);
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(1700.0, 0.0, 0.0), "host": {"element": l1}}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, codes::WRONG_HOST);
+    // Moving the wall moves the door.
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [wall], "vector": {"x": 0, "y": 1000, "z": 0}}),
+    );
+    assert!(tol::eq_len(instance(&s, d).point.y, 1000.0));
+    // Sliding the door alone keeps it in its wall.
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [d], "vector": {"x": 1000, "y": 300, "z": 0}}),
+    );
+    let i = instance(&s, d);
+    assert!(tol::eq_len(i.point.x, 2500.0) && tol::eq_len(i.point.y, 1000.0));
+    // Copying the wall copies its door into the copy.
+    let o = run(
+        &mut s,
+        "copy_elements",
+        json!({"elements": [wall], "vector": {"x": 0, "y": 5000, "z": 0}}),
+    );
+    let copies: Vec<ElementId> = serde_json::from_value(o.output["elements"].clone()).unwrap();
+    let copied_door = copies
+        .iter()
+        .find(|c| {
+            s.doc()
+                .get(**c)
+                .is_some_and(|e| e.as_family_instance().is_some())
+        })
+        .copied()
+        .unwrap();
+    let new_wall = copies[0];
+    assert_eq!(
+        instance(&s, copied_door).host.as_ref().map(|h| h.element),
+        Some(new_wall)
+    );
+    assert!(tol::eq_len(instance(&s, copied_door).point.y, 6000.0));
+    // Deleting the wall deletes its doors.
+    run(&mut s, "delete_elements", json!({"elements": [wall]}));
+    assert!(s.doc().get(d).is_none());
+}
+
+#[test]
+fn face_hosted_instances_follow_the_face_and_are_orphaned_with_a_warning() {
+    let (mut s, l1, _) = fixture();
+    let mut fam = table_json(1, false);
+    fam["family"]["host"] = json!("face");
+    let (_, types) = load(&mut s, fam);
+    let bx = boxed(&mut s, [20_000.0, 0.0, 0.0], 2000.0, 2000.0, 1000.0);
+    let top = face_towards(&geometry(&s, bx), crate::math::Vec3::Z);
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(21_000.0, 1000.0, 1000.0), "host": {"element": bx, "face": top}}),
+    ));
+    assert!(tol::eq_len(instance(&s, inst).point.z, 1000.0));
+    assert_eq!(
+        s.doc().get(inst).unwrap().host_id,
+        None,
+        "not deleted with a face"
+    );
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [bx], "vector": {"x": 0, "y": 0, "z": 500}}),
+    );
+    assert!(
+        tol::eq_len(instance(&s, inst).point.z, 1500.0),
+        "follows the face"
+    );
+    let o = run(&mut s, "delete_elements", json!({"elements": [bx]}));
+    assert!(o.warnings.iter().any(|w| w.code == codes::HOST_LOST));
+    let i = instance(&s, inst);
+    assert!(i.host.is_none());
+    assert!(tol::eq_len(i.point.z, 1500.0), "orphaned in place");
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(0.0, 0.0, 0.0), "level": l1}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, codes::HOST_REQUIRED);
+}
+
+#[test]
+fn work_plane_instances_fall_back_to_their_level() {
+    let (mut s, l1, _) = fixture();
+    let mut fam = table_json(1, false);
+    fam["family"]["host"] = json!("work_plane");
+    let (_, types) = load(&mut s, fam);
+    let bx = boxed(&mut s, [20_000.0, 0.0, 0.0], 2000.0, 2000.0, 1000.0);
+    let top = face_towards(&geometry(&s, bx), crate::math::Vec3::Z);
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(21_000.0, 1000.0, 1000.0), "level": l1, "offset": 0,
+               "host": {"element": bx, "face": top}}),
+    ));
+    assert!(tol::eq_len(instance(&s, inst).point.z, 1000.0));
+    let o = run(&mut s, "delete_elements", json!({"elements": [bx]}));
+    assert!(o.warnings.iter().any(|w| w.code == codes::HOST_LOST));
+    assert!(tol::eq_len(instance(&s, inst).point.z, 0.0), "back on L1");
+    // Without a host it is level-based.
+    let free = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(0.0, 9000.0, 300.0), "level": l1}),
+    ));
+    assert!(tol::eq_len(instance(&s, free).point.z, 300.0));
+}
+
+#[test]
+fn floor_hosted_instances_follow_the_floor_top_and_go_with_it() {
+    let (mut s, l1, _) = fixture();
+    let mut fam = table_json(1, false);
+    fam["family"]["host"] = json!("floor");
+    let (_, types) = load(&mut s, fam);
+    let floor = id(&run(
+        &mut s,
+        "create_floor",
+        json!({"points": [{"x":0,"y":5000},{"x":4000,"y":5000},{"x":4000,"y":9000},{"x":0,"y":9000}], "level": l1}),
+    ));
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(2000.0, 7000.0, 0.0), "host": {"element": floor}}),
+    ));
+    assert!(tol::eq_len(instance(&s, inst).point.z, 0.0));
+    run(&mut s, "set_floor", json!({"floor": floor, "offset": 300}));
+    assert!(
+        tol::eq_len(instance(&s, inst).point.z, 300.0),
+        "follows the top"
+    );
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(2000.0, 7000.0, 0.0), "host": {"element": l1}}),
+    )
+    .unwrap_err();
+    assert_eq!(e[0].code, codes::WRONG_HOST);
+    run(&mut s, "delete_elements", json!({"elements": [floor]}));
+    assert!(s.doc().get(inst).is_none());
+}
+
+/// The floor drain of the kernel integration test
+/// (`ferro-kernel/tests/family.rs`), here without a kernel: the cut is
+/// skipped with one warning and the floor keeps its volume.
+#[test]
+fn a_forms_host_cut_without_a_kernel_warns_and_changes_nothing() {
+    let mut s = Session::new(
+        crate::model::Document::new("t"),
+        Box::new(SequentialIds::new(1)),
+    );
+    let l1 = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let drain = json!({
+        "family": {
+            "uid": "01934d2c-0000-7000-8000-0000000000dd",
+            "name": "Floor drain", "category": "generic_models", "host": "floor", "version": 1,
+            "forms": [
+                {"name": "grate", "kind": "extrusion", "normal": "z",
+                 "profile": [[-100, -100], [100, -100], [100, 100], [-100, 100]], "start": 0, "end": 10},
+                {"name": "hole", "kind": "extrusion", "normal": "z", "void": true,
+                 "profile": [[-80, -80], [80, -80], [80, 80], [-80, 80]], "start": -1000, "end": 1}
+            ],
+            "host_cut": {"kind": "forms", "forms": ["hole"]}
+        },
+        "types": [{"name": "Standard"}]
+    });
+    let (_, types) = load(&mut s, drain);
+    let floor = id(&run(
+        &mut s,
+        "create_floor",
+        json!({"points": [{"x":0,"y":5000},{"x":4000,"y":5000},{"x":4000,"y":9000},{"x":0,"y":9000}], "level": l1}),
+    ));
+    let v0 = geometry(&s, floor).volume();
+    let o = run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(2000.0, 7000.0, 0.0), "host": {"element": floor}}),
+    );
+    assert_eq!(
+        o.warnings
+            .iter()
+            .filter(|w| w.code == "ferro.kernel.unavailable")
+            .count(),
+        1
+    );
+    assert!((geometry(&s, floor).volume() - v0).abs() < 1.0);
+}
+
+#[test]
+fn mirroring_an_instance_flips_its_hand() {
+    let (mut s, l1, _) = fixture();
+    let (_, types) = load(&mut s, table_json(1, false));
+    let inst = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 5000.0, 0.0), "level": l1}),
+    ));
+    run(
+        &mut s,
+        "mirror_elements",
+        json!({"elements": [inst], "plane": {"point": p(0.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)}}),
+    );
+    let i = instance(&s, inst);
+    assert!(i.flip_hand);
+    assert!(tol::eq_len(i.point.x, -1000.0));
+}
+
+#[test]
+fn undo_restores_exact_documents_for_family_commands() {
+    let (mut s, l1, wall) = fixture();
+    let before = s.doc().clone();
+    let (f, types) = load(&mut s, table_json(1, false));
+    let (_, door_t) = door(&mut s);
+    for (tool, args) in [
+        (
+            "create_family_type",
+            json!({"family": f, "name": "900", "values": {"Width": 900}}),
+        ),
+        (
+            "set_family_type",
+            json!({"type": types[0], "values": {"Height": 800}}),
+        ),
+        (
+            "place_family_instance",
+            json!({"type": types[1], "point": p(0.0, 9000.0, 0.0), "level": l1}),
+        ),
+        (
+            "place_family_instance",
+            json!({"type": door_t, "point": p(3000.0, 0.0, 0.0), "host": {"element": wall}}),
+        ),
+    ] {
+        let a = s.doc().clone();
+        run(&mut s, tool, args);
+        let b = s.doc().clone();
+        s.undo();
+        assert_eq!(*s.doc(), a, "{tool} undo");
+        s.redo();
+        assert_eq!(*s.doc(), b, "{tool} redo");
+    }
+    for _ in 0..6 {
+        s.undo();
+    }
+    assert_eq!(*s.doc(), before);
+    let _ = ElementBody::FamilyType(crate::model::FamilyType { family: f });
+}

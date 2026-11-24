@@ -309,6 +309,62 @@ fn house(gaps: bool) -> Session {
         "create_view",
         json!({"name": "Mặt cắt A", "view_type": "section_view", "section_plane": {"point": p(0.0, 2000.0, 0.0), "normal": p(0.0, -1.0, 0.0)}, "depth": 8000}),
     );
+    // Loadable families (ADR 0013): a table family with two types and
+    // three instances, and a built-in window family in the south wall.
+    let table = run(
+        &mut s,
+        "load_family",
+        json!({"family": {
+            "family": {
+                "uid": "01934d2c-0000-7000-8000-0000000000f1",
+                "name": "Bàn", "category": "furniture", "version": 2,
+                "parameters": [
+                    {"name": "Width", "key": "ferro.family.width", "scope": "type",
+                     "data_type": {"quantity": "length"}, "default": 1200, "min": 400},
+                    {"name": "Height", "key": "ferro.family.height", "scope": "type",
+                     "data_type": {"quantity": "length"}, "default": 750},
+                    {"name": "Top", "key": "family.top", "scope": "type",
+                     "data_type": {"quantity": "length"}, "formula": "Height - 40mm"},
+                    {"name": "Finish", "key": "family.finish", "scope": "instance",
+                     "data_type": "text", "default": "oak"}
+                ],
+                "reference_planes": [
+                    {"name": "left", "normal": "x", "from": "center_lr", "value": "-Width / 2", "equal": "w"},
+                    {"name": "right", "normal": "x", "from": "center_lr", "value": "Width / 2", "equal": "w"},
+                    {"name": "top", "normal": "z", "from": "ref_level", "value": "Height"}
+                ],
+                "forms": [{"name": "block", "kind": "extrusion", "normal": "y",
+                           "profile": [["left", "ref_level"], ["right", "ref_level"], ["right", "top"], ["left", "top"]],
+                           "start": -400, "end": 400, "detail": ["medium", "fine"]}],
+                "standards": ["TCVN 9366"]
+            },
+            "types": [{"name": "1200", "values": {"Width": 1200}}, {"name": "1600", "values": {"Width": 1600}}]
+        }}),
+    );
+    for (i, (t, flip)) in [(0, false), (1, true), (1, false)].iter().enumerate() {
+        run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": table["types"][*t], "point": p(1000.0 + 2000.0 * i as f64, 3000.0, 0.0),
+                   "level": l1, "rotation": 0.25 * i as f64, "flip_hand": flip,
+                   "values": {"Finish": "gỗ lim"}}),
+        );
+    }
+    let window = run(
+        &mut s,
+        "load_family",
+        json!({"family": serde_json::to_value(ferro_core::model::family::basic_window()).expect("window")}),
+    );
+    let small = run(
+        &mut s,
+        "create_family_type",
+        json!({"family": window["family"], "name": "600 × 600", "values": {"Width": 600, "Height": 600}}),
+    );
+    run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": small["element"], "point": p(5000.0, 0.0, 0.0), "host": {"element": south}}),
+    );
     // Design options (M5-23.9): set "Mái" with A (primary: adds a
     // pavilion) and B (renames the south wall, adds another pavilion).
     let o = run(&mut s, "create_option_set", json!({"name": "Mái"}));
@@ -385,6 +441,14 @@ fn normalised(doc: &Document, e: &Element) -> Value {
         if let Some(l) = body.get_mut("top").and_then(|t| t.get_mut("level")) {
             *l = uid(l);
         }
+        if body.get("kind").and_then(Value::as_str) == Some("family_type") {
+            if let Some(f) = body.get_mut("family") {
+                *f = uid(f);
+            }
+        }
+        if let Some(h) = body.get_mut("host").and_then(|h| h.get_mut("element")) {
+            *h = uid(h);
+        }
         if body.get("kind").and_then(Value::as_str) == Some("view") {
             if let Some(ph) = body.get_mut("phase") {
                 *ph = uid(ph);
@@ -454,6 +518,10 @@ fn every_element_kind_is_present() {
     assert!(has(|e| matches!(e.body, ElementBody::Wall(_))));
     assert!(has(|e| matches!(e.body, ElementBody::Floor(_))));
     assert!(has(|e| matches!(e.body, ElementBody::Opening(_))));
+    let count = |kind: &str| s.doc().elements().filter(|e| e.body.kind() == kind).count();
+    assert_eq!(count("family"), 2);
+    assert_eq!(count("family_type"), 4);
+    assert_eq!(count("family_instance"), 4);
     assert!(has(
         |e| e.as_form().is_some() && e.category == ferro_core::Category::Walls
     ));

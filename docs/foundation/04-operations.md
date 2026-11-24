@@ -131,7 +131,7 @@ to the table of its area, as the ADR proposes them:
 | Area | Codes |
 |---|---|
 | Curves (ADR 0014) | `ferro.geom.invalid_nurbs`, `ferro.geom.fit_failed`, `ferro.geom.no_intersection`, `ferro.geom.fillet_too_large` |
-| Families (ADR 0013) | |
+| Families (ADR 0013) | Regeneration (errors: a command that makes a type or instance fail rolls back): `ferro.family.formula_syntax`, `ferro.family.formula_units`, `ferro.family.formula_invalid`, `ferro.family.parameter_cycle`, `ferro.family.plane_cycle`, `ferro.family.unknown_reference`, `ferro.family.invalid_profile`, `ferro.family.empty_form`, `ferro.family.value_out_of_range`, `ferro.family.invalid_definition`. Commands: `ferro.family.category_not_loadable`, `ferro.family.name_conflict`, `ferro.family.duplicate_type_name`, `ferro.family.not_a_family`, `ferro.family.host_required`, `ferro.family.wrong_host`. Warnings: `ferro.family.host_lost` (face host gone: orphaned in place; work plane gone: back to its level), `ferro.family.parameter_dropped` (reload removed a parameter with values). Files (`.ffa`): `ferro.family.unsupported_version`, `ferro.family.invalid_definition`. Rectangle host cuts reuse `ferro.opening.outside_host`, `too_small`, `too_tall`, `overlap`, `curved_host`; `forms` host cuts and family voids without a kernel warn `ferro.kernel.unavailable` |
 | Structure and datums (ADR 0015 §5) | |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | |
 | Circulation and rooms (ADR 0015 §5) | |

@@ -48,6 +48,12 @@ struct Fx {
     inner: ElementId,
     // wave1 WP2 curves
     // wave1 WP3 families
+    /// A loaded table family (furniture, level-based), its type "1200" and
+    /// an instance on L1 at (40 m, 0); a Basic Door instance in `wall2`.
+    fam: ElementId,
+    fam_type: ElementId,
+    fam_inst: ElementId,
+    door_inst: ElementId,
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
@@ -167,6 +173,24 @@ impl Fx {
         let inner = boxed(&mut s, [10_500.0, 500.0, 500.0], 500.0, 500.0, 500.0);
         // wave1 WP2 curves
         // wave1 WP3 families
+        let o = run(&mut s, "load_family", json!({"family": table_family(1)}));
+        let fam: ElementId = serde_json::from_value(o.output["family"].clone()).expect("family");
+        let fam_type: ElementId =
+            serde_json::from_value(o.output["types"][0].clone()).expect("type");
+        let fam_inst = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": fam_type, "point": p(40_000.0, 0.0, 0.0), "level": l1}),
+        ));
+        let pkg = serde_json::to_value(crate::model::family::basic_door()).expect("door");
+        let o = run(&mut s, "load_family", json!({ "family": pkg }));
+        let door_type: ElementId =
+            serde_json::from_value(o.output["types"][0].clone()).expect("type");
+        let door_inst = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": door_type, "point": p(6000.0, 2000.0, 0.0), "host": {"element": wall2}}),
+        ));
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
@@ -200,6 +224,10 @@ impl Fx {
             inner,
             // wave1 WP2 curves
             // wave1 WP3 families
+            fam,
+            fam_type,
+            fam_inst,
+            door_inst,
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
@@ -1788,6 +1816,27 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         // wave1 WP2 curves
         // wave1 WP3 families
+        ("load_family", json!({"family": table_family(2)})),
+        (
+            "create_family_type",
+            json!({"family": f.fam, "name": "1600", "values": {"Width": "1.6m"}}),
+        ),
+        (
+            "set_family_type",
+            json!({"type": f.fam_type, "values": {"Height": 800}}),
+        ),
+        (
+            "place_family_instance",
+            json!({"type": f.fam_type, "point": p(42_000.0, 0.0, 0.0), "level": f.l1, "rotation": 0.5}),
+        ),
+        (
+            "set_family_instance",
+            json!({"element": f.door_inst, "flip_facing": true, "values": {"Offset": 0}}),
+        ),
+        (
+            "set_family_instance",
+            json!({"element": f.fam_inst, "flip_hand": true}),
+        ),
         // wave1 WP4 structure and datums
         // wave1 WP5 envelope
         // wave1 WP6 circulation and rooms
@@ -2304,6 +2353,35 @@ fn imprinting_a_bow_tie_is_refused() {
 // wave1 WP2 curves
 
 // wave1 WP3 families
+
+/// A level-based table family; `version` 2 adds a type.
+fn table_family(version: u32) -> Value {
+    let mut types = vec![json!({"name": "1200", "values": {"Width": 1200}})];
+    if version > 1 {
+        types.push(json!({"name": "1800", "values": {"Width": 1800}}));
+    }
+    json!({
+        "family": {
+            "uid": "01934d2c-0000-7000-8000-0000000000f1",
+            "name": "Table", "category": "furniture", "version": version,
+            "parameters": [
+                {"name": "Width", "key": "ferro.family.width", "scope": "type",
+                 "data_type": {"quantity": "length"}, "default": 1200, "min": 400},
+                {"name": "Height", "key": "ferro.family.height", "scope": "type",
+                 "data_type": {"quantity": "length"}, "default": 750}
+            ],
+            "reference_planes": [
+                {"name": "left", "normal": "x", "from": "center_lr", "value": "-Width / 2"},
+                {"name": "right", "normal": "x", "from": "center_lr", "value": "Width / 2"},
+                {"name": "top", "normal": "z", "from": "ref_level", "value": "Height"}
+            ],
+            "forms": [{"name": "block", "kind": "extrusion", "normal": "y",
+                       "profile": [["left", "ref_level"], ["right", "ref_level"], ["right", "top"], ["left", "top"]],
+                       "start": -400, "end": 400}]
+        },
+        "types": types
+    })
+}
 
 // wave1 WP4 structure and datums
 

@@ -72,6 +72,13 @@ pub enum ElementBody {
     /// `DesignOptions`, hosted by its option set; ADR 0006).
     DesignOption(super::design_option::DesignOption),
     // wave1 WP3 families
+    /// A loaded family: its definition and type catalog (ADR 0013).
+    /// Boxed: a definition is much larger than other bodies.
+    Family(Box<super::family::Family>),
+    /// A type of a loaded family (Revit `FamilySymbol`).
+    FamilyType(super::family_type::FamilyType),
+    /// A placed family type (Revit `FamilyInstance`).
+    FamilyInstance(super::family_instance::FamilyInstance),
     // wave1 WP4 structure and datums
     // wave1 WP5 envelope
     // wave1 WP6 circulation and rooms
@@ -98,6 +105,9 @@ impl ElementBody {
             ElementBody::OptionSet(_) => "option_set",
             ElementBody::DesignOption(_) => "design_option",
             // wave1 WP3 families
+            ElementBody::Family(_) => "family",
+            ElementBody::FamilyType(_) => "family_type",
+            ElementBody::FamilyInstance(_) => "family_instance",
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
@@ -242,6 +252,7 @@ impl Element {
             ElementBody::Floor(f) => Some(&f.geometry),
             ElementBody::Opening(o) => Some(&o.geometry),
             // wave1 WP3 families
+            ElementBody::FamilyInstance(i) => Some(&i.geometry),
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
@@ -259,6 +270,7 @@ impl Element {
                 Some(GeometrySource::Parametric)
             }
             // wave1 WP3 families
+            ElementBody::FamilyInstance(_) => Some(GeometrySource::Parametric),
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
@@ -272,6 +284,7 @@ impl Element {
         match self.body {
             ElementBody::Material(_) | ElementBody::WallType(_) | ElementBody::FloorType(_) => true,
             // wave1 WP3 families
+            ElementBody::Family(_) | ElementBody::FamilyType(_) => true,
             // wave1 WP4 structure and datums
             // wave1 WP5 envelope
             // wave1 WP6 circulation and rooms
@@ -328,6 +341,20 @@ impl Element {
             }
             (ElementBody::Form(a), ElementBody::Form(b)) => {
                 paired_vertices(&a.body, &b.body).is_some_and(|(pa, pb)| rigid_motion(&pa, &pb))
+            }
+            (ElementBody::FamilyInstance(a), ElementBody::FamilyInstance(b)) => {
+                let host = |i: &super::family_instance::FamilyInstance| {
+                    i.host.as_ref().map(|h| (h.element, h.face))
+                };
+                let slid = match (&a.host, &b.host) {
+                    (Some(x), Some(y)) => x.position.distance_to(y.position) > VERTEX_TOL,
+                    _ => false,
+                };
+                host(a) != host(b)
+                    || slid
+                    || (a.host.is_none()
+                        && (a.point.distance_to(b.point) > VERTEX_TOL
+                            || !crate::math::tol::eq_angle(a.rotation.rad(), b.rotation.rad())))
             }
             _ => false,
         }

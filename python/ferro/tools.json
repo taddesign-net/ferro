@@ -4125,6 +4125,248 @@
       "name": "delete_view"
     },
     {
+      "description": "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
+      "inputSchema": {
+        "properties": {
+          "as_name": {
+            "description": "Load under another name",
+            "type": "string"
+          },
+          "family": {
+            "description": "The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}",
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "library": {
+            "description": "A library id, e.g. standard/doors/basic_door (hosts that read files)",
+            "type": "string"
+          },
+          "path": {
+            "description": "An .ffa file (hosts that read files)",
+            "type": "string"
+          },
+          "types": {
+            "description": "Catalog type names to load (default all)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "values": {
+            "enum": [
+              "keep",
+              "overwrite"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "load_family"
+    },
+    {
+      "description": "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "family": {
+            "description": "Family id",
+            "type": "integer"
+          },
+          "from_type": {
+            "description": "Type to copy",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "family",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_family_type"
+    },
+    {
+      "description": "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "description": "Family type id",
+            "type": "integer"
+          },
+          "values": {
+            "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "name": "set_family_type"
+    },
+    {
+      "description": "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
+      "inputSchema": {
+        "properties": {
+          "family": {
+            "description": "Family id (with type_name)",
+            "type": "integer"
+          },
+          "flip_facing": {
+            "type": "boolean"
+          },
+          "flip_hand": {
+            "type": "boolean"
+          },
+          "host": {
+            "description": "{element, face?}",
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "level": {
+            "description": "Level id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offset": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "point": {
+            "description": "Insertion point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation": {
+            "description": "Degrees about Z",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "type": {
+            "description": "Family type id",
+            "type": "integer"
+          },
+          "type_name": {
+            "type": "string"
+          },
+          "values": {
+            "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "point"
+        ],
+        "type": "object"
+      },
+      "name": "place_family_instance"
+    },
+    {
+      "description": "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Family instance id",
+            "type": "integer"
+          },
+          "flip_facing": {
+            "type": "boolean"
+          },
+          "flip_hand": {
+            "type": "boolean"
+          },
+          "host": {
+            "description": "{element, face?}",
+            "type": "object"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "values": {
+            "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "set_family_instance"
+    },
+    {
+      "description": "A loaded family as .ffa JSON: {format, format_version, family, types} with the project's type values (loaded types first, then catalog types not loaded). Edit it and pass it back to load_family.",
+      "inputSchema": {
+        "properties": {
+          "family": {
+            "description": "Family, family type or family instance id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "family"
+        ],
+        "type": "object"
+      },
+      "name": "get_family"
+    },
+    {
       "description": "Elements the user has selected in the Ferro app, with their summaries. Use it for requests like \"make the selected wall taller\".",
       "inputSchema": {
         "properties": {},

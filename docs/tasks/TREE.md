@@ -342,22 +342,23 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [~] M7-7.3 Loadable families, packaged family library, family editor ([ADR 0013](../decisions/0013-loadable-families.md)) @agent-families
     - [x] M7-7.3.1 ADR 0013 accepted; glossary (`FamilyInstance`, `FamilyHost`, label, type catalog, family document, flex test, Form type, family library, verbs `load` / `place`) and spec pointers in chapters 3 and 6 · branch `m7/w1-families` @agent-families
       - accept: `python3 scripts/lint.py` passes; D-register entry D-82 added at the wave 1 merge
-    - [ ] M7-7.3.2 Bodies `Family`, `FamilyType`, `FamilyInstance` in `model/family*.rs`; loadable-category check; `.fro` format bump with round trip (families + interop)
+    - [x] M7-7.3.2 Bodies `Family`, `FamilyType`, `FamilyInstance` in `model/family*.rs`; loadable-category check; `.fro` format bump with round trip (families + interop) · branch `m7/w2-families` @agent-families
       - accept: `cargo test -p ferro-core family` (bodies, category check) and `cargo test -p ferro-io --test roundtrip` pass with a family, two types and three instances
-    - [ ] M7-7.3.3 `regenerate_family`: parameters, formulas (grammar shared with M6-9), label tree from origin planes, extrusion / blend / revolve / sweep / fixed forms, voids, detail levels, stable face ids, `FamilyCache`
+    - [x] M7-7.3.3 `regenerate_family`: parameters, formulas (grammar shared with M6-9), label tree from origin planes, extrusion / blend / revolve / sweep / fixed forms, voids, detail levels, stable face ids, `FamilyCache` · branch `m7/w2-families` @agent-families
       - accept: tests for each `ferro.family.*` regeneration code (cycle, unknown reference, invalid profile, empty form, out of range, units); a tolerance-edge extrusion; same inputs give identical bodies; a cache hit does not change the result
-    - [ ] M7-7.3.4 `.ffa` reader / writer in `ferro-io` (format 1, `unsupported_version`, `invalid_definition`, unknown keys ignored, materials and preview)
+    - [x] M7-7.3.4 `.ffa` reader / writer in `ferro-io` (format 1, `unsupported_version`, `invalid_definition`, unknown keys ignored, materials and preview) · branch `m7/w2-families` @agent-families
       - accept: every `library/**/*.ffa` reads and writes back byte-identical; a file with `format_version` 99 fails with `ferro.family.unsupported_version`
-    - [ ] M7-7.3.5 Commands `load_family` (load / reload, keep / overwrite values, `as_name`), `create_family_type`, `set_family_type`, `get_family`; MCP tools (with `path` / `library` at the edge) and Python SDK
+    - [x] M7-7.3.5 Commands `load_family` (load / reload, keep / overwrite values, `as_name`), `create_family_type`, `set_family_type`, `get_family`; MCP tools (with `path` / `library` at the edge) and Python SDK · branch `m7/w2-families` @agent-families
       - accept: scenario test: reload with a changed `version` keeps instance uids and drops a removed parameter with `ferro.family.parameter_dropped`; a failing reload rolls back; `python3 scripts/lint.py` (tools.json in sync)
-    - [ ] M7-7.3.6 `place_family_instance` and `set_family_instance`: hosts `level`, `work_plane`, `face`, `wall`, `floor`, `ceiling`, `roof`; flips; host follow and host-delete rules; `host_required`, `wrong_host`, `host_lost`
+    - [x] M7-7.3.6 `place_family_instance` and `set_family_instance`: hosts `level`, `work_plane`, `face`, `wall`, `floor`, `ceiling`, `roof`; flips; host follow and host-delete rules; `host_required`, `wrong_host`, `host_lost` · branch `m7/w2-families` @agent-families
       - accept: tests per host kind: moving the host moves the instance; deleting a wall deletes its instances; deleting a face host orphans with a warning
-    - [ ] M7-7.3.7 Host cuts: `rectangle` on straight walls without a kernel (reusing `ferro.opening.*` codes), `forms` through the `Kernel`
+    - [x] M7-7.3.7 Host cuts: `rectangle` on straight walls without a kernel (reusing `ferro.opening.*` codes), `forms` through the `Kernel` · branch `m7/w2-families` @agent-families
       - accept: a door family cuts its wall with no kernel injected; a floor-drain family cuts a floor with the kernel; overlap fails with `ferro.opening.overlap`
     - [ ] M7-7.3.8 Form types (D-71): `create_family` from Forms and Make unique; save as `.ffa` (closes M6-4)
       - accept: two Forms become one instance with the same body within `VERTEX_TOL`; Make unique then editing the copy leaves the other instances unchanged
-    - [ ] M7-7.3.9 Migration: built-in Basic Door / Basic Window (in core and in `library/`, a test keeps them equal); `create_opening` / `set_opening` as wrappers; `Opening` to `FamilyInstance` file migration
+    - [~] M7-7.3.9 Migration: built-in Basic Door / Basic Window (in core and in `library/`, a test keeps them equal); `create_opening` / `set_opening` as wrappers; `Opening` to `FamilyInstance` file migration @agent-families
       - accept: every corpus model with openings loads, migrates and keeps bodies within `VERTEX_TOL`; `cargo test -p ferro-cli --test corpus` passes
+      - note: done on `m7/w2-families`: built-in Basic Door / Basic Window in `library/standard/` compiled into ferro-core with `include_str!` (one source, test `built_in_families_equal_the_library_files`); a Basic Door instance cuts its wall with the volume of an `Opening` (`ferro-kernel/tests/family.rs`). Open: `create_opening` / `set_opening` wrappers and the `Opening` to `FamilyInstance` file migration (they touch push / pull, `set_wall`, mirror, Revit plan / import, IFC openings, the app and about 100 test references; needs the migration step to add elements, see the families report)
     - [ ] M7-7.3.10 IFC export: class per category, `IfcTypeObject` per type, `Pset_<Class>Common` / `Pset_FerroFamily`, fills and voids for host cuts
       - accept: export of a model with a door, a window and a chair passes the existing IFC export checks and has one `IfcDoorType` per door type
     - [ ] M7-7.3.11 Revit link: mapped families (`revit.family_name`), built families (M5-6.2 path), import of `FamilyInstance`s as matched or `fixed` families (`source: revit`)

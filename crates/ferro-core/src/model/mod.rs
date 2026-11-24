@@ -26,6 +26,10 @@ pub mod structure_quantities;
 pub mod view;
 
 // wave1 WP3 families
+pub mod family;
+pub mod family_instance;
+pub mod family_type;
+pub mod formula;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms
@@ -51,6 +55,9 @@ pub use view::{
 };
 
 // wave1 WP3 families
+pub use family::{Family, FamilyDefinition, FamilyHost, FamilyPackage};
+pub use family_instance::{FamilyInstance, HostReference};
+pub use family_type::FamilyType;
 // wave1 WP4 structure and datums
 // wave1 WP5 envelope
 // wave1 WP6 circulation and rooms

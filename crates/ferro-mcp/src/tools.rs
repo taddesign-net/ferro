@@ -127,6 +127,18 @@ impl Server {
         if name == crate::python::CANCEL_TOOL {
             return self.runs.cancel(&self.agent);
         }
+        let read;
+        let args = if name == "load_family" {
+            match ferro_io::resolve_load_family(args, &ferro_io::library_roots()) {
+                Ok(v) => {
+                    read = v;
+                    &read
+                }
+                Err(e) => return Err(io_failure(&e)),
+            }
+        } else {
+            args
+        };
         if let Some(r) = ferro_tools::call(&mut self.session, &ctx, name, args) {
             return r;
         }
