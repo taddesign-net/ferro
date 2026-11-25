@@ -242,7 +242,8 @@ pub(crate) type CutKey = [u64; 2];
 
 /// Session-level cache of cut results (M5-5.7), keyed by the row's uid and
 /// phase, the cutter's body, and the body the row applies to (the target's
-/// source body and the rows before it). Pass it to
+/// source body and the rows before it). It also keeps the rail sweeps of
+/// curved MEP curves, keyed by profile and rail. Pass it to
 /// `generate::regenerate_cached` / [`apply_cuts_cached`]; it is shared
 /// between transactions, previews and resolved design-option combinations
 /// of one session.
@@ -288,6 +289,38 @@ impl CutCache {
 
     fn get(&self, k: CutKey) -> Option<Result<Body, KernelError>> {
         self.lock().get(&k).cloned()
+    }
+
+    /// [`crate::algo::sweep_along_rail`] of `profile` along the open
+    /// `rail` (MEP curve bodies, ADR 0019 §7.1), cached: the key hashes
+    /// every coordinate bit of both, so a hit is the body the same inputs
+    /// gave. `None` when the sweep fails (not cached).
+    pub(crate) fn sweep(
+        cache: Option<&CutCache>,
+        profile: &[crate::math::Point2],
+        rail: &[crate::math::Point3],
+    ) -> Option<Body> {
+        let Some(c) = cache else {
+            return crate::algo::sweep_along_rail(profile, rail, false).ok();
+        };
+        let mut w = KeyWriter::new();
+        for h in [&mut w.0, &mut w.1] {
+            "sweep_along_rail".hash(h);
+            profile.len().hash(h);
+            for p in profile {
+                [p.x.to_bits(), p.y.to_bits()].hash(h);
+            }
+            for p in rail {
+                [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()].hash(h);
+            }
+        }
+        let k = w.key();
+        if let Some(Ok(b)) = c.get(k) {
+            return Some(b);
+        }
+        let b = crate::algo::sweep_along_rail(profile, rail, false).ok()?;
+        c.put(k, Ok(b.clone()));
+        Some(b)
     }
 
     fn put(&self, k: CutKey, v: Result<Body, KernelError>) {

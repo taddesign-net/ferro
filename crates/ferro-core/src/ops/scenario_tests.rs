@@ -2661,39 +2661,56 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
     ];
     let base = Fx::new();
     let all = base.all_ids();
-    let calls = valid_calls(&base);
-    // One session, the fixture document restored before each call: a
-    // fresh fixture per call costs minutes.
-    let mut f = Fx::new();
-    let pristine = f.s.doc().clone();
-    let mut tried = 0;
-    for (tool, args) in &calls {
+    let pristine = base.s.doc().clone();
+    // Every (tool, arguments) variant, then split over threads: each runs
+    // its share in its own session on the fixture document.
+    let mut cases: Vec<(&str, String, Value)> = Vec::new();
+    for (tool, args) in valid_calls(&base) {
         let obj = args.as_object().expect("object");
         for field in id_fields.iter().filter(|k| obj.contains_key(**k)) {
             for v in &all {
                 let mut a = obj.clone();
                 a.insert((*field).into(), json!(v));
-                f.s.replace_document(pristine.clone());
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = checked(&mut f.s, tool, Value::Object(a.clone()));
-                }));
-                assert!(r.is_ok(), "{tool} with {field} = {v} panicked");
-                tried += 1;
+                cases.push((tool, format!("{field} = {v}"), Value::Object(a)));
             }
         }
         if let Some(Value::Array(_)) = obj.get("elements") {
             for v in &all {
                 let mut a = obj.clone();
                 a.insert("elements".into(), json!([v]));
-                f.s.replace_document(pristine.clone());
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = checked(&mut f.s, tool, Value::Object(a.clone()));
-                }));
-                assert!(r.is_ok(), "{tool} with elements = [{v}] panicked");
-                tried += 1;
+                cases.push((tool, format!("elements = [{v}]"), Value::Object(a)));
             }
         }
     }
+    let tried = cases.len();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    // Threads take the next case as they go: case costs vary per tool.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            let (pristine, cases, next) = (&pristine, &cases, &next);
+            scope.spawn(move || {
+                let mut s = kernel_session();
+                s.replace_document(pristine.clone());
+                while let Some((tool, what, args)) =
+                    cases.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        checked(&mut s, tool, args.clone()).is_ok()
+                    }));
+                    assert!(r.is_ok(), "{tool} with {what} panicked");
+                    // Back to the fixture: undo restores the exact previous
+                    // document (even after a commit that changed nothing)
+                    // and keeps the session's cut cache (keyed by content,
+                    // so results are the same as a fresh session).
+                    if r.unwrap_or(false) && s.undo().is_none() {
+                        s.replace_document(pristine.clone());
+                    }
+                    assert!(same_document(s.doc(), pristine), "{tool}: fixture restored");
+                }
+            });
+        }
+    });
     assert!(tried > 300, "{tried}");
 }
 

@@ -86,36 +86,19 @@ pub(super) fn min_edge(b: &Body) -> f64 {
 /// `SHORT_CURVE_TOL` (D-06 rule 3), all geometry is inside the 10 km
 /// extent (D-05) and every relationship row is valid.
 pub(super) fn check_document(doc: &Document) -> Result<(), String> {
+    check_document_since(doc, None)
+}
+
+/// [`check_document`], skipping the per-element checks of elements that
+/// share their storage with `valid` (a document that passed them): they are
+/// the identical value, and every element check depends on the element
+/// alone. Relationship rows are always checked.
+fn check_document_since(doc: &Document, valid: Option<&Document>) -> Result<(), String> {
     for e in doc.elements() {
-        let Some(b) = e.geometry() else { continue };
-        if b.face_count() == 0 {
+        if valid.is_some_and(|v| v.same_element(doc, e.id)) {
             continue;
         }
-        b.validate().map_err(|x| format!("{}: {x}", e.label()))?;
-        if b.is_closed() {
-            b.validate_solid()
-                .map_err(|x| format!("{} solid: {x}", e.label()))?;
-        }
-        let m = min_edge(b);
-        if m < tol::SHORT_CURVE_TOL - 1e-9 {
-            return Err(format!("{}: edge of {m:.4} mm", e.label()));
-        }
-        if let Some(bb) = b.bounding_box() {
-            let lim = crate::model::EXTENT_LIMIT_MM;
-            if [bb.min, bb.max]
-                .iter()
-                .any(|q| q.x.abs() > lim || q.y.abs() > lim || q.z.abs() > lim)
-            {
-                return Err(format!("{} outside the extent", e.label()));
-            }
-        }
-        if let ElementBody::Form(_) = e.body {
-            // Computed parameters follow the body.
-            let has_volume = e.param(crate::model::keys::FORM_VOLUME).is_some();
-            if has_volume != b.is_closed() {
-                return Err(format!("{}: stale volume parameter", e.label()));
-            }
-        }
+        check_element(e)?;
     }
     // Every relationship row still links existing elements (ADR 0004 §5).
     for r in doc.relationships() {
@@ -125,19 +108,85 @@ pub(super) fn check_document(doc: &Document) -> Result<(), String> {
     Ok(())
 }
 
+fn check_element(e: &crate::model::Element) -> Result<(), String> {
+    let Some(b) = e.geometry() else {
+        return Ok(());
+    };
+    if b.face_count() == 0 {
+        return Ok(());
+    }
+    b.validate().map_err(|x| format!("{}: {x}", e.label()))?;
+    if b.is_closed() {
+        b.validate_solid()
+            .map_err(|x| format!("{} solid: {x}", e.label()))?;
+    }
+    let m = min_edge(b);
+    if m < tol::SHORT_CURVE_TOL - 1e-9 {
+        return Err(format!("{}: edge of {m:.4} mm", e.label()));
+    }
+    if let Some(bb) = b.bounding_box() {
+        let lim = crate::model::EXTENT_LIMIT_MM;
+        if [bb.min, bb.max]
+            .iter()
+            .any(|q| q.x.abs() > lim || q.y.abs() > lim || q.z.abs() > lim)
+        {
+            return Err(format!("{} outside the extent", e.label()));
+        }
+    }
+    if let ElementBody::Form(_) = e.body {
+        // Computed parameters follow the body.
+        let has_volume = e.param(crate::model::keys::FORM_VOLUME).is_some();
+        if has_volume != b.is_closed() {
+            return Err(format!("{}: stale volume parameter", e.label()));
+        }
+    }
+    Ok(())
+}
+
+thread_local! {
+    /// The last document [`checked`] found valid on this thread. Holding it
+    /// keeps its elements alive, so a storage match with it is sound.
+    static LAST_VALID: std::cell::RefCell<Option<Document>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `a` and `b` serialise to the same text ([`snapshot`]). The document
+/// serialises field by field and elements in id order, so it is compared
+/// the same way: elements that share storage are equal without
+/// serialising them, any other element is compared as JSON text.
+pub(super) fn same_document(a: &Document, b: &Document) -> bool {
+    if a.len() != b.len()
+        || a.version() != b.version()
+        || a.next_element_id() != b.next_element_id()
+    {
+        return false;
+    }
+    let text = |e: Option<&crate::model::Element>| e.map(|e| serde_json::to_string(e).ok());
+    let elements = a
+        .elements()
+        .all(|e| a.same_element(b, e.id) || text(Some(e)) == text(b.get(e.id)));
+    let rest = |d: &Document| {
+        let rels: Vec<_> = d.relationships().collect();
+        serde_json::to_string(&(d.project(), rels)).ok()
+    };
+    elements && rest(a) == rest(b)
+}
+
 /// Execute `tool` and check the outcome contract: success keeps the
 /// document invariants; failure returns `ferro.*` error codes and leaves the
 /// document, undo stack and journal exactly as they were.
 pub(super) fn checked(s: &mut Session, tool: &str, args: Value) -> Result<Outcome, Vec<Failure>> {
-    let before = snapshot(s);
+    let before = s.doc().clone();
     let journal = s.journal().len();
     let undo = s.undo_name().map(str::to_string);
     let r = try_run(s, tool, args.clone());
     match &r {
         Ok(_) => {
-            if let Err(m) = check_document(s.doc()) {
+            let r = LAST_VALID.with(|v| check_document_since(s.doc(), v.borrow().as_ref()));
+            if let Err(m) = r {
                 panic!("{tool} {args} committed an invalid document: {m}");
             }
+            LAST_VALID.with(|v| *v.borrow_mut() = Some(s.doc().clone()));
         }
         Err(f) => {
             assert!(!f.is_empty(), "{tool}: empty failure list");
@@ -149,11 +198,13 @@ pub(super) fn checked(s: &mut Session, tool: &str, args: Value) -> Result<Outcom
                 );
                 assert_eq!(x.severity, Severity::Error);
             }
-            assert_eq!(
-                snapshot(s),
-                before,
-                "{tool} {args}: failure changed the document"
-            );
+            if !same_document(s.doc(), &before) {
+                assert_eq!(
+                    snapshot(s),
+                    serde_json::to_string(&before).expect("document serialises"),
+                    "{tool} {args}: failure changed the document"
+                );
+            }
             assert_eq!(s.journal().len(), journal, "{tool}: failure journaled");
             assert_eq!(
                 s.undo_name().map(str::to_string),

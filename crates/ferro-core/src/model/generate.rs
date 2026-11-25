@@ -988,7 +988,7 @@ pub(crate) fn straight_walls(doc: &Document) -> Vec<StraightWall> {
 /// Generated geometry of every wall, floor and opening of `doc`, before
 /// cuts, with the problems found (errors and warnings).
 fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
-    let out = generate_full(doc, None, &family::FamilyCache::new());
+    let out = generate_full(doc, None, &family::FamilyCache::new(), None);
     (out.bodies, out.issues)
 }
 
@@ -998,6 +998,7 @@ fn generate_full(
     doc: &Document,
     kernel: Option<&dyn Kernel>,
     families: &family::FamilyCache,
+    cache: Option<&cut::CutCache>,
 ) -> Generated {
     let mut out = Generated::default();
     let mut layouts: Vec<(ElementId, WallLayout)> = Vec::new();
@@ -1155,7 +1156,7 @@ fn generate_full(
                 Err(i) => out.issues.push(i),
             },
             ElementBody::MepCurve(c) => {
-                let (r, warnings) = super::mep::curve::mep_curve_body(doc, e, c);
+                let (r, warnings) = super::mep::curve::mep_curve_body_cached(doc, e, c, cache);
                 out.issues.extend(warnings);
                 match r {
                     Ok(body) => {
@@ -1277,7 +1278,7 @@ pub fn regenerate_cached(
     cache: Option<&cut::CutCache>,
 ) -> Regenerated {
     let families = family::FamilyCache::new();
-    let generated = generate_full(doc, kernel, &families);
+    let generated = generate_full(doc, kernel, &families, cache);
     let (bodies, issues) = (generated.bodies, generated.issues);
     let mut out = Regenerated {
         issues,

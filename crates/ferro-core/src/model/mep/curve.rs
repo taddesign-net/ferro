@@ -720,6 +720,18 @@ pub fn mep_curve_body(
     e: &Element,
     c: &MepCurve,
 ) -> (Result<Body, GenIssue>, Vec<GenIssue>) {
+    mep_curve_body_cached(doc, e, c, None)
+}
+
+/// [`mep_curve_body`] with the rail sweep of a curved MEP curve kept in
+/// `cache` (the same body; sweeping a flex rail is the costly part of
+/// regenerating).
+pub(crate) fn mep_curve_body_cached(
+    doc: &Document,
+    e: &Element,
+    c: &MepCurve,
+    cache: Option<&crate::model::cut::CutCache>,
+) -> (Result<Body, GenIssue>, Vec<GenIssue>) {
     if let Err(i) = check_curve(doc, e, c) {
         return (Err(i), Vec::new());
     }
@@ -783,7 +795,7 @@ pub fn mep_curve_body(
                 return (Err(too_short()), warnings);
             }
             let prof: Vec<Point2> = outline.iter().map(|p| Point2::new(p.x, p.y)).collect();
-            crate::algo::sweep_along_rail(&prof, &rail, false).ok()
+            crate::model::cut::CutCache::sweep(cache, &prof, &rail)
         }
     };
     match body {
