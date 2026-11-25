@@ -1224,11 +1224,17 @@ impl ToolState {
             return Some(self.copy_if_held(ctx, c.clone()));
         }
         if self.kind.has_methods() {
-            return self
-                .method_preview(ctx)
-                .ok()
-                .flatten()
-                .and_then(|mut v| (!v.is_empty()).then(|| v.remove(0)));
+            let first = |r: Result<Option<Vec<AnyCommand>>, String>| {
+                r.ok()
+                    .flatten()
+                    .and_then(|mut v| (!v.is_empty()).then(|| v.remove(0)))
+            };
+            // The cursor may make the run refuse (a typed length past it
+            // turns back); the picks so far are still shown.
+            return match self.method_preview(ctx) {
+                Err(_) => first(self.picks_preview(ctx)),
+                r => first(r),
+            };
         }
         match self.kind {
             ToolKind::Rectangle => {

@@ -455,6 +455,23 @@ pub(super) fn approach(origin: Point3, dir: Vec3, other: Point3, stub: f64) -> O
     Some(origin + dir * along.max(stub))
 }
 
+/// The foot of the perpendicular from `p` onto the centre line `a`–`b`,
+/// where a branch from `p` meets it square (a tee only turns 90°). `None`
+/// when `p` lies on the line, or the foot is off the body or within
+/// `SHORT_CURVE_TOL` of an end (no room for a tee there).
+pub(super) fn square_onto(a: Point3, b: Point3, p: Point3) -> Option<Point3> {
+    let ab = b - a;
+    let len = ab.length();
+    if len < SHORT_CURVE_TOL {
+        return None;
+    }
+    let u = ab * (1.0 / len);
+    let s = (p - a).dot(u);
+    let foot = a + u * s;
+    let room = s >= SHORT_CURVE_TOL && s <= len - SHORT_CURVE_TOL;
+    (room && foot.distance_to(p) > VERTEX_TOL).then_some(foot)
+}
+
 /// Drop consecutive points within `VERTEX_TOL` and merge collinear runs
 /// (a straight line through three picks is one curve). Fails when the run
 /// turns back on itself.
@@ -579,6 +596,23 @@ fn build_run(t: MepTool, way: Way, i: &MethodInput) -> Built {
         let (prev, end) = (pts[n - 2], pts[n - 1]);
         if (prev.z - end.z).abs() > VERTEX_TOL {
             pts.insert(n - 1, Point3::new(end.x, end.y, prev.z));
+        }
+    }
+    // A tee takes its branch square to the main: a leg that starts or ends
+    // on a curve body meets it at the foot of the perpendicular.
+    if let Some(Target::Body(e)) = &first {
+        if let Some((a, b)) = centre_line(i.doc, *e, t.domain()) {
+            if let Some(q) = square_onto(a, b, pts[1]) {
+                pts[0] = q;
+            }
+        }
+    }
+    if let Some(Target::Body(e)) = &last {
+        if let Some((a, b)) = centre_line(i.doc, *e, t.domain()) {
+            let n = pts.len();
+            if let Some(q) = square_onto(a, b, pts[n - 2]) {
+                pts[n - 1] = q;
+            }
         }
     }
     let pts = clean(pts)?;

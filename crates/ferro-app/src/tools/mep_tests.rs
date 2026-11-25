@@ -305,6 +305,31 @@ fn typing_o_mid_run_adds_a_riser() {
 }
 
 #[test]
+fn a_cursor_behind_a_typed_length_keeps_the_run_previewed() {
+    // UI run qa/ui/mep_tee_riser.json (05-riser-preview): after `o=` and a
+    // typed length past the cursor, the rubber band turned back, the
+    // preview was refused and the run showed as bare lines. The refusal
+    // stays (a click there is refused) but the picks so far are previewed.
+    let mut h = h();
+    let mut t = tool(ToolKind::Pipe, "pipe.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 4000.0, 0.0);
+    h.ground(&mut t, 4000.0, 3000.0);
+    let back = snap(
+        Point3::new(4000.0, 1000.0, 2700.0),
+        SnapKind::Endpoint,
+        None,
+    );
+    let c = h.ctx(Some(back), None);
+    assert!(t.refusal(&c).is_some());
+    let preview = t.preview(&c).expect("the picks so far");
+    let v = serde_json::to_value(&preview).expect("json");
+    assert_eq!(points(&v).len(), 3);
+    // Nothing picked yet: no preview, as before.
+    assert!(tool(ToolKind::Pipe, "pipe.chain").preview(&c).is_none());
+}
+
+#[test]
 fn a_run_from_an_open_pipe_end_connects_with_an_elbow_and_inherits_size() {
     let mut h = h();
     let a = h.pipe(
@@ -400,6 +425,50 @@ fn ending_on_a_pipe_body_splits_it_with_a_tee() {
         h.fittings().iter().map(|f| f.1).collect::<Vec<_>>(),
         [FittingPartType::Tee]
     );
+}
+
+#[test]
+fn a_branch_a_little_off_square_still_gets_its_tee() {
+    // UI run qa/ui/mep_tee_riser.json: the end snapped to the main's
+    // midpoint, 1.4° off square, and the tee was refused ("cannot turn its
+    // connector 3 onto the curve"). The last leg now meets the main square.
+    let mut h = h();
+    let main = h.pipe(
+        Point3::new(0.0, 0.0, 2700.0),
+        Point3::new(6000.0, 0.0, 2700.0),
+        50.0,
+    );
+    let mut t = tool(ToolKind::Pipe, "pipe.chain");
+    h.ground(&mut t, 2830.0, 7000.0);
+    h.on(&mut t, main, Point3::new(3000.0, 0.0, 2700.0));
+    let ev = h.finish(&mut t);
+    let pts = points(&cmd_json(&ev));
+    assert!(near(pts[pts.len() - 1], Point3::new(2830.0, 0.0, 2700.0)));
+    h.exec(ev);
+    assert_eq!(h.curves(Category::PipeCurves), 3, "the main is split");
+    assert_eq!(
+        h.fittings().iter().map(|f| f.1).collect::<Vec<_>>(),
+        [FittingPartType::Tee]
+    );
+}
+
+#[test]
+fn square_onto_basic_degenerate_and_tolerance_edges() {
+    use super::mep::square_onto;
+    let (a, b) = (Point3::new(0.0, 0.0, 0.0), Point3::new(6000.0, 0.0, 0.0));
+    // Basic: the foot of the perpendicular.
+    let q = square_onto(a, b, Point3::new(2500.0, 4000.0, 300.0)).expect("foot");
+    assert!(near(q, Point3::new(2500.0, 0.0, 0.0)));
+    // Degenerate: on the line, beyond an end, a zero-length main.
+    assert!(square_onto(a, b, Point3::new(3000.0, 0.0, 0.0)).is_none());
+    assert!(square_onto(a, b, Point3::new(-10.0, 500.0, 0.0)).is_none());
+    assert!(square_onto(a, a, Point3::new(0.0, 500.0, 0.0)).is_none());
+    // Tolerance edges: room for the tee from SHORT_CURVE_TOL inwards;
+    // a point within VERTEX_TOL of the line is on it.
+    let s = SHORT_CURVE_TOL;
+    assert!(square_onto(a, b, Point3::new(s * 1.01, 500.0, 0.0)).is_some());
+    assert!(square_onto(a, b, Point3::new(s * 0.99, 500.0, 0.0)).is_none());
+    assert!(square_onto(a, b, Point3::new(3000.0, VERTEX_TOL * 0.5, 0.0)).is_none());
 }
 
 #[test]

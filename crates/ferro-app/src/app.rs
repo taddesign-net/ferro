@@ -732,10 +732,20 @@ impl FerroApp {
                 } else {
                     self.say(format!("Done: {name}"), false);
                 }
-                // New elements become the selection; deleted ones leave it.
+                // New placed elements become the selection; deleted ones
+                // leave it. Types and families (a pipe run loads its fitting
+                // families on first use) are never selected.
                 self.selection.retain(|id| !o.changed.deleted.contains(id));
-                if !o.changed.added.is_empty() {
-                    self.selection = o.changed.added.iter().copied().collect();
+                let doc = self.session.doc();
+                let placed: HashSet<ElementId> = o
+                    .changed
+                    .added
+                    .iter()
+                    .copied()
+                    .filter(|id| doc.get(*id).is_some_and(|e| !e.is_definition()))
+                    .collect();
+                if !placed.is_empty() {
+                    self.selection = placed;
                     self.warn_if_cut_away(&o.changed.added);
                 }
                 self.autosave();

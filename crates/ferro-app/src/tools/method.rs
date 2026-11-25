@@ -381,6 +381,16 @@ impl ToolState {
         (m.build)(&self.input(ctx, &picks))
     }
 
+    /// The method's commands for the committed picks alone (no cursor).
+    /// Shown while the cursor makes the preview refuse, so a run typed
+    /// past the cursor keeps its curves and fittings on screen.
+    pub fn picks_preview(&self, ctx: &ToolCtx) -> Result<Option<Vec<AnyCommand>>, String> {
+        match self.method() {
+            Some(m) if !self.run.picks.is_empty() => (m.build)(&self.input(ctx, &self.run.picks)),
+            _ => Ok(None),
+        }
+    }
+
     /// Why the preview cannot be committed, if it cannot.
     pub fn refusal(&self, ctx: &ToolCtx) -> Option<String> {
         self.method_preview(ctx).err()
