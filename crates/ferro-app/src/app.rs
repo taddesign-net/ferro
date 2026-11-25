@@ -976,12 +976,18 @@ impl FerroApp {
     pub(crate) fn run_all(&mut self, cmds: Vec<AnyCommand>) -> bool {
         let name = cmds.first().map(|c| c.name()).unwrap_or("commands");
         let opened = self.session.begin_group(name, self.ctx());
+        let before = self.selection.clone();
         let mut added = Vec::new();
         for c in cmds {
             if !self.run(c) {
                 if opened {
                     self.session.cancel_group();
                 }
+                // The group's elements are gone: selecting them would leave
+                // a selection of nothing that still dims the drawing tools.
+                self.selection = before;
+                let doc = self.session.doc();
+                self.selection.retain(|id| doc.get(*id).is_some());
                 return false;
             }
             added.extend(self.selection.iter().copied());

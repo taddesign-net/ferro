@@ -451,6 +451,10 @@ impl FerroApp {
                     None => exit_edit = true,
                 }
             } else if resp.clicked_by(PointerButton::Primary) && !ctx.input(|i| i.modifiers.alt) {
+                // Fields typed but not entered (`*3 s=1200`) apply to the click.
+                if self.tool.take_typed_fields(&self.vcb, &tctx) {
+                    self.vcb.clear();
+                }
                 event = self.tool.click(&tctx, shift);
             }
             (

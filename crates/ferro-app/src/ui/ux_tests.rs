@@ -1276,3 +1276,31 @@ fn ux_pipe_tool_riser_finish_and_connector() {
     assert_eq!(h.app.session.undo_name(), Some("create_pipe"));
     assert_eq!(elbows(&h.app), 4, "an elbow at the old open end");
 }
+
+/// A grouped commit that fails part-way (the third window of `*3` overlaps
+/// the second) rolls back and leaves no selection of elements that are
+/// gone: it used to keep the rolled-back window "selected".
+#[test]
+#[ignore]
+fn ux_failed_group_keeps_no_stale_selection() {
+    let mut h = Harness::new("group");
+    let pts = json!([{"x": 0, "y": 0, "z": 0}, {"x": 6000, "y": 0, "z": 0}]);
+    assert!(h.run("create_walls", json!({"points": pts})));
+    let wall = *h.app.selection.iter().next().expect("the new wall");
+    let window = |x: f64| {
+        AnyCommand::from_tool(
+            "create_opening",
+            &json!({"wall": wall.0, "kind": "window", "position": x}),
+        )
+        .expect("an opening")
+    };
+    assert!(!h.app.run_all(vec![window(2000.0), window(2000.0)]));
+    assert!(
+        h.app
+            .selection
+            .iter()
+            .all(|id| h.app.doc().get(*id).is_some()),
+        "only elements that exist stay selected"
+    );
+    assert!(h.app.selection.contains(&wall), "the selection before");
+}

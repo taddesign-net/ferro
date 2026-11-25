@@ -358,7 +358,6 @@ pub static TEXT_NOTE: [DrawingMethod; 1] = [method!(
     text_note_click
 )];
 
-/// Dimension methods.
 /// Door methods.
 pub static DOOR: [DrawingMethod; 3] = [
     method!(
@@ -427,6 +426,7 @@ pub static WINDOW: [DrawingMethod; 3] = [
     ),
 ];
 
+/// Dimension methods.
 pub static DIMENSION: [DrawingMethod; 2] = [
     method!(
         "dimension.three_points",
@@ -1557,8 +1557,13 @@ fn dimension_three(i: &MethodInput) -> Built {
                 .normalize()
                 .ok_or("The two references are at the same place.")?;
             let ac = c - a;
-            let off = (ac - d.as_vec() * ac.dot(d.as_vec())).length();
-            dimension_cmd(a, b, off)
+            let across = ac - d.as_vec() * ac.dot(d.as_vec());
+            // The offset is signed: positive on the left of a → b seen from
+            // above (+Z × d, the dimension's side), so the line lands on
+            // the side of the third click.
+            let side = Vec3::new(0.0, 0.0, 1.0).cross(d.as_vec());
+            let sign = if across.dot(side) < 0.0 { -1.0 } else { 1.0 };
+            dimension_cmd(a, b, sign * across.length())
         }
         _ => Ok(None),
     }

@@ -951,6 +951,19 @@ fn text_notes_take_the_typed_text_and_dimensions_two_references() {
     h.pt(&mut t, 4000.0, 0.0, 0.0);
     let v = one(h.pt(&mut t, 2000.0, 800.0, 0.0));
     assert!(near(mm(&v["offset"]), 800.0));
+    // The third click on the right of a → b puts the line there: the
+    // offset was unsigned and always drew it on the left.
+    let mut t = tool(ToolKind::Dimension, "dimension.three_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 2000.0, -800.0, 0.0));
+    assert!(near(mm(&v["offset"]), -800.0), "{v}");
+    // Tolerance edge: a third click on the measured line, offset 0.
+    let mut t = tool(ToolKind::Dimension, "dimension.three_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 6000.0, 0.0, 0.0));
+    assert!(near(mm(&v["offset"]), 0.0), "{v}");
 }
 
 #[test]
@@ -1048,4 +1061,16 @@ fn windows_by_two_points_set_the_sill_and_star_n_makes_an_array() {
     assert_eq!(v.len(), 3, "*3 makes 3 windows in one use");
     let xs: Vec<f64> = v.iter().map(|c| mm(&c["position"])).collect();
     assert_eq!(xs, [1000.0, 2800.0, 4600.0]);
+    // Typed but not entered: the click takes the fields along.
+    let mut t = tool(ToolKind::Window, "window.click");
+    assert!(t.take_typed_fields("*2 s=1500", &h.ctx(None)));
+    let v = all(on_wall(&h, &mut t, wall, 1000.0, 1200.0));
+    let xs: Vec<f64> = v.iter().map(|c| mm(&c["position"])).collect();
+    assert_eq!(xs, [1000.0, 2500.0]);
+    // A point or a length is not a field: left in the box for Enter.
+    let mut t = tool(ToolKind::Window, "window.click");
+    assert!(!t.take_typed_fields("[0,0,0]", &h.ctx(None)));
+    assert!(!t.take_typed_fields("1200", &h.ctx(None)));
+    assert!(!t.take_typed_fields("  ", &h.ctx(None)));
+    assert!(!t.take_typed_fields("*", &h.ctx(None)));
 }

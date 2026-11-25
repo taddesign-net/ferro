@@ -520,6 +520,44 @@ impl ToolState {
         Some(plane.x_axis().as_vec() * angle.cos() + plane.y_axis().as_vec() * angle.sin())
     }
 
+    /// Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
+    /// when the viewport is clicked: they apply to that click, as if Enter
+    /// had been pressed first. `true` when `text` was only fields (and was
+    /// taken); a point, a length or a parse error leaves everything as is.
+    pub fn take_typed_fields(&mut self, text: &str, ctx: &ToolCtx) -> bool {
+        if !self.kind.has_methods() || text.trim().is_empty() {
+            return false;
+        }
+        let units = &ctx.doc.project().settings.units;
+        let length = |t: &str| crate::units::parse_length(units, t);
+        let angle = |t: &str| crate::units::parse_angle(units, t);
+        let Ok(values) = vcb::parse(
+            text,
+            &vcb::Units {
+                length: &length,
+                angle: &angle,
+            },
+        ) else {
+            return false;
+        };
+        let fields_only = values
+            .iter()
+            .all(|v| matches!(v, VcbValue::Field { .. } | VcbValue::Array(_)));
+        if values.is_empty() || !fields_only {
+            return false;
+        }
+        for v in values {
+            match v {
+                VcbValue::Field { key, value } => {
+                    self.run.fields.values.insert(key, value);
+                }
+                VcbValue::Array(n) => self.run.fields.array = Some(n),
+                _ => {}
+            }
+        }
+        true
+    }
+
     /// Enter in the value box while a method runs (§5).
     pub(super) fn method_typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         let text = match super::mep::pretyped(self, text, ctx)? {
