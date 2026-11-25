@@ -57,7 +57,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - M5-27.5, M5-24.2: overlapping pin labels and mm shown instead of project units were caught only on screen. Every UI task needs an on-screen check by a non-author.
 - M5-12.4 (open): `tr!` and the `.ftl` files are not built, so UI strings are still literals.
 - M7 wave 4 (undo audit): shortcuts that run before the UI must read the key event's own modifiers and skip a focused text box (`ctx.text_edit_focused()`), and must accept Ctrl on macOS too; a view switch must never write the document (it made camera undo steps). Count edit-mode steps on the undo stack, never per `run` (a `run_all` group is one step).
-- M7 QA (modify): the command prompt at the top of the viewport was laid out on the viewport width and ran under the View Cube and its Home button with long hints (Align's). It now wraps to stay clear of `view_cube::reserved_rect` while it is beside the cube. The "Pinned (locked): …" note sat at the top right under the cube too; it is now above the bottom-right view label. Scripts: `qa/ui/modify_align.json`, `modify_delete_pin.json`.
+- M7 QA (modify): the command prompt at the top of the viewport was laid out on the viewport width and ran under the View Cube and its Home button with long hints (Align's). It now wraps to stay clear of `view_cube::cube_box` while it is beside the cube. The "Pinned (locked): …" note sat at the top right under the cube too; it is now above the bottom-right view label. Scripts: `qa/ui/modify_align.json`, `modify_delete_pin.json`.
 
 ## Interfaces
 - All teams. This team integrates `app.rs`.
