@@ -69,6 +69,11 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
 - fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
+- struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
+- fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
+- fn `SelectionSteps::moved` — Accept the undo depth and selection after an undo or redo without
+- fn `SelectionSteps::before` — The selection to show after undoing back to `depth`: the one before
+- fn `SelectionSteps::after` — The selection to show after redoing up to `depth` (≥ 1): the one
 
 ### `ferro_app::app::joins`
 
@@ -396,7 +401,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
-- fn `guide_vertex` — A grid / guide vertex (depth-tested normally, hidden by faces).
+- fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
 - fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
 - fn `doc_bounds`
@@ -476,6 +481,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::polygon_first`
 - fn `ToolState::moving` — Elements being moved (excluded from snapping).
 - fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
+- fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
 - fn `ToolState::hover_face` — Face to highlight under the cursor.
 - fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
 - fn `ToolState::preview` — Command to preview this frame, if any.
@@ -780,6 +786,7 @@ Screen rects of the registry buttons and Ribbon tabs drawn in the last frames, s
 - fn `enable` — Start recording drawn widgets on `ctx`.
 - fn `tab_key` — The key of Ribbon tab `label`: `tab:` and its first word in lower case
 - fn `arrow_key` — The key of the arrow (list) part of split button `head`
+- fn `option_key` — The key of Options Bar control `label`: `opt:` and the label in lower
 - fn `group_key` — The key of Ribbon group `caption` collapsed into one dropdown
 - fn `note` — Record that the widget `id` labelled `label` was drawn at `rect` (points),
 - fn `note_in` — [`note`], and also under `<place>:<id>` with no label, so a script can
@@ -976,6 +983,7 @@ The active 3D view's section plane and section box in the viewport, drawn the wa
 - struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
 - fn `cut_away` — `true` when all of `b` lies on the side of `plane` that is cut away
 - fn `outline` — The rectangle drawn for `plane`: the model's bounds `b` projected onto
+- fn `grip_anchor` — The point of `plane`'s outline `o` closest to `q` projected onto the
 - fn `along_normal` — Where `ray` passes closest to the line through `c` along `n`, in mm
 - fn `moved` — `plane` moved by `d` mm along its normal.
 - fn `box_face` — The face `face` of `b` (`axis * 2 + side`): its centre and outward normal.
@@ -1090,6 +1098,7 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 - fn `Pose::apply` — Put `cam` in this pose (projection unchanged).
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
+- fn `animating` — Is a View Cube camera animation running? (The UI script driver's
 - fn `go_home` — Go to the Home view, animated.
 - fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons)
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
@@ -1137,8 +1146,8 @@ The `exercise` step of a UI script (ADR 0023): click every registry entry of one
 
 The steps of a UI script (ADR 0023): parsing and the egui events each input step injects, frame by frame. Positions are window points.
 
-- enum `At` — A position in a step: window points, or a fraction of the viewport rect.
-- fn `At::resolve` — The window point, given the viewport rect (`None` if not shown).
+- enum `At` — A position in a step: window points, a fraction of the viewport rect,
+- fn `At::resolve` — The window point, given the viewport rect (`None` if not shown) and
 - enum `Button` — A mouse button name in a step.
 - fn `Button::egui` — The egui pointer button.
 - enum `Check` — One check of an `assert` step.
@@ -1155,7 +1164,8 @@ The steps of a UI script (ADR 0023): parsing and the egui events each input step
 - const `DRAG_STEPS` — Frames a drag moves over between press and release.
 - fn `drag` — Press `b` at `a`, move to `z` in [`DRAG_STEPS`] frames, release.
 - fn `scroll` — Move to `p`, then one wheel event of `delta` points.
-- fn `pinch` — Move to `p`, then `n` pinch events of `factor`, one per frame.
+- fn `trackpad_scroll` — Move to `p`, then two-finger trackpad scrolling of `delta` points in
+- fn `pinch` — Move to `p`, then a pinch zooming by `factor` in `n` equal steps, one
 - fn `key_press` — Press and release `k`.
 - fn `text` — Type `text`: per character a key press with its text, then the release.
 - fn `is_user_input` — Is `e` user input? The OS's is dropped while a script runs.
@@ -3341,6 +3351,7 @@ Mesh export. Both formats are written Y-up in metres (the glTF convention, also 
 
 - struct `FroStore` — An open `.fro` file for incremental saving (autosave, D-21 / Q-R16).
 - fn `FroStore::open` — Create or open a `.fro` file.
+- fn `FroStore::check` — SQLite's `integrity_check` of the file. Fails with
 - fn `FroStore::write_all` — Write everything (replacing the file's contents) in one transaction.
 - fn `FroStore::sync` — Incremental save: only elements changed between `before` and `after`
 - fn `FroStore::load`
