@@ -570,6 +570,7 @@ Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab
 - fn `ToolState::refusal` — Why the preview cannot be committed, if it cannot.
 - fn `ToolState::can_finish` — Whether a finish gesture would commit now (the ✓ button shows).
 - fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
+- fn `ToolState::take_typed_fields` — Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
 
 ### `ferro_app::tools::solid`
 
@@ -744,6 +745,13 @@ Type-to-search (AutoCAD dynamic input): typing a letter while no text field has 
 - enum `SearchAction` — What running an entry does.
 - struct `Entry` — One searchable entry.
 - fn `Entry::shortcut` — The shortcut shown beside the label: the shortest key, else alias.
+
+### `ferro_app::ui::datum_overlay`
+
+Datum overlay: grids and reference planes have no 3D body, so the viewport draws them with the egui painter after the 3D pass, like the annotation overlay. A grid is a dashed line at its bottom (its extent's, else the lowest level) with its name in a bubble at its end; a reference plane is its dashed outline. Selected datums take the selection colour.
+
+- fn `grid_path` — The model points of grid `g`'s chain, at its bottom.
+- fn `plane_outline` — The closed outline of reference plane `rp` (5 points, the first again).
 
 ### `ferro_app::ui::dock`
 
@@ -1078,6 +1086,7 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
 - fn `go_home` — Go to the Home view, animated.
+- fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons)
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
