@@ -48,13 +48,22 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle`, `move at`, `click at [button] [mods]`, `double_click at`,
-  `drag from to [button] [mods]`, `scroll dy [dx] at [settle]`, `key name [mods]`,
+  `drag from to [button] [mods]`, `scroll dy [dx] at [settle]`,
+  `pinch factor at [frames]`, `key name [mods]`,
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
   `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
   `run_command command` (an `AnyCommand` object), `open path` (relative to the
   script; a copy is opened), `screenshot name`, `assert` with any of
   `selection_count`, `element_count`, `undo_label`, `redo_label`, `tool_active`,
-  `no_panic: true`, and `quit`.
+  `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
+  since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
+  above `max_ms`), and `quit`.
+- Performance regression suite: `qa/ui/perf_house.json` and
+  `qa/ui/perf_stress.json` (orbit, wheel zoom, pinch, pan, select, search,
+  wall preview, delete + undo; p95 build budget 50 ms, on the stress model
+  80 ms for the wall preview and 100 ms for delete + undo). The stress
+  fixture (2000 walls, 500 pipe segments, 48 MB) is not committed: build it
+  with the commands in `qa/ui/fixtures/gen_stress.py` first.
 - Positions are window points `[x, y]` or `{"viewport": [fx, fy]}` (fractions of
   the viewport). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
   `shift`, `alt`.

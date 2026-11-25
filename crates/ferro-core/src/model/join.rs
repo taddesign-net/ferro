@@ -256,9 +256,27 @@ fn frozen_end(doc: &Document, x: &StraightWall, at_start: bool) -> Option<EndCor
 /// three or more ends meet or an end is disallowed, and ends extended into
 /// joined frozen walls.
 pub(crate) fn wall_ends(doc: &Document, walls: &[StraightWall]) -> WallEnds {
-    let winner = |a: ElementId, b: ElementId| {
-        join_between(doc, a, b).and_then(|r| r.elements.first().copied())
-    };
+    // `join_between(a, b)`'s first element by pair: the first two-element
+    // row in uid order.
+    let mut first: HashMap<(ElementId, ElementId), ElementId> = HashMap::new();
+    for r in doc.relationships() {
+        if let (RelationshipKind::Join, [a, b]) = (r.kind, r.elements.as_slice()) {
+            first.entry(pair(*a, *b)).or_insert(*a);
+        }
+    }
+    let winner = |a: ElementId, b: ElementId| first.get(&pair(a, b)).copied();
+    // Wall ends by JOIN_TOL cell, so each end looks only at the ends in
+    // its own and the neighbouring cells (not every wall).
+    let cell = |p: Point2| [p.x, p.y].map(|c| (c / JOIN_TOL).floor() as i64);
+    let mut grid: HashMap<[i64; 2], Vec<(usize, bool)>> = HashMap::new();
+    for (j, y) in walls.iter().enumerate() {
+        if !y.disallow[0] {
+            grid.entry(cell(y.s)).or_default().push((j, true));
+        }
+        if !y.disallow[1] {
+            grid.entry(cell(y.e)).or_default().push((j, false));
+        }
+    }
     let mut out = WallEnds::default();
     for (i, x) in walls.iter().enumerate() {
         let mut ends = [None, None];
@@ -268,18 +286,26 @@ pub(crate) fn wall_ends(doc: &Document, walls: &[StraightWall]) -> WallEnds {
                 continue; // square, sees nothing
             }
             let p = if at_start { x.s } else { x.e };
-            let mut found = Vec::new();
-            for (jdx, y) in walls.iter().enumerate() {
-                if jdx == i {
-                    continue;
-                }
-                if !y.disallow[0] && y.s.distance_to(p) <= JOIN_TOL {
-                    found.push((y, true));
-                }
-                if !y.disallow[1] && y.e.distance_to(p) <= JOIN_TOL {
-                    found.push((y, false));
+            // In wall order, a start before an end.
+            let [cx, cy] = cell(p);
+            let mut near: Vec<(usize, bool)> = Vec::new();
+            for dx in -1..=1 {
+                for dy in -1..=1 {
+                    let Some(v) = grid.get(&[cx + dx, cy + dy]) else {
+                        continue;
+                    };
+                    near.extend(v.iter().filter(|(j, start)| {
+                        let y = &walls[*j];
+                        *j != i && (if *start { y.s } else { y.e }).distance_to(p) <= JOIN_TOL
+                    }));
                 }
             }
+            near.sort_by_key(|(j, start)| (*j, !*start));
+            near.dedup();
+            let found: Vec<(&StraightWall, bool)> = near
+                .into_iter()
+                .map(|(j, start)| (&walls[j], start))
+                .collect();
             // (corners, partner, settled by the ends alone)
             let tee_join = || {
                 walls
@@ -440,6 +466,8 @@ pub(crate) struct Joiner<'a> {
     doc: &'a Document,
     cache: Option<&'a CutCache>,
     settled: BTreeSet<(ElementId, ElementId)>,
+    /// Elements some `join` row trims (its second element).
+    trimmed: std::collections::HashSet<ElementId>,
     warned: bool,
 }
 
@@ -453,10 +481,16 @@ impl<'a> Joiner<'a> {
         } else {
             BTreeSet::new()
         };
+        let trimmed = doc
+            .relationships()
+            .filter(|r| r.kind == RelationshipKind::Join)
+            .filter_map(|r| r.elements.get(1).copied())
+            .collect();
         Joiner {
             doc,
             cache,
             settled,
+            trimmed,
             warned: false,
         }
     }
@@ -471,6 +505,9 @@ impl<'a> Joiner<'a> {
         first_body: &dyn Fn(ElementId) -> Option<Body>,
         issues: &mut Vec<GenIssue>,
     ) -> Option<Body> {
+        if !self.trimmed.contains(&id) {
+            return None;
+        }
         let rows: Vec<&Relationship> = joins_of(self.doc, id)
             .into_iter()
             .filter(|r| match r.elements.first() {

@@ -259,3 +259,50 @@ fn png_round_trips_size() {
     assert_eq!((back.width(), back.height()), (4, 3));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn parses_perf_and_pinch_steps() {
+    let steps = step::parse(
+        r#"[{"do": "perf_start"},
+            {"do": "pinch", "factor": 1.1, "at": [5, 5]},
+            {"do": "perf_report", "label": "orbit", "max_ms": 16}]"#,
+    )
+    .unwrap();
+    assert_eq!(steps[0], Step::PerfStart);
+    assert_eq!(
+        steps[1],
+        Step::Pinch {
+            factor: 1.1,
+            at: At::Window([5.0, 5.0]),
+            frames: 1
+        }
+    );
+    assert_eq!(
+        steps[2],
+        Step::PerfReport {
+            label: "orbit".into(),
+            max_ms: Some(16.0)
+        }
+    );
+}
+
+#[test]
+fn pinch_moves_then_zooms_once_per_frame() {
+    let f = step::pinch(Pos2::new(3.0, 4.0), 1.5, 3);
+    assert_eq!(f.len(), 4);
+    assert_eq!(f[0], vec![Event::PointerMoved(Pos2::new(3.0, 4.0))]);
+    assert!(f[1..].iter().all(|b| *b == vec![Event::Zoom(1.5)]));
+    // At least one zoom event, even for 0 frames.
+    assert_eq!(step::pinch(Pos2::ZERO, 2.0, 0).len(), 2);
+}
+
+#[test]
+fn frame_stats_are_mean_p95_and_max() {
+    assert_eq!(super::stats(&[]), (0.0, 0.0, 0.0));
+    assert_eq!(super::stats(&[4.0]), (4.0, 4.0, 4.0));
+    let v: Vec<f64> = (1..=100).map(f64::from).collect();
+    let (mean, p95, max) = super::stats(&v);
+    assert!((mean - 50.5).abs() < 1e-9);
+    assert!((p95 - 95.0).abs() < 1e-9);
+    assert!((max - 100.0).abs() < 1e-9);
+}

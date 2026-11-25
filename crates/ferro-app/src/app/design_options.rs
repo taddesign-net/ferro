@@ -26,6 +26,10 @@ use ferro_core::ops::design_option_commands::{
 use ferro_core::ops::{AnyCommand, CommandOutput, Failure, Outcome};
 use ferro_core::{Document, ElementId};
 
+/// A tool preview: the previewed document and the command's output, or why
+/// the command fails here.
+pub(crate) type PreviewResult = Result<(Document, CommandOutput), Vec<Failure>>;
+
 /// Design-option view state of the app (not saved).
 #[derive(Default)]
 pub struct DesignOptionsState {
@@ -145,12 +149,17 @@ impl FerroApp {
         r
     }
 
-    /// Preview a command on the document the view shows.
-    pub(crate) fn preview_here(
-        &self,
-        cmd: &AnyCommand,
-    ) -> Result<(Document, CommandOutput), Vec<Failure>> {
-        self.session.preview_on(self.doc(), cmd)
+    /// Preview a command on the document the view shows; the same command
+    /// on the same document reuses the last result.
+    pub(crate) fn preview_here(&mut self, cmd: &AnyCommand) -> PreviewResult {
+        if let Some((d, c, r)) = &self.preview_memo {
+            if c == cmd && crate::scene::same_doc(d, self.doc()) {
+                return r.clone();
+            }
+        }
+        let r = self.session.preview_on(self.doc(), cmd);
+        self.preview_memo = Some((self.doc().clone(), cmd.clone(), r.clone()));
+        r
     }
 
     /// The option shown for each option set (the picks, else the primary),

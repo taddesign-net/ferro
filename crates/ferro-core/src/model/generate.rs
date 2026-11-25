@@ -9,7 +9,10 @@
 
 use super::bim::{CompoundStructure, Floor, LocationLine, OpeningKind, Wall, WallTop};
 use super::join::{self, EndCorners, StraightWall};
-use super::{cut, family, family_instance, Category, Document, Element, ElementBody, ElementId};
+use super::{
+    cut, family, family_instance, Category, Document, Element, ElementBody, ElementId,
+    RelationshipKind,
+};
 use crate::algo::{extrude_profile, Kernel};
 use crate::geom::{polygon, Arc, Curve, CurveLoop, Line, Plane, Profile};
 use crate::math::{tol, Length, Point2, Point3, Vec2, Vec3};
@@ -371,15 +374,14 @@ impl Cut {
 }
 
 fn resolve_cuts(
-    doc: &Document,
-    wall: &Element,
+    hosted: &[&Element],
     lay: &WallLayout,
     range: (f64, f64),
     issues: &mut Vec<GenIssue>,
     family_cuts: &BTreeMap<ElementId, (f64, f64, f64, f64)>,
 ) -> Vec<Cut> {
     let mut cuts: Vec<Cut> = Vec::new();
-    for e in doc.elements().filter(|e| e.host_id == Some(wall.id)) {
+    for e in hosted.iter().copied() {
         let (kind, (a, b, zb, zt)) = match &e.body {
             ElementBody::Opening(o) => {
                 let sill = if o.sill.mm() < NOTCH_SILL {
@@ -988,7 +990,7 @@ pub(crate) fn straight_walls(doc: &Document) -> Vec<StraightWall> {
 /// Generated geometry of every wall, floor and opening of `doc`, before
 /// cuts, with the problems found (errors and warnings).
 fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
-    let out = generate_full(doc, None, &family::FamilyCache::new());
+    let out = generate_full(doc, None, &family::FamilyCache::new(), None);
     (out.bodies, out.issues)
 }
 
@@ -998,6 +1000,7 @@ fn generate_full(
     doc: &Document,
     kernel: Option<&dyn Kernel>,
     families: &family::FamilyCache,
+    cache: Option<&cut::CutCache>,
 ) -> Generated {
     let mut out = Generated::default();
     let mut layouts: Vec<(ElementId, WallLayout)> = Vec::new();
@@ -1027,18 +1030,36 @@ fn generate_full(
         }
     }
 
+    // Walls that are the first element of an `attach` row.
+    let attaching: std::collections::HashSet<ElementId> = doc
+        .relationships()
+        .filter(|r| r.kind == RelationshipKind::Attach && r.elements.len() == 2)
+        .map(|r| r.elements[0])
+        .collect();
+    // Elements by host, in id order (one pass, not one per wall).
+    let mut hosted_by: HashMap<ElementId, Vec<&Element>> = HashMap::new();
+    for e in doc.elements() {
+        if let Some(h) = e.host_id {
+            hosted_by.entry(h).or_default().push(e);
+        }
+    }
     let mut opening_geom: HashMap<ElementId, Body> = HashMap::new();
     for (id, lay) in &layouts {
         let Some(e) = doc.get(*id) else { continue };
+        let hosted = hosted_by.get(id).map(Vec::as_slice).unwrap_or_default();
         let result = match lay.curve {
             Curve::Line(_) => {
                 let ends = joined.get(id).copied().unwrap_or([None, None]);
                 let mut issues = Vec::new();
-                let attached = super::roof::attached_roof(doc, *id);
+                let attached = if attaching.contains(id) {
+                    super::roof::attached_roof(doc, *id)
+                } else {
+                    None
+                };
                 let r = straight_wall(
                     lay,
                     ends,
-                    |range| resolve_cuts(doc, e, lay, range, &mut issues, &family_cuts),
+                    |range| resolve_cuts(hosted, lay, range, &mut issues, &family_cuts),
                     attached.as_ref().map(|a| &a.1),
                     *id,
                 );
@@ -1054,7 +1075,7 @@ fn generate_full(
                             *id,
                         ));
                     }
-                    for o in doc.elements().filter(|o| o.host_id == Some(*id)) {
+                    for o in hosted {
                         if matches!(o.body, ElementBody::Opening(_))
                             && !cuts.iter().any(|c| c.id == o.id)
                             && out.issues.iter().all(|i| i.element != o.id)
@@ -1081,13 +1102,13 @@ fn generate_full(
             }
             Curve::Arc(_) => {
                 let mut issues = Vec::new();
-                resolve_cuts(doc, e, lay, (0.0, 0.0), &mut issues, &family_cuts);
+                resolve_cuts(hosted, lay, (0.0, 0.0), &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
                 arc_wall(lay, *id)
             }
             Curve::Nurbs(_) => {
                 let mut issues = Vec::new();
-                resolve_cuts(doc, e, lay, (0.0, 0.0), &mut issues, &family_cuts);
+                resolve_cuts(hosted, lay, (0.0, 0.0), &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
                 nurbs_wall(lay, *id)
             }
@@ -1155,7 +1176,7 @@ fn generate_full(
                 Err(i) => out.issues.push(i),
             },
             ElementBody::MepCurve(c) => {
-                let (r, warnings) = super::mep::curve::mep_curve_body(doc, e, c);
+                let (r, warnings) = super::mep::curve::mep_curve_body_cached(doc, e, c, cache);
                 out.issues.extend(warnings);
                 match r {
                     Ok(body) => {
@@ -1277,7 +1298,7 @@ pub fn regenerate_cached(
     cache: Option<&cut::CutCache>,
 ) -> Regenerated {
     let families = family::FamilyCache::new();
-    let generated = generate_full(doc, kernel, &families);
+    let generated = generate_full(doc, kernel, &families, cache);
     let (bodies, issues) = (generated.bodies, generated.issues);
     let mut out = Regenerated {
         issues,
@@ -1301,7 +1322,17 @@ pub fn regenerate_cached(
         }
     };
     let mut warn = true;
+    // Elements some `cut` row targets (one pass over the rows, not one per
+    // element).
+    let cut_targets: std::collections::HashSet<ElementId> = doc
+        .relationships()
+        .filter(|r| r.kind == RelationshipKind::Cut)
+        .filter_map(|r| r.elements.get(1).copied())
+        .collect();
     let mut cut_body = |id: ElementId, uncut: &Body, out: &mut Regenerated| -> Option<Body> {
+        if !cut_targets.contains(&id) {
+            return None;
+        }
         let rows = cut::cuts_of(doc, id);
         if rows.is_empty() {
             return None;

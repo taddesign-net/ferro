@@ -55,6 +55,7 @@ The Ferro window's state ([`FerroApp`]) and its non-UI behaviour: running comman
 
 Design options in the app (ADR 0006, M5-23.9): the combination the view shows (app state until views become elements, M5-22), "edit in option", and the Design options panel.
 
+- type `PreviewResult` — A tool preview: the previewed document and the command's output, or why
 - struct `DesignOptionsState` — Design-option view state of the app (not saved).
 - fn `is_option_command` — `true` for commands on option sets / options themselves, which always
 - fn `view_doc` — The document the view shows, borrowing only the two fields (for call
@@ -1132,6 +1133,7 @@ The steps of a UI script (ADR 0023): parsing and the egui events each input step
 - const `DRAG_STEPS` — Frames a drag moves over between press and release.
 - fn `drag` — Press `b` at `a`, move to `z` in [`DRAG_STEPS`] frames, release.
 - fn `scroll` — Move to `p`, then one wheel event of `delta` points.
+- fn `pinch` — Move to `p`, then `n` pinch events of `factor`, one per frame.
 - fn `key_press` — Press and release `k`.
 - fn `text` — Type `text`: per character a key press with its text, then the release.
 - fn `is_user_input` — Is `e` user input? The OS's is dropped while a script runs.
@@ -2332,6 +2334,7 @@ MEP curves and their types (ADR 0019 §7.1–§7.4): one body for pipes, ducts, 
 - fn `curve_connectors` — The connectors of an MEP curve: index 0 at the effective start pointing
 - fn `check_curve` — Check what a curve's category allows: a curve category, a rigid curve
 - fn `mep_curve_body` — Build an MEP curve body (ADR 0019 §7.1) between its effective ends, with
+- fn `mep_curve_body_cached` — [`mep_curve_body`] with the built body kept in `cache`, keyed by section
 - fn `transform_curve` — Move an MEP curve rigidly.
 
 ### `ferro_core::model::mep::fitting`

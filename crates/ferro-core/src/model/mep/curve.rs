@@ -6,6 +6,7 @@
 use super::connector::{side_of, Connector, ConnectorDomain, ConnectorShape, FlowDirection};
 use crate::geom::Curve;
 use crate::math::{tol, Angle, Point2, Point3, Transform, UnitVec3, Vec3};
+use crate::model::cut::CutCache;
 use crate::model::generate::GenIssue;
 use crate::model::{Category, Document, Element, ElementBody, ElementId};
 use crate::topo::Body;
@@ -720,6 +721,18 @@ pub fn mep_curve_body(
     e: &Element,
     c: &MepCurve,
 ) -> (Result<Body, GenIssue>, Vec<GenIssue>) {
+    mep_curve_body_cached(doc, e, c, None)
+}
+
+/// [`mep_curve_body`] with the built body kept in `cache`, keyed by section
+/// and path (the same body; sweeping a flex rail is the costly part of
+/// regenerating).
+pub(crate) fn mep_curve_body_cached(
+    doc: &Document,
+    e: &Element,
+    c: &MepCurve,
+    cache: Option<&CutCache>,
+) -> (Result<Body, GenIssue>, Vec<GenIssue>) {
     if let Err(i) = check_curve(doc, e, c) {
         return (Err(i), Vec::new());
     }
@@ -768,7 +781,11 @@ pub fn mep_curve_body(
             {
                 return (Err(too_short()), warnings);
             }
-            prism(&outline, a, b, c.roll.rad())
+            let mut key: Vec<f64> = outline.iter().flat_map(|p| [p.x, p.y]).collect();
+            key.extend([a.x, a.y, a.z, b.x, b.y, b.z, c.roll.rad()]);
+            CutCache::body_from(cache, "mep_prism", &key, || {
+                prism(&outline, a, b, c.roll.rad())
+            })
         }
         curve => {
             let mut rail = curve.tessellate();
@@ -783,7 +800,13 @@ pub fn mep_curve_body(
                 return (Err(too_short()), warnings);
             }
             let prof: Vec<Point2> = outline.iter().map(|p| Point2::new(p.x, p.y)).collect();
-            crate::algo::sweep_along_rail(&prof, &rail, false).ok()
+            // The profile length first: it splits the key unambiguously.
+            let mut key = vec![prof.len() as f64];
+            key.extend(prof.iter().flat_map(|p| [p.x, p.y]));
+            key.extend(rail.iter().flat_map(|p| [p.x, p.y, p.z]));
+            CutCache::body_from(cache, "mep_sweep", &key, || {
+                crate::algo::sweep_along_rail(&prof, &rail, false).ok()
+            })
         }
     };
     match body {
