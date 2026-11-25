@@ -9,12 +9,13 @@
 //! View Cube, Undo, this bar and Esc stay live.
 
 use crate::app::FerroApp;
-use crate::tools::{ToolKind, ToolOption};
+use crate::tools::{MepTool, SlopeMode, ToolKind, ToolOption};
 use crate::ui::type_edit::{types_of, EditState};
 use crate::units;
 use eframe::egui::{self, Align, Layout, Margin, RichText, Vec2};
 use ferro_core::model::bim::LocationLine;
-use ferro_core::model::Category;
+use ferro_core::model::mep::{HorizontalJustification, MepSize, VerticalJustification};
+use ferro_core::model::{Category, ElementBody};
 use ferro_core::ElementId;
 
 /// Height of the Options Bar, points.
@@ -235,6 +236,17 @@ fn option_ui(app: &mut FerroApp, ui: &mut egui::Ui, o: ToolOption) -> Option<f64
                 opts.mirror_draw = true;
             }
         }
+        ToolOption::MepType
+        | ToolOption::MepSystemType
+        | ToolOption::MepSize
+        | ToolOption::MepOffset
+        | ToolOption::MepSlope
+        | ToolOption::MepJustification
+        | ToolOption::MepInherit => {
+            if let Some(t) = MepTool::of(app.tool.kind) {
+                mep_option_ui(app, ui, o, t, &mut opts.mep[t.index()]);
+            }
+        }
         ToolOption::Distance => {
             ui.label(o.label());
             let on = opts.distance.is_some();
@@ -254,6 +266,206 @@ fn option_ui(app: &mut FerroApp, ui: &mut egui::Ui, o: ToolOption) -> Option<f64
         app.apply_tool_options();
     }
     apply_angle
+}
+
+/// The MEP system types of the tool's domain, sorted by name.
+fn system_types(app: &FerroApp, t: MepTool) -> Vec<(ElementId, String)> {
+    let mut v: Vec<(ElementId, String)> = app
+        .doc()
+        .elements()
+        .filter_map(|e| match &e.body {
+            ElementBody::MepSystemType(s) if s.classification.domain() == t.domain() => {
+                Some((e.id, e.label()))
+            }
+            _ => None,
+        })
+        .collect();
+    v.sort_by_key(|a| a.1.to_lowercase());
+    v
+}
+
+/// Whether the tool's size is rectangular now (the picked type's shape,
+/// else the typed size, else the category's default).
+fn rectangular(app: &FerroApp, t: MepTool, o: &crate::tools::MepOptions) -> bool {
+    if let Some(ElementBody::MepCurveType(ty)) = o
+        .curve_type
+        .and_then(|id| app.doc().get(id))
+        .map(|e| &e.body)
+    {
+        return ty.shape.size_shape() == "rectangular";
+    }
+    match o.size {
+        Some(s) => matches!(s, MepSize::Rectangular { .. }),
+        None => matches!(t, MepTool::Duct | MepTool::CableTray),
+    }
+}
+
+/// One MEP option (ADR 0019 §12): type, system, size, middle elevation,
+/// slope, justification, inherit.
+fn mep_option_ui(
+    app: &FerroApp,
+    ui: &mut egui::Ui,
+    o: ToolOption,
+    t: MepTool,
+    m: &mut crate::tools::MepOptions,
+) {
+    let u = app.doc().project().settings.units.clone();
+    match o {
+        ToolOption::MepType => {
+            ui.label(o.label());
+            type_combo(ui, app, "ob_mep_type", t.category(), &mut m.curve_type);
+        }
+        ToolOption::MepSystemType => {
+            ui.label(o.label());
+            let types = system_types(app, t);
+            let name = |id: Option<ElementId>| {
+                id.and_then(|id| types.iter().find(|x| x.0 == id))
+                    .map(|x| x.1.clone())
+                    .unwrap_or_else(|| "Undefined".into())
+            };
+            egui::ComboBox::from_id_salt("ob_mep_system")
+                .selected_text(name(m.system_type))
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut m.system_type, None, "Undefined");
+                    for (id, n) in &types {
+                        ui.selectable_value(&mut m.system_type, Some(*id), n);
+                    }
+                });
+        }
+        ToolOption::MepSize => {
+            ui.label(o.label());
+            let on = m.size.is_some();
+            if toggle(ui, !on, "Type default")
+                .on_hover_text("Use the type's default size (d=, w=, h= type a size)")
+                .clicked()
+            {
+                m.size = if on {
+                    None
+                } else if rectangular(app, t, m) {
+                    Some(MepSize::Rectangular {
+                        width: 400.0,
+                        height: 200.0,
+                    })
+                } else {
+                    Some(MepSize::Round { diameter: 50.0 })
+                };
+            }
+            match &mut m.size {
+                Some(MepSize::Round { diameter }) => {
+                    ui.label("Ø");
+                    units::length_drag(ui, &u, diameter);
+                    *diameter = diameter.max(1.0);
+                }
+                Some(MepSize::Rectangular { width, height }) => {
+                    units::length_drag(ui, &u, width);
+                    ui.label("×");
+                    units::length_drag(ui, &u, height);
+                    *width = width.max(1.0);
+                    *height = height.max(1.0);
+                }
+                Some(MepSize::Oval { oval }) => {
+                    units::length_drag(ui, &u, &mut oval.width);
+                    ui.label("×");
+                    units::length_drag(ui, &u, &mut oval.height);
+                }
+                None => {}
+            }
+        }
+        ToolOption::MepOffset => {
+            ui.label(o.label());
+            units::length_drag(ui, &u, &mut m.offset)
+                .on_hover_text("Height of the centre line above the level (o= in the value box)");
+        }
+        ToolOption::MepSlope => {
+            ui.label(o.label());
+            for (mode, label, tip) in [
+                (SlopeMode::Off, "Off", "Draw level runs"),
+                (
+                    SlopeMode::Up,
+                    "Up",
+                    "Each point after the first rises by the slope",
+                ),
+                (
+                    SlopeMode::Down,
+                    "Down",
+                    "Each point after the first falls by the slope",
+                ),
+            ] {
+                if toggle(ui, m.slope == mode, label)
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    m.slope = mode;
+                }
+            }
+            if m.slope != SlopeMode::Off {
+                let mut pct = m.slope_angle.tan() * 100.0;
+                let r = ui.add(
+                    egui::DragValue::new(&mut pct)
+                        .speed(0.1)
+                        .range(0.01..=100.0)
+                        .suffix(" %")
+                        .max_decimals(2),
+                );
+                if r.changed() && pct.is_finite() {
+                    m.slope_angle = (pct / 100.0).atan();
+                }
+            }
+        }
+        ToolOption::MepJustification => {
+            ui.label(o.label());
+            let h = |j: HorizontalJustification| match j {
+                HorizontalJustification::Left => "Left",
+                HorizontalJustification::Center => "Centre",
+                HorizontalJustification::Right => "Right",
+            };
+            let v = |j: VerticalJustification| match j {
+                VerticalJustification::Top => "Top",
+                VerticalJustification::Middle => "Middle",
+                VerticalJustification::Bottom => "Bottom",
+            };
+            egui::ComboBox::from_id_salt("ob_mep_hjust")
+                .selected_text(h(m.horizontal))
+                .width(64.0)
+                .show_ui(ui, |ui| {
+                    for j in [
+                        HorizontalJustification::Left,
+                        HorizontalJustification::Center,
+                        HorizontalJustification::Right,
+                    ] {
+                        ui.selectable_value(&mut m.horizontal, j, h(j));
+                    }
+                });
+            egui::ComboBox::from_id_salt("ob_mep_vjust")
+                .selected_text(v(m.vertical))
+                .width(64.0)
+                .show_ui(ui, |ui| {
+                    for j in [
+                        VerticalJustification::Top,
+                        VerticalJustification::Middle,
+                        VerticalJustification::Bottom,
+                    ] {
+                        ui.selectable_value(&mut m.vertical, j, v(j));
+                    }
+                });
+        }
+        ToolOption::MepInherit => {
+            if toggle(ui, m.inherit_size, "Inherit size")
+                .on_hover_text("A run started on a + connector takes its size")
+                .clicked()
+            {
+                m.inherit_size = !m.inherit_size;
+            }
+            if toggle(ui, m.inherit_elevation, "Inherit elevation")
+                .on_hover_text("A run started on a connector or a curve stays at its height")
+                .clicked()
+            {
+                m.inherit_elevation = !m.inherit_elevation;
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Draw the Options Bar ([`HEIGHT`] points, under the Ribbon).

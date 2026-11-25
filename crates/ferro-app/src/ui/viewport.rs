@@ -327,6 +327,7 @@ impl FerroApp {
             }
         }
         self.last_snap = snap_res;
+        let connector = self.connector_snap(hover, &fc, ray);
 
         // Window (left→right: fully inside) / crossing (right→left: touching)
         // selection while no command runs.
@@ -417,6 +418,7 @@ impl FerroApp {
                 material: self.material,
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
+                connector,
             };
             let under = under_raw;
             if double_click {
@@ -887,6 +889,7 @@ impl FerroApp {
                     material: self.material,
                     editing: self.editing_form(),
                     sub: &self.sub_sel,
+                    connector,
                 };
                 self.tool.measurement(&tctx)
             };
@@ -906,6 +909,7 @@ impl FerroApp {
             }
         }
         draw_marks(&painter, &fc, &marks, arrow);
+        self.connector_glyphs(&painter, &fc, connector);
         self.emphasis_outline(&painter, &fc);
         self.finish_button(ui, rect, &fc);
         self.pinned_markers(&painter, rect, &fc);
@@ -973,6 +977,87 @@ impl FerroApp {
 
         if self.tool.is_active() || resp.hovered() {
             ctx.request_repaint();
+        }
+    }
+
+    /// The open connector of the running MEP tool's domain under the
+    /// cursor (ADR 0019 §12), unless a direction lock holds. Rebuilds the
+    /// connector cache when the document changed.
+    fn connector_snap(
+        &mut self,
+        hover: Option<Pos2>,
+        fc: &FrameCamera,
+        ray: ferro_snap::Ray,
+    ) -> Option<ferro_snap::connector::OpenConnector> {
+        let t = crate::tools::MepTool::of(self.tool.kind)?;
+        if self.shift_lock.is_some() || self.axis_lock.is_some() || self.edge_lock.is_some() {
+            return None;
+        }
+        let p = hover?;
+        let scene = self.connectors_now();
+        ferro_snap::connector::snap_connector(
+            scene,
+            t.domain(),
+            [p.x, p.y],
+            fc,
+            &|q| ray.param_of(q),
+            CONNECTOR_SNAP_PX,
+        )
+    }
+
+    /// The open connectors of the committed document (cached).
+    fn connectors_now(&mut self) -> &ferro_snap::connector::ConnectorScene {
+        let stale = match &self.connector_scene {
+            Some((d, _)) => !scene::same_doc(d, self.doc()),
+            None => true,
+        };
+        if stale {
+            let c = ferro_snap::connector::ConnectorScene::from_document(self.doc(), &[]);
+            self.connector_scene = Some((self.doc().clone(), c));
+        }
+        match &self.connector_scene {
+            Some((_, c)) => c,
+            None => no_connectors(),
+        }
+    }
+
+    /// `+` glyphs on the open connectors of the running MEP tool's domain,
+    /// the one under the cursor ringed (ADR 0019 §12, Revit).
+    fn connector_glyphs(
+        &mut self,
+        painter: &egui::Painter,
+        fc: &FrameCamera,
+        hot: Option<ferro_snap::connector::OpenConnector>,
+    ) {
+        let Some(t) = crate::tools::MepTool::of(self.tool.kind) else {
+            return;
+        };
+        let color = Color32::from_rgb(20, 120, 220);
+        let pts: Vec<Pos2> = self
+            .connectors_now()
+            .of_domain(t.domain())
+            .filter_map(|c| fc.project(c.point))
+            .map(|q| Pos2::new(q[0], q[1]))
+            .collect();
+        for p in pts {
+            let s = egui::Stroke::new(1.6, color);
+            painter.line_segment([p - Vec2::new(5.0, 0.0), p + Vec2::new(5.0, 0.0)], s);
+            painter.line_segment([p - Vec2::new(0.0, 5.0), p + Vec2::new(0.0, 5.0)], s);
+        }
+        if let Some(q) = hot.and_then(|c| fc.project(c.point)) {
+            let p = Pos2::new(q[0], q[1]);
+            painter.circle_stroke(
+                p,
+                9.0,
+                egui::Stroke::new(2.5, Color32::from_rgb(230, 120, 20)),
+            );
+            painter.text(
+                p + Vec2::new(12.0, -12.0),
+                egui::Align2::LEFT_BOTTOM,
+                "Connector",
+                egui::FontId::proportional(13.0),
+                Color32::from_rgb(230, 120, 20),
+            );
         }
     }
 
@@ -1051,6 +1136,17 @@ const ARROW: Color32 = Color32::from_rgb(230, 120, 20);
 
 /// Picked (thick) and hovered (thinner) Align / Mirror references and the
 /// Align motion arrow, in screen space so they read over the model.
+/// Screen tolerance of connector snapping, pixels (a little wider than
+/// point snaps: the `+` glyph is the target).
+const CONNECTOR_SNAP_PX: f32 = 12.0;
+
+/// An empty connector scene, the fallback of `connectors_now`.
+fn no_connectors() -> &'static ferro_snap::connector::ConnectorScene {
+    static EMPTY: std::sync::OnceLock<ferro_snap::connector::ConnectorScene> =
+        std::sync::OnceLock::new();
+    EMPTY.get_or_init(Default::default)
+}
+
 fn draw_marks(
     painter: &egui::Painter,
     fc: &FrameCamera,

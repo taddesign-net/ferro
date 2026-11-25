@@ -492,6 +492,24 @@ Pure geometry helpers of the drawing tools (mm, radians).
 - fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
 - fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
 
+### `ferro_app::tools::mep`
+
+The MEP routing tools (ADR 0019 §12, amendment 2): Pipe, Duct, Cable Tray, Conduit, Flex Pipe and Flex Duct. They run on the drawing-method engine (`method.rs`): the picks become one `create_<noun>` command whose preview, run on a copy of the document, shows the run with its fittings (preview = execute). This module supplies the methods, the Options Bar values, the connector and curve-body picks, the typed fields (`d=`, `w=`, `h=`, `o=`, `s=`, `t=`) and the routing rules that turn picks into run points: an approach along a family connector's axis, a drop onto a curve body in plan, collinear picks merged.
+
+- enum `MepTool` — One of the six MEP routing tools.
+- fn `MepTool::of` — The MEP tool a tool kind is, if it is one.
+- fn `MepTool::index` — Position in [`MepTool::ALL`] and in `ToolOptions::mep`.
+- fn `MepTool::category` — The category of the curves this tool draws.
+- fn `MepTool::domain` — The connector domain the tool connects to.
+- fn `MepTool::is_flex` — Flex tools draw one interpolated curve instead of a run.
+- fn `MepTool::has_system` — Pipes, ducts and flex carry a system type; trays and conduits do not.
+- fn `MepTool::has_slope` — Rigid pipes and ducts may slope (ADR 0019 §8 `ferro.mep.slope`).
+- enum `SlopeMode` — Slope of a run in the Options Bar (Revit *Slope off / up / down*).
+- struct `MepOptions` — The Options Bar values of one MEP tool (app state, never saved).
+- fn `MepOptions::for_tool` — The defaults of one tool.
+- fn `default_options` — The Options Bar values of every MEP tool, by [`MepTool::index`].
+- fn `methods_of` — The methods of an MEP tool kind; empty for other tools.
+
 ### `ferro_app::tools::method`
 
 Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab, and the shared engine that runs them: inferred draw plane per pick, Planar mode, finish gestures, auto-close and typed values. A method supplies only its picks, plane rules and `build`.
@@ -3537,6 +3555,16 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapSettings` — Snap settings (UI-level).
 - fn `ray_triangle` — Möller–Trumbore ray / triangle intersection; returns the ray parameter.
 - fn `snap` — Find the snapped point for a cursor position.
+
+### `ferro_snap::connector`
+
+Connector snapping (ADR 0019 §12): the open connectors of MEP elements (curve ends, fittings, equipment, fixtures) as snap candidates for the MEP routing tools, drawn as `+` glyphs and picked within a screen-pixel tolerance like any point snap (D-60). Pure and deterministic.
+
+- struct `OpenConnector` — An open connector: no MEP connection row uses it.
+- struct `ConnectorScene` — The open connectors of a document, in element then index order.
+- fn `ConnectorScene::from_document` — Every open connector of `doc` except those of `exclude`.
+- fn `ConnectorScene::of_domain` — The open connectors of one domain.
+- fn `snap_connector` — The open connector of `domain` nearest the cursor within `tolerance_px`
 
 ### `ferro_snap::draw_plane`
 

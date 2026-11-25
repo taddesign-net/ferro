@@ -855,3 +855,57 @@ fn ux_one_ai_button_opens_the_setup() {
     assert_eq!(h.app.console.setup, super::ai::setup::Step::Choose);
     let _ = std::fs::remove_dir_all(&h.home);
 }
+
+/// The Pipe tool (ADR 0019 §12): clicks in plan at the middle elevation,
+/// `o=3500` typed mid-run adds a riser, a double-click finishes one
+/// `create_pipe` with its elbows; a click on an open pipe end's `+` starts
+/// the next run there, Enter finishes it with an elbow at the old end.
+#[test]
+#[ignore]
+fn ux_pipe_tool_riser_finish_and_connector() {
+    use ferro_core::model::mep::{fitting::part_type_of, FittingPartType};
+    let mut h = Harness::new("pipe");
+    let rect = h.app.viewport_rect.expect("viewport");
+    let at = |dx: f32, dy: f32| rect.center() + Vec2::new(dx, dy);
+    let elbows = |app: &FerroApp| {
+        app.doc()
+            .elements()
+            .filter(|e| part_type_of(app.doc(), e) == Some(FittingPartType::Elbow))
+            .count()
+    };
+    h.app.set_tool(ToolKind::Pipe);
+    h.frames(1);
+    assert_eq!(h.app.tool.method().map(|m| m.key), Some("pipe.chain"));
+    let journal = h.app.session.journal().len();
+    h.click(at(-150.0, -40.0));
+    h.click(at(0.0, -40.0));
+    h.type_text("o=3500", 0.3);
+    assert!(!h.app.search.is_open(), "a field is a value, not a search");
+    assert_eq!(h.app.vcb, "o=3500");
+    h.key(Key::Enter);
+    assert_eq!(h.app.tool.picks().len(), 3, "the riser");
+    h.click(at(0.0, 60.0));
+    // Past egui's double-click time, so the next press is a new click.
+    h.frames(10);
+    h.double_click(at(120.0, 60.0));
+    assert_eq!(h.app.session.undo_name(), Some("create_pipe"));
+    assert_eq!(h.app.session.journal().len(), journal + 1, "one undo step");
+    assert_eq!(elbows(&h.app), 3);
+    assert_eq!(h.app.tool.kind, ToolKind::Pipe, "the tool stays (Revit)");
+    // The first pipe's open start: its + snaps and starts the next run.
+    let start = ferro_snap::connector::ConnectorScene::from_document(h.app.doc(), &[])
+        .connectors
+        .first()
+        .map(|c| c.point)
+        .expect("an open end");
+    h.click(h.screen(start));
+    assert!(
+        h.app.tool.picks()[0].connector.is_some(),
+        "picked the + connector"
+    );
+    h.click(at(-150.0, 120.0));
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("create_pipe"));
+    assert_eq!(elbows(&h.app), 4, "an elbow at the old open end");
+}

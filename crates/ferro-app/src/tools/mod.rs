@@ -18,6 +18,7 @@ use std::collections::HashSet;
 mod draw_plane;
 mod elements;
 mod geometry;
+mod mep;
 mod method;
 mod solid;
 
@@ -25,6 +26,7 @@ pub use draw_plane::DrawPlane;
 use draw_plane::{arc_points, distance_to_boundary};
 pub use geometry::{constrained, offset_polyline};
 use geometry::{line_param, plan_len};
+pub use mep::{MepOptions, MepTool, SlopeMode};
 pub use method::{DrawingMethod, MethodRun};
 pub use solid::{join_command, solid_command};
 
@@ -79,12 +81,19 @@ pub enum ToolKind {
     Room,
     TextNote,
     Dimension,
+    /// MEP routing tools (ADR 0019 §12).
+    Pipe,
+    Duct,
+    CableTray,
+    Conduit,
+    FlexPipe,
+    FlexDuct,
 }
 
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 40] = [
+    pub const ALL: [ToolKind; 46] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -125,6 +134,12 @@ impl ToolKind {
         ToolKind::Room,
         ToolKind::TextNote,
         ToolKind::Dimension,
+        ToolKind::Pipe,
+        ToolKind::Duct,
+        ToolKind::CableTray,
+        ToolKind::Conduit,
+        ToolKind::FlexPipe,
+        ToolKind::FlexDuct,
     ];
     /// Tools that draw a chain of clicked points, or run drawing methods
     /// (Backspace steps back, an empty Enter finishes).
@@ -199,6 +214,12 @@ impl ToolKind {
             ToolKind::Room => "Room",
             ToolKind::TextNote => "Text",
             ToolKind::Dimension => "Dimension",
+            ToolKind::Pipe => "Pipe",
+            ToolKind::Duct => "Duct",
+            ToolKind::CableTray => "Cable Tray",
+            ToolKind::Conduit => "Conduit",
+            ToolKind::FlexPipe => "Flex Pipe",
+            ToolKind::FlexDuct => "Flex Duct",
         }
     }
 }
@@ -234,6 +255,20 @@ pub enum ToolOption {
     Distance,
     /// Mirror: pick an edge as the axis, or draw the axis with two points.
     MirrorAxis,
+    /// MEP tools (ADR 0019 §12): curve type.
+    MepType,
+    /// MEP tools: system type (pipes, ducts, flex).
+    MepSystemType,
+    /// MEP tools: diameter, or width × height.
+    MepSize,
+    /// MEP tools: middle elevation from the level, mm.
+    MepOffset,
+    /// Pipes and ducts: slope off / up / down and its value.
+    MepSlope,
+    /// MEP tools: horizontal and vertical justification.
+    MepJustification,
+    /// MEP tools: inherit size / elevation from the start connector.
+    MepInherit,
 }
 
 impl ToolOption {
@@ -254,6 +289,13 @@ impl ToolOption {
             ToolOption::Centre => "Centre at selection",
             ToolOption::Distance => "Distance",
             ToolOption::MirrorAxis => "Axis",
+            ToolOption::MepType => "Type",
+            ToolOption::MepSystemType => "System",
+            ToolOption::MepSize => "Size",
+            ToolOption::MepOffset => "Middle elevation",
+            ToolOption::MepSlope => "Slope",
+            ToolOption::MepJustification => "Justification",
+            ToolOption::MepInherit => "Inherit",
         }
     }
 }
@@ -277,6 +319,8 @@ pub struct ToolOptions {
     pub distance: Option<f64>,
     /// Mirror draws its axis with two points (`false`: picks an edge).
     pub mirror_draw: bool,
+    /// The MEP tools' values, by [`MepTool::index`].
+    pub mep: [MepOptions; 6],
 }
 
 impl Default for ToolOptions {
@@ -296,6 +340,7 @@ impl Default for ToolOptions {
             centre: true,
             distance: None,
             mirror_draw: false,
+            mep: mep::default_options(),
         }
     }
 }
@@ -315,6 +360,21 @@ impl ToolKind {
             ToolKind::Offset => &[Distance, Multiple],
             ToolKind::Mirror => &[Copy, MirrorAxis],
             ToolKind::Align => &[Multiple],
+            ToolKind::Pipe | ToolKind::Duct => &[
+                MepType,
+                MepSystemType,
+                MepSize,
+                MepOffset,
+                MepSlope,
+                MepJustification,
+                MepInherit,
+            ],
+            ToolKind::CableTray | ToolKind::Conduit => {
+                &[MepType, MepSize, MepOffset, MepJustification, MepInherit]
+            }
+            ToolKind::FlexPipe | ToolKind::FlexDuct => {
+                &[MepType, MepSystemType, MepSize, MepOffset, MepInherit]
+            }
             ToolKind::Scale
             | ToolKind::PushPull
             | ToolKind::Door
@@ -331,6 +391,7 @@ impl ToolKind {
     pub fn repeats(self, o: &ToolOptions) -> bool {
         let opts = self.options();
         self == ToolKind::Select
+            || MepTool::of(self).is_some()
             || (opts.contains(&ToolOption::Chain) && o.chain)
             || (opts.contains(&ToolOption::Multiple) && o.multiple)
     }
@@ -353,6 +414,9 @@ pub struct ToolCtx<'a> {
     /// The Form being edited (double-clicked), and its picked parts.
     pub editing: Option<ElementId>,
     pub sub: &'a [SubPick],
+    /// The open MEP connector under the cursor (ADR 0019 §12), snapped by
+    /// `ferro-snap` for the MEP tools.
+    pub connector: Option<ferro_snap::connector::OpenConnector>,
 }
 
 /// Part of a Form picked while editing it (SketchUp group editing).
@@ -2204,6 +2268,8 @@ impl ToolState {
     }
 }
 
+#[cfg(test)]
+mod mep_tests;
 #[cfg(test)]
 mod method_tests;
 #[cfg(test)]

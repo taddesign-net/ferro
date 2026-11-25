@@ -472,7 +472,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Dimension => &DIMENSION,
         ToolKind::Door => &DOOR,
         ToolKind::Window => &WINDOW,
-        _ => &[],
+        k => super::mep::methods_of(k),
     }
 }
 

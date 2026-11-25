@@ -155,6 +155,8 @@ pub enum Icon {
     RevealHidden,
     WorksharingDisplay,
     AnalyticalModel,
+    FlexPipe,
+    FlexDuct,
 }
 
 impl Icon {
@@ -202,6 +204,12 @@ impl Icon {
             ToolKind::Room => Icon::Room,
             ToolKind::TextNote => Icon::TextNote,
             ToolKind::Dimension => Icon::Dimension,
+            ToolKind::Pipe => Icon::Pipe,
+            ToolKind::Duct => Icon::Duct,
+            ToolKind::CableTray => Icon::CableTray,
+            ToolKind::Conduit => Icon::Conduit,
+            ToolKind::FlexPipe => Icon::FlexPipe,
+            ToolKind::FlexDuct => Icon::FlexDuct,
         }
     }
 }
@@ -1029,6 +1037,31 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                 pen.line(&body, 1.2, ln);
             }
         }
+        Icon::FlexPipe | Icon::FlexDuct => {
+            // An S-shaped flexible run: a thick outline with the face
+            // colour inside, ribs across the duct.
+            let s: Vec<P2> = (0..=24)
+                .map(|i| {
+                    let t = i as f32 / 24.0;
+                    (3.0 + 18.0 * t, 12.0 - 5.0 * (t * TAU).sin())
+                })
+                .collect();
+            let duct = matches!(icon, Icon::FlexDuct);
+            let (outer, inner) = if duct { (6.0, 3.8) } else { (4.0, 2.0) };
+            pen.line(&s, outer, ln);
+            pen.line(&s, inner, if duct { left } else { top });
+            if duct {
+                for k in (2..23).step_by(4) {
+                    let (a, b) = (s[k], s[k + 1]);
+                    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                    let l = (dx * dx + dy * dy).sqrt().max(1e-3);
+                    let (nx, ny) = (-dy / l * 2.2, dx / l * 2.2);
+                    pen.line(&[(a.0 + nx, a.1 + ny), (a.0 - nx, a.1 - ny)], 0.9, ln);
+                }
+            }
+            pen.dot(s[0], 1.6, new);
+            pen.dot(s[24], 1.6, new);
+        }
         Icon::AnalyticalModel => {
             let pts = [(4.0, 20.0), (4.0, 6.0), (20.0, 6.0), (20.0, 20.0)];
             pen.line(&pts, 1.3, ln);
@@ -1548,7 +1581,7 @@ pub fn of_display_style(s: ferro_core::model::DisplayStyle) -> Icon {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 115] = [
+pub(crate) const ALL: [Icon; 117] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -1664,6 +1697,8 @@ pub(crate) const ALL: [Icon; 115] = [
     Icon::RevealHidden,
     Icon::WorksharingDisplay,
     Icon::AnalyticalModel,
+    Icon::FlexPipe,
+    Icon::FlexDuct,
 ];
 
 #[cfg(test)]

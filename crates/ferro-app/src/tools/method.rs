@@ -13,7 +13,7 @@ pub use ferro_snap::draw_plane::PlaneRule;
 use ferro_snap::draw_plane::{self, PlaneInput, PlaneSource};
 use ferro_snap::level_infer::LevelRef;
 use ferro_snap::vcb::{self, FieldValue, VcbValue};
-use ferro_snap::SnapKind;
+use ferro_snap::{SnapKind, SnapResult};
 use std::collections::BTreeMap;
 
 /// What an element pick must hit.
@@ -44,6 +44,9 @@ pub struct Pick {
     pub element: Option<ElementId>,
     pub face: Option<FaceId>,
     pub normal: Option<UnitVec3>,
+    /// The connector index when the pick is an open MEP connector of
+    /// `element` (ADR 0019 §12).
+    pub connector: Option<u32>,
 }
 
 impl Pick {
@@ -55,6 +58,7 @@ impl Pick {
             element: None,
             face: None,
             normal: None,
+            connector: None,
         }
     }
 }
@@ -213,6 +217,7 @@ fn hits(target: PickTarget, ctx: &ToolCtx) -> Option<Pick> {
         element: Some(e),
         face: s.face,
         normal: s.normal,
+        connector: None,
     })
 }
 
@@ -292,11 +297,12 @@ impl ToolState {
             _ => None,
         });
         let level_z = ctx.level.map(|l| l.1).unwrap_or(0.0);
+        let work_z = super::mep::work_z(self, level_z).unwrap_or(level_z);
         Some(draw_plane::infer(&PlaneInput {
             planar: self.run.planar,
             shift_face: None,
             rule: m.plane_at(pts.len()),
-            work_plane: Plane::horizontal(level_z),
+            work_plane: Plane::horizontal(work_z),
             face,
             picks: &pts,
             axis,
@@ -310,9 +316,18 @@ impl ToolState {
         if let PickRule::Elements(t) = m.picks {
             return hits(t, ctx);
         }
+        if let Some(p) = super::mep::cursor_pick(self, ctx) {
+            return Some(p);
+        }
         let (plane, source) = self.draw_plane(ctx)?;
         let s = ctx.snap;
-        let point = match s.filter(|s| is_point_snap(s.kind)) {
+        // An axis along the plane's normal projects onto the anchor itself
+        // (a vertical axis on a level work plane): the cursor ray decides.
+        let across = |s: &SnapResult| match s.kind {
+            SnapKind::OnAxis(a) => a.dir().as_vec().dot(plane.normal().as_vec()).abs() > 1.0 - 1e-9,
+            _ => false,
+        };
+        let point = match s.filter(|s| is_point_snap(s.kind) && !(source.projects() && across(s))) {
             Some(s) if source.projects() => plane.project(s.point),
             Some(s) => s.point,
             None => draw_plane::ray_hit(&ctx.ray, &plane)
@@ -324,6 +339,7 @@ impl ToolState {
             element: s.and_then(|s| s.element),
             face: s.and_then(|s| s.face),
             normal: s.and_then(|s| s.normal),
+            connector: None,
         })
     }
 
@@ -417,7 +433,7 @@ impl ToolState {
 
     /// Add `pick`; a `Fixed` method commits at its count. A pick within
     /// `VERTEX_TOL` of the previous one is dropped.
-    fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
+    pub(super) fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
         let Some(m) = self.method() else {
             return ToolEvent::None;
         };
@@ -495,6 +511,11 @@ impl ToolState {
 
     /// Enter in the value box while a method runs (§5).
     pub(super) fn method_typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
+        let text = match super::mep::pretyped(self, text, ctx)? {
+            super::mep::Typed::Rest(t) => t,
+            super::mep::Typed::Done(ev) => return Ok(ev),
+        };
+        let text = text.as_str();
         let units = &ctx.doc.project().settings.units;
         let length = |t: &str| crate::units::parse_length(units, t);
         let angle = |t: &str| crate::units::parse_angle(units, t);
