@@ -480,6 +480,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::polygon_first`
 - fn `ToolState::moving` — Elements being moved (excluded from snapping).
 - fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
+- fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
 - fn `ToolState::hover_face` — Face to highlight under the cursor.
 - fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
 - fn `ToolState::preview` — Command to preview this frame, if any.
