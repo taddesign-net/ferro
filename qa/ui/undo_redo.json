@@ -1,0 +1,124 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "redo_label": ""
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "01-selected"
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "assert",
+   "tool_active": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    650,
+    520
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    700,
+    540
+   ]
+  },
+  {
+   "do": "screenshot",
+   "name": "02a-ghost"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "move_elements",
+   "redo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "02-moved"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "redo_label": "move_elements"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-undone"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd",
+    "shift"
+   ]
+  },
+  {
+   "do": "assert",
+   "undo_label": "move_elements",
+   "redo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "04-redone"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

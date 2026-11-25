@@ -763,6 +763,18 @@ The Dock (ADR 0010 §5): every panel is a tab of an `egui_dock` tree. Tabs can b
 - fn `save_layout` — Write the layout to the app settings if it changed since last saved.
 - fn `show` — Draw the Dock filling `ui` (the central area under the Ribbon).
 
+### `ferro_app::ui::drawn`
+
+Screen rects of the registry buttons and Ribbon tabs drawn in the last frames, so the UI script driver (ADR 0023) can click them by id or label. Nothing is recorded until [`enable`] is called.
+
+- fn `enable` — Start recording drawn widgets on `ctx`.
+- fn `tab_key` — The key of Ribbon tab `label`: `tab:` and its first word in lower case
+- fn `arrow_key` — The key of the arrow (list) part of split button `head`
+- fn `group_key` — The key of Ribbon group `caption` collapsed into one dropdown
+- fn `note` — Record that the widget `id` labelled `label` was drawn at `rect` (points),
+- fn `rect_of` — The on-screen rect of widget `id`, if it was drawn in the latest passes.
+- fn `find_label` — The on-screen widget whose label is `label` (ignoring case): its id and
+
 ### `ferro_app::ui::handles`
 
 Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to a selected element (ArchiCAD pet palette), and drag grips that run one command on release (Revit grips: `set_wall`, `set_floor`, `move_elements`, `scale_elements`).
@@ -1092,6 +1104,37 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 
 Floating windows: command palette, problem report, project settings, About and *Connect an AI agent*.
 
+
+### `ferro_app::ui_script`
+
+UI script driver (ADR 0023, dev and QA only): with `FERRO_UI_SCRIPT` set, the app replays a JSON list of steps by injecting egui input events, takes real screenshots of the composited window into `FERRO_UI_OUT` and checks app state. The process exits 0 only when every step passed.
+
+
+### `ferro_app::ui_script::step`
+
+The steps of a UI script (ADR 0023): parsing and the egui events each input step injects, frame by frame. Positions are window points.
+
+- enum `At` — A position in a step: window points, or a fraction of the viewport rect.
+- fn `At::resolve` — The window point, given the viewport rect (`None` if not shown).
+- enum `Button` — A mouse button name in a step.
+- fn `Button::egui` — The egui pointer button.
+- enum `Check` — One check of an `assert` step.
+- struct `Checks` — The checks of an `assert` step: `{"do": "assert", "selection_count": 1, ...}`.
+- fn `Checks::list` — The checks asked for, in a fixed order.
+- enum `Step` — One step of a UI script, `{"do": "<kind>", ...}`.
+- fn `Step::kind` — The step kind as written in the script.
+- fn `parse` — Parse a script (a JSON array of steps, or `{"steps": [...]}`); the error
+- fn `modifiers` — The egui modifiers of names `cmd`, `ctrl`, `shift`, `alt` (`option`).
+- fn `key` — The egui key named `name` (`z`, `Z`, `enter`, `Escape`, `ArrowUp`, `5`…).
+- type `Frames` — Input events per frame, oldest first.
+- fn `click` — Move to `p`, then press and release `b`.
+- fn `double_click` — Two left clicks at `p`, one event per frame.
+- const `DRAG_STEPS` — Frames a drag moves over between press and release.
+- fn `drag` — Press `b` at `a`, move to `z` in [`DRAG_STEPS`] frames, release.
+- fn `scroll` — Move to `p`, then one wheel event of `delta` points.
+- fn `key_press` — Press and release `k`.
+- fn `text` — Type `text`: per character a key press with its text, then the release.
+- fn `is_user_input` — Is `e` user input? The OS's is dropped while a script runs.
 
 ### `ferro_app::units`
 

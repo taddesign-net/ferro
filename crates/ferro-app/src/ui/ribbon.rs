@@ -503,9 +503,10 @@ pub fn large_dropdown(
     tip: &str,
     close: PopupCloseBehavior,
     content: impl FnOnce(&mut egui::Ui),
-) {
+) -> egui::Response {
     let resp = large_impl(ui, icon, label, true, false, true).on_hover_text(tip);
     egui::Popup::menu(&resp).close_behavior(close).show(content);
+    resp
 }
 
 /// A small button that opens a menu below it.
@@ -516,9 +517,10 @@ pub fn small_dropdown(
     tip: &str,
     close: PopupCloseBehavior,
     content: impl FnOnce(&mut egui::Ui),
-) {
+) -> egui::Response {
     let resp = small_impl(ui, icon, label, true, false, true).on_hover_text(tip);
     egui::Popup::menu(&resp).close_behavior(close).show(content);
+    resp
 }
 
 /// Up to three rows stacked in one column of a group.
@@ -676,6 +678,7 @@ fn entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str, look: Look) {
         Look::Small | Look::Item => small_button(ui, e.icon, label, on, st.on),
         Look::Icon => icon_impl(ui, e.icon, on, st.on),
     };
+    super::drawn::note(ui, e.id, label, resp.rect);
     if resp
         .on_hover_text(&tip)
         .on_disabled_hover_text(&tip)
@@ -696,25 +699,13 @@ fn menu_slot(app: &mut FerroApp, ui: &mut egui::Ui, head: &str, items: &[&str], 
             entry(app, ui, id, Look::Item);
         }
     };
-    if large {
-        large_dropdown(
-            ui,
-            h.icon,
-            h.label,
-            &tip,
-            PopupCloseBehavior::CloseOnClick,
-            list,
-        );
+    let close = PopupCloseBehavior::CloseOnClick;
+    let resp = if large {
+        large_dropdown(ui, h.icon, h.label, &tip, close, list)
     } else {
-        small_dropdown(
-            ui,
-            h.icon,
-            h.label,
-            &tip,
-            PopupCloseBehavior::CloseOnClick,
-            list,
-        );
-    }
+        small_dropdown(ui, h.icon, h.label, &tip, close, list)
+    };
+    super::drawn::note(ui, h.id, h.label, resp.rect);
 }
 
 /// A split button headed by entry `head`: the main part runs `items[0]`,
@@ -730,6 +721,8 @@ fn split_slot(app: &mut FerroApp, ui: &mut egui::Ui, head: &str, items: &[&str],
     let ok = st.enabled.is_ok();
     let id = ui.scope_id().with(("ribbon_split", head));
     let (main, arrow) = split_impl(ui, id, h.icon, h.label, ok, st.on, large);
+    super::drawn::note(ui, h.id, h.label, main.rect);
+    super::drawn::note(ui, &super::drawn::arrow_key(h.id), "", arrow.rect);
     let tip = tip_with_reason(app, d, d.search_label(), false);
     if main.on_hover_text(tip).clicked() && ok {
         registry::invoke(app, d);
@@ -756,7 +749,7 @@ fn combo_slot(app: &mut FerroApp, ui: &mut egui::Ui, head: &str, items: &[&str])
     ui.label(RichText::new(h.label).size(SMALL_FONT));
     ui.add_space(3.0);
     let mut pick = None;
-    egui::ComboBox::from_id_salt(("ribbon_combo", head))
+    let combo = egui::ComboBox::from_id_salt(("ribbon_combo", head))
         .selected_text(current.unwrap_or(h.label))
         .width(COMBO_W)
         .truncate()
@@ -770,8 +763,9 @@ fn combo_slot(app: &mut FerroApp, ui: &mut egui::Ui, head: &str, items: &[&str])
                 }
             }
         })
-        .response
-        .on_hover_text(h.tooltip(app));
+        .response;
+    super::drawn::note(ui, h.id, h.label, combo.rect);
+    combo.on_hover_text(h.tooltip(app));
     if let Some(e) = pick {
         registry::invoke(app, e);
     }
@@ -793,6 +787,7 @@ fn check_slot(app: &mut FerroApp, ui: &mut egui::Ui, id: &str) {
         )
         .on_hover_text(&tip)
         .on_disabled_hover_text(&tip);
+    super::drawn::note(ui, e.id, e.label, r.rect);
     if r.clicked() {
         registry::invoke(app, e);
     }
@@ -942,6 +937,12 @@ fn collapsed_group(app: &mut FerroApp, ui: &mut egui::Ui, g: &RibbonGroup) -> f3
         let enabled = ui.is_enabled();
         paint_large(ui, rect, icon, g.caption, fg(ui, enabled), true);
     }
+    super::drawn::note(
+        ui,
+        &super::drawn::group_key(g.caption),
+        g.caption,
+        resp.rect,
+    );
     let resp = resp.on_hover_text(format!(
         "{}: the window is too narrow to show this panel",
         g.caption
@@ -1121,14 +1122,18 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
     ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
     ui.add_space(6.0);
     for t in RibbonTab::FIXED {
-        if tab_button(ui, t.label(), app.ribbon.tab == t, None).clicked() {
+        let resp = tab_button(ui, t.label(), app.ribbon.tab == t, None);
+        super::drawn::note(ui, &super::drawn::tab_key(t.label()), t.label(), resp.rect);
+        if resp.clicked() {
             app.ribbon.tab = t;
         }
     }
     if !app.selection.is_empty() {
         let label = contextual_label(app);
         let on = app.ribbon.tab == RibbonTab::Contextual;
-        if tab_button(ui, &label, on, Some(theme::of(ui).accent)).clicked() {
+        let resp = tab_button(ui, &label, on, Some(theme::of(ui).accent));
+        super::drawn::note(ui, &super::drawn::tab_key("contextual"), &label, resp.rect);
+        if resp.clicked() {
             app.ribbon.tab = RibbonTab::Contextual;
         }
     }
@@ -1140,7 +1145,9 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
             };
             let open = app.dock.is_open(DockPanel::AiConsole);
             let tip = e.tooltip(app);
-            if tab_row_button(ui, e, open).on_hover_text(tip).clicked() {
+            let resp = tab_row_button(ui, e, open);
+            super::drawn::note(ui, e.id, e.label, resp.rect);
+            if resp.on_hover_text(tip).clicked() {
                 registry::invoke(app, e);
             }
         }
@@ -1255,11 +1262,9 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
         }
         let st = e.state(app);
         let on = st.enabled.is_ok() && (live || e.id == "undo");
-        if tool_strip::icon_button(ui, e.icon, st.on, on, 22.0)
-            .on_hover_text(e.tooltip(app))
-            .clicked()
-            && on
-        {
+        let resp = tool_strip::icon_button(ui, e.icon, st.on, on, 22.0);
+        super::drawn::note(ui, e.id, e.label, resp.rect);
+        if resp.on_hover_text(e.tooltip(app)).clicked() && on {
             registry::invoke(app, e);
         }
     }

@@ -1,0 +1,504 @@
+//! UI script driver (ADR 0023, dev and QA only): with `FERRO_UI_SCRIPT` set,
+//! the app replays a JSON list of steps by injecting egui input events, takes
+//! real screenshots of the composited window into `FERRO_UI_OUT` and checks
+//! app state. The process exits 0 only when every step passed.
+
+pub mod step;
+
+#[cfg(test)]
+mod tests;
+
+use crate::app::FerroApp;
+use eframe::egui::{self, Event, Vec2};
+use std::collections::VecDeque;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use step::{Check, Step};
+
+/// Frames left after an input step before the next step starts.
+const SETTLE_FRAMES: u32 = 2;
+/// Frames a wheel event's smooth scrolling is given to finish.
+const SCROLL_FRAMES: u32 = 30;
+/// Frames `wait_idle` and a screenshot may wait before failing.
+const MAX_WAIT_FRAMES: u32 = 600;
+/// Consecutive quiet frames that count as idle.
+const IDLE_FRAMES: u32 = 3;
+
+/// The screenshot image once the integration has delivered it.
+type ShotSlot = Arc<Mutex<Option<Arc<egui::ColorImage>>>>;
+
+/// A screenshot asked for and not yet saved.
+struct PendingShot {
+    name: String,
+    slot: ShotSlot,
+    frames: u32,
+}
+
+/// A running UI script.
+pub struct ScriptRun {
+    steps: Vec<Step>,
+    dir: PathBuf,
+    out: PathBuf,
+    next: usize,
+    input: VecDeque<Vec<Event>>,
+    settle: u32,
+    shot: Option<PendingShot>,
+    idle: Option<(u32, u32)>,
+    failed: usize,
+    finished: bool,
+    exit: Arc<AtomicI32>,
+    crashes_at_start: usize,
+    started: Instant,
+    timeout: Duration,
+    log: Option<std::fs::File>,
+}
+
+/// The exit code main returns: 1 until the script ends with every step passed.
+pub type ExitCode = Arc<AtomicI32>;
+
+impl ScriptRun {
+    /// The script named by `FERRO_UI_SCRIPT`, if set. A script that cannot be
+    /// read or parsed is reported on stderr and ends the process with code 2.
+    pub fn from_env(exit: ExitCode) -> Option<ScriptRun> {
+        let path = PathBuf::from(std::env::var_os("FERRO_UI_SCRIPT")?);
+        let out = std::env::var_os("FERRO_UI_OUT")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("ui-out"));
+        let timeout = std::env::var("FERRO_UI_TIMEOUT")
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(180);
+        let steps = std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| step::parse(&t));
+        let steps = match steps {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("FERRO_UI_SCRIPT {}: {e}", path.display());
+                std::process::exit(2);
+            }
+        };
+        if let Err(e) = std::fs::create_dir_all(&out) {
+            eprintln!("FERRO_UI_OUT {}: {e}", out.display());
+            std::process::exit(2);
+        }
+        let log = std::fs::File::create(out.join("log.txt")).ok();
+        exit.store(1, Ordering::SeqCst);
+        let mut run = ScriptRun {
+            steps,
+            dir: path
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from(".")),
+            out,
+            next: 0,
+            input: VecDeque::new(),
+            settle: SETTLE_FRAMES,
+            shot: None,
+            idle: None,
+            failed: 0,
+            finished: false,
+            exit,
+            crashes_at_start: crate::report::pending_crashes().len(),
+            started: Instant::now(),
+            timeout: Duration::from_secs(timeout),
+            log,
+        };
+        run.write(&format!(
+            "script {} ({} steps)",
+            path.display(),
+            run.steps.len()
+        ));
+        Some(run)
+    }
+
+    fn write(&mut self, line: &str) {
+        eprintln!("[ui-script] {line}");
+        if let Some(f) = &mut self.log {
+            let _ = writeln!(f, "{line}");
+            let _ = f.flush();
+        }
+    }
+
+    fn result(&mut self, i: usize, what: &str, r: Result<String, String>) {
+        let line = match r {
+            Ok(m) if m.is_empty() => format!("[{i:03}] {what}: ok"),
+            Ok(m) => format!("[{i:03}] {what}: ok ({m})"),
+            Err(m) => {
+                self.failed += 1;
+                format!("[{i:03}] {what}: FAIL {m}")
+            }
+        };
+        self.write(&line);
+    }
+
+    /// Replace the OS's user input of this frame with the script's.
+    pub fn raw_input(&mut self, raw: &mut egui::RawInput) {
+        if self.finished {
+            return;
+        }
+        raw.events.retain(|e| !step::is_user_input(e));
+        raw.focused = true;
+        if let Some(batch) = self.input.pop_front() {
+            raw.events.extend(batch);
+        }
+    }
+
+    /// Advance the script after the frame was laid out.
+    pub fn after_frame(&mut self, app: &mut FerroApp, ctx: &egui::Context) {
+        if self.finished {
+            return;
+        }
+        ctx.request_repaint();
+        crate::ui::drawn::enable(ctx);
+        if self.started.elapsed() > self.timeout {
+            let i = self.next.saturating_sub(1);
+            let t = self.timeout.as_secs();
+            self.result(
+                i,
+                "timeout",
+                Err(format!("script still running after {t} s")),
+            );
+            self.finish(ctx);
+            return;
+        }
+        if !self.input.is_empty() {
+            return;
+        }
+        if self.shot.is_some() {
+            self.poll_shot();
+            return;
+        }
+        if self.settle > 0 {
+            self.settle -= 1;
+            return;
+        }
+        if let Some((waited, quiet)) = self.idle {
+            let busy = app.python.is_some()
+                || app.chat.busy
+                || ctx.dragged_id().is_some()
+                || ctx.input(|i| i.smooth_scroll_delta != Vec2::ZERO);
+            let quiet = if busy { 0 } else { quiet + 1 };
+            let i = self.next - 1;
+            if quiet >= IDLE_FRAMES {
+                self.idle = None;
+                self.result(i, "wait_idle", Ok(format!("{waited} frames")));
+            } else if waited >= MAX_WAIT_FRAMES {
+                self.idle = None;
+                self.result(i, "wait_idle", Err("still busy".into()));
+            } else {
+                self.idle = Some((waited + 1, quiet));
+                return;
+            }
+        }
+        while let Some(s) = self.steps.get(self.next).cloned() {
+            let i = self.next;
+            self.next += 1;
+            if !self.exec(i, &s, app, ctx) {
+                return;
+            }
+        }
+        if !self.finished && self.idle.is_none() && self.shot.is_none() {
+            self.finish(ctx);
+        }
+    }
+
+    fn push(&mut self, frames: step::Frames, settle: u32) {
+        self.input.extend(frames);
+        self.settle = settle;
+    }
+
+    /// Run step `s`; `true` when the next step may run in the same frame.
+    fn exec(&mut self, i: usize, s: &Step, app: &mut FerroApp, ctx: &egui::Context) -> bool {
+        let kind = s.kind();
+        let vp = app.viewport_rect;
+        let mac = cfg!(target_os = "macos");
+        let mods = |m: &[String]| step::modifiers(m, mac);
+        let r: Result<step::Frames, String> = match s {
+            Step::WaitFrames { n } => {
+                self.settle = *n;
+                self.result(i, kind, Ok(format!("{n}")));
+                return false;
+            }
+            Step::WaitIdle => {
+                self.idle = Some((0, 0));
+                return false;
+            }
+            Step::Move { at } => at.resolve(vp).map(|p| vec![vec![Event::PointerMoved(p)]]),
+            Step::Click {
+                at,
+                button,
+                mods: m,
+            } => at
+                .resolve(vp)
+                .and_then(|p| Ok(step::click(p, button.egui(), mods(m)?))),
+            Step::DoubleClick { at, mods: m } => at
+                .resolve(vp)
+                .and_then(|p| Ok(step::double_click(p, mods(m)?))),
+            Step::Drag {
+                from,
+                to,
+                button,
+                mods: m,
+            } => from.resolve(vp).and_then(|a| {
+                let z = to.resolve(vp)?;
+                Ok(step::drag(a, z, button.egui(), mods(m)?))
+            }),
+            Step::Scroll {
+                dx,
+                dy,
+                at,
+                mods: m,
+                ..
+            } => at
+                .resolve(vp)
+                .and_then(|p| Ok(step::scroll(p, Vec2::new(*dx, *dy), mods(m)?))),
+            Step::Key { name, mods: m } => {
+                step::key(name).and_then(|k| Ok(step::key_press(k, mods(m)?)))
+            }
+            Step::Text { text } => Ok(step::text(text)),
+            Step::ClickRegistry { id } => crate::ui::drawn::rect_of(ctx, id)
+                .map(|r| step::click(r.center(), egui::PointerButton::Primary, Default::default()))
+                .ok_or_else(|| format!("`{id}` is not on screen")),
+            Step::ClickLabel { label } => match crate::ui::drawn::find_label(ctx, label) {
+                Ok((_, r)) => Ok(step::click(
+                    r.center(),
+                    egui::PointerButton::Primary,
+                    Default::default(),
+                )),
+                Err(ids) if ids.is_empty() => Err(format!("no widget labelled `{label}`")),
+                Err(ids) => Err(format!("`{label}` is ambiguous: {}", ids.join(", "))),
+            },
+            Step::RunCommand { command } => {
+                let r = match serde_json::from_value::<ferro_core::AnyCommand>(command.clone()) {
+                    Ok(c) => {
+                        let name = c.name();
+                        if app.run(c) {
+                            Ok(name.to_string())
+                        } else {
+                            Err(format!("{name}: {}", last_message(app)))
+                        }
+                    }
+                    Err(e) => Err(format!("bad command: {e}")),
+                };
+                self.result(i, kind, r);
+                self.settle = SETTLE_FRAMES;
+                return false;
+            }
+            Step::Open { path } => {
+                let r = self.copy_fixture(path).and_then(|p| {
+                    app.open_path(p.clone());
+                    let said = last_message(app);
+                    if said.starts_with("Opened") {
+                        Ok(p.display().to_string())
+                    } else {
+                        Err(said)
+                    }
+                });
+                self.result(i, kind, r);
+                self.settle = SETTLE_FRAMES + 3;
+                return false;
+            }
+            Step::Screenshot { name } => {
+                let slot: ShotSlot = Arc::default();
+                let put = slot.clone();
+                let wake = ctx.clone();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                    egui::ScreenshotCallback::new(move |img| {
+                        if let Ok(mut s) = put.lock() {
+                            *s = Some(img);
+                        }
+                        wake.request_repaint();
+                    }),
+                ));
+                self.shot = Some(PendingShot {
+                    name: name.clone(),
+                    slot,
+                    frames: 0,
+                });
+                return false;
+            }
+            Step::Assert(checks) => {
+                for c in checks.list() {
+                    let r = self.check(app, &c);
+                    self.result(i, kind, r);
+                }
+                return true;
+            }
+            Step::Quit => {
+                self.result(i, kind, Ok(String::new()));
+                self.finish(ctx);
+                return false;
+            }
+        };
+        match r {
+            Ok(frames) => {
+                let settle = match s {
+                    Step::Scroll { settle, .. } => settle.unwrap_or(SCROLL_FRAMES),
+                    _ => SETTLE_FRAMES,
+                };
+                let what = describe(s);
+                self.push(frames, settle);
+                self.result(i, kind, Ok(what));
+            }
+            Err(e) => self.result(i, kind, Err(e)),
+        }
+        false
+    }
+
+    /// Copy project `path` (relative to the script) into the out folder, so
+    /// autosave never writes the fixture; the copy's path.
+    fn copy_fixture(&self, path: &str) -> Result<PathBuf, String> {
+        let src = self.dir.join(path);
+        let name = src
+            .file_name()
+            .ok_or_else(|| format!("{} is not a file", src.display()))?;
+        let dst = self.out.join(name);
+        std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", src.display()))?;
+        Ok(dst)
+    }
+
+    fn poll_shot(&mut self) {
+        let Some(shot) = &mut self.shot else {
+            return;
+        };
+        shot.frames += 1;
+        let img = shot.slot.lock().ok().and_then(|mut s| s.take());
+        let name = shot.name.clone();
+        let waited = shot.frames;
+        let i = self.next - 1;
+        if let Some(img) = img {
+            self.shot = None;
+            let path = self.out.join(format!("{name}.png"));
+            let r = save_png(&img, &path)
+                .map(|()| format!("{} ({}x{} px)", path.display(), img.size[0], img.size[1]));
+            self.result(i, "screenshot", r);
+        } else if waited > MAX_WAIT_FRAMES {
+            self.shot = None;
+            self.result(i, "screenshot", Err(format!("no image for `{name}`")));
+        }
+    }
+
+    fn check(&self, app: &FerroApp, c: &Check) -> Result<String, String> {
+        let same = |what: &str, want: String, got: String| {
+            if want == got {
+                Ok(format!("{what} = {got}"))
+            } else {
+                Err(format!("{what}: expected {want:?}, got {got:?}"))
+            }
+        };
+        match c {
+            Check::SelectionCount(n) => same(
+                "selection_count",
+                n.to_string(),
+                app.selection.len().to_string(),
+            ),
+            Check::ElementCount(n) => same(
+                "element_count",
+                n.to_string(),
+                app.doc().elements().count().to_string(),
+            ),
+            Check::UndoLabel(s) => same(
+                "undo_label",
+                s.clone(),
+                app.session.undo_name().unwrap_or("").to_string(),
+            ),
+            Check::RedoLabel(s) => same(
+                "redo_label",
+                s.clone(),
+                app.session.redo_name().unwrap_or("").to_string(),
+            ),
+            Check::ToolActive(s) => {
+                let k = app.tool.kind;
+                let id = crate::ui::registry::of_target(crate::keymap::Target::from_tool(k))
+                    .map(|e| e.id)
+                    .unwrap_or("");
+                if s.eq_ignore_ascii_case(id) || s.eq_ignore_ascii_case(k.label()) {
+                    Ok(format!("tool_active = {id}"))
+                } else {
+                    Err(format!(
+                        "tool_active: expected {s:?}, got {id:?} ({})",
+                        k.label()
+                    ))
+                }
+            }
+            Check::NoPanic => {
+                let now = crate::report::pending_crashes().len();
+                if now > self.crashes_at_start {
+                    Err(format!(
+                        "{} new crash report(s)",
+                        now - self.crashes_at_start
+                    ))
+                } else {
+                    Ok("no_panic".into())
+                }
+            }
+        }
+    }
+
+    fn finish(&mut self, ctx: &egui::Context) {
+        self.finished = true;
+        self.input.clear();
+        let total = self.steps.len();
+        let ok = self.failed == 0 && self.next >= total;
+        let line = if ok {
+            format!("PASS ({} steps)", self.next)
+        } else if self.next < total {
+            format!(
+                "FAIL ({} failed, stopped at step {} of {total})",
+                self.failed, self.next
+            )
+        } else {
+            format!("FAIL ({} failed)", self.failed)
+        };
+        self.write(&line);
+        self.exit.store(if ok { 0 } else { 1 }, Ordering::SeqCst);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    /// The window is closing: a script that did not finish fails.
+    pub fn on_exit(&mut self) {
+        if !self.finished {
+            self.finished = true;
+            self.failed += 1;
+            self.write("FAIL (the window closed before the script finished)");
+            self.exit.store(1, Ordering::SeqCst);
+        }
+    }
+}
+
+/// A short description of an input step for the log.
+fn describe(s: &Step) -> String {
+    match s {
+        Step::Key { name, mods } if !mods.is_empty() => format!("{}+{name}", mods.join("+")),
+        Step::Key { name, .. } => name.clone(),
+        Step::Text { text } => format!("{text:?}"),
+        Step::ClickRegistry { id } => id.clone(),
+        Step::ClickLabel { label } => label.clone(),
+        _ => String::new(),
+    }
+}
+
+/// The latest status message, for a failed command or open.
+fn last_message(app: &FerroApp) -> String {
+    app.messages
+        .last()
+        .map(|m| m.text.clone())
+        .unwrap_or_else(|| "failed".into())
+}
+
+/// Write `img` as an RGBA PNG.
+pub fn save_png(img: &egui::ColorImage, path: &Path) -> Result<(), String> {
+    let [w, h] = img.size;
+    let bytes: Vec<u8> = img
+        .pixels
+        .iter()
+        .flat_map(|c| c.to_srgba_unmultiplied())
+        .collect();
+    let buf = image::RgbaImage::from_raw(w as u32, h as u32, bytes)
+        .ok_or("image size does not match its pixels")?;
+    buf.save(path).map_err(|e| e.to_string())
+}

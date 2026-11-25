@@ -131,6 +131,7 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
                     let enabled = running || (!dim && st.enabled.is_ok());
                     let tip = e.tooltip(app);
                     let r = icon_button(ui, e.icon, running, enabled, BUTTON);
+                    super::drawn::note(ui, e.id, e.label, r.rect);
                     let r = if enabled {
                         r.on_hover_text(tip)
                     } else if dim {

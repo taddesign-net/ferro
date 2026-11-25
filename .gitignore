@@ -11,3 +11,4 @@ revit-addin/obj/
 __pycache__/
 *.egg-info/
 target-*/
+/ui-out/
