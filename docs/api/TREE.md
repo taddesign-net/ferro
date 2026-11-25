@@ -446,7 +446,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `align_edge_normal`
 - fn `ToolState::new`
 - fn `ToolState::is_active`
-- fn `ToolState::awaiting_confirm` — A Mirror or Align result waits as a ghost for a click or Enter (ADR 0017 amendment).
+- fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
 - fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
 - fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
 - fn `ToolState::marks` — Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
@@ -467,7 +467,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
-- fn `ToolState::confirm` — Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
+- fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
 
@@ -798,6 +798,8 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - struct `RibbonGroup` — A Ribbon group: caption and columns, shown when `when` holds.
 - struct `TabLayout` — The groups of one Ribbon tab.
 - const `SELECT_GROUP` — The group at the start of every tab: Modify ends the running command.
+- fn `finishing` — Something is in progress that Finish (FE, Enter) would finish.
+- const `MODE_GROUP` — Revit's *Mode* group after Select while a command or edit mode runs: Finish.
 - const `RIBBON` — Every Ribbon tab and its groups (the contextual tab last).
 - fn `groups_of` — The groups of `tab`.
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
@@ -884,7 +886,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 
 - const `WIDTH` — Width of the strip, points.
 - fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
-- fn `drawing_enabled` — Drawing tools are enabled while a Form is edited or nothing is selected.
+- fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
@@ -916,7 +918,9 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
-- fn `free_target` — The one edited parametric wall or floor that the banner's *Edit freely* would freeze.
+- fn `free_target` — The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
+- fn `edits_directly` — Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
+- fn `auto_edit_freely` — Before the first click of a direct-edit tool on the edited parametric
 - fn `edit_freely` — Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
 - fn `banner` — The banner at the top centre of the viewport while something is
 - fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is

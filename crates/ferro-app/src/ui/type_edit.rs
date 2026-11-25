@@ -14,8 +14,8 @@
 //!   everything else is ghosted.
 //!
 //! While editing only the edited element (or the type's instances) can be
-//! picked. The banner's Finish (or Esc) leaves; Cancel also undoes every
-//! step made since editing started.
+//! picked. The banner's Finish (FE, Enter) leaves; Cancel (Esc) also
+//! undoes every step made since editing started.
 //!
 //! Every change is a command run through `FerroApp::run`:
 //! `set_wall_type` / `set_floor_type` (rename, layers; the type keeps its
@@ -267,7 +267,7 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
             app.sub_sel.clear();
             app.selection.clear();
             app.say(
-                "Editing the Form: click faces, edges or corners; Move stretches them; Esc to finish",
+                "Editing the Form: click faces, edges or corners; Move stretches them; FE or Enter finishes, Esc cancels",
                 false,
             );
         }
@@ -292,9 +292,9 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
             let name = app.doc().get(e).map(|x| x.label()).unwrap_or_default();
             app.say(
                 if opening {
-                    format!("Editing {name}: grips and Properties act on it (doors and windows have no types yet); Esc to finish")
+                    format!("Editing {name}: grips and Properties act on it (doors and windows have no types yet); FE or Enter finishes, Esc cancels")
                 } else {
-                    format!("Editing {name}: grips and Properties act on it; Esc to finish")
+                    format!("Editing {name}: grips and Properties act on it; FE or Enter finishes, Esc cancels")
                 },
                 false,
             );
@@ -325,7 +325,10 @@ pub fn cancel(app: &mut FerroApp) {
         app.undo();
     }
     if n > 0 {
-        app.say(format!("Editing cancelled: {n} change(s) undone"), false);
+        app.say(
+            format!("Editing cancelled: {n} change(s) undone (Ctrl+Shift+Z brings them back)"),
+            false,
+        );
     }
 }
 
@@ -342,7 +345,7 @@ pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
             .map(|e| e.label())
             .unwrap_or_default();
         app.say(
-            format!("Editing type {name}: Esc or Finish to leave"),
+            format!("Editing type {name}: FE, Enter or Finish keeps the changes, Esc cancels"),
             false,
         );
     }
@@ -351,6 +354,7 @@ pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
 /// Leave editing, keeping the changes.
 pub fn finish(app: &mut FerroApp) {
     app.editing = None;
+    app.converted_direct = None;
     app.edit_steps = 0;
     app.sub_sel.clear();
 }
@@ -423,7 +427,7 @@ pub fn emphasized(app: &FerroApp) -> HashSet<ElementId> {
     }
 }
 
-/// The one edited parametric wall or floor that the banner's *Edit freely* would freeze.
+/// The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
 pub fn free_target(app: &FerroApp) -> Option<ElementId> {
     let e = match app.editing? {
         EditState::Form(_) => return None,
@@ -437,7 +441,47 @@ pub fn free_target(app: &FerroApp) -> Option<ElementId> {
         }
     };
     let el = app.doc().get(e)?;
-    matches!(el.body, ElementBody::Wall(_) | ElementBody::Floor(_)).then_some(e)
+    matches!(
+        el.body,
+        ElementBody::Wall(_)
+            | ElementBody::Floor(_)
+            | ElementBody::Roof(_)
+            | ElementBody::Ceiling(_)
+    )
+    .then_some(e)
+}
+
+/// Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
+pub fn edits_directly(k: crate::tools::ToolKind) -> bool {
+    use crate::tools::ToolKind as K;
+    matches!(
+        k,
+        K::Line | K::Rectangle | K::Circle | K::Arc | K::Polygon | K::PushPull | K::Offset
+    )
+}
+
+/// Before the first click of a direct-edit tool on the edited parametric
+/// element: [`edit_freely`] it (one undo step) so the click draws or pushes
+/// on it as on a Form. Returns whether it converted.
+pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>) -> bool {
+    let Some(e) = free_target(app) else {
+        return false;
+    };
+    if !edits_directly(app.tool.kind) || app.tool.is_active() {
+        return false;
+    }
+    if snap.and_then(|s| s.element) != Some(e) {
+        return false;
+    }
+    let tool = app.tool.kind;
+    let opts = app.tool.opts.clone();
+    edit_freely(app, e);
+    if app.editing_form() != Some(e) {
+        return false;
+    }
+    app.tool = crate::tools::ToolState::new(tool);
+    app.tool.opts = opts;
+    true
 }
 
 /// Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
@@ -448,10 +492,11 @@ pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
     };
     if app.run(cmd.into()) {
         app.editing = Some(EditState::Form(element));
+        app.converted_direct = Some(element);
         app.selection.clear();
         app.sub_sel.clear();
         app.say(
-            "Editing freely: draw on its faces, push / pull, move faces and edges; category, type and data stay; Esc to finish",
+            "Converted to Direct: draw on its faces, push / pull, move faces and edges; category, type and data stay; Properties › Make parametric reverts; FE finishes, Esc cancels",
             false,
         );
     }
@@ -465,6 +510,10 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     validate(app);
     let text = match app.editing {
         None => return,
+        Some(EditState::Form(e)) if app.converted_direct == Some(e) => format!(
+            "Editing {}  —  Converted to Direct · Make parametric to revert  —",
+            app.doc().get(e).map(|x| x.label()).unwrap_or_default()
+        ),
         Some(EditState::Form(e)) => format!(
             "Editing Form {}  —",
             app.doc().get(e).map(|x| x.label()).unwrap_or_default()
@@ -485,8 +534,8 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             )
         }
     };
-    let button = "Finish (Esc)";
-    let cancel_label = "Cancel";
+    let button = "Finish (FE)";
+    let cancel_label = "Cancel (Esc)";
     let free = free_target(app);
     let free_label = "Edit freely";
     let font = egui::FontId::proportional(13.0);
@@ -561,7 +610,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             .fill(accent)
             .corner_radius(CornerRadius::same(11)),
         )
-        .on_hover_text("Leave editing and keep the changes (Esc)");
+        .on_hover_text("Leave editing and keep the changes (FE or Enter)");
     // A check mark drawn as lines (the UI font may lack the glyph).
     let c = egui::pos2(b_rect.left() + 13.0, b_rect.center().y);
     painter.line(
@@ -601,7 +650,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
                 .fill(theme.primary)
                 .corner_radius(CornerRadius::same(11)),
         )
-        .on_hover_text("Leave editing and undo the changes made while editing");
+        .on_hover_text("Leave editing and undo the changes made while editing (Esc)");
     if cancel.clicked() {
         self::cancel(app);
     }
@@ -676,7 +725,7 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
                         egui::Button::new(RichText::new("Finish").color(Color32::WHITE))
                             .fill(accent),
                     )
-                    .on_hover_text("Leave type editing (Esc)")
+                    .on_hover_text("Leave type editing and keep the changes (FE or Enter)")
                     .clicked()
                 {
                     finish(app);
@@ -1210,7 +1259,7 @@ fn run_group(app: &mut FerroApp, name: &str, cmds: Vec<AnyCommand>) -> bool {
     let ok = cmds.into_iter().all(|c| app.run(c));
     if opened {
         if ok {
-            app.session.end_group();
+            app.end_group();
         } else {
             app.session.cancel_group();
         }

@@ -35,6 +35,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M5-10.6 (open): picking still reads the document rather than the `DisplayScene`. That change is [viewport-render](viewport-render.md)'s.
 - M7-7.4: egui reports a quick third click after a pick as a triple click, not a double click; method tools take either as the finish gesture. Test: `ux_free3d_tab_finish_button_and_double_click`.
 - M7-7.4: an app-side refusal returned from `typed` was dropped silently by `apply_vcb`; it now shows as an error message.
+- M7-18.3: undo / redo read only `modifiers.command`, which is Cmd on macOS, so Revit's Ctrl+Z did nothing on a Mac, and Cmd+Z in a focused text field also undid the document. Ctrl or Cmd now work, never while typing. Edit mode counted commands, not undo steps, so *Cancel* after a several-command tool use (one undo group) undid steps from before the edit; it now counts one per transaction (`FerroApp::end_group`). Test: `ux_undo_redo_with_ctrl_or_cmd_per_transaction`.
+- M7-18.3: while a text note waited for its text, letters opened type-to-search and Space ended the command (Select); text entry now keeps every key (`FerroApp::text_entry`). Test: `ux_esc_cancels_while_fe_and_enter_finish`.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

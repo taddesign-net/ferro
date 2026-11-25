@@ -11,7 +11,9 @@ One method: pivot, reference, angle. No Tab.
 - Pivot (targets = selection or the element under the cursor, any element
   with geometry).
 - Reference direction (≥ 1 mm).
-- Angle: plan only (atan2 on XY), snaps to 15° within 1.5°.
+- Angle: plan only (atan2 on XY), snaps to 15° within 1.5°. The click
+  sets a ghost; a click, Enter or `FE` commits, Esc goes back a step; a
+  typed angle commits at once (ADR 0017 amendment 2).
 
 ## Options Bar
 Angle (Enter in the field or *Rotate* applies it, needs a centre), Centre

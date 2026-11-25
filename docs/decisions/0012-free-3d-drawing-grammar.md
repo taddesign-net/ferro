@@ -388,3 +388,50 @@ where §2-§11 left a choice:
 - **Shortcuts.** Level LV (Revit's LL would break L L = Line twice),
   Dimension DM (DI is Tape), Column CL, Beam BM, Grid GR, Reference Plane
   RP, Roof RF, Ceiling CE, Stair ST, Railing RA, Room RM, Text TX.
+
+## Amendment 2 (2026-11-25, wave 4): Finish and Cancel everywhere
+
+Owner feedback after wave 3: "FE or Enter finishes whatever is being
+finished; Esc is always Cancel, never finish." This amends §6, D-72's Esc
+rule as amended by §6, ADR 0010 §8 and amendment §6 (g) (Esc left editing
+keeping the changes) and ADR 0016 §9 (Esc committed typed text).
+
+1. **Finish** (glossary) is one keymap target, `Target::Finish`, with the
+   two-letter code `FE` (Revit and Ferro presets; Revit has a Finish button
+   but no code) and the registry entry `finish` in the Ribbon's *Mode*
+   group, shown after *Select* while a command or edit mode runs. Finish,
+   Enter and the Options Bar's *Finish* button do the same thing, in this
+   order: confirm a waiting ghost (Move, Copy, Rotate, Scale, Mirror,
+   Align); finish the chain or multi-pick method (as an empty Enter); with
+   no picks, end the command (FE only: an empty Enter in an idle chain
+   tool does nothing, as before); with no command, leave edit mode (Form,
+   Type or element editing) keeping its changes.
+2. **Esc cancels and never commits.** In order: an edit handle or section
+   grip drag; a waiting ghost (back one step, the command stays); the
+   picks and the command; the sub-selection of an edited Form; edit mode,
+   undoing every step made in it (the banner's *Cancel*; the steps stay on
+   the redo stack, so Ctrl+Shift+Z brings them back); the selection.
+3. **Typed text keeps its keys.** While a text note waits for its text,
+   every letter, Space and `FE` go to the text; Enter commits it, Esc
+   drops it.
+4. **One edit step per transaction.** Edit mode counts undo steps, not
+   commands: a tool use that commits several commands as one undo group
+   counts once, so *Cancel* undoes exactly what was done in edit mode.
+5. **Undo / redo keys.** Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on every
+   platform, and Cmd+Z / Cmd+Shift+Z on macOS, each undo or redo one
+   transaction. A focused text field keeps its own undo.
+6. **Converted to Direct on the first direct edit.** In Type or element
+   editing of one parametric wall, floor, roof or ceiling, the drawing
+   tools and Push/Pull are enabled. The first click of Line, Rectangle,
+   Circle, Arc, Polygon, Push/Pull or Offset on that element runs
+   `set_geometry_source` direct (its own undo step, inside the edit, so
+   Esc reverts it with the rest) and continues as Form editing of it; the
+   same click then picks on it. The banner says "Converted to Direct ·
+   Make parametric to revert". The banner's *Edit freely* stays for doing
+   it without a tool.
+
+Tests: `keymap::tests::fe_finishes_in_the_revit_and_ferro_presets`, the
+registry tests (the `finish` entry and its *Mode* placement), headless
+`ux_esc_cancels_while_fe_and_enter_finish`,
+`ux_undo_redo_with_ctrl_or_cmd_per_transaction`,
+`ux_editing_a_wall_converts_it_on_the_first_push`.

@@ -190,3 +190,25 @@ Tests: `tools::tests::align_edge_direction_is_the_perpendicular_from_the_target`
 `mirror_*` / `align_*` tool tests, and the headless
 `ux_mirror_shows_a_ghost_until_confirmed`,
 `ux_align_highlights_references_and_ghosts_the_result`.
+
+## Amendment 2 (2026-11-25, wave 4): Move, Copy, Rotate and Scale confirm too
+
+Owner feedback after wave 3: Move, Rotate and Scale should behave like
+Mirror and Align. Amendment 1 §2's "Move, Rotate and Scale keep their
+one-click commit" is replaced:
+
+- The click that sets the result (Move's and Copy's destination, Rotate's
+  angle, Scale's size) no longer commits. The ghost preview stays where it
+  was set and the original stays in place; a click anywhere, Enter or
+  Finish (`FE`, ADR 0012 amendment 2) commits the one command; Esc drops
+  the result and goes back one step (the ghost follows the cursor again,
+  the command stays); a second Esc ends it.
+- Ctrl / Cmd held at the confirming click turns a Move into a copy (as
+  Mirror reads Copy again at its confirming click).
+- A value typed in the VCB (distance, angle, factor) still commits at once:
+  typing is the confirmation.
+- Grip drags (edit handles) keep committing on release.
+
+Tests: `tools::tests::move_waits_as_a_ghost_until_a_click_enter_or_esc`,
+`rotate_and_scale_wait_as_a_ghost_until_confirmed`, headless
+`ux_move_rotate_scale_show_a_ghost_until_confirmed`.

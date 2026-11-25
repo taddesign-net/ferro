@@ -711,9 +711,11 @@ fn qat_divider(ui: &mut egui::Ui) {
 }
 
 /// The *Select* group at the start of every tab: Modify ends the running
-/// command and goes back to selecting (Revit).
+/// command and goes back to selecting (Revit); then *Mode* (Finish) while
+/// something is in progress.
 fn select_group(app: &mut FerroApp, ui: &mut egui::Ui) {
     draw_group(app, ui, &registry::SELECT_GROUP);
+    draw_group(app, ui, &registry::MODE_GROUP);
 }
 
 /// The Quick Access Toolbar (Revit), from [`registry::QUICK_ACCESS`].

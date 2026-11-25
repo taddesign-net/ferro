@@ -428,6 +428,8 @@ pub struct FerroApp {
     pub(crate) search: crate::ui::command_search::SearchState,
     /// Undo steps made since editing was entered (Cancel undoes them).
     pub(crate) edit_steps: usize,
+    /// The edited element was converted to Direct while editing (banner note).
+    pub(crate) converted_direct: Option<ElementId>,
     /// Meshes of a transform tool's result, drawn as a ghost beside the
     /// unchanged original (ADR 0017 amendment), and the ghosted elements.
     pub(crate) ghost: crate::ui::viewport::GhostPreview,
@@ -544,6 +546,7 @@ impl FerroApp {
             tool_options: ToolOptions::default(),
             search: Default::default(),
             edit_steps: 0,
+            converted_direct: None,
             ghost: Default::default(),
             dimmed: Default::default(),
             options_bar_rect: None,
@@ -709,7 +712,7 @@ impl FerroApp {
         });
         match result {
             Ok(o) => {
-                if self.editing.is_some() {
+                if self.editing.is_some() && !self.session.in_group() {
                     self.edit_steps += 1;
                 }
                 if let Some(w) = o.warnings.first() {
@@ -838,6 +841,33 @@ impl FerroApp {
         }
     }
 
+    /// Finish (FE, the Mode group's button): confirm a waiting ghost, finish
+    /// the chain or sketch (as an empty Enter), else end the command, else
+    /// leave edit mode keeping its changes. Esc never does this.
+    pub(crate) fn finish_current(&mut self) {
+        if self.tool.awaiting_confirm() || self.tool.is_active() || !self.vcb.is_empty() {
+            self.apply_vcb();
+        } else if self.command_active() {
+            self.end_command();
+        } else if self.editing.is_some() {
+            crate::ui::type_edit::finish(self);
+            self.say("Finished editing", false);
+        }
+    }
+
+    /// A text note waits for its text: every typed key goes to the value box.
+    pub(crate) fn text_entry(&self) -> bool {
+        self.tool.kind == ToolKind::TextNote && self.tool.is_active()
+    }
+
+    /// End the open undo group (one undo step); a step while editing counts once.
+    pub(crate) fn end_group(&mut self) {
+        let changed = self.session.end_group();
+        if self.editing.is_some() && changed.is_some_and(|c| !c.is_empty()) {
+            self.edit_steps += 1;
+        }
+    }
+
     /// After a command finished one use: it ends, unless its Chain or
     /// Multiple option is ticked (Revit).
     pub(crate) fn command_finished(&mut self) {
@@ -952,7 +982,7 @@ impl FerroApp {
             self.run(c);
         }
         if opened {
-            self.session.end_group();
+            self.end_group();
         }
     }
 
@@ -992,7 +1022,7 @@ impl FerroApp {
             added.extend(self.selection.iter().copied());
         }
         if opened {
-            self.session.end_group();
+            self.end_group();
         }
         self.selection = added.into_iter().collect();
         true
@@ -1250,14 +1280,17 @@ impl FerroApp {
         if pressed(Key::Escape) && !self.script_wait.asking() {
             self.escape_while_script();
         }
-        if cmd && pressed(Key::Z) {
+        // Revit's Ctrl+Z / Ctrl+Shift+Z (and Ctrl+Y); on macOS Cmd too. A
+        // focused text field keeps its own undo.
+        let undo_mod = ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
+        if undo_mod && !typing && pressed(Key::Z) {
             if shift {
                 self.redo()
             } else {
                 self.undo()
             }
         }
-        if cmd && pressed(Key::Y) {
+        if undo_mod && !typing && pressed(Key::Y) {
             self.redo();
         }
         if cmd && pressed(Key::S) {
@@ -1395,7 +1428,7 @@ impl FerroApp {
                 self.end_command();
             } else if self.editing.is_some() {
                 if self.sub_sel.is_empty() || self.editing_form().is_none() {
-                    crate::ui::type_edit::finish(self);
+                    crate::ui::type_edit::cancel(self);
                 } else {
                     self.sub_sel.clear();
                 }
@@ -1432,7 +1465,12 @@ impl FerroApp {
                 .collect()
         });
         // Letters go to the type-to-search list; only named keys and
-        // Shift+letter bindings act here.
+        // Shift+letter bindings act here. Text being typed keeps its keys.
+        let presses = if self.text_entry() {
+            Vec::new()
+        } else {
+            presses
+        };
         for (key, shift) in presses {
             let name = key.name();
             let target = match key {
@@ -1471,6 +1509,7 @@ impl FerroApp {
             (None, Target::Unpin) => self.pin_selection(false),
             (None, Target::Plugin(slot)) => self.run_plugin_slot(slot),
             (None, Target::Create(i)) => self.run_create_entry(i),
+            (None, Target::Finish) => self.finish_current(),
             (None, _) => self.delete_selection(),
         }
     }

@@ -617,6 +617,7 @@ fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
             app.temporary_view().is_active(),
             "Nothing is temporarily hidden",
         ),
+        Target::Finish => ok_if(finishing(app), "Nothing to finish"),
         _ => Ok(()),
     };
     let on = t == Target::RevealHidden && app.temporary_view().reveal;
@@ -800,6 +801,11 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Modify: end the command and select (Esc)",
         ..tool("modify", "Modify", Icon::Select, Target::Select)
+    },
+    // Mode (drawing-tools, ADR 0012 §6 amendment)
+    RegistryEntry {
+        tip: "Finish the sketch, chain, waiting ghost, command or edit mode (Enter); Esc cancels",
+        ..tool("finish", "Finish", Icon::Accept, Target::Finish)
     },
     // Sketch tools
     RegistryEntry {
@@ -2125,6 +2131,18 @@ use Slot::{Large, Stack};
 
 /// The group at the start of every tab: Modify ends the running command.
 pub const SELECT_GROUP: RibbonGroup = group("Select", &[Large("modify")]);
+
+/// Something is in progress that Finish (FE, Enter) would finish.
+pub fn finishing(app: &FerroApp) -> bool {
+    app.command_active() || app.editing.is_some()
+}
+
+/// Revit's *Mode* group after Select while a command or edit mode runs: Finish.
+pub const MODE_GROUP: RibbonGroup = RibbonGroup {
+    caption: "Mode",
+    slots: &[Large("finish")],
+    when: finishing,
+};
 
 const MODIFY: RibbonGroup = group(
     "Modify",

@@ -75,7 +75,7 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
    with instance counts, the elements of the edited type are highlighted,
    every other element is drawn ghosted (translucent, desaturated), and a
    banner reads "Editing type <name> — changes apply to N elements".
-   Esc or *Finish* leaves. Changes are `set_*_type` / `set_element_type`
+   *Finish* (FE, Enter) leaves; Esc cancels (ADR 0012 amendment 2). Changes are `set_*_type` / `set_element_type`
    commands.
 9. **AI Console** (replaced by the second amendment below). The floating chat window becomes a dock panel styled
    like a terminal (monospace, prompt line, history with ↑ / ↓, tool calls
@@ -199,7 +199,7 @@ of §3 and §5.
    the element selected (grips, Type panel); anything else → *element
    editing* (selected, grips, Properties). The edited element (or the
    type's instances) is drawn normally, everything else ghosted. A banner
-   names it with *Finish* (check mark, Esc) and *Cancel* (also undoes every
+   names it with *Finish* (check mark, FE, Enter) and *Cancel* (Esc; also undoes every
    step made while editing). Only the edited element can be picked. The
    double-click is read from the raw pointer before edit handles and
    section grips, so they cannot swallow it, and it never starts a

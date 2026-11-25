@@ -758,7 +758,8 @@ fn ux_edited_element_is_emphasised_and_edits_freely() {
         "lighter than the edited one"
     );
     assert!(tool_drawable(&h.app, ToolKind::PushPull));
-    assert!(!tool_drawable(&h.app, ToolKind::Rectangle));
+    // Drawing tools start too: their first click on the wall converts it.
+    assert!(tool_drawable(&h.app, ToolKind::Rectangle));
     // Faces of elements outside the edit are not picked while editing.
     let ob = h
         .app
@@ -854,4 +855,325 @@ fn ux_one_ai_button_opens_the_setup() {
     assert!(h.app.dock.is_open(DockPanel::AiConsole));
     assert_eq!(h.app.console.setup, super::ai::setup::Step::Choose);
     let _ = std::fs::remove_dir_all(&h.home);
+}
+
+// ------------------------------------------------------------ drawing-tools: ghost, Finish, Esc, undo
+
+impl Harness {
+    /// One frame with `mods` held and a press of `key`.
+    fn key_with(&mut self, mods: Modifiers, key: Key) {
+        self.time += 0.05;
+        let ev = |pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: mods,
+        };
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+            time: Some(self.time),
+            events: vec![Event::ModifiersChanged(mods), ev(true), ev(false)],
+            ..Default::default()
+        };
+        let (app, frame) = (&mut self.app, &mut self.frame);
+        let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+        out.textures_delta.clear();
+        self.step(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+}
+
+/// One 2 m box selected, the view framed on it and its surroundings.
+fn one_box(h: &mut Harness) -> ElementId {
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+    ));
+    let bx = selected(h, |e| e.as_form().is_some());
+    h.app.selection = std::iter::once(bx).collect();
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-4000.0, -4000.0, 0.0),
+        max: Point3::new(9000.0, 6000.0, 2000.0),
+    }));
+    h.frames(2);
+    bx
+}
+
+/// Move, Rotate and Scale: the result is a ghost beside the unchanged
+/// original until a click, Enter or FE confirms; Esc goes back one step
+/// (ADR 0017 amendment 2).
+#[test]
+#[ignore]
+fn ux_move_rotate_scale_show_a_ghost_until_confirmed() {
+    let mut h = Harness::new("ghost3");
+    let bx = one_box(&mut h);
+    let ground = |x: f64, y: f64| Point3::new(x, y, 0.0);
+    // Move: base, destination → ghost; Esc → back; again → FE confirms.
+    h.app.set_tool(ToolKind::Move);
+    h.frames(1);
+    let before = h.app.doc().clone();
+    h.click(h.screen(ground(1000.0, -3000.0)));
+    h.click(h.screen(ground(5000.0, -3000.0)));
+    h.frames(1);
+    assert!(h.app.tool.awaiting_confirm(), "Move waits for confirmation");
+    assert!(ferro_scene::same_doc(&before, h.app.doc()), "unchanged");
+    assert_eq!(h.app.ghost.elements, [bx], "the moved box is a ghost");
+    h.key(Key::Escape);
+    h.frames(1);
+    assert!(!h.app.tool.awaiting_confirm());
+    assert_eq!(h.app.tool.kind, ToolKind::Move, "still moving");
+    assert!(ferro_scene::same_doc(&before, h.app.doc()));
+    h.click(h.screen(ground(5000.0, -3000.0)));
+    h.frames(1);
+    assert!(h.app.tool.awaiting_confirm());
+    h.type_text("fe", 0.1);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("move_elements"));
+    let moved = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
+    assert!(moved.min.x > 3000.0, "{moved:?}");
+    assert!(h.app.ghost.elements.is_empty());
+    // Rotate about the selection's centre: reference, angle → ghost; Enter.
+    h.app.selection = std::iter::once(bx).collect();
+    h.app.set_tool(ToolKind::Rotate);
+    h.frames(1);
+    let c = moved.center();
+    let before = h.app.doc().clone();
+    h.click(h.screen(ground(c.x + 3000.0, c.y)));
+    h.click(h.screen(ground(c.x, c.y - 3000.0)));
+    h.frames(1);
+    assert!(h.app.tool.awaiting_confirm(), "Rotate waits");
+    assert!(ferro_scene::same_doc(&before, h.app.doc()));
+    assert_eq!(h.app.ghost.elements, [bx]);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("rotate_elements"));
+    // Scale: pivot, reference, size → ghost; a click confirms.
+    h.app.selection = std::iter::once(bx).collect();
+    h.app.set_tool(ToolKind::Scale);
+    h.frames(1);
+    let before = h.app.doc().clone();
+    let b = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
+    h.click(h.screen(b.min));
+    h.click(h.screen(ground(b.min.x + 1000.0, b.min.y)));
+    h.click(h.screen(ground(b.min.x + 2000.0, b.min.y)));
+    h.frames(1);
+    assert!(h.app.tool.awaiting_confirm(), "Scale waits");
+    assert!(ferro_scene::same_doc(&before, h.app.doc()));
+    h.click(h.screen(ground(-3000.0, 5000.0)));
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("scale_elements"));
+}
+
+/// Esc always cancels and never commits; FE and Enter finish: edit mode,
+/// a wall chain, a Form line and a text note (ADR 0012 §6 amendment 2,
+/// ADR 0016 amendment).
+#[test]
+#[ignore]
+fn ux_esc_cancels_while_fe_and_enter_finish() {
+    let mut h = Harness::new("finish");
+    let bx = one_box(&mut h);
+    let rect = h.app.viewport_rect.expect("viewport");
+    let at = |dx: f32, dy: f32| rect.center() + Vec2::new(dx, dy);
+    let top = h.screen(Point3::new(1000.0, 1000.0, 2000.0));
+    let grow = |h: &mut Harness| {
+        assert!(h.run(
+            "move_elements",
+            json!({"elements": [bx], "vector": [0, 0, 100]}),
+        ));
+    };
+    // Edit mode: Esc undoes what was done inside it.
+    let start = h.app.doc().clone();
+    h.app.selection.clear();
+    h.double_click(top);
+    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    grow(&mut h);
+    h.key(Key::Escape);
+    h.frames(1);
+    assert!(h.app.editing.is_none(), "Esc leaves");
+    assert!(ferro_scene::same_doc(&start, h.app.doc()), "and cancels");
+    // Enter keeps the changes.
+    h.double_click(top);
+    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    grow(&mut h);
+    let kept = h.app.doc().clone();
+    h.key(Key::Enter);
+    h.frames(1);
+    assert!(h.app.editing.is_none(), "Enter finishes");
+    assert!(ferro_scene::same_doc(&kept, h.app.doc()));
+    // FE keeps them too.
+    let top = h.screen(
+        h.app
+            .doc()
+            .get(bx)
+            .and_then(|e| e.bounding_box())
+            .map(|b| Point3::new(b.center().x, b.center().y, b.max.z))
+            .unwrap(),
+    );
+    h.double_click(top);
+    assert!(h.app.editing.is_some());
+    grow(&mut h);
+    let kept = h.app.doc().clone();
+    h.type_text("fe", 0.1);
+    h.frames(1);
+    assert!(h.app.editing.is_none(), "FE finishes");
+    assert!(ferro_scene::same_doc(&kept, h.app.doc()));
+
+    // A wall chain: Esc drops it, FE draws it.
+    h.app.selection.clear();
+    let walls = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter(|e| e.as_wall().is_some())
+            .count()
+    };
+    h.app.set_tool(ToolKind::Wall);
+    h.frames(1);
+    h.click(at(-300.0, 150.0));
+    h.click(at(-100.0, 150.0));
+    h.key(Key::Escape);
+    h.frames(1);
+    assert_eq!(walls(&h), 0, "Esc never commits the chain");
+    h.app.set_tool(ToolKind::Wall);
+    h.frames(1);
+    h.click(at(-300.0, 150.0));
+    h.click(at(-100.0, 150.0));
+    h.click(at(40.0, 260.0));
+    h.type_text("fe", 0.1);
+    h.frames(1);
+    assert!(walls(&h) >= 2, "FE finishes the chain");
+    assert!(!h.app.tool.is_active());
+
+    // A text note: typed letters are text (FE included); Esc drops it, Enter places it.
+    h.app.selection.clear();
+    h.app.set_tool(ToolKind::TextNote);
+    h.frames(1);
+    h.click(at(200.0, -200.0));
+    assert!(h.app.text_entry());
+    h.type_text("Fe x", 0.1);
+    assert_eq!(h.app.vcb, "Fe x", "typed text stays text");
+    h.key(Key::Escape);
+    h.frames(1);
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_walls"),
+        "Esc cancels the text"
+    );
+    h.app.set_tool(ToolKind::TextNote);
+    h.frames(1);
+    h.click(at(200.0, -200.0));
+    h.type_text("Hi", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_text_note"),
+        "Enter places it"
+    );
+}
+
+/// Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y and Cmd+Z undo and redo one
+/// transaction each; a several-command tool use inside edit mode is one
+/// step, so Esc undoes exactly it.
+#[test]
+#[ignore]
+fn ux_undo_redo_with_ctrl_or_cmd_per_transaction() {
+    let mut h = Harness::new("undo");
+    let bx = one_box(&mut h);
+    let base = h.app.doc().clone();
+    let mv = |h: &mut Harness, z: f64| {
+        assert!(h.run(
+            "move_elements",
+            json!({"elements": [bx], "vector": [0, 0, z]}),
+        ))
+    };
+    mv(&mut h, 100.0);
+    let one = h.app.doc().clone();
+    mv(&mut h, 100.0);
+    let two = h.app.doc().clone();
+    let ctrl = Modifiers::CTRL;
+    let cmd = Modifiers {
+        mac_cmd: true,
+        command: true,
+        ..Default::default()
+    };
+    h.key_with(ctrl, Key::Z);
+    assert!(ferro_scene::same_doc(&one, h.app.doc()), "Ctrl+Z: one step");
+    h.key_with(cmd, Key::Z);
+    assert!(ferro_scene::same_doc(&base, h.app.doc()), "Cmd+Z too");
+    h.key_with(ctrl | Modifiers::SHIFT, Key::Z);
+    assert!(ferro_scene::same_doc(&one, h.app.doc()), "Ctrl+Shift+Z");
+    h.key_with(ctrl, Key::Y);
+    assert!(ferro_scene::same_doc(&two, h.app.doc()), "Ctrl+Y");
+    // Two commands of one tool use while editing: one undo step.
+    h.app.selection.clear();
+    let top = h.screen(
+        h.app
+            .doc()
+            .get(bx)
+            .and_then(|e| e.bounding_box())
+            .map(|b| Point3::new(b.center().x, b.center().y, b.max.z))
+            .unwrap(),
+    );
+    h.double_click(top);
+    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    let cmds = ["create_box", "create_box"]
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            AnyCommand::from_tool(
+                t,
+                &json!({"origin": [5000 + 3000 * i, 0, 0], "width": 500, "depth": 500, "height": 500}),
+            )
+            .unwrap()
+        })
+        .collect();
+    assert!(h.app.run_all(cmds));
+    assert_eq!(h.app.edit_steps, 1);
+    h.key(Key::Escape);
+    h.frames(1);
+    assert!(h.app.editing.is_none());
+    assert!(
+        ferro_scene::same_doc(&two, h.app.doc()),
+        "Esc undid the one step, nothing before it"
+    );
+}
+
+/// Editing a wall: the first Push/Pull click on it converts it to Direct
+/// (one undo step, banner note), and the push works on it like on a Form.
+#[test]
+#[ignore]
+fn ux_editing_a_wall_converts_it_on_the_first_push() {
+    let mut h = Harness::new("autofree");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
+    ));
+    let w = selected(&h, |e| e.as_wall().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
+    h.double_click(h.screen(face));
+    assert!(h.app.editing.is_some());
+    assert!(super::tool_strip::tool_drawable(&h.app, ToolKind::Line));
+    h.app.set_tool(ToolKind::PushPull);
+    h.frames(1);
+    h.click(h.screen(face));
+    h.frames(1);
+    assert_eq!(h.app.editing, Some(EditState::Form(w)), "converted");
+    assert_eq!(h.app.converted_direct, Some(w), "banner note");
+    assert!(h.app.doc().get(w).is_some_and(|e| e.as_form().is_some()));
+    assert_eq!(h.app.session.undo_name(), Some("set_geometry_source"));
+    assert!(h.app.tool.is_active(), "the same click picked the face");
+    h.type_text("300", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    // Undo twice: the wall is parametric again.
+    h.app.undo();
+    h.app.undo();
+    assert!(h.app.doc().get(w).is_some_and(|e| e.as_wall().is_some()));
 }
