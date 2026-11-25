@@ -142,6 +142,7 @@ impl FerroApp {
 
     pub(crate) fn windows(&mut self, ctx: &egui::Context) {
         self.project_settings_window(ctx);
+        self.manage_windows(ctx);
         self.plugins_windows(ctx);
         egui::Window::new("About Ferro").open(&mut self.show_about).resizable(false).show(ctx, |ui| {
             ui.horizontal(|ui| {

@@ -342,6 +342,8 @@ pub struct FerroApp {
     pub(crate) material_draft: Option<MaterialDraft>,
     /// The open Project settings window (M5-24.2), if any.
     pub(crate) project_settings: Option<crate::settings_window::ProjectSettingsDraft>,
+    /// Phases, Project Parameters, Load Family and Tag All windows.
+    pub(crate) manage: crate::ui::manage_windows::ManageWindows,
     pub(crate) clipboard: Vec<ElementId>,
     /// Last Move-copy, for arrays typed afterwards (`5x`, `/5`).
     pub(crate) last_copy: Option<CopyElements>,
@@ -499,6 +501,7 @@ impl FerroApp {
             new_material_name: "Material 1".into(),
             material_draft: None,
             project_settings: None,
+            manage: Default::default(),
             clipboard: Vec::new(),
             last_copy: None,
             select_drag: None,

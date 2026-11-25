@@ -11493,6 +11493,88 @@
       "name": "create_stair_type"
     },
     {
+      "description": "Edit a stair type in place (ADR 0018): same id and uid, every stair of this type regenerates (and warns ferro.stair.too_steep against the new limits). Omitted fields keep their value. stringer_width / stringer_depth change the stringers (give both on a type without stringers); monolithic true removes them. Fails with ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value, not_a_material. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "landing_thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "max_riser": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "min_tread": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "monolithic": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "run_thickness": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "stair_type": {
+            "description": "Stair type id",
+            "type": "integer"
+          },
+          "stringer_depth": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "stringer_width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "tread_depth": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "stair_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_stair_type"
+    },
+    {
       "description": "Create a stair by component (Revit Stairs with runs and landings). Each run goes from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc) run. Runs climb in order from the level + base_offset to top_level + top_offset, or height (default 3 m). Risers: riser_count, or omitted / 0 = height / the type's max riser, rounded up; they are spread over the runs by length. Landings between runs are automatic, or landings[i] = {type: outline, outline: [[x,y],...]}. Warns ferro.stair.too_steep when a riser is above the type's max or a tread under its min. Returns {element, risers, riser_height_mm, runs: [{risers, tread_mm}]}. Fails with ferro.stair.invalid_run, no_height, too_few_risers, run_overlap.",
       "inputSchema": {
         "properties": {
@@ -11841,6 +11923,64 @@
         "type": "object"
       },
       "name": "create_railing_type"
+    },
+    {
+      "description": "Edit a railing type in place (ADR 0018): same id and uid, every railing of this type regenerates. Omitted fields keep their value: height, top_rail_diameter, baluster_width, baluster_spacing (not below the baluster width), material. Fails with ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value, not_a_material. Returns {element, instances}.",
+      "inputSchema": {
+        "properties": {
+          "baluster_spacing": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "baluster_width": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "height": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "material": {
+            "description": "Material id",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "railing_type": {
+            "description": "Railing type id",
+            "type": "integer"
+          },
+          "top_rail_diameter": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "railing_type"
+        ],
+        "type": "object"
+      },
+      "name": "set_railing_type"
     },
     {
       "description": "Create a railing (top rail and balusters): along points (z relative to the level; closed closes the loop), or on a host: a stair (along its runs and landings) or a floor (around its edge), on side left / right (looking up the stair), offset in from the host's edge (default 50 mm). A hosted railing follows its host and is deleted with it. Returns {element}. Fails with ferro.railing.too_short or ferro.railing.no_host.",

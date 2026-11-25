@@ -621,3 +621,182 @@ fn circulation_commands_undo_and_redo_exactly() {
     }
     assert_eq!(snapshot(&s), after);
 }
+
+// ------------------------------------------------- type editing (ADR 0018)
+
+#[test]
+fn set_stair_type_edits_in_place_and_the_stair_follows() {
+    let mut s = session();
+    let (l1, l2) = levels(&mut s);
+    let st = id(&run(
+        &mut s,
+        "create_stair",
+        json!({"runs": [straight(0.0, 0.0, 4480.0)], "level": l1, "top_level": l2}),
+    ));
+    let ty = s.doc().get(st).and_then(|e| e.type_id).unwrap();
+    let uid = s.doc().get(ty).unwrap().uid;
+    let before = snapshot(&s);
+    let vol = |s: &Session| match s.doc().get(st).and_then(|x| x.param(keys::VOLUME)) {
+        Some(ParamValue::Volume(v)) => *v,
+        other => panic!("volume: {other:?}"),
+    };
+    let v0 = vol(&s);
+    // Basic: a thicker waist regenerates the stair deeper.
+    let o = expect_ok(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "name": "Steep check", "max_riser": 170, "run_thickness": 400}),
+    );
+    assert_eq!(o.output["instances"], 1);
+    assert!(vol(&s) > v0 * 1.2, "the stair follows its type");
+    let ElementBody::StairType(t) = &s.doc().get(ty).unwrap().body else {
+        panic!("stair type")
+    };
+    assert_eq!(t.max_riser.mm(), 170.0);
+    let t = s.doc().get(ty).unwrap();
+    assert_eq!((t.uid, t.name.as_deref()), (uid, Some("Steep check")));
+    // Stringers: both sizes on a monolithic type, then one at a time,
+    // then removed.
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "stringer_width": 50}),
+        "ferro.model.invalid_parameter_value",
+    );
+    expect_ok(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "stringer_width": 50, "stringer_depth": 250}),
+    );
+    expect_ok(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "stringer_depth": 300}),
+    );
+    let ElementBody::StairType(t) = &s.doc().get(ty).unwrap().body else {
+        panic!("stair type")
+    };
+    let sg = t.stringer.clone().unwrap();
+    assert_eq!((sg.width.mm(), sg.depth.mm()), (50.0, 300.0));
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "monolithic": true, "stringer_depth": 300}),
+        "ferro.model.invalid_parameter_value",
+    );
+    expect_ok(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "monolithic": true}),
+    );
+    // Degenerate: wrong kind, empty name, duplicate name, tiny riser,
+    // material that is not one.
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": st, "max_riser": 170}),
+        "ferro.model.wrong_type",
+    );
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "name": "  "}),
+        "ferro.model.invalid_name",
+    );
+    run(&mut s, "create_stair_type", json!({"name": "Other"}));
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "name": "Other"}),
+        "ferro.model.duplicate_name",
+    );
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "max_riser": 0.4}),
+        "ferro.model.invalid_parameter_value",
+    );
+    expect_code(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "material": l1}),
+        "ferro.model.not_a_material",
+    );
+    // Tolerance edge: a tread depth at the short-curve tolerance is allowed.
+    expect_ok(
+        &mut s,
+        "set_stair_type",
+        json!({"stair_type": ty, "tread_depth": crate::math::tol::SHORT_CURVE_TOL}),
+    );
+    while s.can_undo() && snapshot(&s) != before {
+        s.undo().unwrap();
+    }
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn set_railing_type_edits_in_place_and_the_railing_follows() {
+    let mut s = session();
+    let (l1, l2) = levels(&mut s);
+    let st = id(&run(
+        &mut s,
+        "create_stair",
+        json!({"runs": [straight(0.0, 0.0, 4480.0)], "level": l1, "top_level": l2}),
+    ));
+    let r = id(&run(&mut s, "create_railing", json!({"host": st})));
+    let ty = s.doc().get(r).and_then(|e| e.type_id).unwrap();
+    let z0 = bbox(&s, r).max.z;
+    let before = snapshot(&s);
+    let o = expect_ok(
+        &mut s,
+        "set_railing_type",
+        json!({"railing_type": ty, "name": "Tall", "height": 1200}),
+    );
+    assert_eq!(o.output["instances"], 1);
+    assert!(
+        (bbox(&s, r).max.z - z0 - 200.0).abs() < 1e-6,
+        "rail 200 higher"
+    );
+    // Tolerance edge: a spacing a hair under the baluster width is refused
+    // (spacing equal to the width would make touching balusters).
+    expect_ok(
+        &mut s,
+        "set_railing_type",
+        json!({"railing_type": ty, "baluster_width": 40, "baluster_spacing": 100}),
+    );
+    expect_code(
+        &mut s,
+        "set_railing_type",
+        json!({"railing_type": ty, "baluster_spacing": 39.99}),
+        "ferro.model.invalid_parameter_value",
+    );
+    // Degenerate: a top rail taller than the railing, wrong kind, missing.
+    expect_code(
+        &mut s,
+        "set_railing_type",
+        json!({"railing_type": ty, "height": 40}),
+        "ferro.model.invalid_parameter_value",
+    );
+    expect_code(
+        &mut s,
+        "set_railing_type",
+        json!({"railing_type": r, "height": 900}),
+        "ferro.model.wrong_type",
+    );
+    expect_code(
+        &mut s,
+        "set_railing_type",
+        json!({"railing_type": 999_999, "height": 900}),
+        "ferro.model.not_found",
+    );
+    let after = snapshot(&s);
+    while s.can_undo() && snapshot(&s) != before {
+        s.undo().unwrap();
+    }
+    assert_eq!(snapshot(&s), before);
+    while s.can_redo() {
+        s.redo().unwrap();
+    }
+    assert_eq!(snapshot(&s), after);
+    let _ = l1;
+}

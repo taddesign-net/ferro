@@ -1,5 +1,6 @@
 //! Properties rows of columns, beams, foundations, their types, grids and
-//! reference planes (ADR 0015 §5): read-only sizes in display units, and
+//! reference planes (ADR 0015 §5): read-only sizes in display units (the
+//! editable rows come from the property grid), and
 //! the type of a column, beam or foundation (a type swap is one
 //! `set_element_type`).
 
@@ -36,7 +37,6 @@ impl FerroApp {
                 if let Ok((a, b)) = ferro_core::model::column::column_axis(self.doc(), e, c) {
                     row(ui, "Length", units::length(u, a.distance_to(b)));
                 }
-                row(ui, "Base offset", units::length(u, c.base_offset.mm()));
                 let top = match &c.top {
                     WallTop::Unconnected { height } => {
                         format!("Unconnected {}", units::length(u, height.mm()))
@@ -51,7 +51,6 @@ impl FerroApp {
                     ),
                 };
                 row(ui, "Top", top);
-                row(ui, "Rotation", units::angle(u, c.rotation.rad()));
                 if c.slant.is_some() {
                     row(ui, "Slanted", "yes".into());
                 }
@@ -59,9 +58,6 @@ impl FerroApp {
             ElementBody::Beam(b) => {
                 self.profile_type_row(ui, e);
                 row(ui, "Length", units::length(u, b.curve.length()));
-                row(ui, "z-justification", format!("{:?}", b.z_justification));
-                row(ui, "y-justification", format!("{:?}", b.y_justification));
-                row(ui, "Rotation", units::angle(u, b.rotation.rad()));
             }
             ElementBody::FoundationType(t) => {
                 row(ui, "Kind", t.kind.name().to_string());
@@ -84,11 +80,8 @@ impl FerroApp {
             ElementBody::Foundation(f) => {
                 self.profile_type_row(ui, e);
                 row(ui, "Kind", f.kind.name().to_string());
-                row(ui, "Offset", units::length(u, f.offset.mm()));
                 match f.kind {
-                    ferro_core::model::FoundationKind::Isolated => {
-                        row(ui, "Rotation", units::angle(u, f.rotation.rad()));
-                    }
+                    ferro_core::model::FoundationKind::Isolated => {}
                     ferro_core::model::FoundationKind::Wall => {
                         let host = e
                             .host_id

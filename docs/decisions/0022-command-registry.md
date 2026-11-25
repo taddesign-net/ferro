@@ -237,3 +237,47 @@ Ferro's own icons (ADR 0011 §5), names and drawing; no Autodesk asset.
   the ignored `viewport_does_not_move_with_the_ribbon` also asserts that no
   tab overflows at 1024 and 1440 pt and that every disabled Ribbon entry
   gives a reason.
+## Amendment 3 (wave 4: Properties and registry gaps, M7-17.4 to M7-17.9)
+
+- **Property grid.** Properties rows of the ADR 0015 elements, openings,
+  family instances, MEP curves and systems, worksets and every type the
+  Type panel does not edit are generated, not hand-written:
+  `ui/property_grid.rs` holds one schema per element body. A schema row
+  names a value in the body's JSON (a pointer such as `/top/offset`), its
+  kind (a quantity with its `QuantitySpec`, a count, text, yes / no, a
+  choice of stable snake_case names, a level / material / MEP system type
+  reference, or an action such as *Reverse*) and the argument of the
+  element's own `set_<noun>` command. An edit builds that command with
+  `AnyCommand::from_tool`, so it is one command and one undo step, and the
+  panel holds no model logic. A row whose argument is a path
+  (`profile/w`, `half_size/u`) sends the body's whole object with the one
+  member changed; `keep` sends a related value along (`top_offset` with
+  `top_level`). A quantity the body does not have is not a row (a circle
+  profile has no width). Family instances and family types add one row per
+  editable family parameter of their scope (`values` by name). The generic
+  *Name* row is left out where the element's own command renames it
+  (grids, reference planes, worksets, MEP systems, types), so names stay
+  unique by that command's rule.
+- **Type properties.** Below the grid, the type of the selected element
+  is shown with its rows (`set_<noun>_type`, ADR 0018) and *Duplicate…*,
+  which runs `create_<noun>_type` with the type's values under the first
+  free name `"<name> 2"`, `"<name> 3"`… and switches the element to the copy
+  in one undo step (`duplicate` in `ui/property_grid.rs`). Walls and floors
+  keep the Type panel (layers). ADR 0018's rule gave stairs and railings
+  their missing `set_stair_type` and `set_railing_type`.
+- **Windows.** `ui/manage_windows.rs`: *Phases* (Manage tab; rename,
+  dates, Up / Down, Delete, Merge back / Merge on: `set_phase`,
+  `delete_phase`, `create_phase`), *Project Parameters* (Manage tab,
+  `set_parameter_definition` as an upsert by key), *Load Family*
+  (Architecture tab: the compiled-in standard families, the library
+  folders of `ferro_io::library_roots` and the user's `families` folder
+  under the Ferro folder, each with a thumbnail of its edges regenerated
+  from default values; *Open file…* for any `.ffa`) and *Tag All Not
+  Tagged* (Annotate tab, `create_annotation_tags` for the ticked
+  categories in the active view). Three new entries (`tag_all`,
+  `load_family`, `project_parameters`) and icons.
+- **Gap cap.** Every `Properties` and `Type` gap row became a `Panel`
+  row. Six gaps remain, all owned by other tasks: the arc wall method, trim
+  with a pick-the-part tool, flex pipe / flex duct drawing, MEP connect and
+  creating an MEP system. `MAX_GAPS` is 6 and may only go down.
+

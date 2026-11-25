@@ -22,6 +22,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   3. draw a new icon in `ui/icons.rs` when no existing one fits, and add it to `icons::ALL`;
   4. run `cargo test -p ferro-app registry`.
   A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
+- Properties rows of an element body are a schema in `ui/property_grid.rs` (value pointer, kind, `set_<noun>` argument), never hand-written widgets; its type gets *Type properties* and *Duplicate* there too (ADR 0022 amendment 3). A new body or `set_<noun>` argument adds its schema row, and `every_row_round_trips_through_its_command_as_one_undo_step` must cover it.
 - Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
 - Ribbon controls are Revit's kinds (ADR 0022 amendment 2): `Large`, `Stack` (1–3 small), `Split` (head + variants, top runs the first), `Menu`, `Rows` (small button, small split, small menu, combo box, check box), `Icons` (rows of icon-only buttons) and `Separator`; a group may name a dialog launcher. Place a new function where Revit has it; a Revit function Ferro lacks is a `pending` entry with its reason, on its tab.
 - The UI talks to the core only through commands, queries and events. Each edit is one undo step.

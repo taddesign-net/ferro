@@ -107,3 +107,18 @@ the system family types that exist today: wall types and floor types.
   gets `set_<noun>_type` with the rules of this ADR: id key `<noun>_type`,
   identity kept, omitted fields kept, instances regenerate, one undo step,
   `type_in_use` only on delete. D-register entry: D-87.
+
+## Amendment 1 (wave 4)
+
+The rule in Consequences was applied to the two types that still had only
+a create command: `set_stair_type {stair_type, name?, max_riser?,
+min_tread?, tread_depth?, run_thickness?, landing_thickness?,
+stringer_width?, stringer_depth?, monolithic?, material?}` and
+`set_railing_type {railing_type, name?, height?, top_rail_diameter?,
+baluster_width?, baluster_spacing?, material?}`. Both keep the type's id
+and uid, regenerate its instances, return `{element, instances}` and fail
+with `ferro.model.wrong_type`, `invalid_name`, `duplicate_name`,
+`invalid_parameter_value` and `not_a_material`. Every system type is now
+edited and duplicated in Properties (*Type properties*, ADR 0022
+amendment 2).
+

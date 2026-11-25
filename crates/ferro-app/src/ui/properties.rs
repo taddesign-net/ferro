@@ -43,31 +43,35 @@ impl FerroApp {
                 ui.label(format!("{}  ·  {}", e.id, &e.uid.to_string()[..8]));
                 ui.end_row();
 
-                ui.label("Name");
-                let buf = match &mut self.name_edit {
-                    Some((i, s)) if *i == id => s,
-                    _ => {
-                        &mut self
-                            .name_edit
-                            .insert((id, e.name.clone().unwrap_or_default()))
-                            .1
+                // The grid's own name row renames grids, worksets, types…
+                // through their command (unique names checked there).
+                if !crate::ui::property_grid::edits_name(&e) {
+                    ui.label("Name");
+                    let buf = match &mut self.name_edit {
+                        Some((i, s)) if *i == id => s,
+                        _ => {
+                            &mut self
+                                .name_edit
+                                .insert((id, e.name.clone().unwrap_or_default()))
+                                .1
+                        }
+                    };
+                    let r = ui.text_edit_singleline(buf);
+                    if r.lost_focus() {
+                        let new = buf.trim().to_string();
+                        let new = (!new.is_empty()).then_some(new);
+                        if new != e.name {
+                            self.run(
+                                SetName {
+                                    element: id,
+                                    name: new,
+                                }
+                                .into(),
+                            );
+                        }
                     }
-                };
-                let r = ui.text_edit_singleline(buf);
-                if r.lost_focus() {
-                    let new = buf.trim().to_string();
-                    let new = (!new.is_empty()).then_some(new);
-                    if new != e.name {
-                        self.run(
-                            SetName {
-                                element: id,
-                                name: new,
-                            }
-                            .into(),
-                        );
-                    }
+                    ui.end_row();
                 }
-                ui.end_row();
 
                 ui.label("Category");
                 if e.as_form().is_some() {
@@ -176,14 +180,8 @@ impl FerroApp {
                 }
                 self.workset_row(ui, &e);
                 match &e.body {
-                    ElementBody::Workset(w) => {
-                        ui.label("Visible in all views");
-                        ui.label(if w.visible_by_default { "Yes" } else { "No" });
-                        ui.end_row();
-                        ui.label("Default");
-                        ui.label(if w.is_default { "Yes" } else { "No" });
-                        ui.end_row();
-                    }
+                    // Edited by the property grid below.
+                    ElementBody::Workset(_) => {}
                     ElementBody::Form(f) => {
                         ui.label("Faces");
                         ui.label(format!(
@@ -227,18 +225,12 @@ impl FerroApp {
                             ui.end_row();
                         }
                     }
-                    ElementBody::Opening(o) => {
+                    ElementBody::Opening(_) => {
                         if let Some(h) = e.host_id.and_then(|h| self.doc().get(h)) {
                             ui.label("Host");
                             ui.label(h.label());
                             ui.end_row();
                         }
-                        ui.label("Size");
-                        ui.label(units::lengths(&u, &[o.width.mm(), o.height.mm()]));
-                        ui.end_row();
-                        ui.label("Sill");
-                        ui.label(units::length(&u, o.sill.mm()));
-                        ui.end_row();
                     }
                     ElementBody::WallType(ferro_core::model::bim::WallType { structure })
                     | ElementBody::FloorType(ferro_core::model::bim::FloorType { structure }) => {
@@ -398,11 +390,6 @@ impl FerroApp {
                                 ui.end_row();
                             }
                         }
-                        if let ElementBody::Room(r) = &e.body {
-                            ui.label("Number");
-                            ui.label(r.number.as_str());
-                            ui.end_row();
-                        }
                         for (k, label) in [(keys::LENGTH, "Length"), (keys::HEIGHT, "Height")] {
                             if let Some(ParamValue::Length(l)) = e.param(k) {
                                 ui.label(label);
@@ -451,16 +438,15 @@ impl FerroApp {
                         ui.label("Length");
                         ui.label(units::length(&u, ends[0].distance_to(ends[1])));
                         ui.end_row();
-                        if let Some(st) = c.system_type.and_then(|s| doc.get(s)) {
-                            ui.label("System type");
-                            ui.label(st.label());
-                            ui.end_row();
-                        }
                     }
                     ElementBody::MepCurveType(_)
                     | ElementBody::MepSystem(_)
                     | ElementBody::MepSystemType(_) => {}
                 }
+                // Editable rows generated from the body (ADR 0022
+                // amendment 2): each edit is one set_<noun> command.
+                let grid_rows = crate::ui::property_grid::rows(self.doc(), &e);
+                self.property_grid_ui(ui, &grid_rows, "element", false);
                 if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
                     ui.label("Surface area");
                     ui.label(units::area(&u, *a));
@@ -513,6 +499,17 @@ impl FerroApp {
                 }
                 ui.end_row();
             });
+        // Revit's Type Properties: the type of the selection, or Duplicate
+        // for a type selected in the Project Browser.
+        self.type_properties_ui(ui, &e);
+        if crate::ui::property_grid::is_edited_type(&e)
+            && ui
+                .button("Duplicate…")
+                .on_hover_text("Copy this type under a new name")
+                .clicked()
+        {
+            self.duplicate_type_for(&e, None);
+        }
     }
 
     /// Read-only quantities of a wall / floor type from its layer materials

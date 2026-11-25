@@ -100,6 +100,12 @@ pub enum AppCommand {
     RegenerateMepFittings,
     /// Close every View tab but the active one (Revit Close Inactive).
     CloseInactiveViews,
+    /// Tag All Not Tagged in the active view (`create_annotation_tags`).
+    TagAll,
+    /// The Load Family window: the bundled library and the user folder.
+    LoadFamily,
+    /// The Project Parameters window (`set_parameter_definition`).
+    ProjectParameters,
 }
 
 /// A model curve edit of the Curves menu: each runs its `verb_curves`
@@ -294,6 +300,9 @@ impl AppCommand {
             C::MepCaps => 42,
             C::RegenerateMepFittings => 43,
             C::CloseInactiveViews => 44,
+            C::TagAll => 45,
+            C::LoadFamily => 46,
+            C::ProjectParameters => 47,
         }
     }
 
@@ -341,6 +350,9 @@ impl AppCommand {
             C::MepCaps,
             C::RegenerateMepFittings,
             C::CloseInactiveViews,
+            C::TagAll,
+            C::LoadFamily,
+            C::ProjectParameters,
         ];
         v.extend(CurveEdit::ALL.map(C::CurveEdit));
         v.extend(
@@ -397,6 +409,7 @@ impl AppCommand {
                 "Select pipes, ducts, cable trays or conduits first",
             ),
             C::CloseInactiveViews => ok_if(app.view_tabs().len() > 1, "Only one view is open"),
+            C::TagAll => ok_if(app.active_view().is_some(), "Open a view first"),
             _ => Ok(()),
         }
     }
@@ -738,9 +751,13 @@ impl FerroApp {
             C::KeyScheme(s) => self.set_scheme(s),
             C::Palette => self.palette = Some(String::new()),
             C::Materials => super::dock::open_panel(self, super::dock::DockPanel::Materials),
-            C::Phases | C::DesignOptions => {
+            C::Phases => self.manage.phases_open = true,
+            C::DesignOptions => {
                 super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser)
             }
+            C::TagAll => self.manage.open_tag_all(),
+            C::LoadFamily => self.manage.load_family_open = true,
+            C::ProjectParameters => self.manage.parameters_open = true,
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -842,7 +859,6 @@ const fn pending(
 
 // Disabled reasons shared by several pending entries.
 const BY_FACE: &str = "Hosting elements on mass faces needs an ADR (Model by Face)";
-const LOAD_FAMILY: &str = "Load Family from the library is TREE task M7-17.7";
 const CURTAIN: &str = "Curtain walls need their own ADR (systems, grids and mullions)";
 const AREA: &str = "Areas and area plans need their own ADR (ADR 0015 follow-up)";
 const OPENING: &str =
@@ -1250,6 +1266,35 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "Tag an element by category",
         run: Create("annotation_tag"),
         mcp: &["create_annotation_tag"],
+        ..E
+    },
+    // M7-17.6..17.9 (Properties and registry gaps)
+    RegistryEntry {
+        id: "tag_all",
+        label: "Tag All",
+        long: "Tag All Not Tagged",
+        icon: Icon::TagAll,
+        tip: "Tag every untagged element of the chosen categories in the active view",
+        run: App(A::TagAll),
+        mcp: &["create_annotation_tags"],
+        ..E
+    },
+    RegistryEntry {
+        id: "load_family",
+        label: "Load Family",
+        icon: Icon::LoadFamily,
+        tip: "Load a family from the bundled library or your families folder",
+        run: App(A::LoadFamily),
+        mcp: &["load_family"],
+        ..E
+    },
+    RegistryEntry {
+        id: "project_parameters",
+        label: "Project Parameters",
+        icon: Icon::ProjectParameters,
+        tip: "Define project parameters: key, data type, group, instance or type binding",
+        run: App(A::ProjectParameters),
+        mcp: &["set_parameter_definition"],
         ..E
     },
     // Systems (ADR 0019)
@@ -1882,7 +1927,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "phases",
         label: "Phases",
         icon: Icon::Phases,
-        tip: "Phases and the view's phase filter (Project Browser)",
+        tip: "Phases: rename, reorder, dates, delete with merge",
         run: App(A::Phases),
         ..E
     },
@@ -2136,7 +2181,6 @@ pub const ENTRIES: &[RegistryEntry] = &[
         Icon::FamilyPlace,
         "Place a component: a door or window family, or one loaded from the library",
     ),
-    pending("load_family", "Load Family", Icon::Open, LOAD_FAMILY),
     head("columns", "Column", Icon::Column, "Column: architectural or structural"),
     pending("roof_by_face", "Roof by Face", Icon::ByFace, BY_FACE),
     head("floors", "Floor", Icon::Floor, "Floor: architectural, structural or slab edge"),
@@ -2221,12 +2265,6 @@ pub const ENTRIES: &[RegistryEntry] = &[
     pending("dimension_radial", "Radial", Icon::Radius, DIMENSIONS),
     pending("spot_elevation", "Spot Elevation", Icon::Level, DIMENSIONS),
     head("tags", "Tag", Icon::Tag, "Tag one element, or every untagged one"),
-    pending(
-        "tag_all",
-        "Tag All",
-        Icon::Tag,
-        "Tag All Not Tagged is TREE task M7-17.6",
-    ),
     pending("toposolid", "Toposolid", Icon::Toposolid, SITE),
     pending("site_component", "Site Component", Icon::FamilyPlace, SITE),
     pending(
@@ -2278,12 +2316,6 @@ pub const ENTRIES: &[RegistryEntry] = &[
         "Ferro shows one view at a time; tiled views need several viewports",
     ),
     head("orbit_styles", "Orbit", Icon::Orbit, "How the mouse orbits and pans"),
-    pending(
-        "project_parameters",
-        "Project Parameters",
-        Icon::Parameters,
-        "The Project Parameters window is TREE task M7-17.8",
-    ),
     pending(
         "cut_to_clipboard",
         "Cut",
@@ -3002,10 +3034,7 @@ const MATERIALS: Elsewhere = Elsewhere::Panel("Materials");
 #[cfg_attr(not(test), allow(dead_code))]
 const TYPE: Elsewhere = Elsewhere::Panel("Type");
 #[cfg_attr(not(test), allow(dead_code))]
-const PROPS_GAP: Elsewhere = Elsewhere::Gap("M7-17.4 Properties rows for this element (app-ui)");
-#[cfg_attr(not(test), allow(dead_code))]
-const TYPE_GAP: Elsewhere =
-    Elsewhere::Gap("M7-17.5 Type panel duplicate / edit for this type (ADR 0018, app-ui)");
+const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 
 #[cfg_attr(not(test), allow(dead_code))]
 const MEP_TOOLS_GAP: Elsewhere =
@@ -3060,62 +3089,46 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
         "create_arc_wall",
         Elsewhere::Gap("Wall tool arc drawing method (ADR 0012, drawing-tools)"),
     ),
-    (
-        "create_annotation_tags",
-        Elsewhere::Gap("M7-17.6 Tag All Not Tagged (Annotate tab)"),
-    ),
-    (
-        "load_family",
-        Elsewhere::Gap("M7-17.7 Load Family from the library (Architecture tab)"),
-    ),
-    (
-        "set_parameter_definition",
-        Elsewhere::Gap("M7-17.8 Project Parameters window (Manage tab)"),
-    ),
-    (
-        "set_phase",
-        Elsewhere::Gap("M7-17.9 Phases window: rename and reorder"),
-    ),
-    (
-        "delete_phase",
-        Elsewhere::Gap("M7-17.9 Phases window: delete with merge"),
-    ),
-    ("set_opening", PROPS_GAP),
-    ("set_column", PROPS_GAP),
-    ("set_beam", PROPS_GAP),
-    ("set_grid", PROPS_GAP),
-    ("set_reference_plane", PROPS_GAP),
-    ("set_roof", PROPS_GAP),
-    ("set_ceiling", PROPS_GAP),
-    ("set_stair", PROPS_GAP),
-    ("set_railing", PROPS_GAP),
-    ("set_room", PROPS_GAP),
-    ("set_text_note", PROPS_GAP),
-    ("set_dimension", PROPS_GAP),
-    ("set_annotation_tag", PROPS_GAP),
-    ("set_model_curve", PROPS_GAP),
-    ("set_family_instance", PROPS_GAP),
-    ("create_column_type", TYPE_GAP),
-    ("set_column_type", TYPE_GAP),
-    ("create_beam_type", TYPE_GAP),
-    ("set_beam_type", TYPE_GAP),
-    ("create_roof_type", TYPE_GAP),
-    ("set_roof_type", TYPE_GAP),
-    ("create_ceiling_type", TYPE_GAP),
-    ("set_ceiling_type", TYPE_GAP),
-    ("create_stair_type", TYPE_GAP),
-    ("create_railing_type", TYPE_GAP),
-    ("create_text_note_type", TYPE_GAP),
-    ("set_text_note_type", TYPE_GAP),
-    ("create_dimension_type", TYPE_GAP),
-    ("set_dimension_type", TYPE_GAP),
-    ("create_annotation_tag_type", TYPE_GAP),
-    ("set_annotation_tag_type", TYPE_GAP),
-    ("create_family_type", TYPE_GAP),
-    ("set_family_type", TYPE_GAP),
-    ("create_foundation_type", TYPE_GAP),
-    ("set_foundation_type", TYPE_GAP),
-    ("set_foundation", PROPS_GAP),
+    ("set_phase", PHASES),
+    ("delete_phase", PHASES),
+    ("set_opening", PROPS),
+    ("set_column", PROPS),
+    ("set_beam", PROPS),
+    ("set_grid", PROPS),
+    ("set_reference_plane", PROPS),
+    ("set_roof", PROPS),
+    ("set_ceiling", PROPS),
+    ("set_stair", PROPS),
+    ("set_railing", PROPS),
+    ("set_room", PROPS),
+    ("set_text_note", PROPS),
+    ("set_dimension", PROPS),
+    ("set_annotation_tag", PROPS),
+    ("set_model_curve", PROPS),
+    ("set_family_instance", PROPS),
+    ("create_column_type", TYPE),
+    ("set_column_type", TYPE),
+    ("create_beam_type", TYPE),
+    ("set_beam_type", TYPE),
+    ("create_roof_type", TYPE),
+    ("set_roof_type", TYPE),
+    ("create_ceiling_type", TYPE),
+    ("set_ceiling_type", TYPE),
+    ("create_stair_type", TYPE),
+    ("create_railing_type", TYPE),
+    ("set_stair_type", TYPE),
+    ("set_railing_type", TYPE),
+    ("create_text_note_type", TYPE),
+    ("set_text_note_type", TYPE),
+    ("create_dimension_type", TYPE),
+    ("set_dimension_type", TYPE),
+    ("create_annotation_tag_type", TYPE),
+    ("set_annotation_tag_type", TYPE),
+    ("create_family_type", TYPE),
+    ("set_family_type", TYPE),
+    ("create_foundation_type", TYPE),
+    ("set_foundation_type", TYPE),
+    ("set_foundation", PROPS),
     (
         "trim_curves",
         Elsewhere::Gap("M7-7.11.11 Trim needs a pick-the-part tool (drawing-tools)"),
@@ -3123,26 +3136,26 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("list_worksets", Elsewhere::Query),
     ("set_workset", BROWSER),
     ("delete_workset", BROWSER),
-    ("set_pipe", PROPS_GAP),
-    ("set_duct", PROPS_GAP),
-    ("set_cable_tray", PROPS_GAP),
-    ("set_conduit", PROPS_GAP),
-    ("set_flex_pipe", PROPS_GAP),
-    ("set_flex_duct", PROPS_GAP),
-    ("create_pipe_type", TYPE_GAP),
-    ("set_pipe_type", TYPE_GAP),
-    ("create_duct_type", TYPE_GAP),
-    ("set_duct_type", TYPE_GAP),
-    ("create_cable_tray_type", TYPE_GAP),
-    ("set_cable_tray_type", TYPE_GAP),
-    ("create_conduit_type", TYPE_GAP),
-    ("set_conduit_type", TYPE_GAP),
-    ("create_flex_pipe_type", TYPE_GAP),
-    ("set_flex_pipe_type", TYPE_GAP),
-    ("create_flex_duct_type", TYPE_GAP),
-    ("set_flex_duct_type", TYPE_GAP),
-    ("create_mep_system_type", TYPE_GAP),
-    ("set_mep_system_type", TYPE_GAP),
+    ("set_pipe", PROPS),
+    ("set_duct", PROPS),
+    ("set_cable_tray", PROPS),
+    ("set_conduit", PROPS),
+    ("set_flex_pipe", PROPS),
+    ("set_flex_duct", PROPS),
+    ("create_pipe_type", TYPE),
+    ("set_pipe_type", TYPE),
+    ("create_duct_type", TYPE),
+    ("set_duct_type", TYPE),
+    ("create_cable_tray_type", TYPE),
+    ("set_cable_tray_type", TYPE),
+    ("create_conduit_type", TYPE),
+    ("set_conduit_type", TYPE),
+    ("create_flex_pipe_type", TYPE),
+    ("set_flex_pipe_type", TYPE),
+    ("create_flex_duct_type", TYPE),
+    ("set_flex_duct_type", TYPE),
+    ("create_mep_system_type", TYPE),
+    ("set_mep_system_type", TYPE),
     ("create_flex_pipe", MEP_TOOLS_GAP),
     ("create_flex_duct", MEP_TOOLS_GAP),
     ("connect_mep", MEP_TOOLS_GAP),
@@ -3150,10 +3163,7 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
         "create_mep_system",
         Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),
     ),
-    (
-        "set_mep_system",
-        Elsewhere::Gap("M7-14.16 System Browser: edit a system"),
-    ),
+    ("set_mep_system", PROPS),
 ];
 
 #[cfg(test)]
