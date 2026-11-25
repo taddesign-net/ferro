@@ -1,0 +1,456 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      -2000,
+      -3000,
+      2600
+     ],
+     [
+      6000,
+      -3000,
+      2600
+     ]
+    ]
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_model_curve",
+    "curves": [
+     {
+      "start": [
+       -2000,
+       -4000,
+       0
+      ],
+      "end": [
+       6000,
+       -4000,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Walls"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1440-ctx-walls"
+  },
+  {
+   "do": "select",
+   "category": "floors"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Floors"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1440-ctx-floors"
+  },
+  {
+   "do": "select",
+   "category": "pipe_curves"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Pipes"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1440-ctx-pipe_curves"
+  },
+  {
+   "do": "select",
+   "category": "model_lines"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Model Lines"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1440-ctx-model_lines"
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "resize",
+   "size": [
+    1024,
+    768
+   ]
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Walls"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1024-ctx-walls"
+  },
+  {
+   "do": "select",
+   "category": "floors"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Floors"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1024-ctx-floors"
+  },
+  {
+   "do": "select",
+   "category": "pipe_curves"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Pipes"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1024-ctx-pipe_curves"
+  },
+  {
+   "do": "select",
+   "category": "model_lines"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_label",
+   "label": "Modify | Model Lines"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "1024-ctx-model_lines"
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "exercise",
+   "place": "tab:contextual",
+   "select": "walls",
+   "shots": true,
+   "skip": [
+    "delete",
+    "cut_to_clipboard"
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "select",
+   "category": "floors"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "exercise",
+   "place": "tab:contextual",
+   "select": "floors",
+   "shots": true,
+   "skip": [
+    "delete",
+    "cut_to_clipboard"
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "select",
+   "category": "pipe_curves"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "exercise",
+   "place": "tab:contextual",
+   "select": "pipe_curves",
+   "shots": true,
+   "skip": [
+    "delete",
+    "cut_to_clipboard"
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "select",
+   "category": "model_lines"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "exercise",
+   "place": "tab:contextual",
+   "select": "model_lines",
+   "shots": true,
+   "skip": [
+    "delete",
+    "cut_to_clipboard"
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "screenshot",
+   "name": "zz-end"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

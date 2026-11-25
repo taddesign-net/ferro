@@ -171,7 +171,8 @@ pub enum Step {
     /// Click the one drawn registry button or Ribbon tab labelled `label`.
     ClickLabel { label: String },
     /// Move the pointer over registry entry `id` and keep it there for its
-    /// tooltip (a disabled button's reason is shown there).
+    /// tooltip (a disabled button's reason is shown there): the next step
+    /// waits egui's tooltip delay in real time.
     Hover { id: String },
     /// Click every entry of `place` in turn and check that each runs:
     /// `tab:<name>` (a Ribbon tab, `tab:contextual` included),

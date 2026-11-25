@@ -1096,7 +1096,10 @@ impl FerroApp {
                 };
                 self.path = if is_json { None } else { Some(p.clone()) };
                 self.selection.clear();
-                self.active_level = None;
+                // Work on the first level, as a new project does: level-based
+                // Ribbon entries (Structural Column, Roof by Extrusion, the
+                // foundations) need one.
+                self.active_level = self.doc().levels().first().map(|e| e.id);
                 self.camera.zoom_extents(scene::doc_bounds(self.doc()));
                 // A file with views opens in its first view.
                 self.reset_views();

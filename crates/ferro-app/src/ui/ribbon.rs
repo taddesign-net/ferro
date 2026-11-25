@@ -113,6 +113,9 @@ pub struct RibbonState {
     /// Points by which the shown tab overflowed the window last frame
     /// (0 when its groups fit, collapsed or not).
     pub overflow: f32,
+    /// Registry entries run so far (`registry::invoke`): a collapsed
+    /// group's dropdown closes once one inside it has run.
+    pub invoked: u64,
 }
 
 /// Select the contextual tab when the selection becomes non-empty, and go
@@ -950,7 +953,13 @@ fn collapsed_group(app: &mut FerroApp, ui: &mut egui::Ui, g: &RibbonGroup) -> f3
         "{}: the window is too narrow to show this panel",
         g.caption
     ));
+    // Open state of its own, not egui's one open popup: a dropdown inside
+    // the group (Curves > More) must open without closing the group.
+    let open_id = resp.id.with("group_open");
+    let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false) ^ resp.clicked();
+    let before = app.ribbon.invoked;
     egui::Popup::menu(&resp)
+        .open_bool(&mut open)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.horizontal_top(|ui| {
@@ -958,6 +967,9 @@ fn collapsed_group(app: &mut FerroApp, ui: &mut egui::Ui, g: &RibbonGroup) -> f3
                 draw_group(app, ui, g);
             });
         });
+    // Revit closes the slide-out once a command in it runs.
+    let open = open && app.ribbon.invoked == before;
+    ui.data_mut(|d| d.insert_temp(open_id, open));
     let (sep, _) = ui.allocate_exact_size(Vec2::new(GROUP_SEP, BODY + CAPTION), Sense::hover());
     ui.painter().vline(
         sep.center().x,

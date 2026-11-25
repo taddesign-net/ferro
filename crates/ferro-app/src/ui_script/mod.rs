@@ -27,6 +27,8 @@ const SCROLL_FRAMES: u32 = 30;
 const MAX_WAIT_FRAMES: u32 = 600;
 /// Consecutive quiet frames that count as idle.
 const IDLE_FRAMES: u32 = 3;
+/// Seconds a hover rests past egui's tooltip delay.
+const TOOLTIP_MARGIN_S: f32 = 0.3;
 /// Frames a window resize is given to reach the layout.
 const RESIZE_FRAMES: u32 = 15;
 
@@ -59,6 +61,10 @@ pub struct ScriptRun {
     log: Option<std::fs::File>,
     /// The registry entry the latest click ran (the `invoked` check).
     invoked: Option<String>,
+    /// No next step before this instant: a hover rests for the tooltip
+    /// delay in real time, however fast frames run (a hidden window does
+    /// not wait for vsync).
+    hold_until: Option<Instant>,
 }
 
 /// The exit code main returns: 1 until the script ends with every step passed.
@@ -112,6 +118,7 @@ impl ScriptRun {
             timeout: Duration::from_secs(timeout),
             log,
             invoked: None,
+            hold_until: None,
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -192,6 +199,12 @@ impl ScriptRun {
         if self.settle > 0 {
             self.settle -= 1;
             return;
+        }
+        if let Some(t) = self.hold_until {
+            if Instant::now() < t {
+                return;
+            }
+            self.hold_until = None;
         }
         if let Some((waited, quiet)) = self.idle {
             let busy = app.python.is_some()
@@ -293,7 +306,12 @@ impl ScriptRun {
                 }
             }
             Step::Hover { id } => crate::ui::drawn::rect_of(ctx, id)
-                .map(|r| vec![vec![Event::PointerMoved(r.center())]])
+                .map(|r| {
+                    let delay = ctx.global_style().interaction.tooltip_delay;
+                    let rest = Duration::from_secs_f32(delay + TOOLTIP_MARGIN_S);
+                    self.hold_until = Some(Instant::now() + rest);
+                    vec![vec![Event::PointerMoved(r.center())]]
+                })
                 .ok_or_else(|| format!("`{id}` is not on screen")),
             Step::Exercise {
                 place,

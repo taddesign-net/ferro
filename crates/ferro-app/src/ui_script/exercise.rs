@@ -11,8 +11,8 @@ use crate::ui::registry::{self, Run, Slot, Small};
 use crate::ui::ribbon::RibbonTab;
 use eframe::egui;
 
-/// Frames a hovered entry is left for its tooltip to show.
-const TOOLTIP_FRAMES: u32 = 45;
+/// Frames for a tooltip to lay out once `hover` has waited its delay.
+const TOOLTIP_FRAMES: u32 = 5;
 
 /// One entry to click, and how to reach it.
 #[derive(Debug, Clone, PartialEq)]
@@ -120,7 +120,10 @@ pub fn expand(
     groups_of.resize(raw.len(), None);
     let mut seen = std::collections::HashSet::new();
     let mut skipped = Vec::new();
-    let prefix = place.trim_start_matches("tab:").replace(':', "-");
+    let mut prefix = place.trim_start_matches("tab:").replace(':', "-");
+    if let Some(c) = select {
+        prefix = format!("{prefix}-{c}");
+    }
     let mut steps = Vec::new();
     for ((id, open, click), group) in raw.into_iter().zip(groups_of) {
         if !seen.insert((id, open.clone(), click.clone())) {
@@ -151,13 +154,23 @@ pub fn expand(
 /// enabled entry is clicked and must run; a disabled one is hovered (its
 /// reason tooltip) and clicked, and must not run; a widget is opened.
 pub fn entry_steps(app: &FerroApp, ctx: &egui::Context, leaf: &Leaf) -> (Vec<Step>, String) {
+    // Select first and look at the entry again afterwards: whether it is
+    // enabled depends on the selection.
+    if let Some(c) = &leaf.select {
+        let again = Leaf {
+            select: None,
+            ..leaf.clone()
+        };
+        let v = vec![
+            Step::Select {
+                category: c.clone(),
+            },
+            Step::Entry(again),
+        ];
+        return (v, format!("{} (select {c})", leaf.id));
+    }
     let e = registry::get(leaf.id).unwrap_or(&registry::BLANK);
     let mut v = Vec::new();
-    if let Some(c) = &leaf.select {
-        v.push(Step::Select {
-            category: c.clone(),
-        });
-    }
     if let Some(t) = &leaf.tab {
         v.push(Step::ClickRegistry { id: t.clone() });
     }

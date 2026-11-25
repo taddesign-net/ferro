@@ -4,6 +4,9 @@ use crate::app::{python, FerroApp};
 use eframe::egui::{self, Color32, Key, RichText};
 use std::time::Duration;
 
+/// Points kept free after a status message for its "— <action>" link.
+const ACTION_W: f32 = 120.0;
+
 impl FerroApp {
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
@@ -19,14 +22,9 @@ impl FerroApp {
                 Some(s) => RichText::new(&s.text),
                 None => RichText::new(self.tool.hint()).weak(),
             };
-            ui.label(hint);
-            if let Some(a) = action {
-                ui.label("—");
-                if ui.link(a.label()).clicked() {
-                    self.status = None;
-                    self.run_status_action(a);
-                }
-            }
+            // The value box and snap first, from the right; the message gets
+            // what is left and is cut short there (a long path must not run
+            // under them on a narrow window).
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let r = ui.add(
                     egui::TextEdit::singleline(&mut self.vcb)
@@ -41,6 +39,21 @@ impl FerroApp {
                 if let Some(s) = self.last_snap {
                     ui.label(RichText::new(s.kind.label()).weak());
                 }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    // Room for "— <action>" after the message.
+                    let reserve = if action.is_some() { ACTION_W } else { 0.0 };
+                    ui.scope(|ui| {
+                        ui.set_max_width((ui.available_width() - reserve).max(0.0));
+                        ui.add(egui::Label::new(hint).truncate());
+                    });
+                    if let Some(a) = action {
+                        ui.label("—");
+                        if ui.link(a.label()).clicked() {
+                            self.status = None;
+                            self.run_status_action(a);
+                        }
+                    }
+                });
             });
         });
     }
