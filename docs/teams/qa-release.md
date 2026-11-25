@@ -4,7 +4,8 @@ Check, corpus, CI, toolchain, packaging, the API map.
 
 ## Owns
 - `crates/ferro-cli/**`, including `tests/corpus/*.json` and the fingerprints
-- `scripts/{ferro-check,lint.py,api_tree.py}`
+- `scripts/{ferro-check,lint.py,api_tree.py,ui-run}`
+- `qa/ui/**` (UI scripts and their fixtures) and `crates/ferro-app/src/ui_script/**` (ADR 0023)
 - `.github/**`
 - `packaging/**`, except the icns
 - `rust-toolchain.toml`, the workspace `Cargo.toml`, `Cargo.lock`
@@ -28,6 +29,42 @@ Check, corpus, CI, toolchain, packaging, the API map.
 - Verification is done by a non-author.
 - `ferro-cli` errors exit with status 2 and a code. Never a panic.
 - The comment rule (AGENTS.md Hard rules) is enforced in review. A future comment lint (`TODO`, `M\d-`) may only warn.
+
+## Verifying UI (ADR 0023)
+Agents drive the real windowed app with a *UI script*: no Accessibility or
+Screen Recording permission is needed, because the input is injected inside
+the app and screenshots come from the GPU frame.
+
+```
+scripts/ui-run qa/ui/smoke.json          # builds release, runs, prints the out dir
+scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
+```
+
+- The out dir (default `ui-out/<script>/`) holds `log.txt` (one line per step,
+  then `PASS` or `FAIL`) and one PNG per `screenshot` step. Exit status 0 means
+  every step and assert passed. **Read the PNGs**: a passing log is not a
+  correct screen.
+- Under the hood: `FERRO_UI_SCRIPT=<script.json> FERRO_UI_OUT=<dir> ferro`, with a
+  scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
+- A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
+  `wait_idle`, `move at`, `click at [button] [mods]`, `double_click at`,
+  `drag from to [button] [mods]`, `scroll dy [dx] at [settle]`, `key name [mods]`,
+  `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
+  `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
+  `run_command command` (an `AnyCommand` object), `open path` (relative to the
+  script; a copy is opened), `screenshot name`, `assert` with any of
+  `selection_count`, `element_count`, `undo_label`, `redo_label`, `tool_active`,
+  `no_panic: true`, and `quit`.
+- Positions are window points `[x, y]` or `{"viewport": [fx, fy]}` (fractions of
+  the viewport). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
+  `shift`, `alt`.
+- Prefer `click_registry` and viewport fractions over window points: they
+  survive layout changes. Draw in the Top view (`tab:view`, `view_top`) when
+  screen directions must be axis directions.
+- Examples: `qa/ui/smoke.json` (every Ribbon tab), `draw_wall_floor.json`
+  (typed wall lengths, floor by points), `undo_redo.json` (Cmd+Z / Cmd+Shift+Z
+  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation).
+  Fixtures live in `qa/ui/fixtures/`.
 
 ## Never
 - Weaken a lint to make it pass.
@@ -55,5 +92,7 @@ Check, corpus, CI, toolchain, packaging, the API map.
 ```
 scripts/ferro-check            # or --quick
 cargo test -p ferro-cli --test corpus --test cli
+cargo test -p ferro-app ui_script
+scripts/ui-run qa/ui/smoke.json
 python3 scripts/api_tree.py --check
 ```

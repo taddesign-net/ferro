@@ -22,6 +22,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   3. draw a new icon in `ui/icons.rs` when no existing one fits, and add it to `icons::ALL`;
   4. run `cargo test -p ferro-app registry`.
   A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
+- Registry renderers record each drawn button's rect with `ui::drawn::note` (ADR 0023), so UI scripts can click it by id.
 - Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
 - The UI talks to the core only through commands, queries and events. Each edit is one undo step.
 - Colour changes go in this order:

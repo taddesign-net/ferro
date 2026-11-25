@@ -1,0 +1,115 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "no_panic": true,
+   "selection_count": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "00-open"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-tab-architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-tab-structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:systems"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-tab-systems"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:annotate"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-tab-annotate"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:massing"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-tab-massing"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:modify"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-tab-modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:collaborate"
+  },
+  {
+   "do": "screenshot",
+   "name": "07-tab-collaborate"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "screenshot",
+   "name": "08-tab-view"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:manage"
+  },
+  {
+   "do": "screenshot",
+   "name": "09-tab-manage"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:plugins"
+  },
+  {
+   "do": "screenshot",
+   "name": "10-tab-plugins"
+  },
+  {
+   "do": "click_label",
+   "label": "Architecture"
+  },
+  {
+   "do": "screenshot",
+   "name": "11-back-to-architecture"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

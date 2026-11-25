@@ -1,0 +1,275 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "scroll",
+   "dy": 150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "01-in"
+  },
+  {
+   "do": "scroll",
+   "dy": 150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "02-in"
+  },
+  {
+   "do": "scroll",
+   "dy": 150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "03-in"
+  },
+  {
+   "do": "scroll",
+   "dy": -150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "04-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "05-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "06-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "07-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "08-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -150,
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "09-out"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": {
+    "viewport": [
+     0.3,
+     0.7
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "10-burst-in"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": {
+    "viewport": [
+     0.3,
+     0.7
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "11-burst-in"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": {
+    "viewport": [
+     0.3,
+     0.7
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "12-burst-in"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": {
+    "viewport": [
+     0.3,
+     0.7
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "13-burst-in"
+  },
+  {
+   "do": "scroll",
+   "dy": -300,
+   "at": {
+    "viewport": [
+     0.7,
+     0.4
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "14-burst-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -300,
+   "at": {
+    "viewport": [
+     0.7,
+     0.4
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "15-burst-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -300,
+   "at": {
+    "viewport": [
+     0.7,
+     0.4
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "16-burst-out"
+  },
+  {
+   "do": "scroll",
+   "dy": -300,
+   "at": {
+    "viewport": [
+     0.7,
+     0.4
+    ]
+   },
+   "settle": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "17-burst-out"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "18-settled"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

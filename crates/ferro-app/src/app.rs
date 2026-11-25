@@ -435,6 +435,8 @@ pub struct FerroApp {
     pub(crate) dimmed: crate::ui::options_bar::Dimmed,
     /// Screen rect of the Options Bar in the last frame (points).
     pub(crate) options_bar_rect: Option<Rect>,
+    /// The UI script being replayed (`FERRO_UI_SCRIPT`, ADR 0023), if any.
+    pub(crate) ui_script: Option<crate::ui_script::ScriptRun>,
 }
 
 /// One line of the Messages panel.
@@ -547,6 +549,7 @@ impl FerroApp {
             ghost: Default::default(),
             dimmed: Default::default(),
             options_bar_rect: None,
+            ui_script: None,
         };
         if let Some(p) = open {
             app.open_path(p);
@@ -1968,9 +1971,22 @@ impl eframe::App for FerroApp {
         );
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
         crate::ui::show(self, ui, frame);
+        if let Some(mut run) = self.ui_script.take() {
+            run.after_frame(self, &ctx);
+            self.ui_script = Some(run);
+        }
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if let Some(run) = &mut self.ui_script {
+            run.raw_input(raw_input);
+        }
     }
 
     fn on_exit(&mut self) {
+        if let Some(run) = &mut self.ui_script {
+            run.on_exit();
+        }
         crate::ui::dock::save_layout(self);
         self.console.local_server = None;
     }

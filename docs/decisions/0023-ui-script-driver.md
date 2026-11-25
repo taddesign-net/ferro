@@ -1,0 +1,72 @@
+# 0023. UI script driver
+
+- **Status:** Accepted (2026-11-25, owner asked for it; dev and QA only)
+- **Date:** 2026-11-25
+- **Affects:** D-92 (this ADR), ADR 0022 (the registry draws the buttons the
+  driver clicks), team docs qa-release and app-ui
+
+## Context
+
+UI bugs (ghost images while zooming, wrong undo labels, overlapping labels)
+are seen only on screen. Agents cannot see the screen: driving the window from
+outside needs macOS Accessibility and Screen Recording permissions, which an
+agent session does not have. The headless `ui_smoke` test runs the UI without
+a GPU, so the viewport shows its fallback and no pixels are produced.
+
+## Decision
+
+1. **Env var.** When `FERRO_UI_SCRIPT=<path.json>` is set, the app replays
+   that *UI script*; unset, nothing changes. `FERRO_UI_OUT` (default
+   `./ui-out`) receives `log.txt` and the screenshots. `FERRO_UI_TIMEOUT`
+   (seconds, default 180) fails a script that hangs.
+2. **Input.** The driver works inside the app: `eframe::App::raw_input_hook`
+   drops the OS's input events and injects the script's egui events
+   (pointer, buttons, wheel, keys, text, modifiers) one batch per frame. Any
+   window position works, focused or not, and the user's mouse cannot
+   disturb a run.
+3. **Steps.** A script is a JSON array of `{"do": "<kind>", ...}` (or
+   `{"steps": [...]}`): `wait_frames`, `wait_idle`, `move`, `click`,
+   `double_click`, `drag`, `scroll`, `key`, `text`, `click_registry`,
+   `click_label`, `run_command`, `open`, `screenshot`, `assert`, `quit`.
+   Positions are window points `[x, y]` or `{"viewport": [fx, fy]}`, a
+   fraction of the viewport. `cmd` is Command on macOS and Ctrl elsewhere.
+   Unknown kinds and fields are errors (exit code 2 before the window opens).
+4. **Clicking by id.** The Ribbon, Tool Strip, Quick Access and tab row record
+   the on-screen rect of every registry button they draw (`ui/drawn.rs`),
+   keyed by registry id; Ribbon tabs as `tab:<name>`. `click_registry` clicks
+   the centre of a rect drawn in the last two passes; `click_label` clicks the
+   one recorded widget with that label and fails when there are none or
+   several. Widgets outside the registry are clicked by position.
+5. **Screenshots.** `screenshot` sends `ViewportCommand::Screenshot`; the
+   integration returns the composited frame, wgpu viewport included, which
+   is saved as PNG (physical pixels).
+6. **Timing.** The app repaints continuously while a script runs. An input
+   step is followed by two settle frames (30 after a wheel event, so smooth
+   scrolling ends) before the next step; `screenshot` waits for its image.
+7. **Setup.** `open` copies the file into the out folder first, so autosave
+   never writes a fixture. `run_command` runs an `AnyCommand` through the
+   same path as a button (one undo step).
+8. **Result.** One line per step in `log.txt`, then `PASS` or `FAIL`. The
+   process exits 0 only when every step and assert passed.
+9. **Tooling.** `scripts/ui-run` builds the app, runs a script with a scratch
+   `FERRO_HOME` and prints the out folder. Example scripts live in `qa/ui/`,
+   fixtures in `qa/ui/fixtures/`.
+
+## Alternatives considered
+
+- **OS automation** (AppleScript, `cliclick`, `screencapture`): needs the
+  permissions agents lack; flaky with window position and focus.
+- **egui_kittest**: renders through its own wgpu harness, not the app's
+  window, and needs a dev dependency per test; it remains an option for unit
+  UI tests.
+- **AccessKit lookup** for `click_label`: eframe is built without the
+  `accesskit` feature; turning it on for a QA aid adds a dependency tree to
+  every build.
+
+## Consequences
+
+- UI changes can be proven by agents with a script run and its screenshots.
+- Clicking by id depends on the registry renderers calling `drawn::note`; a
+  button drawn elsewhere must be clicked by position.
+- A script holds window positions; a layout change can move targets. Prefer
+  `click_registry` and viewport fractions.

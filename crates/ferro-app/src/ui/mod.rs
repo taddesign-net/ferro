@@ -30,11 +30,13 @@
 //! | [`type_edit`] | `EditState`, double-click, Type panel, ghosting (M7-5) |
 //! | [`ai`] | AI Console panel: chat, composer, Connect your AI (M7-6, M7-10) |
 //! | [`icons`] | vector icons shared by Ribbon and Tool Strip |
+//! | [`drawn`] | rects of the registry buttons drawn last frame (UI script driver) |
 
 pub mod ai;
 pub mod annotation_overlay;
 pub mod command_search;
 pub mod dock;
+pub mod drawn;
 pub mod handles;
 pub mod icons;
 pub mod materials;

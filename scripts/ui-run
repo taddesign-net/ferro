@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Run a UI script (ADR 0023) in the real windowed app and print the out dir.
+#
+#   scripts/ui-run qa/ui/smoke.json            # release build
+#   scripts/ui-run --debug qa/ui/zoom.json
+#   scripts/ui-run --bin path/to/ferro --out /tmp/ui qa/ui/undo_redo.json
+#
+# Uses a scratch FERRO_HOME, so your settings and recent files are untouched.
+# Exit status is the app's: 0 when every step and assert passed.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+profile=release
+bin=""
+out=""
+while [[ $# -gt 1 ]]; do
+  case "$1" in
+    --debug) profile=debug; shift ;;
+    --release) profile=release; shift ;;
+    --bin) bin="$2"; shift 2 ;;
+    --out) out="$2"; shift 2 ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+done
+script="${1:?usage: scripts/ui-run [--debug|--release] [--bin FILE] [--out DIR] SCRIPT.json}"
+script="$(cd "$(dirname "$script")" && pwd)/$(basename "$script")"
+name="$(basename "$script" .json)"
+
+if [[ -z "$bin" ]]; then
+  flag=""
+  [[ "$profile" == release ]] && flag="--release"
+  (cd "$root" && cargo build -p ferro-app $flag >&2)
+  target="${CARGO_TARGET_DIR:-$root/target}"
+  bin="$target/$profile/ferro"
+fi
+
+out="${out:-$root/ui-out/$name}"
+rm -rf "$out"
+mkdir -p "$out"
+home="$(mktemp -d "${TMPDIR:-/tmp}/ferro-ui-home.XXXXXX")"
+trap 'rm -rf "$home"' EXIT
+
+status=0
+FERRO_HOME="$home" FERRO_UI_SCRIPT="$script" FERRO_UI_OUT="$out" "$bin" || status=$?
+echo "$out"
+exit "$status"

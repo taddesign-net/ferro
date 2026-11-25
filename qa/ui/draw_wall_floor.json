@@ -1,0 +1,219 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-empty-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "wall"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.35,
+     0.65
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.55,
+     0.65
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "6000\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.65,
+     0.45
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "4000\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.45,
+     0.39
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "6000\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.35,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "4000\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-walls-typed"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 6,
+   "undo_label": "create_walls"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-walls"
+  },
+  {
+   "do": "click_registry",
+   "id": "floor"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.4,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.6,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.6,
+     0.44
+    ]
+   }
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.4,
+     0.44
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "03-floor-points"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "element_count": 8,
+   "undo_label": "create_floor"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-floor"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "05-iso"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -82,6 +82,7 @@ The exact globs are in each team doc. The hot shared files and their owners are 
   then `ferro-cli check m.fro` (see `crates/ferro-cli/README.md`).
 - If you added or changed public items, regenerate the API map: `python3 scripts/api_tree.py`.
 - New algorithms have basic, degenerate and tolerance-edge tests.
+- UI changes: prove them with a qa/ui script run and its screenshots (`scripts/ui-run`, ADR 0023).
 - If you changed a concept, change the spec in the same PR.
 - When you fix a bug, add its lesson to the owning team doc in the same PR (see the [teams README](docs/teams/README.md#lessons)).
 - Keep PRs small and focused on one concept.

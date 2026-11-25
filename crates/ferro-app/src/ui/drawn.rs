@@ -1,0 +1,98 @@
+//! Screen rects of the registry buttons and Ribbon tabs drawn in the last
+//! frames, so the UI script driver (ADR 0023) can click them by id or label.
+//! Nothing is recorded until [`enable`] is called.
+
+use eframe::egui::{self, Id, Rect};
+use std::collections::HashMap;
+
+/// One recorded widget: its label, rect (points) and the pass it was drawn in.
+#[derive(Clone, Debug)]
+struct Drawn {
+    label: String,
+    rect: Rect,
+    pass: u64,
+}
+
+/// The recorded widgets, kept in the context's temporary data.
+#[derive(Clone, Debug, Default)]
+struct DrawnRects {
+    on: bool,
+    map: HashMap<String, Drawn>,
+}
+
+/// A widget counts as on screen when drawn in one of this many latest passes.
+const FRESH_PASSES: u64 = 2;
+
+fn key() -> Id {
+    Id::unique("ferro_drawn_rects")
+}
+
+/// Start recording drawn widgets on `ctx`.
+pub fn enable(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<DrawnRects>(key()).on = true);
+}
+
+/// The key of Ribbon tab `label` (`tab:structure`).
+pub fn tab_key(label: &str) -> String {
+    format!("tab:{}", label.to_lowercase())
+}
+
+/// Record that the widget `id` labelled `label` was drawn at `rect` (points),
+/// clipped to what `ui` shows. Does nothing unless [`enable`]d.
+pub fn note(ui: &egui::Ui, id: &str, label: &str, rect: Rect) {
+    let shown = rect.intersect(ui.clip_rect());
+    if !shown.is_positive() {
+        return;
+    }
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.ctx().data_mut(|d| {
+        let r = d.get_temp_mut_or_default::<DrawnRects>(key());
+        if r.on {
+            r.map.insert(
+                id.to_string(),
+                Drawn {
+                    label: label.to_string(),
+                    rect: shown,
+                    pass,
+                },
+            );
+        }
+    });
+}
+
+fn fresh(ctx: &egui::Context) -> Vec<(String, Drawn)> {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data(|d| {
+        d.get_temp::<DrawnRects>(key())
+            .map(|r| {
+                r.map
+                    .iter()
+                    .filter(|(_, w)| now.saturating_sub(w.pass) <= FRESH_PASSES)
+                    .map(|(k, w)| (k.clone(), w.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+/// The on-screen rect of widget `id`, if it was drawn in the latest passes.
+pub fn rect_of(ctx: &egui::Context, id: &str) -> Option<Rect> {
+    fresh(ctx)
+        .into_iter()
+        .find(|(k, _)| k == id)
+        .map(|(_, w)| w.rect)
+}
+
+/// The on-screen widget whose label is `label` (ignoring case): its id and
+/// rect, or the ids of every match when there is not exactly one.
+pub fn find_label(ctx: &egui::Context, label: &str) -> Result<(String, Rect), Vec<String>> {
+    let mut hits: Vec<(String, Drawn)> = fresh(ctx)
+        .into_iter()
+        .filter(|(_, w)| w.label.eq_ignore_ascii_case(label))
+        .collect();
+    hits.sort_by(|a, b| a.0.cmp(&b.0));
+    match hits.as_slice() {
+        [(id, w)] => Ok((id.clone(), w.rect)),
+        _ => Err(hits.into_iter().map(|(k, _)| k).collect()),
+    }
+}
