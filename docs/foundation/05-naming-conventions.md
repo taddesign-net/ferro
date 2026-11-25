@@ -118,7 +118,7 @@ for the same concept.
 | `WallJoin` (`join_start` / `join_end`) | Join state of a wall end: `auto` (joins walls it meets) or `disallow` (stays square; Revit Allow / Disallow Join) | Join mode, Join flag, Cleanup |
 | Join order | Which element of a `join` row wins: the first (it runs through a wall corner, it keeps the overlap of a geometry join); *Switch Join Order* reverses the row (`set_relationship`, `reverse`) | Join priority, Winner (as a field) |
 | Ferro Link | Local protocol for agents to drive the open app | Bridge, Socket API |
-| `Plugin` | A folder in `~/.ferro/plugins/` with a `PluginManifest` and Python code on the SDK; runs with the user's rights (ADR 0009) | Add-in, Addon, Extension, Package (for this) |
+| `Plugin` | A folder in `~/.ferro/plugins/` with a `PluginManifest` and Python code on the SDK; runs with the user's rights (ADR 0009). Its commands sit on the Ribbon's *Add-ins* tab (Revit's tab name, ADR 0022 amendment 2) | Add-in (except as that tab's name), Addon, Extension, Package (for this) |
 | `PluginManifest` | A plugin's `plugin.json`: id, name, version, author, description and its `PluginCommand`s | Descriptor, Plugin config, Package file |
 | `PluginCommand` | An entry a plugin adds to the palette, the Plugins menu, the left panel and the keymap; runs Python as one script run (it is not a `Command`: the tools the script calls are) | Plugin action, Button (as a type), Macro |
 | Proposal | Agent changes awaiting the user's accept / reject | Draft, Suggestion (for this) |
@@ -164,6 +164,8 @@ for the same concept.
 | `DisplayScene` / `DrawRecord` | Display data derived from a `Document` snapshot (`ferro-scene`, ADR 0004 §6) / what to draw for one element; never saved | Scene (alone, as a type), Render model, Node |
 | Ribbon | The tabbed command band at the top of the app (Revit ribbon), with a contextual *Modify \| <Category>* tab (ADR 0010) | Toolbar (for this), Menu bar, Command bar |
 | Tool Strip | The vertical icon column of drawing and modify tools left of the viewport (SketchUp tool palette, ADR 0010) | Toolbox, Tool palette, Sidebar |
+| Ribbon group | One panel of a Ribbon tab: its controls over a title bar with the caption and an optional dialog launcher (↘); collapses into one large dropdown when the window is too narrow (Revit ribbon panel, ADR 0022 amendment 2) | Panel (alone, for this: a dock panel is something else), Section, Toolbar group |
+| Split button | A Ribbon control whose main part runs the default entry and whose arrow lists the variants, e.g. Wall: architectural, structural, by face (Revit split button, ADR 0022 amendment 2) | Dropdown (for this), Combo button, Menu button |
 | Command registry | The one table of every user-facing function of the app and where it is placed (Ribbon tabs and groups, Tool Strip, Quick Access Toolbar, File menu); the palette and type-to-search are generated from it (`ferro-app/src/ui/registry.rs`, ADR 0022) | Action registry, Command manager, Menu config |
 | Registry entry (`RegistryEntry`) | One user-facing function in the command registry: stable id, label, icon, tooltip, keymap target, aliases, MCP tools, what it runs; enabled rule and selected state derived from what it runs (ADR 0022) | Action, Button (as a type), Command (for this: a `Command` mutates a `Document`) |
 | Dock / dock panel | The app's rearrangeable panel layout (`egui_dock`) / one panel in it: Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages (ADR 0010) | Pane, Widget, Window (for a docked panel) |

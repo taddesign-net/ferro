@@ -223,6 +223,23 @@ mod tests {
                 app.ribbon.tab = t;
                 frames(&mut app, 2);
                 assert_eq!(app.viewport_rect, before, "{t:?} at width {width}");
+                // Groups collapse instead of scrolling (Revit).
+                assert!(
+                    app.ribbon.overflow < 1.0,
+                    "{t:?} overflows by {} at width {width}",
+                    app.ribbon.overflow
+                );
+            }
+            // Every disabled Ribbon entry says why (team rule).
+            for g in super::registry::RIBBON.iter().flat_map(|l| l.groups.iter()) {
+                for id in g.slots.iter().flat_map(|s| s.ids()) {
+                    let Some(e) = super::registry::get(id) else {
+                        continue;
+                    };
+                    if let Err(why) = e.state(&app).enabled {
+                        assert!(why.len() > 5, "{id}: disabled without a reason");
+                    }
+                }
             }
             app.selection.clear();
             frames(&mut app, 2);

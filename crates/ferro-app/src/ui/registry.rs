@@ -98,6 +98,8 @@ pub enum AppCommand {
     MepCaps,
     /// Place the fittings again at the ends of the selected MEP curves.
     RegenerateMepFittings,
+    /// Close every View tab but the active one (Revit Close Inactive).
+    CloseInactiveViews,
 }
 
 /// A model curve edit of the Curves menu: each runs its `verb_curves`
@@ -291,6 +293,7 @@ impl AppCommand {
             C::Worksets => 41,
             C::MepCaps => 42,
             C::RegenerateMepFittings => 43,
+            C::CloseInactiveViews => 44,
         }
     }
 
@@ -337,6 +340,7 @@ impl AppCommand {
             C::Worksets,
             C::MepCaps,
             C::RegenerateMepFittings,
+            C::CloseInactiveViews,
         ];
         v.extend(CurveEdit::ALL.map(C::CurveEdit));
         v.extend(
@@ -392,6 +396,7 @@ impl AppCommand {
                 !selected_mep_curves(app).is_empty(),
                 "Select pipes, ducts, cable trays or conduits first",
             ),
+            C::CloseInactiveViews => ok_if(app.view_tabs().len() > 1, "Only one view is open"),
             _ => Ok(()),
         }
     }
@@ -766,6 +771,14 @@ impl FerroApp {
                     self.run(cmd);
                 }
             }
+            C::CloseInactiveViews => {
+                let active = self.active_view();
+                for t in self.view_tabs() {
+                    if Some(t.view) != active {
+                        self.close_view_tab(t.view);
+                    }
+                }
+            }
             C::RegenerateMepFittings => {
                 let elements = selected_mep_curves(self);
                 if let Ok(cmd) = ferro_core::AnyCommand::from_tool(
@@ -793,6 +806,58 @@ const fn tool(id: &'static str, label: &'static str, icon: Icon, t: Target) -> R
         ..E
     }
 }
+
+/// The head of a split button or dropdown: its label, icon and tooltip.
+const fn head(
+    id: &'static str,
+    label: &'static str,
+    icon: Icon,
+    tip: &'static str,
+) -> RegistryEntry {
+    RegistryEntry {
+        id,
+        label,
+        icon,
+        tip,
+        run: Menu,
+        ..E
+    }
+}
+
+/// A function Revit has and Ferro does not yet: shown disabled with `why`.
+const fn pending(
+    id: &'static str,
+    label: &'static str,
+    icon: Icon,
+    why: &'static str,
+) -> RegistryEntry {
+    RegistryEntry {
+        id,
+        label,
+        icon,
+        run: Pending(why),
+        ..E
+    }
+}
+
+// Disabled reasons shared by several pending entries.
+const BY_FACE: &str = "Hosting elements on mass faces needs an ADR (Model by Face)";
+const LOAD_FAMILY: &str = "Load Family from the library is TREE task M7-17.7";
+const CURTAIN: &str = "Curtain walls need their own ADR (systems, grids and mullions)";
+const AREA: &str = "Areas and area plans need their own ADR (ADR 0015 follow-up)";
+const OPENING: &str =
+    "Openings by face, shaft, wall, vertical and dormer need an opening ADR (doors and windows cut their own)";
+const WORK_PLANES: &str =
+    "Work planes need an ADR (reference planes exist; sketches use the face under the cursor)";
+const FRAMING: &str = "Trusses and braces need structural framing types (ADR 0015 follow-up)";
+const REINFORCEMENT: &str = "Reinforcement needs its own ADR (structural detailing)";
+const FITTING: &str =
+    "Fittings are placed at run ends automatically; placing one by hand needs fitting families (ADR 0019)";
+const FLEX: &str = "M7-14.14 MEP drawing tools: flex routing and connect (ADR 0019)";
+const MEP_FAMILY: &str =
+    "MEP equipment needs loadable MEP families with connectors (ADR 0019 follow-up)";
+const DIMENSIONS: &str = "Angular, radial and spot dimensions need an ADR 0016 amendment";
+const SITE: &str = "Site modelling needs its own ADR";
 
 /// Every user-facing function. Order is the palette's tie order.
 pub const ENTRIES: &[RegistryEntry] = &[
@@ -1134,14 +1199,6 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "Beam: on the level, by 2 points in 3D, or as a chain",
         mcp: &["create_beam"],
         ..tool("beam", "Beam", Icon::Beam, Target::Beam)
-    },
-    RegistryEntry {
-        id: "foundation",
-        label: "Foundation",
-        icon: Icon::Foundation,
-        tip: "Isolated footing, wall foundation or foundation slab",
-        run: Menu,
-        ..E
     },
     RegistryEntry {
         id: "foundation_isolated",
@@ -2062,20 +2119,263 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "Commands of the loaded plugins",
         run: Widget(super::ribbon::plugin_commands_widget),
         ..E
+    },    // Revit ribbon layout (ADR 0022 amendment 2): split-button heads,
+    // window commands and the functions Revit shows that Ferro does not
+    // have yet, each disabled with its reason.
+    head("walls", "Wall", Icon::Wall, "Wall: architectural, structural or by face"),
+    pending(
+        "wall_structural",
+        "Structural Wall",
+        Icon::Wall,
+        "Structural walls need a structural usage parameter on walls (ADR 0015 follow-up)",
+    ),
+    pending("wall_by_face", "Wall by Face", Icon::ByFace, BY_FACE),
+    head(
+        "components",
+        "Component",
+        Icon::FamilyPlace,
+        "Place a component: a door or window family, or one loaded from the library",
+    ),
+    pending("load_family", "Load Family", Icon::Open, LOAD_FAMILY),
+    head("columns", "Column", Icon::Column, "Column: architectural or structural"),
+    pending("roof_by_face", "Roof by Face", Icon::ByFace, BY_FACE),
+    head("floors", "Floor", Icon::Floor, "Floor: architectural, structural or slab edge"),
+    pending(
+        "floor_structural",
+        "Structural Floor",
+        Icon::Floor,
+        "Structural floors need a structural usage parameter on floors (ADR 0015 follow-up)",
+    ),
+    pending(
+        "floor_slab_edge",
+        "Slab Edge",
+        Icon::SlabEdge,
+        "Slab edges need a profile swept along floor edges (ADR 0015 wave C)",
+    ),
+    pending("curtain_system", "Curtain System", Icon::Curtain, CURTAIN),
+    pending("curtain_grid", "Curtain Grid", Icon::CurtainGrid, CURTAIN),
+    pending("mullion", "Mullion", Icon::Mullion, CURTAIN),
+    head("railings", "Railing", Icon::Railing, "Railing: sketch its path or place it on a host"),
+    pending(
+        "railing_on_host",
+        "Place on Host",
+        Icon::Railing,
+        "Placing a railing on a stair or ramp needs railing hosts (ADR 0015 follow-up)",
+    ),
+    pending(
+        "ramp",
+        "Ramp",
+        Icon::Ramp,
+        "Ramps need their own element (ADR 0015 follow-up)",
+    ),
+    pending("model_text", "Model Text", Icon::ModelText, "Needs a model-text ADR"),
+    pending(
+        "model_group",
+        "Model Group",
+        Icon::Group,
+        "No group concept: Form types replace groups (D-71)",
+    ),
+    pending("area", "Area", Icon::Area, AREA),
+    pending("area_boundary", "Area Boundary", Icon::RoomSeparation, AREA),
+    pending("opening_by_face", "By Face", Icon::Opening, OPENING),
+    pending("opening_shaft", "Shaft", Icon::Shaft, OPENING),
+    pending("opening_wall", "Wall", Icon::Opening, OPENING),
+    pending("opening_vertical", "Vertical", Icon::Shaft, OPENING),
+    pending("opening_dormer", "Dormer", Icon::Opening, OPENING),
+    pending("work_plane_set", "Set", Icon::WorkPlane, WORK_PLANES),
+    pending("work_plane_show", "Show", Icon::WorkPlane, WORK_PLANES),
+    pending("work_plane_viewer", "Viewer", Icon::ViewIso, WORK_PLANES),
+    pending("truss", "Truss", Icon::Truss, FRAMING),
+    pending("brace", "Brace", Icon::Brace, FRAMING),
+    pending("rebar", "Rebar", Icon::Rebar, REINFORCEMENT),
+    pending("area_reinforcement", "Area", Icon::Rebar, REINFORCEMENT),
+    pending("path_reinforcement", "Path", Icon::Rebar, REINFORCEMENT),
+    pending("duct_fitting", "Duct Fitting", Icon::Fitting, FITTING),
+    pending("flex_duct", "Flex Duct", Icon::Flex, FLEX),
+    pending("air_terminal", "Air Terminal", Icon::AirTerminal, MEP_FAMILY),
+    pending("pipe_fitting", "Pipe Fitting", Icon::Fitting, FITTING),
+    pending("flex_pipe", "Flex Pipe", Icon::Flex, FLEX),
+    pending("plumbing_fixture", "Plumbing Fixture", Icon::Fixture, MEP_FAMILY),
+    pending("electrical_equipment", "Equipment", Icon::Equipment, MEP_FAMILY),
+    pending("lighting_fixture", "Lighting Fixture", Icon::Light, MEP_FAMILY),
+    pending(
+        "link_revit",
+        "Link Revit",
+        Icon::Link,
+        "Revit models come in through Ferro Link (ADR 0002); a Manage Links window is pending",
+    ),
+    pending(
+        "link_ifc",
+        "Link IFC",
+        Icon::Link,
+        "Linking IFC needs an IFC reader (ADR 0002 follow-up); Ferro writes IFC today",
+    ),
+    pending(
+        "import_cad",
+        "Import CAD",
+        Icon::Import,
+        "Importing DWG or DXF needs a CAD reader (interop follow-up)",
+    ),
+    head("dimensions", "Dimension", Icon::Dimension, "Dimension: aligned, angular, radial or spot elevation"),
+    pending("dimension_angular", "Angular", Icon::Angle, DIMENSIONS),
+    pending("dimension_radial", "Radial", Icon::Radius, DIMENSIONS),
+    pending("spot_elevation", "Spot Elevation", Icon::Level, DIMENSIONS),
+    head("tags", "Tag", Icon::Tag, "Tag one element, or every untagged one"),
+    pending(
+        "tag_all",
+        "Tag All",
+        Icon::Tag,
+        "Tag All Not Tagged is TREE task M7-17.6",
+    ),
+    pending("toposolid", "Toposolid", Icon::Toposolid, SITE),
+    pending("site_component", "Site Component", Icon::FamilyPlace, SITE),
+    pending(
+        "visibility_graphics",
+        "Visibility/ Graphics",
+        Icon::VisibilityGraphics,
+        "A Visibility/Graphics window needs category overrides in view state (ADR 0021 follow-up)",
+    ),
+    pending(
+        "thin_lines",
+        "Thin Lines",
+        Icon::ThinLines,
+        "Thin Lines needs lineweights in the renderer (viewport-render follow-up)",
+    ),
+    head("views_3d", "3D View", Icon::NewView, "New 3D view from what is on screen, or a camera"),
+    pending(
+        "camera",
+        "Camera",
+        Icon::Camera,
+        "Camera views need a perspective view type (ADR 0021 follow-up)",
+    ),
+    pending(
+        "callout",
+        "Callout",
+        Icon::Callout,
+        "Callouts need plan and section views with crop regions (ADR 0021 follow-up)",
+    ),
+    RegistryEntry {
+        id: "switch_windows",
+        label: "Switch Windows",
+        icon: Icon::SwitchWindows,
+        tip: "Show another open view",
+        run: Widget(super::ribbon::switch_windows_widget),
+        ..E
     },
+    RegistryEntry {
+        id: "close_inactive",
+        label: "Close Inactive",
+        long: "Close inactive views",
+        icon: Icon::CloseInactive,
+        tip: "Close every View tab but the active one",
+        run: App(A::CloseInactiveViews),
+        ..E
+    },
+    pending(
+        "tile_views",
+        "Tile Views",
+        Icon::Tile,
+        "Ferro shows one view at a time; tiled views need several viewports",
+    ),
+    head("orbit_styles", "Orbit", Icon::Orbit, "How the mouse orbits and pans"),
+    pending(
+        "project_parameters",
+        "Project Parameters",
+        Icon::Parameters,
+        "The Project Parameters window is TREE task M7-17.8",
+    ),
+    pending(
+        "cut_to_clipboard",
+        "Cut",
+        Icon::Scissors,
+        "Cut needs a clipboard that keeps removed elements (it holds ids today)",
+    ),
+    pending(
+        "match_type",
+        "Match Type",
+        Icon::MatchType,
+        "Match Type Properties needs a pick-the-target tool (drawing-tools)",
+    ),
+    head("joins", "Join", Icon::Join, "Join geometry, unjoin, or switch the join order"),
+    pending(
+        "trim_extend",
+        "Trim/Extend",
+        Icon::Trim,
+        "M7-7.11.11 Trim needs a pick-the-part tool (drawing-tools)",
+    ),
+    pending(
+        "split_element",
+        "Split Element",
+        Icon::Split,
+        "Split Element needs a pick-the-point tool for walls and lines (drawing-tools)",
+    ),
+    pending(
+        "array",
+        "Array",
+        Icon::Array,
+        "Array needs its own ADR (linear and radial copies with a count)",
+    ),
+    head("hide_in_view", "Hide in View", Icon::Hide, "Hide the selected elements or their categories in this view"),
+    pending(
+        "create_similar",
+        "Create Similar",
+        Icon::CreateSimilar,
+        "Create Similar needs each element's tool to start from its type (drawing-tools)",
+    ),
 ];
 
 // ------------------------------------------------------------ placements
 
-/// One column of a Ribbon group.
+/// One column of a Ribbon group, in Revit's control kinds.
+///
+/// The kinds are set in ADR 0022 amendment 2.
 #[derive(Debug, Clone, Copy)]
 pub enum Slot {
-    /// A large button: icon over label.
+    /// A large button: 32 pt icon over its label.
     Large(&'static str),
-    /// Up to three small buttons stacked.
+    /// One to three small buttons stacked: 16 pt icon and label.
     Stack(&'static [&'static str]),
     /// A large dropdown headed by a [`Run::Menu`] entry listing entries.
     Menu(&'static str, &'static [&'static str]),
+    /// A large split button headed by a [`Run::Menu`] entry (label and
+    /// icon): the top runs the first entry, the arrow lists them all.
+    Split(&'static str, &'static [&'static str]),
+    /// One to three rows of small controls of any kind.
+    Rows(&'static [Small]),
+    /// One to three rows of icon-only small buttons, up to six a row.
+    Icons(&'static [&'static [&'static str]]),
+    /// A thin vertical line between columns of a group.
+    Separator,
+}
+
+/// One row of a [`Slot::Rows`] column.
+#[derive(Debug, Clone, Copy)]
+pub enum Small {
+    /// A small button: icon and label.
+    Button(&'static str),
+    /// A small split button headed by a [`Run::Menu`] entry: the main part
+    /// runs the first entry, the arrow lists them all.
+    Split(&'static str, &'static [&'static str]),
+    /// A small dropdown headed by a [`Run::Menu`] entry.
+    Menu(&'static str, &'static [&'static str]),
+    /// A combo box captioned by a [`Run::Menu`] entry: shows the entry
+    /// that is on and runs the one picked.
+    Combo(&'static str, &'static [&'static str]),
+    /// A check box of an entry with an on state (a toggle).
+    Check(&'static str),
+}
+
+impl Small {
+    /// Every entry id the row shows.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn ids(&self) -> Vec<&'static str> {
+        match *self {
+            Small::Button(id) | Small::Check(id) => vec![id],
+            Small::Split(head, ids) | Small::Menu(head, ids) | Small::Combo(head, ids) => {
+                std::iter::once(head).chain(ids.iter().copied()).collect()
+            }
+        }
+    }
 }
 
 impl Slot {
@@ -2085,17 +2385,52 @@ impl Slot {
         match *self {
             Slot::Large(id) => vec![id],
             Slot::Stack(ids) => ids.to_vec(),
-            Slot::Menu(head, ids) => std::iter::once(head).chain(ids.iter().copied()).collect(),
+            Slot::Menu(head, ids) | Slot::Split(head, ids) => {
+                std::iter::once(head).chain(ids.iter().copied()).collect()
+            }
+            Slot::Rows(rows) => rows.iter().flat_map(|r| r.ids()).collect(),
+            Slot::Icons(rows) => rows.iter().flat_map(|r| r.iter().copied()).collect(),
+            Slot::Separator => Vec::new(),
+        }
+    }
+
+    /// The entry whose icon stands for the slot (a collapsed group's icon).
+    pub fn first(&self) -> Option<&'static str> {
+        match *self {
+            Slot::Large(id) | Slot::Menu(id, _) | Slot::Split(id, _) => Some(id),
+            Slot::Stack(ids) => ids.first().copied(),
+            Slot::Rows(rows) => rows.first().and_then(|r| r.ids().first().copied()),
+            Slot::Icons(rows) => rows.first().and_then(|r| r.first().copied()),
+            Slot::Separator => None,
         }
     }
 }
 
-/// A Ribbon group: caption and columns, shown when `when` holds.
+/// A Ribbon group (Revit *panel*): caption, columns and title bar.
+///
+/// It is shown when `when` holds; `launcher` is the entry the ↘ arrow of
+/// its title bar runs (Revit dialog launcher).
 #[derive(Clone, Copy)]
 pub struct RibbonGroup {
     pub caption: &'static str,
     pub slots: &'static [Slot],
     pub when: fn(&FerroApp) -> bool,
+    pub launcher: Option<&'static str>,
+}
+
+impl RibbonGroup {
+    /// The same group, shown only when `f` holds.
+    const fn when(self, f: fn(&FerroApp) -> bool) -> Self {
+        RibbonGroup { when: f, ..self }
+    }
+
+    /// The same group with a dialog launcher that runs entry `id`.
+    const fn launcher(self, id: &'static str) -> Self {
+        RibbonGroup {
+            launcher: Some(id),
+            ..self
+        }
+    }
 }
 
 fn always(_: &FerroApp) -> bool {
@@ -2106,11 +2441,20 @@ fn wall_selected(app: &FerroApp) -> bool {
     app.selected_wall().is_some()
 }
 
+fn mep_selected(app: &FerroApp) -> bool {
+    !selected_mep_curves(app).is_empty()
+}
+
+fn curves_selected(app: &FerroApp) -> bool {
+    !selected_model_curves(app).is_empty()
+}
+
 const fn group(caption: &'static str, slots: &'static [Slot]) -> RibbonGroup {
     RibbonGroup {
         caption,
         slots,
         when: always,
+        launcher: None,
     }
 }
 
@@ -2121,29 +2465,80 @@ pub struct TabLayout {
     pub groups: &'static [RibbonGroup],
 }
 
-use Slot::{Large, Stack};
+use Slot::{Icons, Large, Rows, Separator, Split, Stack};
 
 /// The group at the start of every tab: Modify ends the running command.
 pub const SELECT_GROUP: RibbonGroup = group("Select", &[Large("modify")]);
 
-const MODIFY: RibbonGroup = group(
-    "Modify",
+// Groups shared by several tabs, in Revit's order of the Modify tab.
+
+const PROPERTIES: RibbonGroup = group("Properties", &[Large("edit_in_place")]);
+
+const CLIPBOARD: RibbonGroup = group(
+    "Clipboard",
     &[
-        Large("move"),
-        Large("copy"),
-        Large("rotate"),
-        Stack(&["mirror", "align", "scale"]),
-        Stack(&["offset", "eraser", "delete"]),
+        Large("paste"),
+        Stack(&["cut_to_clipboard", "copy_to_clipboard", "match_type"]),
     ],
 );
 
 const GEOMETRY: RibbonGroup = group(
     "Geometry",
     &[
-        Stack(&["join_geometry", "unjoin_geometry", "switch_join_order"]),
-        Stack(&["cut_geometry", "subtract", "unite"]),
-        Stack(&["intersect"]),
+        Rows(&[
+            Small::Button("cut_geometry"),
+            Small::Split(
+                "joins",
+                &["join_geometry", "unjoin_geometry", "switch_join_order"],
+            ),
+        ]),
+        Stack(&["paint", "renovate_demolish"]),
+        Separator,
+        Stack(&["subtract", "unite", "intersect"]),
     ],
+);
+
+const MODIFY: RibbonGroup = group(
+    "Modify",
+    &[
+        Large("align"),
+        Stack(&["move", "copy", "rotate"]),
+        Icons(&[
+            &["offset", "mirror", "trim_extend"],
+            &["split_element", "array", "scale"],
+            &["pin", "unpin", "delete"],
+        ]),
+    ],
+);
+
+const VIEW: RibbonGroup = group(
+    "View",
+    &[
+        Split("hide_in_view", &["hide", "hide_category"]),
+        Stack(&["unhide_all", "reveal_hidden"]),
+    ],
+);
+
+const MEASURE: RibbonGroup = group("Measure", &[Stack(&["tape", "dimension"])]);
+
+const CREATE: RibbonGroup = group("Create", &[Stack(&["create_similar", "model_group"])]);
+
+const CURVES: RibbonGroup = group(
+    "Curves",
+    &[Rows(&[Small::Menu(
+        "curve_edits",
+        &[
+            "curve_split",
+            "curve_extend",
+            "curve_merge",
+            "curve_fillet",
+            "curve_chamfer",
+            "curve_blend",
+            "curve_offset",
+            "curve_rebuild",
+            "curve_divide",
+        ],
+    )])],
 );
 
 const RENOVATION: RibbonGroup = group(
@@ -2157,14 +2552,20 @@ const RENOVATION: RibbonGroup = group(
 
 const DATUM: RibbonGroup = group(
     "Datum",
+    &[Large("level"), Large("grid"), Large("create_level")],
+);
+
+const WORK_PLANE: RibbonGroup = group(
+    "Work Plane",
     &[
-        Large("level"),
-        Stack(&["grid", "reference_plane"]),
-        Large("create_level"),
+        Large("work_plane_set"),
+        Stack(&["work_plane_show", "reference_plane", "work_plane_viewer"]),
     ],
 );
 
-/// Every Ribbon tab and its groups (the contextual tab last).
+/// Every Ribbon tab and its groups, the contextual tab last.
+///
+/// Panel by panel in Revit's order, with Ferro's names and icons.
 pub const RIBBON: &[TabLayout] = &[
     TabLayout {
         tab: RibbonTab::Architecture,
@@ -2172,23 +2573,52 @@ pub const RIBBON: &[TabLayout] = &[
             group(
                 "Build",
                 &[
-                    Large("wall"),
-                    Large("floor"),
+                    Split("walls", &["wall", "wall_structural", "wall_by_face"]),
                     Large("door"),
                     Large("window"),
-                    Slot::Menu("roof", &["roof_by_footprint", "roof_extrusion"]),
-                    Stack(&["ceiling", "column", "model_line"]),
+                    Slot::Menu(
+                        "components",
+                        &["place_basic_door", "place_basic_window", "load_family"],
+                    ),
+                    Split("columns", &["column", "structural_column"]),
+                    Split(
+                        "roof",
+                        &["roof_by_footprint", "roof_extrusion", "roof_by_face"],
+                    ),
+                    Large("ceiling"),
+                    Split("floors", &["floor", "floor_structural", "floor_slab_edge"]),
+                    Stack(&["curtain_system", "curtain_grid", "mullion"]),
                 ],
             ),
-            group("Circulation", &[Stack(&["stair", "railing"])]),
-            group("Room", &[Stack(&["room", "room_separation"])]),
-            DATUM,
             group(
-                "Family",
-                &[Stack(&["place_basic_door", "place_basic_window"])],
+                "Circulation",
+                &[
+                    Split("railings", &["railing", "railing_on_host"]),
+                    Large("ramp"),
+                    Large("stair"),
+                ],
             ),
-            RENOVATION,
-            group("Material", &[Large("paint"), Large("materials")]),
+            group(
+                "Model",
+                &[Stack(&["model_text", "model_line", "model_group"])],
+            ),
+            group(
+                "Room & Area",
+                &[
+                    Large("room"),
+                    Stack(&["room_separation", "area", "area_boundary"]),
+                ],
+            ),
+            group(
+                "Opening",
+                &[
+                    Large("opening_by_face"),
+                    Large("opening_shaft"),
+                    Stack(&["opening_wall", "opening_vertical", "opening_dormer"]),
+                ],
+            ),
+            DATUM,
+            WORK_PLANE,
         ],
     },
     TabLayout {
@@ -2197,35 +2627,89 @@ pub const RIBBON: &[TabLayout] = &[
             group(
                 "Structure",
                 &[
-                    Large("structural_column"),
                     Large("beam"),
-                    Slot::Menu(
-                        "foundation",
-                        &["foundation_isolated", "foundation_wall", "foundation_slab"],
-                    ),
+                    Split("walls", &["wall", "wall_structural", "wall_by_face"]),
+                    Split("columns", &["structural_column", "column"]),
+                    Split("floors", &["floor", "floor_structural", "floor_slab_edge"]),
+                    Stack(&["truss", "brace"]),
+                ],
+            ),
+            group(
+                "Foundation",
+                &[
+                    Large("foundation_isolated"),
+                    Large("foundation_wall"),
+                    Large("foundation_slab"),
+                ],
+            ),
+            group(
+                "Reinforcement",
+                &[
+                    Large("rebar"),
+                    Stack(&["area_reinforcement", "path_reinforcement"]),
                 ],
             ),
             DATUM,
+            WORK_PLANE,
         ],
     },
     TabLayout {
         tab: RibbonTab::Systems,
         groups: &[
-            group("HVAC", &[Large("duct")]),
-            group("Plumbing", &[Large("pipe")]),
-            group("Electrical", &[Stack(&["cable_tray", "conduit"])]),
+            group(
+                "HVAC",
+                &[
+                    Large("duct"),
+                    Stack(&["duct_fitting", "flex_duct", "air_terminal"]),
+                ],
+            ),
+            group(
+                "Plumbing & Piping",
+                &[
+                    Large("pipe"),
+                    Stack(&["pipe_fitting", "flex_pipe", "plumbing_fixture"]),
+                ],
+            ),
+            group(
+                "Electrical",
+                &[
+                    Large("cable_tray"),
+                    Large("conduit"),
+                    Stack(&["electrical_equipment", "lighting_fixture"]),
+                ],
+            ),
             group(
                 "Fittings",
                 &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
             ),
+            WORK_PLANE,
+        ],
+    },
+    TabLayout {
+        tab: RibbonTab::Insert,
+        groups: &[
+            group("Link", &[Large("link_revit"), Large("link_ifc")]),
+            group("Import", &[Large("import_cad")]),
+            group("Load from Library", &[Large("load_family")]),
         ],
     },
     TabLayout {
         tab: RibbonTab::Annotate,
         groups: &[
-            group("Dimension", &[Large("dimension")]),
+            group(
+                "Dimension",
+                &[Split(
+                    "dimensions",
+                    &[
+                        "dimension",
+                        "dimension_angular",
+                        "dimension_radial",
+                        "spot_elevation",
+                    ],
+                )],
+            ),
             group("Text", &[Large("text_note")]),
-            group("Tag", &[Large("annotation_tag")]),
+            group("Tag", &[Split("tags", &["annotation_tag", "tag_all"])]),
         ],
     },
     TabLayout {
@@ -2245,44 +2729,17 @@ pub const RIBBON: &[TabLayout] = &[
             ),
             group("Solid", &[Stack(&["subtract", "unite", "intersect"])]),
             group("Tools", &[Large("tape"), Large("paint"), Large("section")]),
-        ],
-    },
-    TabLayout {
-        tab: RibbonTab::Modify,
-        groups: &[
-            group("Selection", &[Stack(&["select_all", "palette"])]),
-            MODIFY,
-            group("Clipboard", &[Stack(&["copy_to_clipboard", "paste"])]),
-            GEOMETRY,
-            group("Pin", &[Stack(&["pin", "unpin"])]),
             group(
-                "Visibility",
-                &[Stack(&["hide", "hide_category", "unhide_all"])],
+                "Model by Face",
+                &[Stack(&["roof_by_face", "curtain_system", "wall_by_face"])],
             ),
-            group(
-                "Curves",
-                &[Slot::Menu(
-                    "curve_edits",
-                    &[
-                        "curve_split",
-                        "curve_extend",
-                        "curve_merge",
-                        "curve_fillet",
-                        "curve_chamfer",
-                        "curve_blend",
-                        "curve_offset",
-                        "curve_rebuild",
-                        "curve_divide",
-                    ],
-                )],
-            ),
-            RENOVATION,
+            group("Model Site", &[Stack(&["toposolid", "site_component"])]),
         ],
     },
     TabLayout {
         tab: RibbonTab::Collaborate,
         groups: &[
-            group("Worksets", &[Large("worksets")]),
+            group("Manage Collaboration", &[Large("worksets")]),
             group("Synchronize", &[Large("synchronize")]),
         ],
     },
@@ -2290,52 +2747,82 @@ pub const RIBBON: &[TabLayout] = &[
         tab: RibbonTab::View,
         groups: &[
             group(
-                "Navigate",
+                "Graphics",
                 &[
-                    Large("zoom_extents"),
-                    Stack(&["view_iso", "view_top", "view_front"]),
-                    Stack(&["view_right", "view_back", "view_left"]),
-                ],
-            ),
-            group("Views", &[Large("new_3d_view")]),
-            group(
-                "Display",
-                &[
+                    Large("visibility_graphics"),
                     Stack(&["style_shaded", "style_xray", "style_wireframe"]),
-                    Stack(&["style_hidden_line", "parallel", "show_voids"]),
+                    Rows(&[
+                        Small::Button("style_hidden_line"),
+                        Small::Button("thin_lines"),
+                        Small::Check("show_voids"),
+                    ]),
                 ],
             ),
             group(
-                "Section",
+                "Create",
                 &[
+                    Split("views_3d", &["new_3d_view", "camera"]),
                     Large("section"),
+                    Large("callout"),
                     Large("section_box"),
                     Stack(&["plan_section", "flip_section", "clear_section"]),
                 ],
             ),
-            group("Orbit", &[Stack(&["orbit_sketchup", "orbit_revit"])]),
-            group("Windows", &[Large("panels"), Large("reset_layout")]),
+            group(
+                "Navigate",
+                &[
+                    Large("zoom_extents"),
+                    Icons(&[
+                        &["view_iso", "view_top", "view_front"],
+                        &["view_right", "view_back", "view_left"],
+                    ]),
+                    Rows(&[
+                        Small::Check("parallel"),
+                        Small::Combo("orbit_styles", &["orbit_sketchup", "orbit_revit"]),
+                    ]),
+                ],
+            ),
+            group(
+                "Windows",
+                &[
+                    Large("switch_windows"),
+                    Stack(&["close_inactive", "tile_views", "reset_layout"]),
+                    Large("panels"),
+                ],
+            ),
         ],
     },
     TabLayout {
         tab: RibbonTab::Manage,
         groups: &[
-            group("Project", &[Large("project_settings"), Large("materials")]),
-            group("Phasing", &[Large("phases"), Large("design_options")]),
             group(
-                "Keyboard",
+                "Settings",
                 &[
-                    Slot::Menu(
-                        "shortcuts",
-                        &["scheme_ferro", "scheme_sketchup", "scheme_revit"],
-                    ),
-                    Large("palette"),
+                    Large("materials"),
+                    Large("project_settings"),
+                    Stack(&["project_parameters"]),
+                    Rows(&[
+                        Small::Combo(
+                            "shortcuts",
+                            &["scheme_ferro", "scheme_sketchup", "scheme_revit"],
+                        ),
+                        Small::Button("palette"),
+                    ]),
+                ],
+            )
+            .launcher("project_settings"),
+            group(
+                "Phasing",
+                &[
+                    Large("phases"),
+                    Stack(&["renovate_existing", "renovate_demolish", "renovate_new"]),
                 ],
             ),
+            group("Design Options", &[Large("design_options")]),
         ],
     },
     TabLayout {
-        tab: RibbonTab::Plugins,
+        tab: RibbonTab::AddIns,
         groups: &[
             group(
                 "Plugins",
@@ -2348,23 +2835,36 @@ pub const RIBBON: &[TabLayout] = &[
         ],
     },
     TabLayout {
+        tab: RibbonTab::Modify,
+        groups: &[
+            PROPERTIES,
+            CLIPBOARD,
+            GEOMETRY,
+            MODIFY,
+            VIEW,
+            MEASURE,
+            CREATE,
+            CURVES,
+            group("Selection", &[Stack(&["select_all", "palette"])]),
+        ],
+    },
+    TabLayout {
         tab: RibbonTab::Contextual,
         groups: &[
-            MODIFY,
-            group(
-                "Element",
-                &[
-                    Large("edit_in_place"),
-                    Stack(&["pin", "unpin"]),
-                    Stack(&["hide", "hide_category", "unhide_all"]),
-                ],
-            ),
-            RibbonGroup {
-                caption: "Wall",
-                slots: &[Stack(&["wall_joins"])],
-                when: wall_selected,
-            },
+            PROPERTIES,
+            CLIPBOARD,
             GEOMETRY,
+            MODIFY,
+            VIEW,
+            MEASURE,
+            CREATE,
+            group("Wall", &[Stack(&["wall_joins"])]).when(wall_selected),
+            group(
+                "Fittings",
+                &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
+            )
+            .when(mep_selected),
+            CURVES.when(curves_selected),
             RENOVATION,
             group("Selection", &[Stack(&["clear_selection"])]),
         ],

@@ -155,6 +155,46 @@ pub enum Icon {
     RevealHidden,
     WorksharingDisplay,
     AnalyticalModel,
+    ByFace,
+    SlabEdge,
+    Curtain,
+    CurtainGrid,
+    Mullion,
+    Ramp,
+    ModelText,
+    Group,
+    Area,
+    Opening,
+    Shaft,
+    WorkPlane,
+    Truss,
+    Brace,
+    Rebar,
+    Fitting,
+    Flex,
+    AirTerminal,
+    Fixture,
+    Equipment,
+    Light,
+    Link,
+    Import,
+    Angle,
+    Radius,
+    Toposolid,
+    VisibilityGraphics,
+    ThinLines,
+    Camera,
+    Callout,
+    SwitchWindows,
+    CloseInactive,
+    Tile,
+    Parameters,
+    Scissors,
+    MatchType,
+    Trim,
+    Split,
+    Array,
+    CreateSimilar,
 }
 
 impl Icon {
@@ -1522,6 +1562,442 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             let o = Pen::fit((12.0, 12.0), 11.0, 11.0, 10.0);
             pen.box_lines(o, [0.0; 3], [11.0, 11.0, 10.0], 1.6, ln);
         }
+        Icon::ByFace => {
+            let o = Pen::fit((12.0, 14.0), 12.0, 12.0, 8.0);
+            pen.face(
+                o,
+                &[
+                    [0.0, 0.0, 8.0],
+                    [12.0, 0.0, 8.0],
+                    [12.0, 12.0, 8.0],
+                    [0.0, 12.0, 8.0],
+                ],
+                top,
+            );
+            pen.box_lines(o, [0.0; 3], [12.0, 12.0, 8.0], 1.0, ln);
+            let c = iso(o, [6.0, 6.0, 8.0]);
+            pen.dot(c, 2.0, new);
+            pen.arrow((c.0, 2.0), (c.0, c.1 - 2.5), 1.8, 2.6, md);
+        }
+        Icon::SlabEdge => {
+            let o = Pen::fit((12.0, 12.0), 14.0, 12.0, 4.0);
+            pen.block(o, [0.0; 3], [14.0, 12.0, 3.0]);
+            pen.edges(o, &[[0.0, 12.0, 0.0], [14.0, 12.0, 0.0]], 3.0, new);
+        }
+        Icon::Curtain => {
+            let o = Pen::fit((12.0, 12.0), 14.0, 2.0, 14.0);
+            pen.block(o, [0.0; 3], [14.0, 2.0, 14.0]);
+            for x in [4.7, 9.3] {
+                pen.edges(o, &[[x, 2.0, 0.0], [x, 2.0, 14.0]], 1.0, ln);
+            }
+            pen.edges(o, &[[0.0, 2.0, 7.0], [14.0, 2.0, 7.0]], 1.0, ln);
+        }
+        Icon::CurtainGrid => {
+            pen.rect_fill(4.0, 3.0, 20.0, 21.0, top);
+            pen.rect(4.0, 3.0, 20.0, 21.0, 1.3, ln);
+            pen.line(&[(12.0, 3.0), (12.0, 21.0)], 1.0, ln);
+            pen.dashed(&[(4.0, 12.0), (20.0, 12.0)], 1.8, new);
+        }
+        Icon::Mullion => {
+            pen.rect_fill(3.0, 3.0, 21.0, 21.0, top);
+            pen.rect(3.0, 3.0, 21.0, 21.0, 1.0, ln);
+            pen.rect_fill(10.5, 3.0, 13.5, 21.0, left);
+            pen.rect(10.5, 3.0, 13.5, 21.0, 1.0, ln);
+            pen.line(&[(3.0, 12.0), (10.5, 12.0)], 1.0, ln);
+            pen.line(&[(13.5, 12.0), (21.0, 12.0)], 1.0, ln);
+            pen.line(&[(12.0, 6.0), (12.0, 18.0)], 1.2, new);
+        }
+        Icon::Ramp => {
+            let o = Pen::fit((12.0, 12.0), 16.0, 7.0, 8.0);
+            let r = [
+                [0.0, 0.0, 0.0],
+                [16.0, 0.0, 8.0],
+                [16.0, 7.0, 8.0],
+                [0.0, 7.0, 0.0],
+            ];
+            pen.face(o, &r, top);
+            pen.face(
+                o,
+                &[
+                    [16.0, 0.0, 0.0],
+                    [16.0, 7.0, 0.0],
+                    [16.0, 7.0, 8.0],
+                    [16.0, 0.0, 8.0],
+                ],
+                right,
+            );
+            pen.face(
+                o,
+                &[[0.0, 7.0, 0.0], [16.0, 7.0, 0.0], [16.0, 7.0, 8.0]],
+                left,
+            );
+            pen.edges(o, &[r[0], r[1], r[2], r[3], r[0]], 1.0, ln);
+            pen.edges(
+                o,
+                &[[0.0, 7.0, 0.0], [16.0, 7.0, 0.0], [16.0, 7.0, 8.0]],
+                1.0,
+                ln,
+            );
+            pen.edges(
+                o,
+                &[[16.0, 7.0, 0.0], [16.0, 0.0, 0.0], [16.0, 0.0, 8.0]],
+                1.0,
+                ln,
+            );
+        }
+        Icon::ModelText => {
+            let o = Pen::fit((12.0, 12.0), 14.0, 3.0, 12.0);
+            let t = [
+                [0.0, 0.0, 12.0],
+                [14.0, 0.0, 12.0],
+                [14.0, 0.0, 9.0],
+                [8.5, 0.0, 9.0],
+                [8.5, 0.0, 0.0],
+                [5.5, 0.0, 0.0],
+                [5.5, 0.0, 9.0],
+                [0.0, 0.0, 9.0],
+            ];
+            pen.face(o, &[t[0], t[1], t[2], t[7]], left);
+            pen.face(o, &[t[3], t[4], t[5], t[6]], left);
+            pen.edges(
+                o,
+                &[t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[0]],
+                1.2,
+                ln,
+            );
+            pen.edges(o, &[[14.0, 0.0, 12.0], [14.0, -3.0, 12.0]], 1.0, ln);
+        }
+        Icon::Group => {
+            pen.dashed(
+                &[
+                    (2.5, 2.5),
+                    (21.5, 2.5),
+                    (21.5, 21.5),
+                    (2.5, 21.5),
+                    (2.5, 2.5),
+                ],
+                1.2,
+                ln,
+            );
+            pen.cube((8.5, 9.5), 6.0, 6.0, 5.0);
+            pen.cube((15.5, 15.5), 6.0, 6.0, 5.0);
+        }
+        Icon::Area => {
+            pen.fill(&[(3.0, 4.0), (21.0, 4.0), (21.0, 13.0), (12.0, 13.0)], top);
+            pen.fill(&[(3.0, 4.0), (12.0, 13.0), (12.0, 20.0), (3.0, 20.0)], top);
+            pen.closed(
+                &[
+                    (3.0, 4.0),
+                    (21.0, 4.0),
+                    (21.0, 13.0),
+                    (12.0, 13.0),
+                    (12.0, 20.0),
+                    (3.0, 20.0),
+                ],
+                1.4,
+                ln,
+            );
+            pen.dot((8.0, 9.0), 2.0, new);
+        }
+        Icon::Opening => {
+            let o = Pen::fit((12.0, 12.0), 16.0, 3.0, 14.0);
+            pen.block(o, [0.0; 3], [16.0, 3.0, 14.0]);
+            let h = [
+                [4.5, 3.0, 3.5],
+                [11.5, 3.0, 3.5],
+                [11.5, 3.0, 10.5],
+                [4.5, 3.0, 10.5],
+            ];
+            pen.face(o, &h, pen.ink.line.gamma_multiply(0.15));
+            pen.edges(o, &[h[0], h[1], h[2], h[3], h[0]], 1.5, md);
+        }
+        Icon::Shaft => {
+            let o = Pen::fit((12.0, 12.0), 14.0, 14.0, 4.0);
+            pen.block(o, [0.0; 3], [14.0, 14.0, 2.5]);
+            let h = [
+                [4.0, 4.0, 2.5],
+                [10.0, 4.0, 2.5],
+                [10.0, 10.0, 2.5],
+                [4.0, 10.0, 2.5],
+            ];
+            pen.face(o, &h, pen.ink.line.gamma_multiply(0.2));
+            pen.edges(o, &[h[0], h[1], h[2], h[3], h[0]], 1.5, md);
+            let c = iso(o, [7.0, 7.0, 2.5]);
+            pen.arrow((c.0, 1.5), (c.0, c.1 - 1.0), 1.6, 2.4, md);
+        }
+        Icon::WorkPlane => {
+            let q = [(12.0, 5.0), (22.0, 11.0), (12.0, 17.0), (2.0, 11.0)];
+            pen.fill(&q, top);
+            pen.closed(&q, 1.3, ln);
+            pen.line(&[(7.0, 8.0), (17.0, 14.0)], 0.8, ln);
+            pen.line(&[(17.0, 8.0), (7.0, 14.0)], 0.8, ln);
+            pen.arrow((12.0, 11.0), (12.0, 2.0), 1.8, 2.6, new);
+        }
+        Icon::Truss => {
+            pen.line(&[(2.5, 18.0), (21.5, 18.0)], 1.8, ln);
+            pen.line(&[(2.5, 18.0), (12.0, 6.0), (21.5, 18.0)], 1.8, ln);
+            pen.line(
+                &[
+                    (7.0, 18.0),
+                    (7.25, 12.0),
+                    (12.0, 18.0),
+                    (16.75, 12.0),
+                    (17.0, 18.0),
+                ],
+                1.0,
+                ln,
+            );
+            pen.line(&[(12.0, 6.0), (12.0, 18.0)], 1.0, new);
+        }
+        Icon::Brace => {
+            pen.rect(4.0, 4.0, 20.0, 20.0, 1.8, ln);
+            pen.line(&[(4.0, 20.0), (20.0, 4.0)], 2.2, new);
+        }
+        Icon::Rebar => {
+            for y in [7.0, 12.0, 17.0] {
+                pen.line(&[(3.0, y), (21.0, y)], 1.8, ln);
+            }
+            for x in [7.0, 12.0, 17.0] {
+                pen.line(&[(x, 3.0), (x, 21.0)], 1.0, ln);
+            }
+            pen.line(&[(3.0, 12.0), (21.0, 12.0)], 1.8, new);
+        }
+        Icon::Fitting => {
+            for (w, c) in [(5.0, ln), (3.2, top)] {
+                pen.line(&[(3.0, 17.0), (9.0, 17.0)], w, c);
+                pen.arc((9.0, 11.0), 6.0, 0.0, FRAC_PI_2, w, c);
+                pen.line(&[(15.0, 11.0), (15.0, 3.0)], w, c);
+            }
+            pen.line(&[(9.0, 13.5), (9.0, 20.5)], 1.6, new);
+            pen.line(&[(11.5, 7.0), (18.5, 7.0)], 1.6, new);
+        }
+        Icon::Flex => {
+            let pts: Vec<(f32, f32)> = (0..=24)
+                .map(|i| {
+                    let t = i as f32 / 24.0;
+                    (3.0 + 18.0 * t, 12.0 + 5.0 * (t * TAU).sin())
+                })
+                .collect();
+            pen.line(&pts, 4.0, ln);
+            pen.line(&pts, 2.2, top);
+            for i in 1..6 {
+                let (x, y) = pts[i * 4];
+                pen.line(&[(x, y - 2.0), (x, y + 2.0)], 0.8, ln);
+            }
+        }
+        Icon::AirTerminal => {
+            pen.rect_fill(3.0, 3.0, 21.0, 21.0, top);
+            pen.rect(3.0, 3.0, 21.0, 21.0, 1.3, ln);
+            for k in [6.5, 9.5, 12.5, 15.5] {
+                pen.rect(k, k, 24.0 - k, 24.0 - k, 0.8, ln);
+            }
+            pen.dot((12.0, 12.0), 1.6, new);
+        }
+        Icon::Fixture => {
+            let bowl = Pen::arc_pts((12.0, 12.0), 8.0, 7.0, 0.0, PI);
+            let mut b = vec![(4.0, 12.0), (20.0, 12.0)];
+            b.extend(bowl.iter().rev());
+            pen.fill(&bowl, top);
+            pen.closed(&b, 1.4, ln);
+            pen.line(&[(3.0, 12.0), (21.0, 12.0)], 1.6, ln);
+            pen.line(&[(12.0, 12.0), (12.0, 5.0), (16.0, 5.0)], 1.6, ln);
+            pen.dot((16.0, 7.5), 1.2, new);
+        }
+        Icon::Equipment => {
+            let o = Pen::fit((12.0, 12.0), 10.0, 6.0, 14.0);
+            pen.block(o, [0.0; 3], [10.0, 6.0, 14.0]);
+            let c = iso(o, [5.0, 6.0, 7.0]);
+            pen.line(
+                &[
+                    (c.0 + 0.8, c.1 - 4.5),
+                    (c.0 - 1.6, c.1 + 0.5),
+                    (c.0 + 1.6, c.1 + 0.0),
+                    (c.0 - 0.8, c.1 + 4.5),
+                ],
+                1.4,
+                new,
+            );
+        }
+        Icon::Light => {
+            pen.dot((12.0, 10.0), 6.5, pen.sem(BULB));
+            pen.circle((12.0, 10.0), 6.5, 1.3, ln);
+            pen.rect_fill(9.5, 16.0, 14.5, 20.5, left);
+            pen.rect(9.5, 16.0, 14.5, 20.5, 1.0, ln);
+            pen.line(&[(9.5, 18.2), (14.5, 18.2)], 0.8, ln);
+        }
+        Icon::Link => {
+            for (cx, c) in [(9.0, ln), (15.0, new)] {
+                let r = [
+                    (cx - 6.0, 9.0),
+                    (cx + 6.0, 9.0),
+                    (cx + 6.0, 15.0),
+                    (cx - 6.0, 15.0),
+                ];
+                pen.closed(&r, 2.0, c);
+            }
+        }
+        Icon::Import => {
+            pen.rect_fill(3.0, 11.0, 21.0, 21.0, top);
+            pen.rect(3.0, 11.0, 21.0, 21.0, 1.3, ln);
+            pen.line(
+                &[(6.0, 17.0), (11.0, 14.0), (14.0, 17.5), (18.0, 15.0)],
+                1.0,
+                ln,
+            );
+            pen.arrow((12.0, 1.5), (12.0, 12.5), 2.0, 2.8, new);
+        }
+        Icon::Angle => {
+            pen.line(&[(20.0, 19.0), (4.0, 19.0), (16.0, 5.0)], 1.6, ln);
+            pen.arc((4.0, 19.0), 10.0, -0.86, 0.0, 1.0, new);
+            pen.dot((14.0, 19.0), 1.4, new);
+            pen.dot((10.5, 11.4), 1.4, new);
+        }
+        Icon::Radius => {
+            pen.circle((12.0, 12.0), 8.5, 1.4, ln);
+            pen.arrow((12.0, 12.0), (18.0, 6.0), 1.4, 2.4, new);
+            pen.dot((12.0, 12.0), 1.4, ln);
+        }
+        Icon::Toposolid => {
+            let o = Pen::fit((12.0, 13.0), 14.0, 14.0, 6.0);
+            pen.block(o, [0.0; 3], [14.0, 14.0, 3.0]);
+            let hill = Pen::isos(
+                o,
+                &[
+                    [2.0, 7.0, 3.0],
+                    [5.0, 7.0, 6.0],
+                    [8.0, 7.0, 8.0],
+                    [12.0, 7.0, 3.0],
+                ],
+            );
+            pen.fill(&hill, left);
+            pen.line(&hill, 1.2, ln);
+            pen.dot(hill[2], 1.4, new);
+        }
+        Icon::VisibilityGraphics => {
+            let up = Pen::arc_pts((12.0, 14.0), 9.0, 6.0, PI, TAU);
+            let dn = Pen::arc_pts((12.0, 10.0), 9.0, 6.0, 0.0, PI);
+            pen.line(&up, 1.4, ln);
+            pen.line(&dn, 1.4, ln);
+            pen.dot((12.0, 12.0), 3.4, top);
+            pen.circle((12.0, 12.0), 3.4, 1.2, ln);
+            pen.dot((12.0, 12.0), 1.4, new);
+            pen.line(&[(3.0, 21.0), (9.0, 21.0)], 1.0, ln);
+            pen.line(&[(11.0, 21.0), (16.0, 21.0)], 2.0, ln);
+            pen.line(&[(18.0, 21.0), (21.0, 21.0)], 3.0, md);
+        }
+        Icon::ThinLines => {
+            pen.line(&[(3.0, 6.0), (21.0, 6.0)], 3.2, ln);
+            pen.line(&[(3.0, 12.0), (21.0, 12.0)], 1.8, ln);
+            pen.line(&[(3.0, 18.0), (21.0, 18.0)], 0.8, new);
+        }
+        Icon::Camera => {
+            pen.rect_fill(3.0, 8.0, 17.0, 18.0, top);
+            pen.rect(3.0, 8.0, 17.0, 18.0, 1.3, ln);
+            pen.fill(
+                &[(17.0, 11.0), (21.5, 8.5), (21.5, 17.5), (17.0, 15.0)],
+                left,
+            );
+            pen.closed(
+                &[(17.0, 11.0), (21.5, 8.5), (21.5, 17.5), (17.0, 15.0)],
+                1.2,
+                ln,
+            );
+            pen.dot((7.5, 5.5), 2.2, ln);
+            pen.dot((13.0, 5.5), 2.2, ln);
+            pen.dot((6.0, 11.0), 1.2, new);
+        }
+        Icon::Callout => {
+            pen.rect(2.5, 3.0, 21.5, 21.0, 1.0, ln);
+            pen.line(&[(5.0, 9.0), (13.0, 9.0), (13.0, 17.0)], 1.0, ln);
+            pen.dashed(
+                &[
+                    (9.0, 6.0),
+                    (18.0, 6.0),
+                    (18.0, 14.0),
+                    (9.0, 14.0),
+                    (9.0, 6.0),
+                ],
+                1.6,
+                new,
+            );
+            pen.line(&[(18.0, 14.0), (20.5, 19.0)], 1.2, new);
+        }
+        Icon::SwitchWindows => {
+            pen.rect_fill(2.5, 7.0, 15.5, 18.0, top);
+            pen.rect(2.5, 7.0, 15.5, 18.0, 1.2, ln);
+            pen.rect_fill(8.5, 3.0, 21.5, 14.0, top);
+            pen.rect(8.5, 3.0, 21.5, 14.0, 1.2, ln);
+            pen.line(&[(8.5, 5.5), (21.5, 5.5)], 1.6, ln);
+            pen.arrow((5.0, 21.5), (14.0, 21.5), 1.6, 2.4, new);
+        }
+        Icon::CloseInactive => {
+            pen.rect(2.5, 7.0, 15.5, 20.0, 1.2, ln);
+            pen.rect_fill(8.5, 3.0, 21.5, 16.0, top);
+            pen.rect(8.5, 3.0, 21.5, 16.0, 1.2, ln);
+            pen.line(&[(4.5, 14.0), (8.0, 17.5)], 1.6, red);
+            pen.line(&[(8.0, 14.0), (4.5, 17.5)], 1.6, red);
+            pen.dot((15.0, 9.5), 1.6, new);
+        }
+        Icon::Tile => {
+            for (x0, y0) in [(3.0, 3.0), (12.5, 3.0), (3.0, 12.5), (12.5, 12.5)] {
+                pen.rect_fill(x0, y0, x0 + 8.5, y0 + 8.5, top);
+                pen.rect(x0, y0, x0 + 8.5, y0 + 8.5, 1.1, ln);
+            }
+            pen.dot((7.25, 7.25), 1.4, new);
+        }
+        Icon::Parameters => {
+            pen.rect_fill(4.0, 2.5, 20.0, 21.5, top);
+            pen.rect(4.0, 2.5, 20.0, 21.5, 1.3, ln);
+            for y in [7.0, 12.0, 17.0] {
+                pen.line(&[(7.0, y), (12.0, y)], 1.0, ln);
+                pen.line(&[(14.0, y), (17.0, y)], 1.8, new);
+            }
+        }
+        Icon::Scissors => {
+            pen.circle((7.0, 17.5), 3.0, 1.5, ln);
+            pen.circle((17.0, 17.5), 3.0, 1.5, ln);
+            pen.line(&[(8.8, 15.2), (16.0, 3.0)], 1.6, ln);
+            pen.line(&[(15.2, 15.2), (8.0, 3.0)], 1.6, ln);
+            pen.dot((12.0, 9.0), 1.3, md);
+        }
+        Icon::MatchType => {
+            pen.cube((7.0, 15.0), 6.0, 6.0, 5.0);
+            let o = Pen::fit((17.0, 9.0), 6.0, 6.0, 5.0);
+            pen.box_lines(o, [0.0; 3], [6.0, 6.0, 5.0], 1.0, ln);
+            pen.arrow((10.0, 9.0), (13.5, 9.0), 1.5, 2.2, md);
+            pen.line(&[(18.0, 16.0), (20.0, 21.0)], 2.2, pen.sem(WOOD));
+        }
+        Icon::Trim => {
+            pen.line(&[(3.0, 8.0), (21.0, 8.0)], 1.6, ln);
+            pen.line(&[(12.0, 21.0), (12.0, 8.0)], 2.0, new);
+            pen.dashed(&[(12.0, 8.0), (12.0, 3.0)], 1.2, ln);
+            pen.line(&[(15.0, 11.0), (21.0, 17.0)], 1.4, md);
+            pen.line(&[(21.0, 11.0), (15.0, 17.0)], 1.4, md);
+        }
+        Icon::Split => {
+            let o = Pen::fit((12.0, 12.0), 18.0, 3.0, 8.0);
+            pen.block(o, [0.0; 3], [8.0, 3.0, 8.0]);
+            pen.block(o, [10.0, 0.0, 0.0], [18.0, 3.0, 8.0]);
+            let a = iso(o, [9.0, 0.0, 11.0]);
+            let b = iso(o, [9.0, 3.0, -3.0]);
+            pen.line(&[a, b], 1.6, md);
+        }
+        Icon::Array => {
+            for (i, x) in [3.0, 9.5, 16.0].into_iter().enumerate() {
+                let o = Pen::fit((x + 2.5, 13.0), 4.0, 4.0, 6.0);
+                if i == 0 {
+                    pen.block(o, [0.0; 3], [4.0, 4.0, 6.0]);
+                } else {
+                    pen.box_lines(o, [0.0; 3], [4.0, 4.0, 6.0], 1.1, new);
+                }
+            }
+            pen.line(&[(3.0, 20.5), (21.0, 20.5)], 1.0, ln);
+        }
+        Icon::CreateSimilar => {
+            pen.cube((8.0, 14.0), 7.0, 7.0, 6.0);
+            pen.line(&[(17.0, 4.0), (17.0, 12.0)], 2.0, new);
+            pen.line(&[(13.0, 8.0), (21.0, 8.0)], 2.0, new);
+        }
     }
 }
 
@@ -1548,7 +2024,7 @@ pub fn of_display_style(s: ferro_core::model::DisplayStyle) -> Icon {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 115] = [
+pub(crate) const ALL: [Icon; 155] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -1664,6 +2140,46 @@ pub(crate) const ALL: [Icon; 115] = [
     Icon::RevealHidden,
     Icon::WorksharingDisplay,
     Icon::AnalyticalModel,
+    Icon::ByFace,
+    Icon::SlabEdge,
+    Icon::Curtain,
+    Icon::CurtainGrid,
+    Icon::Mullion,
+    Icon::Ramp,
+    Icon::ModelText,
+    Icon::Group,
+    Icon::Area,
+    Icon::Opening,
+    Icon::Shaft,
+    Icon::WorkPlane,
+    Icon::Truss,
+    Icon::Brace,
+    Icon::Rebar,
+    Icon::Fitting,
+    Icon::Flex,
+    Icon::AirTerminal,
+    Icon::Fixture,
+    Icon::Equipment,
+    Icon::Light,
+    Icon::Link,
+    Icon::Import,
+    Icon::Angle,
+    Icon::Radius,
+    Icon::Toposolid,
+    Icon::VisibilityGraphics,
+    Icon::ThinLines,
+    Icon::Camera,
+    Icon::Callout,
+    Icon::SwitchWindows,
+    Icon::CloseInactive,
+    Icon::Tile,
+    Icon::Parameters,
+    Icon::Scissors,
+    Icon::MatchType,
+    Icon::Trim,
+    Icon::Split,
+    Icon::Array,
+    Icon::CreateSimilar,
 ];
 
 #[cfg(test)]

@@ -166,25 +166,71 @@ fn every_tool_is_on_a_ribbon_tab() {
 #[test]
 fn menus_and_slots_are_well_formed() {
     let is_menu = |id: &str| get(id).is_some_and(|e| matches!(e.run, Run::Menu));
-    for t in RIBBON {
-        for g in t.groups {
-            assert!(!g.caption.is_empty());
-            for s in g.slots {
-                match *s {
-                    Slot::Large(id) => assert!(!is_menu(id), "{id}: a menu head as a button"),
-                    Slot::Stack(ids) => {
-                        assert!(
-                            (1..=3).contains(&ids.len()),
-                            "{}: stacks hold 1–3",
-                            g.caption
-                        );
-                        assert!(ids.iter().all(|id| !is_menu(id)));
-                    }
-                    Slot::Menu(head, ids) => {
-                        assert!(is_menu(head), "{head}: menu head must be Run::Menu");
-                        assert!(!ids.is_empty() && ids.iter().all(|id| !is_menu(id)));
+    let is_toggle = |id: &str| get(id).is_some_and(|e| matches!(e.run, Run::App(_)));
+    let list = |what: &str, head: &str, ids: &[&str]| {
+        assert!(is_menu(head), "{what} {head}: its head must be Run::Menu");
+        assert!(!ids.is_empty(), "{what} {head}: lists nothing");
+        assert!(
+            ids.iter().all(|id| !is_menu(id)),
+            "{what} {head}: lists a menu head"
+        );
+    };
+    let groups = RIBBON.iter().flat_map(|t| t.groups.iter());
+    for g in groups.chain([&SELECT_GROUP]) {
+        assert!(!g.caption.is_empty());
+        assert!(
+            g.launcher
+                .is_none_or(|id| get(id).is_some() && !is_menu(id)),
+            "{}: launcher names no runnable entry",
+            g.caption
+        );
+        for s in g.slots {
+            match *s {
+                Slot::Large(id) => assert!(!is_menu(id), "{id}: a menu head as a button"),
+                Slot::Stack(ids) => {
+                    assert!(
+                        (1..=3).contains(&ids.len()),
+                        "{}: stacks hold 1–3",
+                        g.caption
+                    );
+                    assert!(ids.iter().all(|id| !is_menu(id)));
+                }
+                Slot::Menu(head, ids) => list("menu", head, ids),
+                Slot::Split(head, ids) => {
+                    list("split", head, ids);
+                    assert!(ids.len() >= 2, "split {head}: needs a choice");
+                }
+                Slot::Rows(rows) => {
+                    assert!((1..=3).contains(&rows.len()), "{}: rows 1–3", g.caption);
+                    for r in rows {
+                        match *r {
+                            Small::Button(id) => assert!(!is_menu(id), "{id}"),
+                            Small::Menu(head, ids) => list("menu", head, ids),
+                            Small::Split(head, ids) => {
+                                list("split", head, ids);
+                                assert!(ids.len() >= 2, "split {head}: needs a choice");
+                            }
+                            Small::Combo(head, ids) => {
+                                list("combo", head, ids);
+                                assert!(
+                                    ids.iter().all(|id| is_toggle(id)),
+                                    "combo {head}: items show which is on"
+                                );
+                            }
+                            Small::Check(id) => {
+                                assert!(is_toggle(id), "{id}: a check box needs an on state")
+                            }
+                        }
                     }
                 }
+                Slot::Icons(rows) => {
+                    assert!((1..=3).contains(&rows.len()), "{}: rows 1–3", g.caption);
+                    for r in rows {
+                        assert!((1..=6).contains(&r.len()), "{}: 1–6 icons", g.caption);
+                        assert!(r.iter().all(|id| !is_menu(id)));
+                    }
+                }
+                Slot::Separator => {}
             }
         }
     }
@@ -199,6 +245,109 @@ fn menus_and_slots_are_well_formed() {
             assert!(used > 0, "{}: unused menu head", e.id);
         }
     }
+}
+
+/// Every pending entry says why (team rule) and is placed on a tab or the
+/// View Control Bar, never hidden away (ADR 0022 amendment 2). The live disabled reasons are
+/// checked on screen by `ui::tests::viewport_does_not_move_with_the_ribbon`.
+#[test]
+fn disabled_items_carry_a_reason_and_are_on_a_tab() {
+    let mut on_tabs = BTreeSet::new();
+    for t in RIBBON {
+        for g in t.groups {
+            for s in g.slots {
+                on_tabs.extend(s.ids());
+            }
+        }
+    }
+    on_tabs.extend(VIEW_CONTROL_BAR.iter().copied());
+    for e in ENTRIES {
+        if let Run::Pending(why) = e.run {
+            assert!(why.len() > 10, "{}: a pending entry says why", e.id);
+            assert!(on_tabs.contains(e.id), "{}: pending but on no tab", e.id);
+        }
+    }
+}
+
+/// The fixed tabs follow Revit's order, the Plugins tab is called
+/// Add-ins and Modify comes last (owner, wave 4).
+#[test]
+fn tabs_follow_revit_order() {
+    let labels: Vec<&str> = RibbonTab::FIXED.iter().map(|t| t.label()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Architecture",
+            "Structure",
+            "Systems",
+            "Insert",
+            "Annotate",
+            "Massing & Site",
+            "Collaborate",
+            "View",
+            "Manage",
+            "Add-ins",
+            "Modify",
+        ]
+    );
+    let captions = |t: RibbonTab| -> Vec<&str> { groups_of(t).iter().map(|g| g.caption).collect() };
+    assert_eq!(
+        captions(RibbonTab::Architecture),
+        [
+            "Build",
+            "Circulation",
+            "Model",
+            "Room & Area",
+            "Opening",
+            "Datum",
+            "Work Plane"
+        ]
+    );
+    assert_eq!(
+        &captions(RibbonTab::Modify)[..7],
+        [
+            "Properties",
+            "Clipboard",
+            "Geometry",
+            "Modify",
+            "View",
+            "Measure",
+            "Create"
+        ]
+    );
+    // Wall, Roof and Column are split buttons whose top runs the default.
+    let build = groups_of(RibbonTab::Architecture)[0].slots;
+    for (head, first) in [
+        ("walls", "wall"),
+        ("roof", "roof_by_footprint"),
+        ("columns", "column"),
+    ] {
+        assert!(
+            build
+                .iter()
+                .any(|s| matches!(*s, Slot::Split(h, ids) if h == head && ids[0] == first)),
+            "{head}"
+        );
+    }
+}
+
+#[test]
+fn collapse_plan_folds_the_last_groups_first() {
+    use crate::ui::ribbon::collapse_plan;
+    let full = [100.0, 200.0, 150.0];
+    let folded = [50.0, 60.0, 50.0];
+    // Basic: fits, nothing folds; a little short folds only the last.
+    assert_eq!(collapse_plan(&full, &folded, 1000.0), [false; 3]);
+    assert_eq!(collapse_plan(&full, &folded, 400.0), [false, false, true]);
+    assert_eq!(collapse_plan(&full, &folded, 250.0), [false, true, true]);
+    // Tolerance edge: an exact fit does not fold.
+    assert_eq!(collapse_plan(&full, &folded, 450.0), [false; 3]);
+    assert_eq!(collapse_plan(&full, &folded, 449.9), [false, false, true]);
+    // Degenerate: no groups; no room folds everything; a "collapsed"
+    // width wider than the group never makes it grow.
+    assert!(collapse_plan(&[], &[], 0.0).is_empty());
+    assert_eq!(collapse_plan(&full, &folded, 0.0), [true; 3]);
+    assert_eq!(collapse_plan(&[40.0], &[80.0], 10.0), [true]);
 }
 
 #[test]

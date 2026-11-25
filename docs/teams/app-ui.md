@@ -23,6 +23,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   4. run `cargo test -p ferro-app registry`.
   A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
 - Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
+- Ribbon controls are Revit's kinds (ADR 0022 amendment 2): `Large`, `Stack` (1–3 small), `Split` (head + variants, top runs the first), `Menu`, `Rows` (small button, small split, small menu, combo box, check box), `Icons` (rows of icon-only buttons) and `Separator`; a group may name a dialog launcher. Place a new function where Revit has it; a Revit function Ferro lacks is a `pending` entry with its reason, on its tab.
 - The UI talks to the core only through commands, queries and events. Each edit is one undo step.
 - Colour changes go in this order:
   1. `brand/tokens.json`;
@@ -45,6 +46,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - Put model logic in a panel.
 
 ## Lessons
+- Wave 4 (owner): "tool layout exactly like Revit, from big icons to stacked icons". The Ribbon is laid out panel by panel in Revit's order with Ferro's own names and icons (no Autodesk assets); narrow windows collapse groups instead of scrolling.
 - M7-17: roof, column, stair, grid, text, dimension, tag and more were built but had no Ribbon button (only the palette), and the Ribbon still said "arrives in milestone 3". Six hand-written lists drifted apart; the command registry (ADR 0022) replaced them and its test fails the build on a function without UI.
 - 4643a7a, af2249d: the UI font lacks some glyphs, which render as boxes. Use a word such as "Edit".
 - a63024a: three `expect()` calls in Properties were found in review and replaced with let-else.
