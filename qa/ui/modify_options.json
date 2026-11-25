@@ -66,8 +66,9 @@
 
   {"do": "click_registry", "id": "mirror"},
   {"do": "click_registry", "id": "opt:draw"},
-  {"do": "click", "at": [820, 700]},
-  {"do": "click", "at": [900, 560]},
+  {"do": "click", "at": [520, 660]},
+  {"do": "move", "at": [780, 525]},
+  {"do": "click", "at": [780, 525]},
   {"do": "screenshot", "name": "07-mirror-draw-ghost"},
   {"do": "assert", "undo_label": "Move", "element_count": 15},
   {"do": "key", "name": "Enter"},

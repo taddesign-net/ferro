@@ -49,7 +49,7 @@
   {"do": "assert", "undo_label": ""},
   {"do": "text", "text": "FE"},
   {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move"},
+  {"do": "assert", "undo_label": "Move", "selection_count": 1},
   {"do": "screenshot", "name": "03-mv-fe-moved"},
   {"do": "key", "name": "Escape"},
   {"do": "key", "name": "Escape"},

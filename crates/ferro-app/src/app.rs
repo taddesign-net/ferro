@@ -725,6 +725,15 @@ impl FerroApp {
             && !self.session.in_group()
             && self.phase_for_new_elements().is_some()
             && self.session.begin_group(name, self.ctx());
+        // Revit keeps transformed elements selected, also when Move picked
+        // its element by the base-point click instead of a selection.
+        let transformed = match &cmd {
+            AnyCommand::MoveElements(c) => Some(c.elements.clone()),
+            AnyCommand::RotateElements(c) => Some(c.elements.clone()),
+            AnyCommand::ScaleElements(c) => Some(c.elements.clone()),
+            AnyCommand::MirrorElements(c) if !c.copy => Some(c.elements.clone()),
+            _ => None,
+        };
         let result = self.execute_here(cmd);
         if grouped {
             match &result {
@@ -766,6 +775,8 @@ impl FerroApp {
                 if !o.changed.added.is_empty() {
                     self.selection = o.changed.added.iter().copied().collect();
                     self.warn_if_cut_away(&o.changed.added);
+                } else if let Some(moved) = transformed {
+                    self.selection = moved.into_iter().collect();
                 }
                 self.autosave();
                 true
