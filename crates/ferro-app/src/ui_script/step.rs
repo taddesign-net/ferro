@@ -150,6 +150,25 @@ pub enum Step {
         #[serde(default)]
         settle: Option<u32>,
     },
+    /// Trackpad pinch at `at`: `frames` zoom events of `factor` each
+    /// (above 1 zooms in), one per frame, then smooth-settle frames.
+    Pinch {
+        factor: f32,
+        at: At,
+        #[serde(default = "one_frame")]
+        frames: u32,
+    },
+    /// Start recording frame times (cleared at each `perf_start`).
+    PerfStart,
+    /// Log frame times since `perf_start` under `label` (also to
+    /// `<out>/perf.txt`): build ms (CPU, start of input to end of UI,
+    /// viewport render included) and frame interval ms, mean / p95 / max.
+    /// Fails when the p95 build time exceeds `max_ms`.
+    PerfReport {
+        label: String,
+        #[serde(default)]
+        max_ms: Option<f32>,
+    },
     /// Press and release key `name` (egui names: `Z`, `Enter`, `Escape`…).
     Key {
         name: String,
@@ -185,6 +204,9 @@ impl Step {
             Step::DoubleClick { .. } => "double_click",
             Step::Drag { .. } => "drag",
             Step::Scroll { .. } => "scroll",
+            Step::Pinch { .. } => "pinch",
+            Step::PerfStart => "perf_start",
+            Step::PerfReport { .. } => "perf_report",
             Step::Key { .. } => "key",
             Step::Text { .. } => "text",
             Step::ClickRegistry { .. } => "click_registry",
@@ -196,6 +218,10 @@ impl Step {
             Step::Quit => "quit",
         }
     }
+}
+
+fn one_frame() -> u32 {
+    1
 }
 
 /// Parse a script (a JSON array of steps, or `{"steps": [...]}`); the error
@@ -354,6 +380,15 @@ pub fn scroll(p: Pos2, delta: Vec2, m: Modifiers) -> Frames {
             }],
         ],
     )
+}
+
+/// Move to `p`, then `n` pinch events of `factor`, one per frame.
+pub fn pinch(p: Pos2, factor: f32, n: u32) -> Frames {
+    let mut f = vec![vec![Event::PointerMoved(p)]];
+    for _ in 0..n.max(1) {
+        f.push(vec![Event::Zoom(factor)]);
+    }
+    f
 }
 
 /// Press and release `k`.

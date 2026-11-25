@@ -54,6 +54,31 @@ pub struct ScriptRun {
     started: Instant,
     timeout: Duration,
     log: Option<std::fs::File>,
+    perf: Perf,
+}
+
+/// Frame times recorded between `perf_start` and `perf_report`.
+#[derive(Default)]
+struct Perf {
+    /// Start of the current frame (raw input hook).
+    frame_start: Option<Instant>,
+    recording: bool,
+    /// Build ms of each recorded frame.
+    build: Vec<f64>,
+    /// Frame interval ms of each recorded frame.
+    interval: Vec<f64>,
+}
+
+/// Mean, 95th percentile and maximum of `v` (ms); zeros when empty.
+pub fn stats(v: &[f64]) -> (f64, f64, f64) {
+    if v.is_empty() {
+        return (0.0, 0.0, 0.0);
+    }
+    let mut s = v.to_vec();
+    s.sort_by(f64::total_cmp);
+    let mean = s.iter().sum::<f64>() / s.len() as f64;
+    let i = ((s.len() as f64 * 0.95).ceil() as usize).clamp(1, s.len()) - 1;
+    (mean, s[i], s[s.len() - 1])
 }
 
 /// The exit code main returns: 1 until the script ends with every step passed.
@@ -106,6 +131,7 @@ impl ScriptRun {
             started: Instant::now(),
             timeout: Duration::from_secs(timeout),
             log,
+            perf: Perf::default(),
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -140,6 +166,15 @@ impl ScriptRun {
         if self.finished {
             return;
         }
+        let now = Instant::now();
+        if self.perf.recording {
+            if let Some(last) = self.perf.frame_start {
+                self.perf
+                    .interval
+                    .push(now.duration_since(last).as_secs_f64() * 1000.0);
+            }
+        }
+        self.perf.frame_start = Some(now);
         raw.events.retain(|e| !step::is_user_input(e));
         raw.focused = true;
         if let Some(batch) = self.input.pop_front() {
@@ -154,6 +189,9 @@ impl ScriptRun {
         }
         ctx.request_repaint();
         crate::ui::drawn::enable(ctx);
+        if let (true, Some(t)) = (self.perf.recording, self.perf.frame_start) {
+            self.perf.build.push(t.elapsed().as_secs_f64() * 1000.0);
+        }
         if self.started.elapsed() > self.timeout {
             let i = self.next.saturating_sub(1);
             let t = self.timeout.as_secs();
@@ -256,6 +294,21 @@ impl ScriptRun {
             } => at
                 .resolve(vp)
                 .and_then(|p| Ok(step::scroll(p, Vec2::new(*dx, *dy), mods(m)?))),
+            Step::Pinch { factor, at, frames } => {
+                at.resolve(vp).map(|p| step::pinch(p, *factor, *frames))
+            }
+            Step::PerfStart => {
+                self.perf.recording = true;
+                self.perf.build.clear();
+                self.perf.interval.clear();
+                self.result(i, kind, Ok(String::new()));
+                return true;
+            }
+            Step::PerfReport { label, max_ms } => {
+                let r = self.perf_report(label, *max_ms);
+                self.result(i, kind, r);
+                return true;
+            }
             Step::Key { name, mods: m } => {
                 step::key(name).and_then(|k| Ok(step::key_press(k, mods(m)?)))
             }
@@ -338,6 +391,7 @@ impl ScriptRun {
             Ok(frames) => {
                 let settle = match s {
                     Step::Scroll { settle, .. } => settle.unwrap_or(SCROLL_FRAMES),
+                    Step::Pinch { .. } => SCROLL_FRAMES,
                     _ => SETTLE_FRAMES,
                 };
                 let what = describe(s);
@@ -347,6 +401,30 @@ impl ScriptRun {
             Err(e) => self.result(i, kind, Err(e)),
         }
         false
+    }
+
+    /// Summarise and stop the frame-time recording; append it to
+    /// `<out>/perf.txt`.
+    fn perf_report(&mut self, label: &str, max_ms: Option<f32>) -> Result<String, String> {
+        self.perf.recording = false;
+        let (bm, bp, bx) = stats(&self.perf.build);
+        let (im, ip, ix) = stats(&self.perf.interval);
+        let line = format!(
+            "{label}: {} frames, build ms mean {bm:.2} p95 {bp:.2} max {bx:.2}, \
+             interval ms mean {im:.2} p95 {ip:.2} max {ix:.2}",
+            self.perf.build.len()
+        );
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.out.join("perf.txt"))
+        {
+            let _ = writeln!(f, "{line}");
+        }
+        match max_ms {
+            Some(m) if bp > f64::from(m) => Err(format!("{line} (p95 above {m} ms)")),
+            _ => Ok(line),
+        }
     }
 
     /// Copy project `path` (relative to the script) into the out folder, so

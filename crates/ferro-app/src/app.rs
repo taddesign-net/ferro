@@ -318,6 +318,10 @@ pub struct FerroApp {
     pub(crate) texture: Option<egui::TextureId>,
     pub(crate) scene: SceneCache,
     pub(crate) snap_scene: Option<(Document, Vec<ElementId>, SnapScene)>,
+    /// The last tool preview: (view document, command, result). A tool
+    /// asks for the same preview every frame while the pointer rests;
+    /// regenerating a large model each time costs tens of ms.
+    pub(crate) preview_memo: Option<(Document, AnyCommand, design_options::PreviewResult)>,
     /// Open MEP connectors of the snap document, for the MEP tools (ADR 0019 §12).
     pub(crate) connector_scene: Option<(Document, ferro_snap::connector::ConnectorScene)>,
     pub(crate) selection: HashSet<ElementId>,
@@ -489,6 +493,7 @@ impl FerroApp {
             texture: None,
             scene: SceneCache::default(),
             snap_scene: None,
+            preview_memo: None,
             connector_scene: None,
             selection: HashSet::new(),
             show_voids: false,

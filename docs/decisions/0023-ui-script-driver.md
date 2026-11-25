@@ -26,8 +26,9 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
    disturb a run.
 3. **Steps.** A script is a JSON array of `{"do": "<kind>", ...}` (or
    `{"steps": [...]}`): `wait_frames`, `wait_idle`, `move`, `click`,
-   `double_click`, `drag`, `scroll`, `key`, `text`, `click_registry`,
-   `click_label`, `run_command`, `open`, `screenshot`, `assert`, `quit`.
+   `double_click`, `drag`, `scroll`, `pinch`, `key`, `text`,
+   `click_registry`, `click_label`, `run_command`, `open`, `screenshot`,
+   `assert`, `perf_start`, `perf_report`, `quit`.
    Positions are window points `[x, y]` or `{"viewport": [fx, fy]}`, a
    fraction of the viewport. `cmd` is Command on macOS and Ctrl elsewhere.
    Unknown kinds and fields are errors (exit code 2 before the window opens).
@@ -48,9 +49,15 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
 7. **Setup.** `open` copies the file into the out folder first, so autosave
    never writes a fixture. `run_command` runs an `AnyCommand` through the
    same path as a button (one undo step).
-8. **Result.** One line per step in `log.txt`, then `PASS` or `FAIL`. The
+8. **Frame times.** `perf_start` starts recording; `perf_report label
+   [max_ms]` logs, under `label`, the frames since: build ms (start of the
+   frame's input to the end of the UI pass, viewport scene included) and the
+   interval between frames, mean / p95 / max, also appended to
+   `<out>/perf.txt`. It fails when the p95 build time exceeds `max_ms`.
+   `pinch factor at [frames]` sends `frames` trackpad zoom events.
+9. **Result.** One line per step in `log.txt`, then `PASS` or `FAIL`. The
    process exits 0 only when every step and assert passed.
-9. **Tooling.** `scripts/ui-run` builds the app, runs a script with a scratch
+10. **Tooling.** `scripts/ui-run` builds the app, runs a script with a scratch
    `FERRO_HOME` and prints the out folder. Example scripts live in `qa/ui/`,
    fixtures in `qa/ui/fixtures/`.
 
