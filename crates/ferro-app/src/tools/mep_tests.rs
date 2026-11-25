@@ -310,7 +310,7 @@ fn a_cursor_behind_a_typed_length_keeps_the_run_previewed() {
     // typed length past the cursor, the rubber band turned back, the
     // preview was refused and the run showed as bare lines. The refusal
     // stays (a click there is refused) but the picks so far are previewed.
-    let mut h = h();
+    let h = h();
     let mut t = tool(ToolKind::Pipe, "pipe.chain");
     h.ground(&mut t, 0.0, 0.0);
     h.ground(&mut t, 4000.0, 0.0);
