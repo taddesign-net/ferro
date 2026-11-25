@@ -36,7 +36,9 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
    the on-screen rect of every registry button they draw (`ui/drawn.rs`),
    keyed by registry id; Ribbon tabs as `tab:<name>`, the arrow part of a
    split button as `<head>:arrow` (the main part is `<head>`), a group
-   collapsed for width as `group:<caption>`. `click_registry` clicks
+   collapsed for width as `group:<caption>`, an Options Bar control as
+   `opt:<label>` (`opt:multiple`, `opt:angle`, `opt:apply_angle`, no label
+   for `click_label`). `click_registry` clicks
    the centre of a rect drawn in the last two passes; `click_label` clicks the
    one recorded widget with that label and fails when there are none or
    several. Widgets outside the registry are clicked by position.

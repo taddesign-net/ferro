@@ -17,10 +17,15 @@
 //!   *Cancel* undoes them.
 //! * Camera moves are never undo steps (Revit): only *Save camera* writes
 //!   the camera into the view.
+//! * Undo brings back the selection from before the step, redo the one
+//!   after it (Revit keeps what was being worked on selected), minus
+//!   elements that no longer exist ([`SelectionSteps`]).
 
 use super::{design_options, python, FerroApp};
 use crate::ui::registry;
 use eframe::egui::{self, Event, Key};
+use ferro_core::ElementId;
+use std::collections::HashSet;
 
 /// What an undo / redo key press asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,11 +80,20 @@ pub fn step_label(name: &str) -> String {
     if !is_code {
         return name.to_string();
     }
-    let mut hits = registry::ENTRIES
+    let hits: Vec<&str> = registry::ENTRIES
         .iter()
-        .filter(|e| e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_)));
-    if let (Some(e), None) = (hits.next(), hits.next()) {
-        return e.search_label().to_string();
+        .filter(|e| e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_)))
+        .map(|e| e.search_label())
+        .collect();
+    let verb = name.split('_').next().unwrap_or(name);
+    let chosen = match hits.as_slice() {
+        [one] => Some(*one),
+        // Several functions run it (Copy and Paste both run
+        // `copy_elements`): the one named for the command's verb.
+        many => many.iter().copied().find(|l| l.eq_ignore_ascii_case(verb)),
+    };
+    if let Some(label) = chosen {
+        return label.to_string();
     }
     let words = name.replace('_', " ");
     let mut c = words.chars();
@@ -99,7 +113,92 @@ pub struct EditBase {
     pub redo: usize,
 }
 
+/// The selection around one undo step, kept by the app beside the session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SelectionStep {
+    /// The step's name in the session, to notice a stack changed elsewhere.
+    name: String,
+    before: Vec<ElementId>,
+    after: Vec<ElementId>,
+}
+
+/// The selection before and after each undo step, by undo depth, so undo
+/// and redo restore it. Steps are noticed by watching the undo depth once
+/// per frame, which covers every path that runs a command.
+#[derive(Debug, Clone, Default)]
+pub struct SelectionSteps {
+    /// Entry `i` belongs to the step that made the undo depth `i + 1`.
+    steps: Vec<Option<SelectionStep>>,
+    seen_depth: usize,
+    seen: Vec<ElementId>,
+}
+
+fn sorted(sel: &HashSet<ElementId>) -> Vec<ElementId> {
+    let mut v: Vec<ElementId> = sel.iter().copied().collect();
+    v.sort();
+    v
+}
+
+impl SelectionSteps {
+    /// Record the steps added since the last call (`names` most recent
+    /// first, as [`Session::undo_names`]), with the selection then and now.
+    ///
+    /// [`Session::undo_names`]: ferro_core::Session::undo_names
+    pub fn observe(&mut self, names: &[&str], sel: &HashSet<ElementId>) {
+        let depth = names.len();
+        let now = sorted(sel);
+        if depth > self.seen_depth {
+            self.steps.truncate(self.seen_depth);
+            for d in self.seen_depth..depth {
+                self.steps.push(Some(SelectionStep {
+                    name: names[depth - 1 - d].to_string(),
+                    before: self.seen.clone(),
+                    after: now.clone(),
+                }));
+            }
+        } else if depth < self.seen_depth {
+            self.steps.truncate(depth);
+        }
+        self.seen_depth = depth;
+        self.seen = now;
+    }
+
+    /// Accept the undo depth and selection after an undo or redo without
+    /// recording a step (the entries stay for redo).
+    pub fn moved(&mut self, depth: usize, sel: &HashSet<ElementId>) {
+        self.seen_depth = depth;
+        self.seen = sorted(sel);
+    }
+
+    /// The selection to show after undoing back to `depth`: the one before
+    /// the step that made `depth + 1`, when that step is `name`.
+    pub fn before(&self, depth: usize, name: &str) -> Option<&[ElementId]> {
+        match self.steps.get(depth) {
+            Some(Some(s)) if s.name == name => Some(&s.before),
+            _ => None,
+        }
+    }
+
+    /// The selection to show after redoing up to `depth` (≥ 1): the one
+    /// after the step that made it, when that step is `name`.
+    pub fn after(&self, depth: usize, name: &str) -> Option<&[ElementId]> {
+        match self.steps.get(depth.checked_sub(1)?) {
+            Some(Some(s)) if s.name == name => Some(&s.after),
+            _ => None,
+        }
+    }
+}
+
 impl FerroApp {
+    /// Notice undo steps added since the last frame (see [`SelectionSteps`]).
+    pub(crate) fn observe_selection_steps(&mut self) {
+        let names = self.session.undo_names();
+        if self.session.in_group() {
+            return;
+        }
+        self.sel_steps.observe(&names, &self.selection);
+    }
+
     /// Undo one step (Ctrl+Z, Quick Access Undo, the `undo` tool).
     pub(crate) fn undo(&mut self) {
         self.undo_steps(1);
@@ -224,17 +323,21 @@ impl FerroApp {
             self.say(msg, false);
             return;
         }
+        self.observe_selection_steps();
         let mut names = Vec::new();
+        let mut restore = None;
         for _ in 0..n.min(allowed) {
-            let Some(name) = self.session.undo_name().map(step_label) else {
+            let Some(raw) = self.session.undo_name().map(str::to_string) else {
                 break;
             };
             if self.session.undo().is_none() {
                 break;
             }
-            names.push(name);
+            let depth = self.session.undo_depth();
+            restore = self.sel_steps.before(depth, &raw).map(<[_]>::to_vec);
+            names.push(step_label(&raw));
         }
-        self.after_history_move("Undo", &names);
+        self.after_history_move("Undo", &names, restore);
     }
 
     /// Redo `n` steps (the Quick Access redo list).
@@ -251,26 +354,42 @@ impl FerroApp {
             self.say("Nothing to redo", false);
             return;
         }
+        self.observe_selection_steps();
         let mut names = Vec::new();
+        let mut restore = None;
         for _ in 0..n.min(allowed) {
-            let Some(name) = self.session.redo_name().map(step_label) else {
+            let Some(raw) = self.session.redo_name().map(str::to_string) else {
                 break;
             };
             if self.session.redo().is_none() {
                 break;
             }
-            names.push(name);
+            let depth = self.session.undo_depth();
+            restore = self.sel_steps.after(depth, &raw).map(<[_]>::to_vec);
+            names.push(step_label(&raw));
         }
-        self.after_history_move("Redo", &names);
+        self.after_history_move("Redo", &names, restore);
     }
 
-    /// Redraw, forget a Move-copy that can no longer be amended, say what
-    /// moved and autosave.
-    fn after_history_move(&mut self, verb: &str, names: &[String]) {
+    /// Redraw, forget a Move-copy that can no longer be amended, restore
+    /// the step's selection (`restore`, else keep what still exists), say
+    /// what moved and autosave.
+    fn after_history_move(
+        &mut self,
+        verb: &str,
+        names: &[String],
+        restore: Option<Vec<ElementId>>,
+    ) {
         self.refresh_view();
         self.last_copy = None;
+        if let Some(sel) = restore {
+            self.selection = sel.into_iter().collect();
+            self.sub_sel.clear();
+        }
         let doc = design_options::view_doc(&self.session, &self.options);
         self.selection.retain(|id| doc.contains(*id));
+        self.sel_steps
+            .moved(self.session.undo_depth(), &self.selection);
         match names {
             [] => return,
             [one] => self.say(format!("{verb} {one}"), false),
@@ -360,10 +479,51 @@ mod tests {
         assert_eq!(registry::platform_shortcut("", true), "");
     }
 
+    fn sel(ids: &[u64]) -> HashSet<ElementId> {
+        ids.iter().map(|i| ElementId(*i)).collect()
+    }
+
+    #[test]
+    fn selection_steps_restore_before_on_undo_and_after_on_redo() {
+        let mut s = SelectionSteps::default();
+        s.observe(&[], &sel(&[1]));
+        // Delete of 1: the selection empties in the same frame.
+        s.observe(&["delete_elements"], &sel(&[]));
+        assert_eq!(s.before(0, "delete_elements"), Some(&[ElementId(1)][..]));
+        assert_eq!(s.after(1, "delete_elements"), Some(&[][..]));
+        // A step from elsewhere with the same depth is not trusted.
+        assert_eq!(s.before(0, "move_elements"), None);
+        // Undo then redo keep the entries; a new step replaces them.
+        s.moved(0, &sel(&[1]));
+        s.moved(1, &sel(&[]));
+        s.moved(0, &sel(&[1]));
+        s.observe(&["move_elements"], &sel(&[1]));
+        assert_eq!(s.before(0, "delete_elements"), None);
+        assert_eq!(s.before(0, "move_elements"), Some(&[ElementId(1)][..]));
+    }
+
+    #[test]
+    fn selection_steps_degenerate_depths() {
+        let mut s = SelectionSteps::default();
+        assert_eq!(s.after(0, "x"), None);
+        assert_eq!(s.before(5, "x"), None);
+        // Two steps in one frame share the frame's selections.
+        s.observe(&["b", "a"], &sel(&[2]));
+        assert_eq!(s.before(0, "a"), Some(&[][..]));
+        assert_eq!(s.after(2, "b"), Some(&[ElementId(2)][..]));
+        // Steps merged away (depth drops without undo) are forgotten.
+        s.observe(&["merged"], &sel(&[2]));
+        assert_eq!(s.after(2, "b"), None);
+    }
+
     #[test]
     fn step_labels_read_like_the_ribbon() {
         assert_eq!(step_label("move_elements"), "Move");
         assert_eq!(step_label("rotate_elements"), "Rotate");
+        assert_eq!(step_label("copy_elements"), "Copy");
+        assert_eq!(step_label("mirror_elements"), "Mirror");
+        assert_eq!(step_label("align_elements"), "Align");
+        assert_eq!(step_label("delete_elements"), "Delete");
         assert_eq!(step_label("set_view"), "Set view");
         assert_eq!(step_label("AI proposal (Wall)"), "AI proposal (Wall)");
         assert_eq!(step_label("Edit Form Box"), "Edit Form Box");

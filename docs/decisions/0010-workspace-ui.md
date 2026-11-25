@@ -404,9 +404,10 @@ replaces the matching parts of §6 (g) and the views rules of chapter 3.11.
    "Cmd+Z" on macOS.
 2. **One action, one step, named for people.** Status ("Undo Move"),
    Undo / Redo tooltips and the lists below use the label of the Ribbon
-   function that runs the command when exactly one does, else the command
-   in words ("Set view"); names already in words ("AI proposal (Wall)")
-   are kept.
+   function that runs the command when exactly one does (when several do,
+   the one named for the command's verb: Copy, not Paste, for
+   `copy_elements`), else the command in words ("Set view"); names already
+   in words ("AI proposal (Wall)") are kept. "Done: Move" messages too.
 3. **Unfinished input first.** Undo first cancels a handle or section
    grip drag, then takes the last point of a drawing tool (chain or
    drawing method) or drops other unfinished tool input; only then does it
@@ -430,6 +431,11 @@ replaces the matching parts of §6 (g) and the views rules of chapter 3.11.
    row marks it and every newer one, a click undoes (or redoes) them in one
    go, redrawn and autosaved once. The undo list stays live while a command
    runs, like Undo.
+8. **Selection follows the step** (QA, M7): undo selects what was selected
+   before the step, redo what was selected after it (undoing a Delete
+   selects the elements again), minus elements that no longer exist. The
+   app keeps these selections beside the undo stack (`SelectionSteps`);
+   a step it did not see keeps the current selection.
 
 Alternatives considered: a document change outside the undo stack for the
 camera (undo snapshots would revert it, and chapter 4.8 keeps the camera

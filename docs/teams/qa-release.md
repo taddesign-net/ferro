@@ -54,7 +54,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
   `run_command command` (an `AnyCommand` object), `open path` (relative to the
   script; a copy is opened), `screenshot name`, `assert` with any of
-  `selection_count`, `element_count`, `undo_label`, `redo_label`, `tool_active`,
+  `selection_count`, `element_count`, `undo_label`, `redo_label` (the name people
+  read, "Move", as in the status bar), `tool_active`,
   `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
   since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
   above `max_ms`), and `quit`.
@@ -86,6 +87,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - 2d8081c: Windows CRLF broke snapshots.
 - M5-17 (SolidCraft "naming corpus"): the corpus catches kernel regressions that unit tests miss.
 - eab2de2: the scenario list went stale after a rebase. Re-run it after every rebase.
+- M7 QA (modify): egui popups (type-to-search, the undo list) fade in over egui's animation time, and a script's frames are a few ms each, so a screenshot 5 or 30 frames after opening one shows it almost transparent. Wait about 200 frames before a popup screenshot. `undo_label` / `redo_label` compare the name people read ("Move"), not the command id.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.

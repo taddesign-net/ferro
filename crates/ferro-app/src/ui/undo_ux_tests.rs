@@ -404,3 +404,43 @@ fn undo_ux_copy_amend_only_amends_the_copy() {
     assert_eq!(h.boxes(), 1);
     assert_eq!(h.app.session.undo_depth(), 1);
 }
+
+/// A Move whose element was picked by the base-point click (nothing
+/// selected) leaves it selected (Revit); undo brings back the empty
+/// selection from before, redo the moved element.
+#[test]
+#[ignore]
+fn undo_ux_moved_elements_stay_selected_and_follow_undo() {
+    let mut h = Harness::new("movesel");
+    let b = h.make_box(0.0);
+    h.app.selection.clear();
+    h.frames(1);
+    assert!(h.run(
+        "move_elements",
+        json!({"elements": [b.0], "vector": {"x": 2000, "y": 0, "z": 0}}),
+    ));
+    h.frames(1);
+    assert!(h.app.selection.contains(&b) && h.app.selection.len() == 1);
+    h.chord(Key::Z, Modifiers::COMMAND);
+    assert!(
+        h.app.selection.is_empty(),
+        "undo restores the empty selection"
+    );
+    h.chord(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT);
+    assert!(h.app.selection.contains(&b), "redo selects the moved box");
+}
+
+/// Pin and Unpin are undo steps named for their buttons, not "Set pinned".
+#[test]
+#[ignore]
+fn undo_ux_pin_steps_are_named_pin_and_unpin() {
+    let mut h = Harness::new("pin");
+    let _ = h.make_box(0.0);
+    h.app.pin_selection(true);
+    assert_eq!(h.app.session.undo_name(), Some("Pin"));
+    assert_eq!(h.last_message(), "Done: Pin");
+    h.app.pin_selection(false);
+    assert_eq!(h.app.session.undo_name(), Some("Unpin"));
+    h.app.undo();
+    assert_eq!(h.app.session.redo_name(), Some("Unpin"));
+}

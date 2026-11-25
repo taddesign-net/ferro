@@ -45,6 +45,12 @@ pub fn arrow_key(head: &str) -> String {
     format!("{head}:arrow")
 }
 
+/// The key of Options Bar control `label`: `opt:` and the label in lower
+/// case with `_` for spaces (`opt:multiple`, `opt:apply_angle`).
+pub fn option_key(label: &str) -> String {
+    format!("opt:{}", label.to_lowercase().replace(' ', "_"))
+}
+
 /// The key of Ribbon group `caption` collapsed into one dropdown
 /// (`group:build`).
 pub fn group_key(caption: &str) -> String {

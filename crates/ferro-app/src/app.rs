@@ -438,6 +438,8 @@ pub struct FerroApp {
     /// Undo and redo depths when editing was entered: undo stops there,
     /// Finish merges the steps after it, Cancel undoes them.
     pub(crate) edit_base: history::EditBase,
+    /// The selection around each undo step, restored by undo and redo.
+    pub(crate) sel_steps: history::SelectionSteps,
     /// The edited element was converted to Direct while editing (banner note).
     pub(crate) converted_direct: Option<ElementId>,
     /// Meshes of a transform tool's result, drawn as a ghost beside the
@@ -561,6 +563,7 @@ impl FerroApp {
             tool_options: ToolOptions::default(),
             search: Default::default(),
             edit_base: Default::default(),
+            sel_steps: Default::default(),
             converted_direct: None,
             ghost: Default::default(),
             dimmed: Default::default(),
@@ -670,6 +673,31 @@ impl FerroApp {
     }
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
+        self.run_as(cmd, None)
+    }
+
+    /// Run `cmd` as one undo step named `label` ("Pin", "Unpin") when the
+    /// command name alone does not say what was done (`set_pinned` does
+    /// both); `None` names it for the command ([`history::step_label`]).
+    pub(crate) fn run_as(&mut self, cmd: AnyCommand, label: Option<&str>) -> bool {
+        let opened = match label {
+            Some(l) if self.python.is_none() && !self.session.in_group() => {
+                self.session.begin_group(l, self.ctx())
+            }
+            _ => false,
+        };
+        let ok = self.run_inner(cmd, label);
+        if opened {
+            if ok {
+                self.end_group();
+            } else {
+                self.session.cancel_group();
+            }
+        }
+        ok
+    }
+
+    fn run_inner(&mut self, cmd: AnyCommand, label: Option<&str>) -> bool {
         if self.python.is_some() {
             self.hold_for_script(python::UserAction::Run(cmd));
             return false;
@@ -702,6 +730,15 @@ impl FerroApp {
             && !self.session.in_group()
             && self.phase_for_new_elements().is_some()
             && self.session.begin_group(name, self.ctx());
+        // Revit keeps transformed elements selected, also when Move picked
+        // its element by the base-point click instead of a selection.
+        let transformed = match &cmd {
+            AnyCommand::MoveElements(c) => Some(c.elements.clone()),
+            AnyCommand::RotateElements(c) => Some(c.elements.clone()),
+            AnyCommand::ScaleElements(c) => Some(c.elements.clone()),
+            AnyCommand::MirrorElements(c) if !c.copy => Some(c.elements.clone()),
+            _ => None,
+        };
         let result = self.execute_here(cmd);
         if grouped {
             match &result {
@@ -732,16 +769,19 @@ impl FerroApp {
                     // The edit's first command clears the redo steps from before it.
                     self.edit_base.redo = 0;
                 }
+                let label = label.map_or_else(|| history::step_label(name), str::to_string);
                 if let Some(w) = o.warnings.first() {
-                    self.say(format!("{name}: {}", w.message), false);
+                    self.say(format!("{label}: {}", w.message), false);
                 } else {
-                    self.say(format!("Done: {name}"), false);
+                    self.say(format!("Done: {label}"), false);
                 }
                 // New elements become the selection; deleted ones leave it.
                 self.selection.retain(|id| !o.changed.deleted.contains(id));
                 if !o.changed.added.is_empty() {
                     self.selection = o.changed.added.iter().copied().collect();
                     self.warn_if_cut_away(&o.changed.added);
+                } else if let Some(moved) = transformed {
+                    self.selection = moved.into_iter().collect();
                 }
                 self.autosave();
                 true
@@ -1985,6 +2025,7 @@ impl eframe::App for FerroApp {
         self.sync_view();
         self.sync_view_control();
         self.poll_chat();
+        self.observe_selection_steps();
         self.shortcuts(&ctx);
         let title = format!(
             "Ferro — {}{}",
@@ -2001,6 +2042,7 @@ impl eframe::App for FerroApp {
         );
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
         crate::ui::show(self, ui, frame);
+        self.observe_selection_steps();
         if let Some(mut run) = self.ui_script.take() {
             run.after_frame(self, &ctx);
             self.ui_script = Some(run);
