@@ -724,8 +724,8 @@ pub fn mep_curve_body(
     mep_curve_body_cached(doc, e, c, None)
 }
 
-/// [`mep_curve_body`] with the rail sweep of a curved MEP curve kept in
-/// `cache` (the same body; sweeping a flex rail is the costly part of
+/// [`mep_curve_body`] with the built body kept in `cache`, keyed by section
+/// and path (the same body; sweeping a flex rail is the costly part of
 /// regenerating).
 pub(crate) fn mep_curve_body_cached(
     doc: &Document,
