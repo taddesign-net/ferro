@@ -794,6 +794,11 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-17.11 integrator: wave 3 merged into the registry (ADR 0022 amendment 1): free 3D tools, Level tool, foundations menu, MEP runs and fittings group, curve edits menu, worksets, temporary hide / isolate targets, `TAB_ROW` (one AI button), `VIEW_CONTROL_BAR` with `Run::Bar`; AI tab entries removed @agent-integrator · branch `m7/wave3`
     - accept: `cargo test -p ferro-app registry` passes (every tool, target, palette entry, app command and MCP tool has an entry or an `ELSEWHERE` row; the bar draws every bar entry); `ui_smoke` and `ux_one_ai_button_opens_the_setup` pass
     - verify: a non-author opens the release build and sees Structure › Foundation menu, Systems runs, Modify › Curves and the bar tooltips
+  - [x] M7-17.12 app-ui: Ribbon laid out like Revit (ADR 0022 amendment 2): control kinds large / split / stack / rows (small split, small menu, combo, check) / icon rows / separator, title bar with dialog launcher, groups collapse from the right instead of scrolling; tabs in Revit's order with Insert, Massing & Site and Add-ins (renamed from Plugins), Modify last; every tab rearranged panel by panel; 70 new entries (11 split and dropdown heads, Switch Windows, Close Inactive, 57 pending with reasons; the unused Foundation menu head removed), 40 new icons @agent-app-ui · branch `m7/w4-ribbon-revit`
+    - accept: `cargo test -p ferro-app registry` passes (`menus_and_slots_are_well_formed`, `disabled_items_carry_a_reason_and_are_on_a_tab`, `tabs_follow_revit_order`, `collapse_plan_folds_the_last_groups_first`); `viewport_does_not_move_with_the_ribbon` passes with no tab overflowing at 1024 and 1440 pt and every disabled Ribbon entry giving a reason
+    - verify: a non-author opens every tab at 1440 pt, opens the Wall and Roof split arrows, opens a collapsed group (Datum on Architecture) and the Manage › Settings launcher
+  - [ ] M7-17.13 app-ui: slide-out panels (Revit) for rarely used rows, if the owner wants them
+  - [ ] M7-17.14 app-ui: split buttons remember the last variant used (Revit), if the owner wants it
 
 ## Later (from the foundation review)
 

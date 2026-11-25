@@ -168,3 +168,72 @@ every branch:
   editing, MEP Properties rows, flex routing and connect, systems, trim)
   are `ELSEWHERE` gaps with their tasks; `MAX_GAPS` became 68 at this
   merge and may again only go down.
+
+## Amendment 2 (wave 4: Ribbon laid out like Revit)
+
+The owner asked for the tool layout "exactly like Revit, from big icons to
+stacked icons — learn from Revit". This copies the *arrangement* only:
+Ferro's own icons (ADR 0011 §5), names and drawing; no Autodesk asset.
+
+- **Control kinds.** `Slot` gains Revit's controls: `Split(head, ids)` (a
+  large split button: the head is a `Run::Menu` entry giving label and
+  icon, the top part runs `ids[0]`, the arrow lists all `ids`), `Rows` of
+  `Small` controls (small button, small split, small menu, combo box, check
+  box), `Icons` (one to three rows of icon-only 16 pt buttons, label in the
+  tooltip) and `Separator`. `Large` draws a 32 pt icon with its label on
+  one or two lines, small buttons a 16 pt icon. A combo box lists entries
+  with an on state and shows the one that is on; a check box needs an entry
+  with an on state (`AppCommand::is_on`).
+- **Group title bar.** Each `RibbonGroup` draws its caption in a title bar
+  under its controls; `.launcher(id)` adds the dialog launcher arrow, which
+  runs entry `id` (Manage › Settings opens Project settings). `.when(f)`
+  replaces the struct literal for groups shown only for a selection.
+- **Collapsing instead of scrolling.** The Ribbon keeps its fixed height.
+  When a tab does not fit, its groups collapse from the right, only as many
+  as needed (`ribbon::collapse_plan`), each into one large dropdown with
+  the group's caption that opens the whole group below it (Revit). Widths
+  are measured when a group is drawn and estimated before. The horizontal
+  scroll bar stays only as the last resort for a window narrower than all
+  groups collapsed. This closes "may come later" in ADR 0010 amendment §3.
+- **Tabs in Revit's order:** Architecture, Structure, Systems, **Insert**,
+  Annotate, **Massing & Site**, Collaborate, View, Manage, **Add-ins**,
+  Modify, then the contextual *Modify | <Category>*. *Add-ins* is the
+  former *Plugins* tab: Revit's tab name; the concept stays `Plugin`
+  (glossary). Modify moved to the end, as in Revit.
+- **Panels in Revit's order.** Architecture: Build (Wall ▾, Door, Window,
+  Component ▾, Column ▾, Roof ▾, Ceiling, Floor ▾, curtain system / grid /
+  mullion), Circulation (Railing ▾, Ramp, Stair), Model, Room & Area,
+  Opening, Datum, Work Plane. Structure: Structure (Beam, Wall ▾, Column ▾
+  with structural first, Floor ▾, Truss, Brace), Foundation (Isolated,
+  Wall, Slab), Reinforcement, Datum, Work Plane. Systems: HVAC, Plumbing &
+  Piping, Electrical, Fittings, Work Plane. Insert: Link, Import, Load from
+  Library. Annotate: Dimension ▾, Text, Tag ▾. Massing & Site: the free 3D
+  drawing tools, Model by Face, Model Site. View: Graphics, Create (3D View
+  ▾, Section, Callout, Section Box…), Navigate, Windows (Switch Windows,
+  Close Inactive, Tile Views, Reset layout, Panels). Manage: Settings
+  (launcher), Phasing, Design Options. Modify and the contextual tab:
+  Properties, Clipboard, Geometry (Cut, Join ▾ as a small split, Paint,
+  Demolish, booleans), Modify (Align; Move / Copy / Rotate; icon rows
+  Offset, Mirror, Trim/Extend, Split Element, Array, Scale, Pin, Unpin,
+  Delete), View (Hide in View ▾), Measure, Create; the contextual tab adds
+  Wall, Fittings and Curves when walls, MEP curves or model lines are
+  selected.
+- **Missing functions are shown, disabled with their reason** (team rule):
+  57 `pending` entries (structural wall, by-face hosting, curtain
+  elements, ramp, model text, model group (D-71), areas, openings, work
+  planes, trusses, braces, reinforcement, MEP fittings by hand, flex runs,
+  MEP equipment, links, CAD import, angular / radial / spot dimensions,
+  Tag All, site, Visibility/Graphics, Thin Lines, camera, callout, tiled
+  views, Project Parameters, Cut, Match Type, Trim/Extend, Split Element,
+  Array, Create Similar). Each names the ADR or task it waits for. Two
+  functions are new: *Switch Windows* (a widget listing the open View tabs)
+  and *Close Inactive* (`AppCommand::CloseInactiveViews`, closes every View
+  tab but the active one). The unused *Foundation* menu head was removed.
+- **Tests.** `menus_and_slots_are_well_formed` checks every new kind (split
+  and combo heads are `Run::Menu`, splits offer a choice, rows and icon rows
+  are 1–3 high, combo and check items have an on state, launchers run an
+  entry); `disabled_items_carry_a_reason_and_are_on_a_tab`;
+  `tabs_follow_revit_order`; `collapse_plan_folds_the_last_groups_first`;
+  the ignored `viewport_does_not_move_with_the_ribbon` also asserts that no
+  tab overflows at 1024 and 1440 pt and that every disabled Ribbon entry
+  gives a reason.

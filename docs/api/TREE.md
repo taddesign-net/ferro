@@ -793,12 +793,15 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - fn `of_target` — The entry that runs keymap target `t` (tools included).
 - fn `invoke` — Run entry `e` as a click on its button does.
 - const `ENTRIES` — Every user-facing function. Order is the palette's tie order.
-- enum `Slot` — One column of a Ribbon group.
+- enum `Slot` — One column of a Ribbon group, in Revit's control kinds.
+- enum `Small` — One row of a [`Slot::Rows`] column.
+- fn `Small::ids` — Every entry id the row shows.
 - fn `Slot::ids` — Every entry id the slot shows.
-- struct `RibbonGroup` — A Ribbon group: caption and columns, shown when `when` holds.
+- fn `Slot::first` — The entry whose icon stands for the slot (a collapsed group's icon).
+- struct `RibbonGroup` — A Ribbon group (Revit *panel*): caption, columns and title bar.
 - struct `TabLayout` — The groups of one Ribbon tab.
 - const `SELECT_GROUP` — The group at the start of every tab: Modify ends the running command.
-- const `RIBBON` — Every Ribbon tab and its groups (the contextual tab last).
+- const `RIBBON` — Every Ribbon tab and its groups, the contextual tab last.
 - fn `groups_of` — The groups of `tab`.
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
 - const `VIEW_CONTROL_BAR` — The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
@@ -817,23 +820,25 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - const `TAB_ROW` — Height of the tab row, points.
 - const `PANEL` — Height of the ribbon panel (groups and captions), points.
 - const `HEIGHT` — The whole Ribbon's fixed height, points.
-- enum `RibbonTab` — A tab of the Ribbon.
+- enum `RibbonTab` — A tab of the Ribbon, in Revit's order (ADR 0022 amendment 2).
 - fn `RibbonTab::label` — Tab label.
 - struct `RibbonState` — Which tab is shown, and what to go back to when the contextual tab
 - fn `update_contextual` — Select the contextual tab when the selection becomes non-empty, and go
 - fn `contextual_label` — *Modify | <Category>*: the selection's category, or "Multi-Select".
 - fn `frame` — The Ribbon's panel frame (no vertical margin: the rows have fixed
-- fn `large_button` — A large Ribbon button: 28 pt icon over its label. Disabled buttons
-- fn `small_button` — A small Ribbon button (icon and label on one line), stacked three
+- fn `large_button` — A large Ribbon button: 32 pt icon over its label. Disabled buttons
+- fn `small_button` — A small Ribbon button (16 pt icon and label on one line), stacked
 - fn `large_dropdown` — A large button that opens a menu below it.
 - fn `small_dropdown` — A small button that opens a menu below it.
-- fn `stack` — Up to three small buttons stacked in one column of a group.
-- fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
+- fn `stack` — Up to three rows stacked in one column of a group.
+- fn `group` — A Ribbon group (Revit panel): its buttons, the title bar with the
+- fn `collapse_plan` — Which groups to collapse so that the tab fits `avail` points: the last
 - fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `level_widget` — *Level*: name, elevation and Create (a `create_level` command).
 - fn `wall_joins_widget` — *Wall joins*: allow or disallow joins at each end of the selected wall.
 - fn `panels_widget` — *Panels*: a checkbox per dock panel.
 - fn `plugins_widget` — *Plugins*: the plugin commands menu with New / Install / Reload / Manage.
+- fn `switch_windows_widget` — *Switch Windows*: the open views; picking one shows it (Revit Switch
 - fn `plugin_commands_widget` — The loaded plugins' panel commands as buttons.
 - fn `recent_widget` — *Recent*: the recently opened projects (File menu).
 - fn `quit_widget` — *Quit*: close the window (File menu).

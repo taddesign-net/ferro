@@ -33,7 +33,9 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
    *View* (display styles, section, View Cube / orbit settings, panels),
    *Manage* (project settings, materials, phases, design options, keymap),
    *Plugins* (the *AI* tab was replaced by one *AI* button, third AI
-   amendment below). When the selection
+   amendment below; the tabs were rearranged in Revit's order, *Massing*
+   became *Massing & Site* and *Plugins* became *Add-ins* in ADR 0022
+   amendment 2). When the selection
    is non-empty a contextual tab *Modify | <Category>* is added and selected.
    The menu bar is folded into a File (application) button at the left of
    the ribbon.
@@ -126,7 +128,9 @@ of §3 and §5.
    so the viewport does not move when the selection changes. Groups that do
    not fit the window width scroll horizontally (mouse wheel or the scroll
    bar); they never wrap or grow vertically. Collapsing groups into
-   dropdown buttons, as Revit does, may come later.
+   dropdown buttons, as Revit does, may come later. (Done in ADR 0022
+   amendment 2: groups collapse from the right; the scroll bar is only the
+   last resort.)
 4. **View tabs** (glossary). Above the viewport, inside the *Viewport* dock
    tab, a tab bar shows one View tab per open View (3D, plan, section), as
    Revit's document tabs. A click activates the view (camera, cut, display
