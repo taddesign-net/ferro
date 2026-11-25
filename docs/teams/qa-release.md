@@ -56,6 +56,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   script; a copy is opened), `screenshot name`, `assert` with any of
   `selection_count`, `element_count`, `undo_label`, `redo_label` (the name people
   read, "Move", as in the status bar), `tool_active`,
+  `edit_state` (`none`, `form`, `type`, `element`),
   `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
   since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
   above `max_ms`), and `quit`.

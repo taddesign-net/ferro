@@ -411,8 +411,22 @@ impl FerroApp {
             && !double_click
             && resp.clicked_by(PointerButton::Primary)
             && !ctx.input(|i| i.modifiers.alt)
+            && super::type_edit::auto_edit_freely(self, snap_res)
         {
-            super::type_edit::auto_edit_freely(self, snap_res);
+            // The element is a Form now, with its own faces: snap again so
+            // this same click lands on the face (drawing on it) instead of
+            // the plane under the old wall / floor.
+            if let Some(p) = hover {
+                let sc = SnapScene::from_document(self.doc(), &moving);
+                let settings = SnapSettings {
+                    ground_z: level.map(|l| l.1).unwrap_or(0.0),
+                    reference: self.ref_dir,
+                    ..Default::default()
+                };
+                snap_res = snap(&sc, &ray, [p.x, p.y], &fc, self.tool.anchor(), &settings);
+                self.snap_scene = Some((self.doc().clone(), moving.clone(), sc));
+                self.last_snap = snap_res;
+            }
         }
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);

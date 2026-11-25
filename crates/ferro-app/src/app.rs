@@ -1169,16 +1169,33 @@ impl FerroApp {
             return;
         }
         match self.path.clone() {
-            Some(p) => match ferro_io::save_fro(&p, self.session.doc(), self.session.journal()) {
-                Ok(()) => {
-                    self.store = FroStore::open(&p).ok();
-                    self.saved = self.session.doc().clone();
-                    self.note_recent(&p);
-                    self.say(format!("Saved {}", p.display()), false);
-                }
-                Err(e) => self.say(format!("Save failed: {e}"), true),
-            },
+            Some(p) => {
+                // Close the autosave connection first: save_fro renames a
+                // new file over `p`, and a connection still open on the old
+                // one would checkpoint its WAL (`<p>-wal`, named by path)
+                // into the new file on close and corrupt it.
+                self.store = None;
+                self.save_to(&p)
+            }
             None => self.save_as(),
+        }
+    }
+
+    /// Write the document to `p` and reopen the autosave store on it.
+    fn save_to(&mut self, p: &std::path::Path) {
+        match ferro_io::save_fro(p, self.session.doc(), self.session.journal()) {
+            Ok(()) => {
+                self.store = FroStore::open(p).ok();
+                self.saved = self.session.doc().clone();
+                self.note_recent(p);
+                self.say(format!("Saved {}", p.display()), false);
+            }
+            Err(e) => {
+                // Keep autosaving to the file still there (never create
+                // an empty one).
+                self.store = p.exists().then(|| FroStore::open(p).ok()).flatten();
+                self.say(format!("Save failed: {e}"), true);
+            }
         }
     }
 
@@ -2096,5 +2113,65 @@ pub(crate) fn first_code(text: &str) -> &str {
         head
     } else {
         "message"
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Open a `.fro`, edit (autosave writes to it), Save, edit again: the
+    /// file stays a valid database with every change. Saving used to leave
+    /// the autosave connection on the replaced file, whose WAL then
+    /// corrupted the new one.
+    #[test]
+    fn save_after_open_keeps_the_file_readable() {
+        let dir = std::env::temp_dir().join(format!("ferro-save-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        std::env::set_var("FERRO_HOME", &dir);
+        let path = dir.join("p.fro");
+        let _ = std::fs::remove_file(&path);
+        let mut s = ferro_core::Session::new(
+            ferro_core::model::Document::new("t"),
+            Box::new(ferro_core::ops::SequentialIds::new(1)),
+        );
+        let boxed = |x: f64| {
+            AnyCommand::from_tool(
+                "create_box",
+                &json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+            )
+            .expect("args")
+        };
+        for i in 0..40 {
+            s.execute(
+                boxed(2000.0 * i as f64),
+                &ferro_core::ops::ExecContext::user(),
+            )
+            .expect("box");
+        }
+        ferro_io::save_fro(&path, s.doc(), s.journal()).expect("fixture");
+
+        let ctx = egui::Context::default();
+        let mut app = FerroApp::with_context(&ctx, None);
+        app.open_path(path.clone());
+        assert!(app.store.is_some(), "autosave store open");
+        // Autosaved edits leave the old file's pages in its WAL.
+        let ids: Vec<ElementId> = app.doc().elements().map(|e| e.id).step_by(2).collect();
+        let delete =
+            AnyCommand::from_tool("delete_elements", &json!({ "elements": ids })).expect("args");
+        assert!(app.run(delete));
+        assert!(app.run(boxed(-2000.0)));
+        app.save();
+        assert!(app.run(boxed(4000.0)));
+        app.autosave();
+        let n = app.doc().len();
+        drop(app);
+        FroStore::open(&path)
+            .and_then(|st| st.check())
+            .expect("the saved file is an intact database");
+        let (doc, _) = ferro_io::load_fro(&path).expect("file still loads");
+        assert_eq!(doc.len(), n, "every change is in the file");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -33,6 +33,8 @@ Not a drawing tool; no Tab.
 - Only the edited element (or the type's instances) can be picked; faces
   and edges of other elements are not picked by tools (their points still
   snap), so tools act on the edited element only.
+  Double-clicking a ghosted element does nothing but say "Finish (FE) or
+  cancel (Esc) this edit before editing another element".
 - The edited element (the Form, the element, or the instance
   double-clicked in Type editing) is emphasised: stronger accent tint and
   a thick accent outline (`emphasized`, `SceneCache::emphasis`); the

@@ -61,6 +61,8 @@ pub enum Check {
     RedoLabel(String),
     /// The running tool: its registry id (`wall`) or label (`Wall`).
     ToolActive(String),
+    /// The double-click editing state: `none`, `form`, `type` or `element`.
+    EditState(String),
     /// No crash report was written since the script started.
     NoPanic,
 }
@@ -74,6 +76,7 @@ pub struct Checks {
     pub undo_label: Option<String>,
     pub redo_label: Option<String>,
     pub tool_active: Option<String>,
+    pub edit_state: Option<String>,
     /// `true` checks that nothing panicked.
     #[serde(default)]
     pub no_panic: bool,
@@ -97,6 +100,9 @@ impl Checks {
         }
         if let Some(s) = &self.tool_active {
             v.push(Check::ToolActive(s.clone()));
+        }
+        if let Some(s) = &self.edit_state {
+            v.push(Check::EditState(s.clone()));
         }
         if self.no_panic {
             v.push(Check::NoPanic);

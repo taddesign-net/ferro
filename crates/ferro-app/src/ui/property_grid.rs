@@ -144,6 +144,31 @@ const TMB: &[&str] = &["top", "middle", "bottom"];
 const ARROWS: &[&str] = &["arrow", "dot", "tick", "none"];
 const BASIS: &[&str] = &["paper", "model"];
 
+const LOCATION_LINES: &[&str] = &[
+    "wall_centerline",
+    "core_centerline",
+    "finish_exterior",
+    "finish_interior",
+];
+
+const WALL: &[Field] = &[
+    b(
+        "Location line",
+        "/location_line",
+        "location_line",
+        RowValue::Choice(LOCATION_LINES),
+    ),
+    b("Base offset", "/base_offset", "base_offset", LEN),
+    keep(
+        b("Top constraint", "/top/level", "top_level", RowValue::Level),
+        &[("top_offset", "/top/offset")],
+    ),
+    b("Top offset", "/top/offset", "top_offset", LEN),
+    b("Unconnected height", "/top/height", "height", LEN),
+];
+
+const FLOOR: &[Field] = &[b("Height offset", "/offset", "offset", LEN)];
+
 const OPENING: &[Field] = &[
     b("Position", "/position", "position", LEN),
     b("Width", "/width", "width", LEN),
@@ -566,6 +591,8 @@ fn schema(e: &Element) -> Option<(&'static str, &'static str, &'static [Field])>
         })
     };
     Some(match &e.body {
+        B::Wall(_) => ("set_wall", "wall", WALL),
+        B::Floor(_) => ("set_floor", "floor", FLOOR),
         B::Opening(_) => ("set_opening", "opening", OPENING),
         B::Column(_) => ("set_column", "column", COLUMN),
         B::Beam(_) => ("set_beam", "beam", BEAM),
@@ -857,7 +884,7 @@ pub fn sibling_types(doc: &Document, t: &Element) -> Vec<(ElementId, String)> {
                 && o.category == t.category
                 && o.as_family_type().map(|f| f.family) == family
         })
-        .map(|o| (o.id, o.label()))
+        .map(|o| (o.id, crate::ui::element_label(o)))
         .collect();
     v.sort_by(|a, b| a.1.cmp(&b.1));
     v
@@ -995,7 +1022,7 @@ fn choices(doc: &Document, kind: RowValue, owner: ElementId) -> Vec<(ElementId, 
             }
             _ => false,
         })
-        .map(|e| (e.id, e.label()))
+        .map(|e| (e.id, crate::ui::element_label(e)))
         .collect();
     v.sort_by(|a, b| a.1.cmp(&b.1));
     v
@@ -1021,7 +1048,10 @@ fn quantity_drag(
         } else {
             0.1
         })
-        .suffix(format!(" {}", unit.symbol));
+        .suffix(format!(" {}", unit.symbol))
+        // Typed values apply on Enter / focus loss, not per keystroke
+        // (one command and one undo step per edit).
+        .update_while_editing(false);
     if let Some(n) = units::decimals(u, spec) {
         d = d.fixed_decimals(n as usize);
     }
@@ -1052,11 +1082,18 @@ impl FerroApp {
             }
             let key = egui::Id::unique(("ferro_property_grid", salt, i, &row.label, row.command));
             ui.label(&row.label);
+            // The value cell, for the UI script driver: `prop:<label>`
+            // ("prop:unconnected_height", ADR 0023).
+            let note_id = format!("prop:{}", row.label.to_lowercase().replace(' ', "_"));
+            let note = |ui: &egui::Ui, r: &egui::Response| {
+                crate::ui::drawn::note(ui, &note_id, &row.label, r.rect);
+            };
             let new = match row.kind {
                 RowValue::Quantity(spec) => {
                     let current = row.value.as_f64().unwrap_or(0.0);
                     let mut v: f64 = ui.ctx().data(|d| d.get_temp(key)).unwrap_or(current);
                     let r = quantity_drag(ui, &u, spec, &mut v);
+                    note(ui, &r);
                     if r.dragged() {
                         ui.ctx().data_mut(|d| d.insert_temp(key, v));
                         None
@@ -1088,6 +1125,7 @@ impl FerroApp {
                         .data(|d| d.get_temp(key))
                         .unwrap_or(current.clone());
                     let r = ui.text_edit_singleline(&mut buf);
+                    note(ui, &r);
                     if r.lost_focus() {
                         ui.ctx().data_mut(|d| d.remove::<String>(key));
                         (buf != current).then(|| {
@@ -1111,13 +1149,20 @@ impl FerroApp {
                 RowValue::Choice(names) => {
                     let current = row.value.as_str().unwrap_or_default().to_string();
                     let mut chosen = current.clone();
-                    egui::ComboBox::from_id_salt(key)
+                    let r = egui::ComboBox::from_id_salt(key)
                         .selected_text(pretty(&chosen))
                         .show_ui(ui, |ui| {
                             for n in names {
-                                ui.selectable_value(&mut chosen, n.to_string(), pretty(n));
+                                let r = ui.selectable_value(&mut chosen, n.to_string(), pretty(n));
+                                crate::ui::drawn::note(
+                                    ui,
+                                    &format!("{note_id}:{n}"),
+                                    &pretty(n),
+                                    r.rect,
+                                );
                             }
                         });
+                    note(ui, &r.response);
                     (chosen != current).then(|| json!(chosen))
                 }
                 RowValue::Level | RowValue::Material | RowValue::SystemType => {
@@ -1127,7 +1172,12 @@ impl FerroApp {
                         .iter()
                         .find(|(id, _)| Some(id.0) == current)
                         .map(|(_, n)| n.clone())
-                        .unwrap_or_else(|| "—".into());
+                        // No level: a top with its own height (Revit's
+                        // "Unconnected").
+                        .unwrap_or_else(|| match (row.kind, current) {
+                            (RowValue::Level, None) => "Unconnected".into(),
+                            _ => "—".into(),
+                        });
                     let mut chosen = current;
                     egui::ComboBox::from_id_salt(key)
                         .selected_text(shown)

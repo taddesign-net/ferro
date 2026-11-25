@@ -240,6 +240,30 @@ pub fn set_type_cmd(
     }
 }
 
+/// Record `r` for the UI script driver under `id` (ADR 0023) and return it.
+fn noted(ui: &egui::Ui, r: egui::Response, id: &str, label: &str) -> egui::Response {
+    crate::ui::drawn::note(ui, id, label, r.rect);
+    r
+}
+
+/// The singular noun before "types" ("Wall types", "Floor types").
+fn type_noun(category: Category) -> String {
+    match category {
+        Category::Walls => "Wall".into(),
+        Category::Floors => "Floor".into(),
+        c => crate::ui::category_label(c),
+    }
+}
+
+/// "now uses" for one element, "now use" for several.
+fn uses(n: usize) -> &'static str {
+    if n == 1 {
+        "now uses"
+    } else {
+        "now use"
+    }
+}
+
 fn plural(n: usize, one: &str) -> String {
     if n == 1 {
         format!("1 {one}")
@@ -255,6 +279,16 @@ fn plural(n: usize, one: &str) -> String {
 /// enters Form editing; a wall / floor (or a type) enters Type editing
 /// with the element selected; anything else enters element editing.
 pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
+    // A ghosted element cannot be picked while editing, so it cannot be
+    // double-clicked into either (Revit Edit Group): editing it would
+    // carry this edit's steps into the next one.
+    if app.editing.is_some() && !editable(app, element) {
+        app.say(
+            "Finish (FE) or cancel (Esc) this edit before editing another element",
+            false,
+        );
+        return;
+    }
     let target = edit_target(app.doc(), element);
     if target.is_some() {
         app.end_command();
@@ -285,11 +319,14 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
             app.editing = Some(EditState::Element(e));
             app.sub_sel.clear();
             app.selection = std::iter::once(e).collect();
+            // Its grips and Properties edit it: show Properties, not a
+            // Type panel left open by an earlier type edit.
+            open_panel(app, DockPanel::Properties);
             let opening = app
                 .doc()
                 .get(e)
                 .is_some_and(|x| matches!(x.body, ElementBody::Opening(_)));
-            let name = app.doc().get(e).map(|x| x.label()).unwrap_or_default();
+            let name = edited_label(app, e);
             app.say(
                 if opening {
                     format!("Editing {name}: grips and Properties act on it (doors and windows have no types yet); FE or Enter finishes, Esc cancels")
@@ -330,7 +367,11 @@ pub fn cancel(app: &mut FerroApp) {
     leave(app);
     if n > 0 {
         app.say(
-            format!("Editing cancelled: {n} change(s) undone (Ctrl+Shift+Z brings them back)"),
+            format!(
+                "Editing cancelled: {} undone ({} brings them back)",
+                plural(n, "change"),
+                crate::ui::registry::platform_shortcut("Ctrl+Shift+Z", cfg!(target_os = "macos"))
+            ),
             false,
         );
     }
@@ -370,14 +411,36 @@ pub fn finish(app: &mut FerroApp) {
 
 /// The undo step name of the current edit.
 fn edit_step_name(app: &FerroApp) -> String {
-    let label = |id: ElementId| app.doc().get(id).map(|e| e.label()).unwrap_or_default();
     let name = match app.editing {
-        Some(EditState::Form(e)) => format!("Edit Form {}", label(e)),
-        Some(EditState::Type { type_id, .. }) => format!("Edit type {}", label(type_id)),
-        Some(EditState::Element(e)) => format!("Edit {}", label(e)),
+        Some(EditState::Form(e)) | Some(EditState::Element(e)) => {
+            format!("Edit {}", edited_label(app, e))
+        }
+        Some(EditState::Type { type_id, .. }) => {
+            let t = app
+                .doc()
+                .get(type_id)
+                .map(|e| e.label())
+                .unwrap_or_default();
+            format!("Edit type {t}")
+        }
         None => "Edit".to_string(),
     };
     name.trim_end().to_string()
+}
+
+/// How the banner, messages and undo step name the edited element:
+/// "Form Box" / "Form #12" for a Form, else its name or "Walls #6".
+fn edited_label(app: &FerroApp, id: ElementId) -> String {
+    let Some(e) = app.doc().get(id) else {
+        return String::new();
+    };
+    let form = e.as_form().is_some() && app.converted_direct != Some(id);
+    match &e.name {
+        Some(n) if form => format!("Form {n}"),
+        None if form => format!("Form {}", e.id),
+        Some(n) => n.clone(),
+        None => crate::ui::element_label(e),
+    }
 }
 
 /// Leave editing without touching the undo steps (the edited element is
@@ -542,16 +605,11 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         None => return,
         Some(EditState::Form(e)) if app.converted_direct == Some(e) => format!(
             "Editing {}  —  Converted to Direct · Make parametric to revert  —",
-            app.doc().get(e).map(|x| x.label()).unwrap_or_default()
+            edited_label(app, e)
         ),
-        Some(EditState::Form(e)) => format!(
-            "Editing Form {}  —",
-            app.doc().get(e).map(|x| x.label()).unwrap_or_default()
-        ),
-        Some(EditState::Element(e)) => format!(
-            "Editing {}  —",
-            app.doc().get(e).map(|x| x.label()).unwrap_or_default()
-        ),
+        Some(EditState::Form(e)) | Some(EditState::Element(e)) => {
+            format!("Editing {}  —", edited_label(app, e))
+        }
         Some(EditState::Type { type_id, .. }) => {
             let n = instances_of(app.doc(), type_id).len();
             format!(
@@ -597,11 +655,15 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     };
     let size = Vec2::new(text_w + free_w + button_w + cancel_w + 42.0, 30.0);
     let top = viewport_rect.top() + 10.0;
-    let rect = egui::Rect::from_min_size(
-        egui::pos2(viewport_rect.center().x - size.x / 2.0, top),
-        size,
-    )
-    .intersect(viewport_rect.shrink(4.0));
+    // Centred in the part left of the View Cube when it fits there.
+    let left_of_cube = crate::ui::view_cube::cube_box(viewport_rect).left() - 8.0;
+    let cx = if left_of_cube - viewport_rect.left() >= size.x + 8.0 {
+        (viewport_rect.left() + left_of_cube) / 2.0
+    } else {
+        viewport_rect.center().x
+    };
+    let rect = egui::Rect::from_min_size(egui::pos2(cx - size.x / 2.0, top), size)
+        .intersect(viewport_rect.shrink(4.0));
     if rect.width() < 40.0 {
         return;
     }
@@ -641,6 +703,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             .corner_radius(CornerRadius::same(11)),
         )
         .on_hover_text("Leave editing and keep the changes (FE or Enter)");
+    let resp = noted(ui, resp, "edit:finish", button);
     // A check mark drawn as lines (the UI font may lack the glyph).
     let c = egui::pos2(b_rect.left() + 13.0, b_rect.center().y);
     painter.line(
@@ -669,6 +732,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             .on_hover_text(
                 "Freeze this element's shape and edit it like a Form: draw on its faces, push / pull, move faces and edges (category, type and data stay; Properties › Make parametric goes back)",
             );
+        let r = noted(ui, r, "edit:free", free_label);
         if r.clicked() {
             edit_freely(app, e);
         }
@@ -681,6 +745,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
                 .corner_radius(CornerRadius::same(11)),
         )
         .on_hover_text("Leave editing and undo the changes made while editing (Esc)");
+    let cancel = noted(ui, cancel, "edit:cancel", cancel_label);
     if cancel.clicked() {
         self::cancel(app);
     }
@@ -737,12 +802,14 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         match editing {
             Some(_) => {
-                ui.label(RichText::new(format!("Editing {category} types")).strong());
+                ui.label(RichText::new(format!("Editing {} types", type_noun(category))).strong());
             }
             None => {
                 ui.label(RichText::new("Types").strong());
                 for c in TYPED_CATEGORIES {
-                    if ui.selectable_label(c == category, c.to_string()).clicked() {
+                    let label = crate::ui::category_label(c);
+                    let r = ui.selectable_label(c == category, &label);
+                    if noted(ui, r, &format!("types:{c}"), &label).clicked() {
                         ui.ctx().data_mut(|d| d.insert_temp(browse_id(), c));
                     }
                 }
@@ -778,7 +845,13 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
     let types = types_of(app.doc(), category);
     let counts = instance_counts(app.doc());
     if types.is_empty() {
-        ui.label(RichText::new(format!("No {category} types in this project yet.")).weak());
+        ui.label(
+            RichText::new(format!(
+                "No {} types in this project yet.",
+                type_noun(category)
+            ))
+            .weak(),
+        );
         return;
     }
     let mut switch_to = None;
@@ -861,6 +934,7 @@ fn type_card(
                 egui::Id::unique(("ferro_type_card", type_id)),
                 Sense::click(),
             );
+            let r = noted(ui, r, &format!("type:{}", e.label()), &e.label());
             if r.clicked() && !edited {
                 clicked = true;
             }
@@ -1002,25 +1076,23 @@ fn edited_body(
     };
     let mut duplicate = false;
     let mut swap = false;
+    let mut focus_rename = false;
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .button("Duplicate")
-            .on_hover_text(
-                "Create a copy of this type (create_wall_type / create_floor_type) and edit it",
-            )
-            .clicked()
-        {
+        let r = ui.button("Duplicate").on_hover_text(
+            "Create a copy of this type (create_wall_type / create_floor_type) and edit it",
+        );
+        if noted(ui, r, "type:duplicate", "Duplicate").clicked() {
             duplicate = true;
         }
-        if ui
+        let r = ui
             .selectable_label(draft.rename.is_some(), "Rename")
-            .on_hover_text("Rename this type (set_wall_type / set_floor_type)")
-            .clicked()
-        {
+            .on_hover_text("Rename this type (set_wall_type / set_floor_type)");
+        if noted(ui, r, "type:rename", "Rename").clicked() {
             draft.rename = match draft.rename {
                 Some(_) => None,
                 None => Some(e.name.clone().unwrap_or_default()),
             };
+            focus_rename = draft.rename.is_some();
         }
         let tip = if swappable.is_empty() {
             format!("Select {category} of another type first")
@@ -1030,15 +1102,14 @@ fn edited_body(
                 plural(swappable.len(), "selected element")
             )
         };
-        if ui
+        let r = ui
             .add_enabled(
                 !swappable.is_empty(),
                 egui::Button::new("Swap selected instances to this type"),
             )
             .on_hover_text(&tip)
-            .on_disabled_hover_text(&tip)
-            .clicked()
-        {
+            .on_disabled_hover_text(&tip);
+        if noted(ui, r, "type:swap", "Swap selected instances to this type").clicked() {
             swap = true;
         }
     });
@@ -1046,8 +1117,12 @@ fn edited_body(
     if let Some(buf) = draft.rename.as_mut() {
         ui.horizontal(|ui| {
             let r = ui.add(egui::TextEdit::singleline(buf).desired_width(160.0));
+            if focus_rename {
+                r.request_focus();
+            }
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.button("OK").clicked() || enter {
+            let ok = ui.button("OK");
+            if noted(ui, ok, "type:rename_ok", "OK").clicked() || enter {
                 rename_to = Some(buf.trim().to_string());
             }
             if ui.button("Cancel").clicked() {
@@ -1158,11 +1233,10 @@ fn edited_body(
     let changed = draft.layers != structure.layers;
     let mut apply = false;
     ui.horizontal(|ui| {
-        if ui
+        let r = ui
             .small_button("+ Layer")
-            .on_hover_text("Add a finish layer on the interior / bottom side")
-            .clicked()
-        {
+            .on_hover_text("Add a finish layer on the interior / bottom side");
+        if noted(ui, r, "type:add_layer", "+ Layer").clicked() {
             draft.layers.push(CompoundLayer {
                 function: LayerFunction::Finish,
                 thickness: ferro_core::Length::from_mm(10.0),
@@ -1178,14 +1252,13 @@ fn edited_body(
                  regenerate, one undo step",
                 plural(count, "instance")
             );
-            if ui
+            let r = ui
                 .add(
                     egui::Button::new(RichText::new("Apply layers").color(Color32::WHITE))
                         .fill(accent),
                 )
-                .on_hover_text(tip)
-                .clicked()
-            {
+                .on_hover_text(tip);
+            if noted(ui, r, "type:apply", "Apply layers").clicked() {
                 apply = true;
             }
             if ui.button("Revert").clicked() {
@@ -1280,13 +1353,19 @@ fn type_params(app: &mut FerroApp, ui: &mut egui::Ui, e: &Element) {
 /// Run `cmds` as one undo step named `name`, keeping the selection; all
 /// or nothing. Returns whether every command succeeded.
 fn run_group(app: &mut FerroApp, name: &str, cmds: Vec<AnyCommand>) -> bool {
+    in_group(app, name, |app| cmds.into_iter().all(|c| app.run(c)))
+}
+
+/// Run `f` as one undo step named `name`, keeping the selection; all or
+/// nothing (`f` returns whether it succeeded).
+fn in_group(app: &mut FerroApp, name: &str, f: impl FnOnce(&mut FerroApp) -> bool) -> bool {
     if app.python.is_some() {
         app.say("Wait for the running script to finish", true);
         return false;
     }
     let keep = app.selection.clone();
     let opened = app.session.begin_group(name, app.ctx());
-    let ok = cmds.into_iter().all(|c| app.run(c));
+    let ok = f(app);
     if opened {
         if ok {
             app.end_group();
@@ -1306,7 +1385,7 @@ fn rename(app: &mut FerroApp, category: Category, type_id: ElementId, name: &str
     }
     if type_named(doc, category, name).is_some() {
         app.say(
-            format!("A {category} type named {name} already exists"),
+            format!("A {} type named {name} already exists", type_noun(category)),
             true,
         );
         return;
@@ -1335,14 +1414,48 @@ fn duplicate_type(
         .map(|e| e.label())
         .unwrap_or_default();
     let name = unique_type_name(app.doc(), category, &format!("{base} 2"));
-    if run_group(
-        app,
-        "Duplicate type",
-        vec![create_type_cmd(category, name.clone(), layers)],
-    ) {
+    // As in Revit, the selected instances take the new type.
+    let mut picked: Vec<ElementId> = {
+        let doc = app.doc();
+        app.selection
+            .iter()
+            .copied()
+            .filter(|id| doc.get(*id).is_some_and(|e| e.type_id == Some(type_id)))
+            .collect()
+    };
+    picked.sort();
+    let made = in_group(app, "Duplicate type", |app| {
+        if !app.run(create_type_cmd(category, name.clone(), layers)) {
+            return false;
+        }
+        let Some(t) = type_named(app.doc(), category, &name) else {
+            return false;
+        };
+        picked.iter().all(|e| {
+            app.run(
+                SetElementType {
+                    element: *e,
+                    element_type: t,
+                }
+                .into(),
+            )
+        })
+    });
+    if made {
         if let Some(t) = type_named(app.doc(), category, &name) {
             enter_type(app, category, t);
-            app.say(format!("Created type {name}"), false);
+            app.say(
+                if picked.is_empty() {
+                    format!("Created type {name}")
+                } else {
+                    format!(
+                        "Created type {name}; {} {} it",
+                        plural(picked.len(), "selected element"),
+                        uses(picked.len())
+                    )
+                },
+                false,
+            );
         }
     }
 }
@@ -1360,7 +1473,11 @@ fn swap_to(app: &mut FerroApp, type_id: ElementId, elements: &[ElementId]) {
         .collect();
     if run_group(app, "Swap type", cmds) {
         app.say(
-            format!("{} now use this type", plural(elements.len(), "element")),
+            format!(
+                "{} {} this type",
+                plural(elements.len(), "element"),
+                uses(elements.len())
+            ),
             false,
         );
     }
@@ -1618,6 +1735,16 @@ mod tests {
         assert_eq!(ghost_alpha(&app, wall_b), Some(GHOST_TYPE));
         assert!(highlighted(&app).is_some_and(|h| h.contains(&walls_a[1])));
         assert_eq!(app.scene.ghost.get(&wall_b), Some(&GHOST_TYPE));
+        // A ghosted wall of another type cannot be double-clicked into.
+        on_double_click(&mut app, wall_b);
+        assert_eq!(
+            app.editing,
+            Some(EditState::Type {
+                category: Category::Walls,
+                type_id: a
+            }),
+            "still editing type A"
+        );
 
         // Apply new layers: same name, instances moved, one undo step.
         apply_layers(
@@ -1676,12 +1803,22 @@ mod tests {
             .expect("st")
             .layers
             .clone();
+        app.selection = [walls_a[0]].into_iter().collect();
+        let depth = app.session.undo_depth();
         duplicate_type(&mut app, Category::Walls, a, layers);
         let copy = type_named(app.doc(), Category::Walls, "A 2").expect("copy");
         assert!(matches!(app.editing, Some(EditState::Type { type_id, .. }) if type_id == copy));
+        assert_eq!(
+            instances_of(app.doc(), copy),
+            vec![walls_a[0]],
+            "the selected instance takes the copy, as in Revit"
+        );
+        assert_eq!(app.session.undo_depth(), depth + 1, "one undo step");
         app.selection = [wall_b].into_iter().collect();
         swap_to(&mut app, copy, &[wall_b]);
-        assert_eq!(instances_of(app.doc(), copy), vec![wall_b]);
+        let mut both = vec![walls_a[0], wall_b];
+        both.sort();
+        assert_eq!(instances_of(app.doc(), copy), both);
         assert!(app.selection.contains(&wall_b), "selection kept");
         frames(&mut app, 2);
 

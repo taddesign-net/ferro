@@ -42,6 +42,24 @@ impl FroStore {
         })
     }
 
+    /// SQLite's `integrity_check` of the file. Fails with
+    /// `ferro.io.sqlite` and SQLite's first findings when the database is
+    /// damaged (e.g. replaced while another connection had it open).
+    pub fn check(&self) -> Result<(), IoError> {
+        let mut st = self.conn.prepare("PRAGMA integrity_check")?;
+        let found: Vec<String> = st
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<Result<_, _>>()?;
+        if found.len() == 1 && found[0] == "ok" {
+            Ok(())
+        } else {
+            Err(IoError::new(
+                "ferro.io.sqlite",
+                found.into_iter().take(3).collect::<Vec<_>>().join("; "),
+            ))
+        }
+    }
+
     /// Write everything (replacing the file's contents) in one transaction.
     pub fn write_all(&mut self, doc: &Document, journal: &[JournalEntry]) -> Result<(), IoError> {
         let tx = self.conn.transaction()?;
@@ -193,7 +211,9 @@ fn write_meta(tx: &rusqlite::Transaction, doc: &Document) -> Result<(), IoError>
 }
 
 /// Save a complete `.fro` file. Writes to a temporary file first and renames,
-/// so a crash never leaves a half-written file.
+/// so a crash never leaves a half-written file. Drop any [`FroStore`] open on
+/// `path` first: its WAL (`<path>-wal`) would otherwise be applied to the new
+/// file and damage it.
 pub fn save_fro(path: &Path, doc: &Document, journal: &[JournalEntry]) -> Result<(), IoError> {
     let tmp = path.with_extension("fro.tmp");
     let _ = std::fs::remove_file(&tmp);
@@ -237,6 +257,24 @@ mod tests {
         for e in s.doc().elements() {
             assert_eq!(doc.find_uid(e.uid).unwrap().body, e.body);
         }
+    }
+
+    #[test]
+    fn check_passes_a_saved_file_and_fails_a_damaged_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.fro");
+        let s = sample();
+        save_fro(&path, s.doc(), s.journal()).unwrap();
+        FroStore::open(&path).unwrap().check().unwrap();
+        // Overwrite the second page (a table's b-tree) with noise.
+        let mut bytes = std::fs::read(&path).unwrap();
+        let page = 4096.min(bytes.len() / 2);
+        for b in bytes.iter_mut().skip(page).take(page) {
+            *b = 0xA5;
+        }
+        std::fs::write(&path, bytes).unwrap();
+        let err = FroStore::open(&path).and_then(|st| st.check());
+        assert_eq!(err.err().map(|e| e.code), Some("ferro.io.sqlite"));
     }
 
     #[test]

@@ -613,6 +613,8 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
     let kind = app.tool.kind;
     if kind == ToolKind::Select {
         let what = match app.editing {
+            // A wall or floor converted to Direct is still that element.
+            Some(EditState::Form(e)) if app.converted_direct == Some(e) => "Editing element",
             Some(EditState::Form(_)) => "Editing Form",
             Some(EditState::Type { .. }) => "Editing type",
             Some(EditState::Element(_)) => "Editing element",
@@ -620,13 +622,14 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         };
         ui.label(RichText::new(what).strong().color(theme.primary));
         ui.separator();
-        ui.label(
-            RichText::new(
-                "Click to select · drag right: window, left: crossing · Shift adds / removes · \
-                 double-click edits · type a letter to find a command",
-            )
-            .weak(),
-        );
+        let hint = if app.editing.is_some() {
+            "Only what is edited can be picked · Push/Pull or a drawing tool on it edits it freely · \
+             FE or Enter finishes · Esc cancels and undoes the edit"
+        } else {
+            "Click to select · drag right: window, left: crossing · Shift adds / removes · \
+             double-click edits · type a letter to find a command"
+        };
+        ui.label(RichText::new(hint).weak());
         return;
     }
     let chip = egui::Frame::new()

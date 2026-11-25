@@ -140,7 +140,7 @@ pub fn contextual_label(app: &FerroApp) -> String {
         .filter_map(|id| app.doc().get(*id).map(|e| e.category));
     let first: Option<Category> = cats.next();
     match first {
-        Some(c) if cats.all(|x| x == c) => format!("Modify | {c}"),
+        Some(c) if cats.all(|x| x == c) => format!("Modify | {}", super::category_label(c)),
         _ => "Modify | Multi-Select".into(),
     }
 }
