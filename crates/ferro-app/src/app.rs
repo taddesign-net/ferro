@@ -1384,7 +1384,10 @@ impl FerroApp {
         // Esc first cancels an edit handle drag / radial menu or a section
         // grip drag; then it ends the command; then it leaves editing;
         // then it clears the selection (so Esc twice always clears it).
+        // An open dropdown (an Options Bar Type / System / Size list)
+        // takes the Esc for itself and closes; the command keeps running.
         if pressed(Key::Escape)
+            && !egui::Popup::is_any_open(ctx)
             && !crate::ui::handles::cancel(self)
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()

@@ -15,9 +15,12 @@ use crate::units;
 use eframe::egui::{self, Align, Layout, Margin, RichText, Vec2};
 use ferro_core::algo::CornerStyle;
 use ferro_core::model::bim::LocationLine;
-use ferro_core::model::mep::{HorizontalJustification, MepSize, VerticalJustification};
+use ferro_core::model::mep::{
+    HorizontalJustification, MepSize, SystemClassification, VerticalJustification,
+};
 use ferro_core::model::project_settings::ProjectUnits;
 use ferro_core::model::{Category, ElementBody};
+use ferro_core::ops::mep_commands::CreateMepSystemType;
 use ferro_core::ElementId;
 
 /// Height of the Options Bar, points.
@@ -246,7 +249,10 @@ fn option_ui(app: &mut FerroApp, ui: &mut egui::Ui, o: ToolOption) -> Option<f64
         | ToolOption::MepJustification
         | ToolOption::MepInherit => {
             if let Some(t) = MepTool::of(app.tool.kind) {
-                mep_option_ui(app, ui, o, t, &mut opts.mep[t.index()]);
+                let add = mep_option_ui(app, ui, o, t, &mut opts.mep[t.index()]);
+                if let Some(c) = add {
+                    opts.mep[t.index()].system_type = add_system_type(app, t, c);
+                }
             }
         }
         ToolOption::Distance => {
@@ -391,6 +397,64 @@ fn curve_option_ui(ui: &mut egui::Ui, u: &ProjectUnits, o: ToolOption, c: &mut C
     }
 }
 
+/// Revit's template name of a system type of classification `c`, offered
+/// by the System list before the document has one.
+fn standard_system_name(c: SystemClassification) -> Option<&'static str> {
+    use SystemClassification as S;
+    Some(match c {
+        S::SupplyHydronic => "Hydronic Supply",
+        S::ReturnHydronic => "Hydronic Return",
+        S::DomesticHotWater => "Domestic Hot Water",
+        S::DomesticColdWater => "Domestic Cold Water",
+        S::Sanitary => "Sanitary",
+        S::Vent => "Vent",
+        S::Storm => "Storm",
+        S::FireProtectionWet => "Fire Protection Wet",
+        S::FireProtectionDry => "Fire Protection Dry",
+        S::FireProtectionPreAction => "Fire Protection Pre-Action",
+        S::FireProtectionOther => "Fire Protection Other",
+        S::OtherPipe => "Other",
+        S::SupplyAir => "Supply Air",
+        S::ReturnAir => "Return Air",
+        S::ExhaustAir => "Exhaust Air",
+        S::OtherAir => "Other Air",
+        _ => return None,
+    })
+}
+
+/// The standard system types of the tool's domain the document lacks
+/// (no system type of that name yet), in classification order.
+fn missing_system_types(
+    existing: &[(ElementId, String)],
+    t: MepTool,
+) -> Vec<(SystemClassification, &'static str)> {
+    SystemClassification::ALL
+        .iter()
+        .filter(|c| c.domain() == t.domain())
+        .filter_map(|c| standard_system_name(*c).map(|n| (*c, n)))
+        .filter(|(_, n)| !existing.iter().any(|e| e.1 == *n))
+        .collect()
+}
+
+/// Create the standard system type of classification `c` (one
+/// `create_mep_system_type`) and return it, for the System list.
+fn add_system_type(app: &mut FerroApp, t: MepTool, c: SystemClassification) -> Option<ElementId> {
+    let name = standard_system_name(c)?;
+    let cmd = CreateMepSystemType {
+        category: None,
+        name: name.into(),
+        classification: c,
+        abbreviation: None,
+        material: None,
+        ifc_predefined: None,
+    };
+    app.run(cmd.into());
+    system_types(app, t)
+        .into_iter()
+        .find(|x| x.1 == name)
+        .map(|x| x.0)
+}
+
 /// The MEP system types of the tool's domain, sorted by name.
 fn system_types(app: &FerroApp, t: MepTool) -> Vec<(ElementId, String)> {
     let mut v: Vec<(ElementId, String)> = app
@@ -424,14 +488,17 @@ fn rectangular(app: &FerroApp, t: MepTool, o: &crate::tools::MepOptions) -> bool
 }
 
 /// One MEP option (ADR 0019 §12): type, system, size, middle elevation,
-/// slope, justification, inherit.
+/// slope, justification, inherit. Returns the classification of a
+/// standard system type picked from the System list that the document
+/// does not have yet (the caller creates it).
 fn mep_option_ui(
     app: &FerroApp,
     ui: &mut egui::Ui,
     o: ToolOption,
     t: MepTool,
     m: &mut crate::tools::MepOptions,
-) {
+) -> Option<SystemClassification> {
+    let mut add = None;
     let u = app.doc().project().settings.units.clone();
     match o {
         ToolOption::MepType => {
@@ -453,6 +520,13 @@ fn mep_option_ui(
                     ui.selectable_value(&mut m.system_type, None, "Undefined");
                     for (id, n) in &types {
                         ui.selectable_value(&mut m.system_type, Some(*id), n);
+                    }
+                    // Revit's template types, added to the document when
+                    // first picked.
+                    for (c, n) in missing_system_types(&types, t) {
+                        if ui.selectable_label(false, n).clicked() {
+                            add = Some(c);
+                        }
                     }
                 });
         }
@@ -589,6 +663,7 @@ fn mep_option_ui(
         }
         _ => {}
     }
+    add
 }
 
 /// Draw the Options Bar ([`HEIGHT`] points, under the Ribbon).
@@ -624,6 +699,54 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         );
         return;
     }
+    // Finish and Cancel first, at the right end: a long row of options
+    // (a pipe's type, system, size, elevation, slope, justification,
+    // inherit) scrolls under them instead of pushing them off screen.
+    let mut end = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::right_to_left(Align::Center)),
+    );
+    if end
+        .button("Cancel")
+        .on_hover_text("End the command (Esc)")
+        .clicked()
+    {
+        app.end_command();
+    }
+    let pending = app.tool.awaiting_confirm() || (kind.is_chain() && app.tool.is_active());
+    if pending
+        && end
+            .button("Finish")
+            .on_hover_text("Finish (FE or Enter)")
+            .clicked()
+    {
+        app.vcb.clear();
+        app.finish_current();
+    }
+    let room = egui::Rect::from_min_max(
+        rect.min,
+        egui::pos2((end.min_rect().left() - 12.0).max(rect.left()), rect.max.y),
+    );
+    let mut row = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(room)
+            .layout(Layout::left_to_right(Align::Center)),
+    );
+    row.set_clip_rect(room);
+    egui::ScrollArea::horizontal()
+        .id_salt("options_bar_row")
+        .show(&mut row, |ui| {
+            ui.set_min_height(room.height());
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                tool_row(app, ui, kind);
+            });
+        });
+}
+
+/// The command's chip, drawing method and options, left to right.
+fn tool_row(app: &mut FerroApp, ui: &mut egui::Ui, kind: ToolKind) {
+    let theme = crate::theme::of(ui);
     let chip = egui::Frame::new()
         .fill(theme.accent)
         .corner_radius(egui::CornerRadius::same(4))
@@ -670,23 +793,4 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         app.vcb = format!("{}°", a.to_degrees());
         app.apply_vcb();
     }
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if ui
-            .button("Cancel")
-            .on_hover_text("End the command (Esc)")
-            .clicked()
-        {
-            app.end_command();
-        }
-        let pending = app.tool.awaiting_confirm() || (kind.is_chain() && app.tool.is_active());
-        if pending
-            && ui
-                .button("Finish")
-                .on_hover_text("Finish (FE or Enter)")
-                .clicked()
-        {
-            app.vcb.clear();
-            app.finish_current();
-        }
-    });
 }
