@@ -289,7 +289,7 @@
   },
   {
    "do": "wait_frames",
-   "n": 40
+   "n": 900
   },
   {
    "do": "screenshot",

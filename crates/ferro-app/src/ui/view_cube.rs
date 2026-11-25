@@ -664,51 +664,64 @@ fn options_menu(app: &mut FerroApp, ui: &mut egui::Ui) {
                  under the cursor, middle drag pans"
             }
         };
-        if ui
+        let r = ui
             .radio(app.settings.orbit_style == s, s.label())
-            .on_hover_text(tip)
-            .clicked()
-        {
+            .on_hover_text(tip);
+        menu_note(ui, s.label(), &r);
+        if r.clicked() {
             app.settings.orbit_style = s;
             save_settings(app);
         }
     }
     ui.separator();
     ui.label(egui::RichText::new("Projection").strong());
-    if ui.radio(!app.camera.parallel, "Perspective").clicked() {
+    let r = ui.radio(!app.camera.parallel, "Perspective");
+    menu_note(ui, "Perspective", &r);
+    if r.clicked() {
         app.camera.parallel = false;
     }
-    if ui.radio(app.camera.parallel, "Parallel").clicked() {
+    let r = ui.radio(app.camera.parallel, "Parallel");
+    menu_note(ui, "Parallel", &r);
+    if r.clicked() {
         app.camera.parallel = true;
     }
     ui.separator();
     let ctx = ui.ctx().clone();
-    if ui.button("Go Home").clicked() {
+    let r = ui.button("Go Home");
+    menu_note(ui, "Go Home", &r);
+    if r.clicked() {
         go_home(app, &ctx);
         ui.close();
     }
-    if ui
+    let r = ui
         .button("Set current view as Home")
-        .on_hover_text("The house button returns to this view (saved for this computer)")
-        .clicked()
-    {
+        .on_hover_text("The house button returns to this view (saved for this computer)");
+    menu_note(ui, "Set current view as Home", &r);
+    if r.clicked() {
         app.settings.home_view = Some(Pose::of(&app.camera).into());
         save_settings(app);
         app.say("Home view set".to_string(), false);
         ui.close();
     }
-    if ui
+    let r = ui
         .add_enabled(
             app.settings.home_view.is_some(),
             egui::Button::new("Reset Home"),
         )
-        .on_hover_text("Home returns to the default 3D view, zoomed to the model")
-        .clicked()
-    {
+        .on_hover_text("Home returns to the default 3D view, zoomed to the model");
+    menu_note(ui, "Reset Home", &r);
+    if r.clicked() {
         app.settings.home_view = None;
         save_settings(app);
         ui.close();
     }
+}
+
+/// Record an options menu line for the UI script driver (ADR 0023) as
+/// `view_cube:item:<label in lower case, spaces as _>`, labelled `label`.
+fn menu_note(ui: &egui::Ui, label: &str, r: &egui::Response) {
+    let key = format!("view_cube:item:{}", label.to_lowercase().replace(' ', "_"));
+    super::drawn::note(ui, &key, label, r.rect);
 }
 
 fn save_settings(app: &mut FerroApp) {

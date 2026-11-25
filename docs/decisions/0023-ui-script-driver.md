@@ -26,10 +26,12 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
    disturb a run.
 3. **Steps.** A script is a JSON array of `{"do": "<kind>", ...}` (or
    `{"steps": [...]}`): `wait_frames`, `wait_idle`, `move`, `click`,
-   `double_click`, `drag`, `scroll`, `key`, `text`, `click_registry`,
+   `double_click`, `drag`, `scroll` (wheel, or `trackpad: true` over
+   `frames` frames), `pinch`, `key`, `text`, `click_registry`,
    `click_label`, `run_command`, `open`, `screenshot`, `assert`, `quit`.
-   Positions are window points `[x, y]` or `{"viewport": [fx, fy]}`, a
-   fraction of the viewport. `cmd` is Command on macOS and Ctrl elsewhere.
+   Positions are window points `[x, y]`, `{"viewport": [fx, fy]}`, a
+   fraction of the viewport, or `{"drawn": id, "offset": [dx, dy]}`, the
+   centre of a recorded widget (a section grip) moved by `offset` points. `cmd` is Command on macOS and Ctrl elsewhere.
    Unknown kinds and fields are errors (exit code 2 before the window opens).
 4. **Clicking by id.** The Ribbon, Tool Strip, Quick Access and tab row record
    the on-screen rect of every registry button they draw (`ui/drawn.rs`),
@@ -38,13 +40,22 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
    collapsed for width as `group:<caption>`. `click_registry` clicks
    the centre of a rect drawn in the last two passes; `click_label` clicks the
    one recorded widget with that label and fails when there are none or
-   several. Widgets outside the registry are clicked by position.
+   several. Viewport widgets record themselves too: View Control Bar
+   `vcb:<id>` and its menu lines `vcb:item:<slug>`, View Cube cells
+   `view_cube:<cell>` (`top`, `top_front_right`), `view_cube:home`,
+   `view_cube:menu`, `view_cube:item:<label>`, section grips
+   `section:plane_grip` / `section:box_grip:<face>`, the section chip's
+   `section:toggle` / `section:clear`, view tabs `view_tab:<label>`,
+   `view_tab:new`. Other widgets are clicked by position.
 5. **Screenshots.** `screenshot` sends `ViewportCommand::Screenshot`; the
    integration returns the composited frame, wgpu viewport included, which
    is saved as PNG (physical pixels).
 6. **Timing.** The app repaints continuously while a script runs. An input
    step is followed by two settle frames (30 after a wheel event, so smooth
    scrolling ends) before the next step; `screenshot` waits for its image.
+   `wait_idle` also waits for View Cube animations, and for at least 10 s
+   before failing: frames are much shorter than a millisecond when the
+   window is hidden.
 7. **Setup.** `open` copies the file into the out folder first, so autosave
    never writes a fixture. `run_command` runs an `AnyCommand` through the
    same path as a button (one undo step).

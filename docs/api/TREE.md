@@ -395,7 +395,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
-- fn `guide_vertex` — A grid / guide vertex (depth-tested normally, hidden by faces).
+- fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
 - fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
 - fn `doc_bounds`
@@ -963,6 +963,7 @@ The active 3D view's section plane and section box in the viewport, drawn the wa
 - struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
 - fn `cut_away` — `true` when all of `b` lies on the side of `plane` that is cut away
 - fn `outline` — The rectangle drawn for `plane`: the model's bounds `b` projected onto
+- fn `grip_anchor` — The point of `plane`'s outline `o` closest to `q` projected onto the
 - fn `along_normal` — Where `ray` passes closest to the line through `c` along `n`, in mm
 - fn `moved` — `plane` moved by `d` mm along its normal.
 - fn `box_face` — The face `face` of `b` (`axis * 2 + side`): its centre and outward normal.
@@ -1077,7 +1078,9 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 - fn `Pose::apply` — Put `cam` in this pose (projection unchanged).
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
+- fn `animating` — Is a View Cube camera animation running? (The UI script driver's
 - fn `go_home` — Go to the Home view, animated.
+- fn `box_rect` — The View Cube's box (cube, ring, Home and menu buttons) in a viewport
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
@@ -1114,8 +1117,8 @@ UI script driver (ADR 0023, dev and QA only): with `FERRO_UI_SCRIPT` set, the ap
 
 The steps of a UI script (ADR 0023): parsing and the egui events each input step injects, frame by frame. Positions are window points.
 
-- enum `At` — A position in a step: window points, or a fraction of the viewport rect.
-- fn `At::resolve` — The window point, given the viewport rect (`None` if not shown).
+- enum `At` — A position in a step: window points, a fraction of the viewport rect,
+- fn `At::resolve` — The window point, given the viewport rect (`None` if not shown) and
 - enum `Button` — A mouse button name in a step.
 - fn `Button::egui` — The egui pointer button.
 - enum `Check` — One check of an `assert` step.
@@ -1132,6 +1135,8 @@ The steps of a UI script (ADR 0023): parsing and the egui events each input step
 - const `DRAG_STEPS` — Frames a drag moves over between press and release.
 - fn `drag` — Press `b` at `a`, move to `z` in [`DRAG_STEPS`] frames, release.
 - fn `scroll` — Move to `p`, then one wheel event of `delta` points.
+- fn `trackpad_scroll` — Move to `p`, then two-finger trackpad scrolling of `delta` points in
+- fn `pinch` — Move to `p`, then a pinch zooming by `factor` in `n` equal steps, one
 - fn `key_press` — Press and release `k`.
 - fn `text` — Type `text`: per character a key press with its text, then the release.
 - fn `is_user_input` — Is `e` user input? The OS's is dropped while a script runs.

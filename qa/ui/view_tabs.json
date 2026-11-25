@@ -1,0 +1,28 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "click", "at": [600, 500]},
+  {"do": "assert", "selection_count": 1},
+  {"do": "click_registry", "id": "vcb:hide_isolate"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "vcb:item:isolate_element"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "00-isolated"},
+  {"do": "scroll", "dy": -300, "at": {"viewport": [0.5, 0.5]}},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "view_tab:new"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "01-new-tab"},
+  {"do": "click_registry", "id": "view_tab:3D View"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "02-back-to-first"},
+  {"do": "click_registry", "id": "vcb:display_style"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "vcb:item:wireframe"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "03-first-wireframe"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}
