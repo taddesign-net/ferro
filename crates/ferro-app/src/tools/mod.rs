@@ -1021,6 +1021,11 @@ impl ToolState {
         self.paste = true;
     }
 
+    /// A Copy or Paste is running: Move's state, placing a copy.
+    pub fn is_paste(&self) -> bool {
+        self.paste
+    }
+
     /// Face to highlight under the cursor.
     pub fn hover_face(&self, ctx: &ToolCtx) -> Option<(ElementId, FaceId)> {
         if let Some(d) = &self.drag {

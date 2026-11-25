@@ -635,9 +635,14 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         .inner_margin(Margin::symmetric(8, 2));
     chip.show(ui, |ui| {
         ui.label(
-            RichText::new(format!("Modify | {}", kind.label()))
-                .strong()
-                .color(theme.on_accent),
+            // Copy and Paste run as a Move placing a copy.
+            RichText::new(if app.tool.is_paste() {
+                "Modify | Copy".to_string()
+            } else {
+                format!("Modify | {}", kind.label())
+            })
+            .strong()
+            .color(theme.on_accent),
         );
     });
     let methods = kind.methods();
