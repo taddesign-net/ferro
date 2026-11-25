@@ -31,6 +31,8 @@ Scene, renderer, camera, view cube.
 - ADR 0011 (open): `scene::SELECT` is still blue. Moving it to the accent needs a check against the edge colours.
 - Open: GPU instancing (M5-10.5) and scene-based picking (M5-10.6).
 - M7-9: a section plane saved in a view hid a new box with no sign on screen. Any state that hides geometry needs a visible indicator and a one-click way back (the section indicator, the plane outline and grip, the "hidden by the section plane" status link).
+- M7 wave 4 (zoom ghost): the viewport read the view origin before navigation, then zoomed. When the zoom moved the camera target across a 10 m step, the scene lists were built on the old origin and the view-projection on the new one, so the model flashed 10 m off: the "ghost from the old position". Take the origin from the frame camera after navigation (`fc.origin`); `SceneCache::origin` records what the lists were built on (`ux_zoom_across_an_origin_step_keeps_the_scene_on_the_frame_origin`).
+- M7 wave 4: screen-space (egui painter) outlines have no depth and show through the model. The editing outline is now a depth-tested band in the overlay faces (`scene::wide_lines`, sized by `FrameCamera::mm_per_point`). Screen sizes come from the camera in `f64`; the `f32` inverse view-projection is a few per cent off at depth.
 
 ## Interfaces
 - [app-ui](app-ui.md): the dock viewport, the theme.

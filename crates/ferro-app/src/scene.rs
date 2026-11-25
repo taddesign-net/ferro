@@ -19,8 +19,11 @@ pub use ferro_scene::same_doc;
 
 pub const EDGE: [f32; 4] = [0.08, 0.09, 0.11, 1.0];
 pub const SELECT: [f32; 4] = [0.18, 0.45, 0.95, 1.0];
-/// Thick outline of the element being edited, drawn over the model.
-pub const EMPHASIS_OUTLINE: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(20, 80, 220);
+/// Thick outline of the element being edited, depth-tested like the model
+/// (see [`wide_lines`]), so it does not show through what is in front.
+pub const EMPHASIS_OUTLINE: [f32; 4] = [0.08, 0.31, 0.86, 1.0];
+/// Width of the emphasis outline, screen points.
+pub const EMPHASIS_OUTLINE_WIDTH: f32 = 2.5;
 /// Share of the accent in the faces of a selected element and of the
 /// element being edited (stronger, so it stands out from its type's other
 /// instances).
@@ -94,6 +97,10 @@ pub struct SceneCache {
     cut_key: Option<CutKey>,
     /// Bumped whenever `tris` / `lines` change (the renderer re-uploads).
     pub version: u64,
+    /// The origin `tris`, `lines` and `cut` are camera-relative to (D-05),
+    /// from the last `update`. The frame's view-projection must use the
+    /// same origin, or the model is drawn offset.
+    pub origin: Option<Point3>,
     pub tris: Vec<Vertex>,
     pub lines: Vec<Vertex>,
     /// Translucent faces (X-ray style).
@@ -139,6 +146,7 @@ impl SceneCache {
     /// only their chunks, plus chunks whose selection changed, are rebuilt.
     pub fn update(&mut self, doc: &Document, origin: Point3, selection: &HashSet<ElementId>) {
         self.rebuilt = 0;
+        self.origin = Some(origin);
         self.scene.sync(doc);
         let style: StyleKey = (
             origin.x.to_bits()
@@ -302,6 +310,66 @@ impl SceneCache {
     pub fn mesh(&self, id: ElementId) -> Option<Mesh> {
         self.scene.world_mesh(id)
     }
+}
+
+/// Segments (model mm) as screen-width bands of `width` points: two
+/// triangles each, facing the eye and lifted towards it by a few points so
+/// they win over the faces they lie on. Drawn with the overlay faces, they
+/// are depth-tested: the model in front hides them. Camera-relative to
+/// `fc.origin`. Zero-length segments and segments seen end-on are skipped.
+pub fn wide_lines(
+    segments: impl IntoIterator<Item = (Point3, Point3)>,
+    fc: &crate::camera::FrameCamera,
+    width: f32,
+    color: [f32; 4],
+) -> Vec<Vertex> {
+    /// Lift towards the eye, in screen points of model length.
+    const LIFT_PT: f64 = 3.0;
+    /// Sine of the angle to the view below which a segment counts as seen
+    /// end-on: above the error of the `f32` view-projection behind
+    /// `toward_eye`.
+    const END_ON_SIN: f64 = 1e-4;
+    let rel = |p: Point3| {
+        let v = p - fc.origin;
+        [v.x as f32, v.y as f32, v.z as f32]
+    };
+    let half = f64::from(width.max(0.0)) * 0.5;
+    let mut out = Vec::new();
+    for (a, b) in segments {
+        let mid = a + (b - a) * 0.5;
+        let (Some(eye), Some(sa), Some(sb)) =
+            (fc.toward_eye(mid), fc.mm_per_point(a), fc.mm_per_point(b))
+        else {
+            continue;
+        };
+        let d = b - a;
+        let c = d.cross(eye.as_vec());
+        if c.length() <= d.length() * END_ON_SIN {
+            continue;
+        }
+        let Some(side) = c.normalize() else {
+            continue;
+        };
+        let side = side.as_vec();
+        let n = eye.as_vec();
+        let la = n * (sa * LIFT_PT);
+        let lb = n * (sb * LIFT_PT);
+        let quad = [
+            a + la - side * (sa * half),
+            b + lb - side * (sb * half),
+            b + lb + side * (sb * half),
+            a + la + side * (sa * half),
+        ];
+        let normal = [n.x as f32, n.y as f32, n.z as f32];
+        for i in [0, 1, 2, 0, 2, 3] {
+            out.push(Vertex {
+                pos: rel(quad[i]),
+                normal,
+                color,
+            });
+        }
+    }
+    out
 }
 
 /// Vertices of one element: faces (unless wireframe) and visible edges,
@@ -807,6 +875,76 @@ mod tests {
         assert_eq!(dashes(a, a), vec![(a, a)]);
         // Very long edges are capped.
         assert_eq!(dashes(a, Point3::new(1e9, 0.0, 0.0)).len(), 200);
+    }
+
+    #[test]
+    fn update_records_the_origin_of_its_lists() {
+        let mut c = SceneCache::default();
+        assert_eq!(c.origin, None);
+        let o = Point3::new(10_000.0, -20_000.0, 0.0);
+        c.update(&Document::new("t"), o, &HashSet::new());
+        assert_eq!(c.origin, Some(o));
+        let o2 = Point3::new(20_000.0, -20_000.0, 0.0);
+        c.update(&Document::new("t"), o2, &HashSet::new());
+        assert_eq!(c.origin, Some(o2));
+    }
+
+    fn test_camera() -> crate::camera::FrameCamera {
+        let cam = crate::camera::OrbitCamera::default();
+        crate::camera::FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0])
+    }
+
+    #[test]
+    fn wide_lines_are_bands_of_the_asked_width() {
+        use ferro_snap::Projector;
+        let fc = test_camera();
+        let (a, b) = (Point3::new(0.0, 0.0, 0.0), Point3::new(4000.0, 0.0, 0.0));
+        let v = wide_lines([(a, b)], &fc, 4.0, EMPHASIS_OUTLINE);
+        assert_eq!(v.len(), 6);
+        assert!(v.iter().all(|x| x.color == EMPHASIS_OUTLINE));
+        // Across the band at `a`: 4 points on screen.
+        let p = |i: usize| {
+            let q = v[i].pos;
+            Point3::new(f64::from(q[0]), f64::from(q[1]), f64::from(q[2]))
+        };
+        let (s0, s3) = (fc.project(p(0)).unwrap(), fc.project(p(5)).unwrap());
+        let w = ((s0[0] - s3[0]).powi(2) + (s0[1] - s3[1]).powi(2)).sqrt();
+        assert!((w - 4.0).abs() < 0.2, "{w}");
+        // Lifted towards the eye, never away from it.
+        let eye = crate::camera::OrbitCamera::default().eye();
+        assert!(p(0).distance_to(eye) < a.distance_to(eye));
+    }
+
+    #[test]
+    fn wide_lines_skip_degenerate_segments() {
+        let fc = test_camera();
+        let a = Point3::new(100.0, 200.0, 0.0);
+        // Zero length.
+        assert!(wide_lines([(a, a)], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Seen end-on: along the view direction through `a`.
+        let eye = crate::camera::OrbitCamera::default().eye();
+        let b = a + (a - eye) * 0.5;
+        assert!(wide_lines([(a, b)], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Behind the eye.
+        let c = eye + (eye - a);
+        let d = c + ferro_core::Vec3::new(1000.0, 0.0, 0.0);
+        assert!(wide_lines([(c, d)], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Tolerance edge: 1e-3 rad off end-on is drawn, 1e-5 rad is not.
+        let view = (a - eye).normalize().unwrap().as_vec();
+        let across = view
+            .cross(ferro_core::Vec3::Z)
+            .normalize()
+            .unwrap()
+            .as_vec();
+        let tilted = |rad: f64| a + (view * rad.cos() + across * rad.sin()) * 2000.0;
+        assert_eq!(
+            wide_lines([(a, tilted(1e-3))], &fc, 2.5, EMPHASIS_OUTLINE).len(),
+            6
+        );
+        assert!(wide_lines([(a, tilted(1e-5))], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Zero width: still a (flat) band, no panic.
+        let e = Point3::new(2000.0, 200.0, 0.0);
+        assert_eq!(wide_lines([(a, e)], &fc, 0.0, EMPHASIS_OUTLINE).len(), 6);
     }
 
     #[test]

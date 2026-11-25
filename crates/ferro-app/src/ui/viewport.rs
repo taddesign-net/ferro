@@ -137,7 +137,6 @@ impl FerroApp {
         let image_slot = ui.painter_at(rect).add(egui::Shape::Noop);
         let ctx = ui.ctx().clone();
         let ppp = ctx.pixels_per_point();
-        let origin = self.view_origin();
 
         // Navigation per OrbitStyle (View Cube module); scroll / pinch
         // zoom towards the point under the cursor.
@@ -152,7 +151,11 @@ impl FerroApp {
                 self.camera.zoom(zoom as f64, focus);
             }
         }
+        // Scene, overlays and view-projection share one origin, taken
+        // after navigation moved the camera.
         let fc = self.frame_camera(rect);
+        let cam = self.camera.clone();
+        let origin = fc.origin;
         self.annotation_overlay(ui, rect);
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
@@ -601,19 +604,19 @@ impl FerroApp {
             [v.x as f32, v.y as f32, v.z as f32]
         };
         let mut otris: Vec<Vertex> = Vec::new();
-        let eye = self.camera.eye();
-        let forward = (self.camera.target - eye)
+        let eye = cam.eye();
+        let forward = (cam.target - eye)
             .normalize()
             .map(|u| u.as_vec())
             .unwrap_or(ferro_core::Vec3::Y);
         let mut olines: Vec<Vertex> = self.scene.cut.clone();
         olines.extend(scene::grid_lines(
             origin,
-            self.camera.target,
-            (self.camera.distance * 1.2).clamp(10_000.0, 500_000.0),
+            cam.target,
+            (cam.distance * 1.2).clamp(10_000.0, 500_000.0),
             eye,
             forward,
-            (self.camera.distance * 0.01).max(50.0),
+            (cam.distance * 0.01).max(50.0),
         ));
         // Planar mode (ADR 0012 §3): the fixed plane, translucent, around
         // the picks.
@@ -729,6 +732,19 @@ impl FerroApp {
         for (a, b, color) in &self.section_grip.scene_lines {
             olines.push(line_vertex(rel(*a), *color));
             olines.push(line_vertex(rel(*b), *color));
+        }
+        // The edited element's outline, depth-tested like the model.
+        for id in &self.scene.emphasis {
+            let Some((r, m)) = self.scene.scene.local_mesh(*id) else {
+                continue;
+            };
+            let off = r.offset;
+            otris.extend(scene::wide_lines(
+                m.edges.iter().map(|[a, b]| (*a + off, *b + off)),
+                &fc,
+                scene::EMPHASIS_OUTLINE_WIDTH,
+                scene::EMPHASIS_OUTLINE,
+            ));
         }
 
         // Render offscreen and show as an image.
@@ -906,7 +922,6 @@ impl FerroApp {
             }
         }
         draw_marks(&painter, &fc, &marks, arrow);
-        self.emphasis_outline(&painter, &fc);
         self.finish_button(ui, rect, &fc);
         self.pinned_markers(&painter, rect, &fc);
         self.wall_end_handles(&painter, &fc);
@@ -1021,26 +1036,6 @@ impl FerroApp {
             egui::StrokeKind::Inside,
         );
         painter.galley(r.min + Vec2::new(12.0, 6.0), galley, theme.text);
-    }
-
-    /// A thick accent outline round the element being edited, so it
-    /// stands out from other instances of its type (lighter tint).
-    fn emphasis_outline(&self, painter: &egui::Painter, fc: &FrameCamera) {
-        for id in &self.scene.emphasis {
-            let Some((r, m)) = self.scene.scene.local_mesh(*id) else {
-                continue;
-            };
-            let off = r.offset;
-            for [a, b] in &m.edges {
-                let (Some(p), Some(q)) = (fc.project(*a + off), fc.project(*b + off)) else {
-                    continue;
-                };
-                painter.line_segment(
-                    [Pos2::new(p[0], p[1]), Pos2::new(q[0], q[1])],
-                    egui::Stroke::new(2.5, scene::EMPHASIS_OUTLINE),
-                );
-            }
-        }
     }
 }
 

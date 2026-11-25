@@ -855,3 +855,35 @@ fn ux_one_ai_button_opens_the_setup() {
     assert_eq!(h.app.console.setup, super::ai::setup::Step::Choose);
     let _ = std::fs::remove_dir_all(&h.home);
 }
+
+/// A zoom that moves the view origin (D-05) builds the scene on the
+/// frame's new origin; idle, nothing is ghosted.
+#[test]
+#[ignore]
+fn ux_zoom_across_an_origin_step_keeps_the_scene_on_the_frame_origin() {
+    let mut h = Harness::new("zoomghost");
+    two_boxes(&mut h);
+    let rect = h.app.viewport_rect.expect("viewport");
+    let cursor = rect.center() + Vec2::new(rect.width() * 0.3, rect.height() * 0.25);
+    h.step(vec![Event::PointerMoved(cursor)]);
+    let focus = h.app.last_snap.expect("snap under the cursor").point;
+    // Shift the camera so the 10 m step lies between target and focus:
+    // zooming in by 2 moves the target half way to the focus, across it.
+    let d = focus - h.app.camera.target;
+    let step = Point3::new(5000.0, 5000.0, h.app.camera.target.z);
+    h.app.camera.target = step - d * 0.4;
+    h.step(vec![Event::PointerMoved(cursor)]);
+    let before = h.app.view_origin();
+    assert_eq!(h.app.scene.origin, Some(before));
+    h.step(vec![Event::Zoom(2.0)]);
+    let after = h.app.view_origin();
+    assert_ne!(before, after, "the zoom crossed an origin step");
+    assert_eq!(
+        h.app.scene.origin,
+        Some(h.app.frame_camera(rect).origin),
+        "scene built on this frame's origin"
+    );
+    // Idle: no transform ghost, no ghosted elements.
+    assert!(h.app.ghost.elements.is_empty());
+    assert!(h.app.scene.ghost.is_empty());
+}

@@ -158,16 +158,32 @@ pub struct FrameCamera {
     pub origin: Point3,
     /// Viewport rect in egui points: min x, min y, width, height.
     pub rect: [f32; 4],
+    /// Eye and unit view direction, in `f64` for screen sizes.
+    eye: Point3,
+    forward: Vec3,
+    /// tan(fov_y / 2).
+    tan_half_fov: f64,
+    /// Half the view height (mm) in parallel projection.
+    parallel_half_height: Option<f64>,
 }
 
 impl FrameCamera {
     pub fn new(cam: &OrbitCamera, origin: Point3, rect: [f32; 4]) -> FrameCamera {
         let vp = cam.view_proj(origin, rect[2] / rect[3].max(1.0));
+        let eye = cam.eye();
+        let tan_half_fov = (cam.fov_y * 0.5).tan();
         FrameCamera {
             view_proj: vp,
             inv_view_proj: vp.inverse(),
             origin,
             rect,
+            eye,
+            forward: (cam.target - eye)
+                .normalize()
+                .map(|u| u.as_vec())
+                .unwrap_or(-Vec3::Z),
+            tan_half_fov,
+            parallel_half_height: cam.parallel.then_some(cam.distance * tan_half_fov),
         }
     }
 
@@ -186,6 +202,44 @@ impl FrameCamera {
             origin: a,
             dir: (b - a).normalize().unwrap_or(-UnitVec3::Z),
         }
+    }
+}
+
+impl FrameCamera {
+    /// Model length (mm) one screen point spans at `p`, measured across
+    /// the screen. Constant over the view in parallel projection, growing
+    /// with depth in perspective. `None` when `p` is at or behind the eye
+    /// or the viewport has no height.
+    pub fn mm_per_point(&self, p: Point3) -> Option<f64> {
+        if self.rect[3] < 1.0 {
+            return None;
+        }
+        // In `f64` from the camera: the `f32` inverse view-projection is
+        // a few per cent off at depth.
+        let half = match self.parallel_half_height {
+            Some(h) => h,
+            None => {
+                let depth = (p - self.eye).dot(self.forward);
+                if depth <= 0.0 {
+                    return None;
+                }
+                depth * self.tan_half_fov
+            }
+        };
+        Some(2.0 * half / f64::from(self.rect[3]))
+    }
+
+    /// Unit direction from `p` towards the eye (in parallel projection,
+    /// against the view). `None` when `p` is at or behind the eye.
+    pub fn toward_eye(&self, p: Point3) -> Option<UnitVec3> {
+        if self.parallel_half_height.is_some() {
+            return (-self.forward).normalize();
+        }
+        let v = self.eye - p;
+        if v.dot(self.forward) >= 0.0 {
+            return None;
+        }
+        v.normalize()
     }
 }
 
@@ -242,6 +296,45 @@ mod tests {
         // All rays are parallel.
         let r2 = fc.ray([10.0, 10.0]);
         assert!(r.dir.dot(r2.dir) > 1.0 - 1e-9);
+    }
+
+    #[test]
+    fn mm_per_point_scales_with_depth_and_projection() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let cam = OrbitCamera::default();
+        let fc = FrameCamera::new(&cam, Point3::new(0.0, 0.0, 0.0), rect);
+        // At the target: the view spans 2 d tan(fov / 2) over 600 points.
+        let expect = 2.0 * cam.distance * (cam.fov_y * 0.5).tan() / 600.0;
+        let at = fc.mm_per_point(cam.target).unwrap();
+        assert!((at - expect).abs() < expect * 0.01, "{at} vs {expect}");
+        // Twice as far from the eye: twice the length per point.
+        let far = cam.eye() + (cam.target - cam.eye()) * 2.0;
+        let k = fc.mm_per_point(far).unwrap() / at;
+        assert!((k - 2.0).abs() < 0.02, "{k}");
+        // Parallel: the same everywhere.
+        let par = OrbitCamera {
+            parallel: true,
+            ..Default::default()
+        };
+        let fp = FrameCamera::new(&par, Point3::ORIGIN, rect);
+        let a = fp.mm_per_point(par.target).unwrap();
+        let b = fp.mm_per_point(far).unwrap();
+        assert!((a - b).abs() < a * 1e-3, "{a} {b}");
+        // ... and it matches the projection: 100 points up the screen.
+        let s = fp.project(par.target).unwrap();
+        let r = fp.ray([s[0], s[1] - 100.0]);
+        let q = r.at(r.param_of(par.target));
+        let k = q.distance_to(par.target) / (a * 100.0);
+        assert!((k - 1.0).abs() < 0.01, "{k}");
+        // Degenerate: behind the eye, or a viewport with no height.
+        let behind = cam.eye() + (cam.eye() - cam.target);
+        assert!(fc.mm_per_point(behind).is_none());
+        let flat = FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 0.0]);
+        assert!(flat.mm_per_point(cam.target).is_none());
+        // Toward the eye from the target is the reversed view direction.
+        let t = fc.toward_eye(cam.target).unwrap();
+        let back = (cam.eye() - cam.target).normalize().unwrap();
+        assert!(t.dot(back) > 1.0 - 1e-6);
     }
 
     #[test]

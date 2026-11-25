@@ -179,6 +179,8 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
 - fn `FrameCamera::ray` — Picking ray through a screen position (egui points).
+- fn `FrameCamera::mm_per_point` — Model length (mm) one screen point spans at `p`, measured across
+- fn `FrameCamera::toward_eye` — Unit direction from `p` towards the eye (in parallel projection,
 
 ### `ferro_app::keymap`
 
@@ -362,7 +364,8 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 
 - const `EDGE`
 - const `SELECT`
-- const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, drawn over the model.
+- const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, depth-tested like the model
+- const `EMPHASIS_OUTLINE_WIDTH` — Width of the emphasis outline, screen points.
 - const `CUT` — Section cut lines.
 - const `DEMOLISHED` — Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 - const `DEMOLISHED_EDGE`
@@ -376,6 +379,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `wide_lines` — Segments (model mm) as screen-width bands of `width` points: two
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
