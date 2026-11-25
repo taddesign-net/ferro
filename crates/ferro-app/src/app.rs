@@ -668,6 +668,31 @@ impl FerroApp {
     }
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
+        self.run_as(cmd, None)
+    }
+
+    /// Run `cmd` as one undo step named `label` ("Pin", "Unpin") when the
+    /// command name alone does not say what was done (`set_pinned` does
+    /// both); `None` names it for the command ([`history::step_label`]).
+    pub(crate) fn run_as(&mut self, cmd: AnyCommand, label: Option<&str>) -> bool {
+        let opened = match label {
+            Some(l) if self.python.is_none() && !self.session.in_group() => {
+                self.session.begin_group(l, self.ctx())
+            }
+            _ => false,
+        };
+        let ok = self.run_inner(cmd, label);
+        if opened {
+            if ok {
+                self.end_group();
+            } else {
+                self.session.cancel_group();
+            }
+        }
+        ok
+    }
+
+    fn run_inner(&mut self, cmd: AnyCommand, label: Option<&str>) -> bool {
         if self.python.is_some() {
             self.hold_for_script(python::UserAction::Run(cmd));
             return false;
@@ -730,7 +755,7 @@ impl FerroApp {
                     // The edit's first command clears the redo steps from before it.
                     self.edit_base.redo = 0;
                 }
-                let label = history::step_label(name);
+                let label = label.map_or_else(|| history::step_label(name), str::to_string);
                 if let Some(w) = o.warnings.first() {
                     self.say(format!("{label}: {}", w.message), false);
                 } else {

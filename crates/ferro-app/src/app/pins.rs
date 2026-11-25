@@ -15,7 +15,8 @@ use ferro_core::{Element, ElementId};
 use ferro_snap::Projector;
 
 impl FerroApp {
-    /// Pin or unpin the selection: one `set_pinned`, one undo step.
+    /// Pin or unpin the selection: one `set_pinned`, one undo step named
+    /// "Pin" or "Unpin".
     pub(crate) fn pin_selection(&mut self, pinned: bool) {
         let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
         if ids.is_empty() {
@@ -30,13 +31,13 @@ impl FerroApp {
             return;
         }
         ids.sort();
-        self.run(
-            SetPinned {
-                elements: ids,
-                pinned,
-            }
-            .into(),
-        );
+        self.run_pinned(ids, pinned);
+    }
+
+    /// Run `set_pinned` as an undo step named like the Ribbon button.
+    fn run_pinned(&mut self, elements: Vec<ElementId>, pinned: bool) {
+        let label = if pinned { "Pin" } else { "Unpin" };
+        self.run_as(SetPinned { elements, pinned }.into(), Some(label));
     }
 
     /// The "Pinned" row of the Properties grid, with its toggle.
@@ -47,13 +48,7 @@ impl FerroApp {
         let tip =
             "A pinned element cannot be moved or deleted until it is unpinned (PN / UP); other edits stay allowed";
         if ui.checkbox(&mut pinned, text).on_hover_text(tip).changed() {
-            self.run(
-                SetPinned {
-                    elements: vec![e.id],
-                    pinned,
-                }
-                .into(),
-            );
+            self.run_pinned(vec![e.id], pinned);
         }
         ui.end_row();
     }
