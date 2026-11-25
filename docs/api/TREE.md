@@ -719,6 +719,19 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - fn `of_detail_level` — The icon of a view detail level (View Control Bar).
 - fn `of_display_style` — The icon of a display style (View Control Bar and View tab).
 
+### `ferro_app::ui::manage_windows`
+
+Windows that close the M7-17 registry gaps (ADR 0022 amendment 2): *Phases* (rename, reorder, dates, delete with merge), *Project Parameters*, *Load Family* (the bundled library with thumbnails and the user's families folder) and *Tag All Not Tagged*. Every action runs one command, so it is one undo step; the windows hold only edit buffers.
+
+- struct `ManageWindows` — Open state and edit buffers of the windows.
+- fn `ManageWindows::open_tag_all` — Open *Tag All Not Tagged* with nothing chosen yet.
+- enum `Source` — Where a library family comes from.
+- struct `LibraryItem` — One family offered by *Load Family*.
+- fn `user_families_dir` — The user's families folder: `families` in the Ferro folder (honours
+- fn `scan_library` — Every family *Load Family* offers: the compiled-in standard ones, the
+- fn `load_command` — The `load_family` command for `pkg`.
+- fn `definition_command` — The `set_parameter_definition` command for `d` (an upsert by key; the
+
 ### `ferro_app::ui::materials`
 
 The Materials panel: the project's materials (click one to paint with it), a new material row and the material editor.
@@ -764,6 +777,21 @@ The Project Browser (glossary): project name, levels, views, phases, design opti
 
 The Properties panel: what the selection is and its editable parameters (name, category, type, comments, phases, pin).
 
+
+### `ferro_app::ui::property_grid`
+
+The property grid (ADR 0022 amendment 2): Properties rows generated from a schema per element body instead of a hand-written panel per element.
+
+- enum `RowValue` — What a row holds and how it is edited.
+- struct `Row` — One generated Properties row.
+- fn `Row::command_for` — The command setting this row to `new` (internal units), or why the
+- fn `Row::is_name` — Whether the edited argument is the type name.
+- fn `rows` — The rows of `e`: its schema rows, then its family parameter values
+- fn `edits_name` — Whether the property grid edits this element's own name (its
+- fn `is_edited_type` — Whether `e` is a type the Type properties section edits.
+- fn `sibling_types` — Types of the same kind as type `t` (same body kind and category; same
+- fn `unique_copy_name` — A name for a copy of type `t` not used by its siblings: `"<name> 2"`,
+- fn `duplicate` — The `create_<noun>_type` command copying type `t` under `name`
 
 ### `ferro_app::ui::registry`
 
@@ -875,7 +903,7 @@ The status bar (messages, value box, snap) and the AI proposal bar.
 
 ### `ferro_app::ui::structure_props`
 
-Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units, and the type of a column, beam or foundation (a type swap is one `set_element_type`).
+Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units (the editable rows come from the property grid), and the type of a column, beam or foundation (a type swap is one `set_element_type`).
 
 
 ### `ferro_app::ui::tool_strip`
@@ -2884,10 +2912,11 @@ Project settings commands (M5-24): display units, site location, currency. Each 
 
 ### `ferro_core::ops::railing_commands`
 
-Railing commands (ADR 0015 §5): `create_railing_type`, `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the MCP tool name.
+Railing commands (ADR 0015 §5): `create_railing_type`, `set_railing_type`, `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - const `DEFAULT_RAILING_TYPE` — Name of the railing type created on demand when none is given.
 - struct `CreateRailingType` — Create a railing type: height of the top rail, its diameter, baluster
+- struct `SetRailingType` — Edit a railing type in place (ADR 0018): it keeps its id and uid, and
 - struct `CreateRailing` — Create a railing (Revit `Railing.Create`): along `points` (z relative
 - const `DEFAULT_RAILING_OFFSET` — Default distance of a hosted railing from its host's edge (mm).
 - struct `SetRailing` — Change a railing; omitted fields keep their value. `points` gives it its
@@ -2963,7 +2992,7 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 
 ### `ferro_core::ops::stair_commands`
 
-Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
+Stair commands (ADR 0015 §5): `create_stair_type`, `set_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - const `DEFAULT_STAIR_TYPE` — Name of the stair type created on demand when none is given.
 - const `DEFAULT_STAIR_HEIGHT` — Default stair height when no top is given (mm).
@@ -2976,6 +3005,9 @@ Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`, `set_stair`.
 - fn `find_or_create_type` — The type to use: `requested` (checked with `is_kind`), else the
 - fn `check_unique_type_name` — Fails with `ferro.model.duplicate_name` when a type of the same kind
 - struct `CreateStairType` — Create a stair type: riser and tread limits (code checks), waist and
+- fn `rename_type` — A new name for type `id` of a kind: trimmed, not empty, not taken by
+- fn `instances_of_type` — Number of elements of type `type_id`.
+- struct `SetStairType` — Edit a stair type in place (ADR 0018): it keeps its id and uid, and
 - struct `RunInput` — One run of `create_stair` / `set_stair`: a straight run from `start` to
 - struct `CreateStair` — Create a stair by component (Revit `StairsRun.CreateStraightRun` /
 - struct `SetStair` — Change a stair; omitted fields keep their value. `runs` replaces every

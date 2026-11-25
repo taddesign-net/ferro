@@ -6915,6 +6915,81 @@ def create_stair_type(
     return _call("create_stair_type", args)
 
 
+def set_stair_type(
+    *,
+    stair_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    landing_thickness: Optional[Length] = None,
+    material: Optional[ElementId] = None,
+    max_riser: Optional[Length] = None,
+    min_tread: Optional[Length] = None,
+    monolithic: Optional[bool] = None,
+    name: Optional[str] = None,
+    run_thickness: Optional[Length] = None,
+    stringer_depth: Optional[Length] = None,
+    stringer_width: Optional[Length] = None,
+    tread_depth: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a stair type in place (ADR 0018): same id and uid, every stair of this type
+    regenerates (and warns ferro.stair.too_steep against the new limits). Omitted fields
+    keep their value. stringer_width / stringer_depth change the stringers (give both on
+    a type without stringers); monolithic true removes them. Fails with
+    ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value,
+    not_a_material. Returns {element, instances}.
+
+    Args:
+        stair_type: Stair type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landing_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        material: Material id. Optional.
+        max_riser: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        min_tread: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        monolithic: True or False. Optional.
+        name: Text. Optional.
+        run_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        tread_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"stair_type": stair_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landing_thickness is not None:
+        args["landing_thickness"] = landing_thickness
+    if material is not None:
+        args["material"] = material
+    if max_riser is not None:
+        args["max_riser"] = max_riser
+    if min_tread is not None:
+        args["min_tread"] = min_tread
+    if monolithic is not None:
+        args["monolithic"] = monolithic
+    if name is not None:
+        args["name"] = name
+    if run_thickness is not None:
+        args["run_thickness"] = run_thickness
+    if stringer_depth is not None:
+        args["stringer_depth"] = stringer_depth
+    if stringer_width is not None:
+        args["stringer_width"] = stringer_width
+    if tread_depth is not None:
+        args["tread_depth"] = tread_depth
+    return _call("set_stair_type", args)
+
+
 def create_stair(
     *,
     runs: Sequence[Dict[str, Any]],
@@ -7113,6 +7188,61 @@ def create_railing_type(
     if workset is not None:
         args["workset"] = workset
     return _call("create_railing_type", args)
+
+
+def set_railing_type(
+    *,
+    railing_type: ElementId,
+    baluster_spacing: Optional[Length] = None,
+    baluster_width: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    top_rail_diameter: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a railing type in place (ADR 0018): same id and uid, every railing of this
+    type regenerates. Omitted fields keep their value: height, top_rail_diameter,
+    baluster_width, baluster_spacing (not below the baluster width), material. Fails
+    with ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value,
+    not_a_material. Returns {element, instances}.
+
+    Args:
+        railing_type: Railing type id.
+        baluster_spacing: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        baluster_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        top_rail_diameter: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"railing_type": railing_type}
+    if baluster_spacing is not None:
+        args["baluster_spacing"] = baluster_spacing
+    if baluster_width is not None:
+        args["baluster_width"] = baluster_width
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if top_rail_diameter is not None:
+        args["top_rail_diameter"] = top_rail_diameter
+    return _call("set_railing_type", args)
 
 
 def create_railing(
@@ -9226,9 +9356,11 @@ TOOL_NAMES = (
     "create_ceiling",
     "set_ceiling",
     "create_stair_type",
+    "set_stair_type",
     "create_stair",
     "set_stair",
     "create_railing_type",
+    "set_railing_type",
     "create_railing",
     "set_railing",
     "create_room",

@@ -1874,6 +1874,7 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
     let bx_top = f.top(f.bx);
     let wall_top = f.top(f.wall);
     let bx_edge = geometry(&f.s, f.bx).edges().next().expect("edge").0;
+    let (stair_t, railing_t) = (type_of(f, f.stair), type_of(f, f.railing));
     vec![
         (
             "create_level",
@@ -2253,6 +2254,14 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "set_stair",
             json!({"stair": f.stair, "riser_count": 18, "run": 0, "run_width": 1000}),
+        ),
+        (
+            "set_stair_type",
+            json!({"stair_type": stair_t, "max_riser": 185, "stringer_width": 60, "stringer_depth": 240}),
+        ),
+        (
+            "set_railing_type",
+            json!({"railing_type": railing_t, "name": "Rail 1100", "height": 1100}),
         ),
         (
             "create_railing_type",

@@ -1,9 +1,11 @@
 //! Railing commands (ADR 0015 §5): `create_railing_type`,
-//! `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the
+//! `set_railing_type`, `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the
 //! MCP tool name.
 
 use super::commands::{Command, CommandOutput};
-use super::stair_commands::{check_length, check_unique_type_name, find_or_create_type};
+use super::stair_commands::{
+    check_length, check_unique_type_name, find_or_create_type, instances_of_type, rename_type,
+};
 use super::{CommandError, Transaction};
 use crate::geom::{Curve, Line};
 use crate::math::{tol, Length, Point3};
@@ -55,31 +57,7 @@ impl Command for CreateRailingType {
             baluster_spacing: self.baluster_spacing.unwrap_or(d.baluster_spacing),
             material: self.material,
         };
-        check_length(
-            "top_rail_diameter",
-            ty.top_rail_diameter,
-            2.0 * tol::SHORT_CURVE_TOL,
-        )?;
-        check_length(
-            "height",
-            ty.height,
-            ty.top_rail_diameter.mm() + tol::SHORT_CURVE_TOL,
-        )?;
-        check_length("baluster_width", ty.baluster_width, 0.0)?;
-        check_length(
-            "baluster_spacing",
-            ty.baluster_spacing,
-            ty.baluster_width.mm(),
-        )?;
-        if let Some(m) = ty.material {
-            if !matches!(tx.element(m)?.body, ElementBody::Material(_)) {
-                return Err(err(
-                    "ferro.model.not_a_material",
-                    format!("{m} is not a material"),
-                )
-                .on(m));
-            }
-        }
+        check_railing_type(tx, &ty)?;
         let id = tx.create(
             Category::Railings,
             Some(self.name.clone()),
@@ -87,6 +65,95 @@ impl Command for CreateRailingType {
             ElementBody::RailingType(ty),
         )?;
         Ok(json!({ "element": id }))
+    }
+}
+
+/// The value rules of a railing type, shared by `create_railing_type` and
+/// `set_railing_type`: a top rail that fits under the height, balusters no
+/// wider than their spacing, and a material id that is a material.
+fn check_railing_type(tx: &Transaction, ty: &RailingType) -> Result<(), CommandError> {
+    check_length(
+        "top_rail_diameter",
+        ty.top_rail_diameter,
+        2.0 * tol::SHORT_CURVE_TOL,
+    )?;
+    check_length(
+        "height",
+        ty.height,
+        ty.top_rail_diameter.mm() + tol::SHORT_CURVE_TOL,
+    )?;
+    check_length("baluster_width", ty.baluster_width, 0.0)?;
+    check_length(
+        "baluster_spacing",
+        ty.baluster_spacing,
+        ty.baluster_width.mm(),
+    )?;
+    if let Some(m) = ty.material {
+        if !matches!(tx.element(m)?.body, ElementBody::Material(_)) {
+            return Err(err(
+                "ferro.model.not_a_material",
+                format!("{m} is not a material"),
+            )
+            .on(m));
+        }
+    }
+    Ok(())
+}
+
+/// Edit a railing type in place (ADR 0018): it keeps its id and uid, and
+/// every railing of the type regenerates. Omitted fields keep their value.
+/// Fails with `ferro.model.wrong_type`, `ferro.model.invalid_name`,
+/// `ferro.model.duplicate_name` and the codes of [`CreateRailingType`].
+/// Returns `{element, instances}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetRailingType {
+    pub railing_type: ElementId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub height: Option<Length>,
+    #[serde(default)]
+    pub top_rail_diameter: Option<Length>,
+    #[serde(default)]
+    pub baluster_width: Option<Length>,
+    #[serde(default)]
+    pub baluster_spacing: Option<Length>,
+    #[serde(default)]
+    pub material: Option<ElementId>,
+}
+
+impl Command for SetRailingType {
+    const NAME: &'static str = "set_railing_type";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let id = self.railing_type;
+        let ElementBody::RailingType(old) = &tx.element(id)?.body else {
+            return Err(err(
+                "ferro.model.wrong_type",
+                format!("{id} is not a railing type"),
+            )
+            .on(id));
+        };
+        let mut ty = old.clone();
+        let name = match &self.name {
+            Some(n) => Some(rename_type(tx, id, n, is_railing_type)?),
+            None => None,
+        };
+        ty.height = self.height.unwrap_or(ty.height);
+        ty.top_rail_diameter = self.top_rail_diameter.unwrap_or(ty.top_rail_diameter);
+        ty.baluster_width = self.baluster_width.unwrap_or(ty.baluster_width);
+        ty.baluster_spacing = self.baluster_spacing.unwrap_or(ty.baluster_spacing);
+        if self.material.is_some() {
+            ty.material = self.material;
+        }
+        check_railing_type(tx, &ty).map_err(|e| e.on(id))?;
+        tx.modify(id, |e| {
+            if let Some(n) = name {
+                e.name = Some(n);
+            }
+            e.body = ElementBody::RailingType(ty);
+            Ok(())
+        })?;
+        Ok(json!({ "element": id, "instances": instances_of_type(tx, id) }))
     }
 }
 

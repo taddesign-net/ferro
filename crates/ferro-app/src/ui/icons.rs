@@ -155,6 +155,12 @@ pub enum Icon {
     RevealHidden,
     WorksharingDisplay,
     AnalyticalModel,
+    /// Tag All Not Tagged: two tags on a row.
+    TagAll,
+    /// Load Family: a family cube coming out of a folder.
+    LoadFamily,
+    /// Project Parameters: a list of named values.
+    ProjectParameters,
 }
 
 impl Icon {
@@ -1029,6 +1035,42 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                 pen.line(&body, 1.2, ln);
             }
         }
+        Icon::TagAll => {
+            for (dx, dy) in [(0.0, 0.0), (4.0, 8.0)] {
+                let tag = [
+                    (3.0 + dx, 3.0 + dy),
+                    (13.0 + dx, 3.0 + dy),
+                    (16.5 + dx, 6.5 + dy),
+                    (13.0 + dx, 10.0 + dy),
+                    (3.0 + dx, 10.0 + dy),
+                ];
+                pen.fill(&tag, top);
+                pen.closed(&tag, 1.2, ln);
+                pen.line(&[(5.5 + dx, 6.5 + dy), (11.5 + dx, 6.5 + dy)], 1.1, ln);
+            }
+            pen.dot((20.0, 20.0), 2.2, new);
+        }
+        Icon::LoadFamily => {
+            let folder = [
+                (2.0, 9.0),
+                (8.0, 9.0),
+                (10.0, 11.0),
+                (22.0, 11.0),
+                (22.0, 21.0),
+                (2.0, 21.0),
+            ];
+            pen.fill(&folder, left);
+            pen.closed(&folder, 1.2, ln);
+            pen.cube((13.0, 9.0), 5.0, 5.0, 4.0);
+            pen.arrow((13.0, 19.0), (13.0, 13.5), 1.8, 2.6, md);
+        }
+        Icon::ProjectParameters => {
+            for (i, y) in [6.0, 12.0, 18.0].into_iter().enumerate() {
+                pen.dot((5.0, y), 1.8, if i == 1 { new } else { ln });
+                pen.line(&[(8.0, y), (13.0, y)], 1.3, ln);
+                pen.rect(14.5, y - 2.5, 21.0, y + 2.5, 1.1, ln);
+            }
+        }
         Icon::AnalyticalModel => {
             let pts = [(4.0, 20.0), (4.0, 6.0), (20.0, 6.0), (20.0, 20.0)];
             pen.line(&pts, 1.3, ln);
@@ -1548,7 +1590,7 @@ pub fn of_display_style(s: ferro_core::model::DisplayStyle) -> Icon {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 115] = [
+pub(crate) const ALL: [Icon; 118] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -1664,6 +1706,9 @@ pub(crate) const ALL: [Icon; 115] = [
     Icon::RevealHidden,
     Icon::WorksharingDisplay,
     Icon::AnalyticalModel,
+    Icon::TagAll,
+    Icon::LoadFamily,
+    Icon::ProjectParameters,
 ];
 
 #[cfg(test)]

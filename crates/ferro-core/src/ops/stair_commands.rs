@@ -1,5 +1,5 @@
-//! Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`,
-//! `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
+//! Stair commands (ADR 0015 §5): `create_stair_type`, `set_stair_type`,
+//! `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 use super::commands::{Command, CommandOutput};
 use super::{CommandError, Transaction};
@@ -223,28 +223,7 @@ impl Command for CreateStairType {
             },
             material: self.material,
         };
-        check_length("max_riser", ty.max_riser, tol::SHORT_CURVE_TOL)?;
-        check_length("min_tread", ty.min_tread, 0.0)?;
-        check_length("tread_depth", ty.tread_depth, tol::SHORT_CURVE_TOL)?;
-        check_length("run_thickness", ty.run_thickness, 0.0)?;
-        check_length(
-            "landing_thickness",
-            ty.landing_thickness,
-            tol::SHORT_CURVE_TOL,
-        )?;
-        if let Some(s) = &ty.stringer {
-            check_length("stringer_width", s.width, tol::SHORT_CURVE_TOL)?;
-            check_length("stringer_depth", s.depth, tol::SHORT_CURVE_TOL)?;
-        }
-        if let Some(m) = ty.material {
-            if !matches!(tx.element(m)?.body, ElementBody::Material(_)) {
-                return Err(err(
-                    "ferro.model.not_a_material",
-                    format!("{m} is not a material"),
-                )
-                .on(m));
-            }
-        }
+        check_stair_type(tx, &ty)?;
         let id = tx.create(
             Category::Stairs,
             Some(self.name.clone()),
@@ -252,6 +231,164 @@ impl Command for CreateStairType {
             ElementBody::StairType(ty),
         )?;
         Ok(json!({ "element": id }))
+    }
+}
+
+/// The value rules of a stair type, shared by `create_stair_type` and
+/// `set_stair_type`: positive riser, tread and landing sizes, stringer
+/// sizes, and a material id that is a material.
+fn check_stair_type(tx: &Transaction, ty: &StairType) -> Result<(), CommandError> {
+    check_length("max_riser", ty.max_riser, tol::SHORT_CURVE_TOL)?;
+    check_length("min_tread", ty.min_tread, 0.0)?;
+    check_length("tread_depth", ty.tread_depth, tol::SHORT_CURVE_TOL)?;
+    check_length("run_thickness", ty.run_thickness, 0.0)?;
+    check_length(
+        "landing_thickness",
+        ty.landing_thickness,
+        tol::SHORT_CURVE_TOL,
+    )?;
+    if let Some(s) = &ty.stringer {
+        check_length("stringer_width", s.width, tol::SHORT_CURVE_TOL)?;
+        check_length("stringer_depth", s.depth, tol::SHORT_CURVE_TOL)?;
+    }
+    if let Some(m) = ty.material {
+        if !matches!(tx.element(m)?.body, ElementBody::Material(_)) {
+            return Err(err(
+                "ferro.model.not_a_material",
+                format!("{m} is not a material"),
+            )
+            .on(m));
+        }
+    }
+    Ok(())
+}
+
+/// A new name for type `id` of a kind: trimmed, not empty, not taken by
+/// another type of that kind. Fails with `ferro.model.invalid_name` or
+/// `ferro.model.duplicate_name`.
+pub(crate) fn rename_type(
+    tx: &Transaction,
+    id: ElementId,
+    name: &str,
+    is_kind: fn(&Element) -> bool,
+) -> Result<String, CommandError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(err("ferro.model.invalid_name", "a type needs a name").on(id));
+    }
+    if tx
+        .doc()
+        .elements()
+        .any(|e| e.id != id && is_kind(e) && e.name.as_deref() == Some(name))
+    {
+        return Err(err(
+            "ferro.model.duplicate_name",
+            format!("{name:?} already exists"),
+        )
+        .on(id));
+    }
+    Ok(name.to_string())
+}
+
+/// Number of elements of type `type_id`.
+pub(crate) fn instances_of_type(tx: &Transaction, type_id: ElementId) -> usize {
+    tx.doc()
+        .elements()
+        .filter(|e| e.type_id == Some(type_id) && e.id != type_id)
+        .count()
+}
+
+/// Edit a stair type in place (ADR 0018): it keeps its id and uid, and
+/// every stair of the type regenerates. Omitted fields keep their value;
+/// `stringer_width` / `stringer_depth` change the stringers (both are
+/// needed on a type without stringers) and `monolithic: true` removes
+/// them. Fails with `ferro.model.wrong_type`, `ferro.model.invalid_name`,
+/// `ferro.model.duplicate_name` and the codes of [`CreateStairType`].
+/// Returns `{element, instances}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetStairType {
+    pub stair_type: ElementId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub max_riser: Option<Length>,
+    #[serde(default)]
+    pub min_tread: Option<Length>,
+    #[serde(default)]
+    pub tread_depth: Option<Length>,
+    #[serde(default)]
+    pub run_thickness: Option<Length>,
+    #[serde(default)]
+    pub landing_thickness: Option<Length>,
+    #[serde(default)]
+    pub stringer_width: Option<Length>,
+    #[serde(default)]
+    pub stringer_depth: Option<Length>,
+    #[serde(default)]
+    pub monolithic: bool,
+    #[serde(default)]
+    pub material: Option<ElementId>,
+}
+
+impl Command for SetStairType {
+    const NAME: &'static str = "set_stair_type";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let id = self.stair_type;
+        let ElementBody::StairType(old) = &tx.element(id)?.body else {
+            return Err(err(
+                "ferro.model.wrong_type",
+                format!("{id} is not a stair type"),
+            )
+            .on(id));
+        };
+        let mut ty = old.clone();
+        let name = match &self.name {
+            Some(n) => Some(rename_type(tx, id, n, is_stair_type)?),
+            None => None,
+        };
+        ty.max_riser = self.max_riser.unwrap_or(ty.max_riser);
+        ty.min_tread = self.min_tread.unwrap_or(ty.min_tread);
+        ty.tread_depth = self.tread_depth.unwrap_or(ty.tread_depth);
+        ty.run_thickness = self.run_thickness.unwrap_or(ty.run_thickness);
+        ty.landing_thickness = self.landing_thickness.unwrap_or(ty.landing_thickness);
+        if self.monolithic {
+            if self.stringer_width.is_some() || self.stringer_depth.is_some() {
+                return Err(err(
+                    "ferro.model.invalid_parameter_value",
+                    "monolithic removes the stringers: give no stringer size with it",
+                )
+                .on(id));
+            }
+            ty.stringer = None;
+        } else {
+            ty.stringer = match (ty.stringer.take(), self.stringer_width, self.stringer_depth) {
+                (s, None, None) => s,
+                (Some(s), w, d) => Some(Stringer {
+                    width: w.unwrap_or(s.width),
+                    depth: d.unwrap_or(s.depth),
+                }),
+                (None, Some(width), Some(depth)) => Some(Stringer { width, depth }),
+                (None, _, _) => {
+                    return Err(err(
+                        "ferro.model.invalid_parameter_value",
+                        "give stringer_width and stringer_depth together on a stair type without stringers",
+                    )
+                    .on(id))
+                }
+            };
+        }
+        if self.material.is_some() {
+            ty.material = self.material;
+        }
+        check_stair_type(tx, &ty).map_err(|e| e.on(id))?;
+        tx.modify(id, |e| {
+            if let Some(n) = name {
+                e.name = Some(n);
+            }
+            e.body = ElementBody::StairType(ty);
+            Ok(())
+        })?;
+        Ok(json!({ "element": id, "instances": instances_of_type(tx, id) }))
     }
 }
 
