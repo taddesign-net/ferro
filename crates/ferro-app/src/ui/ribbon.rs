@@ -140,7 +140,7 @@ pub fn contextual_label(app: &FerroApp) -> String {
         .filter_map(|id| app.doc().get(*id).map(|e| e.category));
     let first: Option<Category> = cats.next();
     match first {
-        Some(c) if cats.all(|x| x == c) => format!("Modify | {c}"),
+        Some(c) if cats.all(|x| x == c) => format!("Modify | {}", super::category_label(c)),
         _ => "Modify | Multi-Select".into(),
     }
 }
@@ -662,7 +662,11 @@ fn entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str, look: Look) {
         return;
     };
     match e.run {
-        Run::Widget(draw) => return draw(app, ui, e),
+        Run::Widget(draw) => {
+            let r = ui.scope(|ui| draw(app, ui, e)).response.rect;
+            super::drawn::note_in(ui, "ribbon", e.id, e.label, r);
+            return;
+        }
         Run::Menu => return,
         _ => {}
     }
@@ -678,7 +682,7 @@ fn entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str, look: Look) {
         Look::Small | Look::Item => small_button(ui, e.icon, label, on, st.on),
         Look::Icon => icon_impl(ui, e.icon, on, st.on),
     };
-    super::drawn::note(ui, e.id, label, resp.rect);
+    super::drawn::note_in(ui, "ribbon", e.id, label, resp.rect);
     if resp
         .on_hover_text(&tip)
         .on_disabled_hover_text(&tip)
@@ -755,10 +759,9 @@ fn combo_slot(app: &mut FerroApp, ui: &mut egui::Ui, head: &str, items: &[&str])
         .truncate()
         .show_ui(ui, |ui| {
             for e in &entries {
-                if ui
-                    .selectable_label(e.state(app).on, e.search_label())
-                    .clicked()
-                {
+                let r = ui.selectable_label(e.state(app).on, e.search_label());
+                super::drawn::note_in(ui, "ribbon", e.id, e.search_label(), r.rect);
+                if r.clicked() {
                     pick = Some(*e);
                 }
             }
@@ -787,7 +790,7 @@ fn check_slot(app: &mut FerroApp, ui: &mut egui::Ui, id: &str) {
         )
         .on_hover_text(&tip)
         .on_disabled_hover_text(&tip);
-    super::drawn::note(ui, e.id, e.label, r.rect);
+    super::drawn::note_in(ui, "ribbon", e.id, e.label, r.rect);
     if r.clicked() {
         registry::invoke(app, e);
     }
@@ -1257,13 +1260,14 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
             continue;
         };
         if let Run::Widget(draw) = e.run {
-            draw(app, ui, e);
+            let r = ui.scope(|ui| draw(app, ui, e)).response.rect;
+            super::drawn::note_in(ui, "quick_access", e.id, e.label, r);
             continue;
         }
         let st = e.state(app);
         let on = st.enabled.is_ok() && (live || e.id == "undo");
         let resp = tool_strip::icon_button(ui, e.icon, st.on, on, 22.0);
-        super::drawn::note(ui, e.id, e.label, resp.rect);
+        super::drawn::note_in(ui, "quick_access", e.id, e.label, resp.rect);
         if resp.on_hover_text(e.tooltip(app)).clicked() && on {
             registry::invoke(app, e);
         }

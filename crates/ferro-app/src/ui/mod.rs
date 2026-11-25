@@ -70,6 +70,27 @@ mod ux_tests;
 use crate::app::FerroApp;
 use eframe::egui;
 
+/// How the UI writes category `c`: its stable name in title case, as Revit
+/// names categories ("Walls", "Structural Columns"); an MEP curve category
+/// is named by its curves ("Pipes", "Flex Ducts").
+pub fn category_label(c: ferro_core::model::Category) -> String {
+    let name = c.to_string();
+    let name = match name.strip_suffix("_curves") {
+        Some(base) => format!("{base}s"),
+        None => name,
+    };
+    name.split('_')
+        .map(|w| {
+            let mut cs = w.chars();
+            match cs.next() {
+                Some(f) => f.to_uppercase().chain(cs).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Lay out one frame of the window.
 pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     let ctx = ui.ctx().clone();

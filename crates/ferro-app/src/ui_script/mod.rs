@@ -3,6 +3,7 @@
 //! real screenshots of the composited window into `FERRO_UI_OUT` and checks
 //! app state. The process exits 0 only when every step passed.
 
+pub mod exercise;
 pub mod step;
 
 #[cfg(test)]
@@ -26,6 +27,8 @@ const SCROLL_FRAMES: u32 = 30;
 const MAX_WAIT_FRAMES: u32 = 600;
 /// Consecutive quiet frames that count as idle.
 const IDLE_FRAMES: u32 = 3;
+/// Frames a window resize is given to reach the layout.
+const RESIZE_FRAMES: u32 = 15;
 
 /// The screenshot image once the integration has delivered it.
 type ShotSlot = Arc<Mutex<Option<Arc<egui::ColorImage>>>>;
@@ -54,6 +57,8 @@ pub struct ScriptRun {
     started: Instant,
     timeout: Duration,
     log: Option<std::fs::File>,
+    /// The registry entry the latest click ran (the `invoked` check).
+    invoked: Option<String>,
 }
 
 /// The exit code main returns: 1 until the script ends with every step passed.
@@ -106,6 +111,7 @@ impl ScriptRun {
             started: Instant::now(),
             timeout: Duration::from_secs(timeout),
             log,
+            invoked: None,
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -113,6 +119,17 @@ impl ScriptRun {
             run.steps.len()
         ));
         Some(run)
+    }
+
+    /// Registry entry `id` ran from a click (`registry::invoke`).
+    pub fn note_invoked(&mut self, id: &str) {
+        self.invoked = Some(id.to_string());
+    }
+
+    /// Put `steps` next, before the rest of the script.
+    fn insert_next(&mut self, steps: Vec<Step>) {
+        let at = self.next.min(self.steps.len());
+        self.steps.splice(at..at, steps);
     }
 
     fn write(&mut self, line: &str) {
@@ -260,9 +277,57 @@ impl ScriptRun {
                 step::key(name).and_then(|k| Ok(step::key_press(k, mods(m)?)))
             }
             Step::Text { text } => Ok(step::text(text)),
-            Step::ClickRegistry { id } => crate::ui::drawn::rect_of(ctx, id)
-                .map(|r| step::click(r.center(), egui::PointerButton::Primary, Default::default()))
+            Step::ClickRegistry { id } => {
+                self.invoked = None;
+                match crate::ui::drawn::covered_by(ctx, id) {
+                    Some(over) => Err(format!("`{id}` is covered by window {over:?}")),
+                    None => crate::ui::drawn::rect_of(ctx, id)
+                        .map(|r| {
+                            step::click(
+                                r.center(),
+                                egui::PointerButton::Primary,
+                                Default::default(),
+                            )
+                        })
+                        .ok_or_else(|| format!("`{id}` is not on screen")),
+                }
+            }
+            Step::Hover { id } => crate::ui::drawn::rect_of(ctx, id)
+                .map(|r| vec![vec![Event::PointerMoved(r.center())]])
                 .ok_or_else(|| format!("`{id}` is not on screen")),
+            Step::Exercise {
+                place,
+                skip,
+                select,
+                shots,
+            } => {
+                let r = exercise::expand(app, place, skip, select.as_deref(), *shots).map(
+                    |(steps, said)| {
+                        self.insert_next(steps);
+                        format!("{place}: {said}")
+                    },
+                );
+                self.result(i, kind, r);
+                return true;
+            }
+            Step::Entry(leaf) => {
+                let (steps, said) = exercise::entry_steps(app, ctx, leaf);
+                self.insert_next(steps);
+                self.result(i, kind, Ok(said));
+                return true;
+            }
+            Step::Select { category } => {
+                let r = select_category(app, category);
+                self.result(i, kind, r);
+                self.settle = SETTLE_FRAMES;
+                return false;
+            }
+            Step::Resize { size: [w, h] } => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(*w, *h)));
+                self.result(i, kind, Ok(format!("{w}x{h}")));
+                self.settle = RESIZE_FRAMES;
+                return false;
+            }
             Step::ClickLabel { label } => match crate::ui::drawn::find_label(ctx, label) {
                 Ok((_, r)) => Ok(step::click(
                     r.center(),
@@ -425,6 +490,11 @@ impl ScriptRun {
                     ))
                 }
             }
+            Check::Invoked(s) => same(
+                "invoked",
+                s.clone(),
+                self.invoked.clone().unwrap_or_default(),
+            ),
             Check::NoPanic => {
                 let now = crate::report::pending_crashes().len();
                 if now > self.crashes_at_start {
@@ -476,10 +546,31 @@ fn describe(s: &Step) -> String {
         Step::Key { name, mods } if !mods.is_empty() => format!("{}+{name}", mods.join("+")),
         Step::Key { name, .. } => name.clone(),
         Step::Text { text } => format!("{text:?}"),
-        Step::ClickRegistry { id } => id.clone(),
+        Step::ClickRegistry { id } | Step::Hover { id } => id.clone(),
         Step::ClickLabel { label } => label.clone(),
         _ => String::new(),
     }
+}
+
+/// Select every element of category `name` (stable name; `""` clears).
+fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
+    if name.is_empty() {
+        app.selection.clear();
+        return Ok("cleared".into());
+    }
+    let c: ferro_core::model::Category = serde_json::from_value(serde_json::json!(name))
+        .map_err(|_| format!("unknown category `{name}`"))?;
+    let ids: Vec<ferro_core::ElementId> = app
+        .doc()
+        .elements()
+        .filter(|e| e.category == c)
+        .map(|e| e.id)
+        .collect();
+    if ids.is_empty() {
+        return Err(format!("no {name} in the document"));
+    }
+    app.selection = ids.iter().copied().collect();
+    Ok(format!("{} selected", ids.len()))
 }
 
 /// The latest status message, for a failed command or open.

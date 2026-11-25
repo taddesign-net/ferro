@@ -1240,6 +1240,9 @@ impl FerroApp {
         let typing = ctx.egui_wants_keyboard_input();
         let (cmd, shift) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift));
         let pressed = |k: Key| ctx.input(|i| i.key_pressed(k));
+        if self.escape_closes_dialog(ctx) {
+            return;
+        }
         // Esc twice within a second stops a running script (even in a text
         // box: the user always can).
         if pressed(Key::Escape) && !self.script_wait.asking() {

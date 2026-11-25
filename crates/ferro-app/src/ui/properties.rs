@@ -77,10 +77,10 @@ impl FerroApp {
                 if e.as_form().is_some() {
                     let mut cat = e.category;
                     egui::ComboBox::from_id_salt("cat")
-                        .selected_text(cat.to_string())
+                        .selected_text(super::category_label(cat))
                         .show_ui(ui, |ui| {
                             for c in Category::ALL.iter().filter(|c| c.classifiable_form()) {
-                                ui.selectable_value(&mut cat, *c, c.to_string());
+                                ui.selectable_value(&mut cat, *c, super::category_label(*c));
                             }
                         });
                     if cat != e.category {
@@ -93,7 +93,7 @@ impl FerroApp {
                         );
                     }
                 } else {
-                    ui.label(e.category.to_string());
+                    ui.label(super::category_label(e.category));
                 }
                 ui.end_row();
 

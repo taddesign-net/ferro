@@ -560,6 +560,9 @@ pub fn invoke(app: &mut FerroApp, e: &RegistryEntry) {
     if e.state(app).enabled.is_err() {
         return;
     }
+    if let Some(run) = &mut app.ui_script {
+        run.note_invoked(e.id);
+    }
     if let Run::Target(t) = e.run {
         if let Some(k) = t.tool() {
             if app.tool.kind == k && t != Target::Select {

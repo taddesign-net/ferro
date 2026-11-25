@@ -1,0 +1,190 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "assert",
+   "no_panic": true,
+   "selection_count": 0
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:architecture",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:structure",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:systems"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:systems",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:insert"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:insert",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:annotate"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:annotate",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:massing"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:massing",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:collaborate"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:collaborate",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:view",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:manage"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:manage",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:add-ins"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:add-ins",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:modify"
+  },
+  {
+   "do": "exercise",
+   "place": "tab:modify",
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "exercise",
+   "place": "tool_strip",
+   "shots": true
+  },
+  {
+   "do": "exercise",
+   "place": "quick_access",
+   "skip": [
+    "open"
+   ],
+   "shots": true
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "screenshot",
+   "name": "zz-end"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

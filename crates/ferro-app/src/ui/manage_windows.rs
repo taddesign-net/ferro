@@ -39,6 +39,11 @@ impl ManageWindows {
     pub fn open_tag_all(&mut self) {
         self.tag_all = Some(TagAllDraft::default());
     }
+
+    /// Close *Tag All Not Tagged* without tagging.
+    pub fn close_tag_all(&mut self) {
+        self.tag_all = None;
+    }
 }
 
 #[derive(Default)]
@@ -308,7 +313,7 @@ impl FerroApp {
             })
             .collect();
         let mut run: Vec<AnyCommand> = Vec::new();
-        egui::Window::new("Phases")
+        crate::ui::windows::centred(egui::Window::new("Phases"), ctx)
             .open(&mut open)
             .resizable(true)
             .default_width(560.0)
@@ -437,7 +442,7 @@ impl FerroApp {
         }
         let defs = self.doc().project().parameter_definitions.clone();
         let mut run: Vec<AnyCommand> = Vec::new();
-        egui::Window::new("Project Parameters")
+        crate::ui::windows::centred(egui::Window::new("Project Parameters"), ctx)
             .open(&mut open)
             .resizable(true)
             .default_width(640.0)
@@ -548,7 +553,7 @@ impl FerroApp {
         let mine = user_families_dir();
         let theme_ink = ctx.global_style().visuals.text_color();
         let card_fill = ctx.global_style().visuals.extreme_bg_color;
-        egui::Window::new("Load Family")
+        crate::ui::windows::centred(egui::Window::new("Load Family"), ctx)
             .open(&mut open)
             .resizable(true)
             .default_width(620.0)
@@ -578,7 +583,9 @@ impl FerroApp {
                     for it in items.iter().filter(|it| {
                         filter.is_empty()
                             || it.name.to_lowercase().contains(&filter)
-                            || it.category.to_string().to_lowercase().contains(&filter)
+                            || crate::ui::category_label(it.category)
+                                .to_lowercase()
+                                .contains(&filter)
                     }) {
                         if last != Some(it.source) {
                             ui.add_space(4.0);
@@ -613,7 +620,7 @@ impl FerroApp {
                                 ui.label(
                                     RichText::new(format!(
                                         "{} · {} type(s)",
-                                        it.category,
+                                        crate::ui::category_label(it.category),
                                         it.package.types.len().max(1)
                                     ))
                                     .weak(),
@@ -681,7 +688,7 @@ impl FerroApp {
         let mut open = true;
         let mut go = false;
         let mut cancel = false;
-        egui::Window::new("Tag All Not Tagged")
+        crate::ui::windows::centred(egui::Window::new("Tag All Not Tagged"), ctx)
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
