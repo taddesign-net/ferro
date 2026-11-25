@@ -836,6 +836,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-17.13 app-ui: slide-out panels (Revit) for rarely used rows, if the owner wants them
   - [ ] M7-17.14 app-ui: split buttons remember the last variant used (Revit), if the owner wants it
   - [ ] M7-17.15 app-ui: on-screen check of the property grid, Type properties and the four windows by a non-author @agent-qa-release
+  - [x] M7-17.16 integrator: wave 4 merged into the Revit Ribbon (ADR 0022 amendment 4): Mode group (Finish), curve edit tools in `CURVES` with the *More* small menu, MEP routing tools and flex tools replace their `pending` rows, real Tag All / Load Family / Project Parameters replace theirs; one undo bookkeeping (`app/history.rs` depth, ghost-finish's Esc / FE on top); `MAX_GAPS` 3 @agent-integrator · branch `m7/wave4`
+    - accept: `cargo test -p ferro-app registry` and `cargo test -p ferro-app -- --ignored --test-threads=1` pass; scenario3 plus a pipe run with three turns and a duct riser run, check and export IFC
+    - verify: a non-author opens every Ribbon tab of the release build at 1440 pt, starts Pipe from Systems and Trim from Modify › Curves, and sees Finish appear in the Mode group
 
 - [x] **M7-18 Viewport: ghost while zooming** @agent-viewport-render · branch `m7/w4-zoom-ghost`
   - [x] M7-18.1 the scene, overlays and view-projection use one origin, taken after navigation (`fc.origin`); `SceneCache::origin` records it @agent-viewport-render

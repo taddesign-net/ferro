@@ -281,3 +281,28 @@ Ferro's own icons (ADR 0011 §5), names and drawing; no Autodesk asset.
   with a pick-the-part tool, flex pipe / flex duct drawing, MEP connect and
   creating an MEP system. `MAX_GAPS` is 6 and may only go down.
 
+
+## Amendment 4 (wave 4 merge)
+
+Wave 4's branches were merged into the Revit layout of amendment 2:
+
+- **Mode group.** *Finish* (`finish`, ADR 0012 amendment 2) sits in
+  `MODE_GROUP`, drawn after the Select group and outside the dimmed tab
+  body, shown only while a command or edit mode runs (`.when(finishing)`).
+- **Curves.** The curve edit tools (ADR 0014 wave 4 amendment) replace the
+  wave 3 *Curves* menu in the shared `CURVES` group (Modify tab, and the
+  contextual tab when model lines are selected): Trim / Extend / Split and
+  Fillet / Chamfer / Blend as stacks, a row of Offset Curve, Merge and the
+  small menu *More* (`curve_more`: Rebuild, Divide). *Model Line*
+  (`model_curve`) takes the place of `model_line` in Architecture › Model;
+  Massing & Site keeps its own *Curves* group.
+- **Systems.** The MEP routing tools (ADR 0019 amendment 2) are real
+  entries: Duct, Pipe, Cable Tray, Conduit as large buttons and Flex Duct /
+  Flex Pipe in the stacks of HVAC and Plumbing & Piping; their `pending`
+  rows and the `Flex` icon were removed.
+- **Properties gaps.** The real `tag_all`, `load_family` and
+  `project_parameters` entries (amendment 3) replace the `pending` rows of
+  amendment 2 at the same places (Tag split, Component menu and Insert ›
+  Load from Library, Manage › Settings).
+- **Gap cap.** Three gaps remain (arc wall method, MEP Connect Into,
+  creating an MEP system); `MAX_GAPS` is 3 and may only go down.

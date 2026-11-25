@@ -59,6 +59,16 @@ Design options in the app (ADR 0006, M5-23.9): the combination the view shows (a
 - fn `is_option_command` — `true` for commands on option sets / options themselves, which always
 - fn `view_doc` — The document the view shows, borrowing only the two fields (for call
 
+### `ferro_app::app::history`
+
+Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit behaviour).
+
+- enum `HistoryKey` — What an undo / redo key press asks for.
+- fn `history_key` — The undo / redo shortcut among `events`, if one was pressed: Z with the
+- fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
+- fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
+- struct `EditBase` — Undo and redo depths when editing started: undo stops there.
+
 ### `ferro_app::app::joins`
 
 Wall end joins in the app (M5-5.2): the ends of selected walls get small square handles, labelled "no join" when disallowed, and the viewport's context menu offers "Disallow join" / "Allow join" per end (Revit's wall end context menu). Join Geometry, Unjoin Geometry and Switch Join Order are solid tools (`tools::join_command`). Plain-text labels only (the app font has no symbol glyphs).
@@ -179,6 +189,8 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
 - fn `FrameCamera::ray` — Picking ray through a screen position (egui points).
+- fn `FrameCamera::mm_per_point` — Model length (mm) one screen point spans at `p`, measured across
+- fn `FrameCamera::toward_eye` — Unit direction from `p` towards the eye (in parallel projection,
 
 ### `ferro_app::keymap`
 
@@ -364,7 +376,8 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 
 - const `EDGE`
 - const `SELECT`
-- const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, drawn over the model.
+- const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, depth-tested like the model
+- const `EMPHASIS_OUTLINE_WIDTH` — Width of the emphasis outline, screen points.
 - const `CUT` — Section cut lines.
 - const `DEMOLISHED` — Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 - const `DEMOLISHED_EDGE`
@@ -378,6 +391,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - struct `SceneCache`
 - fn `SceneCache::update` — Bring the vertex lists up to date with `doc`, the selection and the
 - fn `SceneCache::mesh` — The element's mesh in model coordinates (a copy; instanced meshes
+- fn `wide_lines` — Segments (model mm) as screen-width bands of `width` points: two
 - fn `cut_planes` — The cuts of a view: its section plane, then the six faces of its
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
@@ -432,6 +446,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
 - fn `ToolKind::is_bim`
+- fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
 - fn `ToolKind::label`
 - enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
 - fn `ToolOption::label` — Label shown in the Options Bar.
@@ -448,7 +463,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `align_edge_normal`
 - fn `ToolState::new`
 - fn `ToolState::is_active`
-- fn `ToolState::awaiting_confirm` — A Mirror or Align result waits as a ghost for a click or Enter (ADR 0017 amendment).
+- fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
 - fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
 - fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
 - fn `ToolState::marks` — Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
@@ -469,9 +484,20 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
-- fn `ToolState::confirm` — Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
+- fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
+
+### `ferro_app::tools::curves`
+
+Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawing methods in Tab order (line / polyline, arcs, circles, interpolated and control-point curves) and the pick-based curve edit tools (Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset Curve, Rebuild, Divide). Each runs on the shared method engine (ADR 0012), so the preview is the command run on a copy and the finish ends in one named command. Values come from the Options Bar ([`CurveOptions`]); a typed number sets the tool's main value (radius, distance, length).
+
+- struct `CurveOptions` — The Options Bar values of the curve tools (app state, never saved).
+- fn `methods_of` — The methods of a curve tool; `None` for other tools.
+- fn `options` — What the Options Bar shows for a curve tool.
+- fn `value_label` — The main value a typed bare length sets, with its label.
+- fn `offset_side` — The offset plane of a model curve for a side point `side`, the signed
+- fn `ToolState::curve_marks` — The model curves to highlight for a curve edit tool: those picked
 
 ### `ferro_app::tools::draw_plane`
 
@@ -759,6 +785,19 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - fn `of_detail_level` — The icon of a view detail level (View Control Bar).
 - fn `of_display_style` — The icon of a display style (View Control Bar and View tab).
 
+### `ferro_app::ui::manage_windows`
+
+Windows that close the M7-17 registry gaps (ADR 0022 amendment 3): *Phases* (rename, reorder, dates, delete with merge), *Project Parameters*, *Load Family* (the bundled library with thumbnails and the user's families folder) and *Tag All Not Tagged*. Every action runs one command, so it is one undo step; the windows hold only edit buffers.
+
+- struct `ManageWindows` — Open state and edit buffers of the windows.
+- fn `ManageWindows::open_tag_all` — Open *Tag All Not Tagged* with nothing chosen yet.
+- enum `Source` — Where a library family comes from.
+- struct `LibraryItem` — One family offered by *Load Family*.
+- fn `user_families_dir` — The user's families folder: `families` in the Ferro folder (honours
+- fn `scan_library` — Every family *Load Family* offers: the compiled-in standard ones, the
+- fn `load_command` — The `load_family` command for `pkg`.
+- fn `definition_command` — The `set_parameter_definition` command for `d` (an upsert by key; the
+
 ### `ferro_app::ui::materials`
 
 The Materials panel: the project's materials (click one to paint with it), a new material row and the material editor.
@@ -805,6 +844,21 @@ The Project Browser (glossary): project name, levels, views, phases, design opti
 The Properties panel: what the selection is and its editable parameters (name, category, type, comments, phases, pin).
 
 
+### `ferro_app::ui::property_grid`
+
+The property grid (ADR 0022 amendment 3): Properties rows generated from a schema per element body instead of a hand-written panel per element.
+
+- enum `RowValue` — What a row holds and how it is edited.
+- struct `Row` — One generated Properties row.
+- fn `Row::command_for` — The command setting this row to `new` (internal units), or why the
+- fn `Row::is_name` — Whether the edited argument is the type name.
+- fn `rows` — The rows of `e`: its schema rows, then its family parameter values
+- fn `edits_name` — Whether the property grid edits this element's own name (its
+- fn `is_edited_type` — Whether `e` is a type the Type properties section edits.
+- fn `sibling_types` — Types of the same kind as type `t` (same body kind and category; same
+- fn `unique_copy_name` — A name for a copy of type `t` not used by its siblings: `"<name> 2"`,
+- fn `duplicate` — The `create_<noun>_type` command copying type `t` under `name`
+
 ### `ferro_app::ui::registry`
 
 The command registry (ADR 0022): every user-facing function of the app is one [`RegistryEntry`] in [`ENTRIES`], with its stable id, label, icon, tooltip, keymap target, AutoCAD aliases, enabled rule and what it runs. The Ribbon ([`RIBBON`]), the Tool Strip ([`TOOL_STRIP`]), the Quick Access Toolbar ([`QUICK_ACCESS`]), the File menu ([`FILE_MENU`]), the command palette and type-to-search are all drawn from this one table.
@@ -812,7 +866,6 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
-- enum `CurveEdit` — A model curve edit of the Curves menu: each runs its `verb_curves`
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
 - fn `AppCommand::ordinal` — Variant number, one per variant (the registry test checks that
@@ -827,18 +880,25 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - fn `RegistryEntry::label_now` — The label to draw now.
 - fn `RegistryEntry::target` — The keymap target, for tools, keymap commands and create entries.
 - fn `RegistryEntry::action` — What the palette runs for this entry; `None` for menus, widgets and
+- fn `RegistryEntry::shortcut_now` — The fixed shortcut as this platform writes it: Cmd for Ctrl on
 - fn `RegistryEntry::state` — Enabled state and selected state now.
 - fn `RegistryEntry::tooltip` — Tooltip with the shortcut: "Wall (WA)".
+- fn `platform_shortcut` — `shortcut` with Cmd for Ctrl when `mac` ("Ctrl+Shift+Z" → "Cmd+Shift+Z").
 - fn `get` — The entry with stable id `id`.
 - fn `of_target` — The entry that runs keymap target `t` (tools included).
 - fn `invoke` — Run entry `e` as a click on its button does.
 - const `ENTRIES` — Every user-facing function. Order is the palette's tie order.
-- enum `Slot` — One column of a Ribbon group.
+- enum `Slot` — One column of a Ribbon group, in Revit's control kinds.
+- enum `Small` — One row of a [`Slot::Rows`] column.
+- fn `Small::ids` — Every entry id the row shows.
 - fn `Slot::ids` — Every entry id the slot shows.
-- struct `RibbonGroup` — A Ribbon group: caption and columns, shown when `when` holds.
+- fn `Slot::first` — The entry whose icon stands for the slot (a collapsed group's icon).
+- struct `RibbonGroup` — A Ribbon group (Revit *panel*): caption, columns and title bar.
 - struct `TabLayout` — The groups of one Ribbon tab.
 - const `SELECT_GROUP` — The group at the start of every tab: Modify ends the running command.
-- const `RIBBON` — Every Ribbon tab and its groups (the contextual tab last).
+- fn `finishing` — Something is in progress that Finish (FE, Enter) would finish.
+- const `MODE_GROUP` — Revit's *Mode* group after Select while a command or edit mode runs: Finish.
+- const `RIBBON` — Every Ribbon tab and its groups, the contextual tab last.
 - fn `groups_of` — The groups of `tab`.
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
 - const `VIEW_CONTROL_BAR` — The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
@@ -857,23 +917,25 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - const `TAB_ROW` — Height of the tab row, points.
 - const `PANEL` — Height of the ribbon panel (groups and captions), points.
 - const `HEIGHT` — The whole Ribbon's fixed height, points.
-- enum `RibbonTab` — A tab of the Ribbon.
+- enum `RibbonTab` — A tab of the Ribbon, in Revit's order (ADR 0022 amendment 2).
 - fn `RibbonTab::label` — Tab label.
 - struct `RibbonState` — Which tab is shown, and what to go back to when the contextual tab
 - fn `update_contextual` — Select the contextual tab when the selection becomes non-empty, and go
 - fn `contextual_label` — *Modify | <Category>*: the selection's category, or "Multi-Select".
 - fn `frame` — The Ribbon's panel frame (no vertical margin: the rows have fixed
-- fn `large_button` — A large Ribbon button: 28 pt icon over its label. Disabled buttons
-- fn `small_button` — A small Ribbon button (icon and label on one line), stacked three
+- fn `large_button` — A large Ribbon button: 32 pt icon over its label. Disabled buttons
+- fn `small_button` — A small Ribbon button (16 pt icon and label on one line), stacked
 - fn `large_dropdown` — A large button that opens a menu below it.
 - fn `small_dropdown` — A small button that opens a menu below it.
-- fn `stack` — Up to three small buttons stacked in one column of a group.
-- fn `group` — A Ribbon group: its buttons, the caption centred beneath, and a
+- fn `stack` — Up to three rows stacked in one column of a group.
+- fn `group` — A Ribbon group (Revit panel): its buttons, the title bar with the
+- fn `collapse_plan` — Which groups to collapse so that the tab fits `avail` points: the last
 - fn `ribbon` — Draw the Ribbon (top panel, [`HEIGHT`] points high).
 - fn `level_widget` — *Level*: name, elevation and Create (a `create_level` command).
 - fn `wall_joins_widget` — *Wall joins*: allow or disallow joins at each end of the selected wall.
 - fn `panels_widget` — *Panels*: a checkbox per dock panel.
 - fn `plugins_widget` — *Plugins*: the plugin commands menu with New / Install / Reload / Manage.
+- fn `switch_windows_widget` — *Switch Windows*: the open views; picking one shows it (Revit Switch
 - fn `plugin_commands_widget` — The loaded plugins' panel commands as buttons.
 - fn `recent_widget` — *Recent*: the recently opened projects (File menu).
 - fn `quit_widget` — *Quit*: close the window (File menu).
@@ -915,7 +977,7 @@ The status bar (messages, value box, snap) and the AI proposal bar.
 
 ### `ferro_app::ui::structure_props`
 
-Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units, and the type of a column, beam or foundation (a type swap is one `set_element_type`).
+Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units (the editable rows come from the property grid), and the type of a column, beam or foundation (a type swap is one `set_element_type`).
 
 
 ### `ferro_app::ui::tool_strip`
@@ -924,7 +986,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 
 - const `WIDTH` — Width of the strip, points.
 - fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
-- fn `drawing_enabled` — Drawing tools are enabled while a Form is edited or nothing is selected.
+- fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
@@ -952,15 +1014,28 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `editable` — Whether `element` may be picked while editing: the edited Form or
 - fn `cancel` — Leave editing and undo every step made since it started (the banner's
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
-- fn `finish` — Leave editing, keeping the changes.
+- fn `finish` — Leave editing, keeping the changes as one undo step named for the
+- fn `leave` — Leave editing without touching the undo steps (the edited element is
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
-- fn `free_target` — The one edited parametric wall or floor that the banner's *Edit freely* would freeze.
+- fn `free_target` — The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
+- fn `edits_directly` — Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
+- fn `auto_edit_freely` — Before the first click of a direct-edit tool on the edited parametric
 - fn `edit_freely` — Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
 - fn `banner` — The banner at the top centre of the viewport while something is
 - fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
 - fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
+
+### `ferro_app::ui::undo_list`
+
+The Quick Access undo and redo lists (Revit): a small arrow beside Undo and Redo opens the recent steps by name, most recent first. Pointing at a row marks it and every row above it; a click undoes (or redoes) all of them at once (ADR 0010, 2026-11-25 amendment "Undo and redo").
+
+- const `MAX_ROWS` — Rows shown at most; older steps are reached by undoing further.
+- fn `undo_list_widget` — The arrow beside Undo (entry `undo_list`).
+- fn `redo_list_widget` — The arrow beside Redo (entry `redo_list`).
+- fn `steps_for_row` — How many steps a click on row `row` (0 = most recent) takes back.
+- fn `footer` — The footer under the list: "Undo 3 steps" for `n` marked rows.
 
 ### `ferro_app::ui::view_control_bar`
 
@@ -2924,10 +2999,11 @@ Project settings commands (M5-24): display units, site location, currency. Each 
 
 ### `ferro_core::ops::railing_commands`
 
-Railing commands (ADR 0015 §5): `create_railing_type`, `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the MCP tool name.
+Railing commands (ADR 0015 §5): `create_railing_type`, `set_railing_type`, `create_railing`, `set_railing`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - const `DEFAULT_RAILING_TYPE` — Name of the railing type created on demand when none is given.
 - struct `CreateRailingType` — Create a railing type: height of the top rail, its diameter, baluster
+- struct `SetRailingType` — Edit a railing type in place (ADR 0018): it keeps its id and uid, and
 - struct `CreateRailing` — Create a railing (Revit `Railing.Create`): along `points` (z relative
 - const `DEFAULT_RAILING_OFFSET` — Default distance of a hosted railing from its host's edge (mm).
 - struct `SetRailing` — Change a railing; omitted fields keep their value. `points` gives it its
@@ -2985,6 +3061,12 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - fn `Session::can_redo`
 - fn `Session::undo_name`
 - fn `Session::redo_name`
+- fn `Session::undo_names` — Names of the undo steps, most recent first (the Quick Access undo
+- fn `Session::redo_names` — Names of the redo steps, next first (the Quick Access redo list).
+- fn `Session::undo_depth` — Number of undo steps.
+- fn `Session::redo_depth` — Number of redo steps.
+- fn `Session::assimilate` — Merge the last `n` undo steps into one step named `name` (Revit
+- fn `Session::clear_history` — Forget undo and redo (a new project's template is its starting
 - fn `Session::replace_document` — Replace the document (open file); clears history and the cut cache.
 - fn `Session::execute` — Run one command as one transaction (or inside the open group).
 - fn `Session::execute_in_workset` — Run a command and put the elements it creates that take a user
@@ -3003,7 +3085,7 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 
 ### `ferro_core::ops::stair_commands`
 
-Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
+Stair commands (ADR 0015 §5): `create_stair_type`, `set_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - const `DEFAULT_STAIR_TYPE` — Name of the stair type created on demand when none is given.
 - const `DEFAULT_STAIR_HEIGHT` — Default stair height when no top is given (mm).
@@ -3016,6 +3098,9 @@ Stair commands (ADR 0015 §5): `create_stair_type`, `create_stair`, `set_stair`.
 - fn `find_or_create_type` — The type to use: `requested` (checked with `is_kind`), else the
 - fn `check_unique_type_name` — Fails with `ferro.model.duplicate_name` when a type of the same kind
 - struct `CreateStairType` — Create a stair type: riser and tread limits (code checks), waist and
+- fn `rename_type` — A new name for type `id` of a kind: trimmed, not empty, not taken by
+- fn `instances_of_type` — Number of elements of type `type_id`.
+- struct `SetStairType` — Edit a stair type in place (ADR 0018): it keeps its id and uid, and
 - struct `RunInput` — One run of `create_stair` / `set_stair`: a straight run from `start` to
 - struct `CreateStair` — Create a stair by component (Revit `StairsRun.CreateStraightRun` /
 - struct `SetStair` — Change a stair; omitted fields keep their value. `runs` replaces every
@@ -3563,6 +3648,7 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - fn `Axis::dir`
 - enum `SnapKind`
 - fn `SnapKind::label` — Label shown next to the cursor (SketchUp style).
+- fn `SnapKind::is_point` — Whether a tool uses the snapped point as it is (every kind but
 - struct `SnapResult`
 - struct `Ray` — A picking ray in model space.
 - fn `Ray::at`
@@ -3572,7 +3658,8 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapEdge`
 - struct `SnapTriangle`
 - struct `SnapScene` — Snappable geometry extracted from a document.
-- fn `SnapScene::from_document` — Build from all Forms except `exclude` (e.g. the element being moved).
+- fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
+- fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).
 - struct `SnapSettings` — Snap settings (UI-level).
 - fn `ray_triangle` — Möller–Trumbore ray / triangle intersection; returns the ray parameter.
@@ -3587,6 +3674,14 @@ Connector snapping (ADR 0019 §12): the open connectors of MEP elements (curve e
 - fn `ConnectorScene::from_document` — Every open connector of `doc` except those of `exclude`.
 - fn `ConnectorScene::of_domain` — The open connectors of one domain.
 - fn `snap_connector` — The open connector of `domain` nearest the cursor within `tolerance_px`
+
+### `ferro_snap::curves`
+
+Snaps on model curves (ADR 0014 §8.6): the exact curves a scene keeps for `Tangent` and `PerpendicularFoot` from the anchor, and the fixed points of a curve (`Endpoint`, length `Midpoint`, `Center`, `Quadrant`, `Knot`). Pure; lengths in mm.
+
+- struct `SnapCurve` — One exact curve of a model curve chain, kept for anchor snaps.
+- fn `curve_points` — The fixed snap points of one curve of `element`: both ends
+- fn `anchor_points` — Points of `c` where the line from `anchor` is tangent to it
 
 ### `ferro_snap::draw_plane`
 
