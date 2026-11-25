@@ -4,7 +4,8 @@
 //! success), and stays until it works. [`next`] is the pure state machine;
 //! the panel performs the side effects each event asks for.
 
-use super::view::{assistant_row, big_button, json_block, small_link};
+use super::connect::{self, AgentApp};
+use super::view::{assistant_row, big_button, small_link};
 use super::Request;
 use crate::ai::{AiSettings, Route};
 use crate::app::FerroApp;
@@ -17,14 +18,17 @@ use eframe::egui::{self, RichText, Stroke};
 /// Where a subscription route is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Sub {
-    /// The agent app was not found.
+    /// Looking for the agent apps (the login shell's `PATH` is read once).
+    Detecting,
+    /// The agent app was not found; the panel looks again every few seconds.
     Missing,
     /// The agent app was found; one click adds Ferro to it.
     Found,
     /// The registration command is running.
     Registering,
-    /// Ferro was added; waiting for the agent's first call.
-    Waiting,
+    /// Ferro was added to this app and checked; waiting for the agent's
+    /// first call.
+    Waiting(AgentApp),
     /// The registration failed.
     Failed(String),
 }
@@ -127,10 +131,10 @@ pub enum Event {
     Change,
     /// The agent app was (or was not) found.
     Detected(bool),
-    /// "Add Ferro to …".
-    Register,
-    /// The registration finished.
-    Registered(Result<(), String>),
+    /// "Add Ferro to …" for this app.
+    Register(AgentApp),
+    /// The registration and its checks finished.
+    Registered(Result<AgentApp, String>),
     /// An external agent called Ferro Link.
     AgentSeen,
     /// The local plan is ready.
@@ -210,17 +214,21 @@ pub fn next(step: Step, ev: Event) -> Step {
         (s, E::Back) if s.busy() => s,
         (_, E::Back | E::Change) => Step::Choose,
         (s, E::Pick(_)) if s.busy() => s,
-        (_, E::Pick(r @ (Route::Claude | Route::Codex))) => Step::Sub(r, Sub::Missing),
+        (_, E::Pick(r @ (Route::Claude | Route::Codex))) => Step::Sub(r, Sub::Detecting),
         (_, E::Pick(Route::Local | Route::Ollama)) => Step::Local(Local::Probing),
         (_, E::Pick(Route::ApiKey)) => Step::ApiKey(KeyForm::Enter),
 
-        (Step::Sub(r, Sub::Missing | Sub::Found | Sub::Failed(_)), E::Detected(found)) => {
+        (Step::Sub(r, Sub::Detecting | Sub::Missing | Sub::Found), E::Detected(found)) => {
             Step::Sub(r, if found { Sub::Found } else { Sub::Missing })
         }
-        (Step::Sub(r, Sub::Found | Sub::Failed(_)), E::Register) => Step::Sub(r, Sub::Registering),
-        (Step::Sub(r, Sub::Registering), E::Registered(Ok(()))) => Step::Sub(r, Sub::Waiting),
+        // Claude Desktop needs no CLI, so it can be added while the CLI is missing.
+        (Step::Sub(r, Sub::Missing), E::Register(AgentApp::ClaudeDesktop))
+        | (Step::Sub(r, Sub::Found | Sub::Failed(_)), E::Register(_)) => {
+            Step::Sub(r, Sub::Registering)
+        }
+        (Step::Sub(r, Sub::Registering), E::Registered(Ok(a))) => Step::Sub(r, Sub::Waiting(a)),
         (Step::Sub(r, Sub::Registering), E::Registered(Err(m))) => Step::Sub(r, Sub::Failed(m)),
-        (Step::Sub(r, Sub::Waiting | Sub::Found), E::AgentSeen) => Step::Done(r),
+        (Step::Sub(r, Sub::Waiting(_) | Sub::Found | Sub::Missing), E::AgentSeen) => Step::Done(r),
 
         (Step::Local(Local::Probing | Local::Plan(_)), E::Probed(p)) => {
             if p.installed {
@@ -519,71 +527,108 @@ fn subscription(
     actions: &mut Vec<Request>,
 ) {
     let det = app.console.detected.clone().unwrap_or_default();
-    let (app_name, cli, chat_in) = match r {
-        Route::Codex => ("the Codex app", det.codex_cli.clone(), "Codex"),
-        _ => ("Claude Code", det.claude_cli.clone(), "Claude"),
+    let (cli_app, cli) = match r {
+        Route::Codex => (AgentApp::Codex, det.codex_cli.clone()),
+        _ => (AgentApp::ClaudeCode, det.claude_cli.clone()),
     };
+    let has_desktop = r == Route::Claude && det.desktop_config.is_some();
+    let restarting = app.console.restarting;
     let t = theme::of(ui);
     ferro_says(ui, |ui| match sub {
+        Sub::Detecting => spinner_line(
+            ui,
+            &format!("Looking for {} on this computer…", cli_app.label()),
+        ),
         Sub::Missing => {
-            let has_desktop = r == Route::Claude && det.desktop_config.is_some();
             if has_desktop {
-                ui.label("I found Claude Desktop. Add Ferro to it, then chat with Claude there.");
-                desktop(app, ui, actions);
+                ui.label("I found Claude Desktop. One click adds Ferro to it.");
+                if primary_button(ui, "Add Ferro to Claude Desktop", true) {
+                    actions.push(Request::Setup(Event::Register(AgentApp::ClaudeDesktop)));
+                }
+                ui.label(
+                    RichText::new(format!("Or install {} to chat there:", cli_app.label()))
+                        .color(t.text_weak),
+                );
             } else {
-                ui.label(format!("I couldn't find {app_name} on this computer."));
-                let how = match r {
-                    Route::Codex => "Install Codex (npm i -g @openai/codex), sign in with ChatGPT, then press Check again.",
-                    _ => "Install Claude Code or Claude Desktop (claude.ai/download), sign in, then press Check again.",
-                };
-                ui.label(RichText::new(how).color(t.text_weak));
+                ui.label(format!(
+                    "I couldn't find {} on this computer.",
+                    cli_app.label()
+                ));
             }
-            if ui.button("Check again").clicked() {
-                actions.push(Request::Setup(Event::Pick(r)));
+            install_steps(ui, cli_app, !has_desktop);
+            if r == Route::Claude
+                && !has_desktop
+                && ui
+                    .button("Get Claude Desktop instead (no Terminal)")
+                    .clicked()
+            {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(
+                    AgentApp::ClaudeDesktop.install_page(),
+                ));
             }
+            spinner_line(ui, "I'll notice as soon as it is installed.");
         }
         Sub::Found | Sub::Failed(_) => {
             ui.label(format!(
-                "I found {app_name}. One click adds Ferro to it; then you chat with {chat_in} there and it works on this model."
+                "I found {}. One click adds Ferro to it and checks that it works.",
+                cli_app.label()
             ));
             if let Sub::Failed(m) = sub {
                 error_text(ui, m);
             }
-            let label = match r {
-                Route::Codex => "Add Ferro to Codex",
-                _ => "Add Ferro to Claude Code",
-            };
-            if primary_button(ui, label, true) {
-                actions.push(Request::Setup(Event::Register));
+            if primary_button(ui, &format!("Add Ferro to {}", cli_app.label()), true) {
+                actions.push(Request::Setup(Event::Register(cli_app)));
             }
-            if r == Route::Claude && det.desktop_config.is_some() {
-                desktop(app, ui, actions);
+            if has_desktop && ui.button("Add Ferro to Claude Desktop").clicked() {
+                actions.push(Request::Setup(Event::Register(AgentApp::ClaudeDesktop)));
             }
             if let Some(cli) = &cli {
                 advanced(ui, "sub", |ui| {
-                    let call = match r {
-                        Route::Codex => {
-                            super::connect::codex_add(cli, &super::connect::mcp_server_path())
-                        }
-                        _ => {
-                            super::connect::claude_code_add(cli, &super::connect::mcp_server_path())
-                        }
+                    let mcp = connect::mcp_server_path();
+                    let env = connect::server_env();
+                    let calls = match r {
+                        Route::Codex => [
+                            connect::codex_remove(cli),
+                            connect::codex_add(cli, &mcp, &env),
+                            connect::codex_get(cli),
+                        ],
+                        _ => [
+                            connect::claude_code_remove(cli),
+                            connect::claude_code_add(cli, &mcp, &env),
+                            connect::claude_code_get(cli),
+                        ],
                     };
-                    ui.label(RichText::new("Runs once:").small().color(t.text_weak));
-                    ui.label(RichText::new(call.display()).monospace().small());
+                    ui.label(RichText::new("Runs:").small().color(t.text_weak));
+                    for c in calls {
+                        ui.label(RichText::new(c.display()).monospace().small());
+                    }
                     if small_link(ui, "Manual MCP setup…").clicked() {
                         app.show_agents = true;
                     }
                 });
             }
         }
-        Sub::Registering => spinner_line(ui, &format!("Adding Ferro to {app_name}…")),
-        Sub::Waiting => {
-            ui.label(RichText::new(format!("Ferro is in {app_name}.")).strong());
-            ui.label(format!(
-                "Open {chat_in} and ask something like \"How many levels does my Ferro model have?\". I'll tell you here when it connects."
-            ));
-            spinner_line(ui, &format!("Waiting for {chat_in}…"));
+        Sub::Registering => spinner_line(ui, "Adding Ferro and checking that it works…"),
+        Sub::Waiting(a) => {
+            ui.label(RichText::new(format!("Ferro is in {}.", a.label())).strong());
+            if *a == AgentApp::ClaudeDesktop {
+                ui.label(format!(
+                    "Restart Claude Desktop so it loads Ferro, then say: \"{}\".",
+                    connect::FIRST_PROMPT
+                ));
+                if det.desktop_app.is_some()
+                    && primary_button(ui, "Restart Claude Desktop", !restarting)
+                {
+                    actions.push(Request::RestartDesktop);
+                }
+            } else {
+                ui.label(format!(
+                    "Open {} and say: \"{}\".",
+                    a.label(),
+                    connect::FIRST_PROMPT
+                ));
+            }
+            spinner_line(ui, &format!("Waiting for {}…", a.label()));
         }
     });
     if let Some((ok, m)) = &app.console.connect_note {
@@ -596,36 +641,37 @@ fn subscription(
     }
 }
 
-fn desktop(app: &FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
-    match &app.console.desktop_preview {
-        None => {
-            if ui.button("Add Ferro to Claude Desktop…").clicked() {
-                actions.push(Request::PreviewDesktop);
+/// How to install a missing agent app: the official page and its one-line
+/// command, with Copy. The panel looks for the app again on its own.
+fn install_steps(ui: &mut egui::Ui, a: AgentApp, primary: bool) {
+    let t = theme::of(ui);
+    let open = if primary {
+        primary_button(ui, &format!("Install {}", a.label()), true)
+    } else {
+        ui.button(format!("Install {}", a.label())).clicked()
+    };
+    if open {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(a.install_page()));
+    }
+    if let Some(cmd) = a.install_command() {
+        let shell = if cfg!(windows) {
+            "PowerShell"
+        } else {
+            "Terminal"
+        };
+        ui.label(
+            RichText::new(format!(
+                "Or paste this one line in {shell} and press Enter:"
+            ))
+            .small()
+            .color(t.text_weak),
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(cmd).monospace().small());
+            if ui.small_button("Copy").clicked() {
+                ui.ctx().copy_text(cmd.to_string());
             }
-        }
-        Some((path, text)) => {
-            let t = theme::of(ui);
-            ui.label(
-                RichText::new(format!(
-                    "This goes into {} (the old file is kept as .bak):",
-                    path.display()
-                ))
-                .small()
-                .color(t.text_weak),
-            );
-            egui::ScrollArea::vertical()
-                .id_salt("ai_desktop_preview")
-                .max_height(140.0)
-                .show(ui, |ui| json_block(ui, text));
-            ui.horizontal(|ui| {
-                if ui.button("Write").clicked() {
-                    actions.push(Request::WriteDesktop);
-                }
-                if ui.button("Cancel").clicked() {
-                    actions.push(Request::CancelDesktop);
-                }
-            });
-        }
+        });
     }
 }
 
@@ -884,26 +930,57 @@ mod tests {
     #[test]
     fn subscription_flow_waits_for_the_first_call() {
         use Event::*;
+        let cc = AgentApp::ClaudeCode;
+        assert_eq!(
+            run(vec![Pick(Route::Claude)]),
+            Step::Sub(Route::Claude, Sub::Detecting)
+        );
         assert_eq!(
             run(vec![Pick(Route::Claude), Detected(false)]),
             Step::Sub(Route::Claude, Sub::Missing)
         );
-        let s = run(vec![Pick(Route::Claude), Detected(true), Register]);
+        // The panel looks again while missing: an install is noticed.
+        assert_eq!(
+            run(vec![Pick(Route::Claude), Detected(false), Detected(true)]),
+            Step::Sub(Route::Claude, Sub::Found)
+        );
+        let s = run(vec![Pick(Route::Claude), Detected(true), Register(cc)]);
         assert!(s.busy());
         assert_eq!(next(s.clone(), Back), s, "no going back mid-job");
-        let w = next(s.clone(), Registered(Ok(())));
-        assert_eq!(w, Step::Sub(Route::Claude, Sub::Waiting));
+        let w = next(s.clone(), Registered(Ok(cc)));
+        assert_eq!(w, Step::Sub(Route::Claude, Sub::Waiting(cc)));
         assert_eq!(next(w, AgentSeen), Step::Done(Route::Claude));
         let f = next(s, Registered(Err("no".into())));
         assert_eq!(f, Step::Sub(Route::Claude, Sub::Failed("no".into())));
-        // A failure stays until it works: register again.
+        // A failure is not wiped by a later look-up; register again.
+        assert_eq!(next(f.clone(), Detected(true)), f);
         assert_eq!(
-            next(f, Register),
+            next(f, Register(cc)),
             Step::Sub(Route::Claude, Sub::Registering)
         );
         // Codex is its own route; Register is ignored while missing.
-        let m = run(vec![Pick(Route::Codex), Detected(false), Register]);
+        let m = run(vec![
+            Pick(Route::Codex),
+            Detected(false),
+            Register(AgentApp::Codex),
+        ]);
         assert_eq!(m, Step::Sub(Route::Codex, Sub::Missing));
+        // Claude Desktop needs no CLI: one click while the CLI is missing.
+        let d = run(vec![
+            Pick(Route::Claude),
+            Detected(false),
+            Register(AgentApp::ClaudeDesktop),
+            Registered(Ok(AgentApp::ClaudeDesktop)),
+        ]);
+        assert_eq!(
+            d,
+            Step::Sub(Route::Claude, Sub::Waiting(AgentApp::ClaudeDesktop))
+        );
+        // An agent that calls in before the click still completes the setup.
+        assert_eq!(
+            run(vec![Pick(Route::Claude), Detected(false), AgentSeen]),
+            Step::Done(Route::Claude)
+        );
     }
 
     #[test]
@@ -1045,7 +1122,7 @@ mod tests {
     #[test]
     fn probe_events_and_pill() {
         let hw = Hardware {
-            ram: Some(16 * GB),
+            ram: Some(12 * GB),
             gpu: None,
             disk_free: Some(50 * GB),
         };

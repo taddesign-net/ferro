@@ -271,10 +271,12 @@ What this computer can run: memory, GPU memory, free disk space, and the model t
 
 - struct `Hardware` — What the probes found. `None` means unknown.
 - enum `Recommendation` — The model to offer, or why none fits.
-- fn `recommend` — The model for `hw`: 9B with at least 7 GB of GPU or unified memory,
+- const `CPU_9B_RAM` — RAM from which the 9B is the default even without a GPU, bytes.
+- fn `recommend` — The model for `hw`: the 9B is the default, with at least 7 GB of GPU or
 - fn `fits_on_disk` — Whether `need` bytes fit in `free` with a 1 GB margin (unknown fits).
 - fn `size_text` — Bytes as "5.7 GB" / "320 MB".
 - fn `probe` — Probe this computer (blocking: runs `nvidia-smi` when present; call
+- fn `parse_windows_ram` — Bytes printed by `(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory`.
 - fn `parse_meminfo_total` — `MemTotal` of a `/proc/meminfo` text, bytes.
 - fn `parse_nvidia_smi` — The largest GPU's memory from `nvidia-smi` output in MiB, bytes.
 - fn `free_space` — Free space on the volume holding `dir`, bytes (`None` when unknown).
@@ -598,25 +600,45 @@ The AI Console composer: the multiline input with history, the `/` command popup
 
 ### `ferro_app::ui::ai::connect`
 
-*Connect your AI*: register Ferro's MCP server (`ferro-mcp`) in an agent app the user already pays for (Claude Code, Claude Desktop, Codex CLI). The user then chats in that app with their own subscription and it drives the open Ferro through Ferro Link. Ferro never signs in to claude.ai or ChatGPT itself and never runs those apps as its own chat backend: the command builders here only add an MCP server.
+*Connect your AI*: register Ferro's MCP server (`ferro-mcp`) in an agent app the user already pays for (Claude Code, Claude Desktop, Codex CLI). The user then chats in that app with their own subscription and it drives the open Ferro through Ferro Link. Ferro never signs in to claude.ai or ChatGPT itself and never runs those apps as its own chat backend: the command builders here only add, check or remove an MCP server (ADR 0010, fourth AI amendment).
 
 - const `SERVER_NAME` — Name of the MCP server entry Ferro adds.
+- const `CHECK_CLIENT` — Client name of Ferro's own link check; it is not listed as an agent.
+- const `FIRST_PROMPT` — What to tell the user to type once connected.
 - enum `AgentApp` — An agent app Ferro can be registered in.
 - fn `AgentApp::label` — Name shown in the panel.
-- struct `ProcessCall` — A process to run: program and arguments.
+- fn `AgentApp::install_page` — The official page that explains how to install it.
+- fn `AgentApp::install_command` — The official one-line install command for this OS (`None` for
+- struct `ProcessCall` — A process to run: program, arguments and extra environment.
 - fn `ProcessCall::display` — The call as one shell-like line for the panel (paths with spaces quoted).
-- fn `claude_code_add` — `claude mcp add --scope user ferro -- <ferro-mcp>`.
-- fn `codex_add` — `codex mcp add ferro -- <ferro-mcp>`.
+- fn `server_env` — Environment the registered server needs: `FERRO_HOME` when this Ferro
+- fn `claude_code_add` — `claude mcp add --scope user ferro [--env K=V…] -- <ferro-mcp>`.
+- fn `claude_code_remove` — `claude mcp remove --scope user ferro` (an old entry may point at a
+- fn `claude_code_get` — `claude mcp get ferro`: Claude Code starts the server and reports
+- fn `codex_add` — `codex mcp add ferro [--env K=V…] -- <ferro-mcp>`.
+- fn `codex_remove` — `codex mcp remove ferro`.
+- fn `codex_get` — `codex mcp get ferro`.
+- fn `check_get_output` — Read the output of `claude mcp get ferro` (or `codex mcp get ferro`):
 - fn `desktop_config_with_ferro` — The Claude Desktop config with Ferro's server added: `existing` is the
+- fn `desktop_config_has_ferro` — Whether the config text has Ferro's server pointing at `mcp`.
 - fn `desktop_config_path` — Where Claude Desktop keeps its config for `home` on this OS (`appdata`
+- fn `desktop_app_candidates` — Where the Claude Desktop app itself may be installed.
 - fn `extra_bin_dirs` — Folders searched for agent CLIs besides `PATH` (apps started from the
+- fn `nvm_bin_dirs` — `~/.nvm/versions/node/*/bin`, newest version first.
 - fn `find_in` — The first `name` executable in `dirs` (with `.exe` / `.cmd` on Windows).
-- fn `search_dirs` — `PATH` plus [`extra_bin_dirs`], for finding and running agent CLIs.
+- fn `parse_marked_path` — The `PATH` in the output of `$SHELL -lic 'echo __FERRO_PATH__=$PATH'`.
+- fn `login_shell_path` — Run `shell` as a login, interactive shell and read its `PATH` (blocking,
+- fn `search_dirs` — `PATH`, the login shell's `PATH` and [`extra_bin_dirs`], without
 - fn `home_dir` — The user's home folder.
 - fn `mcp_server_path` — The `ferro-mcp` binary next to the running app, else the bare name.
 - struct `Detected` — What was found on this computer.
-- fn `detect` — Look for the agent apps (file-system checks only; runs nothing).
-- fn `run` — Run `call` and describe the outcome (blocking: call off the UI thread).
+- fn `detect` — Look for the agent apps (blocking: reads the login shell's `PATH` once;
+- fn `run_raw` — Run `call` with `PATH` set to its folder plus [`search_dirs`] (so npm
+- fn `run` — Run `call` (30 s at most): its output, or why it failed.
+- fn `link_check` — Start `mcp` (with `env`) the way an agent app would, say hello as
+- struct `Registered` — What a finished one-click connection reports.
+- fn `register` — Add Ferro to `app` and check it end to end (blocking, up to about a
+- fn `restart_desktop` — Quit Claude Desktop and open it again so it loads the new config
 - fn `write_with_backup` — Write `text` to `path`, keeping the old file as `<name>.bak`.
 
 ### `ferro_app::ui::ai::markdown`

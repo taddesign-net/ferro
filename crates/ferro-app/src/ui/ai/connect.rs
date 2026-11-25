@@ -3,14 +3,33 @@
 //! The user then chats in that app with their own subscription and it
 //! drives the open Ferro through Ferro Link. Ferro never signs in to
 //! claude.ai or ChatGPT itself and never runs those apps as its own chat
-//! backend: the command builders here only add an MCP server.
+//! backend: the command builders here only add, check or remove an MCP
+//! server (ADR 0010, fourth AI amendment).
+//!
+//! One click does the whole job ([`register`]): find the CLI (apps started
+//! from the Finder or Start menu do not get the shell's `PATH`, so the
+//! login shell's `PATH` and the usual install folders are searched too),
+//! replace any old `ferro` entry, add the server with the absolute
+//! `ferro-mcp` path (and `FERRO_HOME` when Ferro runs with one), ask the
+//! agent app whether the server starts, and finally run that same server
+//! once to check it reaches this Ferro window through Ferro Link.
 
 use serde_json::{json, Value};
 use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 /// Name of the MCP server entry Ferro adds.
 pub const SERVER_NAME: &str = "ferro";
+
+/// Client name of Ferro's own link check; it is not listed as an agent.
+pub const CHECK_CLIENT: &str = "ferro-setup-check";
+
+/// What to tell the user to type once connected.
+pub const FIRST_PROMPT: &str = "list Ferro levels";
 
 /// An agent app Ferro can be registered in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,9 +51,31 @@ impl AgentApp {
             AgentApp::Codex => "Codex CLI",
         }
     }
+
+    /// The official page that explains how to install it.
+    pub fn install_page(self) -> &'static str {
+        match self {
+            AgentApp::ClaudeCode => "https://docs.claude.com/en/docs/claude-code/setup",
+            AgentApp::ClaudeDesktop => "https://claude.ai/download",
+            AgentApp::Codex => "https://github.com/openai/codex",
+        }
+    }
+
+    /// The official one-line install command for this OS (`None` for
+    /// Claude Desktop, which is a normal app download).
+    pub fn install_command(self) -> Option<&'static str> {
+        match self {
+            AgentApp::ClaudeCode if cfg!(windows) => {
+                Some("irm https://claude.ai/install.ps1 | iex")
+            }
+            AgentApp::ClaudeCode => Some("curl -fsSL https://claude.ai/install.sh | bash"),
+            AgentApp::Codex => Some("npm install -g @openai/codex"),
+            AgentApp::ClaudeDesktop => None,
+        }
+    }
 }
 
-/// A process to run: program and arguments.
+/// A process to run: program, arguments and extra environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessCall {
     /// The executable.
@@ -44,6 +85,13 @@ pub struct ProcessCall {
 }
 
 impl ProcessCall {
+    fn new(program: &Path, args: &[&str]) -> ProcessCall {
+        ProcessCall {
+            program: program.to_path_buf(),
+            args: args.iter().map(OsString::from).collect(),
+        }
+    }
+
     /// The call as one shell-like line for the panel (paths with spaces quoted).
     pub fn display(&self) -> String {
         std::iter::once(self.program.as_os_str())
@@ -61,35 +109,95 @@ impl ProcessCall {
     }
 }
 
-/// `claude mcp add --scope user ferro -- <ferro-mcp>`.
-pub fn claude_code_add(cli: &Path, mcp: &Path) -> ProcessCall {
-    ProcessCall {
-        program: cli.to_path_buf(),
-        args: ["mcp", "add", "--scope", "user", SERVER_NAME, "--"]
-            .iter()
-            .map(OsString::from)
-            .chain(std::iter::once(mcp.as_os_str().to_os_string()))
-            .collect(),
-    }
+/// Environment the registered server needs: `FERRO_HOME` when this Ferro
+/// runs with one, so `ferro-mcp` finds this window's `link.json`.
+pub fn server_env() -> Vec<(String, String)> {
+    std::env::var("FERRO_HOME")
+        .ok()
+        .filter(|h| !h.trim().is_empty())
+        .map(|h| vec![("FERRO_HOME".to_string(), h)])
+        .unwrap_or_default()
 }
 
-/// `codex mcp add ferro -- <ferro-mcp>`.
-pub fn codex_add(cli: &Path, mcp: &Path) -> ProcessCall {
-    ProcessCall {
-        program: cli.to_path_buf(),
-        args: ["mcp", "add", SERVER_NAME, "--"]
-            .iter()
-            .map(OsString::from)
-            .chain(std::iter::once(mcp.as_os_str().to_os_string()))
-            .collect(),
+/// `--env K=V` pairs, then `-- <ferro-mcp>`. The flag goes after the
+/// server name: `claude mcp add -e` takes several values and would eat it.
+fn add_tail(args: &mut Vec<OsString>, mcp: &Path, env: &[(String, String)]) {
+    for (k, v) in env {
+        args.push("--env".into());
+        args.push(format!("{k}={v}").into());
     }
+    args.push("--".into());
+    args.push(mcp.as_os_str().to_os_string());
+}
+
+/// `claude mcp add --scope user ferro [--env K=V…] -- <ferro-mcp>`.
+pub fn claude_code_add(cli: &Path, mcp: &Path, env: &[(String, String)]) -> ProcessCall {
+    let mut c = ProcessCall::new(cli, &["mcp", "add", "--scope", "user", SERVER_NAME]);
+    add_tail(&mut c.args, mcp, env);
+    c
+}
+
+/// `claude mcp remove --scope user ferro` (an old entry may point at a
+/// moved or deleted Ferro).
+pub fn claude_code_remove(cli: &Path) -> ProcessCall {
+    ProcessCall::new(cli, &["mcp", "remove", "--scope", "user", SERVER_NAME])
+}
+
+/// `claude mcp get ferro`: Claude Code starts the server and reports
+/// whether it connects.
+pub fn claude_code_get(cli: &Path) -> ProcessCall {
+    ProcessCall::new(cli, &["mcp", "get", SERVER_NAME])
+}
+
+/// `codex mcp add ferro [--env K=V…] -- <ferro-mcp>`.
+pub fn codex_add(cli: &Path, mcp: &Path, env: &[(String, String)]) -> ProcessCall {
+    let mut c = ProcessCall::new(cli, &["mcp", "add", SERVER_NAME]);
+    add_tail(&mut c.args, mcp, env);
+    c
+}
+
+/// `codex mcp remove ferro`.
+pub fn codex_remove(cli: &Path) -> ProcessCall {
+    ProcessCall::new(cli, &["mcp", "remove", SERVER_NAME])
+}
+
+/// `codex mcp get ferro`.
+pub fn codex_get(cli: &Path) -> ProcessCall {
+    ProcessCall::new(cli, &["mcp", "get", SERVER_NAME])
+}
+
+/// Read the output of `claude mcp get ferro` (or `codex mcp get ferro`):
+/// `Ok` when the entry exists and did not fail to start, `Err` with the
+/// agent app's reason when it failed, or when there is no entry.
+pub fn check_get_output(success: bool, text: &str) -> Result<(), String> {
+    let lower = text.to_lowercase();
+    if lower.contains("failed to connect") || text.contains('✘') {
+        let issue = text
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("Issue:"))
+            .map(str::trim)
+            .unwrap_or("the server did not start");
+        return Err(format!("it could not start ferro-mcp: {issue}"));
+    }
+    if !success || lower.contains("no mcp server named") {
+        return Err(if text.trim().is_empty() {
+            "the server entry was not found after adding it".into()
+        } else {
+            text.trim().to_string()
+        });
+    }
+    Ok(())
 }
 
 /// The Claude Desktop config with Ferro's server added: `existing` is the
 /// file's text (`None` when there is no file yet). Other servers and keys
 /// stay; an existing `ferro` entry is replaced. Fails on a file that is not
 /// a JSON object, so nothing is overwritten by mistake.
-pub fn desktop_config_with_ferro(existing: Option<&str>, mcp: &Path) -> Result<String, String> {
+pub fn desktop_config_with_ferro(
+    existing: Option<&str>,
+    mcp: &Path,
+    env: &[(String, String)],
+) -> Result<String, String> {
     let mut root: Value = match existing.map(str::trim) {
         None | Some("") => json!({}),
         Some(t) => serde_json::from_str(t).map_err(|e| {
@@ -103,11 +211,23 @@ pub fn desktop_config_with_ferro(existing: Option<&str>, mcp: &Path) -> Result<S
     let Some(servers) = servers.as_object_mut() else {
         return Err("\"mcpServers\" in claude_desktop_config.json is not an object".into());
     };
-    servers.insert(
-        SERVER_NAME.to_string(),
-        json!({"command": mcp.to_string_lossy()}),
-    );
+    let mut entry = json!({"command": mcp.to_string_lossy()});
+    if !env.is_empty() {
+        entry["env"] = env
+            .iter()
+            .map(|(k, v)| (k.clone(), Value::String(v.clone())))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+    }
+    servers.insert(SERVER_NAME.to_string(), entry);
     serde_json::to_string_pretty(&root).map_err(|e| e.to_string())
+}
+
+/// Whether the config text has Ferro's server pointing at `mcp`.
+pub fn desktop_config_has_ferro(text: &str, mcp: &Path) -> bool {
+    serde_json::from_str::<Value>(text).is_ok_and(|v| {
+        v["mcpServers"][SERVER_NAME]["command"].as_str() == Some(&*mcp.to_string_lossy())
+    })
 }
 
 /// Where Claude Desktop keeps its config for `home` on this OS (`appdata`
@@ -125,6 +245,23 @@ pub fn desktop_config_path(home: &Path, appdata: Option<&Path>) -> PathBuf {
     }
 }
 
+/// Where the Claude Desktop app itself may be installed.
+pub fn desktop_app_candidates(home: &Path, local_appdata: Option<&Path>) -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        vec![
+            PathBuf::from("/Applications/Claude.app"),
+            home.join("Applications/Claude.app"),
+        ]
+    } else if cfg!(windows) {
+        let base = local_appdata
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| home.join("AppData/Local"));
+        vec![base.join("AnthropicClaude/claude.exe")]
+    } else {
+        Vec::new()
+    }
+}
+
 /// Folders searched for agent CLIs besides `PATH` (apps started from the
 /// Finder or Start menu get a short `PATH`).
 pub fn extra_bin_dirs(home: &Path) -> Vec<PathBuf> {
@@ -135,14 +272,38 @@ pub fn extra_bin_dirs(home: &Path) -> Vec<PathBuf> {
         ".bun/bin",
         ".volta/bin",
         ".cargo/bin",
+        "Library/pnpm",
+        ".local/share/pnpm",
         "AppData/Roaming/npm",
     ]
     .iter()
     .map(|d| home.join(d))
     .collect();
+    v.extend(nvm_bin_dirs(home));
     v.push(PathBuf::from("/opt/homebrew/bin"));
     v.push(PathBuf::from("/usr/local/bin"));
     v
+}
+
+/// `~/.nvm/versions/node/*/bin`, newest version first.
+pub fn nvm_bin_dirs(home: &Path) -> Vec<PathBuf> {
+    let Ok(rd) = std::fs::read_dir(home.join(".nvm/versions/node")) else {
+        return Vec::new();
+    };
+    let mut v: Vec<(Vec<u64>, PathBuf)> = rd
+        .flatten()
+        .map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let key = name
+                .trim_start_matches('v')
+                .split('.')
+                .map(|p| p.parse().unwrap_or(0))
+                .collect();
+            (key, e.path().join("bin"))
+        })
+        .collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0));
+    v.into_iter().map(|(_, p)| p).collect()
 }
 
 /// The first `name` executable in `dirs` (with `.exe` / `.cmd` on Windows).
@@ -161,14 +322,76 @@ pub fn find_in(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// `PATH` plus [`extra_bin_dirs`], for finding and running agent CLIs.
+/// Marker printed before the login shell's `PATH`, so greetings and other
+/// output of the user's shell start files are skipped.
+const PATH_MARK: &str = "__FERRO_PATH__=";
+
+/// The `PATH` in the output of `$SHELL -lic 'echo __FERRO_PATH__=$PATH'`.
+pub fn parse_marked_path(out: &str) -> Option<String> {
+    out.lines()
+        .rev()
+        .find_map(|l| l.split_once(PATH_MARK).map(|(_, p)| p.trim().to_string()))
+        .filter(|p| !p.is_empty())
+}
+
+/// Run `shell` as a login, interactive shell and read its `PATH` (blocking,
+/// at most `timeout`; a shell that hangs is killed). Unix only.
+pub fn login_shell_path(shell: &Path, timeout: Duration) -> Option<String> {
+    if cfg!(windows) {
+        return None;
+    }
+    let mut child = Command::new(shell)
+        .args(["-l", "-i", "-c", &format!("echo {PATH_MARK}$PATH")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(30)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+    let mut out = String::new();
+    let mut stdout = child.stdout.take()?;
+    std::io::Read::read_to_string(&mut stdout, &mut out).ok()?;
+    parse_marked_path(&out)
+}
+
+/// The login shell's `PATH`, read once per run (`$SHELL`, 4 s at most).
+fn shell_path() -> Option<&'static str> {
+    static CACHE: OnceLock<Option<String>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let shell = std::env::var_os("SHELL").map(PathBuf::from)?;
+            login_shell_path(&shell, Duration::from_secs(4))
+        })
+        .as_deref()
+}
+
+/// `PATH`, the login shell's `PATH` and [`extra_bin_dirs`], without
+/// duplicates, for finding and running agent CLIs (blocking the first time:
+/// call off the UI thread).
 pub fn search_dirs(home: Option<&Path>) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for p in [std::env::var_os("PATH"), shell_path().map(OsString::from)]
+        .into_iter()
+        .flatten()
+    {
+        dirs.extend(std::env::split_paths(&p));
+    }
     if let Some(h) = home {
         dirs.extend(extra_bin_dirs(h));
     }
+    let mut seen = std::collections::HashSet::new();
+    dirs.retain(|d| !d.as_os_str().is_empty() && seen.insert(d.clone()));
     dirs
 }
 
@@ -197,31 +420,41 @@ pub fn mcp_server_path() -> PathBuf {
 pub struct Detected {
     /// The `claude` CLI.
     pub claude_cli: Option<PathBuf>,
-    /// Claude Desktop's config file (`Some` when its folder exists).
+    /// Claude Desktop's config file (`Some` when the app or its folder exists).
     pub desktop_config: Option<PathBuf>,
+    /// The Claude Desktop app (`None` when not found; restart needs it).
+    pub desktop_app: Option<PathBuf>,
     /// The `codex` CLI.
     pub codex_cli: Option<PathBuf>,
 }
 
-/// Look for the agent apps (file-system checks only; runs nothing).
+/// Look for the agent apps (blocking: reads the login shell's `PATH` once;
+/// call off the UI thread).
 pub fn detect() -> Detected {
     let home = home_dir();
     let dirs = search_dirs(home.as_deref());
-    let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
+    let env_path = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    let desktop_app = home.as_deref().and_then(|h| {
+        desktop_app_candidates(h, env_path("LOCALAPPDATA").as_deref())
+            .into_iter()
+            .find(|p| p.exists())
+    });
     let desktop_config = home
         .as_deref()
-        .map(|h| desktop_config_path(h, appdata.as_deref()))
-        .filter(|p| p.parent().is_some_and(Path::is_dir));
+        .map(|h| desktop_config_path(h, env_path("APPDATA").as_deref()))
+        .filter(|p| desktop_app.is_some() || p.parent().is_some_and(Path::is_dir));
     Detected {
         claude_cli: find_in("claude", &dirs),
         desktop_config,
+        desktop_app,
         codex_cli: find_in("codex", &dirs),
     }
 }
 
-/// Run `call` and describe the outcome (blocking: call off the UI thread).
-/// `PATH` gets the CLI's folder and [`extra_bin_dirs`] so npm CLIs find `node`.
-pub fn run(call: &ProcessCall) -> Result<String, String> {
+/// Run `call` with `PATH` set to its folder plus [`search_dirs`] (so npm
+/// CLIs find `node`) and give up after `timeout`. Returns whether it
+/// succeeded and its output (blocking: call off the UI thread).
+pub fn run_raw(call: &ProcessCall, timeout: Duration) -> Result<(bool, String), String> {
     let mut dirs: Vec<PathBuf> = call
         .program
         .parent()
@@ -230,29 +463,242 @@ pub fn run(call: &ProcessCall) -> Result<String, String> {
         .collect();
     dirs.extend(search_dirs(home_dir().as_deref()));
     let path = std::env::join_paths(dirs).map_err(|e| e.to_string())?;
-    let out = std::process::Command::new(&call.program)
+    let mut child = Command::new(&call.program)
         .args(&call.args)
         .env("PATH", path)
-        .stdin(std::process::Stdio::null())
-        .output()
+        .current_dir(home_dir().unwrap_or_else(std::env::temp_dir))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| format!("could not run {}: {e}", call.program.display()))?;
+    fn drain<R: std::io::Read + Send + 'static>(r: Option<R>) -> std::thread::JoinHandle<String> {
+        std::thread::spawn(move || {
+            let mut s = String::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_string(&mut s);
+            }
+            s
+        })
+    }
+    let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "{} did not answer within {} s",
+                    call.program.display(),
+                    timeout.as_secs()
+                ));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    };
     let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
+        "{}\n{}",
+        out.join().unwrap_or_default(),
+        err.join().unwrap_or_default()
     )
     .trim()
     .to_string();
-    if out.status.success() {
+    Ok((status.success(), text))
+}
+
+/// Run `call` (30 s at most): its output, or why it failed.
+pub fn run(call: &ProcessCall) -> Result<String, String> {
+    let (ok, text) = run_raw(call, Duration::from_secs(30))?;
+    if ok {
         Ok(text)
-    } else if text.contains("already exists") {
-        Ok(format!("Ferro was already added. {text}"))
     } else {
         Err(if text.is_empty() {
-            format!("exited with {}", out.status)
+            "it exited with an error".into()
         } else {
             text
         })
+    }
+}
+
+/// Start `mcp` (with `env`) the way an agent app would, say hello as
+/// [`CHECK_CLIENT`] and call `link_status`: `Ok` with the open project's
+/// name when the server reaches this Ferro window through Ferro Link
+/// (blocking, at most `timeout`).
+pub fn link_check(
+    mcp: &Path,
+    env: &[(String, String)],
+    timeout: Duration,
+) -> Result<String, String> {
+    let mut child = Command::new(mcp)
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("could not start {}: {e}", mcp.display()))?;
+    let requests = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": CHECK_CLIENT, "version": env!("CARGO_PKG_VERSION")}}}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "link_status", "arguments": {}}}),
+    ];
+    if let Some(mut stdin) = child.stdin.take() {
+        for r in &requests {
+            let _ = writeln!(stdin, "{r}");
+        }
+        // stdin is dropped here: the server exits after answering.
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    let deadline = Instant::now() + timeout;
+    let answer = loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(left) {
+            Ok(line) => {
+                let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+                if v["id"] == 2 {
+                    break Some(v);
+                }
+            }
+            Err(_) => break None,
+        }
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    let Some(v) = answer else {
+        return Err("ferro-mcp did not answer".into());
+    };
+    let text = v["result"]["content"][0]["text"].as_str().unwrap_or("{}");
+    let body: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+    if body["linked"] == true {
+        Ok(body["project"].as_str().unwrap_or("").to_string())
+    } else {
+        Err("ferro-mcp starts but cannot reach this Ferro window (Ferro Link)".into())
+    }
+}
+
+/// What a finished one-click connection reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Registered {
+    /// The app Ferro was added to.
+    pub app: AgentApp,
+    /// What was checked, for the panel.
+    pub note: String,
+}
+
+/// Add Ferro to `app` and check it end to end (blocking, up to about a
+/// minute; call off the UI thread): an old entry is replaced, the agent app
+/// must start the server, and the server must reach this window.
+pub fn register(app: AgentApp, det: &Detected, mcp: &Path) -> Result<Registered, String> {
+    if !mcp.is_file() {
+        return Err(format!(
+            "ferro-mcp is missing next to Ferro ({}). Reinstall Ferro, then try again.",
+            mcp.display()
+        ));
+    }
+    let env = server_env();
+    let mut checks = Vec::new();
+    match app {
+        AgentApp::ClaudeCode | AgentApp::Codex => {
+            let cli = match app {
+                AgentApp::Codex => det.codex_cli.as_deref(),
+                _ => det.claude_cli.as_deref(),
+            }
+            .ok_or_else(|| format!("{} was not found", app.label()))?;
+            let (remove, add, get) = match app {
+                AgentApp::Codex => (codex_remove(cli), codex_add(cli, mcp, &env), codex_get(cli)),
+                _ => (
+                    claude_code_remove(cli),
+                    claude_code_add(cli, mcp, &env),
+                    claude_code_get(cli),
+                ),
+            };
+            // No entry yet is fine; only the add below must succeed.
+            let _ = run_raw(&remove, Duration::from_secs(30));
+            run(&add)?;
+            let (ok, text) = run_raw(&get, Duration::from_secs(60))?;
+            check_get_output(ok, &text)
+                .map_err(|m| format!("{} added Ferro, but {m}", app.label()))?;
+            checks.push(format!("{} lists Ferro", app.label()));
+        }
+        AgentApp::ClaudeDesktop => {
+            let path = det
+                .desktop_config
+                .as_deref()
+                .ok_or("Claude Desktop was not found")?;
+            let old = std::fs::read_to_string(path).ok();
+            let text = desktop_config_with_ferro(old.as_deref(), mcp, &env)?;
+            write_with_backup(path, &text)
+                .map_err(|m| format!("could not write {}: {m}", path.display()))?;
+            let back = std::fs::read_to_string(path).unwrap_or_default();
+            if !desktop_config_has_ferro(&back, mcp) {
+                return Err(format!("{} did not keep Ferro's entry", path.display()));
+            }
+            checks.push("Claude Desktop's config has Ferro".to_string());
+        }
+    }
+    let project = link_check(mcp, &env, Duration::from_secs(15))?;
+    checks.push(if project.is_empty() {
+        "Ferro Link answers".to_string()
+    } else {
+        format!("Ferro Link answers ({project})")
+    });
+    Ok(Registered {
+        app,
+        note: format!("Checked: {}.", checks.join(", ")),
+    })
+}
+
+/// Quit Claude Desktop and open it again so it loads the new config
+/// (blocking, up to about 20 s).
+pub fn restart_desktop(app: &Path) -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        let _ = Command::new("osascript")
+            .args(["-e", "tell application \"Claude\" to quit"])
+            .status();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline
+            && Command::new("pgrep")
+                .args(["-x", "Claude"])
+                .stdout(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success())
+        {
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let s = Command::new("open")
+            .arg("-a")
+            .arg(app)
+            .status()
+            .map_err(|e| e.to_string())?;
+        s.success()
+            .then_some(())
+            .ok_or_else(|| "Claude Desktop did not open".into())
+    } else if cfg!(windows) {
+        let _ = Command::new("taskkill")
+            .args(["/IM", "claude.exe"])
+            .stdout(Stdio::null())
+            .status();
+        std::thread::sleep(Duration::from_secs(2));
+        Command::new(app)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("could not open Claude Desktop: {e}"))
+    } else {
+        Err("restart Claude Desktop yourself on this system".into())
     }
 }
 
@@ -273,20 +719,23 @@ pub fn write_with_backup(path: &Path, text: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    fn args(c: &ProcessCall) -> Vec<String> {
+        c.args
+            .iter()
+            .map(|a| a.to_string_lossy().to_string())
+            .collect()
+    }
+
     #[test]
     fn claude_code_command_adds_a_user_scoped_server() {
         let c = claude_code_add(
             Path::new("/usr/bin/claude"),
             Path::new("/Apps/Ferro App/ferro-mcp"),
+            &[],
         );
         assert_eq!(c.program, PathBuf::from("/usr/bin/claude"));
-        let args: Vec<String> = c
-            .args
-            .iter()
-            .map(|a| a.to_string_lossy().to_string())
-            .collect();
         assert_eq!(
-            args,
+            args(&c),
             [
                 "mcp",
                 "add",
@@ -301,41 +750,93 @@ mod tests {
             c.display(),
             "/usr/bin/claude mcp add --scope user ferro -- \"/Apps/Ferro App/ferro-mcp\""
         );
+        let rm = claude_code_remove(Path::new("claude"));
+        assert_eq!(rm.display(), "claude mcp remove --scope user ferro");
+        assert_eq!(
+            claude_code_get(Path::new("claude")).display(),
+            "claude mcp get ferro"
+        );
     }
 
     #[test]
-    fn codex_command() {
-        let c = codex_add(Path::new("codex"), Path::new("/x/ferro-mcp"));
+    fn ferro_home_goes_after_the_server_name() {
+        let env = [("FERRO_HOME".to_string(), "/s/fh".to_string())];
+        let c = claude_code_add(Path::new("claude"), Path::new("/x/ferro-mcp"), &env);
+        assert_eq!(
+            c.display(),
+            "claude mcp add --scope user ferro --env FERRO_HOME=/s/fh -- /x/ferro-mcp"
+        );
+        let c = codex_add(Path::new("codex"), Path::new("/x/ferro-mcp"), &env);
+        assert_eq!(
+            c.display(),
+            "codex mcp add ferro --env FERRO_HOME=/s/fh -- /x/ferro-mcp"
+        );
+    }
+
+    #[test]
+    fn codex_commands() {
+        let c = codex_add(Path::new("codex"), Path::new("/x/ferro-mcp"), &[]);
         assert_eq!(c.display(), "codex mcp add ferro -- /x/ferro-mcp");
+        assert_eq!(
+            codex_remove(Path::new("codex")).display(),
+            "codex mcp remove ferro"
+        );
+        assert_eq!(
+            codex_get(Path::new("codex")).display(),
+            "codex mcp get ferro"
+        );
+    }
+
+    #[test]
+    fn get_output_is_read() {
+        // Claude Code 2.x output, as seen on a real machine.
+        let ok = "ferro:\n  Scope: User config\n  Status: ✔ Connected\n  Type: stdio\n";
+        assert_eq!(check_get_output(true, ok), Ok(()));
+        let bad = "ferro:\n  Status: ✘ Failed to connect\n  Issue: ENOENT: no such file or directory, posix_spawn '/x'\n";
+        let e = check_get_output(true, bad).unwrap_err();
+        assert!(e.contains("ENOENT"), "{e}");
+        let none = "No MCP server named \"ferro\". Run `claude mcp add` to add one.";
+        assert!(check_get_output(false, none).is_err());
+        assert!(check_get_output(false, "").is_err());
+        // Codex has no health check: an entry that exists is enough.
+        assert_eq!(check_get_output(true, "ferro\n  command: /x"), Ok(()));
     }
 
     #[test]
     fn desktop_config_keeps_other_servers() {
         let old = r#"{"mcpServers": {"fs": {"command": "npx"}}, "theme": "dark"}"#;
-        let new = desktop_config_with_ferro(Some(old), Path::new("/x/ferro-mcp")).unwrap();
+        let new = desktop_config_with_ferro(Some(old), Path::new("/x/ferro-mcp"), &[]).unwrap();
         let v: Value = serde_json::from_str(&new).unwrap();
         assert_eq!(v["mcpServers"]["fs"]["command"], "npx");
         assert_eq!(v["mcpServers"]["ferro"]["command"], "/x/ferro-mcp");
+        assert!(v["mcpServers"]["ferro"].get("env").is_none());
         assert_eq!(v["theme"], "dark");
+        assert!(desktop_config_has_ferro(&new, Path::new("/x/ferro-mcp")));
+        assert!(!desktop_config_has_ferro(&new, Path::new("/y/ferro-mcp")));
+        assert!(!desktop_config_has_ferro(old, Path::new("/x/ferro-mcp")));
         // No file, an empty file, no mcpServers key.
         for old in [None, Some(""), Some("{}")] {
             let v: Value =
-                serde_json::from_str(&desktop_config_with_ferro(old, Path::new("m")).unwrap())
+                serde_json::from_str(&desktop_config_with_ferro(old, Path::new("m"), &[]).unwrap())
                     .unwrap();
             assert_eq!(v["mcpServers"]["ferro"]["command"], "m");
         }
         // A second run replaces the entry, it does not duplicate it.
-        let twice = desktop_config_with_ferro(Some(&new), Path::new("/y/ferro-mcp")).unwrap();
+        let env = [("FERRO_HOME".to_string(), "/h".to_string())];
+        let twice = desktop_config_with_ferro(Some(&new), Path::new("/y/ferro-mcp"), &env).unwrap();
         let v: Value = serde_json::from_str(&twice).unwrap();
         assert_eq!(v["mcpServers"].as_object().unwrap().len(), 2);
         assert_eq!(v["mcpServers"]["ferro"]["command"], "/y/ferro-mcp");
+        assert_eq!(v["mcpServers"]["ferro"]["env"]["FERRO_HOME"], "/h");
     }
 
     #[test]
     fn broken_desktop_configs_are_not_overwritten() {
-        assert!(desktop_config_with_ferro(Some("{oops"), Path::new("m")).is_err());
-        assert!(desktop_config_with_ferro(Some("[1]"), Path::new("m")).is_err());
-        assert!(desktop_config_with_ferro(Some(r#"{"mcpServers": 3}"#), Path::new("m")).is_err());
+        let m = Path::new("m");
+        assert!(desktop_config_with_ferro(Some("{oops"), m, &[]).is_err());
+        assert!(desktop_config_with_ferro(Some("[1]"), m, &[]).is_err());
+        assert!(desktop_config_with_ferro(Some(r#"{"mcpServers": 3}"#), m, &[]).is_err());
+        assert!(!desktop_config_has_ferro("{oops", m));
     }
 
     #[test]
@@ -344,6 +845,113 @@ mod tests {
         assert!(p.ends_with("Claude/claude_desktop_config.json"));
         let dirs = extra_bin_dirs(Path::new("/home/u"));
         assert!(dirs.contains(&PathBuf::from("/home/u/.claude/local")));
+        assert!(dirs.contains(&PathBuf::from("/home/u/.local/bin")));
+        assert!(dirs.contains(&PathBuf::from("/opt/homebrew/bin")));
         assert_eq!(find_in("surely-not-an-agent-cli", &dirs), None);
+    }
+
+    #[test]
+    fn nvm_versions_newest_first() {
+        let home = std::env::temp_dir().join(format!("ferro-nvm-{}", std::process::id()));
+        for v in ["v18.20.1", "v22.3.0", "v9.11.2"] {
+            std::fs::create_dir_all(home.join(".nvm/versions/node").join(v).join("bin")).unwrap();
+        }
+        let d = nvm_bin_dirs(&home);
+        let names: Vec<String> = d
+            .iter()
+            .map(|p| {
+                p.parent()
+                    .unwrap()
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(names, ["v22.3.0", "v18.20.1", "v9.11.2"]);
+        assert!(nvm_bin_dirs(Path::new("/surely/not/a/home")).is_empty());
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn login_shell_path_is_found_behind_greetings() {
+        let out = "Welcome!\nlast login\n__FERRO_PATH__=/a/bin:/b/bin\n";
+        assert_eq!(parse_marked_path(out).as_deref(), Some("/a/bin:/b/bin"));
+        assert_eq!(parse_marked_path("nothing here"), None);
+        assert_eq!(parse_marked_path("__FERRO_PATH__=\n"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_is_read_and_a_hanging_one_is_killed() {
+        // /bin/sh accepts -l -i -c; the PATH it prints is not empty.
+        let p = login_shell_path(Path::new("/bin/sh"), Duration::from_secs(5));
+        assert!(p.is_some_and(|p| !p.is_empty()));
+        // A "shell" that never answers is killed at the timeout.
+        let dir = std::env::temp_dir().join(format!("ferro-shell-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hang = dir.join("hang.sh");
+        std::fs::write(&hang, "#!/bin/sh\nsleep 30\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hang, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let t = Instant::now();
+        assert_eq!(login_shell_path(&hang, Duration::from_millis(300)), None);
+        assert!(t.elapsed() < Duration::from_secs(5));
+        assert_eq!(
+            login_shell_path(Path::new("/surely/not/a/shell"), Duration::from_secs(1)),
+            None
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn register_refuses_a_missing_server_binary() {
+        let e = register(
+            AgentApp::ClaudeCode,
+            &Detected::default(),
+            Path::new("/surely/not/ferro-mcp"),
+        )
+        .unwrap_err();
+        assert!(e.contains("ferro-mcp is missing"), "{e}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn desktop_registration_writes_a_backup_and_checks_the_link() {
+        // A fake ferro-mcp that answers link_status: linked.
+        let dir = std::env::temp_dir().join(format!("ferro-desk-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mcp = dir.join("ferro-mcp");
+        std::fs::write(
+            &mcp,
+            "#!/bin/sh\nread a; read b; read c\necho '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"linked\\\":true,\\\"project\\\":\\\"House\\\"}\"}]}}'\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&mcp, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let cfg = dir.join("Claude/claude_desktop_config.json");
+        std::fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+        std::fs::write(&cfg, r#"{"mcpServers":{"fs":{"command":"npx"}}}"#).unwrap();
+        let det = Detected {
+            desktop_config: Some(cfg.clone()),
+            ..Detected::default()
+        };
+        let r = register(AgentApp::ClaudeDesktop, &det, &mcp).unwrap();
+        assert!(r.note.contains("Ferro Link answers (House)"), "{}", r.note);
+        let text = std::fs::read_to_string(&cfg).unwrap();
+        assert!(desktop_config_has_ferro(&text, &mcp));
+        assert!(text.contains("npx"));
+        let bak =
+            std::fs::read_to_string(dir.join("Claude/claude_desktop_config.json.bak")).unwrap();
+        assert!(bak.contains("npx") && !bak.contains("ferro-mcp"));
+        // A server that is not linked fails the check, with a clear reason.
+        std::fs::write(
+            &mcp,
+            "#!/bin/sh\nread a; read b; read c\necho '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"linked\\\":false}\"}]}}'\n",
+        )
+        .unwrap();
+        let e = register(AgentApp::ClaudeDesktop, &det, &mcp).unwrap_err();
+        assert!(e.contains("Ferro Link"), "{e}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

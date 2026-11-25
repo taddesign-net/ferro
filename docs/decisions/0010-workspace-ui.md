@@ -311,7 +311,7 @@ install". It replaces §4 of the second amendment and the *AI* Ribbon tab.
    their own bubble, and each route goes step by step:
    - *Claude / ChatGPT*: detect the CLI (and Claude Desktop's config), then
      one click runs `claude mcp add` / `codex mcp add` (Claude Desktop: the
-     config is still shown before it is written), then "ask Claude
+     config is written in one click and checked, fourth amendment), then "ask Claude
      something" and wait; done when the agent's first call reaches Ferro
      Link. The subscription rule of the second amendment §5 is unchanged.
    - *Local AI*: probe memory, GPU and disk; recommend a model with its
@@ -330,7 +330,8 @@ install". It replaces §4 of the second amendment and the *AI* Ribbon tab.
    and a 16k context; the chat talks to its OpenAI-compatible endpoint. A
    crash there cannot take Ferro down; the process ends with the app.
    - Models (all Apache-2.0, GGUF Q4_K_M): **Qwen3.5 9B** (5.7 GB) with at
-     least 7 GB of GPU or unified memory (Apple Silicon: 70 % of RAM);
+     least 7 GB of GPU or unified memory (Apple Silicon: 70 % of RAM), or
+     16 GB of RAM (fourth amendment §6);
      **Qwen3.5 4B** (2.7 GB) with 4 GB of GPU memory or 8 GB of RAM (with a
      "slow on the processor" note when there is no GPU); **Qwen3.5 2B**
      (1.3 GB) with 6 GB of RAM, with a warning; below that the setup says
@@ -376,3 +377,68 @@ build changes; each update needs the golden-prompt check below. Open: a
 smoke test of about 20 English and Vietnamese tool-call prompts against the
 pinned build and models, and an in-house Vietnamese evaluation of 4B vs 9B,
 before the default is locked (M7-10.10).
+
+## AI panel (2026-11-25, fourth amendment): one-click connections that work
+
+Owner's request (M7 wave 4, item d): "Connecting Claude Code needs a
+terminal? It doesn't work. Claude Desktop needs copying something? We need
+one click and it just works!" and "local AI default model 9B". It amends §3
+(*Claude / ChatGPT*) and §4 (model choice) of the third amendment.
+
+Root causes found on a real Mac (Claude Code 2.1): a second click failed or
+kept a stale path (`claude mcp add` refuses an existing `ferro` entry, and
+Ferro treated "already exists" as success, so an entry pointing at a moved
+or deleted Ferro stayed); nothing checked that the registered `ferro-mcp`
+exists or starts; a Ferro running with `FERRO_HOME` registered a server
+that looked for `link.json` in `~/.ferro`; detection read only the app's own
+`PATH`, which apps started from the Finder do not share with the shell; and
+the setup said "added" without any check.
+
+1. **One click, checked.** *Add Ferro to Claude Code* / *Codex* runs, off
+   the UI thread: `mcp remove ferro` (a missing entry is fine), `mcp add`
+   with the absolute `ferro-mcp` path next to the app (refused with a clear
+   message when the file is missing) and `--env FERRO_HOME=…` when Ferro
+   runs with one, then `mcp get ferro`; Claude Code starts the server there
+   and must report it connected. Last, Ferro starts the same `ferro-mcp`
+   with the same environment, as MCP client `ferro-setup-check`, and calls
+   `link_status`; it must answer `linked: true` (the server reaches this
+   window through Ferro Link). Only then does the step say "Ferro is in
+   Claude Code. Open Claude Code and say: "list Ferro levels"", with the
+   checks listed under it. Any failure stays on the step with the agent
+   app's own reason.
+2. **Claude Desktop without copy-paste.** *Add Ferro to Claude Desktop* is
+   one click: the config is merged (other servers and keys kept, `ferro`
+   replaced, `env.FERRO_HOME` when set), the old file kept as `.bak`, read
+   back and checked, then the same link check. The step then offers
+   *Restart Claude Desktop* (macOS: quit through AppleScript, wait, `open
+   -a`; Windows: `taskkill`, then `%LOCALAPPDATA%\AnthropicClaude\claude.exe`).
+   This replaces "the config is still shown before it is written" of §3;
+   the commands and paths stay behind *Advanced*. Claude Desktop is offered
+   even when the `claude` CLI is missing, and is detected by its app
+   (`/Applications/Claude.app`, `~/Applications`, the Windows install
+   folder) as well as its config folder.
+3. **Finding the CLI.** The search path is the app's `PATH`, then the login
+   shell's `PATH` (`$SHELL -l -i -c 'echo __FERRO_PATH__=$PATH'`, read once
+   per run, killed after 4 s, greetings skipped by the marker), then
+   `~/.claude/local`, `~/.local/bin`, `~/.npm-global/bin`, `~/.bun/bin`,
+   `~/.volta/bin`, `~/.cargo/bin`, pnpm folders, `~/.nvm/versions/node/*/bin`
+   (newest first), `%APPDATA%\npm`, `/opt/homebrew/bin`, `/usr/local/bin`.
+   The CLI runs with that `PATH` so npm CLIs find `node`.
+4. **Not installed.** The step shows *Install Claude Code* (or Codex),
+   which opens the vendor's official install page, and the official one-line
+   command with *Copy*; Claude adds *Get Claude Desktop instead (no
+   Terminal)*. While the app is missing the panel looks again every 3 s, so
+   the step moves on by itself once it is installed. Ferro does not run the
+   vendors' install scripts itself.
+5. **Connected.** The chat header pill says "Claude · connected" (or
+   "ChatGPT · connected") once an external agent calls Ferro Link; an agent
+   that calls in before the setup finishes completes it. Ferro's own link
+   check (`ferro-setup-check`) is never listed as an agent.
+6. **9B by default.** Qwen3.5 9B is recommended with at least 7 GB of GPU or
+   unified memory, or at least 16 GB of RAM without a GPU (then with the
+   "slow on the processor" note); under that the 4B, then the 2B as before.
+   Unknown memory still picks the 4B; Windows now reads its RAM
+   (`Win32_ComputerSystem.TotalPhysicalMemory` through PowerShell).
+
+Unchanged: §5 of the second amendment (no consumer-subscription login, no
+`claude -p` / `codex exec` backend) and the stable server name `ferro`.
