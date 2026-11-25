@@ -74,7 +74,10 @@ pub fn length_drag(ui: &mut egui::Ui, u: &ProjectUnits, mm: &mut f64) -> egui::R
     let speed = unit.from_storage(50.0) - unit.from_storage(0.0);
     let mut d = egui::DragValue::new(&mut shown)
         .speed(speed)
-        .suffix(format!(" {}", unit.symbol));
+        .suffix(format!(" {}", unit.symbol))
+        // Typed values apply on Enter / focus loss, not per keystroke
+        // (one command and one undo step per edit).
+        .update_while_editing(false);
     if let Some(n) = decimals(u, QuantitySpec::Length) {
         d = d.fixed_decimals(n as usize);
     }

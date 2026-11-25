@@ -54,7 +54,14 @@ pub struct ScriptRun {
     started: Instant,
     timeout: Duration,
     log: Option<std::fs::File>,
+    /// Seconds added to the frame clock (s).
+    clock: f64,
 }
+
+/// Clock jump before each step that presses a button (s): longer than egui's
+/// double-click delay, since script frames are about 1 ms apart and clicks
+/// of separate steps would otherwise count as one double or triple click.
+const CLICK_GAP: f64 = 1.0;
 
 /// The exit code main returns: 1 until the script ends with every step passed.
 pub type ExitCode = Arc<AtomicI32>;
@@ -106,6 +113,7 @@ impl ScriptRun {
             started: Instant::now(),
             timeout: Duration::from_secs(timeout),
             log,
+            clock: 0.0,
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -142,6 +150,7 @@ impl ScriptRun {
         }
         raw.events.retain(|e| !step::is_user_input(e));
         raw.focused = true;
+        raw.time = raw.time.map(|t| t + self.clock);
         if let Some(batch) = self.input.pop_front() {
             raw.events.extend(batch);
         }
@@ -207,6 +216,13 @@ impl ScriptRun {
     }
 
     fn push(&mut self, frames: step::Frames, settle: u32) {
+        let press = frames
+            .iter()
+            .flatten()
+            .any(|e| matches!(e, Event::PointerButton { pressed: true, .. }));
+        if press {
+            self.clock += CLICK_GAP;
+        }
         self.input.extend(frames);
         self.settle = settle;
     }
@@ -424,6 +440,16 @@ impl ScriptRun {
                         k.label()
                     ))
                 }
+            }
+            Check::EditState(s) => {
+                use crate::ui::type_edit::EditState;
+                let got = match app.editing {
+                    None => "none",
+                    Some(EditState::Form(_)) => "form",
+                    Some(EditState::Type { .. }) => "type",
+                    Some(EditState::Element(_)) => "element",
+                };
+                same("edit_state", s.to_lowercase(), got.to_string())
             }
             Check::NoPanic => {
                 let now = crate::report::pending_crashes().len();

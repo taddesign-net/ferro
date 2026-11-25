@@ -692,7 +692,10 @@ impl FerroApp {
                 }
                 for c in &present {
                     let mut on = d.chosen.contains(c);
-                    if ui.checkbox(&mut on, c.to_string()).changed() {
+                    if ui
+                        .checkbox(&mut on, crate::ui::category_label(*c))
+                        .changed()
+                    {
                         if on {
                             d.chosen.insert(*c);
                         } else {

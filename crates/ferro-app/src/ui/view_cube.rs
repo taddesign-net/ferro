@@ -461,6 +461,12 @@ fn cube_center(viewport_rect: Rect) -> Pos2 {
     )
 }
 
+/// The box the View Cube, its ring and Home button take in `viewport_rect`
+/// (points), which other overlays keep clear of.
+pub fn area(viewport_rect: Rect) -> Rect {
+    Rect::from_center_size(cube_center(viewport_rect), Vec2::splat(2.0 * REACH))
+}
+
 /// Draw the View Cube in the top-right corner of `viewport_rect` and
 /// handle its clicks (turning `app.camera`). Called last in the viewport,
 /// so it paints over the model and overlays; its widgets, created after

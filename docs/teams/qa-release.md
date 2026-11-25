@@ -54,6 +54,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   `run_command command` (an `AnyCommand` object), `open path` (relative to the
   script; a copy is opened), `screenshot name`, `assert` with any of
   `selection_count`, `element_count`, `undo_label`, `redo_label`, `tool_active`,
+  `edit_state` (`none`, `form`, `type`, `element`),
   `no_panic: true`, and `quit`.
 - Positions are window points `[x, y]` or `{"viewport": [fx, fy]}` (fractions of
   the viewport). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,

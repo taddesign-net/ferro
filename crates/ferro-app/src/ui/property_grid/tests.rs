@@ -501,8 +501,16 @@ fn name_rows_replace_the_generic_name_row_only_where_the_command_renames() {
     for k in ["column", "opening", "room", "wall"] {
         assert!(!edits_name(&by_kind(k)), "{k}");
     }
-    // Walls and floors keep their Type panel; levels have no grid.
-    assert!(rows(s.doc(), &by_kind("wall")).is_empty());
+    // Walls and floors keep their own Type row (no grid one); levels have
+    // no grid.
+    for k in ["wall"] {
+        assert!(
+            rows(s.doc(), &by_kind(k))
+                .iter()
+                .all(|r| r.command.starts_with("set_") && !r.label.contains("Type")),
+            "{k}"
+        );
+    }
     assert!(rows(s.doc(), &by_kind("level")).is_empty());
 }
 
@@ -655,4 +663,45 @@ fn properties_and_manage_windows_draw_headless() {
         assert!(shown.iter().any(|t| t == want), "{want}");
     }
     let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn wall_and_floor_rows_edit_through_their_set_command() {
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let w = id(&exec(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 0.0, 0.0), "end": p(5000.0, 0.0, 0.0)}),
+    ));
+    let edit = |s: &mut Session, e: ElementId, label: &str, v: Value| {
+        let el = s.doc().get(e).expect("element").clone();
+        let row = rows(s.doc(), &el)
+            .into_iter()
+            .find(|r| r.label == label)
+            .unwrap_or_else(|| panic!("no {label} row"));
+        s.execute(row.command_for(v).expect("command"), &ExecContext::user())
+            .expect("edit runs");
+    };
+    let labels: Vec<String> = rows_of(&s, w).into_iter().map(|r| r.label).collect();
+    assert!(
+        labels.iter().any(|l| l == "Unconnected height"),
+        "{labels:?}"
+    );
+    assert!(!labels.iter().any(|l| l == "Top offset"), "{labels:?}");
+    edit(&mut s, w, "Unconnected height", json!(3500.0));
+    edit(&mut s, w, "Base offset", json!(-100.0));
+    edit(&mut s, w, "Location line", json!("finish_exterior"));
+    let body = body_json(s.doc().get(w).expect("wall"));
+    assert!((body["top"]["height"].as_f64().expect("h") - 3500.0).abs() < 1e-9);
+    assert!((body["base_offset"].as_f64().expect("o") + 100.0).abs() < 1e-9);
+    assert_eq!(body["location_line"], "finish_exterior");
+
+    let f = id(&exec(
+        &mut s,
+        "create_floor",
+        json!({"points": [{"x": 0, "y": 0}, {"x": 4000, "y": 0}, {"x": 4000, "y": 4000}]}),
+    ));
+    edit(&mut s, f, "Height offset", json!(250.0));
+    let body = body_json(s.doc().get(f).expect("floor"));
+    assert!((body["offset"].as_f64().expect("offset") - 250.0).abs() < 1e-9);
 }

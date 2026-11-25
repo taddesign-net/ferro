@@ -69,6 +69,22 @@ mod ux_tests;
 
 use crate::app::FerroApp;
 use eframe::egui;
+use ferro_core::model::Category;
+
+/// The display name of `c`, as Revit shows it ("Walls", "Generic Models");
+/// never the stable key (`walls`), which stays for files and tools.
+pub fn category_label(c: Category) -> String {
+    c.to_string()
+        .split('_')
+        .map(|w| {
+            let mut ch = w.chars();
+            ch.next()
+                .map(|f| f.to_uppercase().chain(ch).collect::<String>())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 
 /// Lay out one frame of the window.
 pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -102,9 +118,32 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
     app.script_wait_ui(&ctx);
 }
 
+/// How the UI names `e`: its name, else its category and id ("Walls #6"),
+/// never the lowercase stable key that `Element::label` falls back to.
+pub fn element_label(e: &ferro_core::Element) -> String {
+    e.name
+        .clone()
+        .unwrap_or_else(|| format!("{} {}", category_label(e.category), e.id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn category_labels_are_title_case_words() {
+        assert_eq!(category_label(Category::Walls), "Walls");
+        assert_eq!(category_label(Category::GenericModels), "Generic Models");
+        assert_eq!(
+            category_label(Category::StructuralFraming),
+            "Structural Framing"
+        );
+        for c in Category::ALL {
+            let l = category_label(c);
+            assert!(l.chars().next().is_some_and(char::is_uppercase), "{l}");
+            assert!(!l.contains('_'), "{l}");
+        }
+    }
     use crate::app::FerroApp;
     use eframe::App as _;
 

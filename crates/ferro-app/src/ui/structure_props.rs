@@ -86,7 +86,7 @@ impl FerroApp {
                         let host = e
                             .host_id
                             .and_then(|h| self.doc().get(h))
-                            .map(|h| h.label())
+                            .map(crate::ui::element_label)
                             .unwrap_or_else(|| "—".into());
                         row(ui, "Wall", host);
                     }

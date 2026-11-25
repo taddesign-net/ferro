@@ -77,10 +77,10 @@ impl FerroApp {
                 if e.as_form().is_some() {
                     let mut cat = e.category;
                     egui::ComboBox::from_id_salt("cat")
-                        .selected_text(cat.to_string())
+                        .selected_text(crate::ui::category_label(cat))
                         .show_ui(ui, |ui| {
                             for c in Category::ALL.iter().filter(|c| c.classifiable_form()) {
-                                ui.selectable_value(&mut cat, *c, c.to_string());
+                                ui.selectable_value(&mut cat, *c, crate::ui::category_label(*c));
                             }
                         });
                     if cat != e.category {
@@ -93,7 +93,7 @@ impl FerroApp {
                         );
                     }
                 } else {
-                    ui.label(e.category.to_string());
+                    ui.label(crate::ui::category_label(e.category));
                 }
                 ui.end_row();
 
@@ -208,6 +208,15 @@ impl FerroApp {
                             (keys::HEIGHT, "Height"),
                             (keys::THICKNESS, "Thickness"),
                         ] {
+                            // The grid's Unconnected height row edits it.
+                            let unconnected = matches!(
+                                &e.body,
+                                ElementBody::Wall(w)
+                                    if matches!(w.top, ferro_core::model::bim::WallTop::Unconnected { .. })
+                            );
+                            if k == keys::HEIGHT && unconnected {
+                                continue;
+                            }
                             if let Some(ParamValue::Length(l)) = e.param(k) {
                                 ui.label(label);
                                 ui.label(units::length(&u, l.mm()));
@@ -228,7 +237,7 @@ impl FerroApp {
                     ElementBody::Opening(_) => {
                         if let Some(h) = e.host_id.and_then(|h| self.doc().get(h)) {
                             ui.label("Host");
-                            ui.label(h.label());
+                            ui.label(crate::ui::element_label(h));
                             ui.end_row();
                         }
                     }
@@ -336,7 +345,7 @@ impl FerroApp {
                             i.host
                                 .as_ref()
                                 .and_then(|h| self.doc().get(h.element))
-                                .map(|h| h.label())
+                                .map(crate::ui::element_label)
                                 .unwrap_or_else(|| "—".into()),
                         );
                         ui.end_row();

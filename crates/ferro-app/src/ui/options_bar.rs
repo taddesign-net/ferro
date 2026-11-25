@@ -615,13 +615,14 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         };
         ui.label(RichText::new(what).strong().color(theme.primary));
         ui.separator();
-        ui.label(
-            RichText::new(
-                "Click to select · drag right: window, left: crossing · Shift adds / removes · \
-                 double-click edits · type a letter to find a command",
-            )
-            .weak(),
-        );
+        let hint = if app.editing.is_some() {
+            "Only what is edited can be picked · Push/Pull or a drawing tool on it edits it freely · \
+             FE or Enter finishes · Esc cancels and undoes the edit"
+        } else {
+            "Click to select · drag right: window, left: crossing · Shift adds / removes · \
+             double-click edits · type a letter to find a command"
+        };
+        ui.label(RichText::new(hint).weak());
         return;
     }
     let chip = egui::Frame::new()
