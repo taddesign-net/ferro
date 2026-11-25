@@ -895,7 +895,9 @@ impl FerroApp {
                     }
                 };
                 painter.circle_stroke(p, 5.0, egui::Stroke::new(2.0, color));
-                if label && self.tool.kind != ToolKind::Select {
+                // A hot MEP connector writes its own "Connector" label at
+                // the same spot; the snap's would overprint it.
+                if label && self.tool.kind != ToolKind::Select && connector.is_none() {
                     painter.text(
                         p + Vec2::new(10.0, -14.0),
                         egui::Align2::LEFT_BOTTOM,
