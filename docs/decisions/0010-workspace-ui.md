@@ -360,6 +360,11 @@ install". It replaces §4 of the second amendment and the *AI* Ribbon tab.
      is off for the local server (`chat_template_kwargs.enable_thinking`).
      Tool calls a model writes as text (Hermes JSON `<tool_call>` or
      Qwen3-Coder XML) are recovered, and `<think>` blocks are removed.
+     Their tool schemas leave out optional id arguments (the tools'
+     defaults apply; they guessed them), temperature is 0.3, and the
+     system prompt asks them to act with defaults (origin, +X) instead of
+     asking. For every model, the same failing call (name and arguments)
+     is flagged the second time and ends the turn the third time.
    - Ollama is detected (`/api/tags`), never installed or required; a Qwen
      3.x model is preferred, embedding models are skipped.
 5. **Settings.** `settings.json` key `ai` gains `route` (`claude`, `codex`,
