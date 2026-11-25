@@ -817,6 +817,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-17.14 app-ui: split buttons remember the last variant used (Revit), if the owner wants it
   - [ ] M7-17.15 app-ui: on-screen check of the property grid, Type properties and the four windows by a non-author @agent-qa-release
 
+- [x] **M7-18 Viewport: ghost while zooming** @agent-viewport-render · branch `m7/w4-zoom-ghost`
+  - [x] M7-18.1 the scene, overlays and view-projection use one origin, taken after navigation (`fc.origin`); `SceneCache::origin` records it @agent-viewport-render
+    - accept: `cargo test -p ferro-app -- --ignored --test-threads=1 ux_zoom_across_an_origin_step_keeps_the_scene_on_the_frame_origin` passes (fails on the old code: scene origin 10 m off after the zoom); `scene::tests::update_records_the_origin_of_its_lists` passes
+  - [x] M7-18.2 the editing outline is depth-tested: `scene::wide_lines` bands in the overlay faces replace the egui painter lines; `FrameCamera::mm_per_point` / `toward_eye` in `f64` @agent-viewport-render
+    - accept: `scene::tests::wide_lines_are_bands_of_the_asked_width`, `wide_lines_skip_degenerate_segments`, `camera::tests::mm_per_point_scales_with_depth_and_projection` pass
+    - verify: a non-author zooms a house with the wheel towards a far corner and sees no flash of the model elsewhere; double-clicks a wall behind another and its blue outline is hidden where the front wall covers it
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)
