@@ -608,6 +608,8 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
     let kind = app.tool.kind;
     if kind == ToolKind::Select {
         let what = match app.editing {
+            // A wall or floor converted to Direct is still that element.
+            Some(EditState::Form(e)) if app.converted_direct == Some(e) => "Editing element",
             Some(EditState::Form(_)) => "Editing Form",
             Some(EditState::Type { .. }) => "Editing type",
             Some(EditState::Element(_)) => "Editing element",

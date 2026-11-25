@@ -246,6 +246,24 @@ fn noted(ui: &egui::Ui, r: egui::Response, id: &str, label: &str) -> egui::Respo
     r
 }
 
+/// The singular noun before "types" ("Wall types", "Floor types").
+fn type_noun(category: Category) -> String {
+    match category {
+        Category::Walls => "Wall".into(),
+        Category::Floors => "Floor".into(),
+        c => crate::ui::category_label(c),
+    }
+}
+
+/// "now uses" for one element, "now use" for several.
+fn uses(n: usize) -> &'static str {
+    if n == 1 {
+        "now uses"
+    } else {
+        "now use"
+    }
+}
+
 fn plural(n: usize, one: &str) -> String {
     if n == 1 {
         format!("1 {one}")
@@ -261,6 +279,16 @@ fn plural(n: usize, one: &str) -> String {
 /// enters Form editing; a wall / floor (or a type) enters Type editing
 /// with the element selected; anything else enters element editing.
 pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
+    // A ghosted element cannot be picked while editing, so it cannot be
+    // double-clicked into either (Revit Edit Group): editing it would
+    // carry this edit's steps into the next one.
+    if app.editing.is_some() && !editable(app, element) {
+        app.say(
+            "Finish (FE) or cancel (Esc) this edit before editing another element",
+            false,
+        );
+        return;
+    }
     let target = edit_target(app.doc(), element);
     if target.is_some() {
         app.end_command();
@@ -336,7 +364,11 @@ pub fn cancel(app: &mut FerroApp) {
     leave(app);
     if n > 0 {
         app.say(
-            format!("Editing cancelled: {n} change(s) undone (Ctrl+Shift+Z brings them back)"),
+            format!(
+                "Editing cancelled: {} undone ({} brings them back)",
+                plural(n, "change"),
+                crate::ui::registry::platform_shortcut("Ctrl+Shift+Z", cfg!(target_os = "macos"))
+            ),
             false,
         );
     }
@@ -767,13 +799,7 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         match editing {
             Some(_) => {
-                ui.label(
-                    RichText::new(format!(
-                        "Editing {} types",
-                        crate::ui::category_label(category)
-                    ))
-                    .strong(),
-                );
+                ui.label(RichText::new(format!("Editing {} types", type_noun(category))).strong());
             }
             None => {
                 ui.label(RichText::new("Types").strong());
@@ -819,7 +845,7 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
         ui.label(
             RichText::new(format!(
                 "No {} types in this project yet.",
-                crate::ui::category_label(category)
+                type_noun(category)
             ))
             .weak(),
         );
@@ -1356,10 +1382,7 @@ fn rename(app: &mut FerroApp, category: Category, type_id: ElementId, name: &str
     }
     if type_named(doc, category, name).is_some() {
         app.say(
-            format!(
-                "A {} type named {name} already exists",
-                crate::ui::category_label(category)
-            ),
+            format!("A {} type named {name} already exists", type_noun(category)),
             true,
         );
         return;
@@ -1423,8 +1446,9 @@ fn duplicate_type(
                     format!("Created type {name}")
                 } else {
                     format!(
-                        "Created type {name}; {} now use it",
-                        plural(picked.len(), "selected element")
+                        "Created type {name}; {} {} it",
+                        plural(picked.len(), "selected element"),
+                        uses(picked.len())
                     )
                 },
                 false,
@@ -1446,7 +1470,11 @@ fn swap_to(app: &mut FerroApp, type_id: ElementId, elements: &[ElementId]) {
         .collect();
     if run_group(app, "Swap type", cmds) {
         app.say(
-            format!("{} now use this type", plural(elements.len(), "element")),
+            format!(
+                "{} {} this type",
+                plural(elements.len(), "element"),
+                uses(elements.len())
+            ),
             false,
         );
     }
@@ -1704,6 +1732,16 @@ mod tests {
         assert_eq!(ghost_alpha(&app, wall_b), Some(GHOST_TYPE));
         assert!(highlighted(&app).is_some_and(|h| h.contains(&walls_a[1])));
         assert_eq!(app.scene.ghost.get(&wall_b), Some(&GHOST_TYPE));
+        // A ghosted wall of another type cannot be double-clicked into.
+        on_double_click(&mut app, wall_b);
+        assert_eq!(
+            app.editing,
+            Some(EditState::Type {
+                category: Category::Walls,
+                type_id: a
+            }),
+            "still editing type A"
+        );
 
         // Apply new layers: same name, instances moved, one undo step.
         apply_layers(
