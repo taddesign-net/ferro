@@ -349,3 +349,17 @@ fn frame_stats_are_mean_p95_and_max() {
     assert!((p95 - 95.0).abs() < 1e-9);
     assert!((max - 100.0).abs() < 1e-9);
 }
+
+#[test]
+fn wait_idle_takes_an_optional_frame_limit() {
+    let steps =
+        step::parse(r#"[{"do": "wait_idle"}, {"do": "wait_idle", "timeout_s": 90}]"#).unwrap();
+    assert_eq!(steps[0], Step::WaitIdle { timeout_s: None });
+    assert_eq!(
+        steps[1],
+        Step::WaitIdle {
+            timeout_s: Some(90)
+        }
+    );
+    assert!(step::parse(r#"[{"do": "wait_idle", "frames": 3}]"#).is_err());
+}

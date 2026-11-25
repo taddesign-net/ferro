@@ -425,6 +425,7 @@ pub(super) fn composer(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<
                 })
                 .hint_text(RichText::new(hint).color(t.text_weak))
                 .show(ui);
+            super::view::tag(ui, &out.response, "AI input");
             if out.response.changed() {
                 app.console.popup_dismissed = None;
                 app.console.popup_sel = 0;

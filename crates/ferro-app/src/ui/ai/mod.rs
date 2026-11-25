@@ -144,6 +144,9 @@ pub struct ConsoleState {
     pub pending: usize,
     /// A message above the composer (a refused attachment, a hint).
     pub notice: Option<String>,
+    /// Scroll the chat to the top on the next frame, so the setup's first
+    /// screen shows its greeting.
+    pub scroll_top: bool,
     jobs_tx: Sender<Job>,
     jobs_rx: Receiver<Job>,
     textures: HashMap<u64, egui::TextureHandle>,
@@ -175,6 +178,7 @@ impl Default for ConsoleState {
             cursor: None,
             pending: 0,
             notice: None,
+            scroll_top: true,
             jobs_tx,
             jobs_rx,
             textures: HashMap::new(),
@@ -546,6 +550,9 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
     let before = app.console.setup.clone();
     let after = setup::next(before.clone(), ev.clone());
     app.console.setup = after.clone();
+    if after == Step::Choose && before != Step::Choose {
+        app.console.scroll_top = true;
+    }
     let spawn = |app: &FerroApp, f: Box<dyn FnOnce() -> Job + Send>| {
         let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
         std::thread::spawn(move || {
@@ -674,9 +681,8 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
             let (label, _) =
                 setup::pill(&after, &app.chat.settings, true, app.console.agents.len());
             let m = match r {
-                Route::Claude | Route::Codex => format!(
-                    "**Connected: {label}.** Your requests in that app now work on this model; its steps show here."
-                ),
+                Route::Claude => "**Claude is connected.** Your requests in Claude now work on this model; its steps show here.".to_string(),
+                Route::Codex => "**ChatGPT is connected.** Your requests in Codex now work on this model; its steps show here.".to_string(),
                 _ => format!(
                     "**Connected: {label}.** Ask me to model something, e.g. \"Tạo tường 5 m\" or \"Add a level 3.3 m above the top one\"."
                 ),
@@ -1011,11 +1017,11 @@ fn header(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
             let clear = ui
                 .add_enabled(
                     !app.chat.busy && !app.chat.lines.is_empty(),
-                    egui::Button::new(RichText::new("New chat").small().color(t.primary))
+                    egui::Button::new(RichText::new("New chat").size(11.0).color(t.primary))
                         .frame(false),
                 )
                 .on_hover_text("Clear the conversation (/clear)");
-            if clear.clicked() {
+            if view::tag(ui, &clear, "New chat").clicked() {
                 actions.push(Request::Clear);
             }
         });
@@ -1040,7 +1046,7 @@ fn status_pill(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>
     } else {
         t.line
     };
-    let text = RichText::new(format!("● {label}")).small().color(t.text);
+    let text = RichText::new(format!("● {label}")).size(11.0).color(t.text);
     let button = egui::Button::new(text)
         .fill(t.primary_tint)
         .stroke(Stroke::new(1.0, dot))

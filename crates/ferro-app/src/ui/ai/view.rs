@@ -173,88 +173,86 @@ pub fn ago(now_ms: u64, at_ms: u64) -> String {
 
 /// Draw the conversation.
 pub(super) fn scrollback(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
-    egui::ScrollArea::vertical()
-        .stick_to_bottom(true)
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
-            ui.add_space(4.0);
-            if !app.console.agents.is_empty() {
-                agents_strip(app, ui);
-            }
-            let setup_open = app.console.setup.open();
-            if app.chat.lines.is_empty() && !setup_open {
-                empty_state(app, ui, actions);
-            }
-            let now = crate::app::now_ms();
-            let last_user = app
-                .chat
-                .lines
-                .iter()
-                .rposition(|e| matches!(e.line, ChatLine::User { .. }));
-            let n = app.chat.lines.len();
-            let mut i = 0;
-            let mut avatar_shown = false;
-            while i < n {
-                let at = app.chat.lines[i].at_ms;
-                let is_last = i + 1 == n;
-                let can_retry = !app.chat.busy && last_user.is_some_and(|u| u < i);
-                match app.chat.lines[i].line.clone() {
-                    ChatLine::User {
-                        text, attachments, ..
-                    } => {
-                        avatar_shown = false;
-                        user_bubble(app, ui, &text, &attachments, now, at);
-                    }
-                    ChatLine::Assistant(t) => {
-                        let streaming = app.chat.streaming == Some(i);
-                        assistant_row(ui, !avatar_shown, |ui| {
-                            assistant_bubble(
-                                ui,
-                                &t,
-                                streaming,
-                                now,
-                                at,
-                                is_last && can_retry,
-                                actions,
-                            )
-                        });
-                        avatar_shown = true;
-                    }
-                    ChatLine::Tool { .. } => {
-                        let end = (i..n)
-                            .find(|&j| !matches!(app.chat.lines[j].line, ChatLine::Tool { .. }))
-                            .unwrap_or(n);
-                        let group: Vec<ChatEntry> = app.chat.lines[i..end].to_vec();
-                        let live = app.chat.busy && end == n;
-                        assistant_row(ui, !avatar_shown, |ui| {
-                            tool_group(app, ui, i, &group, live, actions)
-                        });
-                        avatar_shown = true;
-                        i = end;
-                        continue;
-                    }
-                    ChatLine::Error(m) => {
-                        assistant_row(ui, !avatar_shown, |ui| {
-                            error_bubble(ui, &m, is_last && can_retry, actions)
-                        });
-                        avatar_shown = true;
-                    }
-                    ChatLine::Note(m) => note(ui, &m),
+    // The setup's first screen reads from the top (greeting, then the
+    // choices); a conversation reads from its newest message.
+    let choosing = app.chat.lines.is_empty() && app.console.setup == super::setup::Step::Choose;
+    let mut area = egui::ScrollArea::vertical()
+        .stick_to_bottom(!choosing)
+        .auto_shrink([false, false]);
+    if std::mem::take(&mut app.console.scroll_top) && choosing {
+        area = area.vertical_scroll_offset(0.0);
+    }
+    area.show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.add_space(4.0);
+        if !app.console.agents.is_empty() {
+            agents_strip(app, ui);
+        }
+        let setup_open = app.console.setup.open();
+        if app.chat.lines.is_empty() && !setup_open {
+            empty_state(app, ui, actions);
+        }
+        let now = crate::app::now_ms();
+        let last_user = app
+            .chat
+            .lines
+            .iter()
+            .rposition(|e| matches!(e.line, ChatLine::User { .. }));
+        let n = app.chat.lines.len();
+        let mut i = 0;
+        let mut avatar_shown = false;
+        while i < n {
+            let at = app.chat.lines[i].at_ms;
+            let is_last = i + 1 == n;
+            let can_retry = !app.chat.busy && last_user.is_some_and(|u| u < i);
+            match app.chat.lines[i].line.clone() {
+                ChatLine::User {
+                    text, attachments, ..
+                } => {
+                    avatar_shown = false;
+                    user_bubble(app, ui, &text, &attachments, now, at);
                 }
-                i += 1;
+                ChatLine::Assistant(t) => {
+                    let streaming = app.chat.streaming == Some(i);
+                    assistant_row(ui, !avatar_shown, |ui| {
+                        assistant_bubble(ui, &t, streaming, now, at, is_last && can_retry, actions)
+                    });
+                    avatar_shown = true;
+                }
+                ChatLine::Tool { .. } => {
+                    let end = (i..n)
+                        .find(|&j| !matches!(app.chat.lines[j].line, ChatLine::Tool { .. }))
+                        .unwrap_or(n);
+                    let group: Vec<ChatEntry> = app.chat.lines[i..end].to_vec();
+                    let live = app.chat.busy && end == n;
+                    assistant_row(ui, !avatar_shown, |ui| {
+                        tool_group(app, ui, i, &group, live, actions)
+                    });
+                    avatar_shown = true;
+                    i = end;
+                    continue;
+                }
+                ChatLine::Error(m) => {
+                    assistant_row(ui, !avatar_shown, |ui| {
+                        error_bubble(ui, &m, is_last && can_retry, actions)
+                    });
+                    avatar_shown = true;
+                }
+                ChatLine::Note(m) => note(ui, &m),
             }
-            if app.chat.busy && app.chat.streaming.is_none() {
-                assistant_row(ui, !avatar_shown, thinking);
-            }
-            if app.proposal.is_some() {
-                proposal_card(app, ui, actions);
-            }
-            if setup_open {
-                super::setup::frame(ui, |ui| super::setup::show(app, ui, actions));
-            }
-            ui.add_space(6.0);
-        });
+            i += 1;
+        }
+        if app.chat.busy && app.chat.streaming.is_none() {
+            assistant_row(ui, !avatar_shown, thinking);
+        }
+        if app.proposal.is_some() {
+            proposal_card(app, ui, actions);
+        }
+        if setup_open {
+            super::setup::frame(ui, |ui| super::setup::show(app, ui, actions));
+        }
+        ui.add_space(6.0);
+    });
 }
 
 /// The small Ferro avatar (the logo on a soft tile).
@@ -378,7 +376,15 @@ fn assistant_bubble(
 
 pub(super) fn small_link(ui: &mut egui::Ui, s: &str) -> egui::Response {
     let t = theme::of(ui);
-    ui.add(egui::Button::new(RichText::new(s).small().color(t.primary)).frame(false))
+    let r = ui.add(egui::Button::new(RichText::new(s).small().color(t.primary)).frame(false));
+    tag(ui, &r, s)
+}
+
+/// Record AI panel widget `r` labelled `label` for the UI script driver
+/// (ADR 0023), keyed `ai:<label>`, so `click_label` finds it.
+pub(super) fn tag(ui: &egui::Ui, r: &egui::Response, label: &str) -> egui::Response {
+    crate::ui::drawn::note(ui, &format!("ai:{label}"), label, r.rect);
+    r.clone()
 }
 
 fn error_bubble(ui: &mut egui::Ui, m: &str, retry: bool, actions: &mut Vec<Request>) {
@@ -661,15 +667,15 @@ fn proposal_card(app: &FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) 
                 let accept = egui::Button::new(RichText::new("Accept").color(t.on_accent))
                     .fill(t.accent)
                     .corner_radius(6.0);
-                if ui
-                    .add(accept)
+                let r = ui.add(accept);
+                if tag(ui, &r, "Accept")
                     .on_hover_text("Keep the changes (one undo step)")
                     .clicked()
                 {
                     actions.push(Request::Accept);
                 }
-                if ui
-                    .add(egui::Button::new("Reject").corner_radius(6.0))
+                let r = ui.add(egui::Button::new("Reject").corner_radius(6.0));
+                if tag(ui, &r, "Reject")
                     .on_hover_text("Undo the changes")
                     .clicked()
                 {
@@ -784,7 +790,7 @@ fn agents_strip(app: &FerroApp, ui: &mut egui::Ui) {
 /// One big choice button of the guided setup.
 pub(super) fn big_button(ui: &mut egui::Ui, title: &str, sub: &str) -> egui::Response {
     let t = theme::of(ui);
-    egui::Frame::new()
+    let r = egui::Frame::new()
         .fill(t.bg)
         .stroke(Stroke::new(1.0, t.line))
         .corner_radius(8.0)
@@ -796,7 +802,8 @@ pub(super) fn big_button(ui: &mut egui::Ui, title: &str, sub: &str) -> egui::Res
         })
         .response
         .interact(egui::Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    tag(ui, &r, title)
 }
 
 #[cfg(test)]

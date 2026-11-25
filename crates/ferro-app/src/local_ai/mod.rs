@@ -310,5 +310,58 @@ mod tests {
             .filter(|e| e.category == ferro_core::model::Category::Levels)
             .count();
         assert!(levels >= 1, "the session has the new level");
+        // The owner's first request: a wall, in English and in Vietnamese,
+        // each a new conversation (as after "New chat") on the fixture the
+        // UI scripts open (one level, "Ground").
+        // Opening a .fro writes to it: open a copy.
+        let fixture = dir.join("e2e-empty.fro");
+        std::fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../qa/ui/fixtures/empty.fro"),
+            &fixture,
+        )
+        .expect("copy qa/ui/fixtures/empty.fro");
+        let walls = |s: &Session| {
+            s.doc()
+                .elements()
+                .filter(|e| matches!(e.body, ferro_core::model::ElementBody::Wall(_)))
+                .count()
+        };
+        // `FERRO_E2E_TRIES` repeats each request (sampling varies).
+        let tries: usize = std::env::var("FERRO_E2E_TRIES")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(1);
+        let mut failed = Vec::new();
+        for prompt in ["create a 5 m wall", "Tạo tường 5 m"] {
+            for _ in 0..tries {
+                let (doc, _) = ferro_io::load_fro(&fixture).expect("qa/ui/fixtures/empty.fro");
+                *session.borrow_mut() = Session::new(doc, Box::new(SequentialIds::new(100)));
+                eprintln!("user: {prompt}");
+                let mut history = Vec::new();
+                let r = crate::ai::run_turn(
+                    &cfg,
+                    &mut history,
+                    &UserTurn::text(prompt),
+                    &crate::ai::http_post,
+                    &exec,
+                    &mut |e| match e {
+                        ChatEvent::ToolStart { name, args } => {
+                            eprintln!("tool call: {name} {args}")
+                        }
+                        ChatEvent::Tool {
+                            name, ok, result, ..
+                        } => eprintln!("tool result: {name} ok={ok} {result}"),
+                        ChatEvent::Assistant(t) => eprintln!("assistant: {t}"),
+                        _ => {}
+                    },
+                );
+                let n = walls(&session.borrow());
+                eprintln!("[{:>5.1}s] {r:?}, {n} wall(s)", t.elapsed().as_secs_f32());
+                if n != 1 {
+                    failed.push(prompt);
+                }
+            }
+        }
+        assert!(failed.is_empty(), "no single wall for {failed:?}");
     }
 }

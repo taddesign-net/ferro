@@ -1,0 +1,103 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "ai_console"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "Use Claude"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "01-found"
+  },
+  {
+   "do": "click_label",
+   "label": "Advanced"
+  },
+  {
+   "do": "wait_frames",
+   "n": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "02-advanced"
+  },
+  {
+   "do": "click_label",
+   "label": "Add Ferro to Claude Code"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "03-registering"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "04-claude-code-added"
+  },
+  {
+   "do": "click_label",
+   "label": "← Other ways to connect"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "Use Claude"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 60
+  },
+  {
+   "do": "click_label",
+   "label": "Add Ferro to Claude Desktop"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "05-desktop-added"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3000
+  },
+  {
+   "do": "screenshot",
+   "name": "06-agent-connected"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  }
+ ]
+}

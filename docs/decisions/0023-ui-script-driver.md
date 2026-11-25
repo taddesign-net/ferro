@@ -32,6 +32,9 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
    Positions are window points `[x, y]`, `{"viewport": [fx, fy]}`, a
    fraction of the viewport, or `{"drawn": id, "offset": [dx, dy]}`, the
    centre of a recorded widget (a section grip) moved by `offset` points. `cmd` is Command on macOS and Ctrl elsewhere.
+   `wait_idle` waits for scripts, AI requests and AI setup jobs
+   (detecting, registering, downloading, starting a local model); its
+   optional `timeout_s` replaces the 600-frame limit for long jobs.
    Unknown kinds and fields are errors (exit code 2 before the window opens).
 4. **Clicking by id.** The Ribbon, Tool Strip, Quick Access and tab row record
    the on-screen rect of every registry button they draw (`ui/drawn.rs`),

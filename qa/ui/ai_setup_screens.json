@@ -1,0 +1,111 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "ai_console"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "01-choose"
+  },
+  {
+   "do": "click_label",
+   "label": "Use Claude"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "02-claude"
+  },
+  {
+   "do": "click_label",
+   "label": "← Other ways to connect"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "Use ChatGPT"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "03-chatgpt"
+  },
+  {
+   "do": "click_label",
+   "label": "← Other ways to connect"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "Local AI (free, offline)"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "04-local-plan"
+  },
+  {
+   "do": "click_label",
+   "label": "← Other ways to connect"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "API key"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "05-api-key"
+  },
+  {
+   "do": "click_label",
+   "label": "← Other ways to connect"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "06-back"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  }
+ ]
+}

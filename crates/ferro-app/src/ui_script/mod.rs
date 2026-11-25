@@ -54,7 +54,8 @@ pub struct ScriptRun {
     input: VecDeque<Vec<Event>>,
     settle: u32,
     shot: Option<PendingShot>,
-    idle: Option<(u32, u32, Instant)>,
+    /// `wait_idle`: frames waited, quiet frames, start, optional deadline.
+    idle: Option<(u32, u32, Instant, Option<Instant>)>,
     failed: usize,
     finished: bool,
     exit: Arc<AtomicI32>,
@@ -256,9 +257,12 @@ impl ScriptRun {
             }
             self.hold_until = None;
         }
-        if let Some((waited, quiet, since)) = self.idle {
+        if let Some((waited, quiet, since, max)) = self.idle {
             let busy = app.python.is_some()
                 || app.chat.busy
+                || app.console.setup.busy()
+                || app.console.detecting
+                || app.console.local_starting
                 || ctx.dragged_id().is_some()
                 || crate::ui::view_cube::animating(ctx)
                 || ctx.input(|i| i.smooth_scroll_delta != Vec2::ZERO);
@@ -267,11 +271,14 @@ impl ScriptRun {
             if quiet >= IDLE_FRAMES {
                 self.idle = None;
                 self.result(i, "wait_idle", Ok(format!("{waited} frames")));
-            } else if waited >= MAX_WAIT_FRAMES && since.elapsed() > MIN_IDLE_WAIT {
+            } else if max.map_or(
+                waited >= MAX_WAIT_FRAMES && since.elapsed() > MIN_IDLE_WAIT,
+                |d| Instant::now() >= d,
+            ) {
                 self.idle = None;
                 self.result(i, "wait_idle", Err("still busy".into()));
             } else {
-                self.idle = Some((waited + 1, quiet, since));
+                self.idle = Some((waited + 1, quiet, since, max));
                 return;
             }
         }
@@ -312,8 +319,9 @@ impl ScriptRun {
                 self.result(i, kind, Ok(format!("{n}")));
                 return false;
             }
-            Step::WaitIdle => {
-                self.idle = Some((0, 0, Instant::now()));
+            Step::WaitIdle { timeout_s } => {
+                let deadline = timeout_s.map(|s| Instant::now() + Duration::from_secs(s));
+                self.idle = Some((0, 0, Instant::now(), deadline));
                 return false;
             }
             Step::Move { at } => at

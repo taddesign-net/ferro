@@ -141,10 +141,16 @@ impl Checks {
 pub enum Step {
     /// Let `n` frames pass.
     WaitFrames { n: u32 },
-    /// Wait until no script, AI request, drag, scroll or View Cube
-    /// animation is running. Frames can be very short (no vsync while the
-    /// window is hidden), so wait for idle rather than counting frames.
-    WaitIdle,
+    /// Wait until no script, AI request or AI setup job (detecting,
+    /// registering, downloading, starting, testing), drag, scroll or View
+    /// Cube animation is running. Frames can be very short (no vsync while
+    /// the window is hidden), so wait for idle rather than counting frames.
+    /// Fails after `timeout_s` seconds when given, else after 600 frames
+    /// and at least 10 s.
+    WaitIdle {
+        #[serde(default)]
+        timeout_s: Option<u64>,
+    },
     /// Move the pointer.
     Move { at: At },
     /// Press and release a mouse button.
@@ -267,7 +273,7 @@ impl Step {
     pub fn kind(&self) -> &'static str {
         match self {
             Step::WaitFrames { .. } => "wait_frames",
-            Step::WaitIdle => "wait_idle",
+            Step::WaitIdle { .. } => "wait_idle",
             Step::Move { .. } => "move",
             Step::Click { .. } => "click",
             Step::DoubleClick { .. } => "double_click",

@@ -47,7 +47,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - Under the hood: `FERRO_UI_SCRIPT=<script.json> FERRO_UI_OUT=<dir> ferro`, with a
   scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
-  `wait_idle`, `move at`, `click at [button] [mods]`, `double_click at`,
+  `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
+  scroll or View Cube animation runs; `timeout_s` for downloads and local
+  models), `move at`, `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
   (`trackpad: true`: two-finger scrolling split over `frames` frames),
   `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
@@ -68,7 +70,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   `element`), `invoked` (the registry entry the latest click ran),
   `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
   since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
-  above `max_ms`), and `quit`.
+  above `max_ms`), and `quit`. AI Console widgets are recorded by label
+  (`Use Claude`, `Advanced`, `Download local AI`, `AI input`, `Accept`,
+  `New chat`, ...) for `click_label`.
 - Performance regression suite: `qa/ui/perf_house.json` and
   `qa/ui/perf_stress.json` (orbit, wheel zoom, pinch, pan, select, search,
   wall preview, delete + undo; p95 build budget 50 ms, on the stress model
