@@ -30,6 +30,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub(crate) mod design_options;
+pub(crate) mod history;
 pub(crate) mod joins;
 pub(crate) mod phases;
 pub(crate) mod pins;
@@ -428,8 +429,9 @@ pub struct FerroApp {
     pub(crate) tool_options: ToolOptions,
     /// Type-to-search popup and command line.
     pub(crate) search: crate::ui::command_search::SearchState,
-    /// Undo steps made since editing was entered (Cancel undoes them).
-    pub(crate) edit_steps: usize,
+    /// Undo and redo depths when editing was entered: undo stops there,
+    /// Finish merges the steps after it, Cancel undoes them.
+    pub(crate) edit_base: history::EditBase,
     /// Meshes of a transform tool's result, drawn as a ghost beside the
     /// unchanged original (ADR 0017 amendment), and the ghosted elements.
     pub(crate) ghost: crate::ui::viewport::GhostPreview,
@@ -546,7 +548,7 @@ impl FerroApp {
             section_grip: Default::default(),
             tool_options: ToolOptions::default(),
             search: Default::default(),
-            edit_steps: 0,
+            edit_base: Default::default(),
             ghost: Default::default(),
             dimmed: Default::default(),
             options_bar_rect: None,
@@ -713,7 +715,8 @@ impl FerroApp {
         match result {
             Ok(o) => {
                 if self.editing.is_some() {
-                    self.edit_steps += 1;
+                    // The edit's first command clears the redo steps from before it.
+                    self.edit_base.redo = 0;
                 }
                 if let Some(w) = o.warnings.first() {
                     self.say(format!("{name}: {}", w.message), false);
@@ -748,51 +751,6 @@ impl FerroApp {
                     self.say(msg, true);
                 }
             }
-        }
-    }
-
-    pub(crate) fn undo(&mut self) {
-        self.tool.cancel();
-        if self.hold_for_script(python::UserAction::Undo) {
-            return;
-        }
-        if self.proposal.is_some() {
-            self.reject_proposal();
-            return;
-        }
-        let undone = self.session.undo();
-        self.refresh_view();
-        match undone {
-            Some(c) => {
-                if self.editing.is_some() {
-                    self.edit_steps = self.edit_steps.saturating_sub(1);
-                }
-                self.say(c.transaction_name, false);
-                self.autosave();
-            }
-            None => self.say("Nothing to undo", false),
-        }
-    }
-
-    pub(crate) fn redo(&mut self) {
-        self.tool.cancel();
-        if self.hold_for_script(python::UserAction::Redo) {
-            return;
-        }
-        if self.proposal.is_some() {
-            return;
-        }
-        let redone = self.session.redo();
-        self.refresh_view();
-        match redone {
-            Some(c) => {
-                if self.editing.is_some() {
-                    self.edit_steps += 1;
-                }
-                self.say(c.transaction_name, false);
-                self.autosave();
-            }
-            None => self.say("Nothing to redo", false),
         }
     }
 
@@ -956,6 +914,7 @@ impl FerroApp {
         }
         if opened {
             self.session.end_group();
+            self.autosave();
         }
     }
 
@@ -996,6 +955,7 @@ impl FerroApp {
         }
         if opened {
             self.session.end_group();
+            self.autosave();
         }
         self.selection = added.into_iter().collect();
         true
@@ -1061,7 +1021,7 @@ impl FerroApp {
         self.camera = OrbitCamera::default();
         self.reset_views();
         self.set_tool(ToolKind::Select);
-        crate::ui::type_edit::finish(self);
+        crate::ui::type_edit::leave(self);
         self.show_start = false;
     }
 
@@ -1253,15 +1213,11 @@ impl FerroApp {
         if pressed(Key::Escape) && !self.script_wait.asking() {
             self.escape_while_script();
         }
-        if cmd && pressed(Key::Z) {
-            if shift {
-                self.redo()
-            } else {
-                self.undo()
-            }
-        }
-        if cmd && pressed(Key::Y) {
-            self.redo();
+        // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on macOS), not in a text box.
+        match history::take_history_key(ctx) {
+            Some(history::HistoryKey::Undo) => self.undo(),
+            Some(history::HistoryKey::Redo) => self.redo(),
+            None => {}
         }
         if cmd && pressed(Key::S) {
             if shift {
@@ -1544,9 +1500,16 @@ impl FerroApp {
                 }),
                 _ => None,
             };
-            if let Some(a) = array {
+            // Amend only while the copy is still the last step (ADR 0012:
+            // undone and committed again as one step); if the array fails
+            // the copy comes back.
+            let amendable = self.session.undo_name() == Some("copy_elements");
+            if let (Some(a), true) = (array, amendable) {
                 self.session.undo();
-                self.run(a.into());
+                if !self.run(a.into()) {
+                    self.session.redo();
+                    self.refresh_view();
+                }
                 return;
             }
         }

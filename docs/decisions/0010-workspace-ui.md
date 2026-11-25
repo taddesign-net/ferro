@@ -380,3 +380,64 @@ build changes; each update needs the golden-prompt check below. Open: a
 smoke test of about 20 English and Vietnamese tool-call prompts against the
 pinned build and models, and an in-house Vietnamese evaluation of 4B vs 9B,
 before the default is locked (M7-10.10).
+
+## Undo and redo (2026-11-25 amendment)
+
+Owner feedback (wave 4, item c): "Ctrl+Z undo / Ctrl+Shift+Z redo like
+Revit, per transaction; currently wrong, maybe wrong on Mac." An audit
+found: Ctrl+Z in a text box undid the model as well as the text; Ctrl+Z
+on macOS did nothing (egui's command key is Cmd there); switching View tabs
+wrote the camera as a `set_view` step, so Ctrl+Z after looking around
+undid the camera instead of the last edit; Cancel of an edit mode counted
+a several-command commit (`run_all`) as several steps and undid steps from
+before the edit; "5x" after a Move-copy undid whatever step was last, even
+after the copy was undone; a new project could undo its template; status
+and tooltips showed command names (`move_elements`). This amendment
+replaces the matching parts of §6 (g) and the views rules of chapter 3.11.
+
+1. **Keys.** Undo: Ctrl+Z. Redo: Ctrl+Shift+Z or Ctrl+Y. On macOS Cmd
+   takes the place of Ctrl, and Ctrl works too (people coming from Revit).
+   The keys are read from the key event's own modifiers. While a text box
+   has the keyboard they belong to the text box and never undo the model.
+   Plain Z stays Zoom extents / type-to-search. Menus and tooltips write
+   "Cmd+Z" on macOS.
+2. **One action, one step, named for people.** Status ("Undo Move"),
+   Undo / Redo tooltips and the lists below use the label of the Ribbon
+   function that runs the command when exactly one does, else the command
+   in words ("Set view"); names already in words ("AI proposal (Wall)")
+   are kept.
+3. **Unfinished input first.** Undo first cancels a handle or section
+   grip drag, then takes the last point of a drawing tool (chain or
+   drawing method) or drops other unfinished tool input; only then does it
+   undo a committed step. The command keeps running.
+4. **Edit modes.** While editing (Form, Type or element editing) undo
+   stops at the edit's start and redo does not bring back steps from
+   before it. *Finish* merges the edit's steps into one step named for it
+   ("Edit Form Box", "Edit type Generic 200", "Edit Door 1") with
+   `Session::assimilate` (chapter 4.7); *Cancel* undoes exactly the edit's
+   steps, counted on the undo stack, not per command.
+5. **Not undo steps.** Camera moves, including switching View tabs (the
+   view left keeps its camera in app state for the session; *Save camera*
+   is the one explicit, undoable camera write); a new project's template
+   (`Session::clear_history` after it is applied).
+6. **Move-copy amendment** (ADR 0012): "5x" or "/5" amends the copy only
+   while `copy_elements` is the last step; undo and redo forget it; if the
+   array fails the copy comes back.
+7. **Undo list / redo list** (glossary). Registry entries `undo_list` and
+   `redo_list` (`Run::Widget`, Quick Access after Undo and Redo): an arrow
+   opens the steps by name, most recent first (at most 30); pointing at a
+   row marks it and every newer one, a click undoes (or redoes) them in one
+   go, redrawn and autosaved once. The undo list stays live while a command
+   runs, like Undo.
+
+Alternatives considered: a document change outside the undo stack for the
+camera (undo snapshots would revert it, and chapter 4.8 keeps the camera
+out of the document); a `TransactionGroup` open for the whole edit mode
+(undo inside the edit would be impossible and autosave would stop);
+rewriting journal entries when assimilating (the journal is already
+autosaved and replayed).
+
+Consequences: `Session` gains `undo_names`, `redo_names`, `undo_depth`,
+`redo_depth`, `assimilate` and `clear_history`; the app gains
+`app/history.rs` and `ui/undo_list.rs`; headless tests
+`cargo test -p ferro-app undo_ux -- --ignored --test-threads=1`.

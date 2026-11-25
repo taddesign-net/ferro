@@ -291,6 +291,9 @@ pub fn new_from_template(app: &mut FerroApp, t: ProjectTemplate) {
         if opened {
             app.session.end_group();
         }
+        // The template is the project's starting state, not an undo step
+        // (Revit: a new project has nothing to undo).
+        app.session.clear_history();
         if !ok {
             app.say(
                 format!("The {} template was only partly applied", t.label()),

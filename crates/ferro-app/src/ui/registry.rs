@@ -388,8 +388,8 @@ impl AppCommand {
             C::Copy | C::CopyToClipboard | C::Renovate(_) => ok_if(any, SELECT_FIRST),
             C::Paste => ok_if(!app.clipboard.is_empty(), "Copy elements first"),
             C::EditInPlace => ok_if(single_selected(app).is_some(), "Select one element"),
-            C::Undo => ok_if(app.session.can_undo(), "Nothing to undo"),
-            C::Redo => ok_if(app.session.can_redo(), "Nothing to redo"),
+            C::Undo => ok_if(app.can_undo_now(), "Nothing to undo"),
+            C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ClearSection => ok_if(
                 app.section_state().is_some(),
@@ -434,8 +434,8 @@ impl AppCommand {
     fn tip_now(self, app: &FerroApp) -> Option<String> {
         use AppCommand as C;
         match self {
-            C::Undo => app.session.undo_name().map(|n| format!("Undo {n}")),
-            C::Redo => app.session.redo_name().map(|n| format!("Redo {n}")),
+            C::Undo => app.undo_list().first().map(|n| format!("Undo {n}")),
+            C::Redo => app.redo_list().first().map(|n| format!("Redo {n}")),
             C::SectionBox if self.is_on(app) => {
                 Some("Turn the section box of this 3D view off".into())
             }
@@ -568,6 +568,12 @@ impl RegistryEntry {
         }
     }
 
+    /// The fixed shortcut as this platform writes it: Cmd for Ctrl on
+    /// macOS ("Cmd+Z"), else as written ("Ctrl+Z").
+    pub fn shortcut_now(&self) -> String {
+        platform_shortcut(self.shortcut, cfg!(target_os = "macos"))
+    }
+
     /// Enabled state and selected state now.
     pub fn state(&self, app: &FerroApp) -> EntryState {
         let (enabled, on) = match self.run {
@@ -599,8 +605,8 @@ impl RegistryEntry {
         let key = match (key.is_empty(), self.shortcut.is_empty()) {
             (true, true) => return base,
             (false, true) => key,
-            (true, false) => self.shortcut.to_string(),
-            (false, false) => format!("{key}, {}", self.shortcut),
+            (true, false) => self.shortcut_now(),
+            (false, false) => format!("{key}, {}", self.shortcut_now()),
         };
         format!("{base} ({key})")
     }
@@ -639,6 +645,15 @@ fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
     };
     let on = t == Target::RevealHidden && app.temporary_view().reveal;
     (enabled, on)
+}
+
+/// `shortcut` with Cmd for Ctrl when `mac` ("Ctrl+Shift+Z" → "Cmd+Shift+Z").
+pub fn platform_shortcut(shortcut: &str, mac: bool) -> String {
+    if mac {
+        shortcut.replace("Ctrl+", "Cmd+")
+    } else {
+        shortcut.to_string()
+    }
 }
 
 /// The entry with stable id `id`.
@@ -1615,6 +1630,25 @@ pub const ENTRIES: &[RegistryEntry] = &[
         run: App(A::Redo),
         mcp: &["redo"],
         shortcut: "Ctrl+Shift+Z",
+        ..E
+    },
+    // Undo / redo lists (app-ui, M7 wave 4 undo audit)
+    RegistryEntry {
+        id: "undo_list",
+        label: "Undo list",
+        icon: Icon::Undo,
+        tip: "Recent steps: undo back to a chosen one",
+        run: Widget(super::undo_list::undo_list_widget),
+        mcp: &["undo"],
+        ..E
+    },
+    RegistryEntry {
+        id: "redo_list",
+        label: "Redo list",
+        icon: Icon::Redo,
+        tip: "Undone steps: redo up to a chosen one",
+        run: Widget(super::undo_list::redo_list_widget),
+        mcp: &["redo"],
         ..E
     },
     RegistryEntry {
@@ -2950,7 +2984,9 @@ pub const QUICK_ACCESS: &[Option<&str>] = &[
     Some("save"),
     None,
     Some("undo"),
+    Some("undo_list"),
     Some("redo"),
+    Some("redo_list"),
     None,
     Some("tape"),
 ];

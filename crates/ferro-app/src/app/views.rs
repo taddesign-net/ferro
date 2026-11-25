@@ -8,10 +8,10 @@
 //!   them whenever the active view element changes (undo / redo, agents).
 //! * Every user change to the view state except the camera is one
 //!   `set_view` command = one undo step.
-//! * Orbit / pan / zoom never create undo steps: the camera is written to
-//!   the view only by *Save camera*, or when the user switches to another
-//!   view (then the old view keeps where the user left it, as one
-//!   `set_view` step, only if the camera moved).
+//! * Orbit / pan / zoom never create undo steps (Revit does not undo the
+//!   camera): the camera is written to the view only by *Save camera*.
+//!   Switching to another view remembers where the user left the old one
+//!   in app state for the session, and coming back restores it.
 //! * A document without views shows a default 3D view that lives in
 //!   memory only, so opening and looking at a file never changes it. The
 //!   first view change (style, hide, section, phase...) creates it as a
@@ -42,6 +42,9 @@ pub struct ViewState {
     loaded: Option<View>,
     /// Name typed for the active view.
     rename: Option<(ElementId, String)>,
+    /// Where the user left the camera of each view this session when
+    /// switching away (app state, never saved, never undone).
+    cameras: std::collections::HashMap<ElementId, ViewCamera>,
     /// The View tabs: open views in tab order (app state, never saved).
     open: Vec<ElementId>,
     /// The section indicator's Hide: the active 3D view's cut is kept but
@@ -257,6 +260,10 @@ impl FerroApp {
         self.phasing.filter = v.phase_filter;
         if camera_changed {
             self.camera = camera_from_view(&v.camera);
+            // A saved camera (or an agent, undo) wins over the remembered one.
+            if self.views.loaded.is_some() {
+                self.views.cameras.remove(&id);
+            }
         }
         self.views.loaded = Some(v);
     }
@@ -575,6 +582,9 @@ impl FerroApp {
             return;
         }
         if self.edit_view(|c| c.camera = Some(Box::new(cam))) {
+            if let Some(v) = self.views.active {
+                self.views.cameras.remove(&v);
+            }
             self.say("Camera saved in the view", false);
         }
     }
@@ -588,21 +598,26 @@ impl FerroApp {
     }
 
     /// Make `id` the active view. The view left keeps the camera the user
-    /// left it with (one `set_view` step, only if the camera moved).
+    /// left it with in app state (no undo step, nothing written: only
+    /// *Save camera* writes the camera); coming back restores it.
     fn switch_view(&mut self, id: ElementId) {
         if Some(id) == self.views.active {
             return;
         }
-        if self.camera_moved() {
-            let cam = camera_to_view(&self.camera);
-            if cam.validate().is_ok() {
-                self.edit_view(|c| c.camera = Some(Box::new(cam)));
+        if let Some(old) = self.views.active {
+            if self.camera_moved() {
+                self.views.cameras.insert(old, camera_to_view(&self.camera));
+            } else {
+                self.views.cameras.remove(&old);
             }
         }
         self.views.active = Some(id);
         self.views.loaded = None;
         self.views.rename = None;
         self.sync_view();
+        if let Some(cam) = self.views.cameras.get(&id) {
+            self.camera = camera_from_view(cam);
+        }
     }
 
     /// The View tabs, in order (empty while only the in-memory default view exists).

@@ -59,6 +59,16 @@ Design options in the app (ADR 0006, M5-23.9): the combination the view shows (a
 - fn `is_option_command` — `true` for commands on option sets / options themselves, which always
 - fn `view_doc` — The document the view shows, borrowing only the two fields (for call
 
+### `ferro_app::app::history`
+
+Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit behaviour).
+
+- enum `HistoryKey` — What an undo / redo key press asks for.
+- fn `history_key` — The undo / redo shortcut among `events`, if one was pressed: Z with the
+- fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
+- fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
+- struct `EditBase` — Undo and redo depths when editing started: undo stops there.
+
 ### `ferro_app::app::joins`
 
 Wall end joins in the app (M5-5.2): the ends of selected walls get small square handles, labelled "no join" when disallowed, and the viewport's context menu offers "Disallow join" / "Allow join" per end (Revit's wall end context menu). Join Geometry, Unjoin Geometry and Switch Join Order are solid tools (`tools::join_command`). Plain-text labels only (the app font has no symbol glyphs).
@@ -815,8 +825,10 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - fn `RegistryEntry::label_now` — The label to draw now.
 - fn `RegistryEntry::target` — The keymap target, for tools, keymap commands and create entries.
 - fn `RegistryEntry::action` — What the palette runs for this entry; `None` for menus, widgets and
+- fn `RegistryEntry::shortcut_now` — The fixed shortcut as this platform writes it: Cmd for Ctrl on
 - fn `RegistryEntry::state` — Enabled state and selected state now.
 - fn `RegistryEntry::tooltip` — Tooltip with the shortcut: "Wall (WA)".
+- fn `platform_shortcut` — `shortcut` with Cmd for Ctrl when `mac` ("Ctrl+Shift+Z" → "Cmd+Shift+Z").
 - fn `get` — The entry with stable id `id`.
 - fn `of_target` — The entry that runs keymap target `t` (tools included).
 - fn `invoke` — Run entry `e` as a click on its button does.
@@ -945,7 +957,8 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `editable` — Whether `element` may be picked while editing: the edited Form or
 - fn `cancel` — Leave editing and undo every step made since it started (the banner's
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
-- fn `finish` — Leave editing, keeping the changes.
+- fn `finish` — Leave editing, keeping the changes as one undo step named for the
+- fn `leave` — Leave editing without touching the undo steps (the edited element is
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
@@ -954,6 +967,16 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `banner` — The banner at the top centre of the viewport while something is
 - fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
 - fn `type_panel` — Draw the Type panel (the Type dock tab): the cards of every type of the
+
+### `ferro_app::ui::undo_list`
+
+The Quick Access undo and redo lists (Revit): a small arrow beside Undo and Redo opens the recent steps by name, most recent first. Pointing at a row marks it and every row above it; a click undoes (or redoes) all of them at once (ADR 0010, 2026-11-25 amendment "Undo and redo").
+
+- const `MAX_ROWS` — Rows shown at most; older steps are reached by undoing further.
+- fn `undo_list_widget` — The arrow beside Undo (entry `undo_list`).
+- fn `redo_list_widget` — The arrow beside Redo (entry `redo_list`).
+- fn `steps_for_row` — How many steps a click on row `row` (0 = most recent) takes back.
+- fn `footer` — The footer under the list: "Undo 3 steps" for `n` marked rows.
 
 ### `ferro_app::ui::view_control_bar`
 
@@ -2979,6 +3002,12 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - fn `Session::can_redo`
 - fn `Session::undo_name`
 - fn `Session::redo_name`
+- fn `Session::undo_names` — Names of the undo steps, most recent first (the Quick Access undo
+- fn `Session::redo_names` — Names of the redo steps, next first (the Quick Access redo list).
+- fn `Session::undo_depth` — Number of undo steps.
+- fn `Session::redo_depth` — Number of redo steps.
+- fn `Session::assimilate` — Merge the last `n` undo steps into one step named `name` (Revit
+- fn `Session::clear_history` — Forget undo and redo (a new project's template is its starting
 - fn `Session::replace_document` — Replace the document (open file); clears history and the cut cache.
 - fn `Session::execute` — Run one command as one transaction (or inside the open group).
 - fn `Session::execute_in_workset` — Run a command and put the elements it creates that take a user

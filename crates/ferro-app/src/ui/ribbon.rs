@@ -1245,6 +1245,10 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
             qat_divider(ui);
             continue;
         };
+        if let Run::Widget(draw) = e.run {
+            draw(app, ui, e);
+            continue;
+        }
         let st = e.state(app);
         let on = st.enabled.is_ok() && (live || e.id == "undo");
         if tool_strip::icon_button(ui, e.icon, st.on, on, 22.0)
@@ -1295,7 +1299,7 @@ fn menu_entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str) {
         return draw(app, ui, e);
     }
     let st = e.state(app);
-    let b = egui::Button::new(e.label_now(app)).shortcut_text(e.shortcut);
+    let b = egui::Button::new(e.label_now(app)).shortcut_text(e.shortcut_now());
     if ui
         .add_enabled(st.enabled.is_ok(), b)
         .on_disabled_hover_text(st.enabled.err().unwrap_or_default())
