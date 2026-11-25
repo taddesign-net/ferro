@@ -89,6 +89,9 @@ pub enum Target {
     Room,
     TextNote,
     Dimension,
+    /// Finish what is in progress: a sketch, chain, waiting ghost, command
+    /// or edit mode (Enter too; Esc always cancels). Ferro's `FE`.
+    Finish,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -102,7 +105,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 53] = [
+    pub const ALL: [Target; 54] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -156,6 +159,7 @@ impl Target {
         Target::Room,
         Target::TextNote,
         Target::Dimension,
+        Target::Finish,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -214,6 +218,7 @@ impl Target {
             | Target::Delete
             | Target::Pin
             | Target::Unpin
+            | Target::Finish
             | Target::Plugin(_)
             | Target::Create(_) => return None,
         })
@@ -245,6 +250,7 @@ impl Target {
                 Target::ZoomExtents => "Zoom extents",
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
+                Target::Finish => "Finish",
                 Target::Plugin(_) => "Plugin",
                 Target::Create(i) => crate::ui::palette_create::label(i),
                 _ => "Delete",
@@ -346,6 +352,8 @@ const REVIT: &[(&str, Target)] = &[
     ("CE", Target::Ceiling),
     ("ST", Target::Stair),
     ("RA", Target::Railing),
+    // Ferro's Finish (Revit's ribbon has a Finish button but no code).
+    ("FE", Target::Finish),
     ("DELETE", Target::Delete),
 ];
 
@@ -586,6 +594,21 @@ mod tests {
         assert_eq!(k.label_for(Target::JoinGeometry), "JG");
         assert_eq!(k.label_for(Target::UnjoinGeometry), "UJ");
         assert_eq!(k.label_for(Target::SwitchJoinOrder), "SJ");
+        assert_eq!(k.label_for(Target::Finish), "FE");
+    }
+
+    #[test]
+    fn fe_finishes_in_the_revit_and_ferro_presets() {
+        for scheme in [KeyScheme::Revit, KeyScheme::Ferro] {
+            let k = Keymap::scheme(scheme);
+            assert_eq!(
+                feed(&k, &[('f', 0.0), ('e', 0.3)])[1],
+                Some(Target::Finish),
+                "{scheme:?}"
+            );
+        }
+        assert_eq!(Target::Finish.tool(), None);
+        assert_eq!(Target::Finish.label(), "Finish");
     }
 
     #[test]

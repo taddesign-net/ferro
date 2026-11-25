@@ -11,6 +11,9 @@ Code: `ferro-app/src/tools/elements.rs` (`TEXT_NOTE` methods), engine in
 ## Click sequence
 Fixed-count methods commit at their last pick; chains and element picks
 finish with ✓, double-click or empty Enter. The command ends after one use.
+While the note waits for its text every key (letters, Space, `FE`) goes to
+the text; Enter commits it and Esc cancels it, never commits
+(ADR 0012 amendment 2).
 
 ## Typed values (VCB)
 The typed text is the content.

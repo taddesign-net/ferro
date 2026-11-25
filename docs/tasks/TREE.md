@@ -824,6 +824,20 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `scene::tests::wide_lines_are_bands_of_the_asked_width`, `wide_lines_skip_degenerate_segments`, `camera::tests::mm_per_point_scales_with_depth_and_projection` pass
     - verify: a non-author zooms a house with the wheel towards a far corner and sees no flash of the model elsewhere; double-clicks a wall behind another and its blue outline is hidden where the front wall covers it
 
+- [~] **M7-19 Wave 4 drawing tools: ghost confirm, Finish / Cancel, Converted to Direct** (ADR 0017 amendment 2, ADR 0012 amendment 2) @agent-drawing-tools · branch `m7/w4-ghost-finish`
+  - [x] M7-19.1 Move, Copy, Rotate and Scale: the result waits as a ghost preview; a click, Enter or FE commits; Esc goes back one step; a typed value commits at once @agent-drawing-tools
+    - accept: `cargo test -p ferro-app move_waits rotate_and_scale` and `ux_move_rotate_scale_show_a_ghost_until_confirmed -- --ignored` pass (document unchanged until the confirmation)
+    - verify: select a box, Move, click base and destination → the translucent copy stays, the box does not move; Esc → the copy follows the cursor again; click, then FE → the box moves (one undo step)
+  - [x] M7-19.2 Finish: keymap target `FE`, registry entry `finish` in the Ribbon's *Mode* group, Enter leaves edit mode; Esc always cancels (edit mode undoes its steps, typed text is dropped) @agent-drawing-tools
+    - accept: `cargo test -p ferro-app fe_finishes registry` and `ux_esc_cancels_while_fe_and_enter_finish -- --ignored` pass
+    - verify: draw two wall segments, Esc → nothing drawn; draw three, type FE → walls; double-click a box, push a face, Esc → the push is undone; again, Enter → kept
+  - [x] M7-19.3 (merged with M7-11.10, keys in `app/history.rs`) Undo audit: Ctrl or Cmd + Z / Shift + Z and Ctrl+Y on every platform, not in text fields; one edit step per transaction; text note keys stay text @agent-drawing-tools
+    - accept: `ux_undo_redo_with_ctrl_or_cmd_per_transaction -- --ignored` passes
+    - verify: on a Mac press Ctrl+Z and Cmd+Z after two moves → each undoes one; Ctrl+Shift+Z redoes
+  - [x] M7-19.4 Editing a parametric wall, floor, roof or ceiling: the first Line / Rectangle / Circle / Arc / Polygon / Push/Pull / Offset click on it converts it to Direct (one undo step, banner note) and the click continues on it @agent-drawing-tools
+    - accept: `ux_editing_a_wall_converts_it_on_the_first_push -- --ignored` passes
+    - verify: double-click a wall, Push/Pull, drag its face → the banner reads "Converted to Direct · Make parametric to revert" and the face moves; Ctrl+Z twice → a parametric wall again
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)

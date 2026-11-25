@@ -605,3 +605,103 @@ fn align_to_an_edge_moves_the_target_edge_onto_it_in_plan() {
     let v = a.vector().expect("parallel");
     assert!((v.x - 1000.0).abs() < 1e-9 && v.y.abs() < 1e-9 && v.z.abs() < 1e-9);
 }
+
+#[test]
+fn move_waits_as_a_ghost_until_a_click_enter_or_esc() {
+    let (s, bx) = box_session();
+    let sel: HashSet<ElementId> = [bx].into_iter().collect();
+    let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
+    let at = |x: f64, y: f64, copy: bool| {
+        ctx_at(s.doc(), &sel, snap(p(x, y), SnapKind::Ground, None), copy)
+    };
+    let mut t = ToolState::new(ToolKind::Move);
+    assert!(matches!(
+        t.click(&at(0.0, 0.0, false), false),
+        ToolEvent::None
+    ));
+    // The destination click sets the result; nothing is committed.
+    assert!(matches!(
+        t.click(&at(3000.0, 0.0, false), false),
+        ToolEvent::None
+    ));
+    assert!(t.awaiting_confirm() && t.is_active());
+    assert!(t.hint().contains("confirm"));
+    // The ghost stays where it was set while the cursor moves on.
+    match t.preview(&at(9000.0, 9000.0, false)) {
+        Some(AnyCommand::MoveElements(m)) => {
+            assert!((m.vector.x - 3000.0).abs() < 1e-9 && m.vector.y.abs() < 1e-9)
+        }
+        other => panic!("{other:?}"),
+    }
+    // Esc goes back one step: the ghost follows the cursor again.
+    assert!(t.cancel_pending());
+    assert!(!t.awaiting_confirm() && t.is_active());
+    match t.preview(&at(0.0, 2000.0, false)) {
+        Some(AnyCommand::MoveElements(m)) => assert!((m.vector.y - 2000.0).abs() < 1e-9),
+        other => panic!("{other:?}"),
+    }
+    // Set it again; Ctrl at the confirming click copies; then the tool is idle.
+    t.click(&at(0.0, 2000.0, false), false);
+    match t.click(&at(5.0, 5.0, true), false) {
+        ToolEvent::Commit(AnyCommand::CopyElements(c)) => {
+            assert_eq!(c.elements, [bx]);
+            assert!((c.vector.y - 2000.0).abs() < 1e-9);
+        }
+        _ => panic!("the confirming click commits"),
+    }
+    assert!(!t.is_active() && !t.awaiting_confirm());
+    // A typed distance commits at once, without a confirmation.
+    t.click(&at(0.0, 0.0, false), false);
+    match t.typed("1000", &at(10.0, 0.0, false)) {
+        Ok(ToolEvent::Commit(AnyCommand::MoveElements(m))) => {
+            assert!((m.vector.x - 1000.0).abs() < 1e-9)
+        }
+        _ => panic!("typed distance commits"),
+    }
+    assert!(!t.is_active());
+}
+
+#[test]
+fn rotate_and_scale_wait_as_a_ghost_until_confirmed() {
+    let (s, bx) = box_session();
+    let sel: HashSet<ElementId> = [bx].into_iter().collect();
+    let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
+    let at = |x: f64, y: f64| ctx_at(s.doc(), &sel, snap(p(x, y), SnapKind::Ground, None), false);
+    let mut r = ToolState::new(ToolKind::Rotate);
+    r.click(&at(0.0, 0.0), false);
+    r.click(&at(1000.0, 0.0), false);
+    assert!(matches!(r.click(&at(0.0, 1000.0), false), ToolEvent::None));
+    assert!(r.awaiting_confirm());
+    match r.typed("", &at(-500.0, -500.0)) {
+        Ok(ToolEvent::Commit(AnyCommand::RotateElements(c))) => {
+            assert!((c.angle.rad() - std::f64::consts::FRAC_PI_2).abs() < 1e-9)
+        }
+        _ => panic!("Enter confirms the rotation"),
+    }
+    assert!(!r.is_active());
+    // A typed angle while the ghost waits commits that angle instead.
+    r.click(&at(0.0, 0.0), false);
+    r.click(&at(1000.0, 0.0), false);
+    r.click(&at(0.0, 1000.0), false);
+    match r.typed("45", &at(0.0, 1000.0)) {
+        Ok(ToolEvent::Commit(AnyCommand::RotateElements(c))) => {
+            assert!((c.angle.rad() - std::f64::consts::FRAC_PI_4).abs() < 1e-9)
+        }
+        _ => panic!("typed angle commits"),
+    }
+    assert!(!r.awaiting_confirm() && !r.is_active());
+
+    let mut sc = ToolState::new(ToolKind::Scale);
+    sc.click(&at(0.0, 0.0), false);
+    sc.click(&at(1000.0, 0.0), false);
+    assert!(matches!(sc.click(&at(2000.0, 0.0), false), ToolEvent::None));
+    assert!(sc.awaiting_confirm());
+    assert!(sc.cancel_pending() && sc.is_active(), "Esc: back one step");
+    sc.click(&at(2000.0, 0.0), false);
+    match sc.click(&at(-7000.0, 3.0), false) {
+        ToolEvent::Commit(AnyCommand::ScaleElements(c)) => {
+            assert!((c.factor.unwrap_or(0.0) - 2.0).abs() < 1e-9)
+        }
+        _ => panic!("the confirming click scales"),
+    }
+}

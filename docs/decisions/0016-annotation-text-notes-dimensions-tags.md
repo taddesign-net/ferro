@@ -321,10 +321,10 @@ the free-3D grammar of ADR 0012. Methods in Tab order:
 
 While typing, an in-place editor sits at the note: **Enter** is a new line;
 **✓ by the cursor, Ctrl / Cmd + Enter or a click outside** commits one
-`create_text_note`. **Esc** commits when text was typed (Revit keeps
-typed text) and cancels when the editor is empty; a second Esc leaves the
-tool. This is a deliberate exception to D-72's "Esc cancels" (as amended by
-ADR 0012 §6, which keeps Esc clearing the picks). Ctrl / Cmd +
+`create_text_note`. **Esc** cancels the note being typed (it never
+commits); a second Esc leaves the tool. Typed letters, Space and `FE` stay
+text (ADR 0012 amendment 2, which replaced this section's earlier "Esc
+commits typed text" exception). Ctrl / Cmd +
 B, I, U toggle the whole note's format in the editor.
 
 **Edit handles** (ADR 0010 §7) on a selected text note:

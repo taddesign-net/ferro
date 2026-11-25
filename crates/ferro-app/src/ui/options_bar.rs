@@ -343,9 +343,15 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
         {
             app.end_command();
         }
-        if kind.is_chain() && app.tool.is_active() && ui.button("Finish").clicked() {
+        let pending = app.tool.awaiting_confirm() || (kind.is_chain() && app.tool.is_active());
+        if pending
+            && ui
+                .button("Finish")
+                .on_hover_text("Finish (FE or Enter)")
+                .clicked()
+        {
             app.vcb.clear();
-            app.apply_vcb();
+            app.finish_current();
         }
     });
 }

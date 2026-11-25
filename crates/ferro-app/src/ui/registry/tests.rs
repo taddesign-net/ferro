@@ -20,7 +20,7 @@ fn placed() -> BTreeMap<&'static str, usize> {
             }
         }
     }
-    for s in SELECT_GROUP.slots {
+    for s in SELECT_GROUP.slots.iter().chain(MODE_GROUP.slots) {
         s.ids().into_iter().for_each(&mut add);
     }
     QUICK_ACCESS.iter().flatten().copied().for_each(&mut add);

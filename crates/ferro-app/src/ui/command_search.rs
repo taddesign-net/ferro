@@ -350,7 +350,7 @@ impl FerroApp {
 /// Whether a typed character starts a search (rather than going to the
 /// value box or to nothing).
 fn starts_search(app: &FerroApp, c: char) -> bool {
-    if !app.vcb.is_empty() {
+    if !app.vcb.is_empty() || app.text_entry() {
         return false;
     }
     if app.command_active() {

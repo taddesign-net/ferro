@@ -11,6 +11,8 @@ One method. No Tab.
 - Fixed point (targets: **Forms only**).
 - Reference point.
 - Move: factor = |cursor − pivot| / |ref − pivot| (min 0.01), uniform.
+  The click sets a ghost; a click, Enter or `FE` commits, Esc goes back a
+  step; a typed factor commits at once (ADR 0017 amendment 2).
 
 ## Typed values (VCB)
 Factor (`2`, `0.5`).

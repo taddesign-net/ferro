@@ -33,9 +33,11 @@ pub fn is_drawing_tool(k: ToolKind) -> bool {
     )
 }
 
-/// Drawing tools are enabled while a Form is edited or nothing is selected.
+/// Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 pub fn drawing_enabled(app: &FerroApp) -> bool {
-    app.editing_form().is_some() || app.selection.is_empty()
+    app.editing_form().is_some()
+        || app.selection.is_empty()
+        || super::type_edit::free_target(app).is_some()
 }
 
 /// Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.

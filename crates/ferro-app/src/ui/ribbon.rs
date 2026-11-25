@@ -1038,7 +1038,11 @@ pub fn ribbon(app: &mut FerroApp, ui: &mut egui::Ui) {
                     ui.spacing_mut().item_spacing = Vec2::new(GAP, 0.0);
                     // Revit: every tab starts with Modify, which ends the
                     // running command; the rest is dimmed while one runs.
-                    let select = draw_group(app, ui, &registry::SELECT_GROUP);
+                    let mut select = draw_group(app, ui, &registry::SELECT_GROUP);
+                    // Then *Mode* (Finish) while something is in progress.
+                    if (registry::MODE_GROUP.when)(app) {
+                        select += GAP + draw_group(app, ui, &registry::MODE_GROUP);
+                    }
                     let avail = rect.width() - 6.0 - 4.0 - select;
                     let dim = super::options_bar::dim_now(app);
                     app.dimmed.ribbon = dim;

@@ -12,7 +12,10 @@ Move, copy (Ctrl), stretch (in Form editing), paste (Ctrl+V). No Tab.
 ## Click sequence
 - First click = base (raw 3D snap point) and targets: the selection, else
   the element under the cursor; only elements with geometry.
-- Second click = destination; commit if ≥ 1 mm.
+- Second click = destination (≥ 1 mm): the result waits as a ghost
+  preview, the original in place; a click, Enter or `FE` commits (Ctrl /
+  Cmd at that click copies); Esc goes back to following the cursor
+  (ADR 0017 amendment 2). A typed distance commits at once.
 - In Form editing the first click picks the sub-selection (or the vertex /
   edge / face under the cursor) → stretch.
 - Ctrl+V starts a Move-copy from a base (`start_paste`, always copies).

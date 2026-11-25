@@ -405,6 +405,13 @@ impl FerroApp {
         });
         let shift = ctx.input(|i| i.modifiers.shift);
         let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
+        if primary_free
+            && !double_click
+            && resp.clicked_by(PointerButton::Primary)
+            && !ctx.input(|i| i.modifiers.alt)
+        {
+            super::type_edit::auto_edit_freely(self, snap_res);
+        }
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);
         let (mut sub_set, mut sub_toggle) = (None, None);
@@ -474,11 +481,12 @@ impl FerroApp {
                 other => other,
             };
         }
-        if ctx.input(|i| i.key_pressed(Key::Enter))
-            && !ctx.egui_wants_keyboard_input()
-            && (self.tool.is_active() || self.tool.kind.is_chain() || !self.vcb.is_empty())
-        {
-            self.apply_vcb();
+        if ctx.input(|i| i.key_pressed(Key::Enter)) && !ctx.egui_wants_keyboard_input() {
+            if self.tool.is_active() || self.tool.kind.is_chain() || !self.vcb.is_empty() {
+                self.apply_vcb();
+            } else if !self.command_active() && self.editing.is_some() {
+                self.finish_current();
+            }
         }
         if !matches!(event, ToolEvent::None)
             || (primary_free && resp.clicked_by(PointerButton::Primary))

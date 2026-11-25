@@ -468,6 +468,9 @@ pub struct ToolState {
     /// Mirror: the axis picked (start, end, copy), waiting for the
     /// confirming click or Enter.
     mirror_set: Option<(Point3, Point3, bool)>,
+    /// Move / Copy / Rotate / Scale: the result set by the last click,
+    /// drawn as a ghost until the confirming click, Enter or FE.
+    transform_set: Option<AnyCommand>,
     /// The Options Bar values this command uses.
     pub opts: ToolOptions,
     /// The drawing method state (tools with methods, ADR 0012).
@@ -704,6 +707,7 @@ impl ToolState {
             align_target: None,
             align_offset: 0.0,
             mirror_set: None,
+            transform_set: None,
             opts: ToolOptions::default(),
             run: MethodRun::default(),
         }
@@ -727,13 +731,16 @@ impl ToolState {
             || self.mirror_set.is_some()
     }
 
-    /// A Mirror or Align result waits as a ghost for a click or Enter (ADR 0017 amendment).
+    /// A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
     pub fn awaiting_confirm(&self) -> bool {
-        self.mirror_set.is_some() || self.align_target.is_some()
+        self.mirror_set.is_some() || self.align_target.is_some() || self.transform_set.is_some()
     }
 
     /// Esc on a waiting result: drop it, back one pick; `false` if none waited.
     pub fn cancel_pending(&mut self) -> bool {
+        if self.transform_set.take().is_some() {
+            return true;
+        }
         if self.mirror_set.take().is_some() {
             self.pivot = None;
             return true;
@@ -1073,6 +1080,9 @@ impl ToolState {
 
     /// Command to preview this frame, if any.
     pub fn preview(&self, ctx: &ToolCtx) -> Option<AnyCommand> {
+        if let Some(c) = &self.transform_set {
+            return Some(self.copy_if_held(ctx, c.clone()));
+        }
         if self.kind.has_methods() {
             return self
                 .method_preview(ctx)
@@ -1348,6 +1358,7 @@ impl ToolState {
             ToolKind::PushPull => "Move to set the distance, click to finish, or type a distance and press Enter.",
             ToolKind::Offset if self.offset.is_none() => "Click a face to offset its outline.",
             ToolKind::Offset => "Move inwards to set the distance, click, or type it and press Enter.",
+            ToolKind::Move | ToolKind::Rotate | ToolKind::Scale if self.transform_set.is_some() => "Check the ghost: click, Enter or FE to confirm, Esc to go back a step.",
             ToolKind::Move if self.move_base.is_none() => "Click a base point (on the element to move, or with elements selected). Hold Ctrl to copy.",
             ToolKind::Move => "Click the destination, or type a distance. After a copy, type 5x or /5 for an array.",
             ToolKind::Rotate if self.pivot.is_none() => "Click the centre of rotation (selected elements, or the one under the cursor).",
@@ -1356,13 +1367,13 @@ impl ToolState {
             ToolKind::Scale if self.pivot.is_none() => "Click the fixed point to scale about (selected Forms, or the one under the cursor).",
             ToolKind::Scale if self.reference.is_none() => "Click a reference point.",
             ToolKind::Scale => "Move to scale, click, or type a factor (e.g. 2 or 0.5) and press Enter.",
-            ToolKind::Mirror if self.mirror_set.is_some() => "Check the mirrored ghost: click or press Enter to confirm, Esc to pick the axis again.",
+            ToolKind::Mirror if self.mirror_set.is_some() => "Check the mirrored ghost: click, Enter or FE to confirm, Esc to pick the axis again.",
             ToolKind::Mirror if self.move_elems.is_empty() => "Select elements first, or click the element to mirror. Hold Ctrl to keep the original (copy).",
             ToolKind::Mirror if self.pivot.is_none() && self.opts.mirror_draw => "Click the first point of the axis (Ctrl copies).",
             ToolKind::Mirror if self.pivot.is_none() => "Click an edge to mirror about it, or click the first point of the axis (Ctrl copies).",
             ToolKind::Mirror => "Click the second point of the axis, or type its angle (e.g. 45) and press Enter. Ctrl copies.",
             ToolKind::Align if self.align_ref.is_none() => "Click the reference: an edge or a face that stays.",
-            ToolKind::Align if self.align_target.is_some() => "Check the aligned ghost: click or press Enter to confirm, Esc to pick the target again. Type an offset to change the gap.",
+            ToolKind::Align if self.align_target.is_some() => "Check the aligned ghost: click, Enter or FE to confirm, Esc to pick the target again. Type an offset to change the gap.",
             ToolKind::Align if self.opts.multiple => "Click the edge or face of each element to align; the reference stays. Type an offset and press Enter first to keep a gap.",
             ToolKind::Align => "Click the edge or face of the element to align (Ctrl keeps the reference). Type an offset and press Enter first to keep a gap.",
             ToolKind::Eraser => "Click an element to delete it.",
@@ -1756,15 +1767,10 @@ impl ToolState {
                     self.move_base = Some(s.point);
                     ToolEvent::None
                 }
-                Some(_) => match self.preview(ctx) {
-                    Some(c) => {
-                        self.move_base = None;
-                        self.paste = false;
-                        self.geom = None;
-                        ToolEvent::Commit(c)
-                    }
-                    None => ToolEvent::None,
-                },
+                Some(_) => {
+                    self.transform_set = self.preview(ctx);
+                    ToolEvent::None
+                }
             },
             ToolKind::Mirror => {
                 if self.move_elems.is_empty() {
@@ -1831,14 +1837,10 @@ impl ToolState {
                     }
                     ToolEvent::None
                 }
-                (Some(_), Some(_)) => match self.preview(ctx) {
-                    Some(c) => {
-                        self.pivot = None;
-                        self.reference = None;
-                        ToolEvent::Commit(c)
-                    }
-                    None => ToolEvent::None,
-                },
+                (Some(_), Some(_)) => {
+                    self.transform_set = self.preview(ctx);
+                    ToolEvent::None
+                }
             },
             _ => ToolEvent::None,
         }
@@ -1891,8 +1893,32 @@ impl ToolState {
         ToolEvent::None
     }
 
-    /// Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
+    /// A Move held with Ctrl / Cmd at the confirming click copies instead.
+    fn copy_if_held(&self, ctx: &ToolCtx, c: AnyCommand) -> AnyCommand {
+        match c {
+            AnyCommand::MoveElements(m) if ctx.copy && self.kind == ToolKind::Move => {
+                CopyElements {
+                    elements: m.elements,
+                    vector: m.vector,
+                    count: 1,
+                }
+                .into()
+            }
+            other => other,
+        }
+    }
+
+    /// Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
     pub fn confirm(&mut self, ctx: &ToolCtx) -> ToolEvent {
+        if let Some(c) = self.transform_set.take() {
+            let c = self.copy_if_held(ctx, c);
+            self.move_base = None;
+            self.paste = false;
+            self.geom = None;
+            self.pivot = None;
+            self.reference = None;
+            return ToolEvent::Commit(c);
+        }
         if let Some((a, b, copy)) = self.mirror_set.take() {
             let mut c = self.mirror_cmd(ctx, a, b);
             if let AnyCommand::MirrorElements(m) = &mut c {
@@ -1991,6 +2017,9 @@ impl ToolState {
     pub fn typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
+        }
+        if !text.trim().is_empty() {
+            self.transform_set = None;
         }
         if self.kind.has_methods() {
             return self.method_typed(text, ctx);

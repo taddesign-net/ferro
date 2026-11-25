@@ -92,6 +92,13 @@ only that tool's gaps and links the row; it never re-lists the methods.
   ticked (`ToolKind::repeats`). Esc, right-click → *Cancel*, the Options
   Bar's *Cancel* and the Ribbon's *Modify* call `end_command`; a second
   Esc clears the selection.
+- **Finish / Cancel** (ADR 0012 amendment 2): Finish (`FE`, the Ribbon's
+  *Mode* group, the Options Bar's *Finish*; `FerroApp::finish_current`)
+  and Enter confirm a waiting ghost, finish a chain, end the command
+  (`FE` only) or leave edit mode keeping its changes. Esc only cancels:
+  a waiting ghost goes back one step, picks are dropped, edit mode is
+  cancelled (its steps undone). Ctrl / Cmd + Z, Ctrl / Cmd + Shift + Z and
+  Ctrl+Y undo / redo one transaction, not while a text field has focus.
 - **Options Bar:** a tool declares its controls in `ToolKind::options()`;
   the values live in `FerroApp::tool_options` (kept between commands) and
   are copied into `ToolState::opts`. The command reads `opts` when it

@@ -38,12 +38,17 @@ Not a drawing tool; no Tab.
   a thick accent outline (`emphasized`, `SceneCache::emphasis`); the
   type's other instances keep the lighter selection tint.
 - Push/Pull is enabled in every editing state (semantic push / pull on
-  walls, floors, openings). For a parametric wall or floor the banner has
-  *Edit freely* (`free_target`, `edit_freely`: `set_geometry_source`
-  direct), which switches to Form editing of the same element, where
-  every drawing tool works; *Cancel* undoes it with the rest.
-- Esc or *Finish* (check mark) leaves; *Cancel* leaves and undoes every
-  step made while editing (`edit_steps`).
+  openings). For one parametric wall, floor, roof or ceiling the drawing
+  tools are enabled too, and the first click of Line, Rectangle, Circle,
+  Arc, Polygon, Push/Pull or Offset on it converts it to Direct
+  (`auto_edit_freely`: `set_geometry_source` direct, one undo step) and
+  continues as Form editing; the banner then reads "Converted to Direct ·
+  Make parametric to revert". The banner's *Edit freely* does the same
+  without a tool. *Cancel* undoes it with the rest (ADR 0012
+  amendment 2).
+- *Finish* (check mark), `FE` or Enter leaves keeping the changes; Esc or
+  *Cancel* leaves and undoes every undo step made while editing
+  (`edit_steps`, one per transaction; redo brings them back).
 
 ## Typed values (VCB)
 None.
