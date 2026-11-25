@@ -194,7 +194,13 @@ impl Renderer {
                 "fs_mesh",
                 wgpu::PrimitiveTopology::TriangleList,
                 "mesh xray",
-                Default::default(),
+                // Pulled toward the camera: a ghost over its unchanged
+                // original is coplanar with it and would z-fight in blocks.
+                wgpu::DepthBiasState {
+                    constant: -4,
+                    slope_scale: -2.0,
+                    clamp: 0.0,
+                },
                 false,
             ),
             line_pipeline: pipeline(

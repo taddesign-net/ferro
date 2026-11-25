@@ -1124,9 +1124,15 @@ impl FerroApp {
         let theme = crate::theme::of_painter(painter);
         let text = self.tool.prompt();
         let font = egui::FontId::proportional(13.0);
-        let galley = painter.layout(text, font, theme.text, (rect.width() - 60.0).max(100.0));
-        let size = galley.size() + Vec2::new(24.0, 12.0);
         let top = super::type_edit::banner_bottom(self, rect.top() + 10.0);
+        let mut wrap = rect.width() - 60.0;
+        let cube = super::view_cube::reserved_rect(rect);
+        if top < cube.bottom() {
+            // Centred, so both sides shrink to stay clear of the View Cube.
+            wrap = wrap.min(2.0 * (cube.left() - 8.0 - rect.center().x) - 24.0);
+        }
+        let galley = painter.layout(text, font, theme.text, wrap.max(100.0));
+        let size = galley.size() + Vec2::new(24.0, 12.0);
         let r = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, top), size);
         painter.rect(
             r,

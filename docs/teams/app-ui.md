@@ -23,7 +23,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   4. run `cargo test -p ferro-app registry`.
   A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
 - Properties rows of an element body are a schema in `ui/property_grid.rs` (value pointer, kind, `set_<noun>` argument), never hand-written widgets; its type gets *Type properties* and *Duplicate* there too (ADR 0022 amendment 3). A new body or `set_<noun>` argument adds its schema row, and `every_row_round_trips_through_its_command_as_one_undo_step` must cover it.
-- Registry renderers record each drawn control's rect with `ui::drawn::note` (ADR 0023), so UI scripts can click it by id: every Ribbon control kind (large, small, icon, menu head, split main and `<head>:arrow`, combo, check box, collapsed group `group:<caption>`), the Mode group, Tool Strip, Quick Access and tab row.
+- Registry renderers record each drawn control's rect with `ui::drawn::note` (ADR 0023), so UI scripts can click it by id: every Ribbon control kind (large, small, icon, menu head, split main and `<head>:arrow`, combo, check box, collapsed group `group:<caption>`), the Mode group, Tool Strip, Quick Access, tab row and the Options Bar toggles and Angle field (`opt:<label>`).
 - Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
 - Ribbon controls are Revit's kinds (ADR 0022 amendment 2): `Large`, `Stack` (1–3 small), `Split` (head + variants, top runs the first), `Menu`, `Rows` (small button, small split, small menu, combo box, check box), `Icons` (rows of icon-only buttons) and `Separator`; a group may name a dialog launcher. Place a new function where Revit has it; a Revit function Ferro lacks is a `pending` entry with its reason, on its tab.
 - The UI talks to the core only through commands, queries and events. Each edit is one undo step.
@@ -57,6 +57,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - M5-27.5, M5-24.2: overlapping pin labels and mm shown instead of project units were caught only on screen. Every UI task needs an on-screen check by a non-author.
 - M5-12.4 (open): `tr!` and the `.ftl` files are not built, so UI strings are still literals.
 - M7 wave 4 (undo audit): shortcuts that run before the UI must read the key event's own modifiers and skip a focused text box (`ctx.text_edit_focused()`), and must accept Ctrl on macOS too; a view switch must never write the document (it made camera undo steps). Count edit-mode steps on the undo stack, never per `run` (a `run_all` group is one step).
+- M7 QA (modify): the command prompt at the top of the viewport was laid out on the viewport width and ran under the View Cube and its Home button with long hints (Align's). It now wraps to stay clear of `view_cube::reserved_rect` while it is beside the cube. The "Pinned (locked): …" note sat at the top right under the cube too; it is now above the bottom-right view label. Scripts: `qa/ui/modify_align.json`, `modify_delete_pin.json`.
 
 ## Interfaces
 - All teams. This team integrates `app.rs`.

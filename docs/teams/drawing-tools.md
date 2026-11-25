@@ -42,6 +42,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-14.14: on a level work plane, a Blue-axis inference from the last pick projected onto that pick, so a click below a riser was dropped; axis snaps along the plane's normal are ignored when the plane projects. Test: `typing_o_mid_run_adds_a_riser`.
 - M7-14.14: during a command `o=3000` opened type-to-search at `o`; a letter followed by `=` now goes to the value box. Test: `ux_pipe_tool_riser_finish_and_connector`.
 - M7-14.14: in the headless harness a click less than egui's double-click time before the next press turns that press into a double-click (finish), losing a pick; wait 10 frames between them.
+- M7 QA (modify): undo kept only the elements that still existed, so after Esc or a Delete an undo left nothing selected (Revit selects what the step worked on). The app now keeps the selection before and after each undo step (`history::SelectionSteps`, noticed once per frame from the undo depth). Step labels picked a Ribbon label only when one function ran the command, so `copy_elements` (Copy and Paste) read "Copy elements"; the verb's label now wins, and "Done: …" messages use the label too. Test: `selection_steps_restore_before_on_undo_and_after_on_redo`; scripts `qa/ui/modify_*.json`.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

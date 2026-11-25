@@ -73,7 +73,9 @@ fn toggle(ui: &mut egui::Ui, on: bool, label: &str) -> egui::Response {
             if on { theme.accent } else { theme.line },
         ))
         .corner_radius(egui::CornerRadius::same(3));
-    ui.add(b)
+    let r = ui.add(b);
+    super::drawn::note(ui, &super::drawn::option_key(label), "", r.rect);
+    r
 }
 
 /// A type picker: "Default" or one of the category's types.
@@ -215,11 +217,14 @@ fn option_ui(app: &mut FerroApp, ui: &mut egui::Ui, o: ToolOption) -> Option<f64
                     .suffix(" deg")
                     .fixed_decimals(1),
             );
+            super::drawn::note(ui, &super::drawn::option_key("angle"), "", r.rect);
             if r.changed() && deg.is_finite() {
                 opts.angle = Some(deg.to_radians());
             }
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (ui.button("Rotate").clicked() || enter) && deg.abs() > 1e-6 {
+            let apply = ui.button("Rotate");
+            super::drawn::note(ui, &super::drawn::option_key("apply angle"), "", apply.rect);
+            if (apply.clicked() || enter) && deg.abs() > 1e-6 {
                 apply_angle = Some(deg.to_radians());
             }
         }

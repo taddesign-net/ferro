@@ -121,10 +121,10 @@ impl FerroApp {
         } else {
             names.join(", ")
         };
-        // Second line: the first holds the workspace / view label.
+        // Above the workspace / view label: the View Cube owns the top right.
         painter.text(
-            rect.right_top() + Vec2::new(-10.0, 28.0),
-            egui::Align2::RIGHT_TOP,
+            rect.right_bottom() + Vec2::new(-10.0, -26.0),
+            egui::Align2::RIGHT_BOTTOM,
             format!("Pinned (locked): {shown}"),
             egui::FontId::proportional(13.0),
             Color32::from_rgb(170, 90, 0),

@@ -68,6 +68,11 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
 - fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
+- struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
+- fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
+- fn `SelectionSteps::moved` — Accept the undo depth and selection after an undo or redo without
+- fn `SelectionSteps::before` — The selection to show after undoing back to `depth`: the one before
+- fn `SelectionSteps::after` — The selection to show after redoing up to `depth` (≥ 1): the one
 
 ### `ferro_app::app::joins`
 
@@ -770,6 +775,7 @@ Screen rects of the registry buttons and Ribbon tabs drawn in the last frames, s
 - fn `enable` — Start recording drawn widgets on `ctx`.
 - fn `tab_key` — The key of Ribbon tab `label`: `tab:` and its first word in lower case
 - fn `arrow_key` — The key of the arrow (list) part of split button `head`
+- fn `option_key` — The key of Options Bar control `label`: `opt:` and the label in lower
 - fn `group_key` — The key of Ribbon group `caption` collapsed into one dropdown
 - fn `note` — Record that the widget `id` labelled `label` was drawn at `rect` (points),
 - fn `rect_of` — The on-screen rect of widget `id`, if it was drawn in the latest passes.
@@ -1078,6 +1084,7 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
 - fn `go_home` — Go to the Home view, animated.
+- fn `reserved_rect` — The box the View Cube, its ring and its Home button take in a viewport
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:

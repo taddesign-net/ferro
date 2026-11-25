@@ -18,7 +18,7 @@ fn parses_every_step_kind() {
         {"do": "run_command", "command": {"command": "create_level", "name": "L1", "elevation": 0}},
         {"do": "open", "path": "fixtures/house.fro"},
         {"do": "screenshot", "name": "start"},
-        {"do": "assert", "selection_count": 1, "undo_label": "move_elements", "no_panic": true},
+        {"do": "assert", "selection_count": 1, "undo_label": "Move", "no_panic": true},
         {"do": "quit"}
     ]}"#;
     let steps = step::parse(text).unwrap();
@@ -47,7 +47,7 @@ fn parses_every_step_kind() {
         c.list(),
         vec![
             Check::SelectionCount(1),
-            Check::UndoLabel("move_elements".into()),
+            Check::UndoLabel("Move".into()),
             Check::NoPanic
         ]
     );

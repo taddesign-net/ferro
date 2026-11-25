@@ -69,7 +69,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "move_elements",
+   "undo_label": "Move",
    "redo_label": ""
   },
   {
@@ -90,7 +90,7 @@
   {
    "do": "assert",
    "undo_label": "",
-   "redo_label": "move_elements"
+   "redo_label": "Move"
   },
   {
    "do": "screenshot",
@@ -106,7 +106,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "move_elements",
+   "undo_label": "Move",
    "redo_label": ""
   },
   {

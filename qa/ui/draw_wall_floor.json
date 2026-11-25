@@ -118,7 +118,7 @@
   {
    "do": "assert",
    "element_count": 6,
-   "undo_label": "create_walls"
+   "undo_label": "Wall"
   },
   {
    "do": "screenshot",
@@ -186,7 +186,7 @@
   {
    "do": "assert",
    "element_count": 8,
-   "undo_label": "create_floor"
+   "undo_label": "Floor"
   },
   {
    "do": "screenshot",

@@ -404,12 +404,12 @@ impl ScriptRun {
             Check::UndoLabel(s) => same(
                 "undo_label",
                 s.clone(),
-                app.session.undo_name().unwrap_or("").to_string(),
+                crate::app::history::step_label(app.session.undo_name().unwrap_or("")),
             ),
             Check::RedoLabel(s) => same(
                 "redo_label",
                 s.clone(),
-                app.session.redo_name().unwrap_or("").to_string(),
+                crate::app::history::step_label(app.session.redo_name().unwrap_or("")),
             ),
             Check::ToolActive(s) => {
                 let k = app.tool.kind;

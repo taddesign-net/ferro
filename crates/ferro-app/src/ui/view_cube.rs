@@ -453,6 +453,12 @@ fn ring_hit(b: &Basis, local: Vec2) -> Option<Over> {
 /// Half the side of the View Cube's box (ring, Home and menu buttons).
 const REACH: f32 = RING_OUT as f32 * HALF + 4.0;
 
+/// The box the View Cube, its ring and its Home button take in a viewport
+/// rect (screen points); overlays such as the command prompt keep out.
+pub fn reserved_rect(viewport_rect: Rect) -> Rect {
+    Rect::from_center_size(cube_center(viewport_rect), Vec2::splat(2.0 * REACH))
+}
+
 /// Screen centre of the cube in a viewport rect.
 fn cube_center(viewport_rect: Rect) -> Pos2 {
     Pos2::new(
