@@ -4,25 +4,42 @@
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Vec2};
 use serde::Deserialize;
 
-/// A position in a step: window points, or a fraction of the viewport rect.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+/// A position in a step: window points, a fraction of the viewport rect,
+/// or the centre of a drawn widget.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum At {
     /// `[x, y]` in window points from the top-left corner.
     Window([f32; 2]),
     /// `{"viewport": [fx, fy]}`: 0..1 across and down the viewport.
     Viewport { viewport: [f32; 2] },
+    /// `{"drawn": "<id>", "offset": [dx, dy]}`: the centre of the drawn
+    /// widget `id` (as `click_registry` takes, e.g. a section grip
+    /// `section:box_grip:z_max`), moved by `offset` points.
+    Drawn {
+        drawn: String,
+        #[serde(default)]
+        offset: [f32; 2],
+    },
 }
 
 impl At {
-    /// The window point, given the viewport rect (`None` if not shown).
-    pub fn resolve(self, viewport: Option<egui::Rect>) -> Result<Pos2, String> {
+    /// The window point, given the viewport rect (`None` if not shown) and
+    /// the on-screen rect of a drawn widget by id.
+    pub fn resolve(
+        &self,
+        viewport: Option<egui::Rect>,
+        drawn: &dyn Fn(&str) -> Option<egui::Rect>,
+    ) -> Result<Pos2, String> {
         match self {
-            At::Window([x, y]) => Ok(Pos2::new(x, y)),
+            At::Window([x, y]) => Ok(Pos2::new(*x, *y)),
             At::Viewport { viewport: [fx, fy] } => {
                 let r = viewport.ok_or("the viewport is not shown")?;
                 Ok(r.min + Vec2::new(fx * r.width(), fy * r.height()))
             }
+            At::Drawn { drawn: id, offset } => drawn(id)
+                .map(|r| r.center() + Vec2::new(offset[0], offset[1]))
+                .ok_or_else(|| format!("`{id}` is not on screen")),
         }
     }
 }
@@ -111,7 +128,9 @@ impl Checks {
 pub enum Step {
     /// Let `n` frames pass.
     WaitFrames { n: u32 },
-    /// Wait until no script, AI request, drag or scroll is running.
+    /// Wait until no script, AI request, drag, scroll or View Cube
+    /// animation is running. Frames can be very short (no vsync while the
+    /// window is hidden), so wait for idle rather than counting frames.
     WaitIdle,
     /// Move the pointer.
     Move { at: At },
@@ -140,6 +159,8 @@ pub enum Step {
     },
     /// Mouse wheel at `at`, points (positive `dy` scrolls content down);
     /// `settle` frames follow (default: until smooth scrolling ends).
+    /// `trackpad: true` sends it as two-finger trackpad scrolling, split
+    /// over `frames` frames (default 1) like a real trackpad.
     Scroll {
         #[serde(default)]
         dx: f32,
@@ -147,6 +168,20 @@ pub enum Step {
         at: At,
         #[serde(default)]
         mods: Vec<String>,
+        #[serde(default)]
+        settle: Option<u32>,
+        #[serde(default)]
+        trackpad: bool,
+        #[serde(default)]
+        frames: Option<u32>,
+    },
+    /// Trackpad pinch at `at`: zoom by `factor` (> 1 zooms in), split over
+    /// `frames` frames (default 6); `settle` frames follow (default 2).
+    Pinch {
+        factor: f32,
+        at: At,
+        #[serde(default)]
+        frames: Option<u32>,
         #[serde(default)]
         settle: Option<u32>,
     },
@@ -185,6 +220,7 @@ impl Step {
             Step::DoubleClick { .. } => "double_click",
             Step::Drag { .. } => "drag",
             Step::Scroll { .. } => "scroll",
+            Step::Pinch { .. } => "pinch",
             Step::Key { .. } => "key",
             Step::Text { .. } => "text",
             Step::ClickRegistry { .. } => "click_registry",
@@ -354,6 +390,40 @@ pub fn scroll(p: Pos2, delta: Vec2, m: Modifiers) -> Frames {
             }],
         ],
     )
+}
+
+/// Move to `p`, then two-finger trackpad scrolling of `delta` points in
+/// `n` equal events, one per frame, between a start and an end phase.
+pub fn trackpad_scroll(p: Pos2, delta: Vec2, n: u32, m: Modifiers) -> Frames {
+    let n = n.max(1);
+    let wheel = |delta: Vec2, phase| Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta,
+        phase,
+        source: egui::MouseWheelSource::Trackpad,
+        modifiers: m,
+    };
+    let mut f = vec![
+        vec![Event::PointerMoved(p)],
+        vec![wheel(Vec2::ZERO, egui::TouchPhase::Start)],
+    ];
+    for _ in 0..n {
+        f.push(vec![wheel(delta / n as f32, egui::TouchPhase::Move)]);
+    }
+    f.push(vec![wheel(Vec2::ZERO, egui::TouchPhase::End)]);
+    with_mods(m, f)
+}
+
+/// Move to `p`, then a pinch zooming by `factor` in `n` equal steps, one
+/// per frame.
+pub fn pinch(p: Pos2, factor: f32, n: u32) -> Frames {
+    let n = n.max(1);
+    let k = factor.max(0.01).powf(1.0 / n as f32);
+    let mut f = vec![vec![Event::PointerMoved(p)]];
+    for _ in 0..n {
+        f.push(vec![Event::Zoom(k)]);
+    }
+    f
 }
 
 /// Press and release `k`.

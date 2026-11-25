@@ -24,6 +24,9 @@ const SETTLE_FRAMES: u32 = 2;
 const SCROLL_FRAMES: u32 = 30;
 /// Frames `wait_idle` and a screenshot may wait before failing.
 const MAX_WAIT_FRAMES: u32 = 600;
+/// `wait_idle` also waits at least this long before failing: frames can
+/// be well under a millisecond when the window is not shown (no vsync).
+const MIN_IDLE_WAIT: Duration = Duration::from_secs(10);
 /// Consecutive quiet frames that count as idle.
 const IDLE_FRAMES: u32 = 3;
 
@@ -46,7 +49,7 @@ pub struct ScriptRun {
     input: VecDeque<Vec<Event>>,
     settle: u32,
     shot: Option<PendingShot>,
-    idle: Option<(u32, u32)>,
+    idle: Option<(u32, u32, Instant)>,
     failed: usize,
     finished: bool,
     exit: Arc<AtomicI32>,
@@ -176,21 +179,22 @@ impl ScriptRun {
             self.settle -= 1;
             return;
         }
-        if let Some((waited, quiet)) = self.idle {
+        if let Some((waited, quiet, since)) = self.idle {
             let busy = app.python.is_some()
                 || app.chat.busy
                 || ctx.dragged_id().is_some()
+                || crate::ui::view_cube::animating(ctx)
                 || ctx.input(|i| i.smooth_scroll_delta != Vec2::ZERO);
             let quiet = if busy { 0 } else { quiet + 1 };
             let i = self.next - 1;
             if quiet >= IDLE_FRAMES {
                 self.idle = None;
                 self.result(i, "wait_idle", Ok(format!("{waited} frames")));
-            } else if waited >= MAX_WAIT_FRAMES {
+            } else if waited >= MAX_WAIT_FRAMES && since.elapsed() > MIN_IDLE_WAIT {
                 self.idle = None;
                 self.result(i, "wait_idle", Err("still busy".into()));
             } else {
-                self.idle = Some((waited + 1, quiet));
+                self.idle = Some((waited + 1, quiet, since));
                 return;
             }
         }
@@ -217,6 +221,7 @@ impl ScriptRun {
         let vp = app.viewport_rect;
         let mac = cfg!(target_os = "macos");
         let mods = |m: &[String]| step::modifiers(m, mac);
+        let drawn = |id: &str| crate::ui::drawn::rect_of(ctx, id);
         let r: Result<step::Frames, String> = match s {
             Step::WaitFrames { n } => {
                 self.settle = *n;
@@ -224,27 +229,29 @@ impl ScriptRun {
                 return false;
             }
             Step::WaitIdle => {
-                self.idle = Some((0, 0));
+                self.idle = Some((0, 0, Instant::now()));
                 return false;
             }
-            Step::Move { at } => at.resolve(vp).map(|p| vec![vec![Event::PointerMoved(p)]]),
+            Step::Move { at } => at
+                .resolve(vp, &drawn)
+                .map(|p| vec![vec![Event::PointerMoved(p)]]),
             Step::Click {
                 at,
                 button,
                 mods: m,
             } => at
-                .resolve(vp)
+                .resolve(vp, &drawn)
                 .and_then(|p| Ok(step::click(p, button.egui(), mods(m)?))),
             Step::DoubleClick { at, mods: m } => at
-                .resolve(vp)
+                .resolve(vp, &drawn)
                 .and_then(|p| Ok(step::double_click(p, mods(m)?))),
             Step::Drag {
                 from,
                 to,
                 button,
                 mods: m,
-            } => from.resolve(vp).and_then(|a| {
-                let z = to.resolve(vp)?;
+            } => from.resolve(vp, &drawn).and_then(|a| {
+                let z = to.resolve(vp, &drawn)?;
                 Ok(step::drag(a, z, button.egui(), mods(m)?))
             }),
             Step::Scroll {
@@ -252,10 +259,22 @@ impl ScriptRun {
                 dy,
                 at,
                 mods: m,
+                trackpad,
+                frames,
                 ..
+            } => at.resolve(vp, &drawn).and_then(|p| {
+                let d = Vec2::new(*dx, *dy);
+                Ok(if *trackpad {
+                    step::trackpad_scroll(p, d, frames.unwrap_or(1), mods(m)?)
+                } else {
+                    step::scroll(p, d, mods(m)?)
+                })
+            }),
+            Step::Pinch {
+                factor, at, frames, ..
             } => at
-                .resolve(vp)
-                .and_then(|p| Ok(step::scroll(p, Vec2::new(*dx, *dy), mods(m)?))),
+                .resolve(vp, &drawn)
+                .map(|p| step::pinch(p, *factor, frames.unwrap_or(6))),
             Step::Key { name, mods: m } => {
                 step::key(name).and_then(|k| Ok(step::key_press(k, mods(m)?)))
             }
@@ -338,6 +357,7 @@ impl ScriptRun {
             Ok(frames) => {
                 let settle = match s {
                     Step::Scroll { settle, .. } => settle.unwrap_or(SCROLL_FRAMES),
+                    Step::Pinch { settle, .. } => settle.unwrap_or(SETTLE_FRAMES),
                     _ => SETTLE_FRAMES,
                 };
                 let what = describe(s);

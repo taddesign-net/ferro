@@ -583,11 +583,13 @@ pub fn line_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     }
 }
 
-/// A grid / guide vertex (depth-tested normally, hidden by faces).
+/// A grid / guide vertex: pushed slightly away from the camera, so faces
+/// lying on the ground plane (a floor whose top is at 0) hide it instead of
+/// z-fighting with it (faint stray lines across the floor when zoomed in).
 pub fn guide_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     Vertex {
         pos,
-        normal: [0.0, 0.0, 0.0],
+        normal: [-1.0, 0.0, 0.0],
         color,
     }
 }

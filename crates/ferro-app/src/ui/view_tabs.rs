@@ -95,6 +95,7 @@ fn section_chip(ui: &mut egui::Ui, s: &crate::app::views::SectionState) -> Optio
             "Remove the {} from this view (undoable)",
             what.to_lowercase()
         ));
+        super::drawn::note(ui, "section:clear", "Clear", clear.rect);
         if clear.clicked() {
             action = Some(TabAction::ClearSection);
         }
@@ -106,7 +107,9 @@ fn section_chip(ui: &mut egui::Ui, s: &crate::app::views::SectionState) -> Optio
         } else {
             ("Show", "Cut the view again")
         };
-        if ui.small_button(label).on_hover_text(tip).clicked() {
+        let toggle = ui.small_button(label).on_hover_text(tip);
+        super::drawn::note(ui, "section:toggle", label, toggle.rect);
+        if toggle.clicked() {
             action = Some(TabAction::ShowSection(!s.shown));
         }
         let state = if s.shown { "on" } else { "off" };
@@ -152,6 +155,7 @@ fn tab_strip(
                 for t in tabs {
                     let on = active == Some(t.view);
                     let (resp, close) = view_tab(ui, t.kind, &t.label, on, closeable);
+                    super::drawn::note(ui, &format!("view_tab:{}", t.label), &t.label, resp.rect);
                     if close {
                         *action = Some(TabAction::Close(t.view));
                     } else if resp
@@ -169,6 +173,7 @@ fn tab_strip(
                             .min_size(Vec2::new(22.0, HEIGHT - 4.0)),
                     )
                     .on_hover_text("New 3D view from what is on screen");
+                super::drawn::note(ui, "view_tab:new", "+", plus.rect);
                 if plus.clicked() {
                     *action = Some(TabAction::New3d);
                 }
@@ -209,6 +214,9 @@ fn view_tab(
         ui.interact(close_rect, resp.id.with("close"), Sense::click())
             .on_hover_text("Close this View tab")
     });
+    if let Some(c) = &close_resp {
+        super::drawn::note(ui, &format!("view_tab:{label}:close"), "", c.rect);
+    }
     let v = ui.visuals();
     let t = theme::of(ui);
     let radius = CornerRadius {

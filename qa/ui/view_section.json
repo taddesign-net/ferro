@@ -1,0 +1,296 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "00-view-tab"
+  },
+  {
+   "do": "click_registry",
+   "id": "section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-box-on"
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "01b-box-extents"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "drawn": "section:box_grip:z_max"
+   },
+   "to": {
+    "drawn": "section:box_grip:z_max",
+    "offset": [
+     0,
+     120
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-box-top-dragged"
+  },
+  {
+   "do": "assert",
+   "undo_label": "set_view"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "03-box-off"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "04-box-on-again"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:toggle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "05-chip-hidden"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:toggle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "06-chip-shown"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:clear"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "07-cleared"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "08-clear-undone"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:clear"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "section"
+  },
+  {
+   "do": "move",
+   "at": [
+    520,
+    640
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "09-plane-tool"
+  },
+  {
+   "do": "click",
+   "at": [
+    520,
+    640
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    540,
+    640
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    560,
+    640
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "09b-plane-depth"
+  },
+  {
+   "do": "click",
+   "at": [
+    560,
+    640
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "10-plane-placed"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "drawn": "section:plane_grip"
+   },
+   "to": {
+    "drawn": "section:plane_grip",
+    "offset": [
+     60,
+     40
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "11-plane-dragged"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:toggle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "12-plane-hidden"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:toggle"
+  },
+  {
+   "do": "click_registry",
+   "id": "section:clear"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "13-plane-cleared"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

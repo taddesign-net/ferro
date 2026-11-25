@@ -1,0 +1,17 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "00-start"},
+  {"do": "click_registry", "id": "view_cube:top"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "screenshot", "name": "01-top-mid"},
+  {"do": "wait_frames", "n": 40},
+  {"do": "screenshot", "name": "02-top"},
+  {"do": "click_registry", "id": "view_cube:home"},
+  {"do": "wait_frames", "n": 40},
+  {"do": "screenshot", "name": "03-home"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

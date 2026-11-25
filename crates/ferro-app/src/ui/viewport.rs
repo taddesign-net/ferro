@@ -1124,10 +1124,11 @@ impl FerroApp {
         let theme = crate::theme::of_painter(painter);
         let text = self.tool.prompt();
         let font = egui::FontId::proportional(13.0);
-        let galley = painter.layout(text, font, theme.text, (rect.width() - 60.0).max(100.0));
+        let cube = super::view_cube::box_rect(rect);
+        let galley = painter.layout(text, font, theme.text, prompt_wrap(rect, cube));
         let size = galley.size() + Vec2::new(24.0, 12.0);
         let top = super::type_edit::banner_bottom(self, rect.top() + 10.0);
-        let r = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, top), size);
+        let r = prompt_rect(rect, cube, top, size);
         painter.rect(
             r,
             egui::CornerRadius::same(6),
@@ -1136,6 +1137,25 @@ impl FerroApp {
             egui::StrokeKind::Inside,
         );
         painter.galley(r.min + Vec2::new(12.0, 6.0), galley, theme.text);
+    }
+}
+
+/// Wrap width of the command prompt in viewport `rect`: centred, it stays
+/// clear of the View Cube's box `cube` on both sides (at least 160 points).
+fn prompt_wrap(rect: Rect, cube: Rect) -> f32 {
+    let side = rect.right() - cube.left() + 8.0;
+    (rect.width() - 2.0 * side - 24.0).max(160.0)
+}
+
+/// The command prompt's rect of `size`, centred at `top`; moved below the
+/// View Cube's box `cube` when the viewport is too narrow to clear it.
+fn prompt_rect(rect: Rect, cube: Rect, top: f32, size: Vec2) -> Rect {
+    let left = rect.center().x - size.x / 2.0;
+    let r = Rect::from_min_size(Pos2::new(left, top), size);
+    if r.intersects(cube.expand(4.0)) {
+        Rect::from_min_size(Pos2::new(left, top.max(cube.bottom() + 6.0)), size)
+    } else {
+        r
     }
 }
 
@@ -1192,5 +1212,32 @@ fn draw_marks(
                 painter.line_segment([b, b - u * 10.0 - side], stroke);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::view_cube::box_rect;
+
+    #[test]
+    fn command_prompt_keeps_clear_of_the_view_cube() {
+        // A wide viewport: the wrapped prompt sits beside the cube's box.
+        let rect = Rect::from_min_size(Pos2::new(300.0, 200.0), Vec2::new(820.0, 600.0));
+        let cube = box_rect(rect);
+        let wrap = prompt_wrap(rect, cube);
+        let r = prompt_rect(rect, cube, rect.top() + 10.0, Vec2::new(wrap + 24.0, 30.0));
+        assert!(!r.intersects(cube), "{r:?} vs {cube:?}");
+        assert!((r.center().x - rect.center().x).abs() < 0.5);
+        // A narrow one: the minimum width overlaps, so it moves below.
+        let narrow = Rect::from_min_size(Pos2::ZERO, Vec2::new(300.0, 400.0));
+        let cube = box_rect(narrow);
+        let wrap = prompt_wrap(narrow, cube);
+        assert!((wrap - 160.0).abs() < 1e-3);
+        let r = prompt_rect(narrow, cube, 10.0, Vec2::new(wrap + 24.0, 30.0));
+        assert!(!r.intersects(cube) && r.top() > cube.bottom());
+        // A small prompt clear of the box stays where it was asked.
+        let r = prompt_rect(rect, box_rect(rect), 210.0, Vec2::new(10.0, 10.0));
+        assert!((r.top() - 210.0).abs() < 1e-3);
     }
 }
