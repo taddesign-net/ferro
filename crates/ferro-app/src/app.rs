@@ -1333,6 +1333,19 @@ impl FerroApp {
             }
         }
         // Tab / Shift+Tab: the next or previous drawing method (ADR 0012 §7).
+        // With no widget focused, Tab never moves keyboard focus either:
+        // egui would focus the first button (the Start page), which a
+        // following Enter (a typed value, Finish) would press.
+        let nothing_focused = ctx.memory(|m| m.focused().is_none());
+        if nothing_focused && ctx.input(|i| i.key_pressed(Key::Tab)) {
+            ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            if self.tool.kind.methods().len() < 2 {
+                ctx.input_mut(|i| {
+                    i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
+                    i.consume_key(egui::Modifiers::NONE, Key::Tab);
+                });
+            }
+        }
         if self.tool.kind.methods().len() > 1 {
             let tab = ctx.input_mut(|i| {
                 if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {

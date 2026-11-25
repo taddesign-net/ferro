@@ -351,6 +351,47 @@ fn wall_chain_closes_on_the_first_point_and_keeps_options() {
 }
 
 #[test]
+fn wall_chain_ignores_a_blue_axis_inference_and_follows_the_ray() {
+    // In a perspective Top view every cursor on the line through the view
+    // centre infers the Blue axis from the last pick; the chain must keep
+    // the ray's point on the horizontal, not collapse onto the last pick.
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 6000.0, 0.0);
+    let axis = |snap_z: f64, ray_x: f64, ray_y: f64| {
+        let mut c = h.ctx(Some(snap_at(
+            Point3::new(6000.0, 0.0, snap_z),
+            SnapKind::OnAxis(ferro_snap::Axis::Z),
+        )));
+        c.ray = Ray {
+            origin: Point3::new(ray_x, ray_y, 50_000.0),
+            dir: -UnitVec3::Z,
+        };
+        c
+    };
+    let c = axis(-1_000_000.0, 6000.0, 4000.0);
+    let p = t.cursor_pick(&c).expect("a cursor pick").point;
+    assert!(
+        near(p.x, 6000.0) && near(p.y, 4000.0) && near(p.z, 0.0),
+        "{p:?}"
+    );
+    t.click(&c, false);
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3), "{v}");
+    assert!(near(mm(&v["points"][2]["y"]), 4000.0), "{v}");
+    // Degenerate: the ray straight down the axis still gives no wall.
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    let c = axis(-1_000_000.0, 0.0, 0.0);
+    assert!(matches!(
+        t.click(&c, false),
+        ToolEvent::None | ToolEvent::Message(_)
+    ));
+    assert_eq!(t.picks().len(), 1, "a zero-length pick is dropped");
+}
+
+#[test]
 fn wall_base_level_at_the_tolerance_edge() {
     let h = h();
     for (z, level, off) in [
@@ -592,6 +633,18 @@ fn floor_sketch_and_rectangle_on_the_level() {
         "Revit sketch stays on the level"
     );
     assert!(near(mm(&v["offset"]), 100.0));
+    // No active level ("Ground", z = 0): the level at z = 0, never none.
+    let mut t = tool(ToolKind::Floor, "floor.sketch");
+    let mut c = h.ctx(None);
+    c.level = None;
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0)] {
+        c.snap = Some(snap_at(Point3::new(x, y, 0.0), SnapKind::Endpoint));
+        t.click(&c, false);
+    }
+    c.snap = None;
+    let v = one(t.typed("", &c).expect("finish"));
+    assert_eq!(eid(&v["level"]), Some(h.l1), "{v}");
+    assert!(near(mm(&v["offset"]), 0.0), "{v}");
     let mut t = tool(ToolKind::Floor, "floor.rectangle");
     h.pt(&mut t, 0.0, 0.0, 3000.0);
     let v = one(h.pt(&mut t, 5000.0, 4000.0, 3000.0));
@@ -655,6 +708,8 @@ fn floor_pick_face_and_edges_on_a_box_top() {
         t.click(&h.ctx(Some(e)), false);
     }
     assert!(refused(h.finish(&mut t)).contains("loop"));
+    // Picked edges are no path: no lines between the clicked points.
+    assert!(t.rubber_band(&h.ctx(None)).is_empty());
     let mut e = snap_at(Point3::new(0.0, 1500.0, 3000.0), SnapKind::OnEdge);
     e.element = Some(bx);
     t.click(&h.ctx(Some(e)), false);

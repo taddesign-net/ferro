@@ -461,6 +461,13 @@ fn cube_center(viewport_rect: Rect) -> Pos2 {
     )
 }
 
+/// The screen rect the View Cube's box (cube, ring, Home and menu buttons)
+/// takes in `viewport_rect`, so overlays such as the command prompt keep
+/// clear of it.
+pub fn cube_box(viewport_rect: Rect) -> Rect {
+    Rect::from_center_size(cube_center(viewport_rect), Vec2::splat(2.0 * REACH))
+}
+
 /// Draw the View Cube in the top-right corner of `viewport_rect` and
 /// handle its clicks (turning `app.camera`). Called last in the viewport,
 /// so it paints over the model and overlays; its widgets, created after

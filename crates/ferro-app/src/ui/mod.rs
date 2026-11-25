@@ -35,6 +35,7 @@
 pub mod ai;
 pub mod annotation_overlay;
 pub mod command_search;
+pub mod datum_overlay;
 pub mod dock;
 pub mod drawn;
 pub mod handles;
