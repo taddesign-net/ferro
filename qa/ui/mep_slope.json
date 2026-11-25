@@ -17,7 +17,7 @@
  {"do": "text", "text": "3000\n"},
  {"do": "key", "name": "Enter"},
  {"do": "wait_idle"},
- {"do": "assert", "undo_label": "create_pipe", "selection_count": 5},
+ {"do": "assert", "undo_label": "Pipe", "selection_count": 5},
  {"do": "key", "name": "Escape"},
  {"do": "key", "name": "Escape"},
  {"do": "click_registry", "id": "tab:view"},

@@ -413,6 +413,9 @@ replaces the matching parts of §6 (g) and the views rules of chapter 3.11.
    the one named for the command's verb: Copy, not Paste, for
    `copy_elements`), else the command in words ("Set view"); names already
    in words ("AI proposal (Wall)") are kept. "Done: Move" messages too.
+  A drawing tool names its step when the command alone cannot: Door and
+  Window both run `create_opening`, and a sketch tool drawing on a face runs
+  `imprint_face` ("Rectangle"). Widgets (Wall joins) never name a step.
 3. **Unfinished input first.** Undo first cancels a handle or section
    grip drag, then takes the last point of a drawing tool (chain or
    drawing method) or drops other unfinished tool input; only then does it

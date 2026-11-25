@@ -84,7 +84,13 @@ impl FerroApp {
             })
             .collect();
         let u = self.doc().project().settings.units.clone();
-        let ground = format!("Ground ({})", units::length(&u, 0.0));
+        // Drawing on no level (z = 0). Named "Ground" only while the model
+        // has no levels: beside a level called Ground it read as a second one.
+        let ground = if levels.is_empty() {
+            format!("Ground ({})", units::length(&u, 0.0))
+        } else {
+            format!("No level ({})", units::length(&u, 0.0))
+        };
         if ui.radio(self.active_level.is_none(), ground).clicked() {
             self.active_level = None;
         }
@@ -117,7 +123,11 @@ impl FerroApp {
             );
         }
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.new_level_name).desired_width(60.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.new_level_name)
+                    .hint_text("new level")
+                    .desired_width(60.0),
+            );
             units::length_drag(ui, &u, &mut self.new_level_elev);
             if ui.button("+ Level").clicked() {
                 let cmd = CreateLevel {

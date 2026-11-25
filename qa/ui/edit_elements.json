@@ -26,7 +26,7 @@
   {"do": "text", "text": "500\n"},
   {"do": "wait_idle"},
   {"do": "screenshot", "name": "04-form-pushed"},
-  {"do": "assert", "edit_state": "form", "undo_label": "push_pull_face"},
+  {"do": "assert", "edit_state": "form", "undo_label": "Push/Pull"},
   {"do": "key", "name": "Escape"},
   {"do": "wait_idle"},
   {"do": "assert", "edit_state": "none", "undo_label": ""},

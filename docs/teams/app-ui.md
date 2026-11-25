@@ -58,6 +58,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - M5-12.4 (open): `tr!` and the `.ftl` files are not built, so UI strings are still literals.
 - M7 wave 4 (undo audit): shortcuts that run before the UI must read the key event's own modifiers and skip a focused text box (`ctx.text_edit_focused()`), and must accept Ctrl on macOS too; a view switch must never write the document (it made camera undo steps). Count edit-mode steps on the undo stack, never per `run` (a `run_all` group is one step).
 - M7 QA (modify): the command prompt at the top of the viewport was laid out on the viewport width and ran under the View Cube and its Home button with long hints (Align's). It now wraps to stay clear of `view_cube::cube_box` while it is beside the cube. The "Pinned (locked): …" note sat at the top right under the cube too; it is now above the bottom-right view label. Scripts: `qa/ui/modify_align.json`, `modify_delete_pin.json`.
+- M7 QA (integration): Door and Window both run `create_opening`, and a sketch tool drawing on a face runs `imprint_face`, so their undo steps and "Done:" messages read the running tool ("Door", "Window", "Rectangle"; `history::tool_step_label`). A widget entry (Wall joins) no longer names `set_wall` steps. The Project Browser's no-level radio reads "No level (0 mm)" once the model has levels; "Ground (0 mm)" beside a level called Ground read as a second level.
 
 ## Interfaces
 - All teams. This team integrates `app.rs`.

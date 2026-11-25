@@ -65,7 +65,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "set_view"
+   "undo_label": "Set view"
   },
   {
    "do": "click_registry",

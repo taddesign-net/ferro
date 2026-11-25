@@ -22,6 +22,7 @@
 //!   elements that no longer exist ([`SelectionSteps`]).
 
 use super::{design_options, python, FerroApp};
+use crate::tools::ToolKind;
 use crate::ui::registry;
 use eframe::egui::{self, Event, Key};
 use ferro_core::ElementId;
@@ -82,7 +83,11 @@ pub fn step_label(name: &str) -> String {
     }
     let hits: Vec<&str> = registry::ENTRIES
         .iter()
-        .filter(|e| e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_)))
+        .filter(|e| {
+            // A widget (Wall joins) shows a setting; it does not name a step.
+            e.mcp.contains(&name)
+                && !matches!(e.run, registry::Run::Pending(_) | registry::Run::Widget(_))
+        })
         .map(|e| e.search_label())
         .collect();
     let verb = name.split('_').next().unwrap_or(name);
@@ -95,12 +100,45 @@ pub fn step_label(name: &str) -> String {
     if let Some(label) = chosen {
         return label.to_string();
     }
-    let words = name.replace('_', " ");
+    let words = name
+        .split('_')
+        .map(|w| if w == "mep" { "MEP" } else { w })
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut c = words.chars();
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
         None => words,
     }
+}
+
+/// The step name for command `name` run by drawing tool `tool`, when the
+/// command alone does not say what was drawn: the tool's label when its
+/// Ribbon function runs that command (Door and Window both run
+/// `create_opening`), or a sketch tool drawing on a face (`imprint_face`
+/// from Rectangle reads "Rectangle"). `None` for every other case, which
+/// [`step_label`] names.
+pub fn tool_step_label(name: &str, tool: ToolKind) -> Option<&'static str> {
+    if tool == ToolKind::Select {
+        return None;
+    }
+    let label = tool.label();
+    let sketch = matches!(
+        tool,
+        ToolKind::Line | ToolKind::Rectangle | ToolKind::Circle | ToolKind::Arc | ToolKind::Polygon
+    );
+    if name == "imprint_face" && sketch {
+        return Some(label);
+    }
+    let runs_it = registry::ENTRIES.iter().any(|e| {
+        e.label == label && e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_))
+    });
+    let several = registry::ENTRIES
+        .iter()
+        .filter(|e| e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_)))
+        .count()
+        > 1;
+    (runs_it && several).then_some(label)
 }
 
 /// Undo and redo depths when editing started: undo stops there.
@@ -528,5 +566,39 @@ mod tests {
         assert_eq!(step_label("AI proposal (Wall)"), "AI proposal (Wall)");
         assert_eq!(step_label("Edit Form Box"), "Edit Form Box");
         assert_eq!(step_label(""), "");
+        // Wall joins (a widget) also lists set_wall; it does not name it.
+        assert_eq!(step_label("set_wall"), "Set wall");
+        assert_eq!(
+            step_label("create_mep_system_type"),
+            "Create MEP system type"
+        );
+    }
+
+    #[test]
+    fn tool_step_labels_name_what_the_tool_drew() {
+        assert_eq!(
+            tool_step_label("create_opening", ToolKind::Door),
+            Some("Door")
+        );
+        assert_eq!(
+            tool_step_label("create_opening", ToolKind::Window),
+            Some("Window")
+        );
+        assert_eq!(
+            tool_step_label("imprint_face", ToolKind::Rectangle),
+            Some("Rectangle")
+        );
+        assert_eq!(
+            tool_step_label("imprint_face", ToolKind::Line),
+            Some("Line")
+        );
+        // One function runs it: step_label already names it.
+        assert_eq!(tool_step_label("create_walls", ToolKind::Wall), None);
+        // Not the tool's own command (a system type from the Options Bar).
+        assert_eq!(
+            tool_step_label("create_mep_system_type", ToolKind::Duct),
+            None
+        );
+        assert_eq!(tool_step_label("create_opening", ToolKind::Select), None);
     }
 }

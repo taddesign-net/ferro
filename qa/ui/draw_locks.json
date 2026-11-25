@@ -112,7 +112,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_walls",
+   "undo_label": "Wall",
    "tool_active": "modify"
   },
   {

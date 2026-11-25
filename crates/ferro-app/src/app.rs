@@ -673,7 +673,8 @@ impl FerroApp {
     }
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
-        self.run_as(cmd, None)
+        let label = history::tool_step_label(cmd.name(), self.tool.kind);
+        self.run_as(cmd, label)
     }
 
     /// Run `cmd` as one undo step named `label` ("Pin", "Unpin") when the
@@ -725,11 +726,13 @@ impl FerroApp {
         let name = cmd.name();
         // While phasing is used, created elements get the view phase in the
         // same undo step (Revit behaviour, see `phases`).
-        let grouped = name.starts_with("create_")
+        let phased = name.starts_with("create_")
             && self.editing_option().is_none()
-            && !self.session.in_group()
-            && self.phase_for_new_elements().is_some()
-            && self.session.begin_group(name, self.ctx());
+            && self.phase_for_new_elements().is_some();
+        // Inside a step already open (a tool's named step, a group) the
+        // phase goes into that step; else the command gets its own group.
+        let grouped =
+            phased && !self.session.in_group() && self.session.begin_group(name, self.ctx());
         // Revit keeps transformed elements selected, also when Move picked
         // its element by the base-point click instead of a selection.
         let transformed = match &cmd {
@@ -740,11 +743,15 @@ impl FerroApp {
             _ => None,
         };
         let result = self.execute_here(cmd);
+        if phased {
+            if let Ok(o) = &result {
+                let added: Vec<ElementId> = o.changed.added.clone();
+                self.assign_view_phase(&added);
+            }
+        }
         if grouped {
             match &result {
-                Ok(o) => {
-                    let added: Vec<ElementId> = o.changed.added.clone();
-                    self.assign_view_phase(&added);
+                Ok(_) => {
                     self.session.end_group();
                     self.refresh_view();
                 }
@@ -1030,6 +1037,7 @@ impl FerroApp {
     /// Run several commands of one tool use as one undo step; all or none.
     pub(crate) fn run_all(&mut self, cmds: Vec<AnyCommand>) -> bool {
         let name = cmds.first().map(|c| c.name()).unwrap_or("commands");
+        let name = history::tool_step_label(name, self.tool.kind).unwrap_or(name);
         let opened = self.session.begin_group(name, self.ctx());
         let before = self.selection.clone();
         let mut added = Vec::new();

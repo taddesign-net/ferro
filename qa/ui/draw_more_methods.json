@@ -121,7 +121,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_opening"
+   "undo_label": "Door"
   },
   {
    "do": "click_registry",
@@ -192,7 +192,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_opening"
+   "undo_label": "Window"
   },
   {
    "do": "screenshot",
@@ -244,7 +244,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_stair"
+   "undo_label": "Stair"
   },
   {
    "do": "click_registry",
@@ -296,7 +296,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_ceiling"
+   "undo_label": "Ceiling"
   },
   {
    "do": "click_registry",
@@ -344,7 +344,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_roof"
+   "undo_label": "Roof"
   },
   {
    "do": "click_registry",
@@ -376,7 +376,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_room"
+   "undo_label": "Room"
   },
   {
    "do": "click_registry",
@@ -416,7 +416,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_railing"
+   "undo_label": "Railing"
   },
   {
    "do": "click_registry",
@@ -452,7 +452,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "create_dimension"
+   "undo_label": "Dimension"
   },
   {
    "do": "screenshot",
