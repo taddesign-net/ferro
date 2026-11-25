@@ -501,16 +501,10 @@ fn name_rows_replace_the_generic_name_row_only_where_the_command_renames() {
     for k in ["column", "opening", "room", "wall"] {
         assert!(!edits_name(&by_kind(k)), "{k}");
     }
-    // Walls and floors keep their own Type row (no grid one); levels have
-    // no grid.
-    for k in ["wall"] {
-        assert!(
-            rows(s.doc(), &by_kind(k))
-                .iter()
-                .all(|r| r.command.starts_with("set_") && !r.label.contains("Type")),
-            "{k}"
-        );
-    }
+    // Walls keep their own Type row (no grid one); levels have no grid.
+    assert!(rows(s.doc(), &by_kind("wall"))
+        .iter()
+        .all(|r| r.command == "set_wall" && !r.label.contains("Type")));
     assert!(rows(s.doc(), &by_kind("level")).is_empty());
 }
 

@@ -1078,6 +1078,7 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
 - fn `go_home` — Go to the Home view, animated.
+- fn `area` — The box the View Cube, its ring and Home button take in `viewport_rect`
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
@@ -3316,6 +3317,7 @@ Mesh export. Both formats are written Y-up in metres (the glTF convention, also 
 
 - struct `FroStore` — An open `.fro` file for incremental saving (autosave, D-21 / Q-R16).
 - fn `FroStore::open` — Create or open a `.fro` file.
+- fn `FroStore::check` — SQLite's `integrity_check` of the file. Fails with
 - fn `FroStore::write_all` — Write everything (replacing the file's contents) in one transaction.
 - fn `FroStore::sync` — Incremental save: only elements changed between `before` and `after`
 - fn `FroStore::load`

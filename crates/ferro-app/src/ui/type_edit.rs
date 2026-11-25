@@ -319,6 +319,9 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
             app.editing = Some(EditState::Element(e));
             app.sub_sel.clear();
             app.selection = std::iter::once(e).collect();
+            // Its grips and Properties edit it: show Properties, not a
+            // Type panel left open by an earlier type edit.
+            open_panel(app, DockPanel::Properties);
             let opening = app
                 .doc()
                 .get(e)
