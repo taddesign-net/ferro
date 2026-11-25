@@ -90,8 +90,6 @@ pub enum AppCommand {
     ManagePlugins,
     ReloadPlugins,
     NewPlugin,
-    /// A model curve edit on the selection with default values (ADR 0014 §7).
-    CurveEdit(CurveEdit),
     /// Enable worksharing, or open the Project Browser's Worksets (ADR 0020).
     Worksets,
     /// Cap the open ends of the selected MEP curves, else of all (ADR 0019).
@@ -106,106 +104,6 @@ pub enum AppCommand {
     LoadFamily,
     /// The Project Parameters window (`set_parameter_definition`).
     ProjectParameters,
-}
-
-/// A model curve edit of the Curves menu: each runs its `verb_curves`
-/// command on the selected model lines with the defaults below.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CurveEdit {
-    /// Split at the middle.
-    Split,
-    /// Extend the end by 1000 mm.
-    Extend,
-    /// Merge into one curve.
-    Merge,
-    /// Fillet two curves with a 500 mm radius.
-    Fillet,
-    /// Chamfer two curves by 500 mm.
-    Chamfer,
-    /// Blend the end of the first into the start of the second.
-    Blend,
-    /// Offset by 500 mm.
-    Offset,
-    /// Rebuild through 10 points.
-    Rebuild,
-    /// Divide into 4 equal curves.
-    Divide,
-}
-
-impl CurveEdit {
-    /// Every curve edit, in menu order.
-    pub const ALL: [CurveEdit; 9] = [
-        CurveEdit::Split,
-        CurveEdit::Extend,
-        CurveEdit::Merge,
-        CurveEdit::Fillet,
-        CurveEdit::Chamfer,
-        CurveEdit::Blend,
-        CurveEdit::Offset,
-        CurveEdit::Rebuild,
-        CurveEdit::Divide,
-    ];
-
-    /// How many model lines it needs: (fewest, most).
-    fn arity(self) -> (usize, usize) {
-        match self {
-            CurveEdit::Fillet | CurveEdit::Chamfer | CurveEdit::Blend => (2, 2),
-            CurveEdit::Merge => (2, usize::MAX),
-            _ => (1, usize::MAX),
-        }
-    }
-
-    /// The command for `curves` (mm).
-    fn command(self, curves: &[ferro_core::ElementId]) -> Option<ferro_core::AnyCommand> {
-        use serde_json::json;
-        let (name, args) = match self {
-            CurveEdit::Split => ("split_curves", json!({"curves": curves, "params": [0.5]})),
-            CurveEdit::Extend => (
-                "extend_curves",
-                json!({"curves": curves, "curve_end": "end", "length": 1000.0}),
-            ),
-            CurveEdit::Merge => ("merge_curves", json!({ "curves": curves })),
-            CurveEdit::Fillet => ("fillet_curves", json!({"curves": curves, "radius": 500.0})),
-            CurveEdit::Chamfer => (
-                "chamfer_curves",
-                json!({"curves": curves, "distance": 500.0}),
-            ),
-            CurveEdit::Blend => (
-                "blend_curves",
-                json!({"first": {"curve": curves.first()?, "end": "end"},
-                       "second": {"curve": curves.get(1)?, "end": "start"}}),
-            ),
-            CurveEdit::Offset => (
-                "offset_curves",
-                json!({"curves": curves, "distance": 500.0}),
-            ),
-            CurveEdit::Rebuild => (
-                "rebuild_curves",
-                json!({"curves": curves, "point_count": 10}),
-            ),
-            CurveEdit::Divide => (
-                "divide_curves",
-                json!({"curves": curves, "count": 4, "split": true}),
-            ),
-        };
-        ferro_core::AnyCommand::from_tool(name, &args).ok()
-    }
-}
-
-/// The selected model lines, in id order.
-fn selected_model_curves(app: &FerroApp) -> Vec<ferro_core::ElementId> {
-    let doc = app.doc();
-    let mut v: Vec<_> = app
-        .selection
-        .iter()
-        .copied()
-        .filter(|id| {
-            doc.get(*id)
-                .is_some_and(|e| matches!(e.body, ferro_core::ElementBody::ModelCurve(_)))
-        })
-        .collect();
-    v.sort();
-    v
 }
 
 /// The selected MEP curves, in id order.
@@ -295,14 +193,13 @@ impl AppCommand {
             C::ManagePlugins => 37,
             C::ReloadPlugins => 38,
             C::NewPlugin => 39,
-            C::CurveEdit(_) => 40,
-            C::Worksets => 41,
-            C::MepCaps => 42,
-            C::RegenerateMepFittings => 43,
-            C::CloseInactiveViews => 44,
-            C::TagAll => 45,
-            C::LoadFamily => 46,
-            C::ProjectParameters => 47,
+            C::Worksets => 40,
+            C::MepCaps => 41,
+            C::RegenerateMepFittings => 42,
+            C::CloseInactiveViews => 43,
+            C::TagAll => 44,
+            C::LoadFamily => 45,
+            C::ProjectParameters => 46,
         }
     }
 
@@ -354,7 +251,6 @@ impl AppCommand {
             C::LoadFamily,
             C::ProjectParameters,
         ];
-        v.extend(CurveEdit::ALL.map(C::CurveEdit));
         v.extend(
             [
                 StandardView::Iso,
@@ -395,15 +291,6 @@ impl AppCommand {
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
             ),
-            C::CurveEdit(c) => {
-                let (lo, hi) = c.arity();
-                let n = selected_model_curves(app).len();
-                match (lo, hi) {
-                    (2, 2) => ok_if(n == 2, "Select two model lines"),
-                    (2, _) => ok_if(n >= 2, "Select two or more model lines"),
-                    _ => ok_if(n >= 1, "Select model lines first"),
-                }
-            }
             C::RegenerateMepFittings => ok_if(
                 !selected_mep_curves(app).is_empty(),
                 "Select pipes, ducts, cable trays or conduits first",
@@ -782,12 +669,6 @@ impl FerroApp {
                 self.say("Plugins reloaded", false);
             }
             C::NewPlugin => self.plugins.new_name = Some(String::new()),
-            C::CurveEdit(c) => {
-                let curves = selected_model_curves(self);
-                if let Some(cmd) = c.command(&curves) {
-                    self.run(cmd);
-                }
-            }
             C::Worksets => {
                 if self.session.doc().is_workshared() {
                     super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser);
@@ -1073,112 +954,87 @@ pub const ENTRIES: &[RegistryEntry] = &[
     },
     RegistryEntry {
         id: "model_line",
-        label: "Model Line",
+        label: "Line 5 m",
+        long: "Model line, 5 m along X",
         icon: Icon::ModelLine,
-        tip: "A model line on the active level",
+        tip: "A 5 m model line on the active level",
         run: Create("model_line"),
         mcp: &["create_model_curve"],
         ..E
     },
+    // Curve tools (ADR 0014 §8, drawing-tools): Model Line draws model
+    // curves by methods; each edit is a pick tool with Options Bar values.
     RegistryEntry {
-        id: "curve_edits",
-        label: "Curves",
-        long: "Curve edits",
-        icon: Icon::ModelLine,
-        tip: "Split, extend, merge, fillet, chamfer, blend, offset, rebuild or divide the selected model lines",
-        run: Menu,
-        ..E
+        tip: "Model line: lines, arcs, circles and curves in 3D (Tab: next method)",
+        mcp: &["create_model_curve"],
+        ..tool("model_curve", "Model Line", Icon::ModelLine, Target::ModelCurve)
     },
     RegistryEntry {
-        id: "curve_split",
-        label: "Split",
+        long: "Trim curves",
+        tip: "Click a cutting model line, then the part of another to remove",
+        mcp: &["trim_curves"],
+        ..tool("curve_trim", "Trim", Icon::CurveTrim, Target::CurveTrim)
+    },
+    RegistryEntry {
         long: "Split curves",
-        icon: Icon::Cut,
-        tip: "Split the selected model lines at their middle",
-        run: App(A::CurveEdit(CurveEdit::Split)),
+        tip: "Click a model line where it is split in two",
         mcp: &["split_curves"],
-        ..E
+        ..tool("curve_split", "Split", Icon::CurveSplit, Target::CurveSplit)
     },
     RegistryEntry {
-        id: "curve_extend",
-        label: "Extend",
         long: "Extend curves",
-        icon: Icon::ModelLine,
-        tip: "Extend the end of the selected model lines by 1000 mm",
-        run: App(A::CurveEdit(CurveEdit::Extend)),
+        tip: "Extend a model line to a boundary line, or by a length (Tab)",
         mcp: &["extend_curves"],
-        ..E
+        ..tool("curve_extend", "Extend", Icon::CurveExtend, Target::CurveExtend)
     },
     RegistryEntry {
-        id: "curve_merge",
-        label: "Merge",
         long: "Merge curves",
-        icon: Icon::Join,
-        tip: "Merge the selected model lines into one",
-        run: App(A::CurveEdit(CurveEdit::Merge)),
+        tip: "Click touching model lines and finish: they become one",
         mcp: &["merge_curves"],
-        ..E
+        ..tool("curve_merge", "Merge", Icon::CurveMerge, Target::CurveMerge)
     },
     RegistryEntry {
-        id: "curve_fillet",
-        label: "Fillet",
         long: "Fillet curves",
-        icon: Icon::Arc,
-        tip: "Fillet two model lines with a 500 mm radius",
-        run: App(A::CurveEdit(CurveEdit::Fillet)),
+        tip: "Click two model lines near a corner: an arc of the Options Bar radius rounds it",
         mcp: &["fillet_curves"],
-        ..E
+        ..tool("curve_fillet", "Fillet", Icon::CurveFillet, Target::CurveFillet)
     },
     RegistryEntry {
-        id: "curve_chamfer",
-        label: "Chamfer",
         long: "Chamfer curves",
-        icon: Icon::Polygon,
-        tip: "Chamfer two model lines by 500 mm",
-        run: App(A::CurveEdit(CurveEdit::Chamfer)),
+        tip: "Click two model lines near a corner: a line cuts it at the Options Bar distances",
         mcp: &["chamfer_curves"],
-        ..E
+        ..tool("curve_chamfer", "Chamfer", Icon::CurveChamfer, Target::CurveChamfer)
     },
     RegistryEntry {
-        id: "curve_blend",
-        label: "Blend",
         long: "Blend curves",
-        icon: Icon::Arc,
-        tip: "Blend the end of the first model line into the start of the second",
-        run: App(A::CurveEdit(CurveEdit::Blend)),
+        tip: "Click two model line ends: a smooth G1 / G2 curve joins them",
         mcp: &["blend_curves"],
-        ..E
+        ..tool("curve_blend", "Blend", Icon::CurveBlend, Target::CurveBlend)
     },
     RegistryEntry {
-        id: "curve_offset",
-        label: "Offset",
         long: "Offset curves",
-        icon: Icon::Offset,
-        tip: "Offset the selected model lines by 500 mm",
-        run: App(A::CurveEdit(CurveEdit::Offset)),
+        tip: "Click a model line, then the side: the distance follows the cursor or is typed",
         mcp: &["offset_curves"],
-        ..E
+        ..tool("curve_offset", "Offset Curve", Icon::CurveOffset, Target::CurveOffset)
     },
     RegistryEntry {
-        id: "curve_rebuild",
-        label: "Rebuild",
         long: "Rebuild curves",
-        icon: Icon::Reload,
-        tip: "Rebuild the selected model lines through 10 points",
-        run: App(A::CurveEdit(CurveEdit::Rebuild)),
+        tip: "Click a model line: it is rebuilt with the Options Bar points and degree",
         mcp: &["rebuild_curves"],
-        ..E
+        ..tool("curve_rebuild", "Rebuild", Icon::CurveRebuild, Target::CurveRebuild)
     },
     RegistryEntry {
-        id: "curve_divide",
-        label: "Divide",
         long: "Divide curves",
-        icon: Icon::Cut,
-        tip: "Divide the selected model lines into 4 equal curves",
-        run: App(A::CurveEdit(CurveEdit::Divide)),
+        tip: "Click a model line: it is divided by the Options Bar count or length",
         mcp: &["divide_curves"],
-        ..E
+        ..tool("curve_divide", "Divide", Icon::CurveDivide, Target::CurveDivide)
     },
+    head(
+        "curve_more",
+        "More",
+        Icon::CurveRebuild,
+        "Rebuild or divide a model line",
+    ),
     RegistryEntry {
         id: "place_basic_door",
         label: "Door Family",
@@ -2518,7 +2374,11 @@ fn mep_selected(app: &FerroApp) -> bool {
 }
 
 fn curves_selected(app: &FerroApp) -> bool {
-    !selected_model_curves(app).is_empty()
+    let doc = app.doc();
+    app.selection.iter().any(|id| {
+        doc.get(*id)
+            .is_some_and(|e| matches!(e.body, ferro_core::ElementBody::ModelCurve(_)))
+    })
 }
 
 const fn group(caption: &'static str, slots: &'static [Slot]) -> RibbonGroup {
@@ -2603,22 +2463,19 @@ const MEASURE: RibbonGroup = group("Measure", &[Stack(&["tape", "dimension"])]);
 
 const CREATE: RibbonGroup = group("Create", &[Stack(&["create_similar", "model_group"])]);
 
+/// The curve edit tools (ADR 0014 §8.4): Modify tab, and the contextual
+/// tab when model lines are selected.
 const CURVES: RibbonGroup = group(
     "Curves",
-    &[Rows(&[Small::Menu(
-        "curve_edits",
-        &[
-            "curve_split",
-            "curve_extend",
-            "curve_merge",
-            "curve_fillet",
-            "curve_chamfer",
-            "curve_blend",
-            "curve_offset",
-            "curve_rebuild",
-            "curve_divide",
-        ],
-    )])],
+    &[
+        Stack(&["curve_trim", "curve_extend", "curve_split"]),
+        Stack(&["curve_fillet", "curve_chamfer", "curve_blend"]),
+        Rows(&[
+            Small::Button("curve_offset"),
+            Small::Button("curve_merge"),
+            Small::Menu("curve_more", &["curve_rebuild", "curve_divide"]),
+        ]),
+    ],
 );
 
 const RENOVATION: RibbonGroup = group(
@@ -2680,7 +2537,7 @@ pub const RIBBON: &[TabLayout] = &[
             ),
             group(
                 "Model",
-                &[Stack(&["model_text", "model_line", "model_group"])],
+                &[Stack(&["model_text", "model_curve", "model_group"])],
             ),
             group(
                 "Room & Area",
@@ -2806,6 +2663,14 @@ pub const RIBBON: &[TabLayout] = &[
             group(
                 "Edit",
                 &[Large("push_pull"), Stack(&["offset", "move", "eraser"])],
+            ),
+            group(
+                "Curves",
+                &[
+                    Large("model_curve"),
+                    Stack(&["curve_trim", "curve_split", "curve_extend"]),
+                    Stack(&["curve_fillet", "curve_offset", "model_line"]),
+                ],
             ),
             group("Solid", &[Stack(&["subtract", "unite", "intersect"])]),
             group("Tools", &[Large("tape"), Large("paint"), Large("section")]),
@@ -3179,10 +3044,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_foundation_type", TYPE),
     ("set_foundation_type", TYPE),
     ("set_foundation", PROPS),
-    (
-        "trim_curves",
-        Elsewhere::Gap("M7-7.11.11 Trim needs a pick-the-part tool (drawing-tools)"),
-    ),
     ("list_worksets", Elsewhere::Query),
     ("set_workset", BROWSER),
     ("delete_workset", BROWSER),

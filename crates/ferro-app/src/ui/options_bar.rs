@@ -9,11 +9,13 @@
 //! View Cube, Undo, this bar and Esc stay live.
 
 use crate::app::FerroApp;
-use crate::tools::{ToolKind, ToolOption};
+use crate::tools::{CurveOptions, ToolKind, ToolOption};
 use crate::ui::type_edit::{types_of, EditState};
 use crate::units;
 use eframe::egui::{self, Align, Layout, Margin, RichText, Vec2};
+use ferro_core::algo::CornerStyle;
 use ferro_core::model::bim::LocationLine;
+use ferro_core::model::project_settings::ProjectUnits;
 use ferro_core::model::Category;
 use ferro_core::ElementId;
 
@@ -248,12 +250,133 @@ fn option_ui(app: &mut FerroApp, ui: &mut egui::Ui, o: ToolOption) -> Option<f64
                 units::length_drag(ui, &u, d);
             }
         }
+        o => curve_option_ui(ui, &u, o, &mut opts.curve),
     }
     if opts != app.tool_options {
         app.tool_options = opts;
         app.apply_tool_options();
     }
     apply_angle
+}
+
+/// A curve tool's option (ADR 0014 §8): degree, radius, distances,
+/// continuity, corners, counts.
+fn curve_option_ui(ui: &mut egui::Ui, u: &ProjectUnits, o: ToolOption, c: &mut CurveOptions) {
+    let count = |ui: &mut egui::Ui, v: &mut u32, lo: u32, hi: u32| {
+        ui.add(egui::DragValue::new(v).range(lo..=hi).speed(0.1));
+    };
+    match o {
+        ToolOption::CurveDegree => {
+            ui.label(o.label());
+            count(
+                ui,
+                &mut c.degree,
+                1,
+                ferro_core::ops::curve_commands::MAX_DEGREE,
+            );
+        }
+        ToolOption::FilletRadius => {
+            ui.label(o.label());
+            units::length_drag(ui, u, &mut c.fillet_radius);
+            c.fillet_radius = c.fillet_radius.max(0.0);
+        }
+        ToolOption::ChamferDistances => {
+            ui.label(o.label());
+            for d in &mut c.chamfer {
+                units::length_drag(ui, u, d);
+                *d = d.max(1.0);
+            }
+        }
+        ToolOption::JoinCurves => {
+            if toggle(ui, c.join, o.label())
+                .on_hover_text("Merge the trimmed curves and the new corner into one model line")
+                .clicked()
+            {
+                c.join = !c.join;
+            }
+        }
+        ToolOption::BlendContinuity => {
+            ui.label(o.label());
+            if toggle(ui, !c.blend_g2, "G1")
+                .on_hover_text("Tangent")
+                .clicked()
+            {
+                c.blend_g2 = false;
+            }
+            if toggle(ui, c.blend_g2, "G2")
+                .on_hover_text("Tangent and curvature")
+                .clicked()
+            {
+                c.blend_g2 = true;
+            }
+        }
+        ToolOption::OffsetDistance => {
+            ui.label(o.label());
+            let fixed = c.offset_distance.is_some();
+            if toggle(ui, !fixed, "By cursor").clicked() {
+                c.offset_distance = None;
+            }
+            if toggle(ui, fixed, "Fixed").clicked() && !fixed {
+                c.offset_distance = Some(500.0);
+            }
+            if let Some(d) = &mut c.offset_distance {
+                units::length_drag(ui, u, d);
+                *d = d.max(1.0);
+            }
+        }
+        ToolOption::OffsetCorners => {
+            ui.label(o.label());
+            for (style, name) in [
+                (CornerStyle::Sharp, "Sharp"),
+                (CornerStyle::Round, "Round"),
+                (CornerStyle::Chamfer, "Chamfer"),
+            ] {
+                if toggle(ui, c.corners == style, name).clicked() {
+                    c.corners = style;
+                }
+            }
+        }
+        ToolOption::BothSides => {
+            if toggle(ui, c.both_sides, o.label()).clicked() {
+                c.both_sides = !c.both_sides;
+            }
+        }
+        ToolOption::RebuildPoints => {
+            ui.label(o.label());
+            count(ui, &mut c.rebuild_points, 2, 1000);
+            ui.label("Degree");
+            count(
+                ui,
+                &mut c.rebuild_degree,
+                1,
+                ferro_core::ops::curve_commands::MAX_DEGREE,
+            );
+        }
+        ToolOption::DivideBy => {
+            ui.label(o.label());
+            let by_length = c.divide_length.is_some();
+            if toggle(ui, !by_length, "Count").clicked() {
+                c.divide_length = None;
+            }
+            if toggle(ui, by_length, "Length").clicked() && !by_length {
+                c.divide_length = Some(1000.0);
+            }
+            match &mut c.divide_length {
+                Some(l) => {
+                    units::length_drag(ui, u, l);
+                    *l = l.max(1.0);
+                }
+                None => count(ui, &mut c.divide_count, 2, 1000),
+            }
+        }
+        ToolOption::ExtendLength => {
+            ui.label(o.label());
+            units::length_drag(ui, u, &mut c.extend_length)
+                .on_hover_text("Used by the By a length method");
+            c.extend_length = c.extend_length.max(1.0);
+        }
+        _ => {}
+    }
 }
 
 /// Draw the Options Bar ([`HEIGHT`] points, under the Ribbon).

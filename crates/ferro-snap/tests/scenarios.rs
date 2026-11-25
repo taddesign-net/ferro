@@ -408,6 +408,7 @@ fn degenerate_inputs_do_not_panic() {
             face: FaceId(1),
             normal: UnitVec3::Z,
         }],
+        curves: vec![],
     };
     let r = snap_top(&sc, 5.0, 5.0, None, &set);
     assert_eq!(r.kind, SnapKind::Ground);

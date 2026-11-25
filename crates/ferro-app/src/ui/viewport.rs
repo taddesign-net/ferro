@@ -884,6 +884,13 @@ impl FerroApp {
                     }
                     SnapKind::OnFace => (Color32::from_rgb(40, 60, 200), false),
                     SnapKind::Ground => (Color32::GRAY, false),
+                    SnapKind::Intersection => (Color32::from_rgb(20, 160, 60), true),
+                    SnapKind::Center | SnapKind::Quadrant | SnapKind::Knot => {
+                        (Color32::from_rgb(0, 170, 200), true)
+                    }
+                    SnapKind::Tangent | SnapKind::PerpendicularFoot => {
+                        (Color32::from_rgb(200, 40, 200), true)
+                    }
                 };
                 painter.circle_stroke(p, 5.0, egui::Stroke::new(2.0, color));
                 if label && self.tool.kind != ToolKind::Select {

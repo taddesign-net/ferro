@@ -98,6 +98,8 @@ pub struct MethodInput<'a> {
     pub level: Option<(ElementId, f64)>,
     pub opts: &'a ToolOptions,
     pub fields: &'a Fields,
+    /// The Form being edited, if any (curves drawn in it are hosted by it).
+    pub editing: Option<ElementId>,
 }
 
 impl MethodInput<'_> {
@@ -185,16 +187,7 @@ pub struct MethodRun {
 
 /// The snap kinds that give a point used as it is (§3).
 fn is_point_snap(k: SnapKind) -> bool {
-    matches!(
-        k,
-        SnapKind::Endpoint
-            | SnapKind::Midpoint
-            | SnapKind::Origin
-            | SnapKind::OnEdge
-            | SnapKind::OnAxis(_)
-            | SnapKind::Parallel
-            | SnapKind::Perpendicular
-    )
+    k.is_point()
 }
 
 fn hits(target: PickTarget, ctx: &ToolCtx) -> Option<Pick> {
@@ -334,6 +327,7 @@ impl ToolState {
             level: ctx.level,
             opts: &self.opts,
             fields: &self.run.fields,
+            editing: ctx.editing,
         }
     }
 
@@ -417,7 +411,7 @@ impl ToolState {
 
     /// Add `pick`; a `Fixed` method commits at its count. A pick within
     /// `VERTEX_TOL` of the previous one is dropped.
-    fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
+    pub(super) fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
         let Some(m) = self.method() else {
             return ToolEvent::None;
         };
@@ -527,6 +521,9 @@ impl ToolState {
             if let Some(ev) = super::elements::level_typed(self, ctx, &values)? {
                 return Ok(ev);
             }
+        }
+        if let Some(ev) = super::curves::typed(self, ctx, &values)? {
+            return Ok(ev);
         }
         let mut ev = ToolEvent::None;
         for v in values {

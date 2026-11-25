@@ -37,6 +37,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-7.4: an app-side refusal returned from `typed` was dropped silently by `apply_vcb`; it now shows as an error message.
 - M7-19.3: undo / redo read only `modifiers.command`, which is Cmd on macOS, so Revit's Ctrl+Z did nothing on a Mac, and Cmd+Z in a focused text field also undid the document. Ctrl or Cmd now work, never while typing. Edit mode counted commands, not undo steps, so *Cancel* after a several-command tool use (one undo group) undid steps from before the edit; it now counts one per transaction (now the undo-stack depth since the edit began, `app/history.rs`, M7-11.10). Test: `ux_undo_redo_with_ctrl_or_cmd_per_transaction`.
 - M7-19.3: while a text note waited for its text, letters opened type-to-search and Space ended the command (Select); text entry now keeps every key (`FerroApp::text_entry`). Test: `ux_esc_cancels_while_fe_and_enter_finish`.
+- M7-7.11.11: a `Fixed` method only checks its picks when it commits, so the curve edit builds also refuse a wrong first pick while previewing (the cursor says why at once). A typed number on a curve edit sets the value and commits with the cursor as the last pick.
+- Wave 4: worktrees share one `CARGO_TARGET_DIR` and cargo names path crates by their workspace-relative path, so another worktree's build can leave a stale `.rmeta` that looks fresh (clippy then reports missing items that exist). Touch the changed sources before the final checks.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.
