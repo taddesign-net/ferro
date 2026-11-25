@@ -981,12 +981,18 @@ impl FerroApp {
     pub(crate) fn run_all(&mut self, cmds: Vec<AnyCommand>) -> bool {
         let name = cmds.first().map(|c| c.name()).unwrap_or("commands");
         let opened = self.session.begin_group(name, self.ctx());
+        let before = self.selection.clone();
         let mut added = Vec::new();
         for c in cmds {
             if !self.run(c) {
                 if opened {
                     self.session.cancel_group();
                 }
+                // The group's elements are gone: selecting them would leave
+                // a selection of nothing that still dims the drawing tools.
+                self.selection = before;
+                let doc = self.session.doc();
+                self.selection.retain(|id| doc.get(*id).is_some());
                 return false;
             }
             added.extend(self.selection.iter().copied());
@@ -1338,6 +1344,19 @@ impl FerroApp {
             }
         }
         // Tab / Shift+Tab: the next or previous drawing method (ADR 0012 §7).
+        // With no widget focused, Tab never moves keyboard focus either:
+        // egui would focus the first button (the Start page), which a
+        // following Enter (a typed value, Finish) would press.
+        let nothing_focused = ctx.memory(|m| m.focused().is_none());
+        if nothing_focused && ctx.input(|i| i.key_pressed(Key::Tab)) {
+            ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            if self.tool.kind.methods().len() < 2 {
+                ctx.input_mut(|i| {
+                    i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
+                    i.consume_key(egui::Modifiers::NONE, Key::Tab);
+                });
+            }
+        }
         if self.tool.kind.methods().len() > 1 {
             let tab = ctx.input_mut(|i| {
                 if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {

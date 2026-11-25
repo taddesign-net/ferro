@@ -1,0 +1,520 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "text",
+   "text": "[0,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[6000,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[6000,4000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[0,4000,0]\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "01-chain-preview"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 5,
+   "tool_active": "modify"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-chain-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "03-rectangle-method"
+  },
+  {
+   "do": "text",
+   "text": "[8000,0,0]\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.75,
+     0.4
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "04-rectangle-preview"
+  },
+  {
+   "do": "text",
+   "text": "[11000,3000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 9
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5546,
+     0.645
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "05-pick-lines-hover"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5546,
+     0.645
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "06-pick-lines-picked"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "07-pick-lines-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5546,
+     0.645
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "08-pick-faces-picked"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 11
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[14000,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[17000,0,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 12
+  },
+  {
+   "do": "screenshot",
+   "name": "09-two-points"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[0,8000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[4000,8000,0]\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "10-length-height-2"
+  },
+  {
+   "do": "text",
+   "text": "[4000,8000,2500]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 13
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[6000,8000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[6000,8000,2000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[9000,8000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 14
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[11000,8000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[14000,8000,3000]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 15
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[0,12000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[3000,12000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[3000,12000,2000]\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "11-vertical-sketch-refused"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 15
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "element_count": 15
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "12-tab-wraps"
+  },
+  {
+   "do": "key",
+   "name": "Tab",
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "13-shift-tab"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "14-iso"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

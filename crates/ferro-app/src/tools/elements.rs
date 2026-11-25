@@ -358,7 +358,6 @@ pub static TEXT_NOTE: [DrawingMethod; 1] = [method!(
     text_note_click
 )];
 
-/// Dimension methods.
 /// Door methods.
 pub static DOOR: [DrawingMethod; 3] = [
     method!(
@@ -427,6 +426,7 @@ pub static WINDOW: [DrawingMethod; 3] = [
     ),
 ];
 
+/// Dimension methods.
 pub static DIMENSION: [DrawingMethod; 2] = [
     method!(
         "dimension.three_points",
@@ -487,6 +487,20 @@ fn base_of(i: &MethodInput, z: f64) -> (Option<ElementId>, f64) {
             i.level.map(|l| l.0),
             z - i.level.map(|l| l.1).unwrap_or(0.0),
         ),
+    }
+}
+
+/// The level a `WorkPlane` method draws on and that level's elevation, mm:
+/// the active level, or with none active ("Ground", z = 0) the level that
+/// §8 infers at z = 0, so the element is never left without a level while
+/// the document has one.
+fn work_level(i: &MethodInput) -> (Option<ElementId>, f64) {
+    match i.level {
+        Some((id, z)) => (Some(id), z),
+        None => {
+            let (level, offset) = base_of(i, 0.0);
+            (level, -offset)
+        }
     }
 }
 
@@ -903,11 +917,14 @@ fn floor_sketch(i: &MethodInput) -> Built {
     }
     let p2: Vec<Point2> = pts.iter().map(|p| plan(*p)).collect();
     check_outline(&p2)?;
+    // The work plane is the active level, or Ground (z = 0) with none.
+    let (level, z) = work_level(i);
+    let plane_z = i.level.map(|l| l.1).unwrap_or(0.0);
     one(CreateFloor {
         points: p2,
         holes: Vec::new(),
-        level: i.level.map(|l| l.0),
-        offset: Length::from_mm(i.opts.floor_offset),
+        level,
+        offset: Length::from_mm(plane_z - z + i.opts.floor_offset),
         floor_type: i.opts.floor_type,
         name: None,
         slope: None,
@@ -1206,7 +1223,7 @@ fn beam_level(i: &MethodInput) -> Built {
     let [a, b] = i.points()[..] else {
         return Ok(None);
     };
-    let (level, z) = (i.level.map(|l| l.0), i.level.map(|l| l.1).unwrap_or(0.0));
+    let (level, z) = work_level(i);
     Ok(Some(vec![beam_cmd(level, z, a, b)?]))
 }
 
@@ -1459,7 +1476,7 @@ fn railing_cmd(pts: Vec<Point3>, level: Option<ElementId>, z: f64) -> Built {
 }
 
 fn railing_path(i: &MethodInput) -> Built {
-    let (level, z) = (i.level.map(|l| l.0), i.level.map(|l| l.1).unwrap_or(0.0));
+    let (level, z) = work_level(i);
     railing_cmd(i.points(), level, z)
 }
 
@@ -1473,10 +1490,12 @@ fn room_click(i: &MethodInput) -> Built {
     let [p] = i.points()[..] else {
         return Ok(None);
     };
+    let (level, z) = work_level(i);
+    let plane_z = i.level.map(|l| l.1).unwrap_or(0.0);
     one(CreateRoom {
         point: p,
-        level: i.level.map(|l| l.0),
-        base_offset: Length::ZERO,
+        level,
+        base_offset: Length::from_mm(plane_z - z),
         height: None,
         top_level: None,
         top_offset: Length::ZERO,
@@ -1538,8 +1557,13 @@ fn dimension_three(i: &MethodInput) -> Built {
                 .normalize()
                 .ok_or("The two references are at the same place.")?;
             let ac = c - a;
-            let off = (ac - d.as_vec() * ac.dot(d.as_vec())).length();
-            dimension_cmd(a, b, off)
+            let across = ac - d.as_vec() * ac.dot(d.as_vec());
+            // The offset is signed: positive on the left of a → b seen from
+            // above (+Z × d, the dimension's side), so the line lands on
+            // the side of the third click.
+            let side = Vec3::new(0.0, 0.0, 1.0).cross(d.as_vec());
+            let sign = if across.dot(side) < 0.0 { -1.0 } else { 1.0 };
+            dimension_cmd(a, b, sign * across.length())
         }
         _ => Ok(None),
     }

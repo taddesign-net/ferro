@@ -156,6 +156,7 @@ impl FerroApp {
         let fc = self.frame_camera(rect);
         let cam = self.camera.clone();
         let origin = fc.origin;
+        self.datum_overlay(ui, rect);
         self.annotation_overlay(ui, rect);
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
@@ -450,6 +451,10 @@ impl FerroApp {
                     None => exit_edit = true,
                 }
             } else if resp.clicked_by(PointerButton::Primary) && !ctx.input(|i| i.modifiers.alt) {
+                // Fields typed but not entered (`*3 s=1200`) apply to the click.
+                if self.tool.take_typed_fields(&self.vcb, &tctx) {
+                    self.vcb.clear();
+                }
                 event = self.tool.click(&tctx, shift);
             }
             (
@@ -1091,8 +1096,10 @@ impl FerroApp {
         }
     }
 
-    /// The finish button (ADR 0012 §6): a ✓ about 24 px from the last pick
-    /// while a chain or element-pick method has enough picks.
+    /// The finish button (ADR 0012 §6): a ✓ about 24 px up and left of the
+    /// last pick while a chain or element-pick method has enough picks.
+    /// Left, because the snap label and the live measurement are drawn to
+    /// the right of the cursor, which sits on the last pick after a click.
     fn finish_button(&mut self, ui: &mut egui::Ui, rect: Rect, fc: &FrameCamera) {
         if !self.tool.can_finish() {
             return;
@@ -1100,7 +1107,7 @@ impl FerroApp {
         let Some(q) = self.tool.picks().last().and_then(|p| fc.project(p.point)) else {
             return;
         };
-        let at = Pos2::new(q[0] + 24.0, q[1] - 24.0)
+        let at = Pos2::new(q[0] - 24.0, q[1] - 24.0)
             .clamp(rect.min + Vec2::splat(14.0), rect.max - Vec2::splat(14.0));
         let r = Rect::from_center_size(at, Vec2::splat(24.0));
         let theme = crate::theme::of_painter(ui.painter());
@@ -1124,10 +1131,20 @@ impl FerroApp {
         let theme = crate::theme::of_painter(painter);
         let text = self.tool.prompt();
         let font = egui::FontId::proportional(13.0);
-        let galley = painter.layout(text, font, theme.text, (rect.width() - 60.0).max(100.0));
+        // Centred, and narrow enough to stay clear of the View Cube box on
+        // the right (its Home button sits in the box's top-left corner).
+        let cube = super::view_cube::cube_box(rect).expand(8.0);
+        let clear = (rect.right() - cube.left()).max(0.0);
+        let wrap = (rect.width() - 2.0 * clear - 24.0).max(100.0);
+        let galley = painter.layout(text, font, theme.text, wrap);
         let size = galley.size() + Vec2::new(24.0, 12.0);
-        let top = super::type_edit::banner_bottom(self, rect.top() + 10.0);
-        let r = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, top), size);
+        let mut top = super::type_edit::banner_bottom(self, rect.top() + 10.0);
+        let mut r = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, top), size);
+        if r.intersects(cube) {
+            // A viewport too narrow to fit beside the cube: go below it.
+            top = cube.bottom();
+            r = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, top), size);
+        }
         painter.rect(
             r,
             egui::CornerRadius::same(6),

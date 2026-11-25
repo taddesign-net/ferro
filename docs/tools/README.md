@@ -160,8 +160,9 @@ only that tool's gaps and links the row; it never re-lists the methods.
 - **Modifiers:** Shift = select toggle and lock; Ctrl/Cmd = copy (Move);
   Alt + click is navigation, ignored by tools. Tab / Shift+Tab cycle a
   method tool's methods (also the Options Bar menu; the last one is kept in
-  `AppSettings::tool_methods`). Finish: the ✓ 24 px from the last pick,
-  double-click (egui's triple click counts), empty Enter, a click on the
+  `AppSettings::tool_methods`). Finish: the ✓ 24 px up and left of the
+  last pick (clear of the snap label on the right), double-click (egui's
+  triple click counts), empty Enter, a click on the
   first pick, *Finish* in the Options Bar and the right-click menu.
   Double-click edits the element under the cursor when no command runs and
   repeats the last distance in Push/Pull.

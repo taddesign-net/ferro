@@ -277,15 +277,32 @@ impl ToolState {
         };
     }
 
+    /// The cursor's snap, without a vertical axis inference while the
+    /// method's rule for this pick is `Horizontal`: the next point lies
+    /// on the horizontal through the last pick, so a point straight above
+    /// or below it would collapse onto it (in a perspective Top view every
+    /// cursor on the line through the view centre infers the Blue axis).
+    fn usable_snap(&self, ctx: &ToolCtx) -> Option<SnapResult> {
+        let m = self.method()?;
+        let horizontal = m.plane_at(self.run.picks.len()) == PlaneRule::Horizontal;
+        ctx.snap.filter(|s| match s.kind {
+            SnapKind::OnAxis(a) if horizontal && !self.run.picks.is_empty() => {
+                a.dir().as_vec().z.abs() < 1.0 - 1e-9
+            }
+            _ => true,
+        })
+    }
+
     /// The draw plane of the next pick and the rule that gave it.
     pub fn draw_plane(&self, ctx: &ToolCtx) -> Option<(Plane, PlaneSource)> {
         let m = self.method()?;
         let pts: Vec<Point3> = self.run.picks.iter().map(|p| p.point).collect();
-        let face = ctx.snap.and_then(|s| match (s.kind, s.normal) {
+        let snap = self.usable_snap(ctx);
+        let face = snap.and_then(|s| match (s.kind, s.normal) {
             (SnapKind::OnFace, Some(n)) => Some(Plane::from_origin_normal(s.point, n)),
             _ => None,
         });
-        let axis = ctx.snap.and_then(|s| match s.kind {
+        let axis = snap.and_then(|s| match s.kind {
             SnapKind::OnAxis(a) => Some(a.dir()),
             _ => None,
         });
@@ -313,7 +330,7 @@ impl ToolState {
             return Some(p);
         }
         let (plane, source) = self.draw_plane(ctx)?;
-        let s = ctx.snap;
+        let s = self.usable_snap(ctx);
         // An axis along the plane's normal projects onto the anchor itself
         // (a vertical axis on a level work plane): the cursor ray decides.
         let across = |s: &SnapResult| match s.kind {
@@ -503,6 +520,44 @@ impl ToolState {
         Some(plane.x_axis().as_vec() * angle.cos() + plane.y_axis().as_vec() * angle.sin())
     }
 
+    /// Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
+    /// when the viewport is clicked: they apply to that click, as if Enter
+    /// had been pressed first. `true` when `text` was only fields (and was
+    /// taken); a point, a length or a parse error leaves everything as is.
+    pub fn take_typed_fields(&mut self, text: &str, ctx: &ToolCtx) -> bool {
+        if !self.kind.has_methods() || text.trim().is_empty() {
+            return false;
+        }
+        let units = &ctx.doc.project().settings.units;
+        let length = |t: &str| crate::units::parse_length(units, t);
+        let angle = |t: &str| crate::units::parse_angle(units, t);
+        let Ok(values) = vcb::parse(
+            text,
+            &vcb::Units {
+                length: &length,
+                angle: &angle,
+            },
+        ) else {
+            return false;
+        };
+        let fields_only = values
+            .iter()
+            .all(|v| matches!(v, VcbValue::Field { .. } | VcbValue::Array(_)));
+        if values.is_empty() || !fields_only {
+            return false;
+        }
+        for v in values {
+            match v {
+                VcbValue::Field { key, value } => {
+                    self.run.fields.values.insert(key, value);
+                }
+                VcbValue::Array(n) => self.run.fields.array = Some(n),
+                _ => {}
+            }
+        }
+        true
+    }
+
     /// Enter in the value box while a method runs (§5).
     pub(super) fn method_typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         let text = match super::mep::pretyped(self, text, ctx)? {
@@ -627,8 +682,13 @@ impl ToolState {
         Ok(ev)
     }
 
-    /// The chain drawn so far and the rubber band to the cursor.
+    /// The chain drawn so far and the rubber band to the cursor. None for
+    /// an element-pick method: its picks are edges or faces, not a path
+    /// (lines between the clicked points drew a shape that is not built).
     pub(super) fn method_rubber_band(&self, ctx: &ToolCtx) -> Vec<(Point3, Point3)> {
+        if self.picks_elements() {
+            return Vec::new();
+        }
         let picks = self.with_cursor(ctx);
         let mut segs: Vec<(Point3, Point3)> =
             picks.windows(2).map(|w| (w[0].point, w[1].point)).collect();
@@ -642,8 +702,16 @@ impl ToolState {
         segs
     }
 
-    /// Distance from the last pick to the cursor.
+    /// Whether the running method picks edges or faces (`PickRule::Elements`).
+    fn picks_elements(&self) -> bool {
+        matches!(self.method().map(|m| m.picks), Some(PickRule::Elements(_)))
+    }
+
+    /// Distance from the last pick to the cursor (none for element picks).
     pub(super) fn method_measurement(&self, ctx: &ToolCtx) -> Option<f64> {
+        if self.picks_elements() {
+            return None;
+        }
         let last = self.run.picks.last()?.point;
         Some(self.cursor_pick(ctx)?.point.distance_to(last))
     }
