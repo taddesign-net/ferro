@@ -250,10 +250,10 @@ Answer in the user's language. Images the user attaches may be captures of the F
 
 /// Added to [`SYSTEM`] for a small local model, which otherwise asks for
 /// coordinates or guesses ids (a level id as `wall_type`) and wanders.
-const SMALL_MODEL_SYSTEM: &str = " Act at once with sensible defaults instead of asking: \
-put new elements at the origin [0, 0, 0] going along +X; a \"5 m wall\" is 5 m long (end 5000 mm \
-from start) with the default height. Leave out optional ids (wall_type, level, material) unless the \
-user named one or list_elements gave it to you. Do one thing per request, then stop and say what you did.";
+const SMALL_MODEL_SYSTEM: &str = " Act at once with sensible defaults; never ask the user for \
+positions or for confirmation: put new elements at the origin [0, 0, 0] going along +X; a \"5 m wall\" \
+(\"tường 5 m\") is 5 m long (end 5000 mm from start) with the default height. Pass only the arguments you need; the defaults fill the rest. \
+Do one thing per request, then stop and say what you did.";
 
 /// The system prompt for `cfg`.
 fn system_prompt(cfg: &AiSettings) -> String {
@@ -270,6 +270,9 @@ const MAX_STEPS: usize = 24;
 pub const MAX_TOOL_RESULT_CHARS: usize = 12_000;
 /// Most answer tokens per request.
 const MAX_TOKENS: u32 = 4096;
+
+/// Sampling temperature for a small local model.
+const SMALL_MODEL_TEMPERATURE: f64 = 0.3;
 
 /// Tools sent to a small local model per user message.
 pub const SMALL_MODEL_TOOLS: usize = 16;
@@ -396,11 +399,42 @@ fn all_tools() -> Vec<Value> {
     tools
 }
 
-/// Tool definitions in the provider's format; `only` limits them by name.
-fn tool_defs(provider: Provider, only: Option<&[String]>) -> Vec<Value> {
+/// `schema` without its optional id arguments (an integer, or a list of
+/// integers, that is not required). A small model fills them with
+/// guesses (a level id as `wall_type`, `top_level: 0`) and then wanders;
+/// without them the tool uses its defaults.
+pub fn without_optional_ids(mut schema: Value) -> Value {
+    let required: Vec<String> = schema["required"]
+        .as_array()
+        .map(|r| {
+            r.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(props) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        props.retain(|k, v| {
+            let is_id =
+                v["type"] == "integer" || (v["type"] == "array" && v["items"]["type"] == "integer");
+            !is_id || required.contains(k)
+        });
+    }
+    schema
+}
+
+/// Tool definitions in the provider's format; `only` limits them by name
+/// and `small` (a small local model) drops optional ids
+/// ([`without_optional_ids`]).
+fn tool_defs(provider: Provider, only: Option<&[String]>, small: bool) -> Vec<Value> {
     all_tools()
         .into_iter()
         .filter(|t| only.is_none_or(|o| o.iter().any(|n| t["name"] == n.as_str())))
+        .map(|mut t| {
+            if small {
+                t["inputSchema"] = without_optional_ids(t["inputSchema"].take());
+            }
+            t
+        })
         .map(|t| match provider {
             Provider::Anthropic => json!({
                 "name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]
@@ -656,6 +690,53 @@ pub fn run_turn(
     r
 }
 
+/// The same failing tool call (name and arguments) this many times in one
+/// user message ends the turn.
+const MAX_SAME_FAILURES: usize = 3;
+
+/// Failing tool calls of one turn by name and arguments: a model that
+/// repeats one (a small model at low temperature can, until the step
+/// limit) is told so, then stopped.
+#[derive(Default)]
+struct Repeats {
+    failed: Vec<(String, usize)>,
+    stop: Option<String>,
+}
+
+impl Repeats {
+    /// The result text to send back for `name(args)`; a repeated failure
+    /// gets a note, and the [`MAX_SAME_FAILURES`]th sets `stop`.
+    fn result_text(&mut self, name: &str, args: &Value, ok: bool, out: &Value) -> String {
+        let mut text = tool_result_text(out);
+        if ok {
+            return text;
+        }
+        let key = format!("{name} {args}");
+        let n = match self.failed.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, n)) => {
+                *n += 1;
+                *n
+            }
+            None => {
+                self.failed.push((key, 1));
+                1
+            }
+        };
+        if n >= 2 {
+            text.push_str(
+                "\n(This exact call already failed: change the arguments, or tell the user what is missing.)",
+            );
+        }
+        if n >= MAX_SAME_FAILURES && self.stop.is_none() {
+            let why = out["error"].as_str().unwrap_or("it fails");
+            self.stop = Some(format!(
+                "Stopped: the AI repeated a step that fails ({name}: {why}). Rephrase the request, or choose a larger model."
+            ));
+        }
+        text
+    }
+}
+
 fn run_steps(
     cfg: &AiSettings,
     history: &mut Vec<Value>,
@@ -670,6 +751,7 @@ fn run_steps(
         turn.images.clear();
     }
     let mut stream_err: Option<String> = None;
+    let mut repeats = Repeats::default();
     forget_old_images(history);
     match cfg.provider {
         Provider::Anthropic => {
@@ -682,7 +764,7 @@ fn run_steps(
             for _ in 0..MAX_STEPS {
                 let body = json!({
                     "model": cfg.model, "max_tokens": MAX_TOKENS, "system": SYSTEM, "stream": true,
-                    "tools": tool_defs(Provider::Anthropic, None), "messages": history,
+                    "tools": tool_defs(Provider::Anthropic, None, false), "messages": history,
                 });
                 let mut acc = AnthropicStream::default();
                 let answer = post(&url, &headers, &body, &mut |d| match acc.feed(d, emit) {
@@ -720,9 +802,10 @@ fn run_steps(
                         Some("tool_use") => {
                             let name = block["name"].as_str().unwrap_or("");
                             let (ok, out) = call_tool(exec, emit, name, &block["input"]);
+                            let text = repeats.result_text(name, &block["input"], ok, &out);
                             results.push(json!({
                                 "type": "tool_result", "tool_use_id": block["id"],
-                                "content": tool_result_text(&out), "is_error": !ok
+                                "content": text, "is_error": !ok
                             }));
                         }
                         _ => {}
@@ -733,6 +816,9 @@ fn run_steps(
                     return Ok(());
                 }
                 history.push(json!({"role": "user", "content": results}));
+                if let Some(m) = repeats.stop.take() {
+                    return Err(m);
+                }
             }
         }
         Provider::OpenaiCompatible => {
@@ -764,10 +850,14 @@ fn run_steps(
             for _ in 0..MAX_STEPS {
                 let mut body = json!({
                     "model": cfg.model, "messages": history, "stream": true,
-                    "tools": tool_defs(Provider::OpenaiCompatible, only.as_deref()),
+                    "tools": tool_defs(Provider::OpenaiCompatible, only.as_deref(), small),
                 });
                 if cfg.route == Some(Route::Local) {
                     body["chat_template_kwargs"] = json!({"enable_thinking": false});
+                }
+                if small {
+                    // Steadier tool calls than the server default (0.8).
+                    body["temperature"] = json!(SMALL_MODEL_TEMPERATURE);
                 }
                 let mut acc = OpenAiStream::default();
                 let answer = post(&url, &headers, &body, &mut |d| match acc.feed(d, emit) {
@@ -825,8 +915,12 @@ fn run_steps(
                         Value::String(s) => serde_json::from_str(s).unwrap_or(json!({})),
                         v => v.clone(),
                     };
-                    let (_, out) = call_tool(exec, emit, name, &args);
-                    history.push(json!({"role": "tool", "tool_call_id": c["id"], "content": tool_result_text(&out)}));
+                    let (ok, out) = call_tool(exec, emit, name, &args);
+                    let text = repeats.result_text(name, &args, ok, &out);
+                    history.push(json!({"role": "tool", "tool_call_id": c["id"], "content": text}));
+                }
+                if let Some(m) = repeats.stop.take() {
+                    return Err(m);
                 }
             }
         }
@@ -1544,6 +1638,66 @@ mod tests {
     }
 
     #[test]
+    fn a_repeated_failing_call_ends_the_turn() {
+        let mut cfg = AiSettings::local("qwen3.5-2b-q4km");
+        cfg.base_url = "http://127.0.0.1:9/v1".into();
+        let sent = RefCell::new(Vec::new());
+        let post = |_: &str,
+                    _: &[(String, String)],
+                    body: &Value,
+                    _: &mut dyn FnMut(&str) -> bool| {
+            sent.borrow_mut().push(body["messages"].clone());
+            Ok(Some(
+                json!({"choices": [{"message": {"role": "assistant", "content": null,
+                "tool_calls": [{"id": "c", "type": "function", "function": {"name": "create_walls", "arguments": "{\"points\": [\"0,0,0\"]}"}}]}}]}),
+            ))
+        };
+        let exec =
+            |_: &str, _: &Value| Err(json!({"error": "cannot read length \"0,0,0\" for points"}));
+        let mut history = Vec::new();
+        let r = run_turn(
+            &cfg,
+            &mut history,
+            &UserTurn::text("Tạo tường 5 m"),
+            &post,
+            &exec,
+            &mut |_| {},
+        );
+        let m = r.unwrap_err();
+        assert!(m.contains("repeated") && m.contains("create_walls"), "{m}");
+        assert_eq!(sent.borrow().len(), MAX_SAME_FAILURES);
+        // The second failure was flagged to the model.
+        let second = sent.borrow()[2].as_array().unwrap().last().unwrap().clone();
+        assert!(second["content"]
+            .as_str()
+            .unwrap()
+            .contains("already failed"));
+        // History stays well formed: the turn ends with an assistant note.
+        assert_eq!(history.last().unwrap()["role"], "assistant");
+    }
+
+    #[test]
+    fn optional_ids_are_dropped_required_ids_kept() {
+        let s = without_optional_ids(json!({
+            "type": "object",
+            "properties": {
+                "wall": {"type": "integer"}, "level": {"type": "integer"},
+                "elements": {"type": "array", "items": {"type": "integer"}},
+                "points": {"type": "array", "items": {"type": "array"}},
+                "height": {"type": ["number", "string"]}
+            },
+            "required": ["wall"]
+        }));
+        let mut keys: Vec<_> = s["properties"].as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["height", "points", "wall"]);
+        // No properties or no required list: unchanged or all ids dropped.
+        assert_eq!(without_optional_ids(json!({})), json!({}));
+        let s = without_optional_ids(json!({"properties": {"a": {"type": "integer"}}}));
+        assert_eq!(s["properties"], json!({}));
+    }
+
+    #[test]
     fn local_turns_send_few_tools_without_thinking_and_parse_text_calls() {
         let mut cfg = AiSettings::local("qwen3.5-4b-q4km");
         cfg.base_url = "http://127.0.0.1:9/v1".into();
@@ -1555,6 +1709,16 @@ mod tests {
             assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
             let n_tools = body["tools"].as_array().unwrap().len();
             assert!(n_tools <= SMALL_MODEL_TOOLS + 1, "{n_tools}");
+            assert_eq!(body["temperature"], SMALL_MODEL_TEMPERATURE);
+            let wall = body["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["function"]["name"] == "create_wall")
+                .unwrap();
+            let props = &wall["function"]["parameters"]["properties"];
+            assert!(props["start"].is_object() && props["height"].is_object());
+            assert!(props["wall_type"].is_null() && props["level"].is_null());
             let mut n = calls.borrow_mut();
             *n += 1;
             Ok(Some(if *n == 1 {
