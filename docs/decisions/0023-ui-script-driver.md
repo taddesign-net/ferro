@@ -91,3 +91,24 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
   button drawn elsewhere must be clicked by position.
 - A script holds window positions; a layout change can move targets. Prefer
   `click_registry` and viewport fractions.
+
+## Amendment (2026-11-25, Ribbon QA)
+
+- **More steps.** `hover id` moves the pointer over a recorded widget and
+  holds the next step for egui's tooltip delay plus 0.3 s of real time
+  (frames run unthrottled while the window is hidden, so frame counts are no
+  clock). `select category` selects every placed element of a stable
+  category name (types left out; `""` clears). `resize size [w, h]` sets the
+  window's inner size. `exercise place` expands, when it runs, into one
+  step per entry of a Ribbon tab (`tab:<name>`, `tab:contextual`), the Tool
+  Strip or the Quick Access Toolbar: an enabled entry is clicked and must
+  run (and start its tool), a disabled one is hovered for its reason and
+  clicked and must not run, a widget is opened; Esc follows each. `skip`
+  leaves entries out (native dialogs), `select` re-selects a category before
+  each entry, `shots` screenshots disabled reasons and widgets.
+- **`invoked` check.** `assert invoked` compares the registry entry the
+  latest `click_registry` ran (`registry::invoke`), `""` for none.
+- **Place-prefixed keys.** An entry drawn in several places is also recorded
+  as `ribbon:<id>`, `tool_strip:<id>` or `quick_access:<id>`.
+- **Covered targets.** `click_registry` fails when another window or popup
+  is drawn over the centre of its target, instead of clicking that window.

@@ -4,7 +4,58 @@
 use crate::app::FerroApp;
 use eframe::egui::{self, Key, RichText, Vec2};
 
+/// `w` first opened centred over the window, as Revit opens its dialogs
+/// (egui's default is the top-left corner, over the Ribbon).
+pub fn centred<'a>(w: egui::Window<'a>, ctx: &egui::Context) -> egui::Window<'a> {
+    w.pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(ctx.content_rect().center())
+}
+
+/// Closes one dialog.
+type CloseDialog = fn(&mut FerroApp);
+
+/// The dialogs Esc closes (Revit's Cancel), by window title, and how each
+/// closes. *Report a problem* is left out: Esc must not drop a typed report.
+const DIALOGS: &[(&str, CloseDialog)] = &[
+    ("Load Family", |a| a.manage.load_family_open = false),
+    ("Phases", |a| a.manage.phases_open = false),
+    ("Project Parameters", |a| a.manage.parameters_open = false),
+    ("Tag All Not Tagged", |a| a.manage.close_tag_all()),
+    ("Project settings", |a| a.project_settings = None),
+    ("About Ferro", |a| a.show_about = false),
+    ("Connect an AI agent", |a| a.show_agents = false),
+    ("AI settings (advanced)", |a| a.chat.show_settings = false),
+    ("New plugin", |a| a.plugins.new_name = None),
+    ("Plugins", |a| a.plugins.show_window = false),
+];
+
 impl FerroApp {
+    /// Esc with a dialog shown: close the topmost one and take the key, so
+    /// the same Esc does not also end the tool or clear the selection.
+    /// `false` when no dialog was shown.
+    pub(crate) fn escape_closes_dialog(&mut self, ctx: &egui::Context) -> bool {
+        if !ctx.input(|i| i.key_pressed(Key::Escape)) {
+            return false;
+        }
+        let top = ctx.memory(|m| {
+            m.layer_ids()
+                .filter(|l| m.areas().visible_last_frame(l))
+                // egui keys a window's area by `Id::unique(title.text())`.
+                .filter_map(|l| {
+                    DIALOGS
+                        .iter()
+                        .find(|(t, _)| egui::Id::unique(Some(*t)) == l.id)
+                })
+                .last()
+        });
+        let Some((_, close)) = top else {
+            return false;
+        };
+        close(self);
+        ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+        true
+    }
+
     /// The Project settings window: its edits run as commands (undoable).
     pub(crate) fn project_settings_window(&mut self, ctx: &egui::Context) {
         let Some(mut draft) = self.project_settings.take() else {
@@ -12,7 +63,7 @@ impl FerroApp {
         };
         let mut open = true;
         let mut cmds = Vec::new();
-        egui::Window::new("Project settings")
+        centred(egui::Window::new("Project settings"), ctx)
             .open(&mut open)
             .resizable(false)
             .show(ctx, |ui| cmds = draft.ui(ui, self.doc()));
@@ -32,11 +83,14 @@ impl FerroApp {
         };
         let mut keep = true;
         let crash = d.crash_file.is_some();
-        egui::Window::new(if crash {
-            "Ferro closed unexpectedly last time"
-        } else {
-            "Report a problem"
-        })
+        centred(
+            egui::Window::new(if crash {
+                "Ferro closed unexpectedly last time"
+            } else {
+                "Report a problem"
+            }),
+            ctx,
+        )
         .collapsible(false)
         .default_width(560.0)
         .show(ctx, |ui| {
@@ -144,7 +198,7 @@ impl FerroApp {
         self.project_settings_window(ctx);
         self.manage_windows(ctx);
         self.plugins_windows(ctx);
-        egui::Window::new("About Ferro").open(&mut self.show_about).resizable(false).show(ctx, |ui| {
+        centred(egui::Window::new("About Ferro"), ctx).open(&mut self.show_about).resizable(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 crate::logo::paint_logo(ui, 48.0);
                 ui.vertical(|ui| {
@@ -174,7 +228,7 @@ impl FerroApp {
             Some(p) => format!("Ferro Link is on (127.0.0.1:{p})."),
             None => "Ferro Link could not start; agents will work on their own copy.".into(),
         };
-        egui::Window::new("Connect an AI agent").open(&mut self.show_agents).resizable(true).show(ctx, |ui| {
+        centred(egui::Window::new("Connect an AI agent"), ctx).open(&mut self.show_agents).resizable(true).show(ctx, |ui| {
             ui.label(RichText::new(&link_note).strong());
             ui.label("Ferro speaks MCP. Add this server to Claude Desktop, Claude Code, Cursor or any MCP client:");
             let cfg = serde_json::json!({"mcpServers": {"ferro": {"command": mcp}}});

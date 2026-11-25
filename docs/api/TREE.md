@@ -782,7 +782,9 @@ Screen rects of the registry buttons and Ribbon tabs drawn in the last frames, s
 - fn `arrow_key` — The key of the arrow (list) part of split button `head`
 - fn `group_key` — The key of Ribbon group `caption` collapsed into one dropdown
 - fn `note` — Record that the widget `id` labelled `label` was drawn at `rect` (points),
+- fn `note_in` — [`note`], and also under `<place>:<id>` with no label, so a script can
 - fn `rect_of` — The on-screen rect of widget `id`, if it was drawn in the latest passes.
+- fn `covered_by` — The window or popup drawn over the centre of widget `id`, when one is
 - fn `find_label` — The on-screen widget whose label is `label` (ignoring case): its id and
 
 ### `ferro_app::ui::handles`
@@ -813,6 +815,7 @@ Windows that close the M7-17 registry gaps (ADR 0022 amendment 3): *Phases* (ren
 
 - struct `ManageWindows` — Open state and edit buffers of the windows.
 - fn `ManageWindows::open_tag_all` — Open *Tag All Not Tagged* with nothing chosen yet.
+- fn `ManageWindows::close_tag_all` — Close *Tag All Not Tagged* without tagging.
 - enum `Source` — Where a library family comes from.
 - struct `LibraryItem` — One family offered by *Load Family*.
 - fn `user_families_dir` — The user's families folder: `families` in the Ferro folder (honours
@@ -1115,11 +1118,20 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 
 Floating windows: command palette, problem report, project settings, About and *Connect an AI agent*.
 
+- fn `centred` — `w` first opened centred over the window, as Revit opens its dialogs
 
 ### `ferro_app::ui_script`
 
 UI script driver (ADR 0023, dev and QA only): with `FERRO_UI_SCRIPT` set, the app replays a JSON list of steps by injecting egui input events, takes real screenshots of the composited window into `FERRO_UI_OUT` and checks app state. The process exits 0 only when every step passed.
 
+
+### `ferro_app::ui_script::exercise`
+
+The `exercise` step of a UI script (ADR 0023): click every registry entry of one place (a Ribbon tab, the Tool Strip, the Quick Access Toolbar) in turn. An enabled entry must run when clicked (the `invoked` check, and the tool for a tool); a disabled one is hovered for its reason tooltip and must not run. Esc ends whatever an entry started before the next.
+
+- struct `Leaf` — One entry to click, and how to reach it.
+- fn `expand` — The `entry` steps of an `exercise` of `place`, and a summary for the log.
+- fn `entry_steps` — The plain steps that click `leaf` now, and a word for the log: an
 
 ### `ferro_app::ui_script::step`
 

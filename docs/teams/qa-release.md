@@ -52,12 +52,20 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   (`trackpad: true`: two-finger scrolling split over `frames` frames),
   `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
-  `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
-  `run_command command` (an `AnyCommand` object), `open path` (relative to the
-  script; a copy is opened), `screenshot name`, `assert` with any of
-  `selection_count`, `element_count`, `undo_label`, `redo_label` (the name people
-  read, "Move", as in the status bar), `tool_active`,
-  `edit_state` (`none`, `form`, `type`, `element`),
+  `wall`, a place-prefixed copy `ribbon:wall` / `tool_strip:move` /
+  `quick_access:undo`, a split head `walls` or its arrow `walls:arrow`, a
+  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; fails when
+  a window covers it), `click_label label`, `hover id` (rests for the tooltip
+  delay in real time), `select category` (every placed element of a stable
+  category name, `""` clears), `resize size [w, h]`, `exercise place [skip]
+  [select] [shots]` (clicks every entry of `tab:<name>`, `tab:contextual`,
+  `tool_strip` or `quick_access`: an enabled one must run, a disabled one is
+  hovered for its reason and must not), `run_command command` (an
+  `AnyCommand` object), `open path` (relative to the script; a copy is
+  opened), `screenshot name`, `assert` with any of `selection_count`,
+  `element_count`, `undo_label`, `redo_label` (the name people read, "Move",
+  as in the status bar), `tool_active`, `edit_state` (`none`, `form`, `type`,
+  `element`), `invoked` (the registry entry the latest click ran),
   `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
   since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
   above `max_ms`), and `quit`.
@@ -84,7 +92,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   `view_control_bar.json` (`vcb:<id>`, menu lines `vcb:item:<slug>`),
   `view_cube.json` (`view_cube:<cell>`, `view_cube:home`, `view_cube:menu`,
   `view_cube:item:<label>`; orbit styles, projection), `view_tabs.json`
-  (`view_tab:<label>`, `view_tab:new`; temporary isolate stays per view).
+  (`view_tab:<label>`, `view_tab:new`; temporary isolate stays per view),
+  `ribbon_*.json` (every tab at 1440 and 1024, every entry clicked, the
+  contextual tabs, the Mode group).
   Fixtures live in `qa/ui/fixtures/`.
 
 ## Never

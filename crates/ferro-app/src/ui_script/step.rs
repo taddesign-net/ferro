@@ -80,6 +80,9 @@ pub enum Check {
     ToolActive(String),
     /// The double-click editing state: `none`, `form`, `type` or `element`.
     EditState(String),
+    /// The registry entry the latest click ran (`""`: none since the
+    /// latest `click_registry` or `click_label`).
+    Invoked(String),
     /// No crash report was written since the script started.
     NoPanic,
 }
@@ -94,6 +97,7 @@ pub struct Checks {
     pub redo_label: Option<String>,
     pub tool_active: Option<String>,
     pub edit_state: Option<String>,
+    pub invoked: Option<String>,
     /// `true` checks that nothing panicked.
     #[serde(default)]
     pub no_panic: bool,
@@ -120,6 +124,9 @@ impl Checks {
         }
         if let Some(s) = &self.edit_state {
             v.push(Check::EditState(s.clone()));
+        }
+        if let Some(s) = &self.invoked {
+            v.push(Check::Invoked(s.clone()));
         }
         if self.no_panic {
             v.push(Check::NoPanic);
@@ -211,9 +218,38 @@ pub enum Step {
     /// Type `text` one character per key press (`\n` presses Enter).
     Text { text: String },
     /// Click the drawn button of registry entry `id`, or Ribbon tab `tab:<name>`.
+    /// Fails when a window or popup is drawn over it (the click would land there).
     ClickRegistry { id: String },
     /// Click the one drawn registry button or Ribbon tab labelled `label`.
     ClickLabel { label: String },
+    /// Move the pointer over registry entry `id` and keep it there for its
+    /// tooltip (a disabled button's reason is shown there): the next step
+    /// waits egui's tooltip delay in real time.
+    Hover { id: String },
+    /// Click every entry of `place` in turn and check that each runs:
+    /// `tab:<name>` (a Ribbon tab, `tab:contextual` included),
+    /// `tool_strip` or `quick_access`. See `ui_script::exercise`.
+    Exercise {
+        place: String,
+        /// Entry ids not to click (native file dialogs, quitting).
+        #[serde(default)]
+        skip: Vec<String>,
+        /// Category re-selected before each entry (for `tab:contextual`).
+        #[serde(default)]
+        select: Option<String>,
+        /// Screenshot each disabled entry's tooltip.
+        #[serde(default)]
+        shots: bool,
+    },
+    /// One entry of an `exercise`, written by the driver (never parsed):
+    /// it becomes plain steps when it runs, by the entry's state then.
+    #[serde(skip)]
+    Entry(super::exercise::Leaf),
+    /// Select every placed element of `category` (its stable name, `walls`);
+    /// `""` clears the selection.
+    Select { category: String },
+    /// Set the window's inner size, points.
+    Resize { size: [f32; 2] },
     /// Run an `AnyCommand` (`{"command": "<verb_noun>", ...}`) as one undo step.
     RunCommand { command: serde_json::Value },
     /// Open a project file (relative to the script's folder).
@@ -244,6 +280,11 @@ impl Step {
             Step::Text { .. } => "text",
             Step::ClickRegistry { .. } => "click_registry",
             Step::ClickLabel { .. } => "click_label",
+            Step::Hover { .. } => "hover",
+            Step::Exercise { .. } => "exercise",
+            Step::Entry(_) => "entry",
+            Step::Select { .. } => "select",
+            Step::Resize { .. } => "resize",
             Step::RunCommand { .. } => "run_command",
             Step::Open { .. } => "open",
             Step::Screenshot { .. } => "screenshot",

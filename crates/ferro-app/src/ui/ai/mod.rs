@@ -1086,7 +1086,7 @@ fn status_pill(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>
 /// while `app.chat.show_settings`.
 pub fn chat_settings_window(app: &mut FerroApp, ctx: &egui::Context) {
     let mut show = app.chat.show_settings;
-    egui::Window::new("AI settings (advanced)")
+    crate::ui::windows::centred(egui::Window::new("AI settings (advanced)"), ctx)
         .open(&mut show)
         .resizable(false)
         .show(ctx, |ui| {

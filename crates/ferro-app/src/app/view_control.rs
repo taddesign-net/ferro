@@ -286,6 +286,13 @@ impl FerroApp {
         self.session.doc().get(id)?.as_view().cloned()
     }
 
+    /// The categories the active view hides (Hide Category), sorted.
+    pub(crate) fn view_hidden_categories(&self) -> Vec<Category> {
+        self.active_view_data()
+            .map(|v| v.hidden_categories)
+            .unwrap_or_default()
+    }
+
     /// Why `e` is hidden by the active view's own settings (not the
     /// temporary state); `None` when the view shows it.
     pub(crate) fn hidden_by_view(&self, e: &Element) -> Option<HiddenBy> {

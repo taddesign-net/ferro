@@ -5,11 +5,13 @@
 use eframe::egui::{self, Id, Rect};
 use std::collections::HashMap;
 
-/// One recorded widget: its label, rect (points) and the pass it was drawn in.
+/// One recorded widget: its label, rect (points), the layer it was drawn
+/// on and the pass it was drawn in.
 #[derive(Clone, Debug)]
 struct Drawn {
     label: String,
     rect: Rect,
+    layer: egui::LayerId,
     pass: u64,
 }
 
@@ -65,6 +67,7 @@ pub fn note(ui: &egui::Ui, id: &str, label: &str, rect: Rect) {
         return;
     }
     let pass = ui.ctx().cumulative_pass_nr();
+    let layer = ui.layer_id();
     ui.ctx().data_mut(|d| {
         let r = d.get_temp_mut_or_default::<DrawnRects>(key());
         if r.on {
@@ -73,11 +76,20 @@ pub fn note(ui: &egui::Ui, id: &str, label: &str, rect: Rect) {
                 Drawn {
                     label: label.to_string(),
                     rect: shown,
+                    layer,
                     pass,
                 },
             );
         }
     });
+}
+
+/// [`note`], and also under `<place>:<id>` with no label, so a script can
+/// click the copy in one place (`tool_strip:move`, `ribbon:move`) when the
+/// same entry is drawn in several.
+pub fn note_in(ui: &egui::Ui, place: &str, id: &str, label: &str, rect: Rect) {
+    note(ui, id, label, rect);
+    note(ui, &format!("{place}:{id}"), "", rect);
 }
 
 fn fresh(ctx: &egui::Context) -> Vec<(String, Drawn)> {
@@ -101,6 +113,14 @@ pub fn rect_of(ctx: &egui::Context, id: &str) -> Option<Rect> {
         .into_iter()
         .find(|(k, _)| k == id)
         .map(|(_, w)| w.rect)
+}
+
+/// The window or popup drawn over the centre of widget `id`, when one is
+/// (a click there would land on it, not on the widget): its id.
+pub fn covered_by(ctx: &egui::Context, id: &str) -> Option<Id> {
+    let w = fresh(ctx).into_iter().find(|(k, _)| k == id)?.1;
+    let top = ctx.layer_id_at(w.rect.center())?;
+    (top != w.layer).then_some(top.id)
 }
 
 /// The on-screen widget whose label is `label` (ignoring case): its id and

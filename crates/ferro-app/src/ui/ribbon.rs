@@ -113,6 +113,9 @@ pub struct RibbonState {
     /// Points by which the shown tab overflowed the window last frame
     /// (0 when its groups fit, collapsed or not).
     pub overflow: f32,
+    /// Registry entries run so far (`registry::invoke`): a collapsed
+    /// group's dropdown closes once one inside it has run.
+    pub invoked: u64,
 }
 
 /// Select the contextual tab when the selection becomes non-empty, and go
@@ -666,7 +669,11 @@ fn entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str, look: Look) {
         return;
     };
     match e.run {
-        Run::Widget(draw) => return draw(app, ui, e),
+        Run::Widget(draw) => {
+            let r = ui.scope(|ui| draw(app, ui, e)).response.rect;
+            super::drawn::note_in(ui, "ribbon", e.id, e.label, r);
+            return;
+        }
         Run::Menu => return,
         _ => {}
     }
@@ -682,7 +689,7 @@ fn entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str, look: Look) {
         Look::Small | Look::Item => small_button(ui, e.icon, label, on, st.on),
         Look::Icon => icon_impl(ui, e.icon, on, st.on),
     };
-    super::drawn::note(ui, e.id, label, resp.rect);
+    super::drawn::note_in(ui, "ribbon", e.id, label, resp.rect);
     if resp
         .on_hover_text(&tip)
         .on_disabled_hover_text(&tip)
@@ -759,10 +766,9 @@ fn combo_slot(app: &mut FerroApp, ui: &mut egui::Ui, head: &str, items: &[&str])
         .truncate()
         .show_ui(ui, |ui| {
             for e in &entries {
-                if ui
-                    .selectable_label(e.state(app).on, e.search_label())
-                    .clicked()
-                {
+                let r = ui.selectable_label(e.state(app).on, e.search_label());
+                super::drawn::note_in(ui, "ribbon", e.id, e.search_label(), r.rect);
+                if r.clicked() {
                     pick = Some(*e);
                 }
             }
@@ -791,7 +797,7 @@ fn check_slot(app: &mut FerroApp, ui: &mut egui::Ui, id: &str) {
         )
         .on_hover_text(&tip)
         .on_disabled_hover_text(&tip);
-    super::drawn::note(ui, e.id, e.label, r.rect);
+    super::drawn::note_in(ui, "ribbon", e.id, e.label, r.rect);
     if r.clicked() {
         registry::invoke(app, e);
     }
@@ -951,7 +957,13 @@ fn collapsed_group(app: &mut FerroApp, ui: &mut egui::Ui, g: &RibbonGroup) -> f3
         "{}: the window is too narrow to show this panel",
         g.caption
     ));
+    // Open state of its own, not egui's one open popup: a dropdown inside
+    // the group (Curves > More) must open without closing the group.
+    let open_id = resp.id.with("group_open");
+    let mut open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false) ^ resp.clicked();
+    let before = app.ribbon.invoked;
     egui::Popup::menu(&resp)
+        .open_bool(&mut open)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.horizontal_top(|ui| {
@@ -959,6 +971,9 @@ fn collapsed_group(app: &mut FerroApp, ui: &mut egui::Ui, g: &RibbonGroup) -> f3
                 draw_group(app, ui, g);
             });
         });
+    // Revit closes the slide-out once a command in it runs.
+    let open = open && app.ribbon.invoked == before;
+    ui.data_mut(|d| d.insert_temp(open_id, open));
     let (sep, _) = ui.allocate_exact_size(Vec2::new(GROUP_SEP, BODY + CAPTION), Sense::hover());
     ui.painter().vline(
         sep.center().x,
@@ -1261,13 +1276,14 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
             continue;
         };
         if let Run::Widget(draw) = e.run {
-            draw(app, ui, e);
+            let r = ui.scope(|ui| draw(app, ui, e)).response.rect;
+            super::drawn::note_in(ui, "quick_access", e.id, e.label, r);
             continue;
         }
         let st = e.state(app);
         let on = st.enabled.is_ok() && (live || e.id == "undo");
         let resp = tool_strip::icon_button(ui, e.icon, st.on, on, 22.0);
-        super::drawn::note(ui, e.id, e.label, resp.rect);
+        super::drawn::note_in(ui, "quick_access", e.id, e.label, resp.rect);
         if resp.on_hover_text(e.tooltip(app)).clicked() && on {
             registry::invoke(app, e);
         }

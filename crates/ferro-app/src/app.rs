@@ -1157,7 +1157,10 @@ impl FerroApp {
                 };
                 self.path = if is_json { None } else { Some(p.clone()) };
                 self.selection.clear();
-                self.active_level = None;
+                // Work on the first level, as a new project does: level-based
+                // Ribbon entries (Structural Column, Roof by Extrusion, the
+                // foundations) need one.
+                self.active_level = self.doc().levels().first().map(|e| e.id);
                 self.camera.zoom_extents(scene::doc_bounds(self.doc()));
                 // A file with views opens in its first view.
                 self.reset_views();
@@ -1318,6 +1321,9 @@ impl FerroApp {
         let typing = ctx.egui_wants_keyboard_input();
         let (cmd, shift) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift));
         let pressed = |k: Key| ctx.input(|i| i.key_pressed(k));
+        if self.escape_closes_dialog(ctx) {
+            return;
+        }
         // Esc twice within a second stops a running script (even in a text
         // box: the user always can).
         if pressed(Key::Escape) && !self.script_wait.asking() {

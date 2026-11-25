@@ -541,7 +541,7 @@ impl FerroApp {
         };
         let mut open = true;
         let mut create = false;
-        egui::Window::new("New plugin")
+        crate::ui::windows::centred(egui::Window::new("New plugin"), ctx)
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -662,7 +662,7 @@ impl FerroApp {
         let mut toggle: Option<(PathBuf, bool)> = None;
         let mut remove: Option<(PathBuf, String)> = None;
         let mut reveal: Option<PathBuf> = None;
-        egui::Window::new("Plugins")
+        crate::ui::windows::centred(egui::Window::new("Plugins"), ctx)
             .open(&mut open)
             .resizable(true)
             .default_width(460.0)

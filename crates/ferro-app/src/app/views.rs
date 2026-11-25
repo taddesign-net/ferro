@@ -426,11 +426,17 @@ impl FerroApp {
         }
     }
 
-    /// Show every element hidden in the active view.
+    /// Show every element and category hidden in the active view.
     pub(crate) fn unhide_all_in_view(&mut self) {
-        if !self.hidden.is_empty() {
-            self.edit_view(|c| c.unhide_all = true);
+        let cats = self.view_hidden_categories();
+        if self.hidden.is_empty() && cats.is_empty() {
+            return;
         }
+        let elements = !self.hidden.is_empty();
+        self.edit_view(|c| {
+            c.unhide_all = elements;
+            c.settings.unhide_categories = cats;
+        });
     }
 
     /// Hide or show the elements with `tag` in the active view.

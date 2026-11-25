@@ -72,16 +72,23 @@ use crate::app::FerroApp;
 use eframe::egui;
 use ferro_core::model::Category;
 
-/// The display name of `c`, as Revit shows it ("Walls", "Generic Models");
-/// never the stable key (`walls`), which stays for files and tools.
+/// How the UI writes category `c`: its stable name in title case, as Revit
+/// names categories ("Walls", "Structural Columns"); an MEP curve category
+/// is named by its curves ("Pipes", "Flex Ducts"). Never the stable key
+/// (`walls`), which stays for files and tools.
 pub fn category_label(c: Category) -> String {
-    c.to_string()
-        .split('_')
+    let name = c.to_string();
+    let name = match name.strip_suffix("_curves") {
+        Some(base) => format!("{base}s"),
+        None => name,
+    };
+    name.split('_')
         .map(|w| {
-            let mut ch = w.chars();
-            ch.next()
-                .map(|f| f.to_uppercase().chain(ch).collect::<String>())
-                .unwrap_or_default()
+            let mut cs = w.chars();
+            match cs.next() {
+                Some(f) => f.to_uppercase().chain(cs).collect::<String>(),
+                None => String::new(),
+            }
         })
         .collect::<Vec<_>>()
         .join(" ")
