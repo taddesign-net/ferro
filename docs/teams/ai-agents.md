@@ -50,6 +50,7 @@ MCP, tool schemas, Ferro Link, `run_python`, Python SDK, plugins, AI Console.
   - Hot reload polls once per second.
 - M5-14.6: every summary row carries `body`, so the SDK picks its wrapper in one call.
 - M7-10.6–.9: the guided setup is a pure state machine (`ui::ai::setup::next`) with side effects in the panel. A route counts as connected only after a test call (Claude / Codex: the agent's first Ferro Link call). Local AI runs `llama-server` as a child process; small models get at most 16 tools a message, and text tool calls are recovered.
+- M7-10.11–.14: a connection counts only after it is checked. `claude mcp add` refuses an existing entry, so remove first; `-e` takes several values, so `--env` goes after the server name; `claude mcp get ferro` starts the server and prints "Connected" or the spawn error. GUI apps don't get the shell's `PATH`: read the login shell's once, with a timeout. Pass `FERRO_HOME` to the registered server. Test with a scratch `HOME`, never the user's own Claude config.
 - M7-10: subscriptions are reached only through MCP registration (`claude mcp add`, `codex mcp add`, Claude Desktop config); Ferro never captures claude.ai / ChatGPT OAuth tokens or runs `claude -p` / `codex exec` as its backend, because Anthropic's and OpenAI's terms don't allow third-party apps to offer consumer-subscription login.
 
 ## Interfaces
@@ -70,6 +71,8 @@ cargo test -p ferro-tools
 cargo test -p ferro-app local_ai
 cargo test -p ferro-app setup
 cargo test -p ferro-app ux_one_ai_button -- --ignored
+FERRO_E2E_HOME=<scratch home, .local/bin/claude linked> cargo test -p ferro-app one_click_claude_code -- --ignored
+FERRO_HOME=<scratch> FERRO_E2E_LOCAL=qwen3.5-2b-q4km cargo test -p ferro-app local_ai_end_to_end -- --ignored --nocapture
 python3 -m unittest discover -s python/tests
 python3 scripts/gen_python.py --check
 cargo run -q -p ferro-mcp -- --tools-json

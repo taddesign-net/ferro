@@ -194,4 +194,121 @@ mod tests {
             .join(format!("llama-{}.tar.gz", manifest::RUNTIME_BUILD))
             .exists());
     }
+
+    /// The whole local AI route on this computer, with real downloads:
+    /// pinned runtime and model (sha256 checked) into `$FERRO_HOME/models`,
+    /// `llama-server` started, then one chat turn whose tool calls run on a
+    /// Ferro session through the same `ferro_tools::call` the app uses.
+    /// Needs the network and `FERRO_E2E_LOCAL` (a manifest id; the 2B is
+    /// 1.3 GB) with `FERRO_HOME` pointing at a scratch folder:
+    /// `FERRO_HOME=/tmp/x FERRO_E2E_LOCAL=qwen3.5-2b-q4km cargo test -p ferro-app local_ai_end_to_end -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn local_ai_end_to_end() {
+        use crate::ai::{AiSettings, ChatEvent, UserTurn};
+        use ferro_core::ops::{ExecContext, SequentialIds};
+        use ferro_core::{Document, Session};
+        use serde_json::Value;
+        let (Some(id), Some(_)) = (
+            std::env::var("FERRO_E2E_LOCAL").ok(),
+            std::env::var_os("FERRO_HOME"),
+        ) else {
+            eprintln!("FERRO_E2E_LOCAL / FERRO_HOME not set: skipped");
+            return;
+        };
+        let m = manifest::model(&id).expect("a manifest id");
+        let rt = manifest::this_runtime().expect("a runtime for this computer");
+        let dir = models_dir().unwrap();
+        let t = std::time::Instant::now();
+        let mut last = String::new();
+        let got = install(
+            &dir,
+            m,
+            rt,
+            dir.parent().and_then(probe::free_space),
+            &mut |e| {
+                let s = match &e {
+                    InstallEvent::Bytes { what, total, .. } => {
+                        format!("download {what} ({total} bytes)")
+                    }
+                    other => format!("{other:?}"),
+                };
+                if s != last {
+                    eprintln!("[{:>5.1}s] {s}", t.elapsed().as_secs_f32());
+                    last = s;
+                }
+                true
+            },
+        )
+        .expect("install");
+        eprintln!("[{:>5.1}s] installed {:?}", t.elapsed().as_secs_f32(), got);
+        let server = server::start(
+            &got.binary,
+            &got.model,
+            m.id,
+            &dir.join("llama-server.log"),
+            std::time::Duration::from_secs(300),
+        )
+        .expect("llama-server starts");
+        eprintln!(
+            "[{:>5.1}s] llama-server up at {}",
+            t.elapsed().as_secs_f32(),
+            server.base_url()
+        );
+        let mut cfg = AiSettings::local(m.id);
+        cfg.base_url = server.base_url();
+        let pong = crate::ai::ping(&cfg, &crate::ai::http_post).expect("ping");
+        eprintln!("ping -> {pong:?}");
+        let session = std::cell::RefCell::new(Session::new(
+            Document::new("E2E"),
+            Box::new(SequentialIds::new(1)),
+        ));
+        let exec = |name: &str, args: &Value| -> Result<Value, Value> {
+            let ctx = ExecContext {
+                actor: ferro_core::ops::Actor::agent(crate::ui::ai::CHAT_AGENT, m.id),
+                prompt: None,
+                timestamp_ms: 0,
+            };
+            ferro_tools::call(&mut session.borrow_mut(), &ctx, name, args).unwrap_or_else(|| {
+                Err(serde_json::json!({"error": format!("unknown tool: {name}")}))
+            })
+        };
+        let prompt = "Create a level at elevation 3000 mm.";
+        eprintln!("user: {prompt}");
+        let mut history = Vec::new();
+        let mut tools_ok = Vec::new();
+        crate::ai::run_turn(
+            &cfg,
+            &mut history,
+            &UserTurn::text(prompt),
+            &crate::ai::http_post,
+            &exec,
+            &mut |e| match e {
+                ChatEvent::ToolStart { name, args } => eprintln!("tool call: {name} {args}"),
+                ChatEvent::Tool {
+                    name, ok, result, ..
+                } => {
+                    eprintln!("tool result: {name} ok={ok} {result}");
+                    if ok {
+                        tools_ok.push(name);
+                    }
+                }
+                ChatEvent::Assistant(t) => eprintln!("assistant: {t}"),
+                _ => {}
+            },
+        )
+        .expect("the turn finishes");
+        eprintln!("[{:>5.1}s] done", t.elapsed().as_secs_f32());
+        assert!(
+            tools_ok.iter().any(|n| n == "create_level"),
+            "a create_level call ran: {tools_ok:?}"
+        );
+        let levels = session
+            .borrow()
+            .doc()
+            .elements()
+            .filter(|e| e.category == ferro_core::model::Category::Levels)
+            .count();
+        assert!(levels >= 1, "the session has the new level");
+    }
 }

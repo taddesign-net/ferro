@@ -34,15 +34,28 @@ pub enum Recommendation {
 /// Share of unified memory a model may use on Apple Silicon.
 const UNIFIED_SHARE: f64 = 0.70;
 
-/// The model for `hw`: 9B with at least 7 GB of GPU or unified memory,
-/// else 4B with 4 GB of GPU memory or 8 GB of RAM, else 2B (6 GB of RAM)
-/// with a warning, else none. Unknown memory picks 4B.
+/// RAM from which the 9B is the default even without a GPU, bytes.
+pub const CPU_9B_RAM: u64 = 16 * GB;
+
+/// The model for `hw`: the 9B is the default, with at least 7 GB of GPU or
+/// unified memory, or [`CPU_9B_RAM`] of RAM (then with a "slow on the
+/// processor" note); else 4B with 4 GB of GPU memory or 8 GB of RAM, else
+/// 2B (6 GB of RAM) with a warning, else none. Unknown memory picks 4B.
 pub fn recommend(hw: &Hardware) -> Recommendation {
     let gpu = hw.gpu.unwrap_or(0);
     if gpu >= QWEN35_9B.min_memory {
         return Recommendation::Model {
             model: &QWEN35_9B,
             warning: None,
+        };
+    }
+    if hw.ram.is_some_and(|r| r >= CPU_9B_RAM) {
+        return Recommendation::Model {
+            model: &QWEN35_9B,
+            warning: Some(
+                "No GPU was found, so answers come from the processor and may take a while. Pick Qwen3.5 4B under Advanced for faster answers."
+                    .into(),
+            ),
         };
     }
     let mem = gpu.max(hw.ram.unwrap_or(QWEN35_4B.min_memory * 2));
@@ -131,9 +144,36 @@ fn total_ram() -> Option<u64> {
     parse_meminfo_total(&t)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+fn total_ram() -> Option<u64> {
+    let out = std::process::Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory",
+        ])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_windows_ram(&String::from_utf8_lossy(&out.stdout))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn total_ram() -> Option<u64> {
     None
+}
+
+/// Bytes printed by `(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory`.
+#[cfg(any(windows, test))]
+pub fn parse_windows_ram(out: &str) -> Option<u64> {
+    out.lines()
+        .find_map(|l| l.trim().parse::<u64>().ok())
+        .filter(|&b| b > 0)
 }
 
 /// `MemTotal` of a `/proc/meminfo` text, bytes.
@@ -212,12 +252,21 @@ mod tests {
         assert_eq!(pick(hw(Some(16), Some(7))), QWEN35_9B.id);
         let just_under = Hardware {
             gpu: Some(7 * GB - 1),
-            ..hw(Some(16), None)
+            ..hw(Some(15), None)
         };
         assert_eq!(pick(just_under), QWEN35_4B.id);
-        // CPU-only 16 GB: the 4B, with a warning.
+        // CPU-only 16 GB: still the 9B (the default), with a warning.
         assert!(matches!(
             recommend(&hw(Some(16), None)),
+            Recommendation::Model { model, warning: Some(_) } if model.id == QWEN35_9B.id
+        ));
+        // Tolerance edge: just under 16 GB of RAM falls back to the 4B.
+        let ram_under = Hardware {
+            ram: Some(CPU_9B_RAM - 1),
+            ..hw(None, None)
+        };
+        assert!(matches!(
+            recommend(&ram_under),
             Recommendation::Model { model, warning: Some(_) } if model.id == QWEN35_4B.id
         ));
         // A 4 GB GPU runs the 4B without the CPU warning.
@@ -242,6 +291,9 @@ mod tests {
         assert_eq!(parse_meminfo_total("garbage"), None);
         assert_eq!(parse_nvidia_smi("8192\n24576\n"), Some(24576 * 1024 * 1024));
         assert_eq!(parse_nvidia_smi("No devices were found"), None);
+        assert_eq!(parse_windows_ram("17179869184\r\n"), Some(17_179_869_184));
+        assert_eq!(parse_windows_ram("\r\n"), None);
+        assert_eq!(parse_windows_ram("0"), None);
         assert_eq!(size_text(5_680_522_464), "5.7 GB");
         assert_eq!(size_text(16_820_228), "16 MB");
         assert!(fits_on_disk(None, 10 * GB));

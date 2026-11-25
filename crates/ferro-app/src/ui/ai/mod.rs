@@ -26,7 +26,7 @@ use crate::local_ai::{self, server::LocalServer, InstallEvent};
 use crate::theme;
 use attach::Attachment;
 use composer::{parse_slash, InputHistory, Slash};
-use connect::{AgentApp, Detected};
+use connect::Detected;
 use eframe::egui::{self, ColorImage, RichText, Stroke};
 use ferro_core::ElementId;
 use ferro_tools::link::AgentInfo;
@@ -80,8 +80,12 @@ enum Job {
     Attached(Result<Attachment, String>),
     /// A window screenshot to crop to the viewport (points rect, pixels per point).
     Shot(Arc<ColorImage>, egui::Rect, f32),
-    /// An MCP registration finished.
-    Registered(AgentApp, Result<String, String>),
+    /// The agent apps were looked up.
+    Detected(Detected),
+    /// A one-click connection and its checks finished.
+    Registered(Result<connect::Registered, String>),
+    /// Claude Desktop was restarted (or could not be).
+    Restarted(Result<(), String>),
     /// What this computer can run, and the user's Ollama models.
     Probed(local_ai::probe::Hardware, Option<Vec<String>>),
     /// Local AI install progress.
@@ -122,10 +126,14 @@ pub struct ConsoleState {
     pub install_cancel: Arc<AtomicBool>,
     /// Outcome of the last registration: success and message.
     pub connect_note: Option<(bool, String)>,
-    /// Claude Desktop config shown before writing: path and new text.
-    pub desktop_preview: Option<(PathBuf, String)>,
     /// A registration command is running.
     pub registering: bool,
+    /// The agent apps are being looked up.
+    pub detecting: bool,
+    /// When they were last looked up (the setup looks again while missing).
+    pub detected_at: Option<std::time::Instant>,
+    /// Claude Desktop is restarting.
+    pub restarting: bool,
     /// Highlighted entry of the open popup.
     pub popup_sel: usize,
     /// Input text the popup was closed for (Esc); it reopens when the text changes.
@@ -158,8 +166,10 @@ impl Default for ConsoleState {
             local_starting: false,
             install_cancel: Arc::new(AtomicBool::new(false)),
             connect_note: None,
-            desktop_preview: None,
             registering: false,
+            detecting: false,
+            detected_at: None,
+            restarting: false,
             popup_sel: 0,
             popup_dismissed: None,
             cursor: None,
@@ -180,7 +190,7 @@ impl ConsoleState {
             Some(a) => (a.name.clone(), a.version.clone()),
             None => ("agent".to_string(), String::new()),
         };
-        if name == CHAT_AGENT {
+        if name == CHAT_AGENT || name == connect::CHECK_CLIENT {
             return;
         }
         match self
@@ -274,9 +284,7 @@ pub(super) enum Request {
     ShowElement(ElementId),
     Setup(Event),
     LocalModel(&'static str),
-    PreviewDesktop,
-    WriteDesktop,
-    CancelDesktop,
+    RestartDesktop,
 }
 
 fn provider_name(p: Provider) -> &'static str {
@@ -438,10 +446,42 @@ fn poll_jobs(app: &mut FerroApp, ctx: &egui::Context) {
                 let cropped = Arc::new(img.region(&rect, Some(ppp)));
                 app.console.attach_image(ctx, "viewport.png", cropped);
             }
-            Job::Registered(which, r) => {
+            Job::Detected(det) => {
+                app.console.detecting = false;
+                app.console.detected_at = Some(std::time::Instant::now());
+                let found = match app.console.setup {
+                    Step::Sub(Route::Codex, _) => det.codex_cli.is_some(),
+                    _ => det.claude_cli.is_some(),
+                };
+                app.console.detected = Some(det);
+                setup_event(app, ctx, Event::Detected(found));
+            }
+            Job::Registered(r) => {
                 app.console.registering = false;
-                let r = r.map(|_| ()).map_err(|m| format!("{}: {m}", which.label()));
-                setup_event(app, ctx, Event::Registered(r));
+                let ev = match r {
+                    Ok(reg) => {
+                        app.console.connect_note = Some((true, reg.note));
+                        Event::Registered(Ok(reg.app))
+                    }
+                    Err(m) => {
+                        app.console.connect_note = None;
+                        Event::Registered(Err(m))
+                    }
+                };
+                setup_event(app, ctx, ev);
+            }
+            Job::Restarted(r) => {
+                app.console.restarting = false;
+                app.console.connect_note = Some(match r {
+                    Ok(()) => (
+                        true,
+                        format!(
+                            "Claude Desktop restarted. Say \"{}\" there.",
+                            connect::FIRST_PROMPT
+                        ),
+                    ),
+                    Err(m) => (false, format!("Could not restart Claude Desktop: {m}")),
+                });
             }
             Job::Probed(hw, models) => {
                 app.console.hardware = Some(hw);
@@ -516,46 +556,26 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
     match (&ev, &after) {
         (Event::Back, Step::Choose) | (Event::Change, Step::Choose) => {
             app.console.connect_note = None;
-            app.console.desktop_preview = None;
             if !matches!(before, Step::Done(_)) {
                 restore_settings(app);
             }
         }
-        (Event::Pick(r @ (Route::Claude | Route::Codex)), Step::Sub(..)) => {
-            let det = connect::detect();
-            let found = match r {
-                Route::Codex => det.codex_cli.is_some(),
-                _ => det.claude_cli.is_some(),
-            };
-            app.console.detected = Some(det);
-            app.console.setup = setup::next(after, Event::Detected(found));
+        (Event::Pick(Route::Claude | Route::Codex), Step::Sub(..)) => {
+            app.console.connect_note = None;
+            detect_agents(app, ctx);
         }
-        (Event::Register, Step::Sub(r, setup::Sub::Registering)) => {
-            let which = if *r == Route::Codex {
-                AgentApp::Codex
-            } else {
-                AgentApp::ClaudeCode
-            };
-            let det = app.console.detected.clone().unwrap_or_default();
-            let mcp = connect::mcp_server_path();
-            let call = match which {
-                AgentApp::Codex => det.codex_cli.map(|c| connect::codex_add(&c, &mcp)),
-                _ => det.claude_cli.map(|c| connect::claude_code_add(&c, &mcp)),
-            };
-            let Some(call) = call else {
-                app.console.setup = setup::next(
-                    app.console.setup.clone(),
-                    Event::Registered(Err(format!("{} was not found", which.label()))),
-                );
-                return;
-            };
+        (Event::Register(which), Step::Sub(_, setup::Sub::Registering)) => {
+            let (which, det) = (*which, app.console.detected.clone().unwrap_or_default());
             app.console.registering = true;
+            app.console.connect_note = None;
             spawn(
                 app,
-                Box::new(move || Job::Registered(which, connect::run(&call))),
+                Box::new(move || {
+                    Job::Registered(connect::register(which, &det, &connect::mcp_server_path()))
+                }),
             );
         }
-        (Event::Registered(Ok(())), Step::Sub(r, _)) => {
+        (Event::Registered(Ok(_)), Step::Sub(r, _)) => {
             app.chat.settings.route = Some(*r);
             save_settings(app);
         }
@@ -665,6 +685,32 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
         }
         _ => {}
     }
+}
+
+/// Look for the agent apps in the background (once at a time).
+fn detect_agents(app: &mut FerroApp, ctx: &egui::Context) {
+    if app.console.detecting {
+        return;
+    }
+    app.console.detecting = true;
+    let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(Job::Detected(connect::detect()));
+        repaint.request_repaint();
+    });
+}
+
+/// While the agent app is missing, look again every few seconds so an
+/// install is noticed without a click.
+fn poll_missing_agent(app: &mut FerroApp, ctx: &egui::Context) {
+    if !matches!(app.console.setup, Step::Sub(_, setup::Sub::Missing)) {
+        return;
+    }
+    let every = std::time::Duration::from_secs(3);
+    if app.console.detected_at.is_none_or(|t| t.elapsed() >= every) {
+        detect_agents(app, ctx);
+    }
+    ctx.request_repaint_after(every);
 }
 
 /// Start the local model server for `model_id` in the background.
@@ -807,41 +853,25 @@ fn run_action(app: &mut FerroApp, ctx: &egui::Context, a: Request) {
                 setup_event(app, ctx, ev);
             }
         }
-        Request::PreviewDesktop => {
+        Request::RestartDesktop => {
             let Some(path) = app
                 .console
                 .detected
                 .as_ref()
-                .and_then(|d| d.desktop_config.clone())
+                .and_then(|d| d.desktop_app.clone())
             else {
                 return;
             };
-            let old = std::fs::read_to_string(&path).ok();
-            match connect::desktop_config_with_ferro(old.as_deref(), &connect::mcp_server_path()) {
-                Ok(text) => app.console.desktop_preview = Some((path, text)),
-                Err(m) => app.console.connect_note = Some((false, m)),
+            if app.console.restarting {
+                return;
             }
+            app.console.restarting = true;
+            let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(Job::Restarted(connect::restart_desktop(&path)));
+                repaint.request_repaint();
+            });
         }
-        Request::WriteDesktop => {
-            if let Some((path, text)) = app.console.desktop_preview.take() {
-                app.console.connect_note = Some(match connect::write_with_backup(&path, &text) {
-                    Ok(()) => {
-                        app.chat.settings.route = Some(Route::Claude);
-                        save_settings(app);
-                        app.console.setup = Step::Sub(Route::Claude, setup::Sub::Waiting);
-                        (
-                            true,
-                            format!(
-                                "Ferro was added to {0}. Quit and reopen {0} to load it.",
-                                AgentApp::ClaudeDesktop.label()
-                            ),
-                        )
-                    }
-                    Err(m) => (false, format!("Could not write {}: {m}", path.display())),
-                });
-            }
-        }
-        Request::CancelDesktop => app.console.desktop_preview = None,
     }
 }
 
@@ -856,9 +886,13 @@ pub fn ai_console(app: &mut FerroApp, ui: &mut egui::Ui) {
     }
     poll_jobs(app, &ctx);
     ensure_local_server(app, &ctx);
+    poll_missing_agent(app, &ctx);
     if matches!(
         app.console.setup,
-        Step::Sub(_, setup::Sub::Waiting | setup::Sub::Found)
+        Step::Sub(
+            _,
+            setup::Sub::Waiting(_) | setup::Sub::Found | setup::Sub::Missing
+        )
     ) && !app.console.agents.is_empty()
     {
         setup_event(app, &ctx, Event::AgentSeen);
@@ -1321,7 +1355,16 @@ mod tests {
             Step::Choose,
             Step::Sub(Route::Codex, setup::Sub::Missing),
             Step::Sub(Route::Claude, setup::Sub::Registering),
-            Step::Sub(Route::Claude, setup::Sub::Waiting),
+            Step::Sub(Route::Claude, setup::Sub::Detecting),
+            Step::Sub(Route::Claude, setup::Sub::Missing),
+            Step::Sub(
+                Route::Claude,
+                setup::Sub::Waiting(connect::AgentApp::ClaudeCode),
+            ),
+            Step::Sub(
+                Route::Claude,
+                setup::Sub::Waiting(connect::AgentApp::ClaudeDesktop),
+            ),
             Step::Sub(Route::Claude, setup::Sub::Failed("x".into())),
             Step::Local(setup::Local::Probing),
             Step::Local(setup::Local::Plan(plan)),
@@ -1400,5 +1443,117 @@ mod tests {
         frame(&mut app, vec![key(Key::Enter)]);
         assert!(app.chat.lines.is_empty());
         frame(&mut app, vec![]);
+    }
+
+    /// The one-click Claude Code connection through the panel's own code,
+    /// against the real `claude` CLI, started the way the Finder starts an
+    /// app: `PATH=/usr/bin:/bin`, so `claude` is only found in the user's
+    /// install folders. Needs `FERRO_E2E_HOME`: a scratch home whose
+    /// `.local/bin/claude` links to a real Claude Code (its `~/.claude.json`
+    /// is written there, not in the real home), and a built `ferro-mcp`
+    /// (`cargo build -p ferro-mcp`). Skips without it:
+    /// `FERRO_E2E_HOME=… cargo test -p ferro-app one_click_claude_code -- --ignored`.
+    #[cfg(unix)]
+    #[test]
+    #[ignore]
+    fn one_click_claude_code_end_to_end() {
+        let Some(home) = std::env::var_os("FERRO_E2E_HOME").map(PathBuf::from) else {
+            eprintln!("FERRO_E2E_HOME is not set: skipped");
+            return;
+        };
+        // ferro-mcp is looked for next to the running binary (here deps/).
+        let exe = std::env::current_exe().unwrap();
+        let deps = exe.parent().unwrap();
+        let mcp = deps.join("ferro-mcp");
+        let built = deps.parent().unwrap().join("ferro-mcp");
+        assert!(built.is_file(), "build ferro-mcp first");
+        let _ = std::fs::remove_file(&mcp);
+        std::os::unix::fs::symlink(&built, &mcp).unwrap();
+        std::env::set_var("HOME", &home);
+        std::env::set_var("FERRO_HOME", home.join("fh"));
+        std::env::set_var("PATH", "/usr/bin:/bin");
+        std::env::set_var("SHELL", "/bin/sh");
+        let _ = std::process::Command::new(home.join(".local/bin/claude"))
+            .args(["mcp", "remove", "--scope", "user", "ferro"])
+            .output();
+        let ctx = egui::Context::default();
+        let mut app = FerroApp::with_context(&ctx, None);
+        app.console.setup_loaded = true;
+        let frame = |app: &mut FerroApp| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(420.0, 700.0),
+                )),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| ai_console(app, ui));
+            out.textures_delta.clear();
+        };
+        let wait = |app: &mut FerroApp, done: &dyn Fn(&Step) -> bool| {
+            let t = std::time::Instant::now();
+            while !done(&app.console.setup) && t.elapsed().as_secs() < 120 {
+                frame(app);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        };
+        setup_event(&mut app, &ctx, Event::Pick(Route::Claude));
+        wait(&mut app, &|s| {
+            !matches!(s, Step::Sub(_, setup::Sub::Detecting))
+        });
+        assert_eq!(
+            app.console.setup,
+            Step::Sub(Route::Claude, setup::Sub::Found)
+        );
+        let cli = app
+            .console
+            .detected
+            .as_ref()
+            .and_then(|d| d.claude_cli.clone());
+        assert_eq!(cli, Some(home.join(".local/bin/claude")));
+        run_action(
+            &mut app,
+            &ctx,
+            Request::Setup(Event::Register(connect::AgentApp::ClaudeCode)),
+        );
+        wait(&mut app, &|s| !s.busy());
+        let note = app.console.connect_note.clone();
+        eprintln!("step: {:?}\nnote: {note:?}", app.console.setup);
+        assert_eq!(
+            app.console.setup,
+            Step::Sub(
+                Route::Claude,
+                setup::Sub::Waiting(connect::AgentApp::ClaudeCode)
+            )
+        );
+        let note = note.map(|n| n.1).unwrap_or_default();
+        assert!(note.contains("Claude Code lists Ferro"), "{note}");
+        assert!(note.contains("Ferro Link answers"), "{note}");
+        // Registered with FERRO_HOME so it reaches this window.
+        let out = std::process::Command::new(home.join(".local/bin/claude"))
+            .args(["mcp", "get", "ferro"])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        eprintln!("{text}");
+        assert!(text.contains("FERRO_HOME="), "{text}");
+        assert!(text.contains("Connected"), "{text}");
+        // Clicking again replaces the entry instead of failing.
+        setup_event(&mut app, &ctx, Event::Back);
+        setup_event(&mut app, &ctx, Event::Pick(Route::Claude));
+        wait(&mut app, &|s| {
+            !matches!(s, Step::Sub(_, setup::Sub::Detecting))
+        });
+        run_action(
+            &mut app,
+            &ctx,
+            Request::Setup(Event::Register(connect::AgentApp::ClaudeCode)),
+        );
+        wait(&mut app, &|s| !s.busy());
+        assert!(matches!(
+            app.console.setup,
+            Step::Sub(_, setup::Sub::Waiting(_))
+        ));
+        let _ = std::fs::remove_file(&mcp);
     }
 }
