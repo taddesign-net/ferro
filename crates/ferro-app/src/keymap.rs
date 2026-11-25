@@ -104,6 +104,13 @@ pub enum Target {
     CurveOffset,
     CurveRebuild,
     CurveDivide,
+    /// MEP routing tools (ADR 0019 §13): Revit `PI`, `DT`, `CT`, `CN`, `FP`, `FD`.
+    Pipe,
+    Duct,
+    CableTray,
+    Conduit,
+    FlexPipe,
+    FlexDuct,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -117,7 +124,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 65] = [
+    pub const ALL: [Target; 71] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -183,6 +190,12 @@ impl Target {
         Target::CurveOffset,
         Target::CurveRebuild,
         Target::CurveDivide,
+        Target::Pipe,
+        Target::Duct,
+        Target::CableTray,
+        Target::Conduit,
+        Target::FlexPipe,
+        Target::FlexDuct,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -239,6 +252,12 @@ impl Target {
             Target::CurveOffset => ToolKind::CurveOffset,
             Target::CurveRebuild => ToolKind::CurveRebuild,
             Target::CurveDivide => ToolKind::CurveDivide,
+            Target::Pipe => ToolKind::Pipe,
+            Target::Duct => ToolKind::Duct,
+            Target::CableTray => ToolKind::CableTray,
+            Target::Conduit => ToolKind::Conduit,
+            Target::FlexPipe => ToolKind::FlexPipe,
+            Target::FlexDuct => ToolKind::FlexDuct,
             Target::Hide
             | Target::UnhideAll
             | Target::TemporaryHide
@@ -401,6 +420,13 @@ const REVIT: &[(&str, Target)] = &[
     ("OC", Target::CurveOffset),
     ("RB", Target::CurveRebuild),
     ("DV", Target::CurveDivide),
+    // Revit's MEP codes (ADR 0019 §13).
+    ("PI", Target::Pipe),
+    ("DT", Target::Duct),
+    ("CT", Target::CableTray),
+    ("CN", Target::Conduit),
+    ("FP", Target::FlexPipe),
+    ("FD", Target::FlexDuct),
     ("DELETE", Target::Delete),
 ];
 

@@ -126,6 +126,7 @@ fn ctx_at<'a>(
         material: None,
         editing: None,
         sub: &[],
+        connector: None,
     }
 }
 

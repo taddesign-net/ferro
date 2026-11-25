@@ -48,6 +48,10 @@ skeleton only, **planned** nothing yet.
 | Room | [room](room.md) | drawing-tools | RM | partial |
 | Text | [text-note](text-note.md) | drawing-tools | TX | partial |
 | Dimension | [dimension](dimension.md) | drawing-tools | DM | partial |
+| Pipe / Flex Pipe | [pipe](pipe.md) | drawing-tools | PI / FP | partial |
+| Duct / Flex Duct | [duct](duct.md) | drawing-tools | DT / FD | partial |
+| Cable Tray | [cable-tray](cable-tray.md) | drawing-tools | CT | partial |
+| Conduit | [conduit](conduit.md) | drawing-tools | CN | partial |
 | Subtract / Unite / Intersect | [solid-booleans](solid-booleans.md) | drawing-tools | SU / UN / IN | ok |
 | Cut Geometry | [cut-geometry](cut-geometry.md) | drawing-tools | CG | ok |
 | Join / Unjoin / Switch Join Order | [join-geometry](join-geometry.md) | drawing-tools | JG / UJ / SJ | ok |
@@ -72,7 +76,7 @@ A tool declares its methods as a `DrawingMethod` table (ADR 0012 §2) in
 `DrawPlane`, Planar mode, finish, VCB) is `tools/method.rs`, and its pure
 helpers are `ferro_snap::{draw_plane, level_infer, vcb}`. Done for Wall,
 Floor, Level, Column, Beam, Grid, Reference Plane, Roof, Ceiling, Stair,
-Railing, Room, Text and Dimension; the Form tools (Line … Polygon) still
+Railing, Room, Text, Dimension and the MEP tools (`tools/mep.rs`); the Form tools (Line … Polygon) still
 use the older one-plane state machine below.
 Each element's target methods are its catalog row (walls and floors: ADR 0012 §9 / §10). A brief's last section lists
 only that tool's gaps and links the row; it never re-lists the methods.

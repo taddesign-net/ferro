@@ -74,6 +74,7 @@ impl H {
             material: None,
             editing: None,
             sub: &[],
+            connector: None,
         }
     }
     /// A click on a snapped point (used as it is).

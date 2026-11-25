@@ -402,8 +402,19 @@ pub fn handle_keys(app: &mut FerroApp, ctx: &egui::Context) -> bool {
     for ev in &events {
         match ev {
             egui::Event::Text(t) => {
+                let mut to_vcb = false;
                 for c in t.chars() {
-                    if app.search.is_open() {
+                    if to_vcb {
+                        app.vcb.push(c);
+                    } else if c == '=' && app.search.is_open() && app.command_active() {
+                        // A field name typed during a command (`o=3000`,
+                        // `h=2400`, ADR 0012 §5) is a value, not a search.
+                        app.vcb = std::mem::take(&mut app.search.query);
+                        app.vcb.push('=');
+                        app.search.close();
+                        to_vcb = true;
+                        used = true;
+                    } else if app.search.is_open() {
                         if c != ' ' {
                             app.search.query.push(c);
                             app.search.times.push(now);

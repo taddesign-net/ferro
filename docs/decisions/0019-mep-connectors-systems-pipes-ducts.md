@@ -684,3 +684,56 @@ Decisions taken while building the core, to review with the wave:
   connectors (§7.1 Direct), `place_family_instance` `connect` (§12.3),
   insulation as `IfcCovering`, Revit import of MEP, drawing tools, System
   Browser, coarse single-line display.
+
+## Amendment 2 (2026-11-25, M7-14.14 drawing tools)
+
+Decisions taken while building the routing tools, to review with the wave:
+
+- **Methods.** The four rigid tools have, in Tab order, `<tool>.chain`
+  (§12 method 1), `<tool>.points_3d` (method 2), the new
+  **`<tool>.riser`** (a foot pick, then the top by a click on the vertical
+  plane, `o=` or a length; one vertical curve; owner request "vertical riser
+  by typed elevation") and `<tool>.from_connector` (method 3). A first pick
+  on an open connector or a curve body works in every method, so method 3
+  only adds the refusal of other starts. The flex tools have
+  `flex_pipe.points` / `flex_duct.points` only (§12.2); a first or last
+  pick on a connector makes the spline tangent to it. Methods 4–6 and the
+  flex `from_connector` / `pick_curve` keys stay reserved for later leaves.
+- **Work plane.** The work plane of `chain` (and the default plane of
+  every first pick) is the level plus the Options Bar *Middle elevation*;
+  after a pick it is the last pick's height while *Inherit elevation* is
+  on. Typing `o=` mid-run adds a pick straight above or below the last one
+  (Revit's offset change), and sets the middle elevation.
+- **Connector snapping** lives in `ferro_snap::connector`: the open
+  connectors of the document (no MEP connection row uses them) of the
+  tool's domain, within 12 screen pixels, nearer the camera on a tie,
+  suppressed while a direction lock holds. A hovered rigid curve of the
+  tool's domain gives the point of its centre line nearest the cursor ray;
+  ending there sends `end: {element}` (split + tee, §7.5), starting there
+  `start: {element}`.
+- **Routing rules of the tool** (the command is unchanged): a run that
+  starts or ends on a *family* connector (not a curve end) goes along the
+  connector's axis first, as far as the next pick or at least 1.5 × the
+  nominal size (150 mm minimum), because `connect` refuses an end off the
+  axis (§7.4); in `chain`, a curve body at another height is reached by a
+  vertical drop; collinear picks merge into one curve; a pick that turns
+  the run back on itself and segments shorter than `SHORT_CURVE_TOL` are
+  refused in the preview.
+- **Size.** *Inherit size* (default on) takes the start connector's size;
+  otherwise the Options Bar size, else the type default. Typed `d=`, `w=`,
+  `h=`, a pair `w,h` (rectangular tools), `s=` and `t=` change the Options
+  Bar values; `s=` takes `1%`, `1:100`, an angle, or a bare number read as a
+  percentage, negative for up, `0` for off; trays and conduits refuse it.
+- **Finish and cancel.** FE, Enter, ✓ or a double-click finish the run;
+  Esc cancels it, never finishes. The tool stays after a run (Revit); the
+  Options Bar shows no Chain toggle for it.
+- **Value box.** During a command, a letter followed by `=` (`o=`, `h=`,
+  `d=`) goes to the value box instead of type-to-search.
+- **Ribbon.** *Systems* tab: HVAC (Duct, Flex Duct), Plumbing & Piping
+  (Pipe, Flex Pipe), Electrical (Cable Tray, Conduit), all large buttons as
+  in Revit; Fittings (Caps, Regenerate). Keymap `PI`, `DT`, `CT`, `CN`,
+  `FP`, `FD`. The four sample-run palette entries are replaced by the
+  tools.
+- **Not yet:** methods 4–6, accessory snap-into-curve (§12.3), edit grips
+  and `+` drags (§12.4), a sloped run that ends on a connector (the slope
+  moves the end off it and the command refuses).

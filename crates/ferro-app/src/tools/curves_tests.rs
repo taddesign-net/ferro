@@ -45,6 +45,7 @@ impl H {
             material: None,
             editing: None,
             sub: &[],
+            connector: None,
         }
     }
     fn snap(p: Point3, kind: SnapKind, element: Option<ElementId>) -> SnapResult {

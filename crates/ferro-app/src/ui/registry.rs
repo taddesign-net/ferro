@@ -766,7 +766,6 @@ const FRAMING: &str = "Trusses and braces need structural framing types (ADR 001
 const REINFORCEMENT: &str = "Reinforcement needs its own ADR (structural detailing)";
 const FITTING: &str =
     "Fittings are placed at run ends automatically; placing one by hand needs fitting families (ADR 0019)";
-const FLEX: &str = "M7-14.14 MEP drawing tools: flex routing and connect (ADR 0019)";
 const MEP_FAMILY: &str =
     "MEP equipment needs loadable MEP families with connectors (ADR 0019 follow-up)";
 const DIMENSIONS: &str = "Angular, radial and spot dimensions need an ADR 0016 amendment";
@@ -1174,42 +1173,36 @@ pub const ENTRIES: &[RegistryEntry] = &[
         mcp: &["set_parameter_definition"],
         ..E
     },
-    // Systems (ADR 0019)
+    // Systems (ADR 0019 §12, §13): the MEP routing tools.
     RegistryEntry {
-        id: "duct",
-        label: "Duct",
-        icon: Icon::Duct,
-        tip: "Duct run 400 × 200 with an elbow, 3 m above the active level",
-        run: Create("duct"),
+        tip: "Duct: click points of a run (fittings are placed at the turns); a + connector or a duct joins it",
         mcp: &["create_duct"],
-        ..E
+        ..tool("duct", "Duct", Icon::Duct, Target::Duct)
     },
     RegistryEntry {
-        id: "pipe",
-        label: "Pipe",
-        icon: Icon::Pipe,
-        tip: "Pipe run DN 50 with an elbow, 2.7 m above the active level",
-        run: Create("pipe"),
+        tip: "Pipe: click points of a run (elbows and tees are placed for you); a + connector or a pipe joins it",
         mcp: &["create_pipe"],
-        ..E
+        ..tool("pipe", "Pipe", Icon::Pipe, Target::Pipe)
     },
     RegistryEntry {
-        id: "cable_tray",
-        label: "Cable Tray",
-        icon: Icon::CableTray,
-        tip: "Cable tray 300 × 100, 3 m above the active level",
-        run: Create("cable_tray"),
+        tip: "Cable tray: click points of a run; fittings at the turns",
         mcp: &["create_cable_tray"],
-        ..E
+        ..tool("cable_tray", "Cable Tray", Icon::CableTray, Target::CableTray)
     },
     RegistryEntry {
-        id: "conduit",
-        label: "Conduit",
-        icon: Icon::Conduit,
-        tip: "Conduit Ø20 run with an elbow, 2.7 m above the active level",
-        run: Create("conduit"),
+        tip: "Conduit: click points of a run; bends at the turns",
         mcp: &["create_conduit"],
-        ..E
+        ..tool("conduit", "Conduit", Icon::Conduit, Target::Conduit)
+    },
+    RegistryEntry {
+        tip: "Flex duct: a spline through clicked points, tangent to the connectors it joins",
+        mcp: &["create_flex_duct"],
+        ..tool("flex_duct", "Flex Duct", Icon::FlexDuct, Target::FlexDuct)
+    },
+    RegistryEntry {
+        tip: "Flex pipe: a spline through clicked points, tangent to the connectors it joins",
+        mcp: &["create_flex_pipe"],
+        ..tool("flex_pipe", "Flex Pipe", Icon::FlexPipe, Target::FlexPipe)
     },
     RegistryEntry {
         id: "mep_caps",
@@ -2131,10 +2124,8 @@ pub const ENTRIES: &[RegistryEntry] = &[
     pending("area_reinforcement", "Area", Icon::Rebar, REINFORCEMENT),
     pending("path_reinforcement", "Path", Icon::Rebar, REINFORCEMENT),
     pending("duct_fitting", "Duct Fitting", Icon::Fitting, FITTING),
-    pending("flex_duct", "Flex Duct", Icon::Flex, FLEX),
     pending("air_terminal", "Air Terminal", Icon::AirTerminal, MEP_FAMILY),
     pending("pipe_fitting", "Pipe Fitting", Icon::Fitting, FITTING),
-    pending("flex_pipe", "Flex Pipe", Icon::Flex, FLEX),
     pending("plumbing_fixture", "Plumbing Fixture", Icon::Fixture, MEP_FAMILY),
     pending("electrical_equipment", "Equipment", Icon::Equipment, MEP_FAMILY),
     pending("lighting_fixture", "Lighting Fixture", Icon::Light, MEP_FAMILY),
@@ -2953,7 +2944,7 @@ const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 
 #[cfg_attr(not(test), allow(dead_code))]
 const MEP_TOOLS_GAP: Elsewhere =
-    Elsewhere::Gap("M7-14.14 MEP drawing tools: flex routing and connect (ADR 0019)");
+    Elsewhere::Gap("M7-14.14 MEP drawing tools: Connect Into, method 4 (ADR 0019 §12)");
 
 /// Every MCP tool without a registry entry, and where it lives instead.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -3067,8 +3058,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("set_flex_duct_type", TYPE),
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
-    ("create_flex_pipe", MEP_TOOLS_GAP),
-    ("create_flex_duct", MEP_TOOLS_GAP),
     ("connect_mep", MEP_TOOLS_GAP),
     (
         "create_mep_system",

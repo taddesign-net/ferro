@@ -318,6 +318,8 @@ pub struct FerroApp {
     pub(crate) texture: Option<egui::TextureId>,
     pub(crate) scene: SceneCache,
     pub(crate) snap_scene: Option<(Document, Vec<ElementId>, SnapScene)>,
+    /// Open MEP connectors of the snap document, for the MEP tools (ADR 0019 §12).
+    pub(crate) connector_scene: Option<(Document, ferro_snap::connector::ConnectorScene)>,
     pub(crate) selection: HashSet<ElementId>,
     /// View > Show voids: draw voids that have cut (hidden by default, as
     /// Revit; a void still shows when it or what it cuts is selected).
@@ -485,6 +487,7 @@ impl FerroApp {
             texture: None,
             scene: SceneCache::default(),
             snap_scene: None,
+            connector_scene: None,
             selection: HashSet::new(),
             show_voids: false,
             vcb: String::new(),
@@ -1562,9 +1565,14 @@ impl FerroApp {
                 material: self.material,
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
+                connector: None,
             };
             self.tool.typed(&text, &ctx)
         };
+        // Typed MEP fields (d=, o=, s=, t=) are Options Bar values.
+        if crate::tools::MepTool::of(self.tool.kind).is_some() {
+            self.tool_options.mep.clone_from(&self.tool.opts.mep);
+        }
         match ev {
             Ok(ToolEvent::Commit(c)) => {
                 if self.run(c) {

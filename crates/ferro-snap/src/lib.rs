@@ -8,6 +8,7 @@
 //! Snap tolerance is in **screen pixels** and never mixed with kernel
 //! tolerances (D-06). Pure and deterministic; AI tools can use it too.
 
+pub mod connector;
 pub mod curves;
 pub mod draw_plane;
 pub mod level_infer;

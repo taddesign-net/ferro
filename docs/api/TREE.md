@@ -430,7 +430,6 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
 - fn `ToolKind::is_bim`
-- fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
 - fn `ToolKind::label`
 - enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
 - fn `ToolOption::label` — Label shown in the Options Bar.
@@ -447,7 +446,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `align_edge_normal`
 - fn `ToolState::new`
 - fn `ToolState::is_active`
-- fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
+- fn `ToolState::awaiting_confirm` — A Mirror or Align result waits as a ghost for a click or Enter (ADR 0017 amendment).
 - fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
 - fn `ToolState::ghosts_preview` — The preview is drawn as a ghost beside the unchanged original (transform tools).
 - fn `ToolState::marks` — Align / Mirror references to highlight: picked (`true`) and hovered (`false`).
@@ -468,20 +467,9 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
-- fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
+- fn `ToolState::confirm` — Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
-
-### `ferro_app::tools::curves`
-
-Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawing methods in Tab order (line / polyline, arcs, circles, interpolated and control-point curves) and the pick-based curve edit tools (Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset Curve, Rebuild, Divide). Each runs on the shared method engine (ADR 0012), so the preview is the command run on a copy and the finish ends in one named command. Values come from the Options Bar ([`CurveOptions`]); a typed number sets the tool's main value (radius, distance, length).
-
-- struct `CurveOptions` — The Options Bar values of the curve tools (app state, never saved).
-- fn `methods_of` — The methods of a curve tool; `None` for other tools.
-- fn `options` — What the Options Bar shows for a curve tool.
-- fn `value_label` — The main value a typed bare length sets, with its label.
-- fn `offset_side` — The offset plane of a model curve for a side point `side`, the signed
-- fn `ToolState::curve_marks` — The model curves to highlight for a curve edit tool: those picked
 
 ### `ferro_app::tools::draw_plane`
 
@@ -503,6 +491,24 @@ Pure geometry helpers of the drawing tools (mm, radians).
 
 - fn `offset_polyline` — `points` (plan, mm) moved sideways by `d` mm, to the left of the drawing
 - fn `constrained` — `v` kept along its largest component only (Options Bar *Constrain*).
+
+### `ferro_app::tools::mep`
+
+The MEP routing tools (ADR 0019 §12, amendment 2): Pipe, Duct, Cable Tray, Conduit, Flex Pipe and Flex Duct. They run on the drawing-method engine (`method.rs`): the picks become one `create_<noun>` command whose preview, run on a copy of the document, shows the run with its fittings (preview = execute). This module supplies the methods, the Options Bar values, the connector and curve-body picks, the typed fields (`d=`, `w=`, `h=`, `o=`, `s=`, `t=`) and the routing rules that turn picks into run points: an approach along a family connector's axis, a drop onto a curve body in plan, collinear picks merged.
+
+- enum `MepTool` — One of the six MEP routing tools.
+- fn `MepTool::of` — The MEP tool a tool kind is, if it is one.
+- fn `MepTool::index` — Position in [`MepTool::ALL`] and in `ToolOptions::mep`.
+- fn `MepTool::category` — The category of the curves this tool draws.
+- fn `MepTool::domain` — The connector domain the tool connects to.
+- fn `MepTool::is_flex` — Flex tools draw one interpolated curve instead of a run.
+- fn `MepTool::has_system` — Pipes, ducts and flex carry a system type; trays and conduits do not.
+- fn `MepTool::has_slope` — Rigid pipes and ducts may slope (ADR 0019 §8 `ferro.mep.slope`).
+- enum `SlopeMode` — Slope of a run in the Options Bar (Revit *Slope off / up / down*).
+- struct `MepOptions` — The Options Bar values of one MEP tool (app state, never saved).
+- fn `MepOptions::for_tool` — The defaults of one tool.
+- fn `default_options` — The Options Bar values of every MEP tool, by [`MepTool::index`].
+- fn `methods_of` — The methods of an MEP tool kind; empty for other tools.
 
 ### `ferro_app::tools::method`
 
@@ -784,6 +790,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
+- enum `CurveEdit` — A model curve edit of the Curves menu: each runs its `verb_curves`
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
 - fn `AppCommand::ordinal` — Variant number, one per variant (the registry test checks that
@@ -809,8 +816,6 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - struct `RibbonGroup` — A Ribbon group: caption and columns, shown when `when` holds.
 - struct `TabLayout` — The groups of one Ribbon tab.
 - const `SELECT_GROUP` — The group at the start of every tab: Modify ends the running command.
-- fn `finishing` — Something is in progress that Finish (FE, Enter) would finish.
-- const `MODE_GROUP` — Revit's *Mode* group after Select while a command or edit mode runs: Finish.
 - const `RIBBON` — Every Ribbon tab and its groups (the contextual tab last).
 - fn `groups_of` — The groups of `tab`.
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
@@ -897,7 +902,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 
 - const `WIDTH` — Width of the strip, points.
 - fn `is_drawing_tool` — Whether `k` is a drawing tool of the strip (gated by [`drawing_enabled`]).
-- fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
+- fn `drawing_enabled` — Drawing tools are enabled while a Form is edited or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
@@ -929,9 +934,7 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
-- fn `free_target` — The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
-- fn `edits_directly` — Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
-- fn `auto_edit_freely` — Before the first click of a direct-edit tool on the edited parametric
+- fn `free_target` — The one edited parametric wall or floor that the banner's *Edit freely* would freeze.
 - fn `edit_freely` — Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
 - fn `banner` — The banner at the top centre of the viewport while something is
 - fn `banner_bottom` — Bottom of the banner drawn by [`banner`] in a viewport whose top is
@@ -3538,7 +3541,6 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - fn `Axis::dir`
 - enum `SnapKind`
 - fn `SnapKind::label` — Label shown next to the cursor (SketchUp style).
-- fn `SnapKind::is_point` — Whether a tool uses the snapped point as it is (every kind but
 - struct `SnapResult`
 - struct `Ray` — A picking ray in model space.
 - fn `Ray::at`
@@ -3548,20 +3550,21 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapEdge`
 - struct `SnapTriangle`
 - struct `SnapScene` — Snappable geometry extracted from a document.
-- fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
-- fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
+- fn `SnapScene::from_document` — Build from all Forms except `exclude` (e.g. the element being moved).
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).
 - struct `SnapSettings` — Snap settings (UI-level).
 - fn `ray_triangle` — Möller–Trumbore ray / triangle intersection; returns the ray parameter.
 - fn `snap` — Find the snapped point for a cursor position.
 
-### `ferro_snap::curves`
+### `ferro_snap::connector`
 
-Snaps on model curves (ADR 0014 §8.6): the exact curves a scene keeps for `Tangent` and `PerpendicularFoot` from the anchor, and the fixed points of a curve (`Endpoint`, length `Midpoint`, `Center`, `Quadrant`, `Knot`). Pure; lengths in mm.
+Connector snapping (ADR 0019 §12): the open connectors of MEP elements (curve ends, fittings, equipment, fixtures) as snap candidates for the MEP routing tools, drawn as `+` glyphs and picked within a screen-pixel tolerance like any point snap (D-60). Pure and deterministic.
 
-- struct `SnapCurve` — One exact curve of a model curve chain, kept for anchor snaps.
-- fn `curve_points` — The fixed snap points of one curve of `element`: both ends
-- fn `anchor_points` — Points of `c` where the line from `anchor` is tangent to it
+- struct `OpenConnector` — An open connector: no MEP connection row uses it.
+- struct `ConnectorScene` — The open connectors of a document, in element then index order.
+- fn `ConnectorScene::from_document` — Every open connector of `doc` except those of `exclude`.
+- fn `ConnectorScene::of_domain` — The open connectors of one domain.
+- fn `snap_connector` — The open connector of `domain` nearest the cursor within `tolerance_px`
 
 ### `ferro_snap::draw_plane`
 

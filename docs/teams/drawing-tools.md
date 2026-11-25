@@ -39,6 +39,9 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-19.3: while a text note waited for its text, letters opened type-to-search and Space ended the command (Select); text entry now keeps every key (`FerroApp::text_entry`). Test: `ux_esc_cancels_while_fe_and_enter_finish`.
 - M7-7.11.11: a `Fixed` method only checks its picks when it commits, so the curve edit builds also refuse a wrong first pick while previewing (the cursor says why at once). A typed number on a curve edit sets the value and commits with the cursor as the last pick.
 - Wave 4: worktrees share one `CARGO_TARGET_DIR` and cargo names path crates by their workspace-relative path, so another worktree's build can leave a stale `.rmeta` that looks fresh (clippy then reports missing items that exist). Touch the changed sources before the final checks.
+- M7-14.14: on a level work plane, a Blue-axis inference from the last pick projected onto that pick, so a click below a riser was dropped; axis snaps along the plane's normal are ignored when the plane projects. Test: `typing_o_mid_run_adds_a_riser`.
+- M7-14.14: during a command `o=3000` opened type-to-search at `o`; a letter followed by `=` now goes to the value box. Test: `ux_pipe_tool_riser_finish_and_connector`.
+- M7-14.14: in the headless harness a click less than egui's double-click time before the next press turns that press into a double-click (finish), losing a pick; wait 10 frames between them.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.
