@@ -111,8 +111,13 @@ impl Checks {
 pub enum Step {
     /// Let `n` frames pass.
     WaitFrames { n: u32 },
-    /// Wait until no script, AI request, drag or scroll is running.
-    WaitIdle,
+    /// Wait until no script, AI request or AI setup job (detecting,
+    /// registering, downloading, starting, testing), drag or scroll is
+    /// running; fail after `timeout_s` seconds (default: 600 frames).
+    WaitIdle {
+        #[serde(default)]
+        timeout_s: Option<u64>,
+    },
     /// Move the pointer.
     Move { at: At },
     /// Press and release a mouse button.
@@ -179,7 +184,7 @@ impl Step {
     pub fn kind(&self) -> &'static str {
         match self {
             Step::WaitFrames { .. } => "wait_frames",
-            Step::WaitIdle => "wait_idle",
+            Step::WaitIdle { .. } => "wait_idle",
             Step::Move { .. } => "move",
             Step::Click { .. } => "click",
             Step::DoubleClick { .. } => "double_click",

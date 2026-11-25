@@ -259,3 +259,17 @@ fn png_round_trips_size() {
     assert_eq!((back.width(), back.height()), (4, 3));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn wait_idle_takes_an_optional_frame_limit() {
+    let steps =
+        step::parse(r#"[{"do": "wait_idle"}, {"do": "wait_idle", "timeout_s": 90}]"#).unwrap();
+    assert_eq!(steps[0], Step::WaitIdle { timeout_s: None });
+    assert_eq!(
+        steps[1],
+        Step::WaitIdle {
+            timeout_s: Some(90)
+        }
+    );
+    assert!(step::parse(r#"[{"do": "wait_idle", "frames": 3}]"#).is_err());
+}

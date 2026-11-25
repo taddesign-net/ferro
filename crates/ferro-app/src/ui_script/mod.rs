@@ -46,7 +46,7 @@ pub struct ScriptRun {
     input: VecDeque<Vec<Event>>,
     settle: u32,
     shot: Option<PendingShot>,
-    idle: Option<(u32, u32)>,
+    idle: Option<(u32, u32, Option<Instant>)>,
     failed: usize,
     finished: bool,
     exit: Arc<AtomicI32>,
@@ -176,9 +176,12 @@ impl ScriptRun {
             self.settle -= 1;
             return;
         }
-        if let Some((waited, quiet)) = self.idle {
+        if let Some((waited, quiet, max)) = self.idle {
             let busy = app.python.is_some()
                 || app.chat.busy
+                || app.console.setup.busy()
+                || app.console.detecting
+                || app.console.local_starting
                 || ctx.dragged_id().is_some()
                 || ctx.input(|i| i.smooth_scroll_delta != Vec2::ZERO);
             let quiet = if busy { 0 } else { quiet + 1 };
@@ -186,11 +189,11 @@ impl ScriptRun {
             if quiet >= IDLE_FRAMES {
                 self.idle = None;
                 self.result(i, "wait_idle", Ok(format!("{waited} frames")));
-            } else if waited >= MAX_WAIT_FRAMES {
+            } else if max.map_or(waited >= MAX_WAIT_FRAMES, |d| Instant::now() >= d) {
                 self.idle = None;
                 self.result(i, "wait_idle", Err("still busy".into()));
             } else {
-                self.idle = Some((waited + 1, quiet));
+                self.idle = Some((waited + 1, quiet, max));
                 return;
             }
         }
@@ -223,8 +226,9 @@ impl ScriptRun {
                 self.result(i, kind, Ok(format!("{n}")));
                 return false;
             }
-            Step::WaitIdle => {
-                self.idle = Some((0, 0));
+            Step::WaitIdle { timeout_s } => {
+                let deadline = timeout_s.map(|s| Instant::now() + Duration::from_secs(s));
+                self.idle = Some((0, 0, deadline));
                 return false;
             }
             Step::Move { at } => at.resolve(vp).map(|p| vec![vec![Event::PointerMoved(p)]]),

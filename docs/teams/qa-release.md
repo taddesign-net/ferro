@@ -47,14 +47,17 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - Under the hood: `FERRO_UI_SCRIPT=<script.json> FERRO_UI_OUT=<dir> ferro`, with a
   scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
-  `wait_idle`, `move at`, `click at [button] [mods]`, `double_click at`,
+  `wait_idle [timeout_s]` (until no script, AI request or AI setup job runs;
+  `timeout_s` for downloads and local models), `move at`, `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle]`, `key name [mods]`,
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
   `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
   `run_command command` (an `AnyCommand` object), `open path` (relative to the
   script; a copy is opened), `screenshot name`, `assert` with any of
   `selection_count`, `element_count`, `undo_label`, `redo_label`, `tool_active`,
-  `no_panic: true`, and `quit`.
+  `no_panic: true`, and `quit`. AI Console widgets are recorded by label
+  (`Use Claude`, `Advanced`, `Download local AI`, `AI input`, `Accept`,
+  `New chat`, ...) for `click_label`.
 - Positions are window points `[x, y]` or `{"viewport": [fx, fy]}` (fractions of
   the viewport). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
   `shift`, `alt`.

@@ -5,7 +5,7 @@
 //! the panel performs the side effects each event asks for.
 
 use super::connect::{self, AgentApp};
-use super::view::{assistant_row, big_button, small_link};
+use super::view::{assistant_row, big_button, small_link, tag};
 use super::Request;
 use crate::ai::{AiSettings, Route};
 use crate::app::FerroApp;
@@ -412,21 +412,33 @@ fn ferro_says(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 
 /// A large filled button for the one action of a step.
 fn primary_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> bool {
+    primary_button_as(ui, text, text, enabled)
+}
+
+/// [`primary_button`] recorded for the UI script driver as `key` (for a
+/// label that carries a changing size).
+fn primary_button_as(ui: &mut egui::Ui, text: &str, key: &str, enabled: bool) -> bool {
     let t = theme::of(ui);
-    ui.add_enabled(
+    let r = ui.add_enabled(
         enabled,
         egui::Button::new(RichText::new(text).size(14.0).color(t.on_accent))
             .fill(t.accent)
             .corner_radius(8.0)
             .min_size(egui::vec2(ui.available_width().min(320.0), 34.0)),
-    )
-    .clicked()
+    );
+    tag(ui, &r, key).clicked()
+}
+
+/// A plain button, recorded for the UI script driver.
+fn button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let r = ui.button(text);
+    tag(ui, &r, text)
 }
 
 fn spinner_line(ui: &mut egui::Ui, text: &str) {
     ui.horizontal(|ui| {
         ui.add(egui::Spinner::new().size(14.0));
-        ui.label(text);
+        ui.add(egui::Label::new(text).wrap());
     });
 }
 
@@ -445,7 +457,13 @@ fn route_label(r: Route) -> &'static str {
 }
 
 fn back_link(ui: &mut egui::Ui, step: &Step, actions: &mut Vec<Request>) {
-    if !step.busy() && small_link(ui, "← Other ways to connect").clicked() {
+    if step.busy() {
+        return;
+    }
+    let t = theme::of(ui);
+    let text = "← Other ways to connect";
+    let r = ui.add(egui::Button::new(RichText::new(text).size(11.0).color(t.primary)).frame(false));
+    if tag(ui, &r, text).clicked() {
         actions.push(Request::Setup(Event::Back));
     }
 }
@@ -453,10 +471,11 @@ fn back_link(ui: &mut egui::Ui, step: &Step, actions: &mut Vec<Request>) {
 /// An "Advanced" fold with technical details.
 fn advanced(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
     let t = theme::of(ui);
-    egui::CollapsingHeader::new(RichText::new("Advanced").small().color(t.text_weak))
+    let r = egui::CollapsingHeader::new(RichText::new("Advanced").small().color(t.text_weak))
         .id_salt(("ai_setup_advanced", id))
         .default_open(false)
         .show(ui, add);
+    tag(ui, &r.header_response, "Advanced");
 }
 
 /// Draw the setup as chat messages.
@@ -558,9 +577,7 @@ fn subscription(
             install_steps(ui, cli_app, !has_desktop);
             if r == Route::Claude
                 && !has_desktop
-                && ui
-                    .button("Get Claude Desktop instead (no Terminal)")
-                    .clicked()
+                && button(ui, "Get Claude Desktop instead (no Terminal)").clicked()
             {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(
                     AgentApp::ClaudeDesktop.install_page(),
@@ -579,7 +596,7 @@ fn subscription(
             if primary_button(ui, &format!("Add Ferro to {}", cli_app.label()), true) {
                 actions.push(Request::Setup(Event::Register(cli_app)));
             }
-            if has_desktop && ui.button("Add Ferro to Claude Desktop").clicked() {
+            if has_desktop && button(ui, "Add Ferro to Claude Desktop").clicked() {
                 actions.push(Request::Setup(Event::Register(AgentApp::ClaudeDesktop)));
             }
             if let Some(cli) = &cli {
@@ -648,7 +665,7 @@ fn install_steps(ui: &mut egui::Ui, a: AgentApp, primary: bool) {
     let open = if primary {
         primary_button(ui, &format!("Install {}", a.label()), true)
     } else {
-        ui.button(format!("Install {}", a.label())).clicked()
+        button(ui, &format!("Install {}", a.label())).clicked()
     };
     if open {
         ui.ctx().open_url(egui::OpenUrl::new_tab(a.install_page()));
@@ -714,15 +731,14 @@ fn local(app: &mut FerroApp, ui: &mut egui::Ui, l: &Local, actions: &mut Vec<Req
             } else {
                 format!("Download local AI ({})", size_text(p.need))
             };
-            if primary_button(ui, &label, fits) {
+            if primary_button_as(ui, &label, "Download local AI", fits) {
                 actions.push(Request::Setup(Event::Download));
             }
-            if !fits && ui.button("Check again").clicked() {
+            if !fits && button(ui, "Check again").clicked() {
                 actions.push(Request::Setup(Event::Pick(Route::Local)));
             }
             if let Some(o) = &p.ollama {
-                if ui
-                    .button(format!("Use my Ollama instead ({o})"))
+                if button(ui, &format!("Use my Ollama instead ({o})"))
                     .on_hover_text("Ollama is running on this computer")
                     .clicked()
                 {
@@ -733,7 +749,8 @@ fn local(app: &mut FerroApp, ui: &mut egui::Ui, l: &Local, actions: &mut Vec<Req
                 ui.label(RichText::new("Model").small().color(t.text_weak));
                 for e in manifest::MODELS.iter() {
                     let label = format!("{} · {}", e.label, size_text(e.size_bytes));
-                    if ui.radio(e.id == p.model, label).clicked() && e.id != p.model {
+                    let r = ui.radio(e.id == p.model, label);
+                    if tag(ui, &r, e.label).clicked() && e.id != p.model {
                         actions.push(Request::LocalModel(e.id));
                     }
                 }
@@ -786,7 +803,7 @@ fn local(app: &mut FerroApp, ui: &mut egui::Ui, l: &Local, actions: &mut Vec<Req
                     .small()
                     .color(t.text_weak),
             );
-            if ui.button("Pause").clicked() {
+            if button(ui, "Pause").clicked() {
                 actions.push(Request::Setup(Event::Pause));
             }
         }

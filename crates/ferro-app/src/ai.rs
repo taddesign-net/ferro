@@ -248,6 +248,22 @@ Check the model with list_elements before editing when you need ids. Your change
 user as a proposal they accept or reject; keep each request focused and explain briefly what you did. \
 Answer in the user's language. Images the user attaches may be captures of the Ferro viewport.";
 
+/// Added to [`SYSTEM`] for a small local model, which otherwise asks for
+/// coordinates or guesses ids (a level id as `wall_type`) and wanders.
+const SMALL_MODEL_SYSTEM: &str = " Act at once with sensible defaults instead of asking: \
+put new elements at the origin [0, 0, 0] going along +X; a \"5 m wall\" is 5 m long (end 5000 mm \
+from start) with the default height. Leave out optional ids (wall_type, level, material) unless the \
+user named one or list_elements gave it to you. Do one thing per request, then stop and say what you did.";
+
+/// The system prompt for `cfg`.
+fn system_prompt(cfg: &AiSettings) -> String {
+    if cfg.is_small_local() {
+        format!("{SYSTEM}{SMALL_MODEL_SYSTEM}")
+    } else {
+        SYSTEM.to_string()
+    }
+}
+
 /// Most model ↔ tool round trips per user message.
 const MAX_STEPS: usize = 24;
 /// Longest tool result sent back to the model, in characters.
@@ -721,7 +737,7 @@ fn run_steps(
         }
         Provider::OpenaiCompatible => {
             if history.is_empty() {
-                history.push(json!({"role": "system", "content": SYSTEM}));
+                history.push(json!({"role": "system", "content": system_prompt(cfg)}));
             }
             history.push(user_message(Provider::OpenaiCompatible, &turn));
             let url = format!("{base}/chat/completions");
