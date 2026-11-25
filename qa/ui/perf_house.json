@@ -220,7 +220,7 @@
   },
   {
    "do": "pinch",
-   "factor": 1.04,
+   "factor": 2.19,
    "at": {
     "viewport": [
      0.45,
@@ -231,7 +231,7 @@
   },
   {
    "do": "pinch",
-   "factor": 0.96,
+   "factor": 0.442,
    "at": {
     "viewport": [
      0.45,

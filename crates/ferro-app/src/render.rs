@@ -68,6 +68,9 @@ pub struct Renderer {
     mesh_pipeline: wgpu::RenderPipeline,
     /// Faces that do not hide what is behind them (X-ray style).
     xray_pipeline: wgpu::RenderPipeline,
+    /// Overlay faces: like X-ray, pulled slightly towards the camera so
+    /// they win against the model faces they lie on.
+    overlay_pipeline: wgpu::RenderPipeline,
     line_pipeline: wgpu::RenderPipeline,
     globals: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
@@ -201,6 +204,14 @@ impl Renderer {
                     slope_scale: -2.0,
                     clamp: 0.0,
                 },
+                false,
+            ),
+            overlay_pipeline: pipeline(
+                "vs_overlay",
+                "fs_mesh",
+                wgpu::PrimitiveTopology::TriangleList,
+                "overlay faces",
+                Default::default(),
                 false,
             ),
             line_pipeline: pipeline(
@@ -369,7 +380,7 @@ impl Renderer {
             pass.set_bind_group(0, &self.overlay_bind_group, &[]);
             // Overlay faces are translucent highlights: depth-tested, but
             // they never hide the overlay lines drawn after them.
-            pass.set_pipeline(&self.xray_pipeline);
+            pass.set_pipeline(&self.overlay_pipeline);
             if let Some((buf, n)) = &overlay_tris {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);

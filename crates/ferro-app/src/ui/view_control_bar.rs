@@ -82,7 +82,14 @@ fn bar(id: &str) -> &'static RegistryEntry {
 /// A bar control whose feature is not built: its entry's pending reason.
 fn pending(app: &FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
     let why = e.state(app).enabled.err().unwrap_or_default();
-    icon_button(ui, e.icon, false, false, e.label, why);
+    let r = icon_button(ui, e.icon, false, false, e.label, why);
+    note(ui, e.id, e.label, &r);
+}
+
+/// Record bar control `id` for the UI script driver (ADR 0023) as
+/// `vcb:<id>`, so scripts click it without coordinates.
+fn note(ui: &egui::Ui, id: &str, label: &str, r: &egui::Response) {
+    super::drawn::note(ui, &format!("vcb:{id}"), label, r.rect);
 }
 
 /// The bar's frame.
@@ -169,16 +176,34 @@ fn menu(resp: &egui::Response, content: impl FnOnce(&mut egui::Ui)) {
         .show(content);
 }
 
-/// One menu line; disabled ones carry their reason.
+/// One menu line; disabled ones carry their reason. Recorded for the UI
+/// script driver as `vcb:item:<slug>`: the label in lower case, each run of
+/// other characters one `_` (`vcb:item:reset_temporary_hide_isolate`).
 fn item(ui: &mut egui::Ui, label: &str, checked: bool, enabled: bool, reason: &str) -> bool {
     let text = if checked {
         format!("● {label}")
     } else {
         format!("   {label}")
     };
-    ui.add_enabled(enabled, egui::Button::new(text).frame(false))
-        .on_disabled_hover_text(reason)
-        .clicked()
+    let r = ui
+        .add_enabled(enabled, egui::Button::new(text).frame(false))
+        .on_disabled_hover_text(reason);
+    let key = format!("item:{}", slug(label));
+    note(ui, &key, label, &r);
+    r.clicked()
+}
+
+/// `label` in lower case with each run of non-alphanumerics one `_`.
+fn slug(label: &str) -> String {
+    let mut out = String::new();
+    for c in label.chars() {
+        if c.is_alphanumeric() {
+            out.extend(c.to_lowercase());
+        } else if !out.is_empty() && !out.ends_with('_') {
+            out.push('_');
+        }
+    }
+    out.trim_end_matches('_').to_string()
 }
 
 /// Draw the bar for the active View.
@@ -212,6 +237,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let r = text_button(ui, &format!("1:{scale}"), false, !perspective)
         .on_hover_text(bar("view_scale").tip)
         .on_disabled_hover_text(PERSPECTIVE_REASON);
+    note(ui, "view_scale", "", &r);
     menu(&r, |ui| {
         for s in SCALES {
             if item(ui, &format!("1:{s}"), s == scale, true, "") {
@@ -230,6 +256,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         &format!("{}: {}", bar("detail_level").label, d.label()),
         "",
     );
+    note(ui, "detail_level", bar("detail_level").label, &r);
     menu(&r, |ui| {
         for l in DetailLevel::ALL {
             if item(ui, l.label(), l == d, true, "") {
@@ -248,6 +275,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         &format!("{}: {}", bar("display_style").label, s.label()),
         "",
     );
+    note(ui, "display_style", bar("display_style").label, &r);
     menu(&r, |ui| {
         for st in [
             DisplayStyle::Wireframe,
@@ -270,11 +298,15 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     // 6, 7. Crop view, show crop region.
     let (crop, region) = app.crop_state();
     let e = bar("crop_view");
-    if icon_button(ui, e.icon, crop, !is_3d, e.tip, CROP_REASON).clicked() {
+    let r = icon_button(ui, e.icon, crop, !is_3d, e.tip, CROP_REASON);
+    note(ui, e.id, e.label, &r);
+    if r.clicked() {
         acts.push(Act::Crop(false, !crop));
     }
     let e = bar("show_crop_region");
-    if icon_button(ui, e.icon, region, !is_3d, e.tip, CROP_REASON).clicked() {
+    let r = icon_button(ui, e.icon, region, !is_3d, e.tip, CROP_REASON);
+    note(ui, e.id, e.label, &r);
+    if r.clicked() {
         acts.push(Act::Crop(true, !region));
     }
 
@@ -286,6 +318,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let picked = !app.selection.is_empty();
     let e = bar("hide_isolate");
     let r = icon_button(ui, e.icon, t.is_active(), true, e.tip, "");
+    note(ui, e.id, e.label, &r);
     menu(&r, |ui| {
         let need = "Select elements first";
         for (id, act) in [
@@ -329,6 +362,7 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         "Reveal hidden elements (RH): hidden elements in magenta; elements hidden by phase, design option, section box or as voids are not revealed",
         "",
     );
+    note(ui, "reveal_hidden", bar("reveal_hidden").label, &r);
     if r.clicked() {
         acts.push(Act::Reveal);
     }
@@ -352,7 +386,9 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         "Section box: off"
     };
     let icon = bar("section_box").icon;
-    if icon_button(ui, icon, on, is_3d, tip, SECTION_BOX_REASON).clicked() {
+    let r = icon_button(ui, icon, on, is_3d, tip, SECTION_BOX_REASON);
+    note(ui, "section_box", bar("section_box").label, &r);
+    if r.clicked() {
         acts.push(Act::SectionBox);
     }
 
@@ -366,6 +402,12 @@ fn left_controls(app: &FerroApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         shared,
         &format!("{}: {}", bar("worksharing_display").label, w.label()),
         NOT_WORKSHARED,
+    );
+    note(
+        ui,
+        "worksharing_display",
+        bar("worksharing_display").label,
+        &r,
     );
     menu(&r, |ui| {
         for m in WorksharingDisplay::ALL {
@@ -569,5 +611,11 @@ mod tests {
         }
         assert!(SCALES.windows(2).all(|w| w[0] < w[1]));
         assert!(SCALES.contains(&100) && SCALES.contains(&50));
+        assert_eq!(
+            slug("Reset temporary hide / isolate"),
+            "reset_temporary_hide_isolate"
+        );
+        assert_eq!(slug("X-Ray"), "x_ray");
+        assert_eq!(slug("1:100"), "1_100");
     }
 }

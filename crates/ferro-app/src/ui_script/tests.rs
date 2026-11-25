@@ -81,18 +81,70 @@ fn bad_scripts_name_the_step() {
 fn positions_resolve_in_window_or_viewport() {
     let vp = Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::new(400.0, 200.0));
     assert_eq!(
-        At::Window([3.0, 4.0]).resolve(None).unwrap(),
+        At::Window([3.0, 4.0]).resolve(None, &none).unwrap(),
         Pos2::new(3.0, 4.0)
     );
     let mid = At::Viewport {
         viewport: [0.5, 0.25],
     };
-    assert_eq!(mid.resolve(Some(vp)).unwrap(), Pos2::new(300.0, 100.0));
+    assert_eq!(
+        mid.resolve(Some(vp), &none).unwrap(),
+        Pos2::new(300.0, 100.0)
+    );
     let corner = At::Viewport {
         viewport: [1.0, 1.0],
     };
-    assert_eq!(corner.resolve(Some(vp)).unwrap(), vp.max);
-    assert!(mid.resolve(None).is_err());
+    assert_eq!(corner.resolve(Some(vp), &none).unwrap(), vp.max);
+    assert!(mid.resolve(None, &none).is_err());
+    // A drawn widget's centre plus the offset; an error when not drawn.
+    let grip = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(4.0, 4.0));
+    let drawn = |id: &str| (id == "section:plane_grip").then_some(grip);
+    let at: At =
+        serde_json::from_str(r#"{"drawn": "section:plane_grip", "offset": [0, 30]}"#).unwrap();
+    assert_eq!(at.resolve(None, &drawn).unwrap(), Pos2::new(12.0, 52.0));
+    let gone: At = serde_json::from_str(r#"{"drawn": "nope"}"#).unwrap();
+    assert!(gone.resolve(None, &drawn).is_err());
+}
+
+fn none(_: &str) -> Option<Rect> {
+    None
+}
+
+#[test]
+fn pinch_and_trackpad_scroll_split_over_frames() {
+    let p = Pos2::new(5.0, 5.0);
+    let f = step::pinch(p, 4.0, 2);
+    assert_eq!(f.len(), 3);
+    let total: f32 = f
+        .iter()
+        .flatten()
+        .map(|e| match e {
+            Event::Zoom(k) => *k,
+            _ => 1.0,
+        })
+        .product();
+    assert!((total - 4.0).abs() < 1e-4);
+    // Degenerate: zero frames still sends one step.
+    assert_eq!(step::pinch(p, 2.0, 0).len(), 2);
+    let t = step::trackpad_scroll(p, Vec2::new(0.0, 90.0), 3, Default::default());
+    let moved: f32 = t
+        .iter()
+        .flatten()
+        .map(|e| match e {
+            Event::MouseWheel { delta, source, .. } => {
+                assert_eq!(*source, egui::MouseWheelSource::Trackpad);
+                delta.y
+            }
+            _ => 0.0,
+        })
+        .sum();
+    assert!((moved - 90.0).abs() < 1e-3);
+    let s: Vec<Step> = step::parse(
+        r#"[{"do": "pinch", "factor": 1.5, "at": [1, 2]},
+            {"do": "scroll", "dy": 10, "at": [1, 2], "trackpad": true, "frames": 4}]"#,
+    )
+    .unwrap();
+    assert_eq!(s[0].kind(), "pinch");
 }
 
 #[test]
@@ -274,7 +326,8 @@ fn parses_perf_and_pinch_steps() {
         Step::Pinch {
             factor: 1.1,
             at: At::Window([5.0, 5.0]),
-            frames: 1
+            frames: None,
+            settle: None,
         }
     );
     assert_eq!(
@@ -284,16 +337,6 @@ fn parses_perf_and_pinch_steps() {
             max_ms: Some(16.0)
         }
     );
-}
-
-#[test]
-fn pinch_moves_then_zooms_once_per_frame() {
-    let f = step::pinch(Pos2::new(3.0, 4.0), 1.5, 3);
-    assert_eq!(f.len(), 4);
-    assert_eq!(f[0], vec![Event::PointerMoved(Pos2::new(3.0, 4.0))]);
-    assert!(f[1..].iter().all(|b| *b == vec![Event::Zoom(1.5)]));
-    // At least one zoom event, even for 0 frames.
-    assert_eq!(step::pinch(Pos2::ZERO, 2.0, 0).len(), 2);
 }
 
 #[test]

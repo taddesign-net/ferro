@@ -379,6 +379,12 @@ pub(crate) fn cancel_animation(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove::<Anim>(anim_id()));
 }
 
+/// Is a View Cube camera animation running? (The UI script driver's
+/// `wait_idle` waits for it.)
+pub(crate) fn animating(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<Anim>(anim_id()).is_some())
+}
+
 /// Advance a running animation.
 fn tick(app: &mut FerroApp, ctx: &egui::Context) {
     let Some(anim) = ctx.data(|d| d.get_temp::<Anim>(anim_id())) else {
@@ -509,6 +515,7 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     let painter = ui.painter_at(viewport_rect);
     let active = over.is_some() || dragging;
     paint(ui, &painter, &basis, center, over, active);
+    note_cells(ui, app.camera.yaw, app.camera.pitch, center);
 
     // The cube's widget exists only while the pointer is over the cube or
     // ring (or dragging it), so the rest of the box stays the viewport's.
@@ -525,6 +532,7 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     let home = ui
         .interact(home_rect, id.with("home"), Sense::click())
         .on_hover_text("Home: default 3D view, zoomed to the model (or your saved Home)");
+    super::drawn::note(ui, "view_cube:home", "", home_rect);
     paint_home(&painter, home_rect, home.hovered(), ui.visuals().dark_mode);
     if home.clicked() {
         go_home(app, &ctx);
@@ -538,8 +546,53 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
     let menu = ui
         .interact(menu_rect, id.with("menu"), Sense::click())
         .on_hover_text("View Cube options: orbit style, projection, Home");
+    super::drawn::note(ui, "view_cube:menu", "", menu_rect);
     paint_chevron(&painter, menu_rect, menu.hovered(), ui.visuals().dark_mode);
     egui::Popup::menu(&menu).show(|ui| options_menu(app, ui));
+}
+
+/// Record a clickable point of every visible face, edge and corner cell
+/// for the UI script driver (ADR 0023): `view_cube:top`,
+/// `view_cube:top_front_right`.
+fn note_cells(ui: &egui::Ui, yaw: f64, pitch: f64, center: Pos2) {
+    let b = Basis::new(yaw, pitch);
+    for x in -1i8..=1 {
+        for y in -1i8..=1 {
+            for z in -1i8..=1 {
+                let d: CubeDir = [x, y, z];
+                if d == [0, 0, 0] {
+                    continue;
+                }
+                // The cell on the most facing face among the direction's
+                // components, inside its edge band.
+                let Some(n) = (0..3)
+                    .filter(|k| d[*k] != 0)
+                    .map(|k| {
+                        let mut n = [0i8; 3];
+                        n[k] = d[k];
+                        n
+                    })
+                    .max_by(|a, c| dot(f(*a), b.eye).total_cmp(&dot(f(*c), b.eye)))
+                else {
+                    continue;
+                };
+                let p = [0, 1, 2].map(|k| f64::from(n[k]) + 0.8 * f64::from(d[k] - n[k]));
+                let local = b.project(p);
+                if hit_test(yaw, pitch, local) != Some(d) {
+                    continue;
+                }
+                let name = dir_name(d);
+                let key = format!("view_cube:{}", name.to_lowercase().replace(' ', "_"));
+                let at = center + local * HALF;
+                super::drawn::note(
+                    ui,
+                    &key,
+                    &name,
+                    Rect::from_center_size(at, Vec2::splat(4.0)),
+                );
+            }
+        }
+    }
 }
 
 /// Clicks and drags on the cube or ring.
@@ -612,51 +665,64 @@ fn options_menu(app: &mut FerroApp, ui: &mut egui::Ui) {
                  under the cursor, middle drag pans"
             }
         };
-        if ui
+        let r = ui
             .radio(app.settings.orbit_style == s, s.label())
-            .on_hover_text(tip)
-            .clicked()
-        {
+            .on_hover_text(tip);
+        menu_note(ui, s.label(), &r);
+        if r.clicked() {
             app.settings.orbit_style = s;
             save_settings(app);
         }
     }
     ui.separator();
     ui.label(egui::RichText::new("Projection").strong());
-    if ui.radio(!app.camera.parallel, "Perspective").clicked() {
+    let r = ui.radio(!app.camera.parallel, "Perspective");
+    menu_note(ui, "Perspective", &r);
+    if r.clicked() {
         app.camera.parallel = false;
     }
-    if ui.radio(app.camera.parallel, "Parallel").clicked() {
+    let r = ui.radio(app.camera.parallel, "Parallel");
+    menu_note(ui, "Parallel", &r);
+    if r.clicked() {
         app.camera.parallel = true;
     }
     ui.separator();
     let ctx = ui.ctx().clone();
-    if ui.button("Go Home").clicked() {
+    let r = ui.button("Go Home");
+    menu_note(ui, "Go Home", &r);
+    if r.clicked() {
         go_home(app, &ctx);
         ui.close();
     }
-    if ui
+    let r = ui
         .button("Set current view as Home")
-        .on_hover_text("The house button returns to this view (saved for this computer)")
-        .clicked()
-    {
+        .on_hover_text("The house button returns to this view (saved for this computer)");
+    menu_note(ui, "Set current view as Home", &r);
+    if r.clicked() {
         app.settings.home_view = Some(Pose::of(&app.camera).into());
         save_settings(app);
         app.say("Home view set".to_string(), false);
         ui.close();
     }
-    if ui
+    let r = ui
         .add_enabled(
             app.settings.home_view.is_some(),
             egui::Button::new("Reset Home"),
         )
-        .on_hover_text("Home returns to the default 3D view, zoomed to the model")
-        .clicked()
-    {
+        .on_hover_text("Home returns to the default 3D view, zoomed to the model");
+    menu_note(ui, "Reset Home", &r);
+    if r.clicked() {
         app.settings.home_view = None;
         save_settings(app);
         ui.close();
     }
+}
+
+/// Record an options menu line for the UI script driver (ADR 0023) as
+/// `view_cube:item:<label in lower case, spaces as _>`, labelled `label`.
+fn menu_note(ui: &egui::Ui, label: &str, r: &egui::Response) {
+    let key = format!("view_cube:item:{}", label.to_lowercase().replace(' ', "_"));
+    super::drawn::note(ui, &key, label, r.rect);
 }
 
 fn save_settings(app: &mut FerroApp) {

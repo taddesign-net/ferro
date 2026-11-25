@@ -48,8 +48,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle`, `move at`, `click at [button] [mods]`, `double_click at`,
-  `drag from to [button] [mods]`, `scroll dy [dx] at [settle]`,
-  `pinch factor at [frames]`, `key name [mods]`,
+  `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
+  (`trackpad: true`: two-finger scrolling split over `frames` frames),
+  `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
   `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
   `run_command command` (an `AnyCommand` object), `open path` (relative to the
@@ -66,8 +67,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   80 ms for the wall preview and 100 ms for delete + undo). The stress
   fixture (2000 walls, 500 pipe segments, 48 MB) is not committed: build it
   with the commands in `qa/ui/fixtures/gen_stress.py` first.
-- Positions are window points `[x, y]` or `{"viewport": [fx, fy]}` (fractions of
-  the viewport). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
+- Positions are window points `[x, y]`, `{"viewport": [fx, fy]}` (fractions of
+  the viewport) or `{"drawn": id, "offset": [dx, dy]}` (the centre of a drawn
+  widget such as `section:box_grip:z_max`, moved by `offset` points). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
   `shift`, `alt`.
 - Prefer `click_registry` and viewport fractions over window points: they
   survive layout changes. Draw in the Top view (`tab:view`, `view_top`) when
@@ -75,6 +77,14 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - Examples: `qa/ui/smoke.json` (every Ribbon tab), `draw_wall_floor.json`
   (typed wall lengths, floor by points), `undo_redo.json` (Cmd+Z / Cmd+Shift+Z
   labels after a move), `zoom.json` (wheel zoom, settled and mid-animation).
+  View suite: `view_zoom_ghost.json` / `view_zoom_frames.json` (frames during
+  wheel, trackpad, pinch, View Cube animation, Move ghost, after Esc, section
+  box), `view_zoom_close.json` (no grid lines through a floor up close),
+  `view_section.json` (box grips, chip, plane tool and grip),
+  `view_control_bar.json` (`vcb:<id>`, menu lines `vcb:item:<slug>`),
+  `view_cube.json` (`view_cube:<cell>`, `view_cube:home`, `view_cube:menu`,
+  `view_cube:item:<label>`; orbit styles, projection), `view_tabs.json`
+  (`view_tab:<label>`, `view_tab:new`; temporary isolate stays per view).
   Fixtures live in `qa/ui/fixtures/`.
 
 ## Never

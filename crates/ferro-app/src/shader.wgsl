@@ -45,6 +45,21 @@ fn vs_mesh(v: VIn) -> VOut {
     return o;
 }
 
+// Overlay faces (hover and selection highlights, the transform ghost, the
+// section plane) are pulled 0.1 % towards the camera: they win against a
+// model face they lie on (a Move ghost along its own wall used to z-fight
+// in stair steps) and still lose against edges (0.15 %).
+@vertex
+fn vs_overlay(v: VIn) -> VOut {
+    var o: VOut;
+    let p = g.eye.xyz + (v.pos - g.eye.xyz) * 0.999;
+    o.clip = g.view_proj * vec4<f32>(p, 1.0);
+    o.normal = v.normal;
+    o.color = v.color;
+    o.world = v.pos;
+    return o;
+}
+
 @fragment
 fn fs_mesh(i: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (cut(i.world)) { discard; }
@@ -65,7 +80,8 @@ fn fs_mesh(i: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32
 fn vs_line(v: VIn) -> VOut {
     var o: VOut;
     // Edges (normal.x = 1) are pulled 0.15 % towards the camera so they win
-    // against their own faces on every GPU; grid lines (0) are not.
+    // against their own faces on every GPU; grid lines (-1) are pushed 0.15 %
+    // away so faces on the ground plane hide them.
     let pull = 1.0 - 0.0015 * v.normal.x;
     let p = g.eye.xyz + (v.pos - g.eye.xyz) * pull;
     o.clip = g.view_proj * vec4<f32>(p, 1.0);

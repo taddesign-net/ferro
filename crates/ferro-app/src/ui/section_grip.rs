@@ -156,6 +156,20 @@ pub fn outline(plane: &SectionPlane, b: &BoundingBox3) -> PlaneOutline {
     }
 }
 
+/// The point of `plane`'s outline `o` closest to `q` projected onto the
+/// plane: where the grip goes when the outline's centre is off screen (a
+/// model with far-away parts), so the plane can still be dragged. `q` is
+/// the camera target, model mm.
+pub fn grip_anchor(plane: &SectionPlane, o: &PlaneOutline, q: Point3) -> Point3 {
+    let (u, v) = plane_axes(plane.normal);
+    let n = plane.normal.as_vec();
+    let d = (q - n * n.dot(q - plane.point)) - o.center;
+    let (lo, hi) = (o.corners[0] - o.center, o.corners[2] - o.center);
+    let a = d.dot(u).clamp(lo.dot(u), hi.dot(u));
+    let e = d.dot(v).clamp(lo.dot(v), hi.dot(v));
+    o.center + u * a + v * e
+}
+
 /// Where `ray` passes closest to the line through `c` along `n`, in mm
 /// along `n` from `c`. `None` when the ray runs along the line (looking
 /// straight along the normal), where dragging cannot tell a distance.
@@ -482,13 +496,22 @@ fn plane_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bo
                         .any(|(a, d)| segment_distance(p, *a, *a + *d * ARROW_PX) <= EDGE_PICK_PX))
         });
 
-    // Grip at the centre, with an arrow towards the cut-away side.
-    let center = fc.project(o.center).map(|q| Pos2::new(q[0], q[1]));
+    // Grip at the centre (or, when that is off screen, at the outline's
+    // point nearest the camera target), with an arrow towards the cut-away
+    // side.
+    let on_screen = |p: Point3| {
+        fc.project(p)
+            .map(|q| Pos2::new(q[0], q[1]))
+            .filter(|c| rect.shrink(2.0).contains(*c))
+            .map(|c| (p, c))
+    };
+    let grip =
+        on_screen(o.center).or_else(|| on_screen(grip_anchor(&shown, &o, app.camera.target)));
     let mut grip_hot = false;
-    if let Some(c) = center.filter(|c| rect.shrink(2.0).contains(*c)) {
+    if let Some((at, c)) = grip {
         let reach = (app.camera.distance * 0.05).max(100.0);
         let tip = fc
-            .project(o.center + shown.normal.as_vec() * reach)
+            .project(at + shown.normal.as_vec() * reach)
             .map(|q| Pos2::new(q[0], q[1]))
             .and_then(|t| unit(t - c))
             .map(|dir| c + dir * ARROW_PX);
@@ -543,6 +566,12 @@ fn plane_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bo
         }
         let fill = if hot { accent } else { theme.surface };
         painter.circle(c, GRIP_R, fill, stroke);
+        super::drawn::note(
+            ui,
+            "section:plane_grip",
+            "",
+            Rect::from_center_size(c, Vec2::splat(GRIP_R * 2.0)),
+        );
     }
 
     if edge_hot && clicked {
@@ -686,6 +715,10 @@ fn box_part(app: &mut FerroApp, ui: &mut egui::Ui, rect: Rect, interactive: bool
         let base = a + dir * 4.0;
         let side = Vec2::new(-dir.y, dir.x) * (BOX_GRIP_PX * 0.6);
         let tri = vec![tip, base + side, base - side];
+        // UI script key (ADR 0023): `section:box_grip:z_max`.
+        let name = ["x_min", "x_max", "y_min", "y_max", "z_min", "z_max"][face];
+        let grip = Rect::from_center_size(a + dir * (BOX_GRIP_PX * 0.5 + 4.0), Vec2::splat(4.0));
+        super::drawn::note(ui, &format!("section:box_grip:{name}"), "", grip);
         let mut hot = dragging == Some(face);
         if interactive && dragging.is_none() {
             let area = Rect::from_points(&tri).expand(4.0);
@@ -833,6 +866,28 @@ mod tests {
         for c in o.corners {
             assert!(n.as_vec().dot(c - s.point).abs() < 1e-6);
         }
+    }
+
+    #[test]
+    fn grip_anchor_is_the_outline_point_nearest_the_target() {
+        let b = bb([0.0, 0.0, 0.0], [100_000.0, 100_000.0, 3000.0]);
+        let s = plane([0.0, 2000.0, 0.0], UnitVec3::Y);
+        let o = outline(&s, &b);
+        // Inside: the target projected onto the plane.
+        let a = grip_anchor(&s, &o, Point3::new(3000.0, 9000.0, 1000.0));
+        assert!(
+            a.distance_to(Point3::new(3000.0, 2000.0, 1000.0)) < 1e-9,
+            "{a:?}"
+        );
+        // Beyond the outline: clamped onto its edge, still on the plane.
+        let a = grip_anchor(&s, &o, Point3::new(-90_000.0, 0.0, 50_000.0));
+        assert!((a.y - 2000.0).abs() < 1e-9);
+        assert!(
+            (a.x + 5000.0).abs() < 1e-9 && (a.z - 3200.0).abs() < 1e-9,
+            "{a:?}"
+        );
+        // At the centre: the centre.
+        assert!(grip_anchor(&s, &o, o.center).distance_to(o.center) < 1e-9);
     }
 
     #[test]

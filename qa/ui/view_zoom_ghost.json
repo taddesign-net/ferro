@@ -1,0 +1,440 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-0"
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-1"
+  },
+  {
+   "do": "scroll",
+   "dy": -400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-2"
+  },
+  {
+   "do": "scroll",
+   "dy": -400,
+   "at": {
+    "viewport": [
+     0.9,
+     0.1
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-3"
+  },
+  {
+   "do": "scroll",
+   "dy": -400,
+   "at": {
+    "viewport": [
+     0.9,
+     0.1
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-4"
+  },
+  {
+   "do": "scroll",
+   "dy": 800,
+   "at": {
+    "viewport": [
+     0.1,
+     0.9
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-5"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-wheel-settled"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-home"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": {
+    "viewport": [
+     0.45,
+     0.6
+    ]
+   },
+   "trackpad": true,
+   "frames": 12,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "04-trackpad-in"
+  },
+  {
+   "do": "scroll",
+   "dy": -600,
+   "at": {
+    "viewport": [
+     0.7,
+     0.3
+    ]
+   },
+   "trackpad": true,
+   "frames": 12,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "05-trackpad-out"
+  },
+  {
+   "do": "pinch",
+   "factor": 2.5,
+   "at": {
+    "viewport": [
+     0.45,
+     0.6
+    ]
+   },
+   "frames": 10,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "06-pinch-in"
+  },
+  {
+   "do": "pinch",
+   "factor": 0.25,
+   "at": {
+    "viewport": [
+     0.2,
+     0.2
+    ]
+   },
+   "frames": 10,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "07-pinch-out"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "08-pinch-settled"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 120
+  },
+  {
+   "do": "screenshot",
+   "name": "09-cube-top-mid"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "10-cube-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top_front_right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 100
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "11-cube-anim-zoom"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "12-cube-corner"
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    650,
+    520
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    540
+   ]
+  },
+  {
+   "do": "screenshot",
+   "name": "13-move-preview"
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": [
+    700,
+    540
+   ],
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "14-move-preview-zoom"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    700,
+    540
+   ]
+  },
+  {
+   "do": "screenshot",
+   "name": "15-move-ghost"
+  },
+  {
+   "do": "scroll",
+   "dy": -400,
+   "at": [
+    700,
+    540
+   ],
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "16-move-ghost-zoom"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "17-after-esc"
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "18-after-esc-zoom"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "19-after-esc-settled"
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "20-section-box"
+  },
+  {
+   "do": "scroll",
+   "dy": 400,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   },
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "21-section-box-zoom"
+  },
+  {
+   "do": "pinch",
+   "factor": 0.4,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   },
+   "frames": 8,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "22-section-box-pinch"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "23-section-box-settled"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

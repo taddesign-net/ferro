@@ -1,0 +1,276 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-top-mid"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-home"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:front"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-front"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top_front_right"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-corner"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:menu"
+  },
+  {
+   "do": "wait_frames",
+   "n": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "06-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:parallel"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "07-parallel"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "08-parallel-zoomed"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   },
+   "button": "middle"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "09-sketchup-middle-orbits"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   },
+   "button": "middle",
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "10-sketchup-shift-middle-pans"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:menu"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:perspective"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:menu"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:revit"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "11-menu-revit"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   },
+   "button": "middle"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "12-revit-middle-pans"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   },
+   "button": "middle",
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "13-revit-shift-middle-orbits"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "14-home"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

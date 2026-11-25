@@ -1,0 +1,17 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "00-start"},
+  {"do": "scroll", "dy": 200, "at": {"viewport": [0.4, 0.6]}},
+  {"do": "wait_idle"},
+  {"do": "scroll", "dy": 200, "at": {"viewport": [0.4, 0.6]}},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "01-close"},
+  {"do": "scroll", "dy": 150, "at": {"viewport": [0.4, 0.6]}},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "02-closer"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}
