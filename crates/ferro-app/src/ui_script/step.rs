@@ -193,7 +193,7 @@ pub enum Step {
     /// it becomes plain steps when it runs, by the entry's state then.
     #[serde(skip)]
     Entry(super::exercise::Leaf),
-    /// Select every element of `category` (its stable name, `walls`);
+    /// Select every placed element of `category` (its stable name, `walls`);
     /// `""` clears the selection.
     Select { category: String },
     /// Set the window's inner size, points.

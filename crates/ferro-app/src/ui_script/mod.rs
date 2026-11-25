@@ -570,7 +570,8 @@ fn describe(s: &Step) -> String {
     }
 }
 
-/// Select every element of category `name` (stable name; `""` clears).
+/// Select every placed element of category `name` (stable name; `""`
+/// clears); its types are left out, as a click in the model would.
 fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
     if name.is_empty() {
         app.selection.clear();
@@ -581,7 +582,7 @@ fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
     let ids: Vec<ferro_core::ElementId> = app
         .doc()
         .elements()
-        .filter(|e| e.category == c)
+        .filter(|e| e.category == c && !e.is_definition())
         .map(|e| e.id)
         .collect();
     if ids.is_empty() {

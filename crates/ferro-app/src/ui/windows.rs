@@ -11,9 +11,12 @@ pub fn centred<'a>(w: egui::Window<'a>, ctx: &egui::Context) -> egui::Window<'a>
         .default_pos(ctx.content_rect().center())
 }
 
+/// Closes one dialog.
+type CloseDialog = fn(&mut FerroApp);
+
 /// The dialogs Esc closes (Revit's Cancel), by window title, and how each
 /// closes. *Report a problem* is left out: Esc must not drop a typed report.
-const DIALOGS: &[(&str, fn(&mut FerroApp))] = &[
+const DIALOGS: &[(&str, CloseDialog)] = &[
     ("Load Family", |a| a.manage.load_family_open = false),
     ("Phases", |a| a.manage.phases_open = false),
     ("Project Parameters", |a| a.manage.parameters_open = false),

@@ -340,7 +340,9 @@
    "shots": true,
    "skip": [
     "delete",
-    "cut_to_clipboard"
+    "cut_to_clipboard",
+    "hide",
+    "hide_category"
    ]
   },
   {
@@ -370,7 +372,9 @@
    "shots": true,
    "skip": [
     "delete",
-    "cut_to_clipboard"
+    "cut_to_clipboard",
+    "hide",
+    "hide_category"
    ]
   },
   {
@@ -400,7 +404,9 @@
    "shots": true,
    "skip": [
     "delete",
-    "cut_to_clipboard"
+    "cut_to_clipboard",
+    "hide",
+    "hide_category"
    ]
   },
   {
@@ -430,7 +436,9 @@
    "shots": true,
    "skip": [
     "delete",
-    "cut_to_clipboard"
+    "cut_to_clipboard",
+    "hide",
+    "hide_category"
    ]
   },
   {
@@ -443,6 +451,116 @@
   },
   {
    "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "hide_in_view"
+  },
+  {
+   "do": "assert",
+   "invoked": "hide",
+   "selection_count": 0
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "hide-a-walls-hidden"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "ribbon:unhide_all"
+  },
+  {
+   "do": "assert",
+   "invoked": "unhide_all"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "hide-b-unhidden"
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "click_registry",
+   "id": "hide_in_view:arrow"
+  },
+  {
+   "do": "click_registry",
+   "id": "ribbon:hide_category"
+  },
+  {
+   "do": "assert",
+   "invoked": "hide_category",
+   "selection_count": 0
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "hide-c-category-hidden"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "ribbon:unhide_all"
+  },
+  {
+   "do": "assert",
+   "invoked": "unhide_all",
    "no_panic": true
   },
   {

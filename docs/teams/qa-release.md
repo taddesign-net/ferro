@@ -50,11 +50,19 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   `wait_idle`, `move at`, `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle]`, `key name [mods]`,
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
-  `wall`, or a Ribbon tab `tab:structure`), `click_label label`,
-  `run_command command` (an `AnyCommand` object), `open path` (relative to the
-  script; a copy is opened), `screenshot name`, `assert` with any of
-  `selection_count`, `element_count`, `undo_label`, `redo_label`, `tool_active`,
-  `no_panic: true`, and `quit`.
+  `wall`, a place-prefixed copy `ribbon:wall` / `tool_strip:move` /
+  `quick_access:undo`, a split head `walls` or its arrow `walls:arrow`, a
+  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; fails when
+  a window covers it), `click_label label`, `hover id` (rests for the tooltip
+  delay in real time), `select category` (every placed element of a stable
+  category name, `""` clears), `resize size [w, h]`, `exercise place [skip]
+  [select] [shots]` (clicks every entry of `tab:<name>`, `tab:contextual`,
+  `tool_strip` or `quick_access`: an enabled one must run, a disabled one is
+  hovered for its reason and must not), `run_command command` (an
+  `AnyCommand` object), `open path` (relative to the script; a copy is
+  opened), `screenshot name`, `assert` with any of `selection_count`,
+  `element_count`, `undo_label`, `redo_label`, `tool_active`, `invoked` (the
+  registry entry the latest click ran), `no_panic: true`, and `quit`.
 - Positions are window points `[x, y]` or `{"viewport": [fx, fy]}` (fractions of
   the viewport). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
   `shift`, `alt`.
@@ -63,7 +71,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   screen directions must be axis directions.
 - Examples: `qa/ui/smoke.json` (every Ribbon tab), `draw_wall_floor.json`
   (typed wall lengths, floor by points), `undo_redo.json` (Cmd+Z / Cmd+Shift+Z
-  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation).
+  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation),
+  `ribbon_*.json` (every tab at 1440 and 1024, every entry clicked, the
+  contextual tabs, the Mode group).
   Fixtures live in `qa/ui/fixtures/`.
 
 ## Never

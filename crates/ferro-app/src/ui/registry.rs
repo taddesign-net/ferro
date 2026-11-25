@@ -330,6 +330,10 @@ impl AppCommand {
                 "Clear the selection ({} selected, Esc)",
                 app.selection.len()
             )),
+            // Named as the button reads now (Edit type / Edit Form).
+            C::EditInPlace => self
+                .label_now(app)
+                .map(|l| format!("{l}: edit in place (same as a double-click)")),
             _ => None,
         }
     }
@@ -515,7 +519,10 @@ fn target_state(app: &FerroApp, t: Target) -> (Result<(), &'static str>, bool) {
     };
     let enabled = match t {
         Target::Hide => ok_if(any, SELECT_FIRST),
-        Target::UnhideAll => ok_if(!app.hidden.is_empty(), "Nothing is hidden in this view"),
+        Target::UnhideAll => ok_if(
+            !app.hidden.is_empty() || !app.view_hidden_categories().is_empty(),
+            "Nothing is hidden in this view",
+        ),
         Target::Delete => ok_if(any || !app.sub_sel.is_empty(), SELECT_FIRST),
         Target::Pin => ok_if(pinned(false), "Select unpinned elements first"),
         Target::Unpin => ok_if(pinned(true), "Select pinned elements first"),
