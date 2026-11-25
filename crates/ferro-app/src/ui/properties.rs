@@ -447,6 +447,32 @@ impl FerroApp {
                         ui.label("Length");
                         ui.label(units::length(&u, ends[0].distance_to(ends[1])));
                         ui.end_row();
+                        // Revit's Reference Level, Start / End Middle
+                        // Elevation and Slope (read only: moved by grips
+                        // and Move, not typed here yet).
+                        let level = e.level_id.and_then(|l| doc.get(l));
+                        let base = level
+                            .and_then(|l| l.as_level())
+                            .map(|l| l.elevation.mm())
+                            .unwrap_or(0.0);
+                        if let Some(l) = level {
+                            ui.label("Reference level");
+                            ui.label(l.name.clone().unwrap_or_default());
+                            ui.end_row();
+                        }
+                        let [a, b] = ends;
+                        ui.label("Start middle elevation");
+                        ui.label(units::length(&u, a.z - base));
+                        ui.end_row();
+                        ui.label("End middle elevation");
+                        ui.label(units::length(&u, b.z - base));
+                        ui.end_row();
+                        let run = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
+                        if run > ferro_core::math::tol::VERTEX_TOL {
+                            ui.label("Slope");
+                            ui.label(format!("{:.2} %", (b.z - a.z).abs() / run * 100.0));
+                            ui.end_row();
+                        }
                     }
                     ElementBody::MepCurveType(_)
                     | ElementBody::MepSystem(_)
@@ -467,12 +493,18 @@ impl FerroApp {
                     ui.end_row();
                 }
                 // Quantity parameters in display units (ADR 0004 §2), e.g.
-                // "0.8 W/(m·K)"; built-in ones are shown above.
-                for (k, p) in e
-                    .params
-                    .iter()
-                    .filter(|(k, p)| !k.starts_with("ferro.") && p.spec().is_some())
-                {
+                // "0.8 W/(m·K)"; built-in ones are shown above, and so are
+                // the family's own parameters (a tee's "Branch diameter"
+                // row, not its key `family.branch_diameter` again).
+                let family_keys: Vec<String> =
+                    ferro_core::model::family_type::definition_of(self.doc(), &e)
+                        .map(|d| d.parameters.iter().map(|p| p.key.clone()).collect())
+                        .unwrap_or_default();
+                for (k, p) in e.params.iter().filter(|(k, p)| {
+                    !k.starts_with("ferro.")
+                        && p.spec().is_some()
+                        && !family_keys.iter().any(|f| f == k.as_str())
+                }) {
                     ui.label(k.as_str());
                     ui.label(match p.as_quantity() {
                         Some((spec, v)) => units::quantity(&u, spec, v),

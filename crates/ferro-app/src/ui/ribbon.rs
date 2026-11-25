@@ -118,7 +118,11 @@ pub struct RibbonState {
 /// Select the contextual tab when the selection becomes non-empty, and go
 /// back to the previous tab when it empties. Called once per frame.
 pub fn update_contextual(app: &mut FerroApp) {
-    let has = !app.selection.is_empty();
+    // A placing tool stays after a commit and selects what it made; its
+    // tab stays shown (Revit keeps *Modify | Place …*) until it ends.
+    let k = app.tool.kind;
+    let placing = k.has_methods() && !k.is_curve();
+    let has = !app.selection.is_empty() && !placing;
     let st = &mut app.ribbon;
     if has && !st.had_selection {
         if st.tab != RibbonTab::Contextual {

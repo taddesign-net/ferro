@@ -775,10 +775,20 @@ impl FerroApp {
                 } else {
                     self.say(format!("Done: {label}"), false);
                 }
-                // New elements become the selection; deleted ones leave it.
+                // New placed elements become the selection; deleted ones
+                // leave it. Types and families (a pipe run loads its fitting
+                // families on first use) are never selected.
                 self.selection.retain(|id| !o.changed.deleted.contains(id));
-                if !o.changed.added.is_empty() {
-                    self.selection = o.changed.added.iter().copied().collect();
+                let doc = self.session.doc();
+                let placed: HashSet<ElementId> = o
+                    .changed
+                    .added
+                    .iter()
+                    .copied()
+                    .filter(|id| doc.get(*id).is_some_and(|e| !e.is_definition()))
+                    .collect();
+                if !placed.is_empty() {
+                    self.selection = placed;
                     self.warn_if_cut_away(&o.changed.added);
                 } else if let Some(moved) = transformed {
                     self.selection = moved.into_iter().collect();
@@ -1455,7 +1465,10 @@ impl FerroApp {
         // Esc first cancels an edit handle drag / radial menu or a section
         // grip drag; then it ends the command; then it leaves editing;
         // then it clears the selection (so Esc twice always clears it).
+        // An open dropdown (an Options Bar Type / System / Size list)
+        // takes the Esc for itself and closes; the command keeps running.
         if pressed(Key::Escape)
+            && !egui::Popup::is_any_open(ctx)
             && !crate::ui::handles::cancel(self)
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()

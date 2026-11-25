@@ -568,6 +568,7 @@ Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab
 - fn `ToolState::draw_plane` — The draw plane of the next pick and the rule that gave it.
 - fn `ToolState::cursor_pick` — The pick the cursor would make now.
 - fn `ToolState::method_preview` — The method's preview: its commands for the picks plus the cursor,
+- fn `ToolState::picks_preview` — The method's commands for the committed picks alone (no cursor).
 - fn `ToolState::refusal` — Why the preview cannot be committed, if it cannot.
 - fn `ToolState::can_finish` — Whether a finish gesture would commit now (the ✓ button shows).
 - fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
