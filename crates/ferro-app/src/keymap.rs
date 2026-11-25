@@ -89,6 +89,18 @@ pub enum Target {
     Room,
     TextNote,
     Dimension,
+    /// Model Line and the curve edit tools (ADR 0014 §8).
+    ModelCurve,
+    CurveTrim,
+    CurveSplit,
+    CurveExtend,
+    CurveMerge,
+    CurveFillet,
+    CurveChamfer,
+    CurveBlend,
+    CurveOffset,
+    CurveRebuild,
+    CurveDivide,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -102,7 +114,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 53] = [
+    pub const ALL: [Target; 64] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -156,6 +168,17 @@ impl Target {
         Target::Room,
         Target::TextNote,
         Target::Dimension,
+        Target::ModelCurve,
+        Target::CurveTrim,
+        Target::CurveSplit,
+        Target::CurveExtend,
+        Target::CurveMerge,
+        Target::CurveFillet,
+        Target::CurveChamfer,
+        Target::CurveBlend,
+        Target::CurveOffset,
+        Target::CurveRebuild,
+        Target::CurveDivide,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -201,6 +224,17 @@ impl Target {
             Target::Room => ToolKind::Room,
             Target::TextNote => ToolKind::TextNote,
             Target::Dimension => ToolKind::Dimension,
+            Target::ModelCurve => ToolKind::ModelCurve,
+            Target::CurveTrim => ToolKind::CurveTrim,
+            Target::CurveSplit => ToolKind::CurveSplit,
+            Target::CurveExtend => ToolKind::CurveExtend,
+            Target::CurveMerge => ToolKind::CurveMerge,
+            Target::CurveFillet => ToolKind::CurveFillet,
+            Target::CurveChamfer => ToolKind::CurveChamfer,
+            Target::CurveBlend => ToolKind::CurveBlend,
+            Target::CurveOffset => ToolKind::CurveOffset,
+            Target::CurveRebuild => ToolKind::CurveRebuild,
+            Target::CurveDivide => ToolKind::CurveDivide,
             Target::Hide
             | Target::UnhideAll
             | Target::TemporaryHide
@@ -346,6 +380,19 @@ const REVIT: &[(&str, Target)] = &[
     ("CE", Target::Ceiling),
     ("ST", Target::Stair),
     ("RA", Target::Railing),
+    // Curve tools (ADR 0014 §8): Revit's Trim/Extend (TR) and Split (SL)
+    // codes; the others are free two-letter codes.
+    ("CV", Target::ModelCurve),
+    ("TR", Target::CurveTrim),
+    ("SL", Target::CurveSplit),
+    ("EX", Target::CurveExtend),
+    ("MG", Target::CurveMerge),
+    ("FI", Target::CurveFillet),
+    ("CH", Target::CurveChamfer),
+    ("BL", Target::CurveBlend),
+    ("OC", Target::CurveOffset),
+    ("RB", Target::CurveRebuild),
+    ("DV", Target::CurveDivide),
     ("DELETE", Target::Delete),
 ];
 

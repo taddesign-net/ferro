@@ -430,6 +430,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
 - fn `ToolKind::is_bim`
+- fn `ToolKind::is_curve` — The Model Line tool and the curve edit tools (ADR 0014 §8).
 - fn `ToolKind::label`
 - enum `ToolOption` — One control a command shows in the Options Bar (Revit Options Bar).
 - fn `ToolOption::label` — Label shown in the Options Bar.
@@ -470,6 +471,17 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::confirm` — Commit the waiting Mirror / Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
+
+### `ferro_app::tools::curves`
+
+Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawing methods in Tab order (line / polyline, arcs, circles, interpolated and control-point curves) and the pick-based curve edit tools (Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset Curve, Rebuild, Divide). Each runs on the shared method engine (ADR 0012), so the preview is the command run on a copy and the finish ends in one named command. Values come from the Options Bar ([`CurveOptions`]); a typed number sets the tool's main value (radius, distance, length).
+
+- struct `CurveOptions` — The Options Bar values of the curve tools (app state, never saved).
+- fn `methods_of` — The methods of a curve tool; `None` for other tools.
+- fn `options` — What the Options Bar shows for a curve tool.
+- fn `value_label` — The main value a typed bare length sets, with its label.
+- fn `offset_side` — The offset plane of a model curve for a side point `side`, the signed
+- fn `ToolState::curve_marks` — The model curves to highlight for a curve edit tool: those picked
 
 ### `ferro_app::tools::draw_plane`
 
@@ -772,7 +784,6 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
-- enum `CurveEdit` — A model curve edit of the Curves menu: each runs its `verb_curves`
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
 - fn `AppCommand::ordinal` — Variant number, one per variant (the registry test checks that
@@ -3523,6 +3534,7 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - fn `Axis::dir`
 - enum `SnapKind`
 - fn `SnapKind::label` — Label shown next to the cursor (SketchUp style).
+- fn `SnapKind::is_point` — Whether a tool uses the snapped point as it is (every kind but
 - struct `SnapResult`
 - struct `Ray` — A picking ray in model space.
 - fn `Ray::at`
@@ -3532,11 +3544,20 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapEdge`
 - struct `SnapTriangle`
 - struct `SnapScene` — Snappable geometry extracted from a document.
-- fn `SnapScene::from_document` — Build from all Forms except `exclude` (e.g. the element being moved).
+- fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
+- fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).
 - struct `SnapSettings` — Snap settings (UI-level).
 - fn `ray_triangle` — Möller–Trumbore ray / triangle intersection; returns the ray parameter.
 - fn `snap` — Find the snapped point for a cursor position.
+
+### `ferro_snap::curves`
+
+Snaps on model curves (ADR 0014 §8.6): the exact curves a scene keeps for `Tangent` and `PerpendicularFoot` from the anchor, and the fixed points of a curve (`Endpoint`, length `Midpoint`, `Center`, `Quadrant`, `Knot`). Pure; lengths in mm.
+
+- struct `SnapCurve` — One exact curve of a model curve chain, kept for anchor snaps.
+- fn `curve_points` — The fixed snap points of one curve of `element`: both ends
+- fn `anchor_points` — Points of `c` where the line from `anchor` is tangent to it
 
 ### `ferro_snap::draw_plane`
 

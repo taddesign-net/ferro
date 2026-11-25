@@ -35,6 +35,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M5-10.6 (open): picking still reads the document rather than the `DisplayScene`. That change is [viewport-render](viewport-render.md)'s.
 - M7-7.4: egui reports a quick third click after a pick as a triple click, not a double click; method tools take either as the finish gesture. Test: `ux_free3d_tab_finish_button_and_double_click`.
 - M7-7.4: an app-side refusal returned from `typed` was dropped silently by `apply_vcb`; it now shows as an error message.
+- M7-7.11.11: a `Fixed` method only checks its picks when it commits, so the curve edit builds also refuse a wrong first pick while previewing (the cursor says why at once). A typed number on a curve edit sets the value and commits with the cursor as the last pick.
+- Wave 4: worktrees share one `CARGO_TARGET_DIR` and cargo names path crates by their workspace-relative path, so another worktree's build can leave a stale `.rmeta` that looks fresh (clippy then reports missing items that exist). Touch the changed sources before the final checks.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

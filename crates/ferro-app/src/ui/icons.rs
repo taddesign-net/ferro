@@ -155,6 +155,17 @@ pub enum Icon {
     RevealHidden,
     WorksharingDisplay,
     AnalyticalModel,
+    /// Curve edit tools (ADR 0014 §8.4).
+    CurveTrim,
+    CurveSplit,
+    CurveExtend,
+    CurveMerge,
+    CurveFillet,
+    CurveChamfer,
+    CurveBlend,
+    CurveOffset,
+    CurveRebuild,
+    CurveDivide,
 }
 
 impl Icon {
@@ -202,6 +213,17 @@ impl Icon {
             ToolKind::Room => Icon::Room,
             ToolKind::TextNote => Icon::TextNote,
             ToolKind::Dimension => Icon::Dimension,
+            ToolKind::ModelCurve => Icon::ModelLine,
+            ToolKind::CurveTrim => Icon::CurveTrim,
+            ToolKind::CurveSplit => Icon::CurveSplit,
+            ToolKind::CurveExtend => Icon::CurveExtend,
+            ToolKind::CurveMerge => Icon::CurveMerge,
+            ToolKind::CurveFillet => Icon::CurveFillet,
+            ToolKind::CurveChamfer => Icon::CurveChamfer,
+            ToolKind::CurveBlend => Icon::CurveBlend,
+            ToolKind::CurveOffset => Icon::CurveOffset,
+            ToolKind::CurveRebuild => Icon::CurveRebuild,
+            ToolKind::CurveDivide => Icon::CurveDivide,
         }
     }
 }
@@ -1288,6 +1310,16 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.line(&[(8.0, 13.0), (4.0, 20.0)], 1.2, ln);
             pen.dot((4.0, 20.0), 1.8, new);
         }
+        Icon::CurveTrim
+        | Icon::CurveSplit
+        | Icon::CurveExtend
+        | Icon::CurveMerge
+        | Icon::CurveFillet
+        | Icon::CurveChamfer
+        | Icon::CurveBlend
+        | Icon::CurveOffset
+        | Icon::CurveRebuild
+        | Icon::CurveDivide => curve_shapes(pen, icon),
         Icon::ModelLine => {
             let pts = Pen::isos(
                 (12.0, 6.0),
@@ -1546,9 +1578,121 @@ pub fn of_display_style(s: ferro_core::model::DisplayStyle) -> Icon {
     }
 }
 
+/// The curve edit icons (ADR 0014 §8.4): the curve in line ink, the part
+/// the tool makes in `new` and the edit itself (cut, removed part, end
+/// marker) in `modify`.
+fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
+    let IconInks {
+        line: ln,
+        new,
+        modify: md,
+        ..
+    } = pen.ink;
+    let wave = |x0: f32, y0: f32, s: f32| -> Vec<P2> {
+        (0..=16)
+            .map(|i| {
+                let t = i as f32 / 16.0;
+                (x0 + t * 16.0 * s, y0 - (t * TAU * 0.75).sin() * 4.0 * s)
+            })
+            .collect()
+    };
+    match icon {
+        Icon::CurveTrim => {
+            // A cutter across a curve; the removed part dashed.
+            pen.line(&[(14.0, 3.0), (14.0, 21.0)], 1.6, ln);
+            pen.line(&[(3.0, 15.0), (14.0, 10.0)], 1.6, ln);
+            pen.dashed(&[(14.0, 10.0), (21.0, 7.0)], 1.4, md);
+            pen.line(&[(17.0, 5.0), (21.0, 10.0)], 1.4, md);
+            pen.line(&[(21.0, 5.0), (17.0, 10.0)], 1.4, md);
+        }
+        Icon::CurveSplit => {
+            let w = wave(3.0, 13.0, 1.1);
+            let (a, b) = w.split_at(8);
+            pen.line(a, 1.6, ln);
+            let mut b = b.to_vec();
+            if let Some(f) = a.last() {
+                b.insert(0, *f);
+            }
+            pen.line(&b, 1.6, new);
+            if let Some(p) = a.last() {
+                pen.line(&[(p.0 - 2.0, p.1 - 5.0), (p.0 + 2.0, p.1 + 5.0)], 1.6, md);
+            }
+        }
+        Icon::CurveExtend => {
+            pen.line(&[(20.0, 3.0), (20.0, 21.0)], 1.6, ln);
+            pen.line(&[(3.0, 16.0), (11.0, 12.0)], 1.6, ln);
+            pen.dashed(&[(11.0, 12.0), (20.0, 7.5)], 1.4, new);
+            pen.head((20.0, 7.5), (2.0, -1.0), 2.2, md);
+        }
+        Icon::CurveMerge => {
+            pen.line(&[(3.0, 18.0), (8.0, 9.0), (12.0, 13.0)], 1.6, ln);
+            pen.line(&[(12.0, 13.0), (16.0, 6.0), (21.0, 10.0)], 1.6, new);
+            pen.dot((12.0, 13.0), 2.4, md);
+        }
+        Icon::CurveFillet => {
+            pen.line(&[(4.0, 4.0), (4.0, 12.0)], 1.6, ln);
+            pen.line(&[(12.0, 20.0), (20.0, 20.0)], 1.6, ln);
+            pen.arc((12.0, 12.0), 8.0, FRAC_PI_2, PI, 1.8, new);
+            pen.dashed(&[(4.0, 12.0), (4.0, 20.0), (12.0, 20.0)], 1.0, md);
+        }
+        Icon::CurveChamfer => {
+            pen.line(&[(4.0, 4.0), (4.0, 13.0)], 1.6, ln);
+            pen.line(&[(11.0, 20.0), (20.0, 20.0)], 1.6, ln);
+            pen.line(&[(4.0, 13.0), (11.0, 20.0)], 1.8, new);
+            pen.dashed(&[(4.0, 13.0), (4.0, 20.0), (11.0, 20.0)], 1.0, md);
+        }
+        Icon::CurveBlend => {
+            pen.line(&[(2.0, 18.0), (8.0, 15.0)], 1.6, ln);
+            pen.line(&[(16.0, 9.0), (22.0, 6.0)], 1.6, ln);
+            let b: Vec<P2> = (0..=12)
+                .map(|i| {
+                    let t = i as f32 / 12.0;
+                    let u = 1.0 - t;
+                    let (p0, p1, p2, p3) = ((8.0, 15.0), (12.0, 13.0), (12.0, 11.0), (16.0, 9.0));
+                    let x = u * u * u * p0.0
+                        + 3.0 * u * u * t * p1.0
+                        + 3.0 * u * t * t * p2.0
+                        + t * t * t * p3.0;
+                    let y = u * u * u * p0.1
+                        + 3.0 * u * u * t * p1.1
+                        + 3.0 * u * t * t * p2.1
+                        + t * t * t * p3.1;
+                    (x, y)
+                })
+                .collect();
+            pen.line(&b, 1.8, new);
+            pen.dot((8.0, 15.0), 1.6, md);
+            pen.dot((16.0, 9.0), 1.6, md);
+        }
+        Icon::CurveOffset => {
+            pen.line(&wave(3.0, 9.0, 1.1), 1.6, ln);
+            pen.line(&wave(3.0, 17.0, 1.1), 1.6, new);
+            pen.arrow((12.0, 10.5), (12.0, 16.0), 1.2, 1.8, md);
+        }
+        Icon::CurveRebuild => {
+            let cp = [(3.0, 18.0), (8.0, 5.0), (16.0, 19.0), (21.0, 6.0)];
+            pen.dashed(&cp, 1.0, ln);
+            pen.line(&wave(3.0, 12.0, 1.1), 1.6, new);
+            for q in cp {
+                pen.dot(q, 1.7, md);
+            }
+        }
+        Icon::CurveDivide => {
+            let w = wave(3.0, 12.0, 1.1);
+            pen.line(&w, 1.6, ln);
+            for i in [0usize, 4, 8, 12, 16] {
+                if let Some(p) = w.get(i) {
+                    pen.dot(*p, 1.9, if i == 0 || i == 16 { new } else { md });
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 115] = [
+pub(crate) const ALL: [Icon; 125] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -1664,6 +1808,16 @@ pub(crate) const ALL: [Icon; 115] = [
     Icon::RevealHidden,
     Icon::WorksharingDisplay,
     Icon::AnalyticalModel,
+    Icon::CurveTrim,
+    Icon::CurveSplit,
+    Icon::CurveExtend,
+    Icon::CurveMerge,
+    Icon::CurveFillet,
+    Icon::CurveChamfer,
+    Icon::CurveBlend,
+    Icon::CurveOffset,
+    Icon::CurveRebuild,
+    Icon::CurveDivide,
 ];
 
 #[cfg(test)]

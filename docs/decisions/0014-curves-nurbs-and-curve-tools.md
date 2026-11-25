@@ -295,6 +295,39 @@ P0, in build order:
 P1 and P2 rows of the catalog are not part of this ADR's build; they follow
 the same rules (algorithms in core unless they need surfaces).
 
+Amendment (wave 4, M7-7.11.8 to .11, drawing-tools / viewport-render).
+
+- **Scene.** A `ModelCurve` gets a draw record whose mesh has no
+  triangles: its points at the display preset as positions and the
+  segments between them as edges. It is drawn, selected, ghosted and
+  window-selected like any edge.
+- **Tools.** The spline tool of item 1 is the **Model Line** tool
+  (`ToolKind::ModelCurve`, registry id `model_curve`, code `CV`): Revit's
+  name for the command, Rhino's methods. Its Tab methods
+  (`model_curve.line`, `.arc_three_points`, `.arc_center_ends`,
+  `.arc_tangent`, `.circle_center_radius`, `.circle_three_points`,
+  `.interpolated`, `.control_points`) are stable keys. A circle is sent as
+  two half arcs (one closed chain); the handle curve and helix methods
+  follow. Each edit of item 4 is its own pick tool with Options Bar values
+  (registry ids `curve_trim`, `curve_split`, `curve_extend`,
+  `curve_merge`, `curve_fillet`, `curve_chamfer`, `curve_blend`,
+  `curve_offset`, `curve_rebuild`, `curve_divide`; codes `TR`, `SL`,
+  `EX`, `MG`, `FI`, `CH`, `BL`, `OC`, `RB`, `DV`). They replace the wave 3
+  Curves menu that ran the commands on the selection with fixed values.
+  Divide sends `split: true`.
+- **Snaps.** The kinds of item 6 are `SnapKind::{Intersection, Center,
+  Quadrant, Knot, Tangent, PerpendicularFoot}` (the existing
+  `Perpendicular` stays the direction from the anchor). Their rank is in
+  [the curve snaps brief](../tools/curve-snaps.md). Intersections are found
+  in screen space between the edges under the cursor, so apparent
+  intersections and Form edges are included; chain joints snap as
+  endpoints.
+- **Grips.** A selected model line shows grips on its chain vertices, or on
+  a single non-rational NURBS curve's control points; a drag runs one
+  `set_model_curve` (control points keep the degree; their knots become
+  uniform). Tab between edit and control points and the Gumball stay with
+  M7-7.11.12.
+
 ### 9. Interop
 
 - **`.fro`**: §4.4.

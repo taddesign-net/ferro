@@ -15,12 +15,14 @@ use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
 use std::collections::HashSet;
 
+mod curves;
 mod draw_plane;
 mod elements;
 mod geometry;
 mod method;
 mod solid;
 
+pub use curves::CurveOptions;
 pub use draw_plane::DrawPlane;
 use draw_plane::{arc_points, distance_to_boundary};
 pub use geometry::{constrained, offset_polyline};
@@ -79,12 +81,25 @@ pub enum ToolKind {
     Room,
     TextNote,
     Dimension,
+    /// Model Line (ADR 0014 §8): model curves by drawing methods.
+    ModelCurve,
+    /// Curve edit tools (ADR 0014 §8.4): pick model lines.
+    CurveTrim,
+    CurveSplit,
+    CurveExtend,
+    CurveMerge,
+    CurveFillet,
+    CurveChamfer,
+    CurveBlend,
+    CurveOffset,
+    CurveRebuild,
+    CurveDivide,
 }
 
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 40] = [
+    pub const ALL: [ToolKind; 51] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -125,6 +140,17 @@ impl ToolKind {
         ToolKind::Room,
         ToolKind::TextNote,
         ToolKind::Dimension,
+        ToolKind::ModelCurve,
+        ToolKind::CurveTrim,
+        ToolKind::CurveSplit,
+        ToolKind::CurveExtend,
+        ToolKind::CurveMerge,
+        ToolKind::CurveFillet,
+        ToolKind::CurveChamfer,
+        ToolKind::CurveBlend,
+        ToolKind::CurveOffset,
+        ToolKind::CurveRebuild,
+        ToolKind::CurveDivide,
     ];
     /// Tools that draw a chain of clicked points, or run drawing methods
     /// (Backspace steps back, an empty Enter finishes).
@@ -156,6 +182,10 @@ impl ToolKind {
     }
     pub fn is_bim(self) -> bool {
         self.has_methods()
+    }
+    /// The Model Line tool and the curve edit tools (ADR 0014 §8).
+    pub fn is_curve(self) -> bool {
+        curves::methods_of(self).is_some()
     }
     pub fn label(self) -> &'static str {
         match self {
@@ -199,6 +229,17 @@ impl ToolKind {
             ToolKind::Room => "Room",
             ToolKind::TextNote => "Text",
             ToolKind::Dimension => "Dimension",
+            ToolKind::ModelCurve => "Model Line",
+            ToolKind::CurveTrim => "Trim",
+            ToolKind::CurveSplit => "Split",
+            ToolKind::CurveExtend => "Extend",
+            ToolKind::CurveMerge => "Merge",
+            ToolKind::CurveFillet => "Fillet",
+            ToolKind::CurveChamfer => "Chamfer",
+            ToolKind::CurveBlend => "Blend",
+            ToolKind::CurveOffset => "Offset Curve",
+            ToolKind::CurveRebuild => "Rebuild",
+            ToolKind::CurveDivide => "Divide",
         }
     }
 }
@@ -234,6 +275,28 @@ pub enum ToolOption {
     Distance,
     /// Mirror: pick an edge as the axis, or draw the axis with two points.
     MirrorAxis,
+    /// Curve tools (ADR 0014 §8): degree of new curves.
+    CurveDegree,
+    /// Fillet radius, mm.
+    FilletRadius,
+    /// Chamfer distances, mm.
+    ChamferDistances,
+    /// Fillet / chamfer result merged into one model line.
+    JoinCurves,
+    /// Blend continuity G1 / G2.
+    BlendContinuity,
+    /// Offset distance (or by cursor), mm.
+    OffsetDistance,
+    /// Offset corner style.
+    OffsetCorners,
+    /// Offset to both sides.
+    BothSides,
+    /// Rebuild point count and degree.
+    RebuildPoints,
+    /// Divide by count or length.
+    DivideBy,
+    /// Extend by this length, mm.
+    ExtendLength,
 }
 
 impl ToolOption {
@@ -254,6 +317,17 @@ impl ToolOption {
             ToolOption::Centre => "Centre at selection",
             ToolOption::Distance => "Distance",
             ToolOption::MirrorAxis => "Axis",
+            ToolOption::CurveDegree => "Degree",
+            ToolOption::FilletRadius => "Radius",
+            ToolOption::ChamferDistances => "Distances",
+            ToolOption::JoinCurves => "Merge result",
+            ToolOption::BlendContinuity => "Continuity",
+            ToolOption::OffsetDistance => "Distance",
+            ToolOption::OffsetCorners => "Corners",
+            ToolOption::BothSides => "Both sides",
+            ToolOption::RebuildPoints => "Points",
+            ToolOption::DivideBy => "Divide by",
+            ToolOption::ExtendLength => "Length",
         }
     }
 }
@@ -277,6 +351,8 @@ pub struct ToolOptions {
     pub distance: Option<f64>,
     /// Mirror draws its axis with two points (`false`: picks an edge).
     pub mirror_draw: bool,
+    /// The curve tools' values (ADR 0014 §8).
+    pub curve: CurveOptions,
 }
 
 impl Default for ToolOptions {
@@ -296,6 +372,7 @@ impl Default for ToolOptions {
             centre: true,
             distance: None,
             mirror_draw: false,
+            curve: CurveOptions::default(),
         }
     }
 }
@@ -322,6 +399,7 @@ impl ToolKind {
             | ToolKind::Eraser
             | ToolKind::Paint
             | ToolKind::Tape => &[Multiple],
+            k if k.is_curve() => curves::options(k),
             _ => &[],
         }
     }
@@ -475,16 +553,7 @@ pub struct ToolState {
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
-    matches!(
-        k,
-        SnapKind::Endpoint
-            | SnapKind::Midpoint
-            | SnapKind::Origin
-            | SnapKind::OnEdge
-            | SnapKind::OnAxis(_)
-            | SnapKind::Parallel
-            | SnapKind::Perpendicular
-    )
+    k.is_point()
 }
 
 /// Point on `plane` under the cursor: a point snap projected onto the plane,
@@ -769,6 +838,13 @@ impl ToolState {
                     .map(|(_, m)| m)
                 {
                     v.push((m, false));
+                }
+            }
+            k if k.is_curve() || k == ToolKind::Select => {
+                for (pts, picked) in self.curve_marks(ctx) {
+                    for w in pts.windows(2) {
+                        v.push((RefMark::Edge(w[0], w[1]), picked));
+                    }
                 }
             }
             ToolKind::Mirror => {
@@ -1320,6 +1396,7 @@ impl ToolState {
             ToolKind::Circle => "Radius",
             ToolKind::Tape => "Length",
             ToolKind::Section => "Depth",
+            k if curves::value_label(k).is_some() => curves::value_label(k).unwrap_or("Value"),
             k if k.is_chain() => "Length",
             ToolKind::PushPull | ToolKind::Move | ToolKind::Offset => "Distance",
             ToolKind::Rotate => "Angle",

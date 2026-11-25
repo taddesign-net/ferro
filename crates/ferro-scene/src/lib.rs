@@ -33,6 +33,14 @@
 //! Output is deterministic: records are ordered by `ElementId` and mesh ids
 //! are assigned in that order, so the same document synced into an empty
 //! scene always gives the same scene.
+//!
+//! # Model curves
+//!
+//! A `ModelCurve` (ADR 0014 §4) has no body. Its record holds a mesh with
+//! no triangles: the curve's points at the display preset
+//! ([`TessellationSpec::DISPLAY`], never saved) as `positions` (so window
+//! selection and bounds see them) and the segments between them as
+//! `edges`, so the renderer draws, selects and ghosts it like any edge.
 
 mod color;
 mod edges;
@@ -45,7 +53,8 @@ pub use edges::visible_edges;
 pub use section::section_segments;
 
 use ferro_core::algo::{body_mesh, Mesh};
-use ferro_core::model::{Category, Document, ElementId};
+use ferro_core::geom::TessellationSpec;
+use ferro_core::model::{Category, Document, Element, ElementBody, ElementId};
 use ferro_core::{BoundingBox3, Point3, UnitVec3, Vec3};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap};
@@ -159,7 +168,7 @@ impl DisplayScene {
             .records
             .keys()
             .copied()
-            .filter(|id| doc.get(*id).and_then(|e| e.geometry()).is_none())
+            .filter(|id| doc.get(*id).is_none_or(|e| !drawable(e)))
             .collect();
         for id in gone {
             if let Some(r) = self.records.remove(&id) {
@@ -170,7 +179,9 @@ impl DisplayScene {
         }
 
         for e in doc.elements() {
-            let Some(body) = e.geometry() else { continue };
+            if !drawable(e) {
+                continue;
+            }
             let color = element_color(doc, e);
             let kept = self.doc.as_ref().is_some_and(|p| p.same_element(doc, e.id));
             if kept {
@@ -187,17 +198,24 @@ impl DisplayScene {
             }
             stats.meshed += 1;
             changed = true;
-            let mesh = match body_mesh(body) {
-                Ok(m) => m,
-                Err(_) => {
-                    stats.failed += 1;
-                    Mesh::default()
+            let (mesh, edges) = match (&e.body, e.geometry()) {
+                (ElementBody::ModelCurve(m), _) => curve_mesh(m),
+                (_, Some(body)) => {
+                    let mesh = match body_mesh(body) {
+                        Ok(m) => m,
+                        Err(_) => {
+                            stats.failed += 1;
+                            Mesh::default()
+                        }
+                    };
+                    let edges: Vec<[Point3; 2]> = visible_edges(body)
+                        .into_iter()
+                        .map(|(a, b)| [a, b])
+                        .collect();
+                    (mesh, edges)
                 }
+                (_, None) => continue,
             };
-            let edges: Vec<[Point3; 2]> = visible_edges(body)
-                .into_iter()
-                .map(|(a, b)| [a, b])
-                .collect();
             let (local, offset) = localize(mesh, edges);
             let bounds = local.bounds.map(|b| BoundingBox3 {
                 min: b.min + offset,
@@ -360,6 +378,34 @@ impl DisplayScene {
             }
         }
     }
+}
+
+/// Whether the element gets a draw record: it has model geometry or is a
+/// model curve.
+fn drawable(e: &Element) -> bool {
+    e.geometry().is_some() || matches!(e.body, ElementBody::ModelCurve(_))
+}
+
+/// A model curve's display mesh: its points at the display preset, no
+/// triangles, and the segments between consecutive points as edges.
+fn curve_mesh(m: &ferro_core::model::ModelCurve) -> (Mesh, Vec<[Point3; 2]>) {
+    let mut pts: Vec<Point3> = Vec::new();
+    for c in m.curves() {
+        let skip = usize::from(!pts.is_empty());
+        pts.extend(
+            c.tessellate_with(&TessellationSpec::DISPLAY)
+                .into_iter()
+                .skip(skip),
+        );
+    }
+    let edges = pts.windows(2).map(|w| [w[0], w[1]]).collect();
+    let mesh = Mesh {
+        normals: vec![Vec3::Z; pts.len()],
+        positions: pts,
+        indices: Vec::new(),
+        triangle_faces: Vec::new(),
+    };
+    (mesh, edges)
 }
 
 /// Cheap identity check: same version, same elements, every element shares

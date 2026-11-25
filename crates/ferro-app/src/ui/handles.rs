@@ -12,7 +12,9 @@
 //!   point) and the wall's mid *move* grip; floor outline vertices and edge
 //!   midpoints (dragging a midpoint inserts a vertex there); a Form's six
 //!   bounding-box face arrows (stretch with `scale_elements` about the
-//!   opposite face). While dragging, a ghost outline and the drag distance
+//!   opposite face); a model line's points (ADR 0014 §8.5: chain
+//!   vertices, or a NURBS curve's control points; `set_model_curve`).
+//!   While dragging, a ghost outline and the drag distance
 //!   (project display units) are drawn; exactly one command runs on
 //!   release; Esc cancels.
 //!
@@ -30,6 +32,7 @@ use ferro_core::model::bim::WallJoin;
 use ferro_core::model::generate;
 use ferro_core::ops::bim_commands::{SetFloor, SetWall};
 use ferro_core::ops::commands::MoveElements;
+use ferro_core::ops::curve_commands::{CurvePoints, SetModelCurve};
 use ferro_core::ops::form_commands::ScaleElements;
 use ferro_core::{
     AnyCommand, BoundingBox3, Document, Element, ElementBody, ElementId, Point2, Point3, Vec3,
@@ -62,6 +65,8 @@ enum GripKind {
     /// A Form bounding-box face on `axis` (0 = X, 1 = Y, 2 = Z), on the
     /// max side when `positive` (`scale_elements`).
     FormFace { axis: usize, positive: bool },
+    /// Point `i` of a model line ([`curve_grip_points`]; `set_model_curve`).
+    CurvePoint(usize),
 }
 
 /// One grip of an element: what it changes and where it is (model mm).
@@ -738,6 +743,11 @@ fn grips_of(doc: &Document, e: &Element) -> Vec<Grip> {
             );
             v
         }
+        ElementBody::ModelCurve(m) => curve_grip_points(m)
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| grip(GripKind::CurvePoint(i), p))
+            .collect(),
         ElementBody::Form(_) => e
             .bounding_box()
             .map(|bb| {
@@ -759,6 +769,7 @@ fn grip_tip(k: GripKind) -> &'static str {
         GripKind::FloorVertex(_) => "Drag the floor corner",
         GripKind::FloorEdge(_) => "Drag to add a corner on this edge",
         GripKind::FormFace { .. } => "Drag to stretch the Form",
+        GripKind::CurvePoint(_) => "Drag the model line's point (snaps)",
     }
 }
 
@@ -869,6 +880,9 @@ fn drag_command(doc: &Document, d: &Drag) -> Option<AnyCommand> {
             let points = insert_vertex(&f.outer, i, flat2(d.current))?;
             Some(set_floor(e.id, points))
         }
+        (ElementBody::ModelCurve(m), GripKind::CurvePoint(i)) if moved => {
+            curve_point_moved(e.id, m, i, d.current).map(|(c, _)| c.into())
+        }
         (ElementBody::Form(_), GripKind::FormFace { axis, positive }) if moved => {
             let bb = e.bounding_box()?;
             let (factors, center) = face_scale(&bb, axis, positive, outward(d, axis, positive))?;
@@ -884,6 +898,79 @@ fn drag_command(doc: &Document, d: &Drag) -> Option<AnyCommand> {
         }
         _ => None,
     }
+}
+
+/// The grip points of a model line (mm): a single non-rational NURBS
+/// curve's control points, else the chain's vertices (each curve's start,
+/// and the last end of an open chain).
+fn curve_grip_points(m: &ferro_core::model::ModelCurve) -> Vec<Point3> {
+    if let [Curve::Nurbs(n)] = m.curves() {
+        return if n.is_rational() {
+            Vec::new()
+        } else {
+            n.control_points().to_vec()
+        };
+    }
+    if m.curves().iter().any(|c| matches!(c, Curve::Nurbs(_))) {
+        return Vec::new();
+    }
+    let mut v: Vec<Point3> = m.curves().iter().map(Curve::start).collect();
+    if !m.is_closed() {
+        v.push(m.end());
+    }
+    v
+}
+
+/// `set_model_curve` with grip point `i` moved to `p`, and the chain it
+/// gives; `None` when the result is degenerate. Arcs keep their middle
+/// point; a NURBS curve keeps its degree (its knots become uniform).
+fn curve_point_moved(
+    id: ElementId,
+    m: &ferro_core::model::ModelCurve,
+    i: usize,
+    p: Point3,
+) -> Option<(SetModelCurve, ferro_core::model::ModelCurve)> {
+    let mut pts = curve_grip_points(m);
+    *pts.get_mut(i)? = p;
+    let mut cmd = SetModelCurve {
+        model_curve: id,
+        curves: Vec::new(),
+        through_points: Vec::new(),
+        control_points: Vec::new(),
+        degree: None,
+        closed: false,
+        reverse: false,
+    };
+    if let [Curve::Nurbs(n)] = m.curves() {
+        let after = ferro_core::algo::curve_from_control_points(&pts, n.degree()).ok()?;
+        cmd.control_points = pts;
+        cmd.degree = u32::try_from(n.degree()).ok();
+        let chain = ferro_core::model::ModelCurve::from_curves(vec![Curve::Nurbs(after)]).ok()?;
+        return Some((cmd, chain));
+    }
+    let n = m.curves().len();
+    let vertex = |k: usize| pts[k % pts.len()];
+    cmd.curves = m
+        .curves()
+        .iter()
+        .enumerate()
+        .map(|(k, c)| CurvePoints {
+            start: vertex(k),
+            end: if m.is_closed() && k + 1 == n {
+                vertex(0)
+            } else {
+                vertex(k + 1)
+            },
+            mid: matches!(c, Curve::Arc(_)).then(|| c.point_at(0.5)),
+        })
+        .collect();
+    let curves = cmd
+        .curves
+        .iter()
+        .map(|c| c.curve().ok())
+        .collect::<Option<Vec<_>>>()?;
+    let chain = ferro_core::model::ModelCurve::from_curves(curves).ok()?;
+    Some((cmd, chain))
 }
 
 /// `set_floor` with a new outline.
@@ -966,6 +1053,11 @@ fn preview_segments(doc: &Document, d: &Drag) -> Vec<(Point3, Point3)> {
                         .map(|i| (at(o[i]), at(o[(i + 1) % o.len()])))
                         .collect()
                 })
+                .unwrap_or_default()
+        }
+        (ElementBody::ModelCurve(m), GripKind::CurvePoint(i)) => {
+            curve_point_moved(e.id, m, i, d.current)
+                .map(|(_, after)| after.polyline().windows(2).map(|w| (w[0], w[1])).collect())
                 .unwrap_or_default()
         }
         (ElementBody::Form(_), GripKind::FormFace { axis, positive }) => {
@@ -1064,7 +1156,7 @@ fn paint_grip(
     let outline = Stroke::new(1.5, Color32::WHITE);
     let grow = if hot { 1.5 } else { 0.0 };
     match g.kind {
-        GripKind::WallEnd { .. } | GripKind::FloorVertex(_) => {
+        GripKind::WallEnd { .. } | GripKind::FloorVertex(_) | GripKind::CurvePoint(_) => {
             let r = Rect::from_center_size(c, Vec2::splat((GRIP + grow) * 2.0));
             painter.rect_filled(r, 1.0, fill);
             painter.rect_stroke(r, 1.0, outline, egui::StrokeKind::Outside);
@@ -1416,6 +1508,68 @@ mod tests {
             Point2::new(4000.0, 3000.0),
             Point2::new(0.0, 3000.0),
         ]
+    }
+
+    fn line_chain(pts: &[Point3]) -> ferro_core::model::ModelCurve {
+        let cs = pts
+            .windows(2)
+            .map(|w| Curve::Line(ferro_core::geom::Line::from_points(w[0], w[1]).unwrap()))
+            .collect();
+        ferro_core::model::ModelCurve::from_curves(cs).unwrap()
+    }
+
+    #[test]
+    fn a_polyline_has_a_grip_per_vertex_and_a_drag_moves_one() {
+        let pts = [
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(1000.0, 0.0, 0.0),
+            Point3::new(1000.0, 1000.0, 500.0),
+        ];
+        let m = line_chain(&pts);
+        assert_eq!(curve_grip_points(&m), pts.to_vec());
+        let to = Point3::new(1200.0, -300.0, 0.0);
+        let (cmd, after) = curve_point_moved(ElementId(7), &m, 1, to).unwrap();
+        assert_eq!(cmd.curves.len(), 2);
+        assert!(after.curves()[0].end().is_almost_equal(to));
+        assert!(after.end().is_almost_equal(pts[2]), "the others stay");
+        // A grip past the last point is no grip.
+        assert!(curve_point_moved(ElementId(7), &m, 3, to).is_none());
+    }
+
+    #[test]
+    fn a_closed_chain_moves_its_shared_corner_once() {
+        let pts = [
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(1000.0, 0.0, 0.0),
+            Point3::new(1000.0, 1000.0, 0.0),
+            Point3::new(0.0, 0.0, 0.0),
+        ];
+        let m = line_chain(&pts);
+        assert_eq!(curve_grip_points(&m).len(), 3);
+        let to = Point3::new(-100.0, -100.0, 0.0);
+        let (_, after) = curve_point_moved(ElementId(7), &m, 0, to).unwrap();
+        assert!(after.is_closed());
+        assert!(after.start().is_almost_equal(to));
+        // Dropping a corner onto its neighbour leaves a degenerate curve.
+        assert!(curve_point_moved(ElementId(7), &m, 0, pts[1]).is_none());
+    }
+
+    #[test]
+    fn a_nurbs_curve_drags_its_control_points() {
+        let cp = vec![
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(1000.0, 2000.0, 0.0),
+            Point3::new(2000.0, 0.0, 0.0),
+            Point3::new(3000.0, 1000.0, 0.0),
+        ];
+        let n = ferro_core::algo::curve_from_control_points(&cp, 3).unwrap();
+        let m = ferro_core::model::ModelCurve::from_curves(vec![Curve::Nurbs(n)]).unwrap();
+        assert_eq!(curve_grip_points(&m), cp);
+        let to = Point3::new(1000.0, 3000.0, 0.0);
+        let (cmd, after) = curve_point_moved(ElementId(7), &m, 1, to).unwrap();
+        assert_eq!(cmd.degree, Some(3));
+        assert_eq!(cmd.control_points[1], to);
+        assert!(after.end().is_almost_equal(cp[3]));
     }
 
     #[test]
