@@ -1,0 +1,372 @@
+//! Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and
+//! redo", Revit behaviour).
+//!
+//! Rules:
+//! * Undo is Ctrl+Z, redo Ctrl+Shift+Z or Ctrl+Y; on macOS Cmd takes the
+//!   place of Ctrl, and Ctrl works too (people coming from Revit on
+//!   Windows). While a text box has the keyboard the keys belong to the
+//!   text box: they never undo the model.
+//! * One user action is one undo step, named for people: the status bar,
+//!   the Undo / Redo tooltips and the Quick Access undo and redo lists show
+//!   "Move", not `move_elements` ([`step_label`]).
+//! * Undo first takes back what is not committed yet: a handle or section
+//!   grip drag is cancelled, a chain tool drops its last point, any other
+//!   unfinished input is dropped. Only then does it undo a step.
+//! * While editing (Form, Type or element editing) undo stops at the edit's
+//!   start; *Finish* merges the edit's steps into one ("Edit Form …"),
+//!   *Cancel* undoes them.
+//! * Camera moves are never undo steps (Revit): only *Save camera* writes
+//!   the camera into the view.
+
+use super::{design_options, python, FerroApp};
+use crate::ui::registry;
+use eframe::egui::{self, Event, Key};
+
+/// What an undo / redo key press asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryKey {
+    Undo,
+    Redo,
+}
+
+/// The undo / redo shortcut among `events`, if one was pressed: Z with the
+/// command key (Ctrl, or Cmd on macOS; Ctrl also on macOS) undoes, with
+/// Shift it redoes, and Y with the command key redoes. Alt combinations
+/// are not shortcuts. Key repeats count (holding the keys keeps undoing).
+pub fn history_key(events: &[Event]) -> Option<HistoryKey> {
+    events.iter().find_map(|e| match e {
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers: m,
+            ..
+        } if (m.command || m.ctrl || m.mac_cmd) && !m.alt => match (key, m.shift) {
+            (Key::Z, false) => Some(HistoryKey::Undo),
+            (Key::Z, true) | (Key::Y, false) => Some(HistoryKey::Redo),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// Take the undo / redo shortcut of this frame out of the input, unless a
+/// text box has the keyboard (then the text box undoes its own typing).
+pub fn take_history_key(ctx: &egui::Context) -> Option<HistoryKey> {
+    if ctx.text_edit_focused() {
+        return None;
+    }
+    ctx.input_mut(|i| {
+        let k = history_key(&i.events)?;
+        i.events
+            .retain(|e| history_key(std::slice::from_ref(e)).is_none());
+        Some(k)
+    })
+}
+
+/// The name of an undo step as people read it: the label of the Ribbon
+/// function that runs that command when exactly one does ("Move" for
+/// `move_elements`), else the command name in words ("Set view"). Names
+/// that are already words ("AI proposal (Wall)", "Edit Form") are kept.
+pub fn step_label(name: &str) -> String {
+    let is_code = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !is_code {
+        return name.to_string();
+    }
+    let mut hits = registry::ENTRIES
+        .iter()
+        .filter(|e| e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_)));
+    if let (Some(e), None) = (hits.next(), hits.next()) {
+        return e.search_label().to_string();
+    }
+    let words = name.replace('_', " ");
+    let mut c = words.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => words,
+    }
+}
+
+/// Undo and redo depths when editing started: undo stops there.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EditBase {
+    /// Undo steps that existed when editing started.
+    pub undo: usize,
+    /// Redo steps that existed then (they belong to the time before the
+    /// edit; the first command of the edit clears them).
+    pub redo: usize,
+}
+
+impl FerroApp {
+    /// Undo one step (Ctrl+Z, Quick Access Undo, the `undo` tool).
+    pub(crate) fn undo(&mut self) {
+        self.undo_steps(1);
+    }
+
+    /// Redo one step (Ctrl+Shift+Z, Ctrl+Y, Quick Access Redo).
+    pub(crate) fn redo(&mut self) {
+        self.redo_steps(1);
+    }
+
+    /// Start counting the steps of an edit (Form, Type or element editing)
+    /// unless one is already being counted.
+    pub(crate) fn begin_edit_history(&mut self) {
+        if self.editing.is_none() {
+            self.edit_base = EditBase {
+                undo: self.session.undo_depth(),
+                redo: self.session.redo_depth(),
+            };
+        }
+    }
+
+    /// Undo steps made since editing started (0 when not editing).
+    pub(crate) fn edit_steps(&self) -> usize {
+        if self.editing.is_none() {
+            return 0;
+        }
+        self.session
+            .undo_depth()
+            .saturating_sub(self.edit_base.undo)
+    }
+
+    /// Steps undo can take back now, most recent first (the Quick Access
+    /// undo list); while editing only the edit's own steps.
+    pub(crate) fn undo_list(&self) -> Vec<String> {
+        let names = self.session.undo_names();
+        let n = if self.editing.is_some() {
+            self.edit_steps()
+        } else {
+            names.len()
+        };
+        names.into_iter().take(n).map(step_label).collect()
+    }
+
+    /// Steps redo can bring back now, next first (the Quick Access redo
+    /// list); while editing not the ones from before the edit.
+    pub(crate) fn redo_list(&self) -> Vec<String> {
+        let names = self.session.redo_names();
+        let n = if self.editing.is_some() {
+            names.len().saturating_sub(self.edit_base.redo)
+        } else {
+            names.len()
+        };
+        names.into_iter().take(n).map(step_label).collect()
+    }
+
+    /// Undo is possible now (Quick Access state).
+    pub(crate) fn can_undo_now(&self) -> bool {
+        !self.undo_list().is_empty() || self.uncommitted_input()
+    }
+
+    /// Redo is possible now (Quick Access state).
+    pub(crate) fn can_redo_now(&self) -> bool {
+        !self.redo_list().is_empty()
+    }
+
+    /// A drag or a tool's unfinished input that undo takes back first.
+    fn uncommitted_input(&self) -> bool {
+        self.handles.dragging()
+            || self.section_grip.drag.is_some()
+            || self.section_grip.box_drag.is_some()
+            || self.tool.is_active()
+    }
+
+    /// Take back what is not committed yet (see the module rules); `true`
+    /// when there was something.
+    fn undo_uncommitted(&mut self) -> bool {
+        let dragging = self.handles.dragging()
+            || self.section_grip.drag.is_some()
+            || self.section_grip.box_drag.is_some();
+        if dragging {
+            crate::ui::handles::cancel(self);
+            self.section_grip.drag = None;
+            self.section_grip.box_drag = None;
+            self.say("Undo: drag cancelled", false);
+            return true;
+        }
+        if !self.tool.is_active() {
+            return false;
+        }
+        if self.tool.kind.is_chain() || self.tool.kind.has_methods() {
+            self.tool.backspace();
+            self.say("Undo: last point removed", false);
+        } else {
+            self.tool.cancel();
+            self.say("Undo: unfinished input dropped", false);
+        }
+        self.vcb.clear();
+        true
+    }
+
+    /// Undo `n` steps (the Quick Access undo list undoes to a chosen
+    /// step). Everything is redrawn and autosaved once.
+    pub(crate) fn undo_steps(&mut self, n: usize) {
+        if self.hold_for_script(python::UserAction::Undo) {
+            return;
+        }
+        if self.proposal.is_some() {
+            self.reject_proposal();
+            return;
+        }
+        if self.undo_uncommitted() {
+            return;
+        }
+        self.tool.cancel();
+        let allowed = self.undo_list().len();
+        if allowed == 0 {
+            let msg = if self.editing.is_some() && self.session.can_undo() {
+                "Nothing more to undo in this edit: Finish or Cancel it first"
+            } else {
+                "Nothing to undo"
+            };
+            self.say(msg, false);
+            return;
+        }
+        let mut names = Vec::new();
+        for _ in 0..n.min(allowed) {
+            let Some(name) = self.session.undo_name().map(step_label) else {
+                break;
+            };
+            if self.session.undo().is_none() {
+                break;
+            }
+            names.push(name);
+        }
+        self.after_history_move("Undo", &names);
+    }
+
+    /// Redo `n` steps (the Quick Access redo list).
+    pub(crate) fn redo_steps(&mut self, n: usize) {
+        if self.hold_for_script(python::UserAction::Redo) {
+            return;
+        }
+        if self.proposal.is_some() {
+            return;
+        }
+        self.tool.cancel();
+        let allowed = self.redo_list().len();
+        if allowed == 0 {
+            self.say("Nothing to redo", false);
+            return;
+        }
+        let mut names = Vec::new();
+        for _ in 0..n.min(allowed) {
+            let Some(name) = self.session.redo_name().map(step_label) else {
+                break;
+            };
+            if self.session.redo().is_none() {
+                break;
+            }
+            names.push(name);
+        }
+        self.after_history_move("Redo", &names);
+    }
+
+    /// Redraw, forget a Move-copy that can no longer be amended, say what
+    /// moved and autosave.
+    fn after_history_move(&mut self, verb: &str, names: &[String]) {
+        self.refresh_view();
+        self.last_copy = None;
+        let doc = design_options::view_doc(&self.session, &self.options);
+        self.selection.retain(|id| doc.contains(*id));
+        match names {
+            [] => return,
+            [one] => self.say(format!("{verb} {one}"), false),
+            _ => self.say(
+                format!("{verb} {} steps: {}", names.len(), names.join(", ")),
+                false,
+            ),
+        }
+        self.autosave();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::Modifiers;
+
+    fn press(key: Key, modifiers: Modifiers) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }
+    }
+
+    /// Cmd on macOS as egui-winit reports it.
+    const MAC_CMD: Modifiers = Modifiers {
+        alt: false,
+        ctrl: false,
+        shift: false,
+        mac_cmd: true,
+        command: true,
+    };
+
+    #[test]
+    fn ctrl_z_undoes_and_ctrl_shift_z_or_ctrl_y_redoes() {
+        let k = |key, m| history_key(&[press(key, m)]);
+        assert_eq!(k(Key::Z, Modifiers::COMMAND), Some(HistoryKey::Undo));
+        assert_eq!(k(Key::Z, Modifiers::CTRL), Some(HistoryKey::Undo));
+        let cs = Modifiers::COMMAND | Modifiers::SHIFT;
+        assert_eq!(k(Key::Z, cs), Some(HistoryKey::Redo));
+        assert_eq!(k(Key::Y, Modifiers::COMMAND), Some(HistoryKey::Redo));
+    }
+
+    #[test]
+    fn mac_cmd_and_mac_ctrl_both_work() {
+        let k = |key, m| history_key(&[press(key, m)]);
+        assert_eq!(k(Key::Z, MAC_CMD), Some(HistoryKey::Undo));
+        let mut redo = MAC_CMD;
+        redo.shift = true;
+        assert_eq!(k(Key::Z, redo), Some(HistoryKey::Redo));
+        // On macOS egui reports Ctrl as ctrl only (command = Cmd).
+        assert_eq!(k(Key::Z, Modifiers::CTRL), Some(HistoryKey::Undo));
+        assert_eq!(
+            k(Key::Z, Modifiers::CTRL | Modifiers::SHIFT),
+            Some(HistoryKey::Redo)
+        );
+    }
+
+    #[test]
+    fn plain_z_alt_z_and_releases_are_not_shortcuts() {
+        let k = |key, m| history_key(&[press(key, m)]);
+        // Plain Z is Zoom extents / type-to-search, never undo.
+        assert_eq!(k(Key::Z, Modifiers::NONE), None);
+        assert_eq!(k(Key::Z, Modifiers::SHIFT), None);
+        assert_eq!(k(Key::Z, Modifiers::COMMAND | Modifiers::ALT), None);
+        assert_eq!(k(Key::Y, Modifiers::COMMAND | Modifiers::SHIFT), None);
+        let release = Event::Key {
+            key: Key::Z,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        assert_eq!(history_key(&[release]), None);
+    }
+
+    #[test]
+    fn shortcuts_are_written_with_cmd_on_macos() {
+        assert_eq!(
+            registry::platform_shortcut("Ctrl+Shift+Z", true),
+            "Cmd+Shift+Z"
+        );
+        assert_eq!(registry::platform_shortcut("Ctrl+Z", false), "Ctrl+Z");
+        assert_eq!(registry::platform_shortcut("", true), "");
+    }
+
+    #[test]
+    fn step_labels_read_like_the_ribbon() {
+        assert_eq!(step_label("move_elements"), "Move");
+        assert_eq!(step_label("rotate_elements"), "Rotate");
+        assert_eq!(step_label("set_view"), "Set view");
+        assert_eq!(step_label("AI proposal (Wall)"), "AI proposal (Wall)");
+        assert_eq!(step_label("Edit Form Box"), "Edit Form Box");
+        assert_eq!(step_label(""), "");
+    }
+}

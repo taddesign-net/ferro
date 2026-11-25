@@ -51,12 +51,15 @@ pub mod status;
 pub mod structure_props;
 pub mod tool_strip;
 pub mod type_edit;
+pub mod undo_list;
 pub mod view_control_bar;
 pub mod view_cube;
 pub mod view_tabs;
 pub mod viewport;
 pub mod windows;
 
+#[cfg(test)]
+mod undo_ux_tests;
 #[cfg(test)]
 mod ux_tests;
 
@@ -281,8 +284,8 @@ mod tests {
         frames(&mut app, 1);
         let views: Vec<_> = app.view_tabs().iter().map(|t| t.view).collect();
         assert_eq!(views, vec![b, a]);
-        // Undoing the view's creation drops its tab.
-        app.undo();
+        // Undoing the view's creation drops its tab. Leaving b with a moved
+        // camera made no undo step (ADR 0010 2026-11-25 amendment §5).
         app.undo();
         frames(&mut app, 1);
         let views: Vec<_> = app.view_tabs().iter().map(|t| t.view).collect();

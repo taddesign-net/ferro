@@ -186,6 +186,13 @@ Nobody polls the document. Revit equivalent: `DocumentChanged` event.
 
 - One committed `Transaction` (or `TransactionGroup`) = one undo step.
 - Undo restores the previous document state exactly (ids included).
+- Committed steps may be merged afterwards into one step
+  (`Session::assimilate`, Revit `TransactionGroup.Assimilate`): finishing an
+  edit mode in the app makes the whole edit one undo step. The journal is
+  not rewritten; it keeps one entry per committed transaction.
+- The app names steps for people ("Move", not `move_elements`) and never
+  makes undo steps of the camera or of other app state (§4.8; ADR 0010,
+  2026-11-25 amendment).
 - Implementation (snapshot vs inverse operations) is internal; the contract above
   is not.
 

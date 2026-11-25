@@ -569,9 +569,10 @@ hidden per status; future and past are always hidden. Overridden means the
 status graphics (existing grey, demolished / temporary red and dashed).
 
 **In the app** the screen shows the active view. Each change except the
-camera is one `set_view` undo step; orbiting never creates undo steps: the
-camera is written by *Save camera* or when switching to another view (only
-if it moved). A document without views shows a default 3D view held in
+camera is one `set_view` undo step; orbiting never creates undo steps (as
+in Revit): the camera is written only by *Save camera*; switching to
+another view remembers where the user left the old one as app state for the
+session and restores it on return. A document without views shows a default 3D view held in
 memory; the first view change creates it as "3D View" in the same undo
 step, so opening and looking never changes a file.
 

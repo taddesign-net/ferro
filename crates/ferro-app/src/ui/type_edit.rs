@@ -258,7 +258,7 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
     let target = edit_target(app.doc(), element);
     if target.is_some() {
         app.end_command();
-        app.edit_steps = 0;
+        app.begin_edit_history();
         app.section_grip.selected = false;
     }
     match target {
@@ -317,13 +317,17 @@ pub fn editable(app: &FerroApp, element: ElementId) -> bool {
 }
 
 /// Leave editing and undo every step made since it started (the banner's
-/// Cancel, Revit Edit Group *Cancel*).
+/// Cancel, Revit Edit Group *Cancel*). The undone steps stay on the redo
+/// list.
 pub fn cancel(app: &mut FerroApp) {
-    let n = std::mem::take(&mut app.edit_steps);
-    finish(app);
-    for _ in 0..n {
-        app.undo();
+    let n = app.edit_steps();
+    if n > 0 {
+        // Unfinished input first, so undo goes straight to the steps.
+        app.tool.cancel();
+        crate::ui::handles::cancel(app);
+        app.undo_steps(n);
     }
+    leave(app);
     if n > 0 {
         app.say(format!("Editing cancelled: {n} change(s) undone"), false);
     }
@@ -332,6 +336,7 @@ pub fn cancel(app: &mut FerroApp) {
 /// Enter (or switch) Type editing of `type_id` and focus the Type panel.
 pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
     let was = app.editing;
+    app.begin_edit_history();
     app.editing = Some(EditState::Type { category, type_id });
     app.sub_sel.clear();
     open_panel(app, DockPanel::Type);
@@ -348,10 +353,35 @@ pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
     }
 }
 
-/// Leave editing, keeping the changes.
+/// Leave editing, keeping the changes as one undo step named for the
+/// edit ("Edit Form Box", "Edit type Generic 200", "Edit Door 1"; Revit
+/// Edit Group *Finish*).
 pub fn finish(app: &mut FerroApp) {
+    let n = app.edit_steps();
+    if n > 0 {
+        let name = edit_step_name(app);
+        app.session.assimilate(n, name);
+    }
+    leave(app);
+}
+
+/// The undo step name of the current edit.
+fn edit_step_name(app: &FerroApp) -> String {
+    let label = |id: ElementId| app.doc().get(id).map(|e| e.label()).unwrap_or_default();
+    let name = match app.editing {
+        Some(EditState::Form(e)) => format!("Edit Form {}", label(e)),
+        Some(EditState::Type { type_id, .. }) => format!("Edit type {}", label(type_id)),
+        Some(EditState::Element(e)) => format!("Edit {}", label(e)),
+        None => "Edit".to_string(),
+    };
+    name.trim_end().to_string()
+}
+
+/// Leave editing without touching the undo steps (the edited element is
+/// gone, a new document).
+pub fn leave(app: &mut FerroApp) {
     app.editing = None;
-    app.edit_steps = 0;
+    app.edit_base = Default::default();
     app.sub_sel.clear();
 }
 
@@ -366,7 +396,7 @@ fn validate(app: &mut FerroApp) {
         None => false,
     };
     if gone {
-        finish(app);
+        leave(app);
     }
 }
 
