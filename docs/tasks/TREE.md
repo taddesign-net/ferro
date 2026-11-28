@@ -910,7 +910,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: zoom at the far-origin tolerance edge; empty text; 0°/30°/45° grid
     Stable strings added: none
     ```
-  - [x] M7-20.3 bim-model: `create_opening` / `set_opening` become wrappers that place / edit a built-in Basic Door / Basic Window `FamilyInstance` (M7-7.3.9 first half) @agent-bim-model · b688227, 786c8df
+  - [x] M7-20.3 bim-model: `create_opening` / `set_opening` become wrappers that place / edit a built-in Basic Door / Basic Window `FamilyInstance` (M7-7.3.9 first half) @agent-bim-model · b688227, 786c8df ✓ verified @agent-families
     - note: done on `w5/bim-model`. Doors and windows are read through `model::opening` (legacy `Opening` body or door / window `FamilyInstance`); offset written as `place_family_instance` does (not for a door with sill 0). Hand-offs, tests that still expect `Opening` bodies or the old element count: app-ui `ferro-app/src/ui/property_grid/tests.rs` (fixture: use the door's type instead of `load_family` types[0]; drop `"opening"` from the kinds lists); interop `ferro-io/src/ifc.rs` (voids loop: read `opening_size` so family doors get `IfcOpeningElement`; renovation test ids shift), `ferro-io/tests/roundtrip.rs:520`, `ferro-revit/src/import.rs` (changed check and tests read `opening_size`); qa-release `ferro-cli/tests/cli.rs` (element count 10 → 14: two families and two types)
     - accept: `cargo test -p ferro-core opening family`; `cargo test -p ferro-kernel --test family`; `cargo test -p ferro-cli --test corpus` (bodies within `VERTEX_TOL`; fingerprints updated by qa-release review)
     - verify: families
