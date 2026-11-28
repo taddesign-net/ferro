@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::math::Vec3;
-use crate::model::{keys, Category, Document, ElementBody, ElementId, ParamValue};
+use crate::model::{keys, Category, Document, ElementId, ParamValue};
 use crate::topo::FaceId;
 use serde_json::{json, Value};
 
