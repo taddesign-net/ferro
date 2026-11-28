@@ -366,7 +366,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: export of a model with a door, a window and a chair passes the existing IFC export checks and has one `IfcDoorType` per door type
     - [ ] M7-7.3.11 Revit link: mapped families (`revit.family_name`), built families (M5-6.2 path), import of `FamilyInstance`s as matched or `fixed` families (`source: revit`)
       - accept: plan test: a mapped door duplicates the Revit type per Ferro type; an unmapped chair plans one family build with one type per Ferro type
-    - [ ] M7-7.3.12 Library loading: bundled resources + `~/.ferro/families/`, index, precedence, `list_library_families`
+    - [~] M7-7.3.12 Library loading: bundled resources + `~/.ferro/families/`, index, precedence, `list_library_families` @agent-families
       - accept: a user family with the same uid overrides the bundled one in `list_library_families`; a higher library `version` reports *Update available* and never reloads by itself
     - [ ] M7-7.3.13 Library dock panel and placement tool (free grammar, Space rotate, typed angle, Tab single / along wall / array / two points, type on the fly) (app-ui + drawing-tools)
       - accept: in the app, pick the 900 x 2200 door, hover a wall, click: one `place_family_instance`; typing `1200` picks or creates the 1200-wide type; Esc leaves
