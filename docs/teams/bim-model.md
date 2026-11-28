@@ -37,6 +37,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
 - M5-5.2: wall-end joins stay inferred so old files keep their geometry. Freezing turns them into rows, and neighbours keep their shape.
 - M5-5.3, 8e981ed: voids derive from the `cut` table. They are hidden once they cut and left out of phase quantities.
 - M5-22.2: a delete cleans up in the same transaction: every view's hidden list, and a level's plan views.
+- M7-20.3: doors and windows are two bodies until every file is migrated (legacy `Opening`, door / window `FamilyInstance`). Read them through `model::opening::opening_size`, never by matching `ElementBody::Opening`, or push / pull, dimensions and freeze silently skip family doors. A wrapper writes exactly what `place_family_instance` writes (the file migration compares the two).
 - M5-15.1/.2: every command gets the full scenario set through `from_tool` and `execute`:
   - basic and degenerate cases;
   - missing ids and ids of the wrong kind;

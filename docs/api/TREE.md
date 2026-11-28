@@ -2455,6 +2455,15 @@ Model curves (ADR 0014 §4.1) and the `drive` relationship (§6.3).
 - struct `DriveUpdates` — What the `drive` rows (ADR 0014 §6.3) do in one transaction, from the
 - fn `drive_updates` — The `drive` rows' effect: for each row `[model curve, wall]` in `work`,
 
+### `ferro_core::model::opening`
+
+Openings read in their host wall's terms (ADR 0013 §8.4): a door or window is either an `Opening` body (files before the migration) or a wall-hosted `FamilyInstance` of category `Doors` or `Windows` whose family has a host cut.
+
+- struct `OpeningSize` — A door or window placed in a wall, in the wall's frame (mm).
+- fn `opening_kind` — The kind of a door or window element: an `Opening` body, or a family
+- fn `opening_size` — The placement and size of a door or window, or `None` for any other
+- fn `openings_of` — The doors and windows hosted by `wall`, in id order.
+
 ### `ferro_core::model::parameter`
 
 - enum `ParamValue` — A typed parameter value (D-15, ADR 0004 §2). Lengths in mm, angles in
@@ -2844,8 +2853,8 @@ Milestone 2 commands: materials, system family types, walls, floors and hosted o
 - struct `SetWallHeight` — Set a wall to a fixed (unconnected) height.
 - struct `SetElementType` — Change the type of a wall or floor (Revit: `ChangeTypeId`).
 - struct `CreateFloor` — Create a floor from a plan outline (mm). Its top sits at level + `offset`
-- struct `CreateOpening` — Place a door or window in a straight wall. `position` is the distance from
-- struct `SetOpening` — Change an opening's placement or size; omitted fields keep their value.
+- struct `CreateOpening` — Place a door or window in a straight wall: an instance of the built-in
+- struct `SetOpening` — Change a door's or window's placement or size; omitted fields keep
 - struct `SetWall` — Change a wall's location and constraints; omitted fields keep their
 - struct `SetFloor` — Change a floor's outline, holes, offset or slope (`null` makes it flat);
 

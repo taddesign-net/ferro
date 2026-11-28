@@ -9,6 +9,7 @@ use crate::geom::{Curve, Line};
 use crate::math::{tol, Length, Point2, Point3};
 use crate::model::bim::{Floor, LocationLine, Wall, WallTop};
 use crate::model::generate::level_elevation;
+use crate::model::opening::opening_kind;
 use crate::model::{
     Category, Document, Element, ElementBody, ElementId, Form, GeometrySource, RelationshipKind,
 };
@@ -65,14 +66,14 @@ impl Command for SetGeometrySource {
 /// openings it hosts).
 fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
     let e = tx.element(id)?;
+    if opening_kind(tx.doc(), e).is_some() {
+        return Err(err(
+            "ferro.model.hosted_opening",
+            "an opening is frozen with its host wall; freeze the wall",
+        )
+        .on(id));
+    }
     match &e.body {
-        ElementBody::Opening(_) => {
-            return Err(err(
-                "ferro.model.hosted_opening",
-                "an opening is frozen with its host wall; freeze the wall",
-            )
-            .on(id))
-        }
         ElementBody::Wall(_)
         | ElementBody::Floor(_)
         | ElementBody::Roof(_)
@@ -93,7 +94,7 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
         let mut hosted: Vec<ElementId> = tx
             .doc()
             .elements()
-            .filter(|o| o.host_id == Some(id) && matches!(o.body, ElementBody::Opening(_)))
+            .filter(|o| o.host_id == Some(id) && opening_kind(tx.doc(), o).is_some())
             .map(|o| o.id)
             .collect();
         hosted.sort();
@@ -124,6 +125,10 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
         };
         tx.modify(x, |e| {
             let body = uncut.or_else(|| e.geometry().cloned()).unwrap_or_default();
+            // A frozen door or window family instance keeps no type.
+            if matches!(e.body, ElementBody::FamilyInstance(_)) {
+                e.type_id = None;
+            }
             e.body = ElementBody::Form(Form::new(body));
             Ok(())
         })?;

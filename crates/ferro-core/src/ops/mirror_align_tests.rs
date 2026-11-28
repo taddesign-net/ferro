@@ -38,10 +38,10 @@ fn near(a: Point3, b: Point3) -> bool {
 }
 
 fn position(s: &Session, o: ElementId) -> f64 {
-    match &s.doc().get(o).expect("opening").body {
-        ElementBody::Opening(o) => o.position.mm(),
-        _ => panic!("not an opening"),
-    }
+    let e = s.doc().get(o).expect("opening");
+    crate::model::opening::opening_size(s.doc(), e)
+        .expect("not an opening")
+        .position
 }
 
 fn floor_outer(s: &Session, f: ElementId) -> Vec<Point2> {

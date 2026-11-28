@@ -62,6 +62,12 @@ Family kinds:
 Milestone 2 implements the system families `Wall` and `Floor` with `WallType`
 / `FloorType` (a `CompoundStructure` of `CompoundLayer`s), `Material`, and the
 hosted `Opening` (door / window). Types and materials are elements. See ADR 0001.
+Since ADR 0013 §8, `create_opening` places a wall-hosted `FamilyInstance` of
+the built-in *Basic Door* or *Basic Window*, of the type named by its size
+(`900 × 2100`), with the sill as `ferro.family.offset` (not written for a door
+with a sill of 0). `set_opening` moves it along the wall, sets the sill, and
+switches it to the type of that size (found or created). The `Opening` body
+remains only in files not yet migrated.
 
 Wave A (ADR 0015 §5) adds the envelope:
 - A floor may carry a `Slope` `{edge, angle}` (Revit slope arrow): outline
