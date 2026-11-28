@@ -368,6 +368,8 @@ pub fn list() -> Vec<Value> {
             json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
         tool("get_family", "A loaded family as .ffa JSON: {format, format_version, family, types} with the project's type values (loaded types first, then catalog types not loaded). Edit it and pass it back to load_family.",
             json!({"family": id("Family, family type or family instance id")}), &["family"]),
+        tool("list_library_families", "The family library (read-only): the families shipped with Ferro and the user library ~/.ferro/families, one entry per family uid (a user family overrides the bundled one). Filters: `query` words that must all appear in the name, id or category (any case), `category` (e.g. doors, windows, furniture), `host`. Each family: id (pass it to load_family as `library`), uid, name, category, host, version, source (bundled | user), pack, types [{name, width, height in mm}], preview (PNG data URL), project_version (the loaded version, if any) and update_available (the library version is higher; nothing is reloaded until you call load_family). Files that cannot be read are listed in `failures` {path, code, message} and skipped. Returns {families, failures}.",
+            json!({"query": {"type":"string","description":"Search words, e.g. \"door 900\""}, "category": {"type":"string","description":"Category name, e.g. doors"}, "host": {"type":"string","enum":["level","work_plane","face","wall","floor","ceiling","roof"]}}), &[]),
         tool("create_roof_type", "Create a roof type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom, each {function, thickness, material?}. Returns {element}.",
             json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
         tool("set_roof_type", "Edit a roof type in place (layers from top to bottom), like set_floor_type: same id and uid, every roof of this type regenerates. Returns {element, instances}.",
@@ -840,6 +842,26 @@ fn family_values_to_core(doc: &Document, name: &str, args: &mut Value) -> Result
         }
     }
     Ok(())
+}
+
+/// `list_library_families`: the library under `roots` (plus the compiled-in
+/// families) filtered by `args`, marked against `doc`.
+pub fn list_library_families(
+    doc: &Document,
+    args: &Value,
+    roots: &[ferro_io::LibraryRoot],
+) -> Result<Value, String> {
+    let mut q = args.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.retain(|k, v| matches!(k.as_str(), "query" | "category" | "host") && !v.is_null());
+    }
+    let q: ferro_io::LibraryQuery =
+        serde_json::from_value(q).map_err(|e| format!("invalid filter: {e}"))?;
+    let index = ferro_io::scan_library(roots);
+    Ok(json!({
+        "families": ferro_io::list_library_families(&index, doc, &q),
+        "failures": index.failures,
+    }))
 }
 
 /// `get_family`: a loaded family as `.ffa` JSON with the project's types.
@@ -1456,6 +1478,9 @@ pub fn call(
             Some(id) => get_family(session.doc(), ElementId(id)).or_else(err),
             None => err("missing family".into()),
         },
+        "list_library_families" => {
+            list_library_families(session.doc(), args, &ferro_io::library_sources()).or_else(err)
+        }
         "undo" => match session.undo() {
             Some(c) => Ok(json!({"changed": c})),
             None => err("nothing to undo".into()),
@@ -1555,6 +1580,67 @@ mod tests {
         call(s, &ExecContext::user(), name, &args)
             .expect("handled")
             .unwrap_or_else(|e| panic!("{name}: {e}"))
+    }
+
+    /// M7-7.3.12: an agent lists the library, sees a user override and
+    /// *Update available* against the loaded family, and loads by `id`.
+    #[test]
+    fn agent_lists_library_families_with_user_override_and_update_available() {
+        let user = tempfile::tempdir().unwrap();
+        let mut door: Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
+        door["family"]["version"] = json!(4);
+        door["family"]["name"] = json!("My Door");
+        std::fs::create_dir_all(user.path().join("doors")).unwrap();
+        std::fs::write(user.path().join("doors/my_door.ffa"), door.to_string()).unwrap();
+        std::fs::write(user.path().join("broken.ffa"), "{ nope").unwrap();
+        let roots = [ferro_io::LibraryRoot {
+            path: user.path().into(),
+            source: ferro_io::LibrarySource::User,
+        }];
+        let mut s = session();
+        let r = list_library_families(s.doc(), &json!({"category": "doors"}), &roots).unwrap();
+        let fams = r["families"].as_array().unwrap();
+        assert_eq!(fams.len(), 1, "{r}");
+        let d = &fams[0];
+        assert_eq!(
+            (&d["name"], &d["source"], &d["id"], &d["update_available"]),
+            (
+                &json!("My Door"),
+                &json!("user"),
+                &json!("doors/my_door"),
+                &json!(false)
+            )
+        );
+        assert!(d.get("project_version").is_none());
+        assert_eq!(r["failures"][0]["code"], "ferro.family.invalid_definition");
+
+        let builtin: Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
+        ok(&mut s, "load_family", json!({"family": builtin}));
+        let version = s.doc().version();
+        let r = list_library_families(s.doc(), &json!({"query": "MY door", "host": null}), &roots)
+            .unwrap();
+        let d = &r["families"][0];
+        assert_eq!(
+            (&d["version"], &d["project_version"]),
+            (&json!(4), &json!(1))
+        );
+        assert_eq!(d["update_available"], true);
+        assert_eq!(s.doc().version(), version, "listing never reloads");
+
+        let r = list_library_families(s.doc(), &json!({"host": "roof"}), &[]).unwrap();
+        assert_eq!(r["families"], json!([]));
+        let e = list_library_families(s.doc(), &json!({"category": "nope"}), &[]).unwrap_err();
+        assert!(e.starts_with("invalid filter"), "{e}");
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "list_library_families",
+            &json!({"host": 3}),
+        )
+        .expect("handled");
+        assert!(e.is_err());
     }
 
     fn duct_family(name: &str, uid: &str, category: &str, dir: &str, flow: &str) -> Value {

@@ -237,6 +237,68 @@ mod tests {
     }
 
     #[test]
+    fn agent_lists_library_families_and_loads_one_by_id() {
+        // A scratch library: never the machine's ~/.ferro/families.
+        let bundled = tempfile::tempdir().unwrap();
+        let user = tempfile::tempdir().unwrap();
+        let mut s = server();
+        s.library = vec![
+            ferro_io::LibraryRoot {
+                path: bundled.path().into(),
+                source: ferro_io::LibrarySource::Bundled,
+            },
+            ferro_io::LibraryRoot {
+                path: user.path().into(),
+                source: ferro_io::LibrarySource::User,
+            },
+        ];
+        let r = call(
+            &mut s,
+            "list_library_families",
+            json!({"query": "basic door"}),
+        );
+        assert_eq!(r["is_error"], false, "{r}");
+        let fams = r["body"]["families"].as_array().unwrap().clone();
+        let door = fams
+            .iter()
+            .find(|f| f["uid"] == "f5c239c6-02ae-861f-ba90-564075bb4bd4")
+            .expect("the Basic Door is listed");
+        assert_eq!(door["category"], "doors");
+        assert_eq!(door["update_available"], false);
+        let id = door["id"].as_str().unwrap().to_string();
+        let r = call(&mut s, "load_family", json!({"library": &id}));
+        assert_eq!(r["is_error"], false, "{r}");
+        let r = call(
+            &mut s,
+            "list_library_families",
+            json!({"query": "basic door"}),
+        );
+        let door = r["body"]["families"]
+            .as_array()
+            .and_then(|a| a.iter().find(|f| f["id"] == id.as_str()))
+            .expect("still listed");
+        assert_eq!(door["project_version"], door["version"]);
+        let r = call(&mut s, "list_library_families", json!({"category": 7}));
+        assert_eq!(r["is_error"], true, "{r}");
+
+        // A user family with the same uid overrides the bundled one and is
+        // what load_family {library} reads.
+        let mut mine: Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
+        mine["family"]["name"] = json!("My Door");
+        mine["family"]["version"] = json!(2);
+        std::fs::write(user.path().join("my_door.ffa"), mine.to_string()).unwrap();
+        let r = call(&mut s, "list_library_families", json!({"query": "door"}));
+        let door = &r["body"]["families"][0];
+        assert_eq!(
+            (&door["id"], &door["source"], &door["update_available"]),
+            (&json!("my_door"), &json!("user"), &json!(true))
+        );
+        assert!(user.path().join(ferro_io::LIBRARY_CACHE).is_file());
+        assert!(!bundled.path().join(ferro_io::LIBRARY_CACHE).exists());
+    }
+
+    #[test]
     fn agent_sets_material_data_and_reads_type_u_value() {
         let mut s = server();
         let r = call(

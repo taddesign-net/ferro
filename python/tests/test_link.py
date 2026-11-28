@@ -237,6 +237,16 @@ class SdkTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             ferro.tools.create_opening(5, "door", 2000)  # type: ignore[misc]
 
+    def test_list_library_families_passes_filters_and_returns_the_body(self):
+        body = {"families": [{"id": "standard/doors/basic_door", "update_available": False}],
+                "failures": []}
+        f = self.fake(answers={"list_library_families": body})
+        ferro.connect(home=f.home)
+        r = ferro.tools.list_library_families(query="door", category="doors", host=None)
+        self.assertEqual(f.requests[-1]["tool"], "list_library_families")
+        self.assertEqual(f.requests[-1]["args"], {"query": "door", "category": "doors"})
+        self.assertEqual(r["families"][0]["id"], "standard/doors/basic_door")
+
     def test_object_layer_calls_generated_tools(self):
         f = self.fake(answers={
             "create_walls": {"result": {"elements": [5]}},

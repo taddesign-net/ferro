@@ -51,6 +51,17 @@ against the cited standard before release. Each family ships its types as a type
 - **Host and category:** chosen from the template; the opening cut for hosted families is a void `Form`.
 - **Save:** `.ffa`; reload into the project updates all instances in one `Transaction`.
 
+## Library loading (M7-7.3.12)
+
+`ferro-io` (`library.rs`) scans the library; `ferro-core` never does IO.
+
+- **Sources.** Bundled: the families compiled into `ferro-core` (Basic Door, Basic Window, MEP fittings), `$FERRO_LIBRARY` and the app resources `library/`. User: `$FERRO_HOME/families`, else `~/.ferro/families/`.
+- **Ids.** A family's `library` id is its path under the root without `.ffa` (`standard/doors/basic_door`); `load_family {library}` looks in the user library first, then the bundled folders, then the compiled-in families.
+- **Precedence.** One entry per family `uid`: a user family overrides a bundled one; otherwise the first found wins.
+- **Cache.** The user library index is cached in `~/.ferro/families/.index.json` and re-read per file when its modification time or length changes. Bundled folders are read-only and never get a cache.
+- **Broken files** are listed in `failures` (`path`, `code`, `message`) and skipped; they never stop the scan.
+- **`list_library_families {query?, category?, host?}`** result, one object per family: `id`, `uid`, `name`, `category`, `host`, `version`, `source` (`bundled` | `user`), `pack?`, `types` (`name`, `width?`, `height?` in mm), `preview?`, `project_version?`, `update_available`. `update_available` is true only when the library `version` is higher than the project's; listing never loads or reloads (reload is an explicit `load_family`).
+
 ## File format
 
 `.ffa` (D-43, schema in M5-25) with a `.ffa.json` interchange form ([06-interop.md §6.1](../foundation/06-interop.md)). The library is a folder of `.ffa` files plus an index (category, family, types, thumbnail). `.rfa` import only via the Revit add-in (D-43). Keys in `.ffa` are stable strings once released.

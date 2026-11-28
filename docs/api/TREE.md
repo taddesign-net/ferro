@@ -3363,7 +3363,7 @@ Mesh export. Both formats are written Y-up in metres (the glTF convention, also 
 - fn `write_ffa` — Write `.ffa` text: pretty JSON with a final newline.
 - fn `load_ffa` — Read an `.ffa` file from disk.
 - fn `save_ffa` — Write an `.ffa` file to disk.
-- fn `library_roots` — Folders searched for a `library` id, in order: `$FERRO_LIBRARY`, the
+- fn `library_roots` — Folders searched for a `library` id, in order: the user library first
 - fn `resolve_load_family` — `load_family` arguments with `path` (an `.ffa` file) or `library` (an id
 
 ### `ferro_io::fro`
@@ -3409,6 +3409,24 @@ IFC for MEP (ADR 0019 §10): segment and fitting classes with their `PredefinedT
 - fn `uid_map`
 - fn `document_to_json` — Serialise a document to the `.fro.json` interchange format.
 - fn `document_from_json` — Parse `.fro.json`. Unknown top-level keys are ignored (forward compatible).
+
+### `ferro_io::library`
+
+The family library (ADR 0013 §12): the bundled packs (compiled-in families and the app resources) and the user library `~/.ferro/families/`, scanned into one index with user-over-bundled precedence by family `uid`, and listed against a project for `list_library_families`.
+
+- const `LIBRARY_CACHE` — File name of the user library's index cache.
+- enum `LibrarySource` — Where a library family comes from.
+- struct `LibraryRoot` — A library folder and the source of its families.
+- struct `LibraryType` — A type of a library family with its key sizes in mm.
+- struct `LibraryFamily` — One family of the library index.
+- struct `LibraryFailure` — A library file that could not be read; it is skipped, never fatal.
+- struct `LibraryIndex` — The merged library: one entry per family `uid`, and the skipped files.
+- struct `LibraryQuery` — Filters of `list_library_families`; empty fields match everything.
+- fn `user_library_dir` — The user library folder: `$FERRO_HOME/families`, else `~/.ferro/families`.
+- fn `library_sources` — The library folders: `$FERRO_LIBRARY` and the app resources (`library`
+- fn `compiled_in_family` — The compiled-in family with this `library` id.
+- fn `scan_library` — Scan the library: the compiled-in families, then each root in order.
+- fn `list_library_families` — The `list_library_families` result: the index entries passing `q`,
 
 ### `ferro_io::migrate`
 
@@ -3851,6 +3869,7 @@ Shared tool surface (D-17, D-44) for MCP and Ferro Link: every kernel command is
 - fn `design_option_argument` — Read an `in_design_option` argument. `Ok(None)`: not given (absent or
 - fn `with_default_design_option` — Apply the default target of a command tool call (ADR 0006: while the
 - fn `normalize` — Convert agent-friendly arguments to kernel units.
+- fn `list_library_families` — `list_library_families`: the library under `roots` (plus the compiled-in
 - fn `get_family` — `get_family`: a loaded family as `.ffa` JSON with the project's types.
 - fn `failures_json` — Failures as JSON for tool results.
 - fn `summary` — Model summary (`list_elements`).

@@ -6389,6 +6389,41 @@ def get_family(*, family: ElementId) -> Dict[str, Any]:
     return _call("get_family", {"family": family})
 
 
+def list_library_families(
+    *,
+    category: Optional[str] = None,
+    host: Optional[Literal["level", "work_plane", "face", "wall", "floor", "ceiling", "roof"]] = None,
+    query: Optional[str] = None,
+) -> Dict[str, Any]:
+    """The family library (read-only): the families shipped with Ferro and the user
+    library ~/.ferro/families, one entry per family uid (a user family overrides the
+    bundled one). Filters: `query` words that must all appear in the name, id or
+    category (any case), `category` (e.g. doors, windows, furniture), `host`. Each
+    family: id (pass it to load_family as `library`), uid, name, category, host,
+    version, source (bundled | user), pack, types [{name, width, height in mm}], preview
+    (PNG data URL), project_version (the loaded version, if any) and update_available
+    (the library version is higher; nothing is reloaded until you call load_family).
+    Files that cannot be read are listed in `failures` {path, code, message} and
+    skipped. Returns {families, failures}.
+
+    Args:
+        category: Category name, e.g. doors. Optional.
+        host: One of: level, work_plane, face, wall, floor, ceiling, roof. Optional.
+        query: Search words, e.g. "door 900". Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if category is not None:
+        args["category"] = category
+    if host is not None:
+        args["host"] = host
+    if query is not None:
+        args["query"] = query
+    return _call("list_library_families", args)
+
+
 def create_roof_type(
     *,
     name: str,
@@ -9347,6 +9382,7 @@ TOOL_NAMES = (
     "place_family_instance",
     "set_family_instance",
     "get_family",
+    "list_library_families",
     "create_roof_type",
     "set_roof_type",
     "create_roof",

@@ -147,25 +147,13 @@ pub fn save_ffa(path: &Path, file: &FamilyFile) -> Result<(), IoError> {
     Ok(())
 }
 
-/// Folders searched for a `library` id, in order: `$FERRO_LIBRARY`, the
-/// app resources (`library` next to the executable, or
-/// `../Resources/library` in a macOS bundle) and `~/.ferro/families`.
+/// Folders searched for a `library` id, in order: the user library first
+/// (it overrides bundled content, ADR 0013 §12), then `$FERRO_LIBRARY` and
+/// the app resources. Compiled-in families are found after all of them.
 pub fn library_roots() -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    if let Some(p) = std::env::var_os("FERRO_LIBRARY") {
-        out.push(PathBuf::from(p));
-    }
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(PathBuf::from))
-    {
-        out.push(dir.join("resources/library"));
-        out.push(dir.join("../Resources/library"));
-    }
-    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-        out.push(PathBuf::from(home).join(".ferro/families"));
-    }
-    out
+    let mut sources = crate::library::library_sources();
+    sources.sort_by_key(|r| r.source != crate::library::LibrarySource::User);
+    sources.into_iter().map(|r| r.path).collect()
 }
 
 /// `load_family` arguments with `path` (an `.ffa` file) or `library` (an id
@@ -196,12 +184,20 @@ pub fn resolve_load_family(args: &Value, roots: &[PathBuf]) -> Result<Value, IoE
                 format!("bad library id {id:?}"),
             ));
         }
-        let found = roots
+        match roots
             .iter()
             .map(|r| r.join(format!("{id}.ffa")))
             .find(|p| p.is_file())
-            .ok_or_else(|| IoError::new("ferro.io.file", format!("no library family {id:?}")))?;
-        Some(found)
+        {
+            Some(found) => Some(found),
+            None => {
+                let pkg = crate::library::compiled_in_family(&id).ok_or_else(|| {
+                    IoError::new("ferro.io.file", format!("no library family {id:?}"))
+                })?;
+                obj.insert("family".into(), serde_json::to_value(pkg)?);
+                None
+            }
+        }
     } else {
         None
     };
