@@ -237,6 +237,39 @@ mod tests {
     }
 
     #[test]
+    fn agent_lists_library_families_and_loads_one_by_id() {
+        let mut s = server();
+        let r = call(
+            &mut s,
+            "list_library_families",
+            json!({"query": "basic door"}),
+        );
+        assert_eq!(r["is_error"], false, "{r}");
+        let fams = r["body"]["families"].as_array().unwrap().clone();
+        let door = fams
+            .iter()
+            .find(|f| f["uid"] == "f5c239c6-02ae-861f-ba90-564075bb4bd4")
+            .expect("the Basic Door is listed");
+        assert_eq!(door["category"], "doors");
+        assert_eq!(door["update_available"], false);
+        let id = door["id"].as_str().unwrap().to_string();
+        let r = call(&mut s, "load_family", json!({"library": &id}));
+        assert_eq!(r["is_error"], false, "{r}");
+        let r = call(
+            &mut s,
+            "list_library_families",
+            json!({"query": "basic door"}),
+        );
+        let door = r["body"]["families"]
+            .as_array()
+            .and_then(|a| a.iter().find(|f| f["id"] == id.as_str()))
+            .expect("still listed");
+        assert_eq!(door["project_version"], door["version"]);
+        let r = call(&mut s, "list_library_families", json!({"category": 7}));
+        assert_eq!(r["is_error"], true, "{r}");
+    }
+
+    #[test]
     fn agent_sets_material_data_and_reads_type_u_value() {
         let mut s = server();
         let r = call(

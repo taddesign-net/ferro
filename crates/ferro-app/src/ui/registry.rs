@@ -2963,6 +2963,7 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("get_document_version", Elsewhere::Query),
     ("get_element", Elsewhere::Query),
     ("get_family", Elsewhere::Query),
+    ("list_library_families", Elsewhere::Query),
     ("get_journal", Elsewhere::Query),
     ("get_phase_quantities", Elsewhere::Query),
     ("get_selection", Elsewhere::Query),

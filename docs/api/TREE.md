@@ -3831,6 +3831,7 @@ Shared tool surface (D-17, D-44) for MCP and Ferro Link: every kernel command is
 - fn `design_option_argument` — Read an `in_design_option` argument. `Ok(None)`: not given (absent or
 - fn `with_default_design_option` — Apply the default target of a command tool call (ADR 0006: while the
 - fn `normalize` — Convert agent-friendly arguments to kernel units.
+- fn `list_library_families` — `list_library_families`: the library under `roots` (plus the compiled-in
 - fn `get_family` — `get_family`: a loaded family as `.ffa` JSON with the project's types.
 - fn `failures_json` — Failures as JSON for tool results.
 - fn `summary` — Model summary (`list_elements`).

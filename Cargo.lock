@@ -965,9 +965,11 @@ name = "ferro-tools"
 version = "0.2.0"
 dependencies = [
  "ferro-core",
+ "ferro-io",
  "ferro-revit",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
