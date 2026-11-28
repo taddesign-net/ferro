@@ -779,8 +779,37 @@ pub fn rows(doc: &Document, e: &Element) -> Vec<Row> {
             slot,
         });
     }
+    out.extend(opening_rows(doc, e));
     out.extend(family_rows(doc, e, command, id_key));
     out
+}
+
+/// Placement and size rows of a door or window family instance, edited
+/// through `set_opening` like an `Opening` body.
+fn opening_rows(doc: &Document, e: &Element) -> Vec<Row> {
+    if !matches!(e.body, ElementBody::FamilyInstance(_)) {
+        return Vec::new();
+    }
+    let Some(size) = ferro_core::model::opening::opening_size(doc, e) else {
+        return Vec::new();
+    };
+    [
+        ("Position", "position", size.position),
+        ("Width", "width", size.width),
+        ("Height", "height", size.height),
+        ("Sill", "sill", size.sill),
+    ]
+    .into_iter()
+    .map(|(label, arg, mm)| Row {
+        label: label.to_string(),
+        kind: LEN,
+        value: json!(mm),
+        command: "set_opening",
+        owner: e.id,
+        template: Map::from_iter([("opening".to_string(), json!(e.id))]),
+        slot: vec![arg.to_string()],
+    })
+    .collect()
 }
 
 /// Editable family parameters of a family instance or type, by name.
