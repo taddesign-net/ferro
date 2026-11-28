@@ -238,7 +238,20 @@ mod tests {
 
     #[test]
     fn agent_lists_library_families_and_loads_one_by_id() {
+        // A scratch library: never the machine's ~/.ferro/families.
+        let bundled = tempfile::tempdir().unwrap();
+        let user = tempfile::tempdir().unwrap();
         let mut s = server();
+        s.library = vec![
+            ferro_io::LibraryRoot {
+                path: bundled.path().into(),
+                source: ferro_io::LibrarySource::Bundled,
+            },
+            ferro_io::LibraryRoot {
+                path: user.path().into(),
+                source: ferro_io::LibrarySource::User,
+            },
+        ];
         let r = call(
             &mut s,
             "list_library_families",
@@ -267,6 +280,22 @@ mod tests {
         assert_eq!(door["project_version"], door["version"]);
         let r = call(&mut s, "list_library_families", json!({"category": 7}));
         assert_eq!(r["is_error"], true, "{r}");
+
+        // A user family with the same uid overrides the bundled one and is
+        // what load_family {library} reads.
+        let mut mine: Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
+        mine["family"]["name"] = json!("My Door");
+        mine["family"]["version"] = json!(2);
+        std::fs::write(user.path().join("my_door.ffa"), mine.to_string()).unwrap();
+        let r = call(&mut s, "list_library_families", json!({"query": "door"}));
+        let door = &r["body"]["families"][0];
+        assert_eq!(
+            (&door["id"], &door["source"], &door["update_available"]),
+            (&json!("my_door"), &json!("user"), &json!(true))
+        );
+        assert!(user.path().join(ferro_io::LIBRARY_CACHE).is_file());
+        assert!(!bundled.path().join(ferro_io::LIBRARY_CACHE).exists());
     }
 
     #[test]
