@@ -291,6 +291,34 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [x] M5-15.12.2 A collinear outline gives `ferro.geom.degenerate` from both `create_polygon` and `create_floor` (was `ferro.topo.degenerate_loop` for floors) @agent-kernelfix · branch `m5/kernel-fixes`
       - accept: `cargo test -p ferro-core collinear_outlines_fail_with_the_same_code every_command_rejects_degenerate` passes ✓ verified @lead (0 ignored tests left; bow-tie reproduced via ferro-cli → ferro.geom.self_intersecting_profile)
     - [ ] M5-15.12.3 A journal loaded from a file with id gaps still names the old ids (not kernel work; open)
+- [ ] **M5-31 Spike: ezpz constraint solver** ([ADR 0026](../decisions/0026-constraint-solver-ezpz.md), Proposed until this spike reports; owner 2026-11-28) · core-geometry · verify: kernel
+  - scope: a standalone Cargo project `spikes/ezpz-eval/` with its own `[workspace]` (no crate added to the root workspace, no `Cargo.toml` change outside the spike); ezpz pinned exactly, default features off; builds and runs on macOS arm64, Linux x86-64, Windows x86-64 and `wasm32-unknown-unknown` (run under a wasm runtime, e.g. `wasmtime` or Node); cases: rectangle (4 lines, coincident, horizontal / vertical, width and height), tangent arc between two lines (line–arc tangency, radius), dimension-driven profile (distances, angle, equal length, symmetric), an over-constrained and an under-constrained case, a 40-entity sketch and a 200-constraint sketch; bad input (NaN, zero-length line, contradictions) never panics
+  - accept: `docs/review/ezpz-spike.md` has per-platform results (solved values, iterations, unsatisfied list, freedom analysis), the largest difference between platforms per case against `math::tol`, solve times against D-62 (< 16 ms for 200 constraints), build time and binary size added, licence check, and a recommendation (accept ADR 0026 / amend / take the alternative); `spikes/ezpz-eval/` rebuilds and re-runs every case with one command per platform
+  ```
+  Task: M5-31 ezpz spike   Team: core-geometry   Owner: (claim)
+  ADR / spec: ADR 0026 decision 6, D-54, D-62, D-19, D-35   New term/code/verb/format? no
+  Scope (may touch): spikes/ezpz-eval/** (new; core-geometry adds it to its Owns), docs/review/ezpz-spike.md (new), docs/teams/core-geometry.md (Owns, lesson)
+  Must not touch: root Cargo.toml, crates/**, Cargo.lock of the workspace
+  Inputs from: none
+  Outputs to: coordinator: recommendation for ADR 0026; kernel: review of the report
+  Acceptance: see accept line
+  Tests: each case on all four targets; the same input twice gives the same bits on one target
+  Stable strings added: none
+  ```
+- [ ] **M5-32 `algo::region`: 2D region booleans on iOverlay** ([ADR 0025](../decisions/0025-polygon-booleans-ioverlay.md), D-94) · core-geometry · verify: kernel · not assigned yet
+  - scope: `ferro-core` depends on `i_overlay` pinned exactly, default features off; `algo/region.rs` is the only file importing it; `region_boolean(RegionOp::{Unite, Subtract, Intersect, Xor}, a, b, plane) -> Result<RegionResult, GeomError>` on `Profile`s with per-edge lineage (`EdgeOverlay`); fixed integer scale 0.000 1 mm, integer width chosen from the 5 km cases and recorded in ADR 0025 Notes; fallible API only, NaN / infinite / out of range → `ferro.geom.degenerate`; empty result is valid; API map regenerated; no consumer yet (M6-6, rooms and floors use it in their own leaves)
+  - accept: `cargo test -p ferro-core region` passes (unite of touching and overlapping rectangles, subtract making a hole, intersect empty, xor; coincident edges; a sliver thinner than `VERTEX_TOL`; holes touching the outer loop; 0° / 30° / 45° planes; 5 km from the origin; lineage names every output edge's input edge or marks it new; the same input twice gives identical output; property test: inside / outside of the output agrees with `geom::predicates`); the wasm32 check of `ferro-core` still passes; `scripts/ferro-check` green
+  ```
+  Task: M5-32 algo::region   Team: core-geometry   Owner: (not assigned)
+  ADR / spec: ADR 0025, D-06, D-25, D-53, D-35, 07-architecture §7.2 rule 2   New term/code/verb/format? no (RegionOp / RegionResult are named by ADR 0025; no new failure code)
+  Scope (may touch): crates/ferro-core/Cargo.toml (the one dependency), crates/ferro-core/src/algo/region.rs, algo/mod.rs (re-export), docs/api/TREE.md via scripts/api_tree.py (qa-release reviews), docs/teams/core-geometry.md (lesson), third-party licence notice for `i_overlay` (Apache-2.0 NOTICE; qa-release decides the file, none exists yet)
+  Must not touch: other algo files, model/**, ops/**
+  Inputs from: none
+  Outputs to: viewport-render (M6-6 section fill), bim-model (rooms, floors) in later leaves
+  Acceptance: see accept line
+  Tests: basic, degenerate, tolerance edge as listed in accept
+  Stable strings added: none
+  ```
 
 ## M6 SketchUp parity, rest (on Foundation 2)
 
@@ -307,6 +335,19 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] M6-11 Catalog wizards: doors / windows by TCVN sizes, stairs by code (Hole Wizard idea)
 - [ ] M6-12 Instant cost and carbon estimate from material assets × quantities
 - [ ] M6-13 Tool property panels generated from the command schema (xCAD property pages)
+- [ ] M6-14 drawing-tools: object tracking (SketchUp inference points; idea from `docs/review/chili3d-study.md` §1.1, behaviour only, Chili3D is AGPL): resting on a snap point for about 0.5 s acquires it (at most 4, oldest dropped; resting again releases it); each acquired point casts rays along X / Y / Z and the inferred parallel / perpendicular; snaps at ray ∩ ray, ray ∩ edge, ray ∩ face; dashed rays in axis colours with a distance label; near-miss hint (nearest candidate outside 10 px shown, not snapped); a hovered arc's centre stays snappable until the tool ends; acquired points are cleared on Esc and when the tool ends · verify: qa-release
+  - accept: `cargo test -p ferro-snap tracking` passes (acquire / release / oldest dropped; ray ∩ ray; ray ∩ edge; ray ∩ face; view almost edge-on to the draw plane; 5 km from the origin; occluded points never acquired; snap query with 4 tracked points < 2 ms in release); `scripts/ui-run qa/ui/object_tracking.json` (qa-release writes the script) shows a rectangle corner placed in line with two acquired corners and its screenshots; `docs/tools/README.md` Snap bullet no longer lists "hover tracking" as missing
+  ```
+  Task: M6-14 Object tracking   Team: drawing-tools   Owner: (claim)
+  ADR / spec: D-60, ADR 0012 §3-4, docs/tools/README.md (Snap, Locks), docs/tools/curve-snaps.md   New term/code/verb/format? no (tracking snaps rank as directions; ray ∩ ray ranks as Intersection; if the D-60 order must change, stop and ask the coordinator for an ADR)
+  Scope (may touch): crates/ferro-snap/**, crates/ferro-app/src/tools/** (dwell timer, acquired points per tool), docs/tools/README.md, docs/teams/drawing-tools.md (lesson)
+  Must not touch: ui/viewport.rs drawing of the rays without viewport-render review; qa/ui/** (qa-release writes the script)
+  Inputs from: none
+  Outputs to: qa-release: ui script and on-screen verify; viewport-render: dashed ray overlay review
+  Acceptance: see accept line; scripts/ferro-check
+  Tests: dwell just under / over the threshold; two rays parallel (no intersection); acquired point deleted by undo mid-tool; locks (Shift, arrows) still win over tracking
+  Stable strings added: none
+  ```
 
 ## M7 Workspace UI: Revit + SketchUp shell (ADR 0010)
 
@@ -688,6 +729,19 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `subscription_flow_waits_for_the_first_call` (Missing then Detected(true) moves to Found); `ai_console_smoke -- --ignored` draws Detecting, Missing and both Waiting steps
   - [x] M7-10.14 Local AI defaults to Qwen3.5 9B (GPU / unified ≥ 7 GB or RAM ≥ 16 GB), 4B under that; Windows RAM probe (ADR 0010 fourth amendment §6) @agent-ai-agents · branch `m7/w4-ai-connect`
     - accept: `recommendation_follows_memory` passes (16 GB CPU-only gives 9B, 16 GB − 1 byte gives 4B); `FERRO_HOME=<scratch> FERRO_E2E_LOCAL=qwen3.5-2b-q4km cargo test -p ferro-app local_ai_end_to_end -- --ignored` downloads, starts `llama-server` and runs a `create_level` tool call on a Ferro session
+  - [ ] M7-10.15 Undo a chat turn and a context journal (idea from `docs/review/chili3d-study.md` §1.4, behaviour only, Chili3D is AGPL): each user message records the undo depth when it was sent; *Undo this turn* on the message undoes every journal entry the AI made since then, one undo step each (redo brings them back), and is refused with a message when the user (or another client) changed the model in between; the transcript after that message is kept but greyed; old turns cut from the context fold into a capped journal (built / changed / failed / asked, at most about 3 000 characters, reads dropped because they can be repeated) that is rebuilt when a saved chat is reopened · verify: qa-release (on screen), app-ui (panel review)
+    - accept: `cargo test -p ferro-app ai::turn_undo` passes (three AI changes undone by one click and redone; refused when a user edit sits in between; refused for a turn with no AI change; agent runs through Ferro Link counted by journal actor); `cargo test -p ferro-app ai::journal` passes (cap kept with an "N earlier entries omitted" line; reads dropped; failures kept; rebuilt from a saved chat equals the live one; Vietnamese text not cut mid-character); on screen: ask "make a 4 × 3 m room", click *Undo this turn*, the walls are gone and the undo list shows them as redoable
+    ```
+    Task: M7-10.15 Turn undo and context journal   Team: ai-agents   Owner: (claim)
+    ADR / spec: ADR 0010 second and third amendments (AI panel), D-17, D-29 (journal, actor)   New term/code/verb/format? no (UI only; uses the session undo and the journal actor; no new MCP tool)
+    Scope (may touch): crates/ferro-app/src/{ai.rs,ui/ai/**}, docs/teams/ai-agents.md (rule: new tools are only appended to the tool list so the cached prompt prefix stays valid; lesson)
+    Must not touch: crates/ferro-core/src/ops/session.rs (ask bim-model if an "undo to depth" helper is needed); ui/dock.rs layout without app-ui review
+    Inputs from: none
+    Outputs to: qa-release: on-screen verify; app-ui: review of the message action
+    Acceptance: see accept line; scripts/ferro-check; qa/ui script run with screenshots (ADR 0023)
+    Tests: turn with a failed tool call (nothing to undo for it); undo after save; two turns undone newest first; local small model context (cap respected)
+    Stable strings added: none
+    ```
 
 - [ ] **M7-14 MEP** ([ADR 0019](../decisions/0019-mep-connectors-systems-pipes-ducts.md): connectors, connections, pipes, ducts, cable trays, conduits, flex, automatic fittings, systems; calculation, electrical circuits and auto-route stay out, §1)
   - [x] M7-14.1 ADR 0019, glossary terms, catalog § MEP, team ownership · coordinator @agent-mep · branch `m7/w3-mep`
