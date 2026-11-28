@@ -385,8 +385,9 @@ impl Migration {
     }
 }
 
-/// Rewrite every `opening` element as a `family_instance` of Basic Door
-/// (`door`) or Basic Window (`window`) on the same wall, keeping its uid,
+/// Rewrite every `opening` element as a Basic Door / Basic Window instance.
+/// Each becomes a `family_instance` of Basic Door (`door`) or Basic Window
+/// (`window`) on the same wall, keeping its uid,
 /// level, phases, workset, pin and parameters; design option layers are
 /// rewritten to match ([`Migration::convert_layer`]). The family and one
 /// type per size are added before the first opening (or design option)
@@ -427,8 +428,8 @@ pub(crate) fn openings_to_family_instances(elements: &mut Vec<Value>) -> Result<
     Ok(())
 }
 
-/// Derive the placement and body of family instances that have none yet
-/// (those just migrated from openings), leaving every other element as
+/// Derive the placement and body of instances just migrated from openings.
+/// Those are the family instances without a body; this leaves every other element as
 /// loaded. A document without such instances comes back unchanged.
 pub(crate) fn place_migrated(doc: Document) -> Result<Document, IoError> {
     let fresh: HashSet<ElementId> = doc

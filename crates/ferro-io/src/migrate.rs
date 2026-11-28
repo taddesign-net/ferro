@@ -140,9 +140,9 @@ pub fn migrate(
     Ok(())
 }
 
-/// Finish a migrated document once it is assembled: a file older than
-/// format 10 gets the placement and bodies of its former openings
-/// ([`crate::migrate_openings::place_migrated`]).
+/// Finish a document once it is assembled from a migrated file.
+/// A file older than format 10 gets the placement and bodies of its former
+/// openings ([`crate::migrate_openings::place_migrated`]).
 pub(crate) fn after_load(version: u32, doc: Document) -> Result<Document, IoError> {
     if version < 10 {
         crate::migrate_openings::place_migrated(doc)

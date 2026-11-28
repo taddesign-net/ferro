@@ -3398,6 +3398,14 @@ File format versions and migrations (D-21, M5-21).
 
 - const `FORMAT_VERSION` — Current file format version.
 - fn `migrate` — Check a file's version and bring its data up to [`FORMAT_VERSION`].
+- fn `after_load` — Finish a document once it is assembled from a migrated file.
+
+### `ferro_io::migrate_openings`
+
+Format 9 → 10: `opening` elements become instances of the built-in Basic Door / Basic Window (ADR 0013 §8), and their placement and bodies are derived once after the file is assembled.
+
+- fn `openings_to_family_instances` — Rewrite every `opening` element as a Basic Door / Basic Window instance.
+- fn `place_migrated` — Derive the placement and body of instances just migrated from openings.
 
 ## `ferro-kernel`
 
