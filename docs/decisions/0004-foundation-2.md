@@ -175,3 +175,14 @@ delays everything else. Keeping the app-side scene cache cannot meet D-62.
   are added.
 - The rest of milestone 4 (reference lines, dimensions, per-face paint,
   components) is built on this foundation in milestone 6.
+
+## Notes
+
+- 2026-11-28 (M5-6, coordinator, correcting to fact): decision 5 applies to
+  loadable categories only. Revit system categories (Walls, Floors, Roofs,
+  Ceilings, Stairs, Railings) cannot be loadable families, so a Direct /
+  Mesh element of those categories is exported as a `DirectShape` of its
+  category (as 06-interop already says for classified Forms). Forms and
+  Direct elements of loadable categories (Generic Models, Furniture,
+  Casework…) are exported as a loadable family instance keeping their
+  `Uid`. Source: `docs/review/speckle-ifc-study.md` §7 (interop).
