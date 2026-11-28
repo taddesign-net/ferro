@@ -1,6 +1,6 @@
 # 0027. Matching topology references on regeneration
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-28, owner approval)
 - **Date:** 2026-11-28
 - **Affects:** D-96 (this ADR, amends D-25); D-06, D-78; ADR 0007 (kernel lineage), ADR
   0013 (`HostReference.face`), ADR 0016 (`DimensionReference`); 05-naming (new terms,
@@ -36,7 +36,7 @@ four rules worth adopting:
 
 ## Decision
 
-### 1. Terms (05-naming, added on acceptance)
+### 1. Terms (05-naming, added 2026-11-28)
 
 - **`FaceReference`**: a stored reference to one face of one element's body:
   the element, the `FaceId`, a `FaceFingerprint`, a `piece` flag and a
@@ -175,9 +175,9 @@ and stays the code for named dimension anchors.
   edges). The kernel team maps solidcore history into them.
 - One file format bump (`HostReference.face`) with a migration fixture
   (interop).
-- New glossary terms and a new failure area; the coordinator adds them to
-  05-naming when this ADR is accepted.
-- TREE leaf M5-29 is added only after acceptance. Expected split:
+- New glossary terms and a new failure area, added to 05-naming on
+  acceptance (2026-11-28).
+- TREE M5-29 holds a placeholder (blocked: M5-16); it is split after M5-16. Expected split:
   core-geometry (lineage fields, resolution), kernel (solidcore mapping),
   bim-model (`HostReference`, commands), interop (format bump), app-ui (Problems
   panel actions), qa-release (corpus).

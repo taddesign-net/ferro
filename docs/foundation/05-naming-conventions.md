@@ -70,6 +70,9 @@ for the same concept.
 | `SiteLocation` | The project's place on Earth: latitude, longitude, elevation, UTC offset, weather file | Location (that is an element's placement), Geo |
 | `GeometrySource` | Where an element's geometry comes from: `Parametric` (generated from parameters) or `Direct` | Mode, Kind, Origin (for this) |
 | `Profile` | Outer loop + holes | Shape, Outline, Polygon (for this) |
+| `FaceReference` / `EdgeReference` | A stored reference to one face / edge of one element's body: the element, the persistent id, a `FaceFingerprint` (edge: midpoint, length, direction and the unordered pair of adjacent face ids), a `piece` flag and a `ReferenceStatus`; resolved on regeneration by id, then lineage, then fingerprint (ADR 0027) | Face pointer, Topo ref, Sub-element (for this), Selector |
+| `FaceFingerprint` | A face's geometry when its reference was last resolved: centroid (mm), area (mm²), unit normal and surface kind in the element's frame; used only to match, never to rebuild (ADR 0027) | Signature, Hash, Geometric key |
+| `ReferenceStatus` | How a reference resolved: `exact`, `unverified` (matched by fingerprint, waiting for confirmation) or `lost` (last geometry kept); never silently re-attached (ADR 0027, M5-19) | Validity, State (for this), Broken flag |
 | `CurveLoop` | Closed connected curves | Polyline, Path, Ring |
 | `CurveChain` | Connected curves, open or closed, planar or not (Rhino polycurve, ADR 0014); a polyline is a chain of lines | Polycurve, Path (for this), Wire (for this) |
 | `NurbsCurve` | A NURBS curve: degree, control points, weights, clamped knots (Revit `NurbSpline`, ADR 0014) | BSpline, Spline (as a type), NurbSpline (as a name) |
@@ -283,6 +286,13 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
 - Parameter keys: `ferro.<category>.<name>`, e.g. `ferro.wall.base_offset`.
 - Failure codes: `ferro.<area>.<problem>`, e.g. `ferro.geom.short_curve`.
 - Both are `snake_case`, stable forever once released.
+- `ferro.reference.*` (ADR 0027 §7), for `FaceReference` / `EdgeReference`:
+  `ferro.reference.unverified` (warning: matched by fingerprint only),
+  `ferro.reference.ambiguous` (warning: candidates tie, listed),
+  `ferro.reference.lost` (warning: no candidate, last geometry kept),
+  `ferro.reference.invalid` (error: a command named a face or edge that is
+  not in the element's current body). Named dimension anchors keep
+  `ferro.annotation.dimension_reference_lost`.
 
 ## 5.7 Files and modules
 
