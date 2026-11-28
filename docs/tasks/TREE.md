@@ -910,7 +910,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: zoom at the far-origin tolerance edge; empty text; 0°/30°/45° grid
     Stable strings added: none
     ```
-  - [ ] M7-20.3 bim-model: `create_opening` / `set_opening` become wrappers that place / edit a built-in Basic Door / Basic Window `FamilyInstance` (M7-7.3.9 first half)
+  - [~] M7-20.3 bim-model: `create_opening` / `set_opening` become wrappers that place / edit a built-in Basic Door / Basic Window `FamilyInstance` (M7-7.3.9 first half) @agent-bim-model
     - accept: `cargo test -p ferro-core opening family`; `cargo test -p ferro-kernel --test family`; `cargo test -p ferro-cli --test corpus` (bodies within `VERTEX_TOL`; fingerprints updated by qa-release review)
     - verify: families
     ```
