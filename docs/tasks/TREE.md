@@ -896,7 +896,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: one method test per new method (basic, degenerate pick, slanted at 0°/30°/45°)
     Stable strings added: method ids `column.structural*`, `roof.extrusion*`, `room.separator*` (never renamed once released)
     ```
-  - [ ] M7-20.2 viewport-render: on-screen check and fixes of the annotation overlay (M7-7.13.7) and of grid / reference plane drawing (M7-7.10.2, M7-7.10.3)
+  - [~] M7-20.2 viewport-render: on-screen check and fixes of the annotation overlay (M7-7.13.7) and of grid / reference plane drawing (M7-7.10.2, M7-7.10.3) @agent-viewport-render · branch `w5/viewport-render`
     - accept: `cargo test -p ferro-scene` and `cargo test -p ferro-app annotation datum`; a new `qa/ui/view_annotation.json` run with screenshots: a paper text keeps its screen size while zooming; bold, italic, underline and UPPER show; grid bubbles and reference planes are drawn and pickable at 1:1 and after a 5 km pan
     - verify: app-ui
     ```
