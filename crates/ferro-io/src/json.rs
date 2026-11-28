@@ -156,9 +156,10 @@ pub fn document_from_json(text: &str) -> Result<Document, IoError> {
             .unwrap_or(&[]),
         &id_of,
     )?;
-    Document::from_parts(project, elements)
+    let doc = Document::from_parts(project, elements)
         .and_then(|d| d.with_relationships(rows))
-        .map_err(|e| IoError::new("ferro.io.schema", e))
+        .map_err(|e| IoError::new("ferro.io.schema", e))?;
+    crate::migrate::after_load(ver, doc)
 }
 
 #[cfg(test)]

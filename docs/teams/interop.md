@@ -44,6 +44,11 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
 - M3: the add-in is compiled in CI but has never run inside Revit. Floors are recreated, not sketch-edited. Revit 2024 and older need a .NET 4.8 target.
 - M5-24.3: IFC site angles use compound degrees: −33.87° is `(-33,-52,-12,0)`. Test negative values.
 - M5-5.6: IFC and Revit exports of a design-option combination must pass the session's kernel, or the cuts vanish.
+- M7-20.4 (format 10, openings → Basic Door / Basic Window instances):
+  - A step that rewrites elements must also rewrite design option layers: they hold whole elements (`/elements/<uid>`) and field edits (`/elements/<uid>/body/width`) in the change format.
+  - Elements a step adds get `Uid::from_name` uids, so the same file always migrates to the same bytes.
+  - Derived data of rewritten elements is filled after assembly (`migrate::after_load`) for those elements only. A full regeneration without a kernel would drop the `cut` rows of walls.
+  - Opening a `.fro` rewrites SQLite header bytes (WAL). A test that a failed load left the file alone compares the data, not the bytes.
 
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.

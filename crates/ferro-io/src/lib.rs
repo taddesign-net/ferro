@@ -14,6 +14,7 @@ mod ids;
 mod ifc;
 mod json;
 mod migrate;
+mod migrate_openings;
 
 pub use export::{export_glb, export_obj};
 pub use ffa::{

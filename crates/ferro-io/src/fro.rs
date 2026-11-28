@@ -171,6 +171,7 @@ impl FroStore {
         let doc = Document::from_parts(project, elements)
             .and_then(|d| d.with_relationships(rows))
             .map_err(|e| IoError::new("ferro.io.schema", e))?;
+        let doc = crate::migrate::after_load(ver, doc)?;
         let mut stmt = self.conn.prepare("SELECT json FROM journal ORDER BY seq")?;
         let journal = stmt
             .query_map([], |r| r.get::<_, String>(0))?
