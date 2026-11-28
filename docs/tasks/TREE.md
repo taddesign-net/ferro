@@ -963,8 +963,34 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Outputs to: drawing-tools / app-ui: bug list with screenshots
     Acceptance: see accept line
     ```
+  - [~] M7-20.7 app-ui: professional type and grid (owner 2026-11-28: "layout, font, sizes look amateur next to Visual Studio 2026 / Revit"): bundled Noto Sans regular + semibold and Noto Sans Mono, a six-step type scale and a 4-point grid in `theme/` mirrored in `brand/tokens.json`; outlined buttons, dock panels as cards, Ribbon panel merged with its shown tab, View tabs replace the viewport's duplicate dock tab bar; hard-coded font sizes in app-ui files replaced by roles; default dock layout version 3 (AI Console 86 % of its column) @agent-app-ui · branch `m7/ui-typography`
+    - accept: `cargo test -p ferro-app theme logo units settings_window`, `registry`, `dock`, `ui_smoke -- --ignored`; `viewport_does_not_move_with_the_ribbon` passes with no tab overflowing at 1024 and 1440 pt; a `settings.json` with dock layout version 2 opens in version 3 once; every `qa/ui` script that passes on `m7/wave5` still passes (the viewport rect is unchanged at 1440 × 900); on screen: one face throughout, semibold headings, no text under 11 pt in app-ui panels, no "Viewport" tab above the View tabs
+    - verify: qa-release (re-runs `qa/ui/*.json`, compares screenshots; reviews the Options Bar y coordinates moved by 13 pt in `qa/ui/mep_options_bar.json`); ai-agents reviews the scroll-to-end fix in `ui/ai/{mod,view}.rs`
+    - coordinator review (2026-11-28): accepted as an app-ui leaf, no ADR (brand tokens and theme, no spec concept). Conditions: the Noto fonts (OFL-1.1) ship with their licence text in `brand/fonts/` and in the app bundle (qa-release reviews `packaging/**`); annotation text (ADR 0016 §8, M7-20.2) keeps its own bundled faces unless viewport-render agrees to share them; changes to `ui/viewport.rs` for the View tabs are reviewed by viewport-render; `app.rs` / `ribbon.rs` / `dock.rs` are hot integration files, so this PR rebases on `m7/wave5` after 5a and before any other app-ui leaf of 5b. M7-20.9 and M7-20.10 follow on the same branch.
   - 5b (after 5a is merged into `m7/wave5`)
-  - lane → M7-7.13.8 drawing-tools (blocked: M7-20.1, M7-20.2; leaf above, claim it there); adds `ToolKind::Tag`; the in-place editor is drawn by the overlay (viewport-render reviews), Annotate Ribbon `run:` rows (app-ui reviews) · verify: qa-release
+  - [ ] M7-20.8 drawing-tools: Push/Pull also by press, drag and release (SketchUp), besides click, move, click; the same for Converted to Direct (M7-19.4, whose `verify:` says "drag its face"); a drag shorter than the click tolerance stays a click (found by qa-release in M7-20.5); small, so it lands before M7-7.13.8 starts (same `tools/**` files) · verify: qa-release
+    - accept: `cargo test -p ferro-app method_tests`; a new `ux_push_pull_by_drag -- --ignored` (press on a box top, drag 500 mm, release → one `push_pull_face`, height +500; a 2-pixel drag still starts the click mode); `ux_editing_a_wall_converts_it_on_the_first_push -- --ignored` also passes by drag; on screen: the M7-19.4 `verify:` line done by dragging
+    ```
+    Task: M7-20.8 Push/Pull by drag   Team: drawing-tools   Owner: @agent-drawing-tools
+    ADR / spec: ADR 0012 amendment 2, ADR 0017 amendment 2, docs/tools/push-pull.md   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-app/src/tools/**, docs/tools/push-pull.md, docs/teams/drawing-tools.md (lesson)
+    Must not touch: ui/viewport.rs pointer dispatch without viewport-render review; qa/ui/** (qa-release reviews a new script)
+    Inputs from: M7-20.5 bug report (qa-release worktree screenshots)
+    Outputs to: qa-release: re-verify M7-19.4
+    Acceptance: see accept line; scripts/ferro-check
+    Tests: drag at the click tolerance edge; drag released off the model; Esc during the drag undoes nothing committed
+    Stable strings added: none
+    ```
+  - [ ] M7-20.9 app-ui: Phases window columns Name / Start / End are cut to about 4 characters; columns size to their content with a minimum and the window resizes (found by qa-release in M7-20.5, screenshot `ui-out/verify_properties_windows/17.9-c-two-phases.png` in the qa-release worktree) (blocked: M7-20.7, same files `ui/manage_windows.rs`) · verify: qa-release
+    - accept: `cargo test -p ferro-app manage_windows`; `scripts/ui-run qa/ui/verify_properties_windows.json` shows full phase names ("Existing", "New Construction") and Start / End at 1024 and 1440 pt
+  - cleanup after M7-20.3 (tests and readers that still expect `Opening` bodies; each lands right after `w5/bim-model` merges into `m7/wave5`)
+  - [ ] M7-20.10 app-ui: `ferro-app/src/ui/property_grid/tests.rs`: fixture uses the door's own type instead of `load_family` types[0]; `"opening"` dropped from the kinds lists (blocked: M7-20.3 merge, M7-20.7) · verify: bim-model
+    - accept: `cargo test -p ferro-app property_grid`
+  - [ ] M7-20.11 interop: readers of family doors and windows: `ferro-io/src/ifc.rs` voids loop reads `model::opening` / `opening_size` so a family door gets its `IfcOpeningElement` (renovation test ids updated); `ferro-io/tests/roundtrip.rs:520` expects `family_instance` not `Opening`; `ferro-revit/src/import.rs` changed check and tests read `opening_size` (blocked: M7-20.3 merge; rebase on M7-20.4) · verify: families
+    - accept: `cargo test -p ferro-io` and `cargo test -p ferro-revit`; an IFC export of the corpus house has one `IfcOpeningElement` + `IfcRelVoidsElement` + `IfcRelFillsElement` per door and window
+  - [ ] M7-20.12 qa-release: `ferro-cli/tests/cli.rs` element counts 10 → 14 (two built-in families and two types) and corpus fingerprints regenerated for the family doors and windows (blocked: M7-20.3 merge) · verify: bim-model
+    - accept: `cargo test -p ferro-cli`; `scripts/ferro-check`
+  - lane → M7-7.13.8 drawing-tools (blocked: M7-20.1, M7-20.2, M7-20.8; leaf above, claim it there); adds `ToolKind::Tag`; the in-place editor is drawn by the overlay (viewport-render reviews), Annotate Ribbon `run:` rows (app-ui reviews) · verify: qa-release
     ```
     Task: M7-7.13.8 Text, Dimension, Tag tools   Team: drawing-tools   Owner: @agent-drawing-tools
     ADR / spec: ADR 0016 §9, ADR 0012   New term/code/verb/format? no
