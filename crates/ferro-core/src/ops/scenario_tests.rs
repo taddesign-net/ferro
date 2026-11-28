@@ -229,14 +229,16 @@ impl Fx {
             "place_family_instance",
             json!({"type": fam_type, "point": p(40_000.0, 0.0, 0.0), "level": l1}),
         ));
+        // `create_opening` above loaded the built-in Basic Door.
         let pkg = serde_json::to_value(crate::model::family::basic_door()).expect("door");
         let o = run(&mut s, "load_family", json!({ "family": pkg }));
-        let door_type: ElementId =
-            serde_json::from_value(o.output["types"][0].clone()).expect("type");
+        let door_family: ElementId =
+            serde_json::from_value(o.output["family"].clone()).expect("family");
         let door_inst = id(&run(
             &mut s,
             "place_family_instance",
-            json!({"type": door_type, "point": p(6000.0, 2000.0, 0.0), "host": {"element": wall2}}),
+            json!({"family": door_family, "type_name": "900 × 2100",
+                   "point": p(6000.0, 2000.0, 0.0), "host": {"element": wall2}}),
         ));
         let ct = id(&run(
             &mut s,

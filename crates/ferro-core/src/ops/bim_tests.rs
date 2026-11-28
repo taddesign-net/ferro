@@ -192,7 +192,14 @@ fn opening_that_does_not_fit_is_rejected() {
         .warnings
         .iter()
         .any(|f| f.code == "ferro.opening.outside_host"));
-    assert!(s.doc().get(d).unwrap().geometry().unwrap().face_count() == 0);
+    // The door no longer cuts the 1200 mm wall.
+    assert!((volume(&s, w) - 1200.0 * T * H).abs() < 1.0);
+    assert_eq!(opening_of(&s, d).position, 1400.0);
+}
+
+fn opening_of(s: &Session, e: ElementId) -> crate::model::opening::OpeningSize {
+    let e = s.doc().get(e).expect("element");
+    crate::model::opening::opening_size(s.doc(), e).expect("a door or window")
 }
 
 #[test]
@@ -292,11 +299,9 @@ fn push_pull_on_openings_resizes_them() {
         "push_pull_face",
         json!({"element": win, "face": right, "distance": 300}),
     );
-    let ElementBody::Opening(o) = &s.doc().get(win).unwrap().body else {
-        panic!()
-    };
-    assert!((o.width.mm() - 1500.0).abs() < 1e-6);
-    assert!((o.position.mm() - 3150.0).abs() < 1e-6);
+    let o = opening_of(&s, win);
+    assert!((o.width - 1500.0).abs() < 1e-6);
+    assert!((o.position - 3150.0).abs() < 1e-6);
     let expected = 6000.0 * T * H - 1500.0 * 1200.0 * T;
     assert!((volume(&s, w) - expected).abs() < 1.0);
 }
@@ -388,10 +393,7 @@ fn moving_and_copying_walls_carries_openings() {
         "move_elements",
         json!({"elements": [d], "vector": {"x": 1000, "y": 300, "z": 0}}),
     );
-    let ElementBody::Opening(o) = &s.doc().get(d).unwrap().body else {
-        panic!()
-    };
-    assert!((o.position.mm() - 3000.0).abs() < 1e-6);
+    assert!((opening_of(&s, d).position - 3000.0).abs() < 1e-6);
     let o = run(
         &mut s,
         "copy_elements",

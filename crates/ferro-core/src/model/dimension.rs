@@ -332,12 +332,12 @@ fn finite(v: Vec3) -> bool {
 }
 
 /// Anchor names accepted on element `e`, by its body.
-pub fn anchors_for(e: &Element) -> &'static [&'static str] {
+pub fn anchors_for(doc: &Document, e: &Element) -> &'static [&'static str] {
     match &e.body {
         ElementBody::Wall(_) => &WALL_ANCHORS,
         ElementBody::Level(_) => &DATUM_ANCHORS,
-        ElementBody::Opening(_) => &OPENING_ANCHORS,
         _ if e.category == Category::Grids => &DATUM_ANCHORS,
+        _ if super::opening::opening_kind(doc, e).is_some() => &OPENING_ANCHORS,
         _ => &[],
     }
 }
@@ -385,21 +385,21 @@ pub fn resolve_anchor(
                 }
             }
         }
-        ElementBody::Opening(o) => {
-            let host = doc.get(e.host_id?)?;
+        _ => {
+            let o = super::opening::opening_size(doc, e)?;
+            let host = doc.get(o.host?)?;
             let lay = generate::wall_layout(doc, host, host.as_wall()?).ok()?;
             let (s, d, _) = lay.frame()?;
-            let u = o.position.mm()
+            let u = o.position
                 + match anchor {
                     "center" => 0.0,
-                    "edge_left" => -o.width.mm() * 0.5,
-                    "edge_right" => o.width.mm() * 0.5,
+                    "edge_left" => -o.width * 0.5,
+                    "edge_right" => o.width * 0.5,
                     _ => return None,
                 };
             let q = s + d * u;
-            Some(Point3::new(q.x, q.y, lay.z0 + o.sill.mm()))
+            Some(Point3::new(q.x, q.y, lay.z0 + o.sill))
         }
-        _ => None,
     }
 }
 

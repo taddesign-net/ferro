@@ -1076,7 +1076,9 @@ fn generate_full(
                         ));
                     }
                     for o in hosted {
-                        if matches!(o.body, ElementBody::Opening(_))
+                        let cutter = matches!(o.body, ElementBody::Opening(_))
+                            || family_cuts.contains_key(&o.id);
+                        if cutter
                             && !cuts.iter().any(|c| c.id == o.id)
                             && out.issues.iter().all(|i| i.element != o.id)
                         {

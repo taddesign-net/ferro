@@ -739,13 +739,13 @@ fn resolve_references(
                 at,
             } => {
                 let e = tx.element(*element)?;
-                if !anchors_for(e).contains(&anchor.as_str()) {
+                if !anchors_for(tx.doc(), e).contains(&anchor.as_str()) {
                     return Err(err(
                         "ferro.annotation.invalid_dimension",
                         format!(
                             "{} has no anchor {anchor:?} (it has: {})",
                             e.label(),
-                            anchors_for(e).join(", ")
+                            anchors_for(tx.doc(), e).join(", ")
                         ),
                     )
                     .on(*element));

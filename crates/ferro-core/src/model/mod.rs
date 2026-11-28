@@ -39,6 +39,7 @@ pub mod foundation;
 pub mod grid;
 pub mod mep;
 pub mod model_curve;
+pub mod opening;
 pub mod railing;
 pub mod reference_plane;
 pub mod roof;
