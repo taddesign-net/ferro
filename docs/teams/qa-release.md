@@ -99,6 +99,10 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   (`view_tab:<label>`, `view_tab:new`; temporary isolate stays per view),
   `ribbon_*.json` (every tab at 1440 and 1024, every entry clicked, the
   contextual tabs, the Mode group).
+  Non-author verify sweeps: `verify_ghost_finish.json` (M7-19: ghost Move,
+  Esc / FE / Enter, Ctrl or Cmd + Z, Converted to Direct),
+  `verify_properties_windows.json` (property grid, Type properties and
+  Duplicate, Phases, Project Parameters, Load Family, Tag All).
   Fixtures live in `qa/ui/fixtures/`.
 
 ## Never
@@ -113,6 +117,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - M5-17 (SolidCraft "naming corpus"): the corpus catches kernel regressions that unit tests miss.
 - eab2de2: the scenario list went stale after a rebase. Re-run it after every rebase.
 - M7 QA (modify): egui popups (type-to-search, the undo list) fade in over egui's animation time, and a script's frames are a few ms each, so a screenshot 5 or 30 frames after opening one shows it almost transparent. Wait about 200 frames before a popup screenshot. `undo_label` / `redo_label` compare the name people read ("Move"), not the command id.
+- M7-20.5 (verify sweep): Push/Pull picks the face under the last hover, so `move` to the face and wait a few frames before the `click`, or the click lands on whatever was hovered before (a wall edge). Its sequence is click, move, click (or a typed value): a `drag` does nothing. The Manage windows (Phases, Project Parameters, Load Family, Tag All) record no drawn ids, so scripts click them by window points at the default window size; keep the script at that size. Create commands read as short names in `undo_label` (`create_grid` → "Grid").
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.

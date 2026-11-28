@@ -41,6 +41,10 @@
    "n": 10
   },
   {
+   "do": "assert",
+   "element_count": 6
+  },
+  {
    "do": "key",
    "name": "Escape"
   },
@@ -120,7 +124,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Window"
+   "undo_label": "Window",
+   "element_count": 9
   },
   {
    "do": "wait_frames",
@@ -155,7 +160,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Wall"
+   "undo_label": "Wall",
+   "element_count": 6
   },
   {
    "do": "key",
@@ -171,7 +177,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Window"
+   "undo_label": "Window",
+   "element_count": 9
   },
   {
    "do": "click_registry",
@@ -207,7 +214,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Level"
+   "undo_label": "Level",
+   "element_count": 13
   },
   {
    "do": "click_registry",
@@ -306,6 +314,10 @@
    "n": 10
   },
   {
+   "do": "assert",
+   "element_count": 17
+  },
+  {
    "do": "click_registry",
    "id": "tab:structure"
   },
@@ -347,7 +359,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Column"
+   "undo_label": "Column",
+   "element_count": 22
   },
   {
    "do": "wait_frames",
@@ -376,6 +389,10 @@
   {
    "do": "wait_frames",
    "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 23
   },
   {
    "do": "run_command",
@@ -410,6 +427,10 @@
   {
    "do": "wait_frames",
    "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 27
   },
   {
    "do": "key",
@@ -498,7 +519,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Roof"
+   "undo_label": "Roof",
+   "element_count": 29
   },
   {
    "do": "click_registry",
@@ -530,7 +552,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Room separation lines"
+   "undo_label": "Room separation lines",
+   "element_count": 30
   },
   {
    "do": "click_registry",
@@ -566,7 +589,8 @@
   },
   {
    "do": "assert",
-   "undo_label": "Room separation lines"
+   "undo_label": "Room separation lines",
+   "element_count": 34
   },
   {
    "do": "click_registry",
@@ -627,6 +651,58 @@
   {
    "do": "assert",
    "no_panic": true
+  },
+  {
+   "do": "select",
+   "category": "windows"
+  },
+  {
+   "do": "assert",
+   "selection_count": 3
+  },
+  {
+   "do": "select",
+   "category": "levels"
+  },
+  {
+   "do": "assert",
+   "selection_count": 5
+  },
+  {
+   "do": "select",
+   "category": "grids"
+  },
+  {
+   "do": "assert",
+   "selection_count": 4
+  },
+  {
+   "do": "select",
+   "category": "structural_columns"
+  },
+  {
+   "do": "assert",
+   "selection_count": 5
+  },
+  {
+   "do": "select",
+   "category": "roofs"
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": "room_separation_lines"
+  },
+  {
+   "do": "assert",
+   "selection_count": 5
+  },
+  {
+   "do": "select",
+   "category": ""
   },
   {
    "do": "quit"
