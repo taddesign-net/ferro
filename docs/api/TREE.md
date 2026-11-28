@@ -476,7 +476,51 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `for_mode` — The theme for `dark_mode`.
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
-- fn `install` — Give `ctx` the Ferro visuals for both light and dark mode and start in
+- fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
+
+### `ferro_app::theme::spacing`
+
+The layout grid (`brand/README.md`, Type and grid): gaps, paddings, row heights and corner radii, in points, on a 4-point grid (2-point half steps inside rows).
+
+- const `GRID` — The grid step (points).
+- const `ROW` — Height of a control row: buttons, fields, tree and list rows (points).
+- const `TAB_BAR` — Height of a dock tab bar and of the view tab bar (points).
+- const `STATUS_BAR` — Height of the status bar (points).
+- const `GAP_X` — Horizontal gap between controls in a row (points).
+- const `GAP_Y` — Vertical gap between rows (points).
+- const `PANEL_PAD` — Inner margin of a dock panel's body (points).
+- const `GRID_GAP` — Column and row gap of a property grid: rows sit close, as in Revit's
+- const `RADIUS` — Corner radius of controls (points).
+- const `RADIUS_POPUP` — Corner radius of menus, popups and windows (points).
+- fn `apply` — Put the grid on `style`'s spacing.
+
+### `ferro_app::theme::typography`
+
+The app's fonts and type scale (`brand/README.md`, Type and grid): one UI face (Noto Sans) in a regular and a semibold weight, one monospaced face, six sizes.
+
+- const `UI_REGULAR` — Name of the regular UI face in the font definitions.
+- const `UI_SEMIBOLD` — Name of the semibold UI face; also the name of its font family.
+- const `UI_MONO` — Name of the monospaced face.
+- const `CAPTION` — Captions: Ribbon group names, status bar, badges, secondary hints (points).
+- const `BODY` — Body text: labels, buttons, tabs, tree rows, fields, menus (points).
+- const `HEADING` — Panel section headings, semibold (points).
+- const `TITLE` — Dialog and page titles, semibold (points).
+- const `DISPLAY` — The Start screen's display line, semibold (points).
+- const `MONO` — Monospaced text: logs, the command line, shortcuts (points).
+- fn `semibold_family` — The semibold UI family.
+- fn `caption` — Caption font.
+- fn `body` — Body font.
+- fn `strong` — Body size in the semibold weight: selected tabs, emphasised values.
+- fn `caption_strong` — Caption size in the semibold weight: small section labels.
+- fn `heading` — Panel section heading font.
+- fn `title` — Dialog and page title font.
+- fn `display` — Start screen display font.
+- fn `mono` — Monospaced font.
+- fn `title_text` — `text` as a dialog or page title.
+- fn `strong_text` — `text` in the semibold body weight.
+- fn `caption_text` — `text` as a weak caption.
+- fn `fonts` — egui's default fonts with the Ferro faces first: Noto Sans for the
+- fn `text_styles` — egui's text styles on the scale: `Small` is a caption, `Heading` a
 
 ### `ferro_app::theme::visuals`
 
@@ -1019,6 +1063,26 @@ Palette default for the roof by extrusion (ADR 0015 §5): over the walls of the 
 
 - fn `extrusion_roof` — A 30° gable roof by extrusion over the walls of the level: the profile
 
+### `ferro_app::ui::panel`
+
+The dock panel template: every panel body (Properties, Type, Project Browser, Materials, Messages) is built from these parts, so they read as one product (Revit's palettes): a header, collapsible section bars, a two-column property table with a fixed label column, full-width list rows, toolbars and empty states. Panels never style these by hand.
+
+- const `LABEL_SHARE` — Share of the table width given to the label column (Revit ≈ 45 %).
+- const `LABEL_MIN` — Narrowest and widest label column (points).
+- const `LABEL_MAX` — Widest label column (points).
+- const `INDENT` — Indent of one tree level in a list (points).
+- fn `label_width` — Width of the label column of a table `w` points wide.
+- fn `header` — The panel's title block: `title` (heading) and an optional weak
+- fn `hairline` — A full-width hairline in the `line` colour.
+- fn `section` — A collapsible section bar (Revit's property groups, the Project
+- fn `table` — A property table (Revit's Properties grid): two columns, the labels in
+- fn `label` — A table label cell: body text, cut short with "…" to the label column.
+- struct `ListRow` — What a list row shows.
+- fn `list_row` — A full-width list or tree row (Revit's Project Browser rows): the whole
+- fn `icon_button` — A frameless small action (list rows, table cells): caption size in the
+- fn `toolbar` — A toolbar row at the top or bottom of a panel: controls laid out left
+- fn `empty` — An empty state: a weak line, and an optional caption hint under it.
+
 ### `ferro_app::ui::project_browser`
 
 The Project Browser (glossary): project name, levels, views, phases, design options, worksets and tags, as collapsible sections.
@@ -1264,7 +1328,7 @@ The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit
 
 View tabs (glossary): a tab bar above the viewport with one tab per open View, as Revit's document tabs. A click shows the view, × closes its tab, + creates a 3D view. The open tabs are app state only.
 
-- const `HEIGHT` — Height of the View tab bar, points.
+- const `HEIGHT` — Height of the View tab bar, points (the dock tab bar's).
 - fn `frame` — The bar's frame.
 - fn `view_tabs` — Draw the View tab bar.
 

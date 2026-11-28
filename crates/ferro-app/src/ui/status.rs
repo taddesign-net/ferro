@@ -1,6 +1,7 @@
 //! The status bar (messages, value box, snap) and the AI proposal bar.
 
 use crate::app::{python, FerroApp};
+use crate::theme::{spacing, typography};
 use eframe::egui::{self, Color32, Key, RichText};
 use std::time::Duration;
 
@@ -29,12 +30,12 @@ impl FerroApp {
                 let r = ui.add(
                     egui::TextEdit::singleline(&mut self.vcb)
                         .desired_width(160.0)
-                        .hint_text("type a value"),
+                        .hint_text("Type a value"),
                 );
                 if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                     self.apply_vcb();
                 }
-                ui.label(self.tool.value_label());
+                ui.label(typography::caption_text(self.tool.value_label()));
                 self.option_status(ui);
                 if let Some(s) = self.last_snap {
                     ui.label(RichText::new(s.kind.label()).weak());
@@ -71,16 +72,24 @@ impl FerroApp {
                     theme.line
                 },
             ))
-            .corner_radius(egui::CornerRadius::same(3))
+            .corner_radius(egui::CornerRadius::same(spacing::RADIUS))
             .inner_margin(egui::Margin::symmetric(6, 1))
             .show(ui, |ui| {
-                ui.set_width(170.0);
+                ui.set_width(200.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(">").monospace().color(theme.accent));
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.label(
+                        RichText::new(">")
+                            .font(typography::mono())
+                            .color(theme.accent),
+                    );
                     if self.search.is_open() {
-                        ui.label(RichText::new(format!("{}_", self.search.query)).monospace());
+                        ui.label(
+                            RichText::new(format!("{}_", self.search.query))
+                                .font(typography::mono()),
+                        );
                     } else {
-                        ui.label(RichText::new("type a command").monospace().weak());
+                        ui.label(typography::caption_text("Type a command"));
                     }
                 });
             });

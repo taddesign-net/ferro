@@ -12,6 +12,8 @@
 //! the theme. The source of truth is `brand/tokens.json`; a test keeps the
 //! constants here equal to it.
 
+pub mod spacing;
+pub mod typography;
 mod visuals;
 
 use eframe::egui::{self, Color32};
@@ -181,12 +183,17 @@ pub fn of_painter(painter: &egui::Painter) -> &'static Theme {
     for_mode(painter.ctx().global_style().visuals.dark_mode)
 }
 
-/// Give `ctx` the Ferro visuals for both light and dark mode and start in
-/// light mode (the default, whatever the system setting; dark stays
-/// available through `ctx.set_theme`).
+/// Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
+/// and dark mode and start in light mode (the default, whatever the system
+/// setting; dark stays available through `ctx.set_theme`).
 pub fn install(ctx: &egui::Context) {
+    ctx.set_fonts(typography::fonts());
     ctx.set_visuals_of(egui::Theme::Light, visuals::visuals(&LIGHT, false));
     ctx.set_visuals_of(egui::Theme::Dark, visuals::visuals(&DARK, true));
+    ctx.all_styles_mut(|style| {
+        style.text_styles = typography::text_styles();
+        spacing::apply(style);
+    });
     ctx.set_theme(egui::Theme::Light);
 }
 
@@ -265,6 +272,69 @@ mod tests {
             v["logo"]["app"]["tile"].as_str(),
             Some(hex(APP_TILE).as_str())
         );
+    }
+
+    #[test]
+    fn type_scale_and_grid_match_brand_tokens() {
+        let v: Value = serde_json::from_str(TOKENS).expect("brand/tokens.json parses");
+        let num = |s: &str, k: &str| v[s][k].as_f64().map(|x| x as f32);
+        use spacing as sp;
+        use typography as ty;
+        for (k, x) in [
+            ("caption", ty::CAPTION),
+            ("body", ty::BODY),
+            ("heading", ty::HEADING),
+            ("title", ty::TITLE),
+            ("display", ty::DISPLAY),
+            ("mono", ty::MONO),
+        ] {
+            assert_eq!(num("type", k), Some(x), "type.{k}");
+        }
+        for (k, x) in [
+            ("grid", sp::GRID),
+            ("row", sp::ROW),
+            ("tab_bar", sp::TAB_BAR),
+            ("status_bar", sp::STATUS_BAR),
+            ("gap_x", sp::GAP_X),
+            ("gap_y", sp::GAP_Y),
+            ("panel_pad", sp::PANEL_PAD),
+            ("radius", f32::from(sp::RADIUS)),
+            ("radius_popup", f32::from(sp::RADIUS_POPUP)),
+        ] {
+            assert_eq!(num("space", k), Some(x), "space.{k}");
+        }
+        // Sizes rise strictly along the scale, so no two roles look alike.
+        let scale = [ty::CAPTION, ty::BODY, ty::HEADING, ty::TITLE, ty::DISPLAY];
+        assert!(scale.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn install_sets_fonts_text_styles_and_grid() {
+        let ctx = egui::Context::default();
+        install(&ctx);
+        let style = ctx.global_style();
+        assert_eq!(
+            style.text_styles.get(&egui::TextStyle::Body),
+            Some(&typography::body())
+        );
+        assert_eq!(
+            style.text_styles.get(&egui::TextStyle::Heading),
+            Some(&typography::title())
+        );
+        assert_eq!(style.spacing.interact_size.y, spacing::ROW);
+        let fonts = typography::fonts();
+        for name in [
+            typography::UI_REGULAR,
+            typography::UI_SEMIBOLD,
+            typography::UI_MONO,
+        ] {
+            assert!(fonts.font_data.contains_key(name), "{name}");
+        }
+        assert_eq!(
+            fonts.families[&egui::FontFamily::Proportional].first(),
+            Some(&typography::UI_REGULAR.to_owned())
+        );
+        assert!(fonts.families.contains_key(&typography::semibold_family()));
     }
 
     /// WCAG relative luminance contrast.

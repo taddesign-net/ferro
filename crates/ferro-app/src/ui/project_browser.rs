@@ -2,8 +2,9 @@
 //! design options, worksets and tags, as collapsible sections.
 
 use crate::app::FerroApp;
+use crate::ui::panel;
 use crate::units;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use ferro_core::ops::commands::*;
 use ferro_core::{ElementId, Length};
 
@@ -18,7 +19,7 @@ impl FerroApp {
         all.sort();
         all.dedup();
         if all.is_empty() {
-            ui.label(RichText::new("No tags yet.").weak());
+            panel::empty(ui, "No tags yet.", Some("Tag the selection below."));
         }
         for t in &all {
             ui.horizontal(|ui| {
@@ -91,27 +92,49 @@ impl FerroApp {
         } else {
             format!("No level ({})", units::length(&u, 0.0))
         };
-        if ui.radio(self.active_level.is_none(), ground).clicked() {
-            self.active_level = None;
-        }
+        // A row per level, highest first, then "No level" (Revit lists
+        // levels top down); the elevation edits in place on the right.
         let mut commit = None;
         for (id, name, elev) in levels.iter().rev() {
-            ui.horizontal(|ui| {
-                if ui
-                    .radio(self.active_level == Some(*id), name.as_str())
-                    .clicked()
-                {
-                    self.active_level = Some(*id);
-                }
-                let v = self.level_edits.entry(*id).or_insert(*elev);
-                let r = units::length_drag(ui, &u, v);
-                if (r.drag_stopped() || r.lost_focus()) && (*v - elev).abs() > 1e-9 {
-                    commit = Some((*id, *v));
-                }
-                if !r.dragged() && !r.has_focus() && (*v - elev).abs() > 1e-9 && commit.is_none() {
-                    *v = *elev;
-                }
-            });
+            let on = self.active_level == Some(*id);
+            let mut edit = None;
+            let r = panel::list_row(
+                ui,
+                ("level", *id),
+                panel::ListRow {
+                    label: name,
+                    selected: on,
+                    ..Default::default()
+                },
+                |ui| {
+                    let v = self.level_edits.entry(*id).or_insert(*elev);
+                    let r = units::length_drag(ui, &u, v);
+                    if (r.drag_stopped() || r.lost_focus()) && (*v - elev).abs() > 1e-9 {
+                        edit = Some((*id, *v));
+                    }
+                    if !r.dragged() && !r.has_focus() && (*v - elev).abs() > 1e-9 && edit.is_none()
+                    {
+                        *v = *elev;
+                    }
+                },
+            );
+            if r.on_hover_text("Draw on this level").clicked() {
+                self.active_level = Some(*id);
+            }
+            commit = commit.or(edit);
+        }
+        let none = panel::list_row(
+            ui,
+            "level_none",
+            panel::ListRow {
+                label: &ground,
+                selected: self.active_level.is_none(),
+                ..Default::default()
+            },
+            |_| {},
+        );
+        if none.clicked() {
+            self.active_level = None;
         }
         if let Some((level, mm)) = commit {
             self.run(
@@ -122,11 +145,11 @@ impl FerroApp {
                 .into(),
             );
         }
-        ui.horizontal(|ui| {
+        panel::toolbar(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.new_level_name)
-                    .hint_text("new level")
-                    .desired_width(60.0),
+                    .hint_text("New level")
+                    .desired_width(80.0),
             );
             units::length_drag(ui, &u, &mut self.new_level_elev);
             if ui.button("+ Level").clicked() {
@@ -145,47 +168,44 @@ impl FerroApp {
 }
 
 impl FerroApp {
-    /// The Project Browser panel: one collapsible section per part of the
-    /// project, then the workspace roadmap note.
+    /// The Project Browser panel: the project's name, then one section
+    /// bar per part of the project (the panel template), then the
+    /// workspace roadmap note.
     pub(crate) fn project_browser(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new(RichText::new("Project").strong())
-            .default_open(true)
-            .show(ui, |ui| {
-                let mut name = self.doc().project().name.clone();
-                if ui.text_edit_singleline(&mut name).lost_focus()
-                    && name != self.doc().project().name
-                {
-                    self.run(
-                        SetProjectName {
-                            name: Some(name),
-                            auto_pin_datums: None,
-                        }
-                        .into(),
-                    );
-                }
-            });
-        egui::CollapsingHeader::new(RichText::new("Levels").strong())
-            .default_open(true)
-            .show(ui, |ui| self.levels_ui(ui));
-        egui::CollapsingHeader::new(RichText::new("Views").strong())
-            .default_open(true)
-            .show(ui, |ui| self.views_ui(ui));
-        egui::CollapsingHeader::new(RichText::new("Phases").strong())
-            .default_open(false)
-            .show(ui, |ui| self.phases_ui(ui));
-        egui::CollapsingHeader::new(RichText::new("Design options").strong())
-            .default_open(false)
-            .show(ui, |ui| self.design_options_ui(ui));
-        egui::CollapsingHeader::new(RichText::new("Worksets").strong())
-            .default_open(false)
-            .show(ui, |ui| self.worksets_ui(ui));
-        egui::CollapsingHeader::new(RichText::new("Tags").strong())
-            .default_open(false)
-            .show(ui, |ui| self.tags_ui(ui));
+        let mut name = self.doc().project().name.clone();
+        panel::table(ui, "project", |ui| {
+            panel::label(ui, "Project");
+            if ui.text_edit_singleline(&mut name).lost_focus() && name != self.doc().project().name
+            {
+                self.run(
+                    SetProjectName {
+                        name: Some(name),
+                        auto_pin_datums: None,
+                    }
+                    .into(),
+                );
+            }
+            ui.end_row();
+        });
+        ui.add_space(crate::theme::spacing::GAP_Y + 2.0);
+        let levels = self.doc().levels().len().to_string();
+        let views = self.doc().views().len().to_string();
+        panel::section(ui, "levels", "Levels", Some(&levels), true, |ui| {
+            self.levels_ui(ui)
+        });
+        panel::section(ui, "views", "Views", Some(&views), true, |ui| {
+            self.views_ui(ui)
+        });
+        panel::section(ui, "phases", "Phases", None, false, |ui| self.phases_ui(ui));
+        panel::section(ui, "options", "Design options", None, false, |ui| {
+            self.design_options_ui(ui)
+        });
+        panel::section(ui, "worksets", "Worksets", None, false, |ui| {
+            self.worksets_ui(ui)
+        });
+        panel::section(ui, "tags", "Tags", None, false, |ui| self.tags_ui(ui));
         if let Some(note) = self.workspace.roadmap() {
-            ui.separator();
-            ui.label(RichText::new(self.workspace.label()).strong());
-            ui.label(RichText::new(note).italics().weak());
+            panel::empty(ui, self.workspace.label(), Some(note));
         }
     }
 }

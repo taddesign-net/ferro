@@ -5,7 +5,7 @@ and one colour file; don't edit the generated files by hand.
 
 | File | What | Made by |
 |---|---|---|
-| `tokens.json` | Theme colours (light / dark) and logo inks: **the source** | edited by hand |
+| `tokens.json` | Theme colours (light / dark), logo inks, type scale and layout grid: **the source** | edited by hand |
 | `logo/ferro-light.svg`, `ferro-dark.svg` | Logo on a light / dark background (full detail) | `make_icons.sh` |
 | `logo/ferro-app.svg`, `ferro-app-1024.png` | App icon: logo on the green tile | `make_icons.sh` |
 | `logo/ferro-light-32.svg`, `*-16.svg` | Small marks (fewer details, not just scaled) | `make_icons.sh` |
@@ -82,3 +82,33 @@ Same rules as the logo, on a 24 × 24 grid:
 
 The `icon` section is mirrored as `IconInks` (`ICON_LIGHT`, `ICON_DARK`) in
 `theme/mod.rs`; the token test keeps them equal.
+
+## Type and grid
+
+One UI face, two weights, one mono face; every label picks a role, no
+panel writes its own font size. The fonts are bundled (SIL OFL, in
+`crates/ferro-app/assets/fonts/`), so the app looks the same on every OS
+and reads Vietnamese.
+
+| Role (`tokens.json` → `type`) | Size (pt) | Face | Used for |
+|---|---|---|---|
+| `caption` | 11 | Noto Sans | Ribbon group names, status bar, badges, hints |
+| `body` | 12 | Noto Sans | Labels, buttons, tabs, tree rows, fields, menus |
+| `body` semibold | 12 | Noto Sans SemiBold | Selected tab, section labels, emphasis |
+| `heading` | 13 | Noto Sans SemiBold | Panel section headings |
+| `title` | 16 | Noto Sans SemiBold | Dialog and page titles |
+| `display` | 26 | Noto Sans SemiBold | The Start screen's name |
+| `mono` | 11.5 | Noto Sans Mono | Logs, the command line, shortcuts |
+
+Layout (`tokens.json` → `space`), points: a 4-point grid; controls and
+rows are 22 high, tab bars 32, the status bar 26; 8 between controls,
+4 between rows; corner radius 3 on controls, 6 on menus and windows.
+
+The shell is layered like Revit and Visual Studio: chrome (title row, tab
+row, status bar, gutters) on `surface`; working areas (the Ribbon panel,
+dock cards, fields, buttons) on `bg` with a 1-point `line` border; the
+shown Ribbon tab and dock tab merge into the area below them. Weight and
+size carry hierarchy, never colour alone.
+
+Mirrored in `theme/typography.rs` and `theme/spacing.rs`; the token test
+keeps them equal.
