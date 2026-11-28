@@ -447,6 +447,7 @@ egui [`Visuals`] built from a [`Theme`].
 
 Drawing tools (D-72): app-side state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
 
+- fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
 - enum `ToolKind`
 - fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
 - fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is

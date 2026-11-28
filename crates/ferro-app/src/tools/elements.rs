@@ -15,7 +15,7 @@ use ferro_core::ops::commands::CreateLevel;
 use ferro_core::ops::datum_commands::{CreateGrid, CreateReferencePlane};
 use ferro_core::ops::railing_commands::CreateRailing;
 use ferro_core::ops::roof_commands::CreateRoof;
-use ferro_core::ops::room_commands::CreateRoom;
+use ferro_core::ops::room_commands::{CreateRoom, CreateRoomSeparationLines};
 use ferro_core::ops::stair_commands::{CreateStair, RunInput};
 use ferro_core::ops::structure_commands::{CreateBeam, CreateColumn};
 use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, Vec3};
@@ -117,7 +117,7 @@ pub static LEVEL: [DrawingMethod; 2] = [
 ];
 
 /// Column methods.
-pub static COLUMN: [DrawingMethod; 3] =
+pub static COLUMN: [DrawingMethod; 5] =
     [
         method!("column.point", "Point", PickRule::Fixed(1), [I],
         ["Click the base: base level from its height, top at the next level (h= for a height)."],
@@ -140,6 +140,25 @@ pub static COLUMN: [DrawingMethod; 3] =
             [I, I],
             ["Click the base in 3D.", "Click the top in 3D."],
             column_slanted
+        ),
+        method!(
+            "column.structural",
+            "Structural: point",
+            PickRule::Fixed(1),
+            [I],
+            ["Click the base of the structural column: top at the next level (h= for a height)."],
+            column_structural
+        ),
+        method!(
+            "column.structural_at_grids",
+            "Structural: at grids",
+            PickRule::Fixed(2),
+            [W],
+            [
+                "Click a corner of a window over the grids.",
+                "Click the opposite corner: a structural column at each grid intersection inside."
+            ],
+            column_structural_at_grids
         ),
     ];
 
@@ -228,7 +247,7 @@ pub static REFERENCE_PLANE: [DrawingMethod; 2] = [
 ];
 
 /// Roof methods.
-pub static ROOF: [DrawingMethod; 2] = [
+pub static ROOF: [DrawingMethod; 4] = [
     method!(
         "roof.pick_walls",
         "Footprint: pick walls",
@@ -247,6 +266,30 @@ pub static ROOF: [DrawingMethod; 2] = [
             "Click the next corner; finish closes the footprint."
         ],
         roof_sketch
+    ),
+    method!(
+        "roof.extrusion",
+        "Extrusion: gable",
+        PickRule::Fixed(4),
+        [I, H, V, H],
+        [
+            "Click one eave of the gable (its height is the roof base).",
+            "Click the other eave.",
+            "Click the ridge, in the vertical plane through the eaves.",
+            "Click the depth: the profile is swept to there (d= types it)."
+        ],
+        roof_extrusion_gable
+    ),
+    method!(
+        "roof.extrusion_profile",
+        "Extrusion: sketch profile",
+        CHAIN,
+        [I, V],
+        [
+            "Click the start of the profile (the lowest point is the roof base).",
+            "Click the next point in the vertical plane; finish sweeps it (d= depth, default its width)."
+        ],
+        roof_extrusion_profile
     ),
 ];
 
@@ -326,7 +369,7 @@ pub static RAILING: [DrawingMethod; 2] = [
 ];
 
 /// Room methods.
-pub static ROOM: [DrawingMethod; 2] = [
+pub static ROOM: [DrawingMethod; 5] = [
     method!(
         "room.click",
         "Click inside",
@@ -342,6 +385,39 @@ pub static ROOM: [DrawingMethod; 2] = [
         [I],
         ["Click a point: the room's level comes from its height."],
         room_3d
+    ),
+    method!(
+        "room.separator",
+        "Separation lines",
+        CHAIN,
+        [W],
+        [
+            "Click the start of the room separation line on the active level.",
+            "Click the next point; finish ends it. Click the first point to close."
+        ],
+        room_separator
+    ),
+    method!(
+        "room.separator_rectangle",
+        "Separation lines: rectangle",
+        PickRule::Fixed(2),
+        [W],
+        [
+            "Click a corner of the rectangle on the active level.",
+            "Click the opposite corner."
+        ],
+        room_separator_rectangle
+    ),
+    method!(
+        "room.separator_3d",
+        "Separation lines in 3D",
+        CHAIN,
+        [I],
+        [
+            "Click the start in 3D: the level comes from its height.",
+            "Click the next point at the same height; finish ends it."
+        ],
+        room_separator_3d
     ),
 ];
 
@@ -1080,7 +1156,12 @@ pub(super) fn level_typed(
 
 // ------------------------------------------------------------ structure
 
-fn column_at(i: &MethodInput, p: Point3, slant_top: Option<Point3>) -> Result<AnyCommand, String> {
+fn column_at(
+    i: &MethodInput,
+    p: Point3,
+    slant_top: Option<Point3>,
+    structural: bool,
+) -> Result<AnyCommand, String> {
     let (level, base_offset) = base_of(i, p.z);
     let lv: Vec<LevelRef> = i.levels();
     let (height, top_level, top_offset, category) = match slant_top {
@@ -1100,6 +1181,7 @@ fn column_at(i: &MethodInput, p: Point3, slant_top: Option<Point3>) -> Result<An
         },
     };
     let slant = slant_top.filter(|t| plan_len(p, *t) > VERTEX_TOL);
+    let category = category.or(structural.then_some(Category::StructuralColumns));
     Ok(CreateColumn {
         location: Point3::new(p.x, p.y, 0.0),
         level,
@@ -1120,7 +1202,14 @@ fn column_point(i: &MethodInput) -> Built {
     let [p] = i.points()[..] else {
         return Ok(None);
     };
-    Ok(Some(vec![column_at(i, p, None)?]))
+    Ok(Some(vec![column_at(i, p, None, false)?]))
+}
+
+fn column_structural(i: &MethodInput) -> Built {
+    let [p] = i.points()[..] else {
+        return Ok(None);
+    };
+    Ok(Some(vec![column_at(i, p, None, true)?]))
 }
 
 /// Plan intersections of every pair of straight grid segments.
@@ -1159,6 +1248,14 @@ fn grid_intersections(doc: &Document) -> Vec<Point2> {
 }
 
 fn column_at_grids(i: &MethodInput) -> Built {
+    columns_in_window(i, false)
+}
+
+fn column_structural_at_grids(i: &MethodInput) -> Built {
+    columns_in_window(i, true)
+}
+
+fn columns_in_window(i: &MethodInput, structural: bool) -> Built {
     let [a, b] = i.points()[..] else {
         return Ok(None);
     };
@@ -1172,7 +1269,7 @@ fn column_at_grids(i: &MethodInput) -> Built {
         return Err("No grid intersections inside the window.".into());
     }
     pts.iter()
-        .map(|p| column_at(i, Point3::new(p.x, p.y, a.z), None))
+        .map(|p| column_at(i, Point3::new(p.x, p.y, a.z), None, structural))
         .collect::<Result<Vec<_>, _>>()
         .map(Some)
 }
@@ -1181,7 +1278,7 @@ fn column_slanted(i: &MethodInput) -> Built {
     let [a, b] = i.points()[..] else {
         return Ok(None);
     };
-    Ok(Some(vec![column_at(i, a, Some(b))?]))
+    Ok(Some(vec![column_at(i, a, Some(b), true)?]))
 }
 
 fn beam_cmd(
@@ -1363,6 +1460,83 @@ fn roof_sketch(i: &MethodInput) -> Built {
     roof_cmd(i, pts.iter().map(|p| plan(*p)).collect(), z)
 }
 
+/// A roof by extrusion from `profile` (3D points in one vertical plane),
+/// swept along its right-hand normal to the plan distance of `depth_at`
+/// (or `d=`, or the profile's width).
+fn roof_extrusion_cmd(i: &MethodInput, profile: &[Point3], depth_at: Option<Point3>) -> Built {
+    let (Some(first), Some(last)) = (profile.first(), profile.last()) else {
+        return Ok(None);
+    };
+    let along = plan(*last) - plan(*first);
+    let width = along.length();
+    if width < SHORT_CURVE_TOL {
+        return Err("The profile has no width: move its end away from its start.".into());
+    }
+    let dir = along * (1.0 / width);
+    let off_plane = profile
+        .iter()
+        .any(|p| (plan(*p) - plan(*first)).perp_dot(dir).abs() > VERTEX_TOL);
+    if off_plane {
+        return Err("Keep the profile in one vertical plane.".into());
+    }
+    let normal = ferro_core::Vec2::new(dir.y, -dir.x);
+    let depth = match (i.fields.length("d"), depth_at) {
+        (Some(d), _) => d,
+        (None, Some(q)) => (plan(q) - plan(*first)).dot(normal),
+        (None, None) => width,
+    };
+    if depth.abs() < SHORT_CURVE_TOL {
+        return Err(
+            "Move the cursor off the profile to give the roof a depth (or type d=).".into(),
+        );
+    }
+    let z0 = profile.iter().map(|p| p.z).fold(f64::INFINITY, f64::min);
+    let (level, base_offset) = base_of(i, z0);
+    one(CreateRoof {
+        points: None,
+        edges: None,
+        slope: None,
+        overhang: Length::ZERO,
+        cut_off: None,
+        profile: Some(
+            profile
+                .iter()
+                .map(|p| Point3::new(p.x, p.y, p.z - z0))
+                .collect(),
+        ),
+        extrusion_start: Length::from_mm(depth.min(0.0)),
+        extrusion_end: Length::from_mm(depth.max(0.0)),
+        level,
+        base_offset: Length::from_mm(base_offset),
+        roof_type: None,
+        name: None,
+    })
+}
+
+fn roof_extrusion_gable(i: &MethodInput) -> Built {
+    let pts = i.points();
+    let (a, b, ridge) = match pts[..] {
+        [a, b, r] | [a, b, r, _] => (a, b, r),
+        _ => return Ok(None),
+    };
+    if ridge.z - a.z.max(b.z) <= VERTEX_TOL {
+        return Err("The ridge must be above the eaves.".into());
+    }
+    let depth_at = pts.get(3).copied();
+    if depth_at.is_none() && i.fields.length("d").is_none() {
+        return Ok(None);
+    }
+    roof_extrusion_cmd(i, &[a, ridge, b], depth_at)
+}
+
+fn roof_extrusion_profile(i: &MethodInput) -> Built {
+    let pts = i.points();
+    if pts.len() < 2 {
+        return Ok(None);
+    }
+    roof_extrusion_cmd(i, &pts, None)
+}
+
 fn ceiling_cmd(i: &MethodInput, pts: Vec<Point2>, holes: Vec<Vec<Point2>>, z: f64) -> Built {
     check_outline(&pts)?;
     let (level, mut offset) = base_of(i, z);
@@ -1519,6 +1693,51 @@ fn room_3d(i: &MethodInput) -> Built {
         name: None,
         number: None,
     })
+}
+
+fn separator_cmd(pts: Vec<Point3>, level: Option<ElementId>) -> Built {
+    if pts
+        .windows(2)
+        .any(|w| plan_len(w[0], w[1]) < SHORT_CURVE_TOL)
+    {
+        return Err("A separation line is too short.".into());
+    }
+    let closed = pts.len() >= 4 && plan_len(pts[0], pts[pts.len() - 1]) <= VERTEX_TOL;
+    let mut pts = pts;
+    if closed {
+        pts.pop();
+    }
+    one(CreateRoomSeparationLines {
+        points: pts,
+        closed,
+        level,
+    })
+}
+
+fn room_separator(i: &MethodInput) -> Built {
+    let pts = i.points();
+    if pts.len() < 2 {
+        return Ok(None);
+    }
+    separator_cmd(pts, work_level(i).0)
+}
+
+fn room_separator_rectangle(i: &MethodInput) -> Built {
+    let [a, b] = i.points()[..] else {
+        return Ok(None);
+    };
+    let mut pts = rect_corners(a, b)?;
+    pts.push(pts[0]);
+    separator_cmd(pts, work_level(i).0)
+}
+
+fn room_separator_3d(i: &MethodInput) -> Built {
+    let pts = i.points();
+    if pts.len() < 2 {
+        return Ok(None);
+    }
+    let z = flat_z(&pts).ok_or("Keep the separation lines at one height.")?;
+    separator_cmd(pts, base_of(i, z).0)
 }
 
 // ------------------------------------------------------------ annotation

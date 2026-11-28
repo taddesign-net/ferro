@@ -32,6 +32,28 @@ pub use mep::{MepOptions, MepTool, SlopeMode};
 pub use method::{DrawingMethod, MethodRun};
 pub use solid::{join_command, solid_command};
 
+/// The tool and drawing method that a Ribbon create entry starts, by the
+/// entry's stable id (Structural Column, Roof by Extrusion, Room Separator).
+pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
+    Some(match id {
+        "structural_column" => (ToolKind::Column, "column.structural"),
+        "roof_extrusion" => (ToolKind::Roof, "roof.extrusion"),
+        "room_separation" => (ToolKind::Room, "room.separator"),
+        _ => return None,
+    })
+}
+
+impl crate::app::FerroApp {
+    /// Start tool `k` on its method `key`, without changing the method the
+    /// tool remembers for its own button.
+    pub(crate) fn set_tool_method(&mut self, k: ToolKind, key: &str) {
+        self.set_tool(k);
+        if let Some(i) = k.methods().iter().position(|m| m.key == key) {
+            self.tool.set_method(i);
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
     Select,

@@ -53,12 +53,12 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
     },
     CreateEntry {
         id: "roof_extrusion",
-        label: "Roof by extrusion (gable)",
+        label: "Roof by extrusion",
         build: envelope::extrusion_roof,
     },
     CreateEntry {
         id: "room_separation",
-        label: "Room separation lines (4 × 3 m rectangle)",
+        label: "Room separation lines",
         build: |_, level| {
             let p = |x: f64, y: f64| serde_json::json!({"x": x, "y": y, "z": 0.0});
             let args = serde_json::json!({"points": [p(0.0, 1000.0), p(4000.0, 1000.0), p(4000.0, 4000.0), p(0.0, 4000.0)], "closed": true, "level": level?});
@@ -171,6 +171,10 @@ impl FerroApp {
         let Some(entry) = ENTRIES.get(usize::from(i)) else {
             return;
         };
+        if let Some((k, key)) = crate::tools::entry_method(entry.id) {
+            self.set_tool_method(k, key);
+            return;
+        }
         match (entry.build)(self.doc(), self.active_level) {
             Some(cmd) => {
                 self.run(cmd);
