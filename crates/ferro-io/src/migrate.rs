@@ -16,6 +16,7 @@
 //! | 7 | M5 | pins (ADR 0008): `"pinned": true` on pinned elements (omitted when false), `auto_pin_datums: true` in the project settings (omitted when false) |
 //! | 8 | M7 | wave 1 (ADRs 0013–0016, one shared bump): categories `structural_columns`, `structural_framing`, `room_separation_lines`, `model_lines`, `text_notes`, `dimensions`, `annotation_tags`, and the bodies, curves and relationship kinds of the wave 1 elements |
 //! | 9 | M7 | wave 3 (one shared bump): bodies `foundation` / `foundation_type` (ADR 0015 §5); `mirrored` on columns and beams (ADR 0017 §1.6; omitted when false); MEP (ADR 0019): the 17 MEP categories, bodies `mep_curve`, `mep_curve_type`, `mep_system`, `mep_system_type`, `connectors` on `connect` rows, the `mep` block of family definitions; views and worksets (ADR 0021 §3, ADR 0020 §2): `View` fields `scale`, `detail_level`, `crop_region`, `crop_view`, `show_crop_region`, `section_box_active`, `hidden_categories`, `workset_visibility` (workset uids), `worksharing_display` (each omitted at its default), category `worksets` with `{"kind":"workset"}` bodies, `"workset"` (a uid) on elements of a workshared project |
+//! | 10 | M7 | wave 5 (ADR 0013 §8): no `opening` bodies; doors and windows are `family_instance`s of the built-in Basic Door / Basic Window, with the family and one type per size (`W × H`) in the file |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -32,57 +33,61 @@
 //! because a format 8 reader refuses the new categories and bodies
 //! (foundations, MEP, worksets) and would silently drop `mirrored`, the new
 //! view fields and element worksets (unknown fields) on its next save.
+//! Version 10 rewrites data: each `opening` becomes a family instance on
+//! the same wall (same uid), so a format 9 reader would see doors where
+//! it expects openings; the bump keeps the rewrite one-way and tested.
 
 use crate::IoError;
+use ferro_core::model::Document;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 9;
+pub const FORMAT_VERSION: u32 = 10;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
-type Step = fn(&mut Value, &mut [Value]) -> Result<(), IoError>;
+type Step = fn(&mut Value, &mut Vec<Value>) -> Result<(), IoError>;
 
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
 const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
 ];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
-fn v1_to_v2(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v1_to_v2(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
 /// 2 → 3: additive (phases); nothing to rewrite.
-fn v2_to_v3(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v2_to_v3(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
 /// 3 → 4: additive (the relationship table, M5-5); older files have none.
 /// The bump makes older readers refuse files they would lose rows from.
-fn v3_to_v4(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v3_to_v4(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
 /// 4 → 5: additive (views); nothing to rewrite.
-fn v4_to_v5(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v4_to_v5(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
 /// 5 → 6: additive (design options, ADR 0006); nothing to rewrite.
-fn v5_to_v6(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v5_to_v6(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
 /// 6 → 7: additive (pins, ADR 0008); older files have nothing pinned.
-fn v6_to_v7(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v6_to_v7(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
 /// 7 → 8: wave 1 (ADRs 0013–0016). New categories, bodies, curve variants
 /// and relationship kinds only add data; rewrites of older data run here in
 /// order.
-fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v7_to_v8(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     // Bodies `column_type`, `column`, `beam_type`, `beam`, `grid`,
     // `reference_plane` and category `structural_foundation` are new:
     // nothing to rewrite.
@@ -96,15 +101,25 @@ fn v7_to_v8(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError
 /// fields of ADR 0021 §3 and worksets of ADR 0020 §2: a format 8 file has
 /// none, and a format 8 view reads with the defaults (scale 1:100, medium,
 /// section box active, nothing hidden by category). Nothing to rewrite.
-fn v8_to_v9(_project: &mut Value, _elements: &mut [Value]) -> Result<(), IoError> {
+fn v8_to_v9(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
+}
+
+/// 9 → 10: openings become instances of the built-in Basic Door / Basic
+/// Window (ADR 0013 §8); see [`crate::migrate_openings`].
+fn v9_to_v10(_project: &mut Value, elements: &mut Vec<Value>) -> Result<(), IoError> {
+    crate::migrate_openings::openings_to_family_instances(elements)
 }
 
 /// Check a file's version and bring its data up to [`FORMAT_VERSION`].
 ///
 /// Fails with `ferro.io.version` when the version is missing, 0, or newer
 /// than this app.
-pub fn migrate(version: u32, project: &mut Value, elements: &mut [Value]) -> Result<(), IoError> {
+pub fn migrate(
+    version: u32,
+    project: &mut Value,
+    elements: &mut Vec<Value>,
+) -> Result<(), IoError> {
     if version == 0 {
         return Err(IoError::new(
             "ferro.io.version",
@@ -125,6 +140,17 @@ pub fn migrate(version: u32, project: &mut Value, elements: &mut [Value]) -> Res
     Ok(())
 }
 
+/// Finish a document once it is assembled from a migrated file.
+/// A file older than format 10 gets the placement and bodies of its former
+/// openings ([`crate::migrate_openings::place_migrated`]).
+pub(crate) fn after_load(version: u32, doc: Document) -> Result<Document, IoError> {
+    if version < 10 {
+        crate::migrate_openings::place_migrated(doc)
+    } else {
+        Ok(doc)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +168,7 @@ mod tests {
         migrate(6, &mut p, &mut e).unwrap();
         migrate(7, &mut p, &mut e).unwrap();
         migrate(8, &mut p, &mut e).unwrap();
+        migrate(9, &mut p, &mut e).unwrap();
         assert_eq!(p, json!({"name": "x"}));
     }
 
@@ -481,7 +508,11 @@ mod file_tests {
             .count();
         assert_eq!(rows, 2);
         // A version 8 file still opens.
-        let v8 = text.replace("\"format_version\": 9", "\"format_version\": 8");
+        let v8 = text.replace(
+            &format!("\"format_version\": {}", super::FORMAT_VERSION),
+            "\"format_version\": 8",
+        );
+        assert!(v8.contains("\"format_version\": 8"));
         assert!(document_from_json(&v8).is_ok());
     }
 
