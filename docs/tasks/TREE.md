@@ -966,7 +966,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [~] M7-20.7 app-ui: professional type and grid (owner 2026-11-28: "layout, font, sizes look amateur next to Visual Studio 2026 / Revit"): bundled Noto Sans regular + semibold and Noto Sans Mono, a six-step type scale and a 4-point grid in `theme/` mirrored in `brand/tokens.json`; outlined buttons, dock panels as cards, Ribbon panel merged with its shown tab, View tabs replace the viewport's duplicate dock tab bar; hard-coded font sizes in app-ui files replaced by roles; default dock layout version 3 (AI Console 86 % of its column) @agent-app-ui · branch `m7/ui-typography`
     - accept: `cargo test -p ferro-app theme logo units settings_window`, `registry`, `dock`, `ui_smoke -- --ignored`; `viewport_does_not_move_with_the_ribbon` passes with no tab overflowing at 1024 and 1440 pt; a `settings.json` with dock layout version 2 opens in version 3 once; every `qa/ui` script that passes on `m7/wave5` still passes (the viewport rect is unchanged at 1440 × 900); on screen: one face throughout, semibold headings, no text under 11 pt in app-ui panels, no "Viewport" tab above the View tabs
     - verify: qa-release (re-runs `qa/ui/*.json`, compares screenshots; reviews the Options Bar y coordinates moved by 13 pt in `qa/ui/mep_options_bar.json`); ai-agents reviews the scroll-to-end fix in `ui/ai/{mod,view}.rs`
-    - coordinator review (2026-11-28): accepted as an app-ui leaf, no ADR (brand tokens and theme, no spec concept). Conditions: the Noto fonts (OFL-1.1) ship with their licence text in `brand/fonts/` and in the app bundle (qa-release reviews `packaging/**`); annotation text (ADR 0016 §8, M7-20.2) keeps its own bundled faces unless viewport-render agrees to share them; changes to `ui/viewport.rs` for the View tabs are reviewed by viewport-render; `app.rs` / `ribbon.rs` / `dock.rs` are hot integration files, so this PR rebases on `m7/wave5` after 5a and before any other app-ui leaf of 5b. M7-20.9 and M7-20.10 follow on the same branch.
+    - coordinator review (2026-11-28): accepted as an app-ui leaf, no ADR (brand tokens and theme, no spec concept). Conditions: the Noto fonts (OFL-1.1) ship with their licence text in `brand/fonts/` and in the app bundle (qa-release reviews `packaging/**`); annotation text (ADR 0016 §8, M7-20.2) keeps its own bundled faces unless viewport-render agrees to share them; changes to `ui/viewport.rs` for the View tabs are reviewed by viewport-render; `app.rs` / `ribbon.rs` / `dock.rs` are hot integration files, so this PR rebases on `m7/wave5` after 5a and before any other app-ui leaf of 5b. M7-20.9 and M7-20.10 follow on the same branch. Update 2026-11-28 (owner): M7-20.7 is the owner's own request and has priority: where it conflicts with older changes on `m7/wave5` (layout, theme, fonts, dock, Ribbon, hard-coded sizes), M7-20.7's version is kept and the older change is dropped; other leaves rebase on it. Its uncommitted TREE text in the main repo is the same leaf: on rebase keep this version and drop that hunk.
   - 5b (after 5a is merged into `m7/wave5`)
   - [ ] M7-20.8 drawing-tools: Push/Pull also by press, drag and release (SketchUp), besides click, move, click; the same for Converted to Direct (M7-19.4, whose `verify:` says "drag its face"); a drag shorter than the click tolerance stays a click (found by qa-release in M7-20.5); small, so it lands before M7-7.13.8 starts (same `tools/**` files) · verify: qa-release
     - accept: `cargo test -p ferro-app method_tests`; a new `ux_push_pull_by_drag -- --ignored` (press on a box top, drag 500 mm, release → one `push_pull_face`, height +500; a 2-pixel drag still starts the click mode); `ux_editing_a_wall_converts_it_on_the_first_push -- --ignored` also passes by drag; on screen: the M7-19.4 `verify:` line done by dragging
@@ -983,13 +983,58 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     ```
   - [ ] M7-20.9 app-ui: Phases window columns Name / Start / End are cut to about 4 characters; columns size to their content with a minimum and the window resizes (found by qa-release in M7-20.5, screenshot `ui-out/verify_properties_windows/17.9-c-two-phases.png` in the qa-release worktree) (blocked: M7-20.7, same files `ui/manage_windows.rs`) · verify: qa-release
     - accept: `cargo test -p ferro-app manage_windows`; `scripts/ui-run qa/ui/verify_properties_windows.json` shows full phase names ("Existing", "New Construction") and Start / End at 1024 and 1440 pt
+    ```
+    Task: M7-20.9 Phases window column widths   Team: app-ui   Owner: @agent-app-ui
+    ADR / spec: ADR 0010 (layout), M7-20.7 type scale   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-app/src/ui/manage_windows.rs and its tests, docs/teams/app-ui.md (lesson)
+    Must not touch: qa/ui/** (qa-release owns verify_properties_windows.json), phase commands in ferro-core (bim-model)
+    Inputs from: M7-20.7 fonts and type roles (column widths measured with them); M7-20.5 bug + screenshot 17.9-c-two-phases.png (qa-release worktree)
+    Outputs to: qa-release: re-run verify_properties_windows.json and tick M7-17.15
+    Acceptance: `cargo test -p ferro-app manage_windows`; `scripts/ui-run qa/ui/verify_properties_windows.json` shows "Existing", "New Construction" and Start / End in full at 1024 and 1440 pt; scripts/ferro-check
+    Tests: empty phase list, a 60-character phase name (column grows to a maximum, then ellipsis with tooltip), window at minimum size
+    Stable strings added: none
+    Lessons hit / new lesson for team doc: table columns size to measured content, never a fixed width
+    ```
   - cleanup after M7-20.3 (tests and readers that still expect `Opening` bodies; each lands right after `w5/bim-model` merges into `m7/wave5`)
   - [ ] M7-20.10 app-ui: `ferro-app/src/ui/property_grid/tests.rs`: fixture uses the door's own type instead of `load_family` types[0]; `"opening"` dropped from the kinds lists (blocked: M7-20.3 merge, M7-20.7) · verify: bim-model
     - accept: `cargo test -p ferro-app property_grid`
+    ```
+    Task: M7-20.10 Property grid tests after family doors   Team: app-ui   Owner: @agent-app-ui
+    ADR / spec: ADR 0013 (migration), M7-20.3 note   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-app/src/ui/property_grid/tests.rs (property_grid.rs only if a test shows a real bug)
+    Must not touch: ferro-core (bim-model), the `opening` reader `model::opening`
+    Inputs from: M7-20.3 (b688227): `create_opening` writes a Basic Door / Basic Window `FamilyInstance`; the door's type is the one `create_opening` made
+    Outputs to: bim-model: verification
+    Acceptance: `cargo test -p ferro-app property_grid`; scripts/ferro-check
+    Tests: fixture takes the door's own type, not `load_family` types[0]; kinds lists without `"opening"`; a legacy `Opening` file still shows its rows
+    Stable strings added: none
+    ```
   - [ ] M7-20.11 interop: readers of family doors and windows: `ferro-io/src/ifc.rs` voids loop reads `model::opening` / `opening_size` so a family door gets its `IfcOpeningElement` (renovation test ids updated); `ferro-io/tests/roundtrip.rs:520` expects `family_instance` not `Opening`; `ferro-revit/src/import.rs` changed check and tests read `opening_size` (blocked: M7-20.3 merge; rebase on M7-20.4) · verify: families
     - accept: `cargo test -p ferro-io` and `cargo test -p ferro-revit`; an IFC export of the corpus house has one `IfcOpeningElement` + `IfcRelVoidsElement` + `IfcRelFillsElement` per door and window
+    ```
+    Task: M7-20.11 IFC / round trip / Revit readers of family doors   Team: interop   Owner: @agent-interop
+    ADR / spec: ADR 0013, ADR 0013 IFC mapping, M7-20.3 note   New term/code/verb/format? no (format 10 comes from M7-20.4)
+    Scope (may touch): crates/ferro-io/src/ifc.rs (+ ifc/**), crates/ferro-io/tests/roundtrip.rs, crates/ferro-revit/src/import.rs and its tests, docs/teams/interop.md (lesson)
+    Must not touch: ferro-core `model::opening` (bim-model reviews if a reader is missing), migrate.rs beyond what M7-20.4 merged
+    Inputs from: M7-20.3: `model::opening` / `opening_size` read both the legacy `Opening` body and door / window `FamilyInstance`s; M7-20.4: format 10
+    Outputs to: families: verification; M7-7.3.10 (IFC per category) builds on the voids loop
+    Acceptance: `cargo test -p ferro-io` and `cargo test -p ferro-revit`; IFC export of the corpus house has one `IfcOpeningElement` + `IfcRelVoidsElement` + `IfcRelFillsElement` per door and window; renovation test ids updated; scripts/ferro-check
+    Tests: family door, legacy `Opening` from a v9 file, door with sill 0 and window with sill, door on a demolished wall (renovation)
+    Stable strings added: none
+    ```
   - [ ] M7-20.12 qa-release: `ferro-cli/tests/cli.rs` element counts 10 → 14 (two built-in families and two types) and corpus fingerprints regenerated for the family doors and windows (blocked: M7-20.3 merge) · verify: bim-model
     - accept: `cargo test -p ferro-cli`; `scripts/ferro-check`
+    ```
+    Task: M7-20.12 CLI counts and corpus fingerprints after family doors   Team: qa-release   Owner: @agent-qa-release
+    ADR / spec: ADR 0013, M7-20.3 note   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-cli/tests/cli.rs, crates/ferro-cli/tests/corpus/* fingerprints
+    Must not touch: ferro-core, ferro-io
+    Inputs from: M7-20.3: two built-in families and two family types added per model with a door and a window (10 → 14 elements); M7-20.4 format 10
+    Outputs to: bim-model: verification; every team: a green corpus on m7/wave5
+    Acceptance: `cargo test -p ferro-cli`; `ferro-cli run` + `ferro-cli check` on each corpus script; scripts/ferro-check
+    Tests: counts 14 and 14 + 4 + 1 in the journal lines; a fingerprint diff limited to the door / window elements and their families
+    Stable strings added: none
+    ```
   - lane → M7-7.13.8 drawing-tools (blocked: M7-20.1, M7-20.2, M7-20.8; leaf above, claim it there); adds `ToolKind::Tag`; the in-place editor is drawn by the overlay (viewport-render reviews), Annotate Ribbon `run:` rows (app-ui reviews) · verify: qa-release
     ```
     Task: M7-7.13.8 Text, Dimension, Tag tools   Team: drawing-tools   Owner: @agent-drawing-tools
