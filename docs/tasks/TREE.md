@@ -951,7 +951,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: empty / missing ~/.ferro/families, broken .ffa → Failure not panic, equal versions
     Stable strings added: `list_library_families`, result keys
     ```
-  - [ ] M7-20.5 qa-release: non-author on-screen verification of M7-19.1–.4 and the M7-17.15 check (property grid, Type properties, the four windows)
+  - [~] M7-20.5 qa-release: non-author on-screen verification of M7-19.1–.4 and the M7-17.15 check (property grid, Type properties, the four windows) @agent-qa-release
     - accept: new `qa/ui/verify_ghost_finish.json` and `qa/ui/verify_properties_windows.json` runs with screenshots, following each `verify:` line; failures filed as bugs to the owning team, not fixed here; `✓ verified @agent-qa-release` added only on a pass
     - verify: viewport-render (re-runs the two scripts)
     ```
