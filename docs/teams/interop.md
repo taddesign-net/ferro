@@ -48,6 +48,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
   - A step that rewrites elements must also rewrite design option layers: they hold whole elements (`/elements/<uid>`) and field edits (`/elements/<uid>/body/width`) in the change format.
   - Elements a step adds get `Uid::from_name` uids, so the same file always migrates to the same bytes.
   - Derived data of rewritten elements is filled after assembly (`migrate::after_load`) for those elements only. A full regeneration without a kernel would drop the `cut` rows of walls.
+  - A value equal to 0 is not a value equal to the default. Basic Window's offset defaults to 900, so a window with sill 0 must store `ferro.family.offset` = 0. Omit a value only when it equals the family default (found by bim-model in M7-20.3).
   - Opening a `.fro` rewrites SQLite header bytes (WAL). A test that a failed load left the file alone compares the data, not the bytes.
 
 ## Interfaces

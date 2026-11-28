@@ -247,6 +247,19 @@ impl Migration {
         }
     }
 
+    /// `true` when the instance stores its sill as `ferro.family.offset`:
+    /// always, unless the sill is 0 and so is the family default (doors).
+    /// A window (default 900) keeps a sill of 0 as an explicit 0.
+    fn writes_offset(&mut self, o: &OpeningData) -> bool {
+        let def = &self.target(o.door).package.family;
+        let default = def
+            .parameter_by_key(keys::OFFSET)
+            .and_then(|p| family::value_of(p, p.default.as_ref()?).ok())
+            .and_then(|v| v.mm())
+            .unwrap_or(0.0);
+        !tol::is_zero_len(o.sill) || !tol::is_zero_len(default)
+    }
+
     fn size_type(&mut self, o: &OpeningData) -> Result<String, IoError> {
         let Migration {
             door,
@@ -280,13 +293,14 @@ impl Migration {
         }))?;
         instance["host"]["element"] = json!(wall);
         let category = serde_json::to_value(self.target(o.door).package.family.category)?;
+        let write_offset = self.writes_offset(&o);
         let obj = v
             .as_object_mut()
             .ok_or_else(|| schema(&uid, "it is not an object"))?;
         obj.insert("body".into(), instance);
         obj.insert("type_id".into(), json!(type_uid));
         obj.insert("category".into(), category);
-        if !tol::is_zero_len(o.sill) {
+        if write_offset {
             let params = obj
                 .entry("params")
                 .or_insert_with(|| Value::Object(Map::new()));
@@ -369,12 +383,13 @@ impl Migration {
                     kept.push(json!({"op": "set", "path": at("category"), "value": cat}));
                 }
             }
-            if !tol::eq_len(o.sill, base.sill) {
+            let (now, before) = (self.writes_offset(&o), self.writes_offset(&base));
+            if !tol::eq_len(o.sill, base.sill) || now != before {
                 let p = at(&format!("params/{}", keys::OFFSET));
-                if !tol::is_zero_len(o.sill) {
+                if now {
                     let v = serde_json::to_value(length(o.sill))?;
                     kept.push(json!({"op": "set", "path": p, "value": v}));
-                } else if !tol::is_zero_len(base.sill) {
+                } else if before {
                     kept.push(json!({"op": "remove", "path": p}));
                 }
             }

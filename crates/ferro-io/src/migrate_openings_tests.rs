@@ -122,7 +122,8 @@ fn migrate_v9_openings_become_basic_door_and_window_instances() {
             .get(keys::OFFSET)
             .and_then(|p| p.as_quantity())
             .map(|(_, v)| v);
-        assert_eq!(offset, (sill != 0.0).then_some(sill), "{}", e.label());
+        let want = (kind == "window" || sill != 0.0).then_some(sill);
+        assert_eq!(offset, want, "{}", e.label());
     }
     // Uid, level, phase, workset, pin and name are kept.
     let phased = by_uid(&doc, PHASED_DOOR);
@@ -287,7 +288,14 @@ fn migrate_design_option_layer_follows_the_instances() {
         .x;
     assert!((x - 2500.0).abs() <= VERTEX_TOL);
     let w = by_uid(&primary, WINDOW0);
-    assert!(!w.params.contains_key(keys::OFFSET), "sill 0 in the option");
+    assert_eq!(
+        w.params
+            .get(keys::OFFSET)
+            .and_then(|p| p.as_quantity())
+            .map(|(_, v)| v),
+        Some(0.0),
+        "sill 0 in the option stays 0, not the Basic Window default 900"
+    );
     assert!(by_uid(&doc, WINDOW0).params.contains_key(keys::OFFSET));
     let added: Vec<_> = primary
         .elements()
@@ -471,4 +479,27 @@ fn migrate_reuses_a_loaded_basic_door_and_its_matching_type() {
     let fam = ferro_core::model::family_type::family_of(&doc, d).unwrap();
     assert_eq!(doc.get(fam).unwrap().uid.to_string(), family_uid);
     assert!(base.len() < doc.len());
+}
+
+#[test]
+fn migrate_window_with_sill_0_keeps_sill_0_not_the_family_default() {
+    let mut elements = raw()["elements"].as_array().unwrap().clone();
+    let i = elements.iter().position(|e| e["uid"] == WINDOW0).unwrap();
+    elements[i]["body"]["sill"] = json!(0.0);
+    let doc = document_from_json(&with_elements(elements)).unwrap();
+    let w = by_uid(&doc, WINDOW0);
+    let offset = w.params.get(keys::OFFSET).and_then(|p| p.as_quantity());
+    assert_eq!(offset.map(|(_, v)| v), Some(0.0));
+    let fi = w.as_family_instance().unwrap();
+    assert!(
+        fi.point.z.abs() <= VERTEX_TOL,
+        "on the wall base: {}",
+        fi.point.z
+    );
+    let bottom = fi.geometry.bounding_box().unwrap().min.z;
+    assert!(bottom < 900.0 - VERTEX_TOL, "not lifted to 900: {bottom}");
+    // A door with sill 0 still has no offset value (its default is 0).
+    assert!(!by_uid(&doc, DOOR0).params.contains_key(keys::OFFSET));
+    let r = regenerate(&doc);
+    assert!(r.locations.is_empty() && r.issues.iter().all(|i| !i.is_error));
 }
