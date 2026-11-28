@@ -243,6 +243,70 @@ impl FrameCamera {
     }
 }
 
+impl FrameCamera {
+    /// The visible part of model segment `a`–`b` on screen (egui points):
+    /// cut where it passes behind the eye, then to the viewport grown by
+    /// `margin` points. `None` when nothing of it shows.
+    pub fn clip_segment(&self, a: Point3, b: Point3, margin: f32) -> Option<[[f32; 2]; 2]> {
+        let clip = |p: Point3| {
+            let v = p - self.origin;
+            self.view_proj * Vec4::new(v.x as f32, v.y as f32, v.z as f32, 1.0)
+        };
+        let (mut ca, mut cb) = (clip(a), clip(b));
+        // Perspective `w` is the depth in mm; keep a millimetre in front.
+        const NEAR_W: f32 = 1.0;
+        if ca.w < NEAR_W && cb.w < NEAR_W {
+            return None;
+        }
+        if ca.w < NEAR_W || cb.w < NEAR_W {
+            let t = (NEAR_W - ca.w) / (cb.w - ca.w);
+            let cut = ca + (cb - ca) * t;
+            if ca.w < NEAR_W {
+                ca = cut;
+            } else {
+                cb = cut;
+            }
+        }
+        let screen = |c: Vec4| {
+            [
+                self.rect[0] + (c.x / c.w + 1.0) * 0.5 * self.rect[2],
+                self.rect[1] + (1.0 - c.y / c.w) * 0.5 * self.rect[3],
+            ]
+        };
+        let (p, q) = (screen(ca), screen(cb));
+        let lo = [self.rect[0] - margin, self.rect[1] - margin];
+        let hi = [
+            self.rect[0] + self.rect[2] + margin,
+            self.rect[1] + self.rect[3] + margin,
+        ];
+        // Liang–Barsky against the grown viewport.
+        let d = [q[0] - p[0], q[1] - p[1]];
+        let (mut t0, mut t1) = (0.0f32, 1.0f32);
+        for k in 0..2 {
+            for (num, den) in [(p[k] - lo[k], -d[k]), (hi[k] - p[k], d[k])] {
+                if den.abs() < 1e-12 {
+                    if num < 0.0 {
+                        return None;
+                    }
+                } else {
+                    let t = num / den;
+                    if den < 0.0 {
+                        t0 = t0.max(t);
+                    } else {
+                        t1 = t1.min(t);
+                    }
+                }
+            }
+        }
+        (t0 <= t1).then(|| {
+            [
+                [p[0] + d[0] * t0, p[1] + d[1] * t0],
+                [p[0] + d[0] * t1, p[1] + d[1] * t1],
+            ]
+        })
+    }
+}
+
 impl Projector for FrameCamera {
     fn project(&self, p: Point3) -> Option<[f32; 2]> {
         let v = p - self.origin;
@@ -344,5 +408,40 @@ mod tests {
         cam.zoom(2.0, Some(Point3::new(10_000.0, 0.0, 0.0)));
         assert!(cam.distance < 20_000.0);
         assert!(cam.target.x > before.x);
+    }
+
+    #[test]
+    fn clip_segment_cuts_behind_the_eye_and_to_the_viewport() {
+        let cam = OrbitCamera::default();
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let fc = FrameCamera::new(&cam, Point3::ORIGIN, rect);
+        let inside =
+            |p: [f32; 2]| (-10.0..=810.0).contains(&p[0]) && (-10.0..=610.0).contains(&p[1]);
+        // Basic: a short visible segment is unchanged.
+        let (a, b) = (
+            Point3::new(1000.0, 1000.0, 0.0),
+            Point3::new(3000.0, 2000.0, 0.0),
+        );
+        let s = fc.clip_segment(a, b, 10.0).expect("visible");
+        let (pa, pb) = (fc.project(a).expect("a"), fc.project(b).expect("b"));
+        assert!((s[0][0] - pa[0]).abs() < 0.01 && (s[1][1] - pb[1]).abs() < 0.01);
+        // A 100 km line through the target and past the eye: cut, bounded.
+        let eye = cam.eye();
+        let d = (eye - cam.target).normalize().expect("dir").as_vec();
+        let s = fc
+            .clip_segment(
+                cam.target - d * 50_000_000.0,
+                cam.target + d * 50_000_000.0,
+                10.0,
+            )
+            .expect("the front half shows");
+        assert!(inside(s[0]) && inside(s[1]), "{s:?}");
+        // Degenerate: entirely behind the eye.
+        assert!(fc
+            .clip_segment(eye + d * 1000.0, eye + d * 5000.0, 10.0)
+            .is_none());
+        // Off to the side: nothing.
+        let far = cam.target + d.cross(Vec3::Z) * 10_000_000.0;
+        assert!(fc.clip_segment(far, far + Vec3::Z * 100.0, 10.0).is_none());
     }
 }

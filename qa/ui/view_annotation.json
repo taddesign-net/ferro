@@ -1,0 +1,1007 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note_type",
+    "name": "Paper 3.5",
+    "height": 3.5,
+    "size_basis": "paper"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Regular",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": -9000,
+     "y": 12000,
+     "z": 0
+    },
+    "format": {}
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Bold",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": -9000,
+     "y": 9500,
+     "z": 0
+    },
+    "format": {
+     "bold": true
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Italic",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": -9000,
+     "y": 7000,
+     "z": 0
+    },
+    "format": {
+     "italic": true
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Underline",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": -9000,
+     "y": 4500,
+     "z": 0
+    },
+    "format": {
+     "underline": true
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "upper case",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": -9000,
+     "y": 2000,
+     "z": 0
+    },
+    "format": {
+     "case": "upper"
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Bold italic",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": -9000,
+     "y": -500,
+     "z": 0
+    },
+    "format": {
+     "bold": true,
+     "italic": true
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Model 300",
+    "scope": "model",
+    "origin": {
+     "x": -9000,
+     "y": -3000,
+     "z": 0
+    },
+    "height": 300
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 0.0,
+     "y": 12000.0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": 4000,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 10000.0,
+     "y": 10392.305,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": 8000,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 16485.281,
+     "y": 8485.281,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_plane",
+    "name": "RP-A",
+    "points": [
+     {
+      "x": -2000,
+      "y": -3000,
+      "z": 0
+     },
+     {
+      "x": 14000,
+      "y": -3000,
+      "z": 0
+     },
+     {
+      "x": -2000,
+      "y": -3000,
+      "z": 3000
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "element_count": 14
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-iso-1to1"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:1"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:2"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:3"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:plane:RP-A"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "annotation:Bold"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:1"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:plane:RP-A"
+   },
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 2
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-iso-picked"
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-top"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": 100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": 100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-top-zoomed-in"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": -100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": -100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": -100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": -100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-top-zoomed-out"
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "annotation:UPPER CASE"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:2"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "move_elements",
+    "elements": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     10,
+     11,
+     12,
+     13,
+     14
+    ],
+    "vector": {
+     "x": 5000000,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-top-5km"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:1"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:2"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:3"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:plane:RP-A"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "annotation:Italic"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": 100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "scroll",
+   "dy": 100,
+   "at": {
+    "viewport": [
+     0.27,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-top-5km-zoomed-in"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:grid:3"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "07-iso-5km-picked"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

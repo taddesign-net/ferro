@@ -682,9 +682,22 @@ pub fn face_triangles(mesh: &Mesh, face: FaceId) -> Vec<[Point3; 3]> {
         .collect()
 }
 
+/// Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
+/// Extents frames.
 pub fn doc_bounds(doc: &Document) -> Option<BoundingBox3> {
+    let datums = ferro_scene::datum::datum_records(doc)
+        .into_iter()
+        .filter_map(|r| r.bounding_box());
+    let notes = ferro_scene::annotation::annotation_records(doc)
+        .into_iter()
+        .filter_map(|r| {
+            let pts = r.texts.iter().map(|t| t.anchor);
+            BoundingBox3::from_points(pts.chain(r.polylines.into_iter().flatten()))
+        });
     doc.elements()
         .filter_map(|e| e.bounding_box())
+        .chain(datums)
+        .chain(notes)
         .reduce(|a, b| a.union(b))
 }
 

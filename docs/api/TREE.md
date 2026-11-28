@@ -198,6 +198,7 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `FrameCamera::ray` — Picking ray through a screen position (egui points).
 - fn `FrameCamera::mm_per_point` — Model length (mm) one screen point spans at `p`, measured across
 - fn `FrameCamera::toward_eye` — Unit direction from `p` towards the eye (in parallel projection,
+- fn `FrameCamera::clip_segment` — The visible part of model segment `a`–`b` on screen (egui points):
 
 ### `ferro_app::keymap`
 
@@ -405,7 +406,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
 - fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
-- fn `doc_bounds`
+- fn `doc_bounds` — Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
 
 ### `ferro_app::settings_window`
 
@@ -757,10 +758,11 @@ Type-to-search (AutoCAD dynamic input): typing a letter while no text field has 
 
 ### `ferro_app::ui::datum_overlay`
 
-Datum overlay: grids and reference planes have no 3D body, so the viewport draws them with the egui painter after the 3D pass, like the annotation overlay. A grid is a dashed line at its bottom (its extent's, else the lowest level) with its name in a bubble at its end; a reference plane is its dashed outline. Selected datums take the selection colour.
+Datum overlay: grids and reference planes have no 3D body, so the viewport draws them with the egui painter after the 3D pass, like the annotation overlay, from `ferro_scene::datum` records. A grid is a dashed line with its name in a bubble at its end; a reference plane is its dashed outline. Selected datums take the selection colour. Lines are clipped to the viewport before dashing, so zooming close never makes millions of dashes.
 
-- fn `grid_path` — The model points of grid `g`'s chain, at its bottom.
-- fn `plane_outline` — The closed outline of reference plane `rp` (5 points, the first again).
+- fn `screen_runs` — The visible runs of model polyline `pts` on screen: consecutive clipped
+- struct `DatumShape` — One datum on screen: its dashed runs, and its hit shape (the runs'
+- fn `datum_shape` — Where datum `r` shows in the viewport `rect` of `fc`; `None` when
 
 ### `ferro_app::ui::dock`
 
@@ -1123,6 +1125,12 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - struct `GhostPreview` — Ghost preview (ADR 0017 amendment): a transform tool's result drawn translucent over the unchanged model.
 - fn `GhostPreview::show` — Show the elements of `preview` that differ from `base`.
 - fn `GhostPreview::clear` — Nothing is ghosted.
+- struct `OverlayHit` — Screen shapes of one element drawn by an overlay (datums, annotation)
+- fn `OverlayHit::new` — An empty hit of `element`.
+- fn `OverlayHit::is_empty` — `true` when nothing of it is on screen.
+- fn `OverlayHit::distance` — Screen distance (points) from `p` to it; 0 inside a bubble or box.
+- fn `OverlayHit::in_selection_rect` — Window (fully inside `r`) or crossing (touching `r`) selection.
+- fn `overlay_pick` — The overlay element nearest to `p` within the pick distance; the last
 
 ### `ferro_app::ui::windows`
 
@@ -3705,6 +3713,18 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+
+### `ferro_scene::datum`
+
+Datum draw records: what a renderer needs to draw a grid or a reference plane, which have no body. Pure data in model mm: a grid is its chain at its bottom (its extent's, else the lowest level) with a bubble at its end; a reference plane is its closed outline.
+
+- struct `DatumRecord` — What to draw for one grid or reference plane. Derived data, never saved.
+- fn `DatumRecord::bounding_box` — Bounding box of the drawn points; `None` when there are none.
+- fn `ground_z` — The elevation grids without an extent are drawn at: the lowest level,
+- fn `grid_path` — The model points of grid `g`'s chain at its bottom (`ground` mm when it
+- fn `plane_outline` — The closed outline of reference plane `rp` (5 points, the first again).
+- fn `datum_record` — The record of one element (`ground` from [`ground_z`]), or `None` when it
+- fn `datum_records` — Records of every grid and reference plane of `doc`, ordered by id.
 
 ### `ferro_scene::edges`
 
