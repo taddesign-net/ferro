@@ -359,6 +359,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.3.8 Form types (D-71): `create_family` from Forms and Make unique; save as `.ffa` (closes M6-4)
       - accept: two Forms become one instance with the same body within `VERTEX_TOL`; Make unique then editing the copy leaves the other instances unchanged
     - [~] M7-7.3.9 Migration: built-in Basic Door / Basic Window (in core and in `library/`, a test keeps them equal); `create_opening` / `set_opening` as wrappers; `Opening` to `FamilyInstance` file migration @agent-families
+          - wave 5 (2026-11-28): `create_opening` / `set_opening` wrappers → M7-20.3 (bim-model); `Opening` → `FamilyInstance` file migration → M7-20.4 (interop)
       - accept: every corpus model with openings loads, migrates and keeps bodies within `VERTEX_TOL`; `cargo test -p ferro-cli --test corpus` passes
       - note: done on `m7/w2-families`: built-in Basic Door / Basic Window in `library/standard/` compiled into ferro-core with `include_str!` (one source, test `built_in_families_equal_the_library_files`); a Basic Door instance cuts its wall with the volume of an `Opening` (`ferro-kernel/tests/family.rs`). Open: `create_opening` / `set_opening` wrappers and the `Opening` to `FamilyInstance` file migration (they touch push / pull, `set_wall`, mirror, Revit plan / import, IFC openings, the app and about 100 test references; needs the migration step to add elements, see the families report)
     - [ ] M7-7.3.10 IFC export: class per category, `IfcTypeObject` per type, `Pset_<Class>Common` / `Pset_FerroFamily`, fills and voids for host cuts
@@ -369,6 +370,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: a user family with the same uid overrides the bundled one in `list_library_families`; a higher library `version` reports *Update available* and never reloads by itself
     - [ ] M7-7.3.13 Library dock panel and placement tool (free grammar, Space rotate, typed angle, Tab single / along wall / array / two points, type on the fly) (app-ui + drawing-tools)
       - accept: in the app, pick the 900 x 2200 door, hover a wall, click: one `place_family_instance`; typing `1200` picks or creates the 1200-wide type; Esc leaves
+      - [ ] M7-7.3.13.1 drawing-tools: family placement tool: free grammar, Space rotate, typed angle, Tab single / along wall / array / two points, type on the fly (`1200` picks or creates the 1200-wide type) (blocked: M7-7.3.12, M7-7.13.8) · verify: families
+        - accept: in the app, pick the 900 × 2200 door, hover a wall, click: one `place_family_instance`; typing `1200` picks or creates the 1200-wide type; Esc leaves
+      - [ ] M7-7.3.13.2 app-ui: Library dock panel (search, categories, previews, Update available) from `list_library_families`; clicking a family starts the placement tool (blocked: M7-7.3.12) · verify: qa-release
     - [ ] M7-7.3.14 Family document: `new_document {kind: family, template}`, `open_document` / `save_document` of `.ffa`, family editor commands (`set_family_settings`, `*_family_parameter`, `*_family_plane`, `*_family_form`), Load into Project
       - accept: open a family, change a label, Load into Project: all instances regenerate in one transaction; open then save without edits gives a byte-identical `.ffa`
     - [ ] M7-7.3.15 Family editor UX: named dashed planes, dimension to label / New parameter, EQ glyph, padlock binding, semantic push / pull of form faces, drag a plane to flex, parameters panel and type catalog table
@@ -379,11 +383,14 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: on screen: Tab / Shift+Tab cycle the methods (Options Bar menu and prompt show the method); ✓ next to the last pick, double-click and empty Enter finish; 3 tilted picks show the translucent Planar plane; `[x,y,z]` before the first pick starts there
     - done: `tools.rs` split into `tools/` (`method.rs` engine, `elements.rs` method tables), `ferro_snap::{vcb, level_infer, draw_plane}` with unit tests, ↓ parallel / perpendicular lock, last method per tool in app settings, refusals shown in the preview; tests `method_tests` (31), `ux_free3d_tab_finish_button_and_double_click`, scenario `free_3d_pick_on_a_box_top_infers_its_plane_and_level`; ADR 0012 amendment; open: Shift on a face (rule 2), amend-after-commit, `WorkPlane` elements under rule 3, on-screen check by a non-author
     - [~] M7-7.4.1 Interactive tools for the wave-2 elements, each with the Revit-classic method and a free 3D one: Level, Column, Beam, Grid, Reference Plane, Roof, Ceiling, Stair, Railing, Room, Text, Dimension; Ribbon buttons, icons, shortcuts, tool briefs @agent-free3d · branch `m7/w3-free3d`
+          - wave 5 (2026-11-28): code and `method_tests` present on `m7/wave5`; only the on-screen check is open → M7-20.1
       - accept: on screen: each Ribbon button starts its tool; each Tab method ends in its existing `create_*` command; `3000 *4` in Level adds 4 levels; a window over two crossing grid pairs places 4 columns
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
     - [~] M7-7.5.1 Basic wall: free 3D methods 2–7 (free vertical, 3-point, 2 diagonal points, loops, pick edges, pick face) · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
+          - wave 5 (2026-11-28): code and `method_tests` present on `m7/wave5`; only the on-screen check is open → M7-20.1 (9 wall methods)
       - accept: on screen: each Tab method ends in one `create_wall` / `create_walls`; a top snapped to a level sets `top = level`
     - [~] M7-7.5.2 Door / window: 2-point and centred methods, window array `*n` · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
+          - wave 5 (2026-11-28): code and `method_tests` present on `m7/wave5`; only the on-screen check is open → M7-20.1
       - accept: on screen: two points on a wall face give width × height; `*3` makes 3 windows in one transaction
     - [ ] M7-7.5.3 Curtain wall: curtain `WallType` kind, grid layout, `set_curtain_grid`, `set_mullions`, `set_curtain_panels`, embed; categories `curtain_panels`, `curtain_wall_mullions` · wave B · ADR 0015 §5
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcCurtainWall` aggregates `IfcPlate` / `IfcMember`
@@ -444,22 +451,28 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [x] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: generator tests per shape incl. degenerate (zero flange) and tolerance edges
     - [~] M7-7.8.2 Architectural column (`create_column`, `set_column`, `create_column_type`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
+          - wave 5 (2026-11-28): drawing methods and Ribbon done in M7-7.4.1; on-screen check → M7-20.1
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; on screen: click → base level, top next level; a window over grids places one per intersection
       - note: WP4 done: core (`Column`, `ColumnType`, `ProfileShape`), scenario / undo / pin tests, MCP + Python, file format 8, IFC `IfcColumn`, Revit (direct shape of `OST_Columns`), Properties rows, palette entry, corpus `structure.json` passes `ferro-cli check`; open: drawing methods (click → base / next level, window over grids), ribbon button, tool brief (drawing-tools / app-ui)
     - [~] M7-7.8.3 Structural column incl. slanted (category `structural_columns`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
+          - wave 5 (2026-11-28): interactive tool → M7-20.1; Revit `StructuralType.Column` stays open (needs add-in profile families, .NET)
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcColumn`; Revit `StructuralType.Column`
       - note: WP4 done: `category: structural_columns`, slant (`ferro.column.slant_too_flat`), IFC `IfcColumn` `.COLUMN.`; open: Revit `NewFamilyInstance(..., StructuralType.Column)` needs the add-in's profile families (sent as a direct shape of `OST_StructuralColumns` until then), drawing methods
     - [~] M7-7.8.4 Beam (`create_beam`, `set_beam`, `create_beam_type`; category `structural_framing`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
+          - wave 5 (2026-11-28): drawing methods done in M7-7.4.1, on-screen check → M7-20.1; Revit `StructuralType.Beam` stays open (add-in profile families)
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; two 3D points give a sloped beam; its ends `connect` to columns
       - note: WP4 done: core, sloped beams from two 3D points, ends `connect` to columns (test), IFC `IfcBeam` `.BEAM.` + `Qto_BeamBaseQuantities`, Revit direct shape of `OST_StructuralFraming`; open: `NewFamilyInstance(curve, ..., StructuralType.Beam)` (add-in profile families), drawing methods, ribbon, tool brief
     - [~] M7-7.8.5 Isolated foundation (`create_foundation` kind isolated; category `structural_foundation`) · wave B · ADR 0015 §5 @agent-core-gaps · branch `m7/w3-core-gaps`
+          - wave 5 (2026-11-28): Ribbon entry is still default placement (`Create`); drawing methods → M7-20.6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcFooting` `PAD_FOOTING`
       - note: WP4 added category `structural_foundation` (ADR 0015 §2, `IfcFooting`); bodies, `FoundationKind` and commands remain
       - note (wave 3): core `Foundation` / `FoundationType` (ADR 0015 amendment), `create_foundation_type`, `set_foundation_type`, `create_foundation`, `set_foundation`, scenario / pin / undo tests (`cargo test -p ferro-core foundation`), MCP + SDK, format 9, IFC `IfcFooting` `.PAD_FOOTING.` (`ferro-io foundations_export_as_footings_and_base_slabs`), Revit direct shape, Properties rows, palette entry, corpus `foundations.json`; open: `attach` row to a column base, drawing methods (click under column, window over columns, at grids), ribbon button, native Revit footing family
     - [~] M7-7.8.6 Wall foundation (kind wall, hosted by its wall) · wave B · ADR 0015 §5 @agent-core-gaps · branch `m7/w3-core-gaps`
+          - wave 5 (2026-11-28): Ribbon entry is still default placement (`Create`); drawing methods → M7-20.6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; moving the wall moves its foundation
       - note (wave 3): done in core with bearing (`width`) and retaining (`heel` / `toe`) types on straight, arc and NURBS walls; `wall_foundation_follows_its_wall_and_goes_with_it` (moving the wall moves it, deleting the wall deletes it); IFC `.STRIP_FOOTING.`; palette entry; open: pick-walls drawing method, ribbon, Revit `WallFoundation.Create`
     - [~] M7-7.8.7 Foundation slab (kind slab) · wave B · ADR 0015 §5 @agent-core-gaps · branch `m7/w3-core-gaps`
+          - wave 5 (2026-11-28): Ribbon entry is still default placement (`Create`); drawing methods → M7-20.6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; IFC `IfcSlab` `BASESLAB`
       - note (wave 3): done in core (outline, holes, layers, offset), IFC `.BASESLAB.`, palette entry; open: floor-sketch drawing method, ribbon, Revit `Floor.Create` with a foundation slab type
     - [ ] M7-7.8.8 Brace (`BeamUsage` brace) · wave C · ADR 0015 §5
@@ -485,11 +498,14 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: Revit and IFC import tests
   - [ ] M7-7.10 Free 3D methods: datums, annotation, massing and generic ([catalog](../catalog/revit-elements.md#datums-and-annotation))
     - [~] M7-7.10.1 Level: free 3D methods (click Z, typed, offset `*n`, pick face) · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
+          - wave 5 (2026-11-28): code and `method_tests` present on `m7/wave5`; only the on-screen check is open → M7-20.1
       - accept: on screen: each Tab method ends in one `create_level`; `+3000 *4` makes 4 levels
     - [~] M7-7.10.2 Grid (`create_grid`, `set_grid`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
+          - wave 5 (2026-11-28): drawing methods done (M7-7.4.1); viewport drawing check → M7-20.2
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; auto names 1, 2, 3 / A, B, C; a duplicate name fails `ferro.grid.name_taken`; IFC `IfcGrid`
       - note: WP4 done: core (`Grid`, chains and arcs, `GridExtent`), auto names, `ferro.grid.name_taken`, copies renamed, IFC `IfcGrid` + `IfcGridAxis`, Revit `grid` op + add-in handler (not compiled here: no .NET), corpus; open: drawing methods, ribbon, grid drawing in the viewport
     - [~] M7-7.10.3 Reference plane (`create_reference_plane`, `set_reference_plane`) · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
+          - wave 5 (2026-11-28): drawing methods done (M7-7.4.1); viewport drawing → M7-20.2; tools snap to it → M7-20.6
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`; 3 points give a 3D plane; tools snap to it
       - note: WP4 done: core, 3 points give a 3D plane (test), not exported to IFC, Revit `reference_plane` op + add-in handler (not compiled here); open: tools snap to it (ferro-snap / drawing-tools), viewport drawing, ribbon
     - [ ] M7-7.10.4 Annotation elements: tracked under M7-7.13 (ADR 0016) · wave A–C
@@ -584,6 +600,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [x] M7-7.13.5 ai-agents: MCP schemas for the commands of .2–.4, `gen_python` (blocked: M7-7.13.2) @bim-model-wp7 · branch `m7/w2-annotation`
     - [ ] M7-7.13.6 interop: format bump; Revit `TextNote` / `TextNoteType` / dimensions / tags; IFC `IfcAnnotation` with `IfcTextLiteralWithExtent` and `IfcTextStyle` (ADR 0016 §7) (blocked: M7-7.13.2)
     - [~] M7-7.13.7 viewport-render: annotation `DrawRecord`; egui overlay for text, leaders, dimension lines and tag frames; bundled font with bold / italic faces (ADR 0016 §8, wave 1) @bim-model-wp7 · branch `m7/w2-annotation` (records, overlay, fonts and the screen-size unit test done; the on-screen check is open)
+          - wave 5 (2026-11-28): on-screen check and fixes → M7-20.2
       - accept: on screen: a paper text keeps its screen size while zooming; bold, italic, underline and UPPER show
     - [ ] M7-7.13.8 drawing-tools: Text tool, 4 methods with Tab, in-place editor (Enter new line, ✓ / Ctrl+Enter commit, Esc rule); dimension and tag tools; grips; tool briefs `text.md`, `dimension.md`, `tag.md` (ADR 0016 §9)
     - [ ] M7-7.13.9 drawing-tools + app-ui: radial menu Bold, Italic, Underline, Case, Size, Align, Leader, Edit text; double-click edits text; Annotate ribbon group, `TX` (ADR 0016 §9)
@@ -827,6 +844,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-17.9 app-ui: Phases window rename, dates, reorder and delete with merge (`set_phase`, `delete_phase`) @agent-app-ui · branch `m7/w4-props-gaps`
     - accept: `phases_rename_reorder_and_delete_with_merge`; `cargo test -p ferro-app registry` passes with `MAX_GAPS` 68 → 6
   - [~] M7-17.10 drawing-tools: interactive tools for the palette create entries (roof, ceiling, column, beam, grid, reference plane, stair, railing, room, text note, dimension, tag, model line) replacing the default-parameter placement behind their Ribbon buttons (ADR 0012) — roof by footprint, ceiling, column, beam, grid, reference plane, stair, railing, room, text and dimension done at the wave 3 merge; tag, model line, structural column, roof by extrusion, room separator open @agent-free3d
+        - wave 5 (2026-11-28): model line is already a tool; structural column, roof by extrusion, room separator → M7-20.1; tag → M7-7.13.8; foundations → M7-20.6
   - [x] M7-17.11 integrator: wave 3 merged into the registry (ADR 0022 amendment 1): free 3D tools, Level tool, foundations menu, MEP runs and fittings group, curve edits menu, worksets, temporary hide / isolate targets, `TAB_ROW` (one AI button), `VIEW_CONTROL_BAR` with `Run::Bar`; AI tab entries removed @agent-integrator · branch `m7/wave3`
     - accept: `cargo test -p ferro-app registry` passes (every tool, target, palette entry, app command and MCP tool has an entry or an `ELSEWHERE` row; the bar draws every bar entry); `ui_smoke` and `ux_one_ai_button_opens_the_setup` pass
     - verify: a non-author opens the release build and sees Structure › Foundation menu, Systems runs, Modify › Curves and the bar tooltips
@@ -848,6 +866,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - verify: a non-author zooms a house with the wheel towards a far corner and sees no flash of the model elsewhere; double-clicks a wall behind another and its blue outline is hidden where the front wall covers it
 
 - [~] **M7-19 Wave 4 drawing tools: ghost confirm, Finish / Cancel, Converted to Direct** (ADR 0017 amendment 2, ADR 0012 amendment 2) @agent-drawing-tools · branch `m7/w4-ghost-finish`
+        - wave 5 (2026-11-28): all children `[x]`; non-author on-screen verification → M7-20.5
   - [x] M7-19.1 Move, Copy, Rotate and Scale: the result waits as a ghost preview; a click, Enter or FE commits; Esc goes back one step; a typed value commits at once @agent-drawing-tools
     - accept: `cargo test -p ferro-app move_waits rotate_and_scale` and `ux_move_rotate_scale_show_a_ghost_until_confirmed -- --ignored` pass (document unchanged until the confirmation)
     - verify: select a box, Move, click base and destination → the translucent copy stays, the box does not move; Esc → the copy follows the cursor again; click, then FE → the box moves (one undo step)
@@ -860,6 +879,108 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-19.4 Editing a parametric wall, floor, roof or ceiling: the first Line / Rectangle / Circle / Arc / Polygon / Push/Pull / Offset click on it converts it to Direct (one undo step, banner note) and the click continues on it @agent-drawing-tools
     - accept: `ux_editing_a_wall_converts_it_on_the_first_push -- --ignored` passes
     - verify: double-click a wall, Push/Pull, drag its face → the banner reads "Converted to Direct · Make parametric to revert" and the face moves; Ctrl+Z twice → a parametric wall again
+
+- [ ] **M7-20 Wave 5: close M7 on screen** (coordinator plan 2026-11-28; integration branch `m7/wave5`). Order: 5a in parallel (≤ 6 agents) → 5b → 5c. Verifier is never the author. Agents never merge or push.
+  - 5a (parallel; disjoint files, start now)
+  - [ ] M7-20.1 drawing-tools: close-out of the wave-3 element tools (M7-7.4.1, M7-7.5.1, M7-7.5.2, M7-7.10.1, M7-7.8.2, beam of M7-7.8.4) and the open M7-17.10 tools: structural column, roof by extrusion, room separator
+    - accept: `cargo test -p ferro-app method_tests registry`; `scripts/ui-run qa/ui/draw_datums.json qa/ui/draw_more_methods.json qa/ui/draw_wall_methods.json` plus a new `qa/ui/draw_structure_roof_room.json`, screenshots attached; on screen: each accept line of the leaves above (Tab cycles methods; `3000 *4` adds 4 levels; a window over two crossing grid pairs places 4 columns; two points on a wall face give a door; `*3` gives 3 windows in one transaction); Structural Column, Roof by Extrusion and Room Separator start a tool, not a default placement
+    - verify: qa-release
+    ```
+    Task: M7-20.1 Close-out of wave-3 element tools   Team: drawing-tools   Owner: @agent-drawing-tools
+    ADR / spec: ADR 0012 (+ amendments), ADR 0015 §5, ADR 0022   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-app/src/tools/**, crates/ferro-snap/**, docs/tools/**, docs/teams/drawing-tools.md
+    Must not touch: ui/registry.rs except the `run:` of structural_column / roof_extrusion / room_separation (app-ui reviews); qa/ui/** new script (qa-release reviews); no new ToolKind variant (avoids clashes with 5b)
+    Inputs from: create_column (category structural_columns), create_roof (Extrusion), create_room_separation_lines: all exist
+    Outputs to: qa-release: on-screen verification; coordinator: tick [x] on M7-7.4.1, .5.1, .5.2, .10.1, .8.2, M7-17.10 (except tag, foundations)
+    Acceptance: see accept line; scripts/ferro-check
+    Tests: one method test per new method (basic, degenerate pick, slanted at 0°/30°/45°)
+    Stable strings added: method ids `column.structural*`, `roof.extrusion*`, `room.separator*` (never renamed once released)
+    ```
+  - [ ] M7-20.2 viewport-render: on-screen check and fixes of the annotation overlay (M7-7.13.7) and of grid / reference plane drawing (M7-7.10.2, M7-7.10.3)
+    - accept: `cargo test -p ferro-scene` and `cargo test -p ferro-app annotation datum`; a new `qa/ui/view_annotation.json` run with screenshots: a paper text keeps its screen size while zooming; bold, italic, underline and UPPER show; grid bubbles and reference planes are drawn and pickable at 1:1 and after a 5 km pan
+    - verify: app-ui
+    ```
+    Task: M7-20.2 Annotation and datum drawing on screen   Team: viewport-render   Owner: @agent-viewport-render
+    ADR / spec: ADR 0016 §8 (wave 1), ADR 0015 §5   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-scene/**, ferro-app/src/{render.rs,scene.rs,camera.rs}, ui/viewport.rs, ui/annotation_overlay.rs + ui/datum_overlay.rs (app-ui reviews)
+    Must not touch: tools/** (drawing-tools), registry.rs, qa/ui/** except the new script (qa-release reviews)
+    Inputs from: TextNote / Dimension / AnnotationTag / Grid / ReferencePlane bodies (done)
+    Outputs to: M7-7.13.8 (text tool previews use the same overlay); M7-16.11 (paper scale)
+    Acceptance: see accept line; scripts/ferro-check
+    Tests: zoom at the far-origin tolerance edge; empty text; 0°/30°/45° grid
+    Stable strings added: none
+    ```
+  - [ ] M7-20.3 bim-model: `create_opening` / `set_opening` become wrappers that place / edit a built-in Basic Door / Basic Window `FamilyInstance` (M7-7.3.9 first half)
+    - accept: `cargo test -p ferro-core opening family`; `cargo test -p ferro-kernel --test family`; `cargo test -p ferro-cli --test corpus` (bodies within `VERTEX_TOL`; fingerprints updated by qa-release review)
+    - verify: families
+    ```
+    Task: M7-20.3 create_opening / set_opening as family wrappers   Team: bim-model   Owner: @agent-bim-model
+    ADR / spec: ADR 0013 (migration section), spec 03/04   New term/code/verb/format? no (command names and arguments unchanged)
+    Scope (may touch): crates/ferro-core/src/ops/**, crates/ferro-core/src/model/** except family*.rs (families reviews), docs/foundation/03,04
+    Must not touch: ferro-io migrate.rs (M7-20.4), ferro-tools schemas (arguments must not change), corpus files (qa-release)
+    Inputs from: built-in families `library/standard/` compiled in core (M7-7.3.9 note)
+    Outputs to: M7-20.4: the element written equals `place_family_instance` of the built-in family with the same width / height / sill
+    Acceptance: see accept line; scripts/ferro-check
+    Tests: door and window on straight wall; curved host → `ferro.opening.curved_host`; width at the wall-length edge; undo
+    Stable strings added: none
+    ```
+  - [ ] M7-20.4 interop: file migration `Opening` → `FamilyInstance` of Basic Door / Basic Window, format 9 → 10 (M7-7.3.9 second half)
+    - accept: `cargo test -p ferro-io migrate`; a v9 fixture with doors and windows opens, migrates and keeps bodies within `VERTEX_TOL`; `cargo test -p ferro-cli --test corpus`
+    - verify: families
+    ```
+    Task: M7-20.4 Opening to FamilyInstance migration   Team: interop   Owner: @agent-interop
+    ADR / spec: ADR 0013, format register   New term/code/verb/format? format bump 10 (ADR 0013 covers it)
+    Scope (may touch): crates/ferro-io/src/{migrate.rs,fro.rs,json.rs}, ferro-io tests and fixtures, docs/teams/interop.md
+    Must not touch: ferro-core ops (M7-20.3); library loading files (M7-7.3.12)
+    Inputs from: `place_family_instance` JSON of the built-in families (exists; same contract as M7-20.3)
+    Outputs to: qa-release: corpus fingerprints; M7-7.13.6 rebases its later bump on 10
+    Acceptance: see accept line; scripts/ferro-check
+    Tests: door, window, opening with phase / workset / design option kept; unknown opening kind → error not panic
+    Stable strings added: format 10 keys only
+    ```
+  - lane → M7-7.3.12 families: library loading (leaf above, claim it there); owner families, reviewers ai-agents (tool) and qa-release (packaging)
+    - verify: ai-agents
+    ```
+    Task: M7-7.3.12 Library loading   Team: families   Owner: @agent-families
+    ADR / spec: ADR 0013 §12   New term/code/verb/format? no (`list_library_families` named in ADR 0013)
+    Scope (may touch): library/**, crates/ferro-core/src/model/family*.rs, a new ferro-io library loader (IO stays out of core), docs/families/**
+    Must not touch: ferro-tools/src/lib.rs and ferro-mcp (ai-agents reviews the new tool), packaging/** (qa-release reviews), migrate.rs (M7-20.4)
+    Inputs from: `.ffa` reader (M5-25)
+    Outputs to: M7-7.3.13.1 and .2: `list_library_families` result (uid, name, category, version, source, preview)
+    Acceptance: user family with the same uid overrides the bundled one; higher `version` reports Update available and never reloads; `cargo test -p ferro-io library`; scripts/ferro-check
+    Tests: empty / missing ~/.ferro/families, broken .ffa → Failure not panic, equal versions
+    Stable strings added: `list_library_families`, result keys
+    ```
+  - [ ] M7-20.5 qa-release: non-author on-screen verification of M7-19.1–.4 and the M7-17.15 check (property grid, Type properties, the four windows)
+    - accept: new `qa/ui/verify_ghost_finish.json` and `qa/ui/verify_properties_windows.json` runs with screenshots, following each `verify:` line; failures filed as bugs to the owning team, not fixed here; `✓ verified @agent-qa-release` added only on a pass
+    - verify: viewport-render (re-runs the two scripts)
+    ```
+    Task: M7-20.5 On-screen verification sweep   Team: qa-release   Owner: @agent-qa-release
+    ADR / spec: ADR 0023, ADR 0017 amendment 2, ADR 0022   New term/code/verb/format? no
+    Scope (may touch): qa/ui/**, crates/ferro-app/src/ui_script/**, docs/tasks/TREE.md (✓ marks only)
+    Must not touch: product code of other teams
+    Inputs from: M7-19 merged on m7/wave5
+    Outputs to: drawing-tools / app-ui: bug list with screenshots
+    Acceptance: see accept line
+    ```
+  - 5b (after 5a is merged into `m7/wave5`)
+  - lane → M7-7.13.8 drawing-tools (blocked: M7-20.1, M7-20.2; leaf above, claim it there); adds `ToolKind::Tag`; the in-place editor is drawn by the overlay (viewport-render reviews), Annotate Ribbon `run:` rows (app-ui reviews) · verify: qa-release
+    ```
+    Task: M7-7.13.8 Text, Dimension, Tag tools   Team: drawing-tools   Owner: @agent-drawing-tools
+    ADR / spec: ADR 0016 §9, ADR 0012   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-app/src/tools/**, ui/handles.rs, docs/tools/{text,dimension,tag}.md
+    Must not touch: annotation_overlay.rs / viewport.rs (viewport-render reviews), registry.rs (app-ui reviews)
+    Inputs from: create_text_note, create_dimension, create_annotation_tag(s) (M7-7.13.2–.5); overlay (M7-20.2)
+    Outputs to: M7-7.13.9 radial menu; M7-7.13.11 corpus
+    Acceptance: `cargo test -p ferro-app method_tests`; ui-run script: Text 4 methods with Tab, Enter new line, ✓ / Ctrl+Enter commits, Esc rule; a dimension between two walls; a tag on a door; grips move them
+    Tests: empty text, Vietnamese text, dimension of collinear points (degenerate)
+    Stable strings added: method ids `text_note.*`, `dimension.*`, `tag.*`
+    ```
+  - lane → M7-7.3.13.2 app-ui: Library dock panel (blocked: M7-7.3.12; leaf under M7-7.3.13) · verify: qa-release
+  - 5c (after 5b)
+  - lane → M7-7.3.13.1 drawing-tools: family placement tool (blocked: M7-7.3.12, M7-7.13.8; leaf under M7-7.3.13) · verify: families
+  - [ ] M7-20.6 drawing-tools: foundation drawing methods (isolated: click and at grid intersections; wall: pick walls; slab: sketch / pick walls), their Ribbon rows become tools (app-ui reviews); tools snap to reference planes (M7-7.10.3) (blocked: M7-7.3.13.1) · verify: qa-release
+    - accept: `cargo test -p ferro-app method_tests`; ui-run: a window over grids places one isolated foundation per intersection; picking 4 walls gives 4 wall foundations; a line snaps to a reference plane
 
 ## Later (from the foundation review)
 
