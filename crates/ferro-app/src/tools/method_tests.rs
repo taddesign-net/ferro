@@ -1074,3 +1074,196 @@ fn windows_by_two_points_set_the_sill_and_star_n_makes_an_array() {
     assert!(!t.take_typed_fields("  ", &h.ctx(None)));
     assert!(!t.take_typed_fields("*", &h.ctx(None)));
 }
+
+// ------------------------------------------------------------ M7-20.1
+
+#[test]
+fn structural_columns_by_point_and_at_grids() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Column, "column.structural");
+    let v = one(h.ground(&mut t, 1000.0, 1000.0));
+    assert_eq!(v["command"], "create_column");
+    assert_eq!(v["category"], "structural_columns");
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    // The architectural point method keeps the default category.
+    let mut t = tool(ToolKind::Column, "column.point");
+    assert!(one(h.ground(&mut t, 0.0, 0.0))["category"].is_null());
+    // A base on Level 2 (3D inference): top above, no next level → no top.
+    let mut t = tool(ToolKind::Column, "column.structural");
+    h.typed(&mut t, "h=2500").expect("field");
+    let v = one(h.pt(&mut t, 0.0, 0.0, 3000.0));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["height"]), 2500.0));
+    for (a, b) in [
+        ([0, 0, 0], [0, 9000, 0]),
+        ([6000, 0, 0], [6000, 9000, 0]),
+        ([-1000, 2000, 0], [8000, 2000, 0]),
+        ([-1000, 7000, 0], [8000, 7000, 0]),
+    ] {
+        let c = AnyCommand::from_tool("create_grid", &json!({"start": a, "end": b})).expect("args");
+        h.exec(c);
+    }
+    let mut t = tool(ToolKind::Column, "column.structural_at_grids");
+    h.ground(&mut t, -500.0, -500.0);
+    let v = all(h.ground(&mut t, 7000.0, 8000.0));
+    assert_eq!(
+        v.len(),
+        4,
+        "a window over two crossing grid pairs: 4 columns"
+    );
+    assert!(v.iter().all(|c| c["category"] == "structural_columns"));
+    let mut t = tool(ToolKind::Column, "column.structural_at_grids");
+    h.ground(&mut t, 100.0, 100.0);
+    assert!(refused(h.ground(&mut t, 900.0, 900.0)).contains("No grid"));
+}
+
+/// The gable picks at `angle` (radians) in plan: eaves 6 m apart, a 2 m
+/// rise, swept 4 m to the right of the eave direction.
+fn gable(h: &H, t: &mut ToolState, o: [f64; 2], angle: f64, z: f64) -> ToolEvent {
+    let (c, s) = (angle.cos(), angle.sin());
+    let at = |u: f64, w: f64| (o[0] + u * c + w * s, o[1] + u * s - w * c);
+    let (ax, ay) = at(0.0, 0.0);
+    let (bx, by) = at(6000.0, 0.0);
+    let (rx, ry) = at(3000.0, 0.0);
+    let (dx, dy) = at(3000.0, 4000.0);
+    h.pt(t, ax, ay, z);
+    h.pt(t, bx, by, z);
+    h.pt(t, rx, ry, z + 2000.0);
+    h.pt(t, dx, dy, z + 2000.0)
+}
+
+#[test]
+fn roof_by_extrusion_gable_at_0_30_45_degrees_and_far_away() {
+    let mut h = h();
+    for (deg, o) in [
+        (0.0, [0.0, 0.0]),
+        (30.0, [0.0, 20_000.0]),
+        (45.0, [20_000.0, 0.0]),
+        (0.0, [5.0e6, 5.0e6]),
+    ] {
+        let mut t = tool(ToolKind::Roof, "roof.extrusion");
+        let v = one(gable(&h, &mut t, o, f64::to_radians(deg), 3000.0));
+        assert_eq!(v["command"], "create_roof", "{deg}°");
+        assert_eq!(eid(&v["level"]), Some(h.l2));
+        assert!(near(mm(&v["base_offset"]), 0.0));
+        let p = v["profile"].as_array().expect("profile");
+        assert_eq!(p.len(), 3);
+        assert!((mm(&p[1]["z"]) - 2000.0).abs() < 1e-6);
+        let depth = mm(&v["extrusion_end"]) - mm(&v["extrusion_start"]);
+        assert!((depth - 4000.0).abs() < 1e-3, "{deg}° depth {depth}");
+        h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    }
+    // The other side of the profile sweeps the other way.
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    h.pt(&mut t, 3000.0, 0.0, 2000.0);
+    let v = one(h.pt(&mut t, 3000.0, 3000.0, 2000.0));
+    assert!(near(mm(&v["extrusion_start"]), -3000.0) && near(mm(&v["extrusion_end"]), 0.0));
+    // d= types the depth.
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.typed(&mut t, "d=5000").expect("field");
+    let v = one(gable(&h, &mut t, [0.0, 0.0], 0.0, 0.0));
+    assert!(near(mm(&v["extrusion_end"]), 5000.0));
+}
+
+#[test]
+fn roof_by_extrusion_refuses_a_flat_ridge_no_depth_and_a_bent_profile() {
+    let h = h();
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    // A ridge at the eaves' height: the preview says why, the depth click
+    // is refused and nothing is committed.
+    let ridge = snap_at(Point3::new(3000.0, 0.0, 0.0), SnapKind::Endpoint);
+    let why = t.method_preview(&h.ctx(Some(ridge))).expect_err("refused");
+    assert!(why.contains("above"), "{why}");
+    h.pt(&mut t, 3000.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 3000.0, 4000.0, 0.0)).contains("above"));
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    h.pt(&mut t, 3000.0, 0.0, 2000.0);
+    // Tolerance edge: the depth pick on the profile's plane.
+    assert!(refused(h.pt(&mut t, 1000.0, 0.0005, 2000.0)).contains("depth"));
+    // A profile sketch that leaves its vertical plane.
+    let mut t = tool(ToolKind::Roof, "roof.extrusion_profile");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    h.pt(&mut t, 3000.0, 0.0, 5000.0);
+    h.pt(&mut t, 6000.0, 500.0, 3000.0);
+    assert!(refused(h.finish(&mut t)).contains("vertical plane"));
+}
+
+#[test]
+fn roof_by_extrusion_profile_sketch_defaults_its_depth_to_its_width() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Roof, "roof.extrusion_profile");
+    for (x, z) in [
+        (0.0, 3000.0),
+        (2000.0, 4000.0),
+        (4000.0, 4000.0),
+        (6000.0, 3000.0),
+    ] {
+        h.pt(&mut t, x, 1000.0, z);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["profile"].as_array().map(Vec::len), Some(4));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["extrusion_end"]), 6000.0));
+    h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+}
+
+#[test]
+fn room_separators_by_chain_rectangle_and_3d() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Room, "room.separator");
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0)] {
+        h.ground(&mut t, x, y);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["command"], "create_room_separation_lines");
+    assert_eq!(v["closed"], false);
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    // Clicking the first point closes the loop.
+    let mut t = tool(ToolKind::Room, "room.separator");
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0), (0.0, 0.0)] {
+        h.ground(&mut t, x, y);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["closed"], true);
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3));
+    let mut t = tool(ToolKind::Room, "room.separator_rectangle");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.ground(&mut t, 5000.0, 4000.0));
+    assert_eq!(v["closed"], true);
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(4));
+    let out = h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    assert_eq!(out["elements"].as_array().map(Vec::len), Some(4));
+    let mut t = tool(ToolKind::Room, "room.separator_rectangle");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(refused(h.ground(&mut t, 5000.0, 0.1)).contains("thin"));
+    let mut t = tool(ToolKind::Room, "room.separator_3d");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    h.pt(&mut t, 4000.0, 0.0, 3000.0);
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Room, "room.separator_3d");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    h.pt(&mut t, 4000.0, 0.0, 3500.0);
+    assert!(refused(h.finish(&mut t)).contains("one height"));
+}
+
+#[test]
+fn ribbon_entries_start_their_method() {
+    for (id, kind, key) in [
+        ("structural_column", ToolKind::Column, "column.structural"),
+        ("roof_extrusion", ToolKind::Roof, "roof.extrusion"),
+        ("room_separation", ToolKind::Room, "room.separator"),
+    ] {
+        assert_eq!(entry_method(id), Some((kind, key)));
+        assert!(kind.methods().iter().any(|m| m.key == key), "{key}");
+    }
+    assert_eq!(entry_method("foundation_slab"), None);
+}
