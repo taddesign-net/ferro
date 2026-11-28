@@ -13,6 +13,7 @@ mod fro;
 mod ids;
 mod ifc;
 mod json;
+mod library;
 mod migrate;
 
 pub use export::{export_glb, export_obj};
@@ -24,6 +25,11 @@ pub use fro::{load_fro, save_fro, FroStore};
 pub use ids::SystemIds;
 pub use ifc::{export_ifc, export_ifc_combination, export_ifc_phase, ifc_guid};
 pub use json::{document_from_json, document_to_json};
+pub use library::{
+    library_sources, list_library_families, scan_library, user_library_dir, LibraryFailure,
+    LibraryFamily, LibraryIndex, LibraryQuery, LibraryRoot, LibrarySource, LibraryType,
+    LIBRARY_CACHE,
+};
 pub use migrate::{migrate, FORMAT_VERSION};
 
 use std::fmt;

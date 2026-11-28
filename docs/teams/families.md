@@ -29,6 +29,7 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 ## Lessons
 - ADR 0004 §1.5, M5-6: Revit cannot make in-place families through its API. Direct and Mesh elements go to Revit as one loadable family per element.
 - ADR 0002 §6: doors and windows currently use the first loaded family of their category in Revit. Families must replace this.
+- M7-7.3.12: `library` ids were looked up bundled-first, so a user file at the same path never won over the bundled one. Id lookup and listing now share one precedence (user over bundled, compiled-in last); keep `library_roots` and `scan_library` in step.
 
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
