@@ -924,9 +924,10 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: door and window on straight wall; curved host → `ferro.opening.curved_host`; width at the wall-length edge; undo
     Stable strings added: none
     ```
-  - [~] M7-20.4 interop: file migration `Opening` → `FamilyInstance` of Basic Door / Basic Window, format 9 → 10 (M7-7.3.9 second half) @agent-interop
+  - [x] M7-20.4 interop: file migration `Opening` → `FamilyInstance` of Basic Door / Basic Window, format 9 → 10 (M7-7.3.9 second half) @agent-interop · 8899cd1 (branch `w5/interop`)
     - accept: `cargo test -p ferro-io migrate`; a v9 fixture with doors and windows opens, migrates and keeps bodies within `VERTEX_TOL`; `cargo test -p ferro-cli --test corpus`
     - verify: families
+    - note: `migrate_openings.rs`; option layers rewritten too; wall bodies of `tests/fixtures/openings.v9.fro.json` within `VERTEX_TOL` and `ferro-cli check` passes on it; a migrated instance equals `place_family_instance` of the same type with `offset` = sill (only when sill ≠ 0): M7-20.3 should match this
     ```
     Task: M7-20.4 Opening to FamilyInstance migration   Team: interop   Owner: @agent-interop
     ADR / spec: ADR 0013, format register   New term/code/verb/format? format bump 10 (ADR 0013 covers it)
