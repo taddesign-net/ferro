@@ -37,6 +37,9 @@ Scene, renderer, camera, view cube.
 - M7 wave 4: screen-space (egui painter) outlines have no depth and show through the model. The editing outline is now a depth-tested band in the overlay faces (`scene::wide_lines`, sized by `FrameCamera::mm_per_point`). Screen sizes come from the camera in `f64`; the `f32` inverse view-projection is a few per cent off at depth.
 - M7 QA (modify): a Move / Rotate / Align ghost also shows elements a join changes (the wall joined to the moved one), coplanar with their originals; the overlay (xray) pipeline had no depth bias, so they z-fought in blocks along the triangulation (a checkerboard on the wall when zoomed in). The overlay faces now get a depth bias toward the camera. Script: `qa/ui/modify_ghost_zoom.json`.
 
+- M7-20.2 (datums and annotation on screen): grids, reference planes and annotation have no mesh and are not in the snap scene, so clicks and window selection never found them, and Zoom Extents ignored them. The overlays now return their screen shapes (`viewport::OverlayHit`: segments, bubbles, text boxes); the Select tool picks them before the model (5 pt), window / crossing selection tests them, and `scene::doc_bounds` takes `ferro_scene::datum` records and annotation anchors. Overlay lines must go through `FrameCamera::clip_segment` before dashing: projecting whole lines dropped a datum when one end was behind the eye, and zoomed close a 12 m dashed line became millions of dashes. Proof: `qa/ui/view_annotation.json` (1:1, zoom, 5 km).
+- M7-20.2 (tooling): worktrees sharing one `CARGO_TARGET_DIR` share the fingerprints of workspace crates (paths are workspace-relative), so a build from another worktree looks fresh and tests run stale code. Touch your changed sources right before each cargo command, and check that the test names you expect appear in the output.
+
 ## Interfaces
 - [app-ui](app-ui.md): the dock viewport, the theme.
 - [drawing-tools](drawing-tools.md): picking.

@@ -104,6 +104,127 @@ impl GhostPreview {
     }
 }
 
+/// Pick distance from an overlay line, screen points.
+const OVERLAY_PICK: f32 = 5.0;
+
+/// Screen shapes of one element drawn by an overlay (datums, annotation)
+/// this frame: what clicks and window selection test, since these
+/// elements have no mesh.
+#[derive(Debug, Clone)]
+pub struct OverlayHit {
+    /// The drawn element.
+    pub element: ElementId,
+    /// Visible line pieces, points.
+    pub segments: Vec<[Pos2; 2]>,
+    /// Bubbles: centre and radius, points.
+    pub discs: Vec<(Pos2, f32)>,
+    /// Text boxes.
+    pub rects: Vec<Rect>,
+    /// Part of it lies outside the viewport (or behind the eye), so a
+    /// window cannot hold all of it.
+    pub clipped: bool,
+}
+
+impl OverlayHit {
+    /// An empty hit of `element`.
+    pub fn new(element: ElementId, clipped: bool) -> OverlayHit {
+        OverlayHit {
+            element,
+            segments: Vec::new(),
+            discs: Vec::new(),
+            rects: Vec::new(),
+            clipped,
+        }
+    }
+
+    /// `true` when nothing of it is on screen.
+    pub fn is_empty(&self) -> bool {
+        self.segments.is_empty() && self.discs.is_empty() && self.rects.is_empty()
+    }
+
+    /// Screen distance (points) from `p` to it; 0 inside a bubble or box.
+    pub fn distance(&self, p: Pos2) -> f32 {
+        let seg = self.segments.iter().map(|[a, b]| {
+            let ab = *b - *a;
+            let t = if ab.length_sq() > 0.0 {
+                ((p - *a).dot(ab) / ab.length_sq()).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            p.distance(*a + ab * t)
+        });
+        let disc = self
+            .discs
+            .iter()
+            .map(|(c, r)| (p.distance(*c) - r).max(0.0));
+        let rect = self.rects.iter().map(|r| r.distance_to_pos(p));
+        seg.chain(disc).chain(rect).fold(f32::INFINITY, f32::min)
+    }
+
+    /// Window (fully inside `r`) or crossing (touching `r`) selection.
+    pub fn in_selection_rect(&self, r: Rect, window: bool) -> bool {
+        let points = self
+            .segments
+            .iter()
+            .flatten()
+            .copied()
+            .chain(
+                self.discs
+                    .iter()
+                    .flat_map(|(c, d)| [*c - Vec2::splat(*d), *c + Vec2::splat(*d)]),
+            )
+            .chain(self.rects.iter().flat_map(|b| [b.min, b.max]));
+        if window {
+            !self.clipped && !self.is_empty() && points.into_iter().all(|q| r.contains(q))
+        } else {
+            let mut pts = points.peekable();
+            pts.peek().is_some() && {
+                let v: Vec<Pos2> = pts.collect();
+                v.iter().any(|q| r.contains(*q))
+                    || self
+                        .segments
+                        .iter()
+                        .any(|[a, b]| segment_touches(r, *a, *b))
+                    || self.rects.iter().any(|b| b.intersects(r))
+                    || self.discs.iter().any(|(c, d)| r.distance_to_pos(*c) <= *d)
+            }
+        }
+    }
+}
+
+/// `true` when segment `a`–`b` touches rectangle `r`.
+fn segment_touches(r: Rect, a: Pos2, b: Pos2) -> bool {
+    if r.contains(a) || r.contains(b) {
+        return true;
+    }
+    let corners = [
+        r.left_top(),
+        r.right_top(),
+        r.right_bottom(),
+        r.left_bottom(),
+    ];
+    let cross = |o: Pos2, p: Pos2, q: Pos2| (p - o).x * (q - o).y - (p - o).y * (q - o).x;
+    (0..4).any(|i| {
+        let (c, d) = (corners[i], corners[(i + 1) % 4]);
+        let (d1, d2) = (cross(c, d, a), cross(c, d, b));
+        let (d3, d4) = (cross(a, b, c), cross(a, b, d));
+        d1 * d2 <= 0.0 && d3 * d4 <= 0.0
+    })
+}
+
+/// The overlay element nearest to `p` within the pick distance; the last
+/// drawn (topmost) wins a tie.
+pub fn overlay_pick(hits: &[OverlayHit], p: Pos2) -> Option<ElementId> {
+    hits.iter()
+        .map(|h| (h.distance(p), h.element))
+        .filter(|(d, _)| *d <= OVERLAY_PICK)
+        .fold(None, |best: Option<(f32, ElementId)>, (d, e)| match best {
+            Some((bd, _)) if bd < d => best,
+            _ => Some((d, e)),
+        })
+        .map(|(_, e)| e)
+}
+
 impl FerroApp {
     /// Model point the camera-relative render coordinates are taken from
     /// (D-05): the camera target rounded to 10 m, on the ground.
@@ -156,8 +277,8 @@ impl FerroApp {
         let fc = self.frame_camera(rect);
         let cam = self.camera.clone();
         let origin = fc.origin;
-        self.datum_overlay(ui, rect);
-        self.annotation_overlay(ui, rect);
+        let mut overlay_hits = self.datum_overlay(ui, rect);
+        overlay_hits.extend(self.annotation_overlay(ui, rect));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first
@@ -315,6 +436,21 @@ impl FerroApp {
                 .and_then(|f| fc.project(f))
                 .map(|s| ((s[0] - p.x).powi(2) + (s[1] - p.y).powi(2)).sqrt());
         }
+        // Datums and annotation are drawn on top and have no mesh: under
+        // the cursor, the Select tool picks them before the model.
+        if self.tool.kind == ToolKind::Select && self.editing.is_none() {
+            if let Some(e) = hover.and_then(|p| overlay_pick(&overlay_hits, p)) {
+                let point = snap_res.map_or_else(|| ray.at(ray.param_of(cam.target)), |s| s.point);
+                snap_res = Some(SnapResult {
+                    point,
+                    kind: snap_res.map_or(SnapKind::Ground, |s| s.kind),
+                    element: Some(e),
+                    face: None,
+                    normal: None,
+                    edge_dir: None,
+                });
+            }
+        }
         // While editing, faces, edges and elements of anything but the
         // edited element (or the type's instances) are not picked; their
         // points still snap.
@@ -378,6 +514,15 @@ impl FerroApp {
                             picked.push(e.id);
                         }
                     }
+                    picked.extend(
+                        overlay_hits
+                            .iter()
+                            .filter(|h| {
+                                !self.scene.hidden.contains(&h.element)
+                                    && h.in_selection_rect(r, window)
+                            })
+                            .map(|h| h.element),
+                    );
                     if !ctx.input(|i| i.modifiers.shift) {
                         self.selection.clear();
                     }

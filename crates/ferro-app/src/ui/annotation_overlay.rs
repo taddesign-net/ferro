@@ -8,6 +8,8 @@
 //! Font License, `assets/fonts/OFL.txt`) are registered on first use. Every
 //! font name falls back to them.
 
+use super::datum_overlay::screen_runs;
+use super::viewport::OverlayHit;
 use crate::app::FerroApp;
 use crate::camera::FrameCamera;
 use eframe::egui::{self, Color32, FontFamily, FontId, Pos2, Rect, Shape, Stroke, Vec2};
@@ -244,13 +246,14 @@ fn draw_frame(painter: &egui::Painter, frame: TagFrame, r: Rect, stroke: Stroke)
 
 impl FerroApp {
     /// Paint the annotation of the active view (and model annotation) over
-    /// the 3D image in `rect`.
-    pub(crate) fn annotation_overlay(&self, ui: &egui::Ui, rect: Rect) {
+    /// the 3D image in `rect`; returns their screen shapes for picking.
+    pub(crate) fn annotation_overlay(&self, ui: &egui::Ui, rect: Rect) -> Vec<OverlayHit> {
         install_fonts(ui.ctx());
         let doc = self.doc();
         let records = annotation_records(doc);
+        let mut hits = Vec::new();
         if records.is_empty() {
-            return;
+            return hits;
         }
         let fc = self.frame_camera(rect);
         let painter = ui.painter_at(rect);
@@ -269,10 +272,13 @@ impl FerroApp {
                 theme.text
             };
             let stroke = Stroke::new(1.2, color);
+            let mut hit = OverlayHit::new(r.element, false);
             for pl in &r.polylines {
-                let pts: Vec<Pos2> = pl.iter().filter_map(|p| fc.project(*p)).map(pos).collect();
-                if pts.len() == pl.len() && pts.len() >= 2 {
-                    painter.add(Shape::line(pts, stroke));
+                let (runs, clipped) = screen_runs(&fc, pl);
+                hit.clipped |= clipped;
+                for run in runs {
+                    hit.segments.extend(run.windows(2).map(|w| [w[0], w[1]]));
+                    painter.add(Shape::line(run, stroke));
                 }
             }
             for m in &r.marks {
@@ -289,9 +295,16 @@ impl FerroApp {
                 let angle = baseline_angle(&fc, r.facing, t.anchor);
                 if let Some(bb) = draw_text(&painter, &fc, r, t, size, angle, color) {
                     draw_frame(&painter, r.frame, bb, stroke);
+                    hit.rects.push(bb);
+                    let first = t.lines.first().map_or("", String::as_str);
+                    super::drawn::note(ui, &format!("annotation:{first}"), "", bb);
                 }
             }
+            if !hit.is_empty() {
+                hits.push(hit);
+            }
         }
+        hits
     }
 }
 
@@ -396,5 +409,94 @@ mod tests {
         });
         out.textures_delta.set.clear();
         out.textures_delta.free.clear();
+    }
+
+    fn record(lines: &[&str], bold: bool, italic: bool) -> AnnotationRecord {
+        AnnotationRecord {
+            element: ferro_core::ElementId(7),
+            category: ferro_core::model::Category::TextNotes,
+            view: None,
+            facing: TextFacing::Camera,
+            texts: vec![AnnotationText {
+                anchor: Point3::new(2000.0, 2000.0, 0.0),
+                align: Default::default(),
+                lines: lines.iter().map(|l| l.to_string()).collect(),
+            }],
+            format: ferro_core::model::text_note::TextFormat {
+                bold,
+                italic,
+                underline: true,
+                case: Default::default(),
+            },
+            height: 3.5,
+            basis: TextSizeBasis::Paper,
+            width: None,
+            font: "Arial".into(),
+            polylines: Vec::new(),
+            marks: Vec::new(),
+            frame: TagFrame::None,
+        }
+    }
+
+    /// The screen box of each record's text, laid out in a headless frame.
+    fn boxes(fc: &FrameCamera, records: &[AnnotationRecord]) -> Vec<Rect> {
+        let ctx = egui::Context::default();
+        install_fonts(&ctx);
+        let mut out_rects = Vec::new();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for r in records {
+                let size = r.height as f32 * POINTS_PER_MM;
+                let bb = draw_text(ui.painter(), fc, r, &r.texts[0], size, 0.0, Color32::BLACK);
+                out_rects.push(bb.expect("drawn"));
+            }
+        });
+        out.textures_delta.set.clear();
+        out.textures_delta.free.clear();
+        out_rects
+    }
+
+    #[test]
+    fn annotation_text_boxes_are_picked_and_empty_text_draws_nothing_wide() {
+        let cam = crate::camera::OrbitCamera::default();
+        let fc = FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0]);
+        let regular = record(&["Level one"], false, false);
+        let bold = record(&["Level one"], true, false);
+        let empty = record(&[""], false, false);
+        let b = boxes(&fc, &[regular, bold, empty]);
+        // Bold is wider than regular: the bold face is the one laid out.
+        assert!(b[1].width() > b[0].width() + 1.0, "{b:?}");
+        let mut hit = OverlayHit::new(ferro_core::ElementId(7), false);
+        hit.rects.push(b[0]);
+        let hits = [hit];
+        assert_eq!(
+            crate::ui::viewport::overlay_pick(&hits, b[0].center()),
+            Some(ferro_core::ElementId(7))
+        );
+        assert_eq!(
+            crate::ui::viewport::overlay_pick(&hits, b[0].right_bottom() + Vec2::splat(20.0)),
+            None
+        );
+        // Degenerate: empty text has no width to pick.
+        assert!(b[2].width() < 1.0, "{:?}", b[2]);
+    }
+
+    #[test]
+    fn model_text_keeps_its_size_5_km_from_the_origin() {
+        let size_at = |x0: f64| {
+            let cam = crate::camera::OrbitCamera {
+                target: Point3::new(x0 + 2000.0, 2000.0, 0.0),
+                ..Default::default()
+            };
+            let origin = Point3::new((x0 / 10_000.0).round() * 10_000.0, 0.0, 0.0);
+            let fc = FrameCamera::new(&cam, origin, [0.0, 0.0, 800.0, 600.0]);
+            let anchor = Point3::new(x0 + 2000.0, 2000.0, 0.0);
+            let model = screen_height(&fc, TextSizeBasis::Model, 250.0, anchor, Vec3::X);
+            let paper = screen_height(&fc, TextSizeBasis::Paper, 2.5, anchor, Vec3::X);
+            (model.expect("model"), paper.expect("paper"))
+        };
+        let (m0, p0) = size_at(0.0);
+        let (m5, p5) = size_at(5_000_000.0);
+        assert!((m0 - m5).abs() / m0 < 1e-3, "{m0} vs {m5}");
+        assert_eq!(p0, p5);
     }
 }
