@@ -1,0 +1,35 @@
+name: spike-ezpz
+
+# M5-31 ezpz spike: run spikes/ezpz-eval on x86-64 Linux and Windows and keep results/.
+# Runs only on the m7/qa-ezpz-ci branch; never on main.
+on:
+  push:
+    branches: [m7/qa-ezpz-ci]
+    paths:
+      - "spikes/ezpz-eval/**"
+      - ".github/workflows/spike-ezpz.yml"
+
+jobs:
+  ezpz-eval:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/ezpz-eval
+    steps:
+      - uses: actions/checkout@v4
+      # Toolchain version comes from rust-toolchain.toml at the repo root.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: uname -a && rustc -vV
+      # The command from spikes/ezpz-eval/README.md (Windows: Git Bash).
+      - run: ./run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ezpz-results-${{ matrix.os }}
+          path: spikes/ezpz-eval/results/
+          if-no-files-found: error
