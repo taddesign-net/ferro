@@ -6,7 +6,219 @@
       "name": "Ground"
     },
     "10": {
-      "body": "opening",
+      "body": "form",
+      "bounding_box": [
+        [
+          1000.0,
+          1000.0,
+          0.0
+        ],
+        [
+          2000.0,
+          3000.0,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 2000000.0,
+          "face": 5,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2000000.0,
+          "face": 23,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 29,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2000000.0,
+          "face": 34,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2000000.0,
+          "face": 44,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "volume": 2000000000.0
+    },
+    "11": {
+      "body": "wall",
+      "bounding_box": [
+        [
+          7800.0,
+          -200.0,
+          0.0
+        ],
+        [
+          14000.0,
+          0.0,
+          3000.0
+        ]
+      ],
+      "category": "walls",
+      "closed": true,
+      "counts": {
+        "edges": 24,
+        "faces": 10,
+        "vertices": 16
+      },
+      "faces": [
+        {
+          "area": 16110000.0,
+          "face": 17,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 8
+        },
+        {
+          "area": 16710000.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 8
+        },
+        {
+          "area": 1220000.0,
+          "face": 37,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 830000.0,
+          "face": 43,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 210000.0,
+          "face": 49,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 848528.137,
+          "face": 55,
+          "normal": [
+            -0.707,
+            0.707,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 600000.0,
+          "face": 61,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 420000.0,
+          "face": 67,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 420000.0,
+          "face": 73,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 180000.0,
+          "face": 79,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 2,
+      "volume": 3282000000.0
+    },
+    "12": {
+      "body": "family_instance",
       "bounding_box": [
         [
           12060.0,
@@ -28,28 +240,8 @@
       },
       "faces": [
         {
-          "area": 35200.0,
-          "face": 9,
-          "normal": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 35200.0,
-          "face": 15,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        },
-        {
           "area": 1839200.0,
-          "face": 21,
+          "face": 9,
           "normal": [
             0.0,
             -1.0,
@@ -59,7 +251,7 @@
         },
         {
           "area": 1839200.0,
-          "face": 27,
+          "face": 15,
           "normal": [
             0.0,
             1.0,
@@ -68,12 +260,32 @@
           "vertices": 4
         },
         {
+          "area": 35200.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
           "area": 83600.0,
-          "face": 33,
+          "face": 27,
           "normal": [
             -1.0,
             0.0,
             0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 35200.0,
+          "face": 33,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
           ],
           "vertices": 4
         },
@@ -88,11 +300,12 @@
           "vertices": 4
         }
       ],
-      "host": 9,
+      "host": 11,
       "level": 1,
+      "type": 6,
       "volume": 73568000.0
     },
-    "11": {
+    "13": {
       "body": "wall",
       "bounding_box": [
         [
@@ -179,7 +392,7 @@
       "type": 2,
       "volume": 2460000000.0
     },
-    "12": {
+    "14": {
       "body": "floor",
       "bounding_box": [
         [
@@ -263,10 +476,10 @@
         }
       ],
       "level": 1,
-      "type": 6,
+      "type": 8,
       "volume": 4800000000.0
     },
-    "13": {
+    "15": {
       "body": "form",
       "bounding_box": [
         [
@@ -571,7 +784,17 @@
       "volume": 2460000000.0
     },
     "5": {
-      "body": "opening",
+      "body": "family",
+      "category": "doors",
+      "name": "Basic Door"
+    },
+    "6": {
+      "body": "family_type",
+      "category": "doors",
+      "name": "900 × 2100"
+    },
+    "7": {
+      "body": "family_instance",
       "bounding_box": [
         [
           1060.0,
@@ -593,8 +816,28 @@
       },
       "faces": [
         {
-          "area": 35200.0,
+          "area": 1839200.0,
           "face": 9,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1839200.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 35200.0,
+          "face": 21,
           "normal": [
             0.0,
             0.0,
@@ -603,8 +846,18 @@
           "vertices": 4
         },
         {
+          "area": 83600.0,
+          "face": 27,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
           "area": 35200.0,
-          "face": 15,
+          "face": 33,
           "normal": [
             0.0,
             0.0,
@@ -613,40 +866,10 @@
           "vertices": 4
         },
         {
-          "area": 1839200.0,
-          "face": 21,
-          "normal": [
-            0.0,
-            -1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1839200.0,
-          "face": 27,
-          "normal": [
-            0.0,
-            1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 83600.0,
-          "face": 33,
-          "normal": [
-            -1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
           "area": 83600.0,
           "face": 39,
           "normal": [
-            1.0,
+            -1.0,
             0.0,
             0.0
           ],
@@ -655,14 +878,15 @@
       ],
       "host": 3,
       "level": 1,
+      "type": 6,
       "volume": 73568000.0
     },
-    "6": {
+    "8": {
       "body": "floor_type",
       "category": "floors",
       "name": "Generic - 200mm"
     },
-    "7": {
+    "9": {
       "body": "floor",
       "bounding_box": [
         [
@@ -746,220 +970,8 @@
         }
       ],
       "level": 1,
-      "type": 6,
+      "type": 8,
       "volume": 4800000000.0
-    },
-    "8": {
-      "body": "form",
-      "bounding_box": [
-        [
-          1000.0,
-          1000.0,
-          0.0
-        ],
-        [
-          2000.0,
-          3000.0,
-          1000.0
-        ]
-      ],
-      "category": "forms",
-      "closed": true,
-      "counts": {
-        "edges": 12,
-        "faces": 6,
-        "vertices": 8
-      },
-      "faces": [
-        {
-          "area": 2000000.0,
-          "face": 5,
-          "normal": [
-            -1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 2000000.0,
-          "face": 23,
-          "normal": [
-            1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1000000.0,
-          "face": 29,
-          "normal": [
-            0.0,
-            -1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 2000000.0,
-          "face": 34,
-          "normal": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1000000.0,
-          "face": 39,
-          "normal": [
-            0.0,
-            1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 2000000.0,
-          "face": 44,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        }
-      ],
-      "volume": 2000000000.0
-    },
-    "9": {
-      "body": "wall",
-      "bounding_box": [
-        [
-          7800.0,
-          -200.0,
-          0.0
-        ],
-        [
-          14000.0,
-          0.0,
-          3000.0
-        ]
-      ],
-      "category": "walls",
-      "closed": true,
-      "counts": {
-        "edges": 24,
-        "faces": 10,
-        "vertices": 16
-      },
-      "faces": [
-        {
-          "area": 16110000.0,
-          "face": 17,
-          "normal": [
-            0.0,
-            1.0,
-            0.0
-          ],
-          "vertices": 8
-        },
-        {
-          "area": 16710000.0,
-          "face": 27,
-          "normal": [
-            0.0,
-            -1.0,
-            0.0
-          ],
-          "vertices": 8
-        },
-        {
-          "area": 1220000.0,
-          "face": 37,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 830000.0,
-          "face": 43,
-          "normal": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 210000.0,
-          "face": 49,
-          "normal": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 848528.137,
-          "face": 55,
-          "normal": [
-            -0.707,
-            0.707,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 600000.0,
-          "face": 61,
-          "normal": [
-            1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 420000.0,
-          "face": 67,
-          "normal": [
-            1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 420000.0,
-          "face": 73,
-          "normal": [
-            -1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 180000.0,
-          "face": 79,
-          "normal": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "vertices": 4
-        }
-      ],
-      "level": 1,
-      "type": 2,
-      "volume": 3282000000.0
     }
   },
   "settings": {}

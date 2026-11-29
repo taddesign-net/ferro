@@ -19,10 +19,12 @@
     "windows": 1
   },
   "definitions": {
+    "doors": 2,
     "floors": 1,
-    "walls": 1
+    "walls": 1,
+    "windows": 2
   },
-  "elements": 10,
+  "elements": 14,
   "levels": [
     {
       "elevation_mm": 0.0,
