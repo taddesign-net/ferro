@@ -131,6 +131,7 @@ for the same concept.
 | `RenovationStatus` | Simple-mode choice existing / demolish / new, mapped to the first and last phase (ArchiCAD renovation status) | Phase type, Status (alone) |
 | `PhaseQuantities` | Volumes and areas per category split by `PhaseStatus` in one phase | Phase schedule, Demolition list |
 | `Relationship` | A row of the document's relationship table: a `Uid`, a `RelationshipKind` and the linked elements in kind order (ADR 0004 §5) | Link, Association, Connection (alone), Constraint |
+| `GeometricConstraint` | A relation between sketch or family-editor geometry (coincident, parallel, tangent, distance, angle…), solved simultaneously by the `ConstraintSolver` (D-54, ADR 0026). Not a model-level `Relationship` | Constraint (alone), Relationship (for this), Rule |
 | `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect` (with connector indices between MEP elements, ADR 0019 §5), `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
 | `View` (`View3D`, `PlanView`, `SectionView`) | An element of category `Views` (Revit `View`, `OST_Views`, D-33): camera, cut, display style, hidden elements / tags / categories, phase and phase filter, combination, scale, detail level, crop (ADR 0021), workset visibility and worksharing display (ADR 0020); `ViewType` says which kind | Viewport, Camera (as an element), Scene (for this), Sheet |
 | `ViewCamera` | A view's eye, target, up direction, projection (perspective / parallel) and vertical field of view | Viewpoint, Eye (as a type) |
@@ -293,6 +294,11 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   `ferro.reference.invalid` (error: a command named a face or edge that is
   not in the element's current body). Named dimension anchors keep
   `ferro.annotation.dimension_reference_lost`.
+- `ferro.solver.*` (ADR 0026 decision 5), for `GeometricConstraint` solves:
+  `ferro.solver.unavailable` (no solver injected),
+  `ferro.solver.conflicting` (unsatisfied constraints listed, including a
+  dropped priority level), `ferro.solver.diverged` (no convergence).
+  Under-constrained geometry is not a failure.
 
 ## 5.7 Files and modules
 

@@ -1,7 +1,7 @@
 # 0026. Geometric constraint solver ezpz behind a `ConstraintSolver` seam
 
-- **Status:** Proposed (owner 2026-11-28: run the spike first, TREE M5-31. Spike passed on
-  macOS arm64 and wasm32; waiting for the Linux x86-64 and Windows x86-64 runs in CI)
+- **Status:** Accepted (2026-11-29, owner approval; spike M5-31 passed on all four
+  targets, §Notes)
 - **Date:** 2026-11-28 (amended 2026-11-29 with the spike findings, §Amendments)
 - **Affects:** D-95 (this ADR), D-19, D-35, D-54; 05-naming (new term); ADR 0013 (family
   editor), ADR 0016 (dimensions); M7-7.3.15, M7-7.7.5 (stair by sketch), M6-7, M6-9
@@ -43,8 +43,7 @@ Ferro has no solver today. The glossary forbids "Constraint" as a synonym for
 1. **New glossary term `GeometricConstraint`**: a relation between sketch or
    family-editor geometry, solved simultaneously (D-54). It is distinct from
    `Relationship`, which stays the model-level row. Bare "Constraint" stays
-   forbidden. The coordinator adds the term to 05-naming when this ADR is
-   accepted.
+   forbidden. Added to 05-naming on acceptance (2026-11-29).
 2. **The seam is a trait in `ferro-core`**, at the `algo` layer:
    `ConstraintSolver: Send + Sync` with
    `solve(&SolveRequest) -> Result<SolveResult, SolveError>`. The request and
@@ -168,6 +167,15 @@ Adapter notes from the spike, not decisions:
 - The spike's 200-constraint case is axis-aligned only. `ferro-solver` adds a
   mixed nonlinear 200-constraint benchmark before the family editor relies on
   D-62.
+
+## Notes
+
+- **2026-11-29, acceptance (owner approval).** Amendment 7's gate is met. CI run
+  46221513803 on branch `m7/qa-ezpz-ci` passed on Linux x86-64 and Windows
+  x86-64: 1151 of 1151 solved values are bit-identical to macOS arm64 and
+  wasm32. `sketch_200` took 1.5 ms on Linux and 3.1 ms on Windows (D-62:
+  < 16 ms). The term `GeometricConstraint` and the `ferro.solver.*` codes are
+  in 05-naming. The crate `ferro-solver` is TREE M5-33.
 
 ## Alternatives considered
 

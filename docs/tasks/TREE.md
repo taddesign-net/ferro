@@ -294,7 +294,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-core collinear_outlines_fail_with_the_same_code every_command_rejects_degenerate` passes ✓ verified @lead (0 ignored tests left; bow-tie reproduced via ferro-cli → ferro.geom.self_intersecting_profile)
     - [ ] M5-15.12.3 A journal loaded from a file with id gaps still names the old ids (not kernel work; open)
 - [ ] **M5-29 Reference matching on regeneration** ([ADR 0027](../decisions/0027-reference-matching-on-regeneration.md), D-96, accepted 2026-11-28); split into team leaves per ADR 0027 §Consequences when M5-16 is done; no hand-off yet (blocked: M5-16)
-- [ ] **M5-31 Spike: ezpz constraint solver** ([ADR 0026](../decisions/0026-constraint-solver-ezpz.md), Proposed until this spike reports; owner 2026-11-28) · core-geometry · verify: kernel
+- [ ] **M5-31 Spike: ezpz constraint solver** ([ADR 0026](../decisions/0026-constraint-solver-ezpz.md), accepted 2026-11-29 on this spike plus CI run 46221513803 for Linux / Windows; owner 2026-11-28) · core-geometry · verify: kernel
   - scope: a standalone Cargo project `spikes/ezpz-eval/` with its own `[workspace]` (no crate added to the root workspace, no `Cargo.toml` change outside the spike); ezpz pinned exactly, default features off; builds and runs on macOS arm64, Linux x86-64, Windows x86-64 and `wasm32-unknown-unknown` (run under a wasm runtime, e.g. `wasmtime` or Node); cases: rectangle (4 lines, coincident, horizontal / vertical, width and height), tangent arc between two lines (line–arc tangency, radius), dimension-driven profile (distances, angle, equal length, symmetric), an over-constrained and an under-constrained case, a 40-entity sketch and a 200-constraint sketch; bad input (NaN, zero-length line, contradictions) never panics
   - accept: `docs/review/ezpz-spike.md` has per-platform results (solved values, iterations, unsatisfied list, freedom analysis), the largest difference between platforms per case against `math::tol`, solve times against D-62 (< 16 ms for 200 constraints), build time and binary size added, licence check, and a recommendation (accept ADR 0026 / amend / take the alternative); `spikes/ezpz-eval/` rebuilds and re-runs every case with one command per platform
   ```
@@ -321,6 +321,21 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   Acceptance: see accept line
   Tests: basic, degenerate, tolerance edge as listed in accept
   Stable strings added: none
+  ```
+
+- [ ] **M5-33 `ferro-solver`: `ConstraintSolver` on ezpz** ([ADR 0026](../decisions/0026-constraint-solver-ezpz.md) with amendments 1–6, D-95, D-54) · core-geometry · verify: kernel · not assigned yet
+  - scope: the trait `ConstraintSolver: Send + Sync` with `solve(&SolveRequest) -> Result<SolveResult, SolveError>` in `ferro-core` `algo` (Ferro types only: mm, radians, `GeometricConstraint` ids, priorities, previous solution as the guess; `SolveResult` = solved values, unsatisfied ids, `free_variables` mapped to entity ids, no DOF count); `Session` holds `Option<Arc<dyn ConstraintSolver>>`, none → `ferro.solver.unavailable`; new crate `crates/ferro-solver` (the only crate depending on ezpz, pinned `=0.2.29`, default features off) implements it: dense ids `0..n` owned by the adapter, validation before solving (NaN / infinite / out of range, direction lines shorter than `VERTEX_TOL` → `ferro.geom.degenerate`), convergence tolerance 1e-12, every result re-checked against `math::tol`, a dropped priority level → `ferro.solver.conflicting` with the dropped constraints listed first and no `free_variables`, no convergence → `ferro.solver.diverged`; no consumer yet (family editor and sketches use it in their own leaves); API map regenerated
+  - accept: `cargo test -p ferro-solver` passes (the M5-31 spike cases moved over: rectangle, tangent arc, dimension-driven profile, over- and under-constrained, 40-entity sketch; a dropped priority level fails with the dropped ids; duplicate / sparse caller ids; lines shorter than `VERTEX_TOL`; tangency within `ANGLE_TOL`; a fuzz test with no panic; the same input twice gives the same bits; a mixed nonlinear 200-constraint benchmark under 16 ms); `cargo test -p ferro-core constraint_solver` passes (no solver → `ferro.solver.unavailable`); the wasm32 check of `ferro-core` still passes and `ferro-core` has no new dependency; `scripts/ferro-check` green
+  ```
+  Task: M5-33 ferro-solver   Team: core-geometry   Owner: (not assigned)
+  ADR / spec: ADR 0026 (decisions 2–5, 8; amendments 1–6), D-95, D-54, D-19, D-35, D-62   New term/code/verb/format? no (GeometricConstraint and ferro.solver.* are in 05-naming; storing solved values in files comes with the first consumer)
+  Scope (may touch): crates/ferro-solver/** (new), root Cargo.toml (workspace member), Cargo.lock, crates/ferro-core/src/algo/constraint_solver.rs (new: trait and Ferro types), algo/mod.rs (re-export), the Session field for the injected solver (bim-model reviews), docs/api/TREE.md via scripts/api_tree.py (qa-release reviews), docs/teams/core-geometry.md (Owns ferro-solver, lesson), third-party licence notice for ezpz (MIT; qa-release decides the file)
+  Must not touch: ferro-kernel, model/** beyond the Session field, ops/**, ferro-app
+  Inputs from: spikes/ezpz-eval (cases, checker, fuzz generator), docs/review/ezpz-spike.md
+  Outputs to: families (family editor, M7-7.3.15), bim-model (sketches, M7-7.7.5) in later leaves
+  Acceptance: see accept line
+  Tests: basic, degenerate, tolerance edge as listed in accept
+  Stable strings added: none (the ferro.solver.* codes are reserved by ADR 0026; first use here)
   ```
 
 ## M6 SketchUp parity, rest (on Foundation 2)
@@ -1114,6 +1129,22 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - lane → M7-7.3.13.1 drawing-tools: family placement tool (blocked: M7-7.3.12, M7-7.13.8; leaf under M7-7.3.13) · verify: families
   - [ ] M7-20.6 drawing-tools: foundation drawing methods (isolated: click and at grid intersections; wall: pick walls; slab: sketch / pick walls), their Ribbon rows become tools (app-ui reviews); tools snap to reference planes (M7-7.10.3) (blocked: M7-7.3.13.1) · verify: qa-release
     - accept: `cargo test -p ferro-app method_tests`; ui-run: a window over grids places one isolated foundation per intersection; picking 4 walls gives 4 wall foundations; a line snaps to a reference plane
+
+- [ ] **M7-21 Properties: "Flip hand" has no checkbox on doors and windows** (bug; "Flip facing" on the same instance shows one) · app-ui · verify: qa-release · not assigned yet
+  - context: the `FAMILY_INSTANCE` rows in `crates/ferro-app/src/ui/property_grid.rs` declare both flips the same way (`RowValue::Bool`, edited through `set_family_instance`), see commit 7b11180 on branch `m7/app-ui-property-grid-tests` (door / window rows edited through `set_opening`); `FamilyInstance.flip_hand` skips serialising when false, like `flip_facing`
+  - scope: find why the "Flip hand" row of a door or window family instance draws without a checkbox, fix it in the property grid, and add a test that pins both flip rows as checkboxes for a door and a window placed by `create_opening`; ticking it is one undo step and flips the instance's hand in the viewport
+  - accept: `cargo test -p ferro-app property_grid` passes with the new test; ui-run (ADR 0023): select a door and a window, both "Flip facing" and "Flip hand" show checkboxes, ticking "Flip hand" swaps the hinge side on screen and Ctrl+Z restores it (screenshots attached)
+  ```
+  Task: M7-21 Flip hand checkbox   Team: app-ui   Owner: (not assigned)
+  ADR / spec: ADR 0013 §4 (flip_hand), ADR 0022 (registry), ADR 0023 (ui-run)   New term/code/verb/format? no
+  Scope (may touch): crates/ferro-app/src/ui/property_grid.rs, crates/ferro-app/src/ui/property_grid/tests.rs, qa/ui script for the check, docs/teams/app-ui.md (lesson)
+  Must not touch: ferro-core (if the cause is in a command or the model, stop and ask the coordinator for a bim-model or families leaf)
+  Inputs from: commit 7b11180 (branch m7/app-ui-property-grid-tests)
+  Outputs to: qa-release (verify)
+  Acceptance: see accept line
+  Tests: both flips on door and window; one undo step
+  Stable strings added: none
+  ```
 
 ## Later (from the foundation review)
 
