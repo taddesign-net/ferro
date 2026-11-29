@@ -6,7 +6,110 @@
       "name": "Ground"
     },
     "10": {
-      "body": "opening",
+      "body": "family_type",
+      "category": "doors",
+      "name": "900 × 2100"
+    },
+    "11": {
+      "body": "family_instance",
+      "bounding_box": [
+        [
+          -20.0,
+          2560.0,
+          0.0
+        ],
+        [
+          20.0,
+          3440.0,
+          2090.0
+        ]
+      ],
+      "category": "doors",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 1839200.0,
+          "face": 9,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1839200.0,
+          "face": 15,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 35200.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 83600.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 35200.0,
+          "face": 33,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 83600.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "host": 3,
+      "level": 1,
+      "type": 10,
+      "volume": 73568000.0
+    },
+    "12": {
+      "body": "family",
+      "category": "windows",
+      "name": "Basic Window"
+    },
+    "13": {
+      "body": "family_type",
+      "category": "windows",
+      "name": "1200 × 1200"
+    },
+    "14": {
+      "body": "family_instance",
       "bounding_box": [
         [
           3450.0,
@@ -28,8 +131,28 @@
       },
       "faces": [
         {
-          "area": 22000.0,
+          "area": 1210000.0,
           "face": 9,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1210000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 22000.0,
+          "face": 21,
           "normal": [
             0.0,
             0.0,
@@ -39,30 +162,10 @@
         },
         {
           "area": 22000.0,
-          "face": 15,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1210000.0,
-          "face": 21,
-          "normal": [
-            0.0,
-            -1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1210000.0,
           "face": 27,
           "normal": [
-            0.0,
             1.0,
+            0.0,
             0.0
           ],
           "vertices": 4
@@ -71,9 +174,9 @@
           "area": 22000.0,
           "face": 33,
           "normal": [
-            -1.0,
             0.0,
-            0.0
+            0.0,
+            1.0
           ],
           "vertices": 4
         },
@@ -81,7 +184,7 @@
           "area": 22000.0,
           "face": 39,
           "normal": [
-            1.0,
+            -1.0,
             0.0,
             0.0
           ],
@@ -90,6 +193,7 @@
       ],
       "host": 4,
       "level": 1,
+      "type": 13,
       "volume": 24200000.0
     },
     "2": {
@@ -618,91 +722,9 @@
       "volume": 9600000000.0
     },
     "9": {
-      "body": "opening",
-      "bounding_box": [
-        [
-          -20.0,
-          2560.0,
-          0.0
-        ],
-        [
-          20.0,
-          3440.0,
-          2090.0
-        ]
-      ],
+      "body": "family",
       "category": "doors",
-      "closed": true,
-      "counts": {
-        "edges": 12,
-        "faces": 6,
-        "vertices": 8
-      },
-      "faces": [
-        {
-          "area": 35200.0,
-          "face": 9,
-          "normal": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 35200.0,
-          "face": 15,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1839200.0,
-          "face": 21,
-          "normal": [
-            1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1839200.0,
-          "face": 27,
-          "normal": [
-            -1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 83600.0,
-          "face": 33,
-          "normal": [
-            0.0,
-            -1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 83600.0,
-          "face": 39,
-          "normal": [
-            0.0,
-            1.0,
-            0.0
-          ],
-          "vertices": 4
-        }
-      ],
-      "host": 3,
-      "level": 1,
-      "volume": 73568000.0
+      "name": "Basic Door"
     }
   },
   "settings": {}
