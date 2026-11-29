@@ -1027,7 +1027,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: family door, legacy `Opening` from a v9 file, door with sill 0 and window with sill, door on a demolished wall (renovation)
     Stable strings added: none
     ```
-  - [~] M7-20.12 qa-release: `ferro-cli/tests/cli.rs` element counts 10 → 14 (two built-in families and two types) and corpus fingerprints regenerated for the family doors and windows (blocked: M7-20.3 merge) @agent-qa-release · verify: bim-model
+  - [x] M7-20.12 qa-release: `ferro-cli/tests/cli.rs` element counts 10 → 14 (two built-in families and two types) and corpus fingerprints regenerated for the family doors and windows @agent-qa-release · 4d553cf · verify: bim-model
     - accept: `cargo test -p ferro-cli`; `scripts/ferro-check`
     ```
     Task: M7-20.12 CLI counts and corpus fingerprints after family doors   Team: qa-release   Owner: @agent-qa-release
