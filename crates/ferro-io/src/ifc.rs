@@ -31,6 +31,7 @@
 use crate::IoError;
 use ferro_core::algo::{body_mesh, Kernel};
 use ferro_core::model::bim::{CompoundStructure, OpeningKind};
+use ferro_core::model::opening::{opening_kind, opening_size};
 use ferro_core::model::structure_quantities::StructureQuantities;
 use ferro_core::model::{generate, join};
 use ferro_core::model::{
@@ -804,9 +805,9 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         }
         ifc_of.insert(e.id, id);
         class_of.insert(e.id, entity_class.clone());
-        let host_container = match &e.body {
-            ElementBody::Opening(_) => e.host_id.and_then(|h| doc.get(h)).and_then(container),
-            _ => container(e),
+        let host_container = match opening_kind(doc, e) {
+            Some(_) => e.host_id.and_then(|h| doc.get(h)).and_then(container),
+            None => container(e),
         };
         contained.entry(host_container).or_default().push(id);
         if let Some(t) = e.type_id.filter(|t| type_of.contains_key(t)) {
@@ -963,11 +964,10 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
-        let ElementBody::Opening(o) = &e.body else {
+        let Some(o) = opening_size(doc, e) else {
             continue;
         };
-        let (Some(&fill), Some(host)) = (ifc_of.get(&e.id), e.host_id.and_then(|h| doc.get(h)))
-        else {
+        let (Some(&fill), Some(host)) = (ifc_of.get(&e.id), o.host.and_then(|h| doc.get(h))) else {
             continue;
         };
         let Some(&wall) = ifc_of.get(&host.id) else {
@@ -983,8 +983,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             continue;
         };
         // Box through the wall: origin at the opening's lower exterior-left corner.
-        let a = st + d * (o.position.mm() - o.width.mm() * 0.5) + n * (lay.ext + 1.0);
-        let p = w.point(a.x, a.y, lay.z0 + o.sill.mm());
+        let a = st + d * (o.position - o.width * 0.5) + n * (lay.ext + 1.0);
+        let p = w.point(a.x, a.y, lay.z0 + o.sill);
         let zdir = w.dir(0.0, 0.0, 1.0);
         let xdir = w.dir(d.x, d.y, 0.0);
         let ax = w.add(format!("IFCAXIS2PLACEMENT3D(#{p},#{zdir},#{xdir})"));
@@ -994,15 +994,15 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let depth = lay.thickness() + 2.0;
         let prof = w.add(format!(
             "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{ax2},{},{})",
-            f(o.width.mm()),
+            f(o.width),
             f(depth)
         ));
         // The rectangle is centred on its placement: shift by half sizes.
-        let centre = w.point(o.width.mm() * 0.5, -depth * 0.5, 0.0);
+        let centre = w.point(o.width * 0.5, -depth * 0.5, 0.0);
         let solid_ax = w.add(format!("IFCAXIS2PLACEMENT3D(#{centre},$,$)"));
         let solid = w.add(format!(
             "IFCEXTRUDEDAREASOLID(#{prof},#{solid_ax},#{zdir},{})",
-            f(o.height.mm())
+            f(o.height)
         ));
         let rep = w.add(format!(
             "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','SweptSolid',(#{solid}))"
@@ -1592,10 +1592,16 @@ pub(crate) mod tests {
         let plain = export_ifc(house().doc(), None).unwrap();
         assert!(!plain.contains("'Status'"), "no phases, no status");
         let mut s = house();
+        let form = s
+            .doc()
+            .elements()
+            .find(|e| e.as_form().is_some())
+            .unwrap()
+            .id;
         for (els, st) in [
             (json!([5]), "demolish"),
             (json!([6]), "new"),
-            (json!([12]), "existing"),
+            (json!([form]), "existing"),
         ] {
             s.execute(
                 AnyCommand::from_tool(
@@ -1871,6 +1877,8 @@ pub(crate) mod tests {
         assert_eq!(ifc.matches("=IFCDOOR(").count(), 1);
         assert_eq!(ifc.matches("=IFCWINDOW(").count(), 1);
         assert_eq!(ifc.matches("=IFCOPENINGELEMENT(").count(), 2);
+        assert_eq!(ifc.matches("=IFCRELVOIDSELEMENT(").count(), 2);
+        assert_eq!(ifc.matches("=IFCRELFILLSELEMENT(").count(), 2);
         assert_eq!(ifc.matches("=IFCBUILDINGELEMENTPROXY(").count(), 1);
         assert!(ifc.contains("Qto_WallBaseQuantities"));
         assert!(ifc.contains("IFCMATERIAL('G\\X2\\1EA1\\X0\\ch'"));

@@ -5,6 +5,7 @@
 //! wall, a classified Form, parameters of every type and a parameter
 //! definition.
 
+use ferro_core::model::opening::opening_kind;
 use ferro_core::model::{generate, Document, Element, ElementBody, ElementId};
 use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
 use ferro_core::{Session, Vec3};
@@ -517,11 +518,15 @@ fn every_element_kind_is_present() {
     assert!(has(|e| matches!(e.body, ElementBody::FloorType(_))));
     assert!(has(|e| matches!(e.body, ElementBody::Wall(_))));
     assert!(has(|e| matches!(e.body, ElementBody::Floor(_))));
-    assert!(has(|e| matches!(e.body, ElementBody::Opening(_))));
+    assert!(s
+        .doc()
+        .elements()
+        .any(|e| opening_kind(s.doc(), e).is_some()));
     let count = |kind: &str| s.doc().elements().filter(|e| e.body.kind() == kind).count();
-    assert_eq!(count("family"), 2);
-    assert_eq!(count("family_type"), 4);
-    assert_eq!(count("family_instance"), 4);
+    // Bàn, Basic Door and Basic Window; the frozen wall's window is frozen with it.
+    assert_eq!(count("family"), 3);
+    assert_eq!(count("family_type"), 6);
+    assert_eq!(count("family_instance"), 6);
     assert!(has(
         |e| e.as_form().is_some() && e.category == ferro_core::Category::Walls
     ));
