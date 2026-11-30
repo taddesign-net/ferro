@@ -1087,7 +1087,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: fixture takes the door's own type, not `load_family` types[0]; kinds lists without `"opening"`; a legacy `Opening` file still shows its rows
     Stable strings added: none
     ```
-  - [x] M7-20.11 @agent-interop interop: readers of family doors and windows: `ferro-io/src/ifc.rs` voids loop reads `model::opening` / `opening_size` so a family door gets its `IfcOpeningElement` (renovation test ids updated); `ferro-io/tests/roundtrip.rs:520` expects `family_instance` not `Opening`; `ferro-revit/src/import.rs` changed check and tests read `opening_size` (blocked: M7-20.3 merge; rebase on M7-20.4) · done b2fa1b1, be7b7f0 · verify: families
+  - [x] M7-20.11 @agent-interop interop: readers of family doors and windows: `ferro-io/src/ifc.rs` voids loop reads `model::opening` / `opening_size` so a family door gets its `IfcOpeningElement` (renovation test ids updated); `ferro-io/tests/roundtrip.rs:520` expects `family_instance` not `Opening`; `ferro-revit/src/import.rs` changed check and tests read `opening_size` (blocked: M7-20.3 merge; rebase on M7-20.4) · done b2fa1b1, be7b7f0 · verify: families ✓ verified @agent-families
     - accept: `cargo test -p ferro-io` and `cargo test -p ferro-revit`; an IFC export of the corpus house has one `IfcOpeningElement` + `IfcRelVoidsElement` + `IfcRelFillsElement` per door and window
     ```
     Task: M7-20.11 IFC / round trip / Revit readers of family doors   Team: interop   Owner: @agent-interop
