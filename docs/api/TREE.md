@@ -857,7 +857,7 @@ The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribb
 
 ### `ferro_app::ui::palette_create`
 
-Elements the command palette creates with default parameters, for element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry builds one command from the document and the active level; the palette lists entries after the built-in targets (`Target::Create`), and each has its Ribbon button through the command registry (ADR 0022).
+Command palette create entries (`Target::Create`), listed after the built-in targets, each with its Ribbon button through the command registry (ADR 0022). An entry with a drawing method (`tools::entry_method`) starts that tool on it; any other entry builds one command with default parameters from the document and the active level.
 
 - struct `CreateEntry` — One palette entry: its label and how it builds its command. `build`
 - const `ENTRIES` — Palette entries, in palette order.
