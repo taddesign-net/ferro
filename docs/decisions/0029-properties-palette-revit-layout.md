@@ -1,6 +1,6 @@
 # 0029. Properties palette in Revit's layout: groups, names, values
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-30, owner approval)
 - **Date:** 2026-11-30
 - **Affects:** D-98 (this ADR, amends ADR 0022 amendment 2 (property grid) and ADR 0004
   §2 (`ParameterGroup`)); 05-naming (Properties palette, parameter group names); spec

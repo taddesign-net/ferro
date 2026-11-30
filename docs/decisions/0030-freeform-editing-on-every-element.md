@@ -1,11 +1,11 @@
 # 0030. Freeform editing on every element, SketchUp-strong
 
-- **Status:** Proposed (owner decisions D1–D4 below are open)
+- **Status:** Accepted (2026-11-30, owner decisions D1–D4 below)
 - **Date:** 2026-11-30
 - **Affects:** D-99 (this ADR, amends ADR 0012 amendment 2 §6, ADR 0010 §7 (edit
   handles) and §1 (Ribbon / Tool Strip)); D-81; 05-naming (new terms *Sub-element*,
-  *Shape handle*, *Pending result*); tool briefs push-pull, move, edit-handles, select;
-  M7-19.4, M7-20.8; TREE M7-24
+  *Shape handle*, *Family freeform editing*); ADR 0013 (family documents); tool briefs
+  push-pull, move, edit-handles, select; M7-19.4, M7-20.8; TREE M7-24
 
 ## Context
 
@@ -36,8 +36,21 @@ What exists (read 2026-11-30):
 Converted to Direct (ADR 0012 amendment 2 §6) extends from walls, floors, roofs and
 ceilings to **columns, beams, foundations, stairs and railings** (their category and
 type are kept, as for walls; quantities come from the solid, M5-2.1). Form is always
-free. For loadable family instances (doors, windows, furniture) and MEP curves see
-owner decision **D1**.
+free.
+
+**Family freeform editing (owner D1).** Double-clicking a loadable family instance
+(door, window, furniture, MEP fitting or equipment) opens its family for freeform
+editing. Before the first edit Ferro warns once per family: "Parametric parameters of
+this family will be lost, and every other instance of this family and its types will
+change shape too", with the instance count. On *Continue* the family's geometry becomes
+Direct (its parameters that drive geometry are dropped, identity and data parameters
+stay) and is edited with every tool of this ADR; Finish saves it back to the family and
+regenerates every instance (one undo step). The family link is kept: instances stay
+`FamilyInstance`s of the same `Family`, nothing is converted to Form, and the family
+still round-trips to Revit through the add-in (its free geometry written as family
+free-form solids). *Cancel* on the warning changes nothing. MEP curves (pipes, ducts,
+cable trays, conduits) are system elements, not families, and are not edited freely in
+this ADR.
 
 ### 2. Element editing shows sub-elements
 
@@ -72,24 +85,24 @@ Element editing / Form editing). In editing, the Select tool picks **sub-element
   volume (or cuts into the solid), as SketchUp. Ctrl toggles "new starting face"
   (SketchUp). The two never swap meaning, and the tooltip says which one runs.
 
-### 4. Controlled drags: the pending result
+### 4. Controlled drags: commit on release (owner D2)
 
 A drag of Push/Pull, Move (of elements or sub-elements), a shape handle, Rotate or Scale
-does not commit on release. Release leaves a **pending result**: the ghost of the
-result (ADR 0017 amendment 1) stays, the VCB shows the dragged value and takes typing
-at once.
+feels like Revit and SketchUp:
 
-| Then | Result |
-|---|---|
-| Type a value, Enter | Commit with the typed value |
-| Click, Enter, FE (*Finish*), or double-click | Commit as dragged |
-| Esc | Cancel; nothing committed |
-| Start another tool or pick | Commit as dragged first (as SketchUp, no work lost) |
-
-Click-move-click keeps working, and typing during the drag sets the value without
-waiting for release. After the commit a typed value still amends the last commit (ADR
-0012 §5), so both SketchUp habits work. Push/Pull double-click on a face repeats the
-last distance (SketchUp). See owner decision **D2**.
+- While the button is held only a **ghost preview** of the result is drawn (ADR 0017
+  amendment 1); the document does not change during the drag.
+- Snapping and inference are the full set of ADR 0012 and `ferro-snap` (endpoints,
+  midpoints, on face / edge, axis and parallel / perpendicular inferences, references
+  to other elements, the arrow-key locks of §2), as strong as in drawing tools.
+- **Typing while the button is held** goes to the VCB and fixes the exact value; the
+  ghost shows that value.
+- **Release commits** one transaction: with the typed value if one was typed, else as
+  dragged. Esc while the button is held cancels and commits nothing.
+- Click-move-click keeps working (first click starts, second commits). After a commit
+  a typed value still amends it (ADR 0012 §5). Push/Pull double-click on a face repeats
+  the last distance (SketchUp); Ctrl toggles a new starting face.
+- A drag shorter than the click tolerance stays a click (M7-20.8).
 
 ### 5. Draw on a face splits it
 
@@ -101,9 +114,11 @@ count) and are one curve edge for selection.
 
 ### 6. Non-planar results
 
-`move_geometry` refuses a move that bends a face today. SketchUp instead folds the
-face into triangles. See owner decision **D3**. Until it is decided, a refused move
-keeps the pending result red with the reason in the hint.
+`move_geometry` refuses a move that bends a face today. Owner D3: as SketchUp, a bent
+planar face is folded into triangles automatically; the new edges are soft (drawn
+smooth, hidden in shaded styles, selectable in editing). A fold that would make the
+solid self-intersect is refused with a failure code and the ghost turns red with the
+reason in the hint.
 
 ### 7. Ribbon creates BIM elements; the Tool Strip edits shape
 
@@ -132,7 +147,7 @@ Default SketchUp tools (2024–2026 Make / Pro toolbars) against Ferro, read fro
 | Arc, 2-Point Arc, 3-Point Arc, Pie | Arc | verify every variant on faces → M7-24.6 |
 | Rectangle, Rotated Rectangle | Rectangle | Rotated Rectangle method → M7-24.10 |
 | Circle, Polygon | Circle, Polygon | verify inscribed / circumscribed, segment count `12s` |
-| Push/Pull | Push/Pull | drag (M7-20.8), pending result, Ctrl new face, double-click repeat → M7-24.5 |
+| Push/Pull | Push/Pull | drag (M7-20.8), commit on release, Ctrl new face, double-click repeat → M7-24.5 |
 | Follow Me | — | new: sweep a face along a path → M7-24.11 (kernel) |
 | Offset | Offset | verify on faces and edges |
 | Move (with Ctrl copy, arrow locks, Alt auto-fold) | Move | sub-elements, arrow locks, auto-fold (D3) → M7-24.4 |
@@ -171,17 +186,14 @@ New verbs proposed for the tools above (each gets an MCP tool, bim-model registe
 `split_forms`, `thicken_faces`, `fillet_edges`, `chamfer_edges`, `soften_edges`,
 `rotate_geometry`, `scale_geometry`, `create_guide`. Names become stable on acceptance.
 
-### Owner decisions
+### Owner decisions (2026-11-30)
 
-- **D1.** Family instances (doors, windows, furniture) and MEP curves: (a, recommended)
-  not converted; double-click opens their family for editing (ADR 0013), like Revit; or
-  (b) *Convert to Form* makes a free copy and drops the family link.
-- **D2.** Release of a drag: (a, recommended) pending result as §4 (owner's request); or
-  (b) SketchUp exact: commits on release, then typing amends.
-- **D3.** Moving a vertex or edge that bends a face: (a, recommended) fold into triangles
-  automatically as SketchUp, the new edges soft; or (b) keep refusing.
-- **D4.** Scope of the first wave: (a, recommended) M7-24.2–.9 (the owner's a–d, f) first,
-  the tool gaps M7-24.10–.13 next; or (b) everything in one wave.
+- **D1.** Family instances: freeform editing of the family, link kept, with the warning
+  (§1). Not the recommended options (open the family editor, or convert to Form).
+- **D2.** Commit on release with ghost preview and typing while held (§4), not a wait
+  for Finish.
+- **D3.** Auto-fold into soft triangles (§6).
+- **D4.** Everything in one wave, the tool gaps of §8 included.
 
 ## Alternatives considered
 
@@ -193,10 +205,13 @@ New verbs proposed for the tools above (each gets an MCP tool, bim-model registe
 ## Consequences
 
 - bim-model: `set_geometry_source` for five more bodies; new commands of §8 after kernel
-  work; codes for refused folds.
-- core-geometry: arc imprint, auto-fold triangulation (if D3a), sub-element transforms.
+  work.
+- families: Direct family geometry, the warning's data (instance count), regeneration
+  of every instance; interop: free-form solids in the Revit add-in round trip.
+- core-geometry: arc imprint, auto-fold triangulation with soft edges and its refusal
+  code, sub-element transforms.
 - kernel: sweep, edge fillet / chamfer, thicken, outer shell, intersect faces.
-- drawing-tools: sub-element picking, Tab, axis locks, shape handles, pending result.
+- drawing-tools: sub-element picking, Tab, axis locks, shape handles, commit on release.
 - app-ui: Ribbon / Tool Strip split, registry test, Tool Strip layout.
 - ai-agents: schemas for every new verb; interop: no format change expected (Direct
   bodies already save); qa-release: UI scripts for each owner item.

@@ -198,7 +198,15 @@ for the same concept.
 | Finish | The keymap target (`FE`), Ribbon *Mode* button and Enter action that completes what is in progress: a waiting ghost, a chain, a command or edit mode, keeping the result; Esc is always Cancel (ADR 0012 amendment 2) | Done, Complete, Commit key |
 | AI Console | The dock panel for chatting with agents (chat UI: bubbles, tool steps, proposals, composer with attachments; ADR 0010 second amendment) | Chat window, Terminal (alone), Assistant panel |
 | Guided setup | The AI Console's step-by-step connection flow, shown as chat messages with big buttons: Claude, ChatGPT, Local AI or an API key, each tested before it counts (ADR 0010 third amendment) | Wizard, Onboarding, Login |
-| Local AI | A small open model Ferro downloads after install and runs on the user's computer with `llama-server`, pinned with its sha256 in the manifest (ADR 0010 third amendment) | Offline model, On-device AI, Embedded LLM |
+| Local AI | A small open model run on the user's computer with `llama-server` (bundled with the installer); its weights download automatically on first run from Hugging Face (mirror fallback), pinned with size and sha256 in the manifest (ADR 0010 third amendment, ADR 0031) | Offline model, On-device AI, Embedded LLM |
+| AI status | The status bar chip and its card in the AI Console showing Local AI state (downloading, starting, ready, error), the last automatic test message and each external agent's connection (connected, needs repair) (ADR 0031 §3) | AI health, Model indicator, AI badge |
+| Orthographic | The UI name of `Projection::Parallel` (Revit's word; SketchUp "Parallel Projection" is a search synonym); plan and section views are always orthographic (ADR 0028 §4) | Parallel (as a UI label), Iso mode, Flat view |
+| Orient to view / Orient to a plane | View Cube commands that turn a 3D view's camera to look along another view, or straight at a picked face, reference plane or level (Revit ViewCube, ADR 0028 §2) | Look at, Align view, Face camera |
+| Orbit style switch | The two-segment *Revit* \| *SketchUp* control under the View Cube that sets `OrbitStyle` (ADR 0028 §3) | Nav toggle, Mouse mode switch |
+| Properties palette | The Properties dock panel in Revit's layout: Type Selector, filter and *Edit Type*, then collapsible groups (`ParameterGroup`) of name / value rows (ADR 0029) | Inspector, Attribute panel, Property sheet |
+| Sub-element | A vertex, edge or face of the element being edited, picked in editing (Tab cycles face → edge → vertex) and moved, rotated or scaled with `move_geometry`, `rotate_geometry`, `scale_geometry` (ADR 0030 §2) | Component (for this), Subobject, Topology item |
+| Shape handle | The triangle edit handle at a planar face's centroid along its outward normal; dragging it moves the face, adjacent faces stretch (Revit massing shape handle; Push/Pull extrudes instead) (ADR 0030 §3) | Face grip, Arrow handle, Push handle |
+| Family freeform editing | Editing a loadable family's geometry freely from one of its instances, after a one-time warning that its geometry parameters are lost and every instance changes; the family link is kept (ADR 0030 §1) | Explode family, Convert to Form (for this), Bake |
 
 Adding a term requires adding it here first.
 

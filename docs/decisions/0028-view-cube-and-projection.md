@@ -1,6 +1,6 @@
 # 0028. View Cube parity with Revit, and Perspective / Orthographic views
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-30, owner approval; new 3D views orthographic)
 - **Date:** 2026-11-30
 - **Affects:** D-97 (this ADR, amends ADR 0010 §6 and ADR 0021 §1); 05-naming (View Cube,
   `OrbitStyle`, new terms *Orthographic*, *Orient to view*, *Orient to a plane*,

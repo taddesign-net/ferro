@@ -1,6 +1,6 @@
 # 0031. Local AI by default, and a Claude connection that stays working
 
-- **Status:** Proposed (owner decisions D1–D3 below are open)
+- **Status:** Accepted (2026-11-30, owner decisions D1–D3 below)
 - **Date:** 2026-11-30
 - **Affects:** D-100 (this ADR, amends ADR 0010 third amendment §3–§4 and fourth
   amendment §1–§2, §6); 05-naming (*Local AI* wording, new term *AI status*);
@@ -61,15 +61,18 @@ reproduced on a clean account; M7-25.1 confirms):
 ### 2. Local AI is the default
 
 1. **Installer** ships Ferro, `ferro-mcp` and the `llama-server` runtime for its platform
-   (decision **D1**); never model weights.
+   (owner D1); never model weights. The runtime download of the third amendment is
+   kept only as the repair path when the bundled binary is missing or fails its sha256.
 2. **First run**: after the Start screen appears, Ferro probes memory, GPU and disk and
    starts downloading the recommended model (9B / 4B / 2B, fourth amendment §6) in the
    background, with a one-line notice in the AI status: size, "Pause", "Choose another",
-   "Don't use local AI". No modal dialog. Consent model is decision **D2**.
+   "Don't use local AI". No modal dialog; the download starts without a click (owner D2).
 3. **Source**: the Hugging Face Hub, pinned `resolve/<commit>` URLs with size and sha256
    in the manifest (unchanged); resume, verify and pause as today. No new dependency: the
-   existing downloader stays (no `hf-hub` crate). An optional mirror list in the
-   manifest (same sha256) is tried after three failures (decision **D3**).
+   existing downloader stays (no `hf-hub` crate). Each model has a **mirror** URL in the
+   manifest (ModelScope, the same file pinned by revision, the same size and sha256),
+   tried after three failed attempts on Hugging Face; a resumed `.part` continues from
+   the mirror, and the checksum decides, never the source (owner D3).
 4. **Preference**: when the local model is ready, the AI Console uses it by default for
    chat; a connected external agent (Claude, Codex) still drives Ferro through Ferro Link
    as before. The user picks the default model in Settings → AI; the choice is saved.
@@ -87,15 +90,12 @@ reproduced on a clean account; M7-25.1 confirms):
   shows the reply and its latency on the card ("Tested 12:04 · 0.8 s"); *Test again*
   repeats it. A failed test keeps the chip red with the reason and *Restart local AI*.
 
-## Owner decisions
+## Owner decisions (2026-11-30)
 
-- **D1.** Runtime: (a, recommended) bundle `llama-server` in the installer (≈ 15–40 MB per
-  platform, MIT, no GitHub download at first run); or (b) download it at first run as now.
-- **D2.** First-run download: (a, recommended) starts automatically with the notice and
-  *Pause* / *Don't use local AI* (owner's request); or (b) one click "Download local AI
-  (5.7 GB)" first, safer on metered connections.
-- **D3.** Mirror when huggingface.co is slow or blocked: (a) add a mirror (e.g. ModelScope)
-  with the same sha256; (b, recommended for now) no mirror, Hugging Face only.
+- **D1.** Bundle `llama-server` in the installer.
+- **D2.** The model download starts automatically on first run.
+- **D3.** Hugging Face first, with a mirror fallback (the owner wrote "b" with this
+  description; the description is what was decided).
 
 ## Alternatives considered
 
