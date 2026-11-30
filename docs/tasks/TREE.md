@@ -1046,6 +1046,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - 5a integration (coordinator check 2026-11-28, `git merge-tree`, nothing merged): all 5a leaves done and verified. Merge order into `m7/wave5`: `w5/drawing-tools`, `w5/viewport-render`, `w5/bim-model`, `w5/interop`, `w5/ai-agents` (contains `w5/families`), `w5/qa-release`: the first five are clean; `w5/qa-release` has one add/add conflict in `qa/ui/draw_structure_roof_room.json`: take the `w5/qa-release` side (drawing-tools' script plus the review's `element_count` asserts). Then M7-20.10–.12 land at once, since the tests they fix fail on the merged tree.
   - 5b (after 5a is merged into `m7/wave5`)
   - [ ] M7-20.8 drawing-tools: Push/Pull also by press, drag and release (SketchUp), besides click, move, click; the same for Converted to Direct (M7-19.4, whose `verify:` says "drag its face"); a drag shorter than the click tolerance stays a click (found by qa-release in M7-20.5); small, so it lands before M7-7.13.8 starts (same `tools/**` files) · verify: qa-release
+    - note (2026-11-30): its drag becomes the pending result of ADR 0030 §4; done together with M7-24.5 if ADR 0030 is accepted first
     - accept: `cargo test -p ferro-app method_tests`; a new `ux_push_pull_by_drag -- --ignored` (press on a box top, drag 500 mm, release → one `push_pull_face`, height +500; a 2-pixel drag still starts the click mode); `ux_editing_a_wall_converts_it_on_the_first_push -- --ignored` also passes by drag; on screen: the M7-19.4 `verify:` line done by dragging
     ```
     Task: M7-20.8 Push/Pull by drag   Team: drawing-tools   Owner: @agent-drawing-tools
@@ -1145,6 +1146,83 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   Tests: both flips on door and window; one undo step
   Stable strings added: none
   ```
+
+- [ ] **M7-22 View Cube parity and Perspective / Orthographic** ([ADR 0028](../decisions/0028-view-cube-and-projection.md), owner request 2026-11-30 items 1–2) · order: .1 → (.2 ∥ .3) → .4 → .5 → .6 · verifier never the author
+  - [~] M7-22.1 coordinator: ADR 0028 (Proposed), leaves; on acceptance D-97 and glossary terms *Orthographic*, *Orient to view*, *Orient to a plane*, *Orbit style switch* @coordinator · branch `m7/coord-owner-1130`
+  - [ ] M7-22.2 viewport-render: the cube as a real 3D box (fixed perspective, shading, foreshortened labels, compass ring N/E/S/W, back faces culled); hit test and drawing share one projection (ADR 0028 §1) · may start before acceptance (bug fix) · verify: app-ui
+    - scope: `crates/ferro-app/src/ui/view_cube.rs`, `docs/tools/view-cube.md`, `docs/teams/viewport-render.md` (lesson) · must not touch: `ui/registry.rs` (app-ui)
+    - accept: `cargo test -p ferro-app view_cube` (new: vertical edges converge in a 30° pitch view; every sampled point of each of 26 regions hits that region; back faces never hit); ui-run screenshots at Home, Top, a corner and 0° / 30° / 45° orbits show a box, not a hexagon
+  - [ ] M7-22.3 viewport-render: Revit command set: adjacent-face triangles and roll arrows face-on, ring drag and letters, right-click context menu with *Go Home*, *Save View*, *Lock to Selection*, *Perspective* / *Orthographic*, *Set Current View as Home*, *Set View as Front*, *Reset Front*, *Orient to View ▸*, *Orient to a Direction ▸*, *Orient to a Plane…*, *Show Compass*, *Options…* (ADR 0028 §2); orbit style switch under the ring (§3) (blocked: ADR 0028 accepted) · verify: drawing-tools
+    - scope: `ui/view_cube.rs`, `camera.rs`, `ui/viewport.rs` (pick for *Orient to a Plane*; drawing-tools reviews) · registry entries handed to M7-22.4
+    - accept: `cargo test -p ferro-app view_cube` (roll ±90°, triangles only face-on, orient to a 30° face and a vertical face 5 km from the origin looks straight at it); ui-run: right-click the cube, each entry works with screenshots
+  - [ ] M7-22.4 app-ui: registry entries and keymap targets for every cube command (Type to Search synonym "Parallel Projection"); Ribbon View tab *Graphics* toggle Perspective / Orthographic; View Control Bar control runs the same entry; Settings → View Cube section (size, idle opacity, position, keep upright, snap to closest, fit on change) (blocked: M7-22.3) · verify: viewport-render
+    - scope: `ui/registry.rs`, `ui/ribbon.rs`, `ui/view_control_bar.rs`, `settings_window.rs`, `app_settings.rs`, `keymap.rs`
+    - accept: `cargo test -p ferro-app registry` (every cube command registered); ui-run: View tab toggle flips projection, Ctrl+Z restores it
+  - [ ] M7-22.5 viewport-render + drawing-tools reviewer: projection as view state: toggle is one `set_view` of `camera.projection`; plan and section views orthographic only (perspective disabled with reason); new 3D views orthographic; switch keeps target and visible height; orthographic zoom to cursor, no near clip, picking and `ferro-snap` with parallel rays from one ray function (ADR 0028 §4) (blocked: M7-22.4) · verify: drawing-tools
+    - scope: `camera.rs`, `render.rs`, `ui/viewport.rs`, `crates/ferro-app/src/app/views.rs` (app-ui reviews); `crates/ferro-snap/**` only through drawing-tools review
+    - accept: `cargo test -p ferro-app camera` (switch keeps visible height; parallel ray pick on a face 5 km out); `cargo test -p ferro-snap`; ui-run: draw a wall endpoint snap in an orthographic 3D view
+  - [ ] M7-22.6 qa-release: `qa/ui/verify_view_cube.json` (every ADR 0028 row, both projections, both orbit styles) by a non-author; corpus view with `projection: parallel`; `ferro-cli check` (blocked: M7-22.2–.5)
+- [ ] **M7-23 Properties palette in Revit's layout** ([ADR 0029](../decisions/0029-properties-palette-revit-layout.md), owner request 2026-11-30 item 3) · order: .1 → .2 → (.3 ∥ .4 ∥ .5) → .6
+  - [~] M7-23.1 coordinator: ADR 0029 (Proposed), leaves; on acceptance D-98 and glossary *Properties palette*, group names @coordinator · branch `m7/coord-owner-1130`
+  - [ ] M7-23.2 bim-model: `ParameterGroup` adds `Construction`, `Graphics`, `Phasing`, `Text`, `Mep`; `label()` (Revit UI names); built-in definitions regrouped (phases → Phasing); spec 03 (blocked: ADR 0029 accepted) · verify: interop
+    - scope: `crates/ferro-core/src/model/parameter_definition.rs`, `docs/foundation/03-*` · accept: `cargo test -p ferro-core parameter` (old JSON loads; every built-in key has a group; `label()` covers every variant)
+  - [ ] M7-23.3 app-ui: property grid layout of ADR 0029 §1–§4: Type Selector, filter + *Edit Type*, grouped framed collapsible sections, indented two-column name | value, shared splitter, Revit labels per field, fixed rows of `properties.rs` moved into groups, references by name (blocked: M7-23.2) · verify: bim-model
+    - scope: `ui/properties.rs`, `ui/property_grid.rs`, `ui/property_grid/**`, `ui/structure_props.rs`
+    - accept: `cargo test -p ferro-app property_grid` (new `every_row_has_a_group_and_a_readable_label`, M7-17.4 round trip still green); ui-run: select a wall: Constraints first, "Base Constraint = Level 1", "Unconnected Height = 3000", groups collapse and stay collapsed
+  - [ ] M7-23.4 app-ui: Material panel and material editor in Material Browser tabs (Identity · Graphics · Appearance · Physical · Thermal · Cost · Environmental), each a grouped grid (ADR 0029 §5) (blocked: M7-23.3) · verify: bim-model
+    - scope: `material_editor.rs`, `ui/materials.rs` · accept: `cargo test -p ferro-app material`; ui-run: open a material, every tab shows named rows; editing λ still changes the wall type U-value
+  - [ ] M7-23.5 interop: Revit add-in and IFC map the new groups (`Phasing`, `Construction`, `Graphics`, `Text`, `Mechanical`) (blocked: M7-23.2) · verify: bim-model
+    - accept: `cargo test -p ferro-revit`, `cargo test -p ferro-io ifc`; C# builds in CI
+  - [ ] M7-23.6 qa-release: `qa/ui/verify_properties_revit.json` on a wall, floor, door, column, room and a mixed selection, screenshots side by side with the Revit reference list in ADR 0029 §4 (blocked: M7-23.3–.5)
+- [ ] **M7-24 Freeform editing on every element** ([ADR 0030](../decisions/0030-freeform-editing-on-every-element.md), owner request 2026-11-30 item 4) · order: .1 → (.2 ∥ .3) → (.4 ∥ .5 ∥ .6) → .7 → .8 → .9; tool gaps .10–.13 after (owner D4)
+  - [~] M7-24.1 coordinator: ADR 0030 (Proposed, owner D1–D4), tool gap list (§8), leaves; on acceptance D-99, glossary *Sub-element*, *Shape handle*, *Pending result*, verbs of §8 @coordinator · branch `m7/coord-owner-1130`
+  - [ ] M7-24.2 drawing-tools: audit, no code: run each row of ADR 0030 §8 and owner item 4 a–d on a wall, floor, column and Form in the app; record works / partly / missing with screenshots in `docs/tools/` briefs; reports what M7-19.4 already covers · may start now · verify: qa-release
+    - accept: a table per tool in the briefs, each line with a screenshot path under `ui-out/`; gaps filed back to the coordinator
+  - [ ] M7-24.3 bim-model: `set_geometry_source` direct for columns, beams, foundations, stairs, railings (category and type kept, quantities from the solid); family instances and MEP curves per owner D1 (blocked: ADR 0030 accepted) · verify: core-geometry
+    - scope: `crates/ferro-core/src/ops/geometry_source.rs`, tests · accept: `cargo test -p ferro-core geometry_source` (each new body converts and reverts in one undo step; a column's volume equals its solid)
+  - [ ] M7-24.4 drawing-tools: sub-element editing (ADR 0030 §2): pre-highlight vertex / edge / face, Tab cycling, click / Shift / Ctrl / box / double-click / triple-click selection, Move / Rotate / Scale on sub-selections, arrow-key axis locks and edge-parallel lock (blocked: ADR 0030 accepted; rotate / scale geometry need M7-24.7) · verify: core-geometry
+    - scope: `crates/ferro-app/src/tools/**`, `crates/ferro-snap/**`, `ui/viewport.rs` pick dispatch (viewport-render reviews)
+    - accept: `cargo test -p ferro-app tools::` (new `ux_tab_cycles_face_edge_vertex`, `ux_move_edge_along_its_own_axis`, `ux_arrow_locks_xyz`); ui-run: double-click a wall, Tab to a top corner, move it 500 mm up on Z
+  - [ ] M7-24.5 drawing-tools: pending result (ADR 0030 §4) for Push/Pull, Move, shape handles, Rotate, Scale drags; includes M7-20.8 (drag); Ctrl new starting face; double-click repeats last distance (blocked: owner D2) · verify: qa-release
+    - accept: `cargo test -p ferro-app method_tests`; `ux_push_pull_drag_waits_then_typed_value_commits`, `ux_esc_after_drag_commits_nothing`, `ux_new_tool_commits_pending_as_dragged`
+  - [ ] M7-24.6 drawing-tools + core-geometry: draw on a face splits it for every Line / Arc variant / Rectangle / Circle / Polygon on Direct elements and Forms; arcs stay one curve edge (ADR 0030 §5); core-geometry adds arc imprint if the audit finds it missing (blocked: M7-24.2) · verify: kernel
+    - scope: drawing-tools `tools/**`; core-geometry `algo/imprint.rs`, `ops/form_commands.rs` (split as two PRs if both change)
+    - accept: `cargo test -p ferro-core imprint` (edge-to-edge arc splits a face; 0° / 30° / 45° faces; 5 km); ui-run: arc across a wall face, Push/Pull one half 300 mm
+  - [ ] M7-24.7 core-geometry: `rotate_geometry`, `scale_geometry` (sub-element transforms) and auto-fold of bent faces into soft triangles if owner D3 = a; codes for a refused fold (blocked: ADR 0030 accepted, D3) · verify: kernel
+    - scope: `ops/form_commands.rs`, `ops/form_tests.rs`, `topo/**` · accept: `cargo test -p ferro-core form` (vertex move on a box top folds into two triangles; fold refused cleanly when it would self-intersect)
+  - [ ] M7-24.8 drawing-tools: shape handles on every planar face, along the face normal, moving the face with `move_geometry` (adjacent faces stretch), replacing the FormFace bounding-box grips (ADR 0030 §3) (blocked: M7-24.5) · verify: qa-release
+    - scope: `ui/handles.rs`, `tools/**` · accept: `cargo test -p ferro-app handles`; ui-run: drag a 30° face handle of a Form 200 mm, face count unchanged
+  - [ ] M7-24.9 app-ui: Ribbon creates BIM elements, Tool Strip holds shape tools (ADR 0030 §7); registry test that no shape tool sits in a Ribbon create panel (blocked: ADR 0030 accepted) · verify: drawing-tools
+    - scope: `ui/ribbon.rs`, `ui/tool_strip.rs` (layout), `ui/registry/**` · accept: `cargo test -p ferro-app registry`; ui-run screenshots of each Ribbon tab and the Tool Strip
+  - [ ] M7-24.10 drawing-tools: tool gaps without new kernel work: Freehand, Rotated Rectangle, Flip Along, Protractor, Axes, Tape guides and rescale, Paint modifiers (ADR 0030 §8); bim-model registers `create_guide`, ai-agents its schema (blocked: owner D4, M7-24.4) · verify: qa-release
+  - [ ] M7-24.11 kernel → bim-model → drawing-tools → ai-agents: Follow Me, Intersect Faces, Outer Shell, Trim, Split, thicken, 3D edge fillet / chamfer (`follow_me`, `intersect_faces`, `outer_shell`, `trim_forms`, `split_forms`, `thicken_faces`, `fillet_edges`, `chamfer_edges`); one child leaf per verb when started (blocked: owner D4, ADR 0030 accepted) · verify: core-geometry
+  - [ ] M7-24.12 drawing-tools + bim-model: soften / smooth / hide edges (`soften_edges`, Eraser Ctrl / Shift), 3D Text into a Form, *Clean up* (merge coplanar faces), faces from closed edges (blocked: owner D4) · verify: qa-release
+  - [ ] M7-24.13 viewport-render + drawing-tools: Zoom Window, Previous view, Position Camera, Walk, Look Around; select by type / material in editing (blocked: owner D4) · verify: app-ui
+  - [ ] M7-24.14 qa-release: `qa/ui/verify_freeform.json` covering owner items 4a–4d and 4f on a wall, floor, column and Form, by a non-author; corpus script with Direct columns and folded faces; `ferro-cli check` (blocked: M7-24.3–.9)
+- [ ] **M7-25 AI: Claude connection that stays working, local AI by default** ([ADR 0031](../decisions/0031-local-ai-by-default.md), owner request 2026-11-30 item 5, priority) · order: (.1 ∥ .2) now → .3 → (.4 ∥ .5) → .6 → .7
+  - [~] M7-25.1 coordinator: ADR 0031 (Proposed, owner D1–D3), leaves; on acceptance D-100 and glossary *AI status* @coordinator · branch `m7/coord-owner-1130`
+  - [ ] M7-25.2 ai-agents: bug "connecting Claude does not work": reproduce on a clean macOS account and on the owner's Mac, confirm the root cause (evidence in ADR 0031 Context: Claude Desktop entry points at a dev `ferro-mcp` with a deleted ui-run scratch `FERRO_HOME`), fix: no registration from test runs (§1.1), config health check and *Repair* (§1.2), success only after a real agent call (§1.4); lesson in `docs/teams/ai-agents.md` · may start now (bug, §1.1–§1.2 do not wait for acceptance) · verify: qa-release
+    ```
+    Task: M7-25.2 Claude connection root cause and repair   Team: ai-agents   Owner: (not assigned)
+    ADR / spec: ADR 0031 §1, ADR 0010 fourth amendment §1–§2   New term/code/verb/format? no
+    Scope (may touch): crates/ferro-app/src/ui/ai/**, crates/ferro-app/src/link.rs, crates/ferro-mcp/**, docs/teams/ai-agents.md
+    Must not touch: scripts/ui-run (qa-release, M7-25.3), ui/status.rs layout (app-ui reviews)
+    Inputs from: owner's Mac state 2026-11-30 (claude_desktop_config.json modified 22:47, .bak of 2026-11-28 kept)
+    Outputs to: qa-release: clean-account test (M7-25.7); app-ui: status chip data (M7-25.5)
+    Acceptance: cargo test -p ferro-app connect (new: registration_refused_in_test_runs, stale_desktop_entry_is_detected, repair_rewrites_and_keeps_bak); on screen on the owner's Mac: AI panel shows "Claude Desktop · needs repair", Repair, restart Claude Desktop, ask "list Ferro levels" → answer from the open model
+    Tests: entry with missing binary; missing FERRO_HOME; other servers kept; Claude Code CLI absent
+    Stable strings added: none
+    Lessons hit / new lesson for team doc: a test run of the app wrote the user's real agent config
+    ```
+  - [ ] M7-25.3 qa-release: `scripts/ui-run` runs with a scratch `HOME` (and `APPDATA` on Windows) so no agent config is touched; lesson in `docs/teams/qa-release.md` · may start now · verify: ai-agents
+    - accept: `scripts/ui-run qa/ui/<any>.json` leaves `~/Library/Application Support/Claude/` and `~/.claude.json` unchanged (checksum before / after in the script's log)
+  - [ ] M7-25.4 ai-agents: local AI by default (ADR 0031 §2): first-run background download of the recommended model, notice with *Pause* / *Choose another* / *Don't use local AI*, local preferred for the AI Console when ready, default model in Settings → AI, licences in the manifest and *About models* (blocked: ADR 0031 accepted, owner D2–D3) · verify: qa-release
+    - scope: `crates/ferro-app/src/local_ai/**`, `ui/ai/**`, `ai.rs` · accept: `cargo test -p ferro-app local_ai` (first-run state machine: probe → download → verify → start; pause / resume across restarts; "don't use" persists)
+  - [ ] M7-25.5 ai-agents + app-ui: AI status chip in the status bar and status card with the automatic test message, latency, *Test again*, *Restart local AI*, per-agent lines including "needs repair" (ADR 0031 §3) (blocked: M7-25.2, M7-25.4) · ai-agents owns the state and card, app-ui the chip in `ui/status.rs` · verify: qa-release
+    - accept: `cargo test -p ferro-app ai::status`; ui-run: fresh `FERRO_HOME` with the 2B model pre-seeded → chip "ready", card "Tested · OK"
+  - [ ] M7-25.6 qa-release: packaging: `llama-server` per platform in the installer if owner D1 = a, llama.cpp licence in notices, `ferro.mcpb` Desktop Extension built and signed with the app (blocked: ADR 0031 accepted, D1) · verify: ai-agents
+    - scope: `packaging/**`, `.github/**` · accept: CI artefacts contain `llama-server` and `ferro.mcpb`; installer size reported in the PR
+  - [ ] M7-25.7 qa-release: clean-account end to end: install → first run downloads (2B under `FERRO_E2E_LOCAL`) → chip ready → test message OK; Claude Code and Claude Desktop connected in one click each and a tool call creates a wall; by a non-author (blocked: M7-25.2–.6)
 
 ## Later (from the foundation review)
 
