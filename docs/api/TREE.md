@@ -68,7 +68,7 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `history_key` — The undo / redo shortcut among `events`, if one was pressed: Z with the
 - fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
 - fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
-- fn `tool_step_label` — The step name for command `name` run by drawing tool `tool`, when the
+- fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
 - struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
 - fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
