@@ -673,7 +673,8 @@ impl FerroApp {
     }
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
-        let label = history::tool_step_label(cmd.name(), self.tool.kind);
+        let method = self.tool.method().map(|m| m.key);
+        let label = history::tool_step_label(cmd.name(), self.tool.kind, method);
         self.run_as(cmd, label)
     }
 
@@ -1037,7 +1038,8 @@ impl FerroApp {
     /// Run several commands of one tool use as one undo step; all or none.
     pub(crate) fn run_all(&mut self, cmds: Vec<AnyCommand>) -> bool {
         let name = cmds.first().map(|c| c.name()).unwrap_or("commands");
-        let name = history::tool_step_label(name, self.tool.kind).unwrap_or(name);
+        let method = self.tool.method().map(|m| m.key);
+        let name = history::tool_step_label(name, self.tool.kind, method).unwrap_or(name);
         let opened = self.session.begin_group(name, self.ctx());
         let before = self.selection.clone();
         let mut added = Vec::new();
