@@ -45,7 +45,10 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   every step and assert passed. **Read the PNGs**: a passing log is not a
   correct screen.
 - Under the hood: `FERRO_UI_SCRIPT=<script.json> FERRO_UI_OUT=<dir> ferro`, with a
-  scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
+  scratch `FERRO_HOME` and a scratch `HOME` (`APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`),
+  so no agent config is written; the log ends with the checksums of the real Claude Desktop,
+  Claude Code and Codex configs before and after. Never run the app for a test without
+  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
   scroll or View Cube animation runs; `timeout_s` for downloads and local
@@ -118,6 +121,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - eab2de2: the scenario list went stale after a rebase. Re-run it after every rebase.
 - M7 QA (modify): egui popups (type-to-search, the undo list) fade in over egui's animation time, and a script's frames are a few ms each, so a screenshot 5 or 30 frames after opening one shows it almost transparent. Wait about 200 frames before a popup screenshot. `undo_label` / `redo_label` compare the name people read ("Move"), not the command id.
 - M7-20.5 (verify sweep): Push/Pull picks the face under the last hover, so `move` to the face and wait a few frames before the `click`, or the click lands on whatever was hovered before (a wall edge). Its sequence is click, move, click (or a typed value): a `drag` does nothing. The Manage windows (Phases, Project Parameters, Load Family, Tag All) record no drawn ids, so scripts click them by window points at the default window size; keep the script at that size. Create commands read as short names in `undo_label` (`create_grid` → "Grid").
+- M7-25.3: a UI run with only a scratch `FERRO_HOME` still found agent configs through the real `HOME`, and `qa/ui/ai_connect_claude.json` (Add Ferro to Claude Code / Claude Desktop) can write the real `claude_desktop_config.json` and Claude Code user config; the owner's Claude Desktop config was rewritten on 2026-11-30. `scripts/ui-run` now gives the app a scratch `HOME`, `APPDATA`, `LOCALAPPDATA` and `XDG_CONFIG_HOME` and logs the real configs' checksums. Any test that starts the app or `ferro-mcp` registration isolates every directory the app derives from the environment, not only `FERRO_HOME`.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.
