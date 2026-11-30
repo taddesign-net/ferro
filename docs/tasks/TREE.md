@@ -1230,6 +1230,61 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - scope: `packaging/**`, `.github/**` · accept: CI artefacts contain `llama-server` and `ferro.mcpb`; installer size reported in the PR
   - [ ] M7-25.7 qa-release: clean-account end to end: install → first run downloads (2B under `FERRO_E2E_LOCAL`) → chip ready → test message OK; Claude Code and Claude Desktop connected in one click each and a tool call creates a wall; by a non-author (blocked: M7-25.2–.6)
 
+## M8 Closed core, project setup, site and analysis (owner requests 2026-11-30 #2 and C)
+
+Order: M7-25 first (priority), then M7-22..M7-24 close; M8-1 (the cut) before any M8-3..M8-5 code so the new algorithms are never public (ADR 0032 D5a). Research and spikes (M8-3.2, M8-4.2) may run earlier: they write docs and `spikes/` only. Verifier is never the author. Nothing on GitHub changes before the owner accepts ADR 0032.
+
+- [ ] **M8-1 Closed core, open extensions** ([ADR 0032](../decisions/0032-closed-core-open-extensions.md), Proposed: owner D1–D6) · no GitHub change until accepted
+  - [~] M8-1.1 coordinator: ADR 0032 with options A / B / C; on acceptance D-101, AGENTS.md ("open-source" → closed core, open extensions), team docs' owned paths marked closed / open @coordinator · branch `m7/coord-owner-1130`
+  - [ ] M8-1.2 qa-release: licence audit of every dependency for closed distribution (`cargo deny` licences; `solidcore` git dependency checked explicitly; NOTICE file for MIT / Apache crates) · may start now (report only) · verify: kernel
+    - accept: `cargo deny check licenses` config in the PR; a table of every non-MIT / Apache / BSD licence with its crate and the decision
+  - [ ] M8-1.3 qa-release: private repository and the export: `scripts/export_open.py` (allow-list of open paths), CI guard failing on a closed path or a secret, `last-mpl-core` tag plan (blocked: ADR 0032 accepted) · verify: coordinator
+  - [ ] M8-1.4 interop: `ferro-format` crate (serde types of `.fro` and the change format, no algorithms) split from `ferro-core::model`, if owner D2 = open (blocked: ADR 0032 accepted) · verify: bim-model
+  - [ ] M8-1.5 ai-agents: `ferro-mcp` as a thin Ferro Link client buildable without the closed crates, if owner D4 = open; Python SDK tests against a binary Ferro (blocked: ADR 0032 accepted) · verify: qa-release
+  - [ ] M8-1.6 qa-release: public CI on the open subset against binary releases; private CI unchanged; `Cargo.toml` licence fields (`LicenseRef-Ferro-EULA`, `publish = false`) (blocked: M8-1.3–.5) · verify: ai-agents
+  - [ ] M8-1.7 coordinator: README, CONTRIBUTING, AGENTS.md, team docs rewritten; ADR number clash (main's `0010-open-core-and-marketplace.md` vs this branch's `0010-workspace-ui.md`) renumbered at merge; EULA draft for the owner (blocked: ADR 0032 accepted)
+- [ ] **M8-2 New Project wizard** ([ADR 0033](../decisions/0033-new-project-wizard.md), Proposed) · order: .1 → .2 → (.3 ∥ .4) → .5 → .6
+  - [~] M8-2.1 coordinator: ADR 0033; on acceptance D-102, glossary *New Project wizard*, *Project information* @coordinator · branch `m7/coord-owner-1130`
+  - [ ] M8-2.2 bim-model: `ProjectInfo` fields of ADR 0033 §2 and `set_project_info` (one undo step), spec 03 (blocked: ADR 0033 accepted) · verify: interop
+    - accept: `cargo test -p ferro-core project_info` (old files load; every field round-trips; undo restores)
+  - [ ] M8-2.3 interop: format note or bump; IFC `IfcProject` / `IfcBuilding` / `IfcPostalAddress`; Revit `ProjectInfo` built-ins (blocked: M8-2.2) · verify: bim-model
+  - [ ] M8-2.4 ai-agents: `set_project_info` schema and `gen_python` (blocked: M8-2.2) · verify: bim-model
+  - [ ] M8-2.5 app-ui: the four-page wizard (template and units, levels table with the ceiling-level note, project information, site page placeholder until M8-3.5), Project Information window on the Manage tab; one undo group on *Create* (blocked: M8-2.2) · verify: qa-release
+    - accept: `cargo test -p ferro-app wizard` (5 levels named Level 1…5 at 3300 mm steps; *Create now* on page 1 gives the template only; one undo empties the document); ui-run screenshots of each page
+  - [ ] M8-2.6 qa-release: `qa/ui/verify_new_project.json` by a non-author; corpus file with project info (blocked: M8-2.3–.5)
+- [ ] **M8-3 Site: map, geolocation, site boundary, context** ([ADR 0034](../decisions/0034-site-geolocation-and-context.md), Proposed) · needs M7-7.9.1 Toposolid, M7-7.9.2 base / survey point, M7-7.9.3 planting, M7-7.9.5 property line, M5-4.5 image textures · order: .1 → (.2 ∥ prerequisites) → .3 → (.4 ∥ .5 ∥ .6) → .7 → .8
+  - [~] M8-3.1 coordinator: ADR 0034; on acceptance D-103, glossary *Site map*, *Site boundary*, *Geolocation*, *Context*, *Context building*, *Geodata source*, *Attribution*; dependency ADR for `ferro-geo` crates when M8-3.2 names them @coordinator
+  - [ ] M8-3.2 interop: research, no product code: compare keyless imagery, DEM, building (with heights) and tree sources for Vietnam and 3 other regions against tad-sitemap's set; licence and terms for desktop use; accuracy and freshness samples; a source table proposal · may start now (docs and `spikes/geo-sources/` only) · verify: coordinator
+    - accept: `docs/review/geo-sources.md` with a table per data kind (source, licence, attribution text, keyless?, max zoom / resolution, date, terms allow desktop app?, sample screenshots for 4 sites)
+  - [ ] M8-3.3 interop: `ferro-geo` crate: tile fetch and cache, DEM decode and ground filter (port of `SiteCompute`), buildings from OSM / Overture with heights and merge, canopy trees, geocoding, local tangent plane projection; recorded fixtures, no network in tests (blocked: ADR 0034 accepted, M8-3.2, ADR 0032 D5) · verify: core-geometry
+    - accept: `cargo test -p ferro-geo` (projection error < 0.1 m at 2 km; Terrarium decode; building height from `building:levels`; centroid de-duplication; offline fixtures)
+  - [ ] M8-3.4 bim-model: context building command (`create_context_buildings`: footprints + heights → Forms in `Forms` with `source`, `source_id`, phase Existing), *Refresh* / *Remove context* as one undo group (blocked: M8-3.3, M7-7.9.1) · verify: interop
+  - [ ] M8-3.5 app-ui: site map page (wizard page 4 and Manage → *Site*): slippy map, search, pin, north, attribution always visible, *Skip*; radius picker and *Bring context* (blocked: M8-3.3) · verify: qa-release
+  - [ ] M8-3.6 drawing-tools: property-line tools as Revit (sketch lines / arcs / pick, closed-loop check; distances and bearings table with misclose) (blocked: M7-7.9.5) · verify: bim-model
+  - [ ] M8-3.7 ai-agents: schemas for the new commands; `bring_site_context` agent flow (blocked: M8-3.4) · verify: qa-release
+  - [ ] M8-3.8 qa-release: end to end on recorded fixtures: wizard → Da Nang pin → boundary by bearings → context in < 30 s; screenshots; by a non-author (blocked: M8-3.3–.7)
+- [ ] **M8-4 Analysis: sun, wind, walkthrough, point cloud** ([ADR 0035](../decisions/0035-analysis-and-tad-tools-port.md), Proposed) · order: .1 → .2 spike → sun (.3, .4) → wind (.5, .6) → walkthrough .7 → point cloud (.8, .9) → .10
+  - [~] M8-4.1 coordinator: ADR 0035; on acceptance D-104, glossary *Sun study*, *Sun hours*, *Wind analysis*, *Analysis grid*, *Analysis result*, *Walkthrough*, *Point cloud*; team for `ferro-analysis` (owner decision) @coordinator
+  - [ ] M8-4.2 viewport-render: spike `spikes/lbm-wgpu/`: port the D3Q19 LBM-LES step to WGSL compute, cube benchmark Cp against tad-windflow's result, MLUPS on the owner's Mac · may start now (spike, own workspace) · verify: core-geometry
+  - [ ] M8-4.3 analysis team: `ferro-analysis` sun: NOAA position, ASHRAE sky, Tregenza SVF, analysis grid on faces, CPU sun hours (blocked: ADR 0035 accepted, ADR 0032 D5) · verify: core-geometry
+    - accept: sun position within 0.3° of NOAA tables for Hanoi, Da Nang, Ho Chi Minh City, Oslo on 4 dates; sun hours of a flat open grid = day length ± 10 min
+  - [ ] M8-4.4 viewport-render + app-ui: live shadows, sun path, date / time in the View Control Bar, sun hours / irradiance overlays with legend, shadow video (blocked: M8-4.3) · verify: qa-release
+  - [ ] M8-4.5 analysis team + viewport-render: wind urban mode in `ferro-analysis::gpu` from the spike; voxelisation of model + context; outputs particles, slices, Lawson comfort, facade Cp (blocked: M8-4.2, M8-3.4) · verify: core-geometry
+  - [ ] M8-4.6 wind indoor mode (ports, fans, heat) (blocked: M8-4.5) · verify: qa-release
+  - [ ] M8-4.7 viewport-render: walkthrough mode (gravity, step-up, eye height), sky and IBL; shared with M7-24.13 *Walk* / *Look Around* · verify: drawing-tools
+  - [ ] M8-4.8 interop: `ferro-pointcloud`: LAS / LAZ into an octree cache (E57 later), dependency ADR first · verify: viewport-render
+  - [ ] M8-4.9 viewport-render + drawing-tools: EDL point rendering; plane and cylinder fit tools creating walls, floors, columns, pipes (blocked: M8-4.8) · verify: bim-model
+  - [ ] M8-4.10 qa-release: UI scripts and corpus for sun, wind, walkthrough and point cloud by a non-author (blocked: M8-4.3–.9)
+- [ ] **M8-5 tad-tools productivity tools** (ADR 0035 §7) · one child leaf per tool when started, team per row · after M8-4.3
+  - [ ] M8-5.1 app-ui: annotation align / distribute / untangle (tags, text notes) · verify: drawing-tools
+  - [ ] M8-5.2 app-ui + ai-agents: text tools (case, numbering, find and replace, join) on text notes and parameters · verify: bim-model
+  - [ ] M8-5.3 core-geometry: BoundaryFill (planar arrangement, click inside → region) for floors, ceilings and filled regions when they exist · verify: kernel
+  - [ ] M8-5.4 bim-model: split floors / ceilings by lines, walls / columns by level, beams by grids · verify: core-geometry
+  - [ ] M8-5.5 drawing-tools: scatter on curves, faces and terrain; face tiling patterns (rectangle, rhomboid, hexagon, octagon, triangle, zig, arrows) and roof tiling · verify: families
+  - [ ] M8-5.6 qa-release: model doctor checks (duplicate marks, wall gaps, wrong levels, off-axis, overlapping lines) in `ferro-cli check` · verify: bim-model
+  - [ ] M8-5.7 interop: CAD (DWG / DXF) to BIM by layers (walls, doors, columns, grids…), dependency ADR for a DXF / DWG reader first · verify: bim-model
+  - note: later, when sheets exist: sheets, printing, PDF tools, shop drawings, revision clouds; not ported: KeyLockCeiling, Revit-only fixes, TaD Assistant
+
 ## Later (from the foundation review)
 
 - [ ] Reality data: point clouds (E57, LAS / LAZ → COPC), splats, scan-to-BIM (F7)
