@@ -1214,7 +1214,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Stable strings added: none
     Lessons hit / new lesson for team doc: a test run of the app wrote the user's real agent config
     ```
-  - [~] M7-25.3 qa-release: `scripts/ui-run` runs with a scratch `HOME` (and `APPDATA` on Windows) so no agent config is touched; lesson in `docs/teams/qa-release.md` · may start now · verify: ai-agents @agent-qa-release · branch `m7/qa-ui-run-home`
+  - [x] M7-25.3 qa-release: `scripts/ui-run` runs with a scratch `HOME` (and `APPDATA` on Windows) so no agent config is touched; lesson in `docs/teams/qa-release.md` · may start now · verify: ai-agents @agent-qa-release · branch `m7/qa-ui-run-home` · 00ed468
     - accept: `scripts/ui-run qa/ui/<any>.json` leaves `~/Library/Application Support/Claude/` and `~/.claude.json` unchanged (checksum before / after in the script's log)
   - [ ] M7-25.4 ai-agents: local AI by default (ADR 0031 §2): first-run background download of the recommended model, notice with *Pause* / *Choose another* / *Don't use local AI*, local preferred for the AI Console when ready, default model in Settings → AI, licences in the manifest and *About models* (blocked: ADR 0031 accepted, owner D2–D3) · verify: qa-release
     - scope: `crates/ferro-app/src/local_ai/**`, `ui/ai/**`, `ai.rs` · accept: `cargo test -p ferro-app local_ai` (first-run state machine: probe → download → verify → start; pause / resume across restarts; "don't use" persists)
