@@ -28,7 +28,7 @@ mod trim;
 
 pub use error::AlgoError;
 pub use extrude::{extrude_profile, ExtrudeFaces};
-pub use imprint::{imprint_face, Imprinted};
+pub use imprint::{imprint_curves, imprint_face, Imprinted};
 pub use kernel::{BooleanOp, FaceSource, Kernel, KernelError, KernelResult};
 pub use kernel_result::{assemble_kernel_result, KernelFace};
 pub use mesh::{body_mesh, triangulate_face, Mesh};

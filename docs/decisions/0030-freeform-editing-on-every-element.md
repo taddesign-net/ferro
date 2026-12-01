@@ -255,3 +255,35 @@ build `4f21179`) found conflicts and unstated details. Decisions:
    with a view (SketchUp keeps axes in the model) needs a `View` field and is left for a
    later ADR if users ask.
 
+## Amendment 2 (2026-12-01, coordinator, `CurveEdge`, from core-geometry for M7-24.6.1)
+
+`topo::Body` edges are straight segments and a body has no per-edge data, so "an arc stays
+one curve edge" (§5, amendment 1 §4) needs new body state. Accepted as proposed by
+core-geometry:
+
+1. **Term `CurveEdge`**: a run of body edges that facet one exact curve (an `Arc` today),
+   kept with that curve; picked, snapped and dimensioned as one edge. Non-synonyms: Welded
+   edge, Polyline edge, Edge group, Smooth edge (soft edges stay the separate flag of
+   M7-24.7).
+2. **Data.** `Body.curve_edges: BTreeMap<CurveEdgeId, CurveEdge { curve: Curve, edges:
+   Vec<EdgeId> }>`, file key **`curve_edges`** (stable string), `#[serde(default,
+   skip_serializing_if = "BTreeMap::is_empty")]`: additive, old files load unchanged.
+   `CurveEdgeId` comes from the body's single id counter (D-25) and is never reused.
+   interop reviews the format and records whether `FORMAT_VERSION` moves (expected: no
+   bump, an additive key with a default).
+3. **Rules** (core-geometry, `topo/body.rs`, `algo/imprint.rs`):
+   - facets follow `Curve::tessellate()` with the facet `TessellationSpec` (ADR 0014),
+     unless the tool gives a segment count (amendment 1 §7);
+   - `Body::rebuild` keeps a `CurveEdge` while all its edges survive, and drops it
+     otherwise (its edges become plain edges);
+   - an imprint that cuts a `CurveEdge` splits it in two with `Arc::sub_arc`, reported in
+     `Lineage` as created with the parent;
+   - `Body::validate` checks that the edges are contiguous and that their vertices lie on
+     the curve within `VERTEX_TOL`.
+4. **API.** `algo::imprint_curves(body, face, &CurveChain)` (lines and arcs). The
+   `imprint_face` command gains an optional `curves: CurveChain` beside `points`, exactly
+   one of the two (both or neither is refused by `AnyCommand::from_tool` as bad arguments,
+   the existing path; no new failure code); the MCP schema gains `curves` (ai-agents leaf).
+5. **References.** An `EdgeReference` (ADR 0027) to an edge of a `CurveEdge` resolves to
+   the `CurveEdge`. `snap_body` in the kernel snaps to the exact arc (later kernel leaf).
+

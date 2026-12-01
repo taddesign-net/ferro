@@ -7,6 +7,7 @@
 //!   Open bodies (sheets, SketchUp-style loose faces) are valid Form geometry.
 
 mod body;
+mod curve_edge;
 mod error;
 mod ids;
 mod lineage;
@@ -14,7 +15,8 @@ mod lineage;
 #[cfg(test)]
 pub(crate) use body::tests_support;
 pub use body::{Body, Face, FaceSpec, HalfEdge, Loop, Vertex};
+pub use curve_edge::CurveEdge;
 pub use error::TopoError;
 pub(crate) use ids::de_u64;
-pub use ids::{EdgeId, FaceId, HalfEdgeId, LoopId, VertexId};
+pub use ids::{CurveEdgeId, EdgeId, FaceId, HalfEdgeId, LoopId, VertexId};
 pub use lineage::Lineage;
