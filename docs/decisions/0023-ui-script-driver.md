@@ -115,3 +115,18 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
   as `ribbon:<id>`, `tool_strip:<id>` or `quick_access:<id>`.
 - **Covered targets.** `click_registry` fails when another window or popup
   is drawn over the centre of its target, instead of clicking that window.
+
+## Amendment 2 (2026-12-01, press / hold / release)
+
+For commit-on-release drags (ADR 0030 §4) a script must hold a button across steps. Step
+kinds only, no new term:
+
+- `press` (`at`: a position, `button`: `primary` default / `secondary` / `middle`,
+  `modifiers` optional) moves the pointer to `at` and presses the button; it stays held.
+- `move` while a button is held drags with the button down; `key`, `text`, `assert` and
+  `screenshot` run while held (typed values and Esc reach the tool).
+- `release` (`at`, `button`) moves to `at` and releases.
+- `press` + `move` + `release` produce the same events as `drag`.
+- `wait_idle` does not wait on a drag the script itself holds.
+- A script that ends with a button still held fails with the step number.
+- "Nothing committed while held" is checked with the existing undo-label `assert`.
