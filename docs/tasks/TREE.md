@@ -1165,7 +1165,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-22.6 qa-release: `qa/ui/verify_view_cube.json` (every ADR 0028 row, both projections, both orbit styles) by a non-author; corpus view with `projection: parallel`; `ferro-cli check` (blocked: M7-22.2–.5)
 - [ ] **M7-23 Properties palette in Revit's layout** ([ADR 0029](../decisions/0029-properties-palette-revit-layout.md), owner request 2026-11-30 item 3) · order: .1 → .2 → (.3 ∥ .4 ∥ .5) → .6
   - [x] M7-23.1 coordinator: ADR 0029 accepted 2026-11-30 with the owner's decisions; D-98 and glossary *Properties palette*; leaves @coordinator · branch `m7/coord-owner-1130`
-  - [~] M7-23.2 @agent-bim-model bim-model: `ParameterGroup` adds `Construction`, `Graphics`, `Phasing`, `Text`, `Mep`; `label()` (Revit UI names); built-in definitions regrouped (phases → Phasing); spec 03 · verify: interop
+  - [x] M7-23.2 bim-model: `ParameterGroup` adds `Construction`, `Graphics`, `Phasing`, `Text`, `Mep`; `label()` (Revit UI names); built-in definitions regrouped (phases → Phasing); spec 03 @agent-bim-model · dcb87ef, da8998f · verify: interop
     - scope: `crates/ferro-core/src/model/parameter_definition.rs`, `docs/foundation/03-*` · accept: `cargo test -p ferro-core parameter` (old JSON loads; every built-in key has a group; `label()` covers every variant)
   - [ ] M7-23.3 app-ui: property grid layout of ADR 0029 §1–§4: Type Selector, filter + *Edit Type*, grouped framed collapsible sections, indented two-column name | value, shared splitter, Revit labels per field, fixed rows of `properties.rs` moved into groups, references by name (blocked: M7-23.2) · verify: bim-model
     - scope: `ui/properties.rs`, `ui/property_grid.rs`, `ui/property_grid/**`, `ui/structure_props.rs`
