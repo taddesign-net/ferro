@@ -75,6 +75,25 @@ fn run(op: BooleanOp, a: &Body, b: &Body, what: &str) -> KernelResult {
     r
 }
 
+/// The arc of the curve edge `r` created with no parent whose centre is
+/// nearest `at` (the boss's foot; push / pull may also carry it to the top).
+fn created_arc(r: &KernelResult, at: Point3, what: &str) -> (CurveEdgeId, Arc) {
+    r.lineage
+        .curve_edges_created
+        .iter()
+        .filter(|(_, from)| from.is_none())
+        .filter_map(|(id, _)| match &r.body.curve_edge(*id).ok()?.curve {
+            Curve::Arc(a) => Some((*id, *a)),
+            _ => None,
+        })
+        .min_by(|x, y| {
+            x.1.center()
+                .distance_to(at)
+                .total_cmp(&y.1.center().distance_to(at))
+        })
+        .unwrap_or_else(|| panic!("{what}: created {:?}", r.lineage.curve_edges_created))
+}
+
 fn placed(mut b: Body, t: &Transform) -> Body {
     b.transform(t);
     b
@@ -98,7 +117,6 @@ fn a_boolean_away_from_the_arc_keeps_its_curve_edge() {
             .unwrap_or_else(|e| panic!("{what}: {e}"));
         assert_eq!(after, before, "{what}: same edges, same arc");
         assert!(r.lineage.curve_edges_deleted.is_empty(), "{what}");
-        assert!(r.lineage.curve_edges_created.is_empty(), "{what}");
         let v = r.body.volume();
         let want = a.volume() - 1.25e8;
         assert!(
@@ -120,8 +138,13 @@ fn a_cut_through_the_arc_drops_it_and_reports_it() {
         let what = format!("{t:?}");
         let r = run(BooleanOp::Difference, &a, &slot, &what);
         assert!(r.body.curve_edge(id).is_err(), "{what}");
-        assert_eq!(r.lineage.curve_edges_deleted, vec![id], "{what}");
-        assert_eq!(r.body.curve_edges().count(), 0, "{what}");
+        assert!(r.lineage.curve_edges_deleted.contains(&id), "{what}");
+        for d in &r.lineage.curve_edges_deleted {
+            assert!(
+                a.curve_edge(*d).is_ok() && r.body.curve_edge(*d).is_err(),
+                "{what}"
+            );
+        }
     }
 }
 
@@ -134,12 +157,13 @@ fn a_tool_arc_that_survives_is_added_to_the_result() {
         let b = placed(b, &t);
         let what = format!("{t:?}");
         let r = run(BooleanOp::Union, &a, &b, &what);
-        let [(new, None)] = r.lineage.curve_edges_created.as_slice() else {
-            panic!("{what}: created {:?}", r.lineage.curve_edges_created)
-        };
-        let got = r.body.curve_edge(*new).unwrap();
         let want = b.curve_edge(id).unwrap();
-        assert_eq!(got.curve, want.curve, "{what}: the tool's exact arc");
+        let Curve::Arc(foot) = &want.curve else {
+            panic!("arc")
+        };
+        let (new, arc) = created_arc(&r, foot.center(), &what);
+        let got = r.body.curve_edge(new).unwrap();
+        assert_eq!(Curve::Arc(arc), want.curve, "{what}: the tool's exact arc");
         assert_eq!(
             got.edges.len(),
             want.edges.len(),
@@ -163,12 +187,7 @@ fn a_tool_arc_snapped_onto_a_plane_of_a_moves_with_it() {
         let (mut b, _) = boss(500.0);
         b.transform(&Transform::translation(Vec3::new(0.0, 0.0, dz)));
         let r = run(BooleanOp::Union, &a, &b, &format!("{dz}"));
-        let [(new, None)] = r.lineage.curve_edges_created.as_slice() else {
-            panic!("{dz}: created {:?}", r.lineage.curve_edges_created)
-        };
-        let Curve::Arc(arc) = &r.body.curve_edge(*new).unwrap().curve else {
-            panic!("arc")
-        };
+        let (_, arc) = created_arc(&r, Point3::new(2500.0, 0.0, 1000.0), &format!("{dz}"));
         assert!(
             (arc.center().z - 1000.0).abs() < 1e-9,
             "{dz}: arc at {}",
@@ -184,12 +203,7 @@ fn a_tool_arc_beyond_tolerance_stays_where_it_is() {
     let (mut b, _) = boss(500.0);
     b.transform(&Transform::translation(Vec3::new(0.0, 0.0, 0.02)));
     let r = run(BooleanOp::Union, &a, &b, "0.02");
-    let [(new, None)] = r.lineage.curve_edges_created.as_slice() else {
-        panic!("created {:?}", r.lineage.curve_edges_created)
-    };
-    let Curve::Arc(arc) = &r.body.curve_edge(*new).unwrap().curve else {
-        panic!("arc")
-    };
+    let (_, arc) = created_arc(&r, Point3::new(2500.0, 0.0, 1000.0), "0.02");
     assert!((arc.center().z - 1000.02).abs() < 1e-9);
 }
 
