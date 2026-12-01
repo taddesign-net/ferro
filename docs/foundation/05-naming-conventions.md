@@ -70,6 +70,7 @@ for the same concept.
 | `SiteLocation` | The project's place on Earth: latitude, longitude, elevation, UTC offset, weather file | Location (that is an element's placement), Geo |
 | `GeometrySource` | Where an element's geometry comes from: `Parametric` (generated from parameters) or `Direct` | Mode, Kind, Origin (for this) |
 | `Profile` | Outer loop + holes | Shape, Outline, Polygon (for this) |
+| `CurveEdge` | A run of body edges that facet one exact curve (an `Arc` today), kept with that curve in `Body.curve_edges`; picked, snapped and dimensioned as one edge (ADR 0030 §5, amendment 2) | Welded edge, Polyline edge, Edge group, Smooth edge |
 | `FaceReference` / `EdgeReference` | A stored reference to one face / edge of one element's body: the element, the persistent id, a `FaceFingerprint` (edge: midpoint, length, direction and the unordered pair of adjacent face ids), a `piece` flag and a `ReferenceStatus`; resolved on regeneration by id, then lineage, then fingerprint (ADR 0027) | Face pointer, Topo ref, Sub-element (for this), Selector |
 | `FaceFingerprint` | A face's geometry when its reference was last resolved: centroid (mm), area (mm²), unit normal and surface kind in the element's frame; used only to match, never to rebuild (ADR 0027) | Signature, Hash, Geometric key |
 | `ReferenceStatus` | How a reference resolved: `exact`, `unverified` (matched by fingerprint, waiting for confirmation) or `lost` (last geometry kept); never silently re-attached (ADR 0027, M5-19) | Validity, State (for this), Broken flag |
