@@ -131,6 +131,7 @@ Solids and editable geometry use a **half-edge boundary representation**:
 | `Edge` | A pair of twin half-edges (geometry: `Curve`) |
 | `Loop` | A closed cycle of half-edges bounding a face (outer or hole) |
 | `Face` | One outer loop + hole loops (geometry: `Surface`; `Plane` or `Cylinder` in v1) |
+| `CurveEdge` | A run of edges that facet one exact curve (an `Arc` today), picked, snapped and dimensioned as one edge (ADR 0030 amendment 2) |
 | `Shell` | A connected set of faces |
 | `Solid` | One or more closed shells |
 
@@ -155,7 +156,17 @@ Rules:
    v1 supports **`Plane` and `Cylinder`** (curved walls, round columns, barrel
    vaults, from extruded arcs) exactly. NURBS and SubD surfaces plug in later
    behind the same trait without changing the topology (D-39).
-4. Revit exposes the same structure read-only (`Solid` → `Face` → `EdgeArrayArray`
+4. Edges are straight; an arc drawn on a face is faceted (`Curve::tessellate`, or
+   the tool's segment count) and kept with its exact curve as one `CurveEdge` in
+   `Body.curve_edges` (file key `curve_edges`, omitted when empty). A rebuild
+   keeps a `CurveEdge` while all its edges survive; a rigid move of all its
+   vertices moves its curve, any other move makes its edges plain. An imprint
+   that cuts one splits it into sub-arcs, reported in `Lineage`
+   (`curve_edges_created` with the parent, `curve_edges_deleted`).
+   `Body::validate()` checks its edges are contiguous and its vertices lie on the
+   curve within `VERTEX_TOL` plus the facet chord's sagitta (a vertex cut into a
+   facet sits on the chord).
+5. Revit exposes the same structure read-only (`Solid` → `Face` → `EdgeArrayArray`
    → `Edge`), which makes export straightforward.
 
 ## 2.7 Algorithms

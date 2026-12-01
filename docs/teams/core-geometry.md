@@ -38,6 +38,8 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M5-15.7, 9952771: a pocket pulled back flush collapsed. Heal it by merging corners within `VERTEX_TOL` and removing the filled hole. The first fix regressed split-top, so always run the whole stress suite. Gap: coplanar faces split by an imprint stay two faces.
 - M5-15.12.2: a collinear outline returns `ferro.geom.degenerate` from both `create_polygon` and `create_floor`.
 - M5-31: ezpz reports "satisfied" for the last good priority level and does not list the constraints it dropped; with a duplicate guess it reports "satisfied" 193 mm off. Never trust a solver's own flag: re-check every constraint against `math::tol` and check `priority_solved()` (`docs/review/ezpz-spike.md` §8).
+- M7-24.6.1: `cargo test` takes one positional filter. Pass several after `--` (`cargo test -p ferro-core -- imprint curve_edge`), or cargo refuses the command.
+- M7-24.6.1: a vertex that an imprint cuts into a facet chord lies on the chord, not on the arc. `CurveEdge` checks allow `VERTEX_TOL` plus that sagitta. Never snap such a vertex onto the arc: that bends the neighbouring faces.
 - b9c998b: land the failing test first as `#[ignore]`, and enable it in the fix commit. No ignored test may remain at merge.
 
 ## Interfaces
@@ -53,6 +55,6 @@ Math, geometry, topology, planar algorithms, Form commands.
 
 ## Verify
 ```
-cargo test -p ferro-core stress_tests fuzz_tests scenario_tests predicates topo::body
+cargo test -p ferro-core -- stress_tests fuzz_tests scenario_tests predicates topo::body
 cargo build -p ferro-core --target wasm32-unknown-unknown
 ```

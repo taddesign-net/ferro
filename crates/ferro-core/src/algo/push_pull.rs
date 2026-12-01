@@ -121,6 +121,7 @@ pub fn push_pull_face(
                     kept: work.face_ids().collect(),
                     created: Vec::new(),
                     deleted,
+                    ..Default::default()
                 },
             )
         } else if flags.iter().all(|x| !*x) {
@@ -393,6 +394,7 @@ fn push_through(
             kept: ids[..first_side].to_vec(),
             created: ids[first_side..].iter().map(|f| (*f, Some(face))).collect(),
             deleted: vec![face, region],
+            ..Default::default()
         },
     )))
 }
@@ -454,6 +456,7 @@ fn extrude_sheet(
             kept: vec![face],
             created,
             deleted: vec![],
+            ..Default::default()
         },
     ))
 }
@@ -619,6 +622,7 @@ fn prism(
             kept,
             created,
             deleted: vec![],
+            ..Default::default()
         },
     ))
 }

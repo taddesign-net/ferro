@@ -1355,6 +1355,7 @@ Imprint: split a planar face by curves drawn on it (SketchUp's "sticky" geometry
 
 - struct `Imprinted` — Result of [`imprint_face`].
 - fn `imprint_face` — Split face `face` of `body` by the polyline `curve` (closed if `closed`),
+- fn `imprint_curves` — Split face `face` of `body` by connected lines and arcs (`curves`, closed
 
 ### `ferro_core::algo::interpolate`
 
@@ -2981,7 +2982,7 @@ Family commands (ADR 0013 §7): load a family, create and edit its types, place 
 SketchUp-style editing of Forms (milestone 4): drawing on faces, circles, offset, stretching vertices / edges / faces, scaling and erasing edges.
 
 - fn `circle_points` — Points of a regular polygon (a circle drawn with `segments` sides).
-- struct `ImprintFace` — Draw on a face of a Form: the polyline `points` (closed or open) splits
+- struct `ImprintFace` — Draw on a face of a Form: the polyline `points` (closed or open), or the
 - struct `CreateCircle` — Draw a circle (as `segments` edges, default 24). With `element` + `face`
 - struct `OffsetFace` — Offset the outer boundary of a face inwards by `distance` (SketchUp
 - fn `inset_polygon` — Inset a planar polygon (counter-clockwise about `normal`) by `d`.
@@ -3283,6 +3284,14 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::from_polygons` — Build a body from points and face loops given as indices into `points`.
 - fn `Body::add_vertex` — Allocate a new vertex (not yet used by any face).
 - fn `Body::rebuild` — Replace all faces. Vertices not referenced by any face are dropped.
+- fn `Body::curve_edges` — The curve edges of this body, in id order.
+- fn `Body::curve_edge` — One curve edge.
+- fn `Body::curve_edge_of` — The curve edge that edge `e` belongs to, if any (picking one edge of
+- fn `Body::add_curve_edge` — Record `edges` (contiguous, in the curve's direction) as one curve
+- fn `Body::remove_curve_edge` — Forget a curve edge; its edges stay as plain edges.
+- fn `Body::edge_vertices` — The two vertices of edge `e`.
+- fn `Body::edge_between` — The edge joining vertices `a` and `b`, if any.
+- fn `Body::curve_edge_vertices` — Vertices of a curve edge in curve order (a closed one does not repeat
 - fn `Body::face_specs` — Current faces as specs (with ids), for algorithms that rebuild.
 - fn `Body::vertex_map`
 - fn `Body::alloc_smooth_group` — Allocate a fresh smooth-group number.
@@ -3305,10 +3314,14 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::is_closed` — `true` if every edge has two faces.
 - fn `Body::volume` — Signed volume (mm³) by the divergence theorem; meaningful when closed.
 - fn `Body::bounding_box`
-- fn `Body::move_vertices` — Move vertices (ids unchanged). Planar face surfaces are refitted.
+- fn `Body::move_vertices` — Move vertices (ids unchanged). Planar face surfaces are refitted. A
 - fn `Body::transform` — Apply a transform to all geometry.
 - fn `Body::validate` — Validity of the body: links consistent, manifold, planar faces planar,
 - fn `Body::validate_solid` — Validity as a solid: structurally valid, closed and outward-facing (D-11).
+
+### `ferro_core::topo::curve_edge`
+
+- struct `CurveEdge` — A run of body edges that facet one exact curve (an `Arc` today), kept with
 
 ### `ferro_core::topo::error`
 

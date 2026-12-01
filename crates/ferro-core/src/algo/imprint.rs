@@ -6,11 +6,14 @@
 //! a hole plus a new face), shapes touching or crossing the boundary, and
 //! crossing lines. Segments that do not close a region (dangling lines) are
 //! dropped: Ferro bodies have no loose edges.
+//!
+//! Arcs are faceted and each kept as one `CurveEdge` (ADR 0030 amendment 2);
+//! a curve edge cut by an imprint is split in two, reported in the lineage.
 
 use super::AlgoError;
-use crate::geom::{predicates, Plane};
+use crate::geom::{predicates, Arc, Curve, CurveChain, Plane};
 use crate::math::{tol, Point2, Point3};
-use crate::topo::{Body, FaceId, FaceSpec, Lineage, VertexId};
+use crate::topo::{Body, CurveEdgeId, EdgeId, FaceId, FaceSpec, Lineage, VertexId};
 use std::collections::{BTreeMap, HashMap};
 
 /// Result of [`imprint_face`].
@@ -21,6 +24,8 @@ pub struct Imprinted {
     /// Faces bounded (at least partly) by the new curves: the ones a user
     /// typically pushes or pulls next.
     pub new_faces: Vec<FaceId>,
+    /// Curve edges made from the imprinted arcs, in curve order.
+    pub curve_edges: Vec<CurveEdgeId>,
 }
 
 /// 2D node index.
@@ -127,6 +132,249 @@ fn inside(p: Point2, outer: &[Point2], holes: &[Vec<Point2>]) -> bool {
 /// splits nothing, and `SelfIntersecting` (`ferro.geom.self_intersecting_profile`)
 /// when a closed curve crosses or touches itself.
 pub fn imprint_face(
+    body: &mut Body,
+    face: FaceId,
+    curve: &[Point3],
+    closed: bool,
+) -> Result<(Imprinted, Lineage), AlgoError> {
+    let before: Vec<(CurveEdgeId, Curve, Vec<Point3>)> = body
+        .curve_edges()
+        .map(|(id, c)| (id, c.curve.clone()))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .filter_map(|(id, c)| {
+            let pts = body
+                .curve_edge_vertices(id)?
+                .iter()
+                .filter_map(|v| body.point(*v))
+                .collect();
+            Some((id, c, pts))
+        })
+        .collect();
+    let (imp, mut lineage) = imprint_polyline(body, face, curve, closed)?;
+    // Curve edges whose edges the imprint cut were dropped by the rebuild:
+    // trace their pieces again and keep each as a sub-curve.
+    for (old, c, pts) in before {
+        if body.curve_edge(old).is_ok() {
+            continue;
+        }
+        lineage.curve_edges_deleted.push(old);
+        let closed = c.is_closed();
+        for piece in trace(body, &pts, closed) {
+            if let Some(id) = attach(body, &c, &piece)? {
+                lineage.curve_edges_created.push((id, Some(old)));
+            }
+        }
+    }
+    Ok((imp, lineage))
+}
+
+/// Split face `face` of `body` by connected lines and arcs (`curves`, closed
+/// or open, on the face's plane), like [`imprint_face`]. Arcs are faceted by
+/// `Curve::tessellate`, or into `segments` per full turn when given, and each
+/// arc (each piece, where other edges cross it) is kept as one `CurveEdge`.
+/// Fails as [`imprint_face`].
+pub fn imprint_curves(
+    body: &mut Body,
+    face: FaceId,
+    curves: &CurveChain,
+    segments: Option<u32>,
+) -> Result<(Imprinted, Lineage), AlgoError> {
+    let mut poly: Vec<Point3> = Vec::new();
+    let mut spans: Vec<(&Curve, usize, usize)> = Vec::new();
+    for c in curves.curves() {
+        let pts = match (c, segments) {
+            (Curve::Arc(a), Some(n)) => a.tessellate(std::f64::consts::TAU / f64::from(n.max(3))),
+            _ => c.tessellate(),
+        };
+        let start = poly.len().saturating_sub(1);
+        let skip = usize::from(!poly.is_empty());
+        poly.extend(pts.into_iter().skip(skip));
+        spans.push((c, start, poly.len() - 1));
+    }
+    let closed = curves.is_closed();
+    if closed && poly.len() > 3 {
+        poly.pop();
+    }
+    let (mut imp, mut lineage) = imprint_face(body, face, &poly, closed)?;
+    let n = poly.len();
+    for (c, a, b) in spans {
+        if !matches!(c, Curve::Arc(_)) {
+            continue;
+        }
+        let pts: Vec<Point3> = (a..=b).map(|i| poly[i % n]).collect();
+        let whole = c.is_closed();
+        for piece in trace(body, &pts, whole) {
+            if let Some(id) = attach(body, c, &piece)? {
+                imp.curve_edges.push(id);
+                lineage.curve_edges_created.push((id, None));
+            }
+        }
+    }
+    Ok((imp, lineage))
+}
+
+/// One run of a traced curve: vertices in curve order, and whether it is the
+/// whole closed curve.
+struct Piece {
+    vertices: Vec<VertexId>,
+    closed: bool,
+}
+
+/// The runs of body edges that follow the polyline `pts` (closed if
+/// `closed`): vertices lying on each segment, in order, joined by edges.
+/// A run breaks where no edge joins two of them, and at a vertex that the
+/// imprint added inside a segment where other edges meet (a crossing).
+fn trace(body: &Body, pts: &[Point3], closed: bool) -> Vec<Piece> {
+    let verts: Vec<(VertexId, Point3)> = body.vertices().collect();
+    let mut adj: HashMap<VertexId, Vec<VertexId>> = HashMap::new();
+    let mut edge: HashMap<(VertexId, VertexId), EdgeId> = HashMap::new();
+    for (e, _, _) in body.edges() {
+        if let Some((a, b)) = body.edge_vertices(e) {
+            adj.entry(a).or_default().push(b);
+            adj.entry(b).or_default().push(a);
+            edge.insert((a.min(b), a.max(b)), e);
+        }
+    }
+    let m = pts.len();
+    let segs = if closed { m } else { m.saturating_sub(1) };
+    // (vertex, is a polyline point)
+    let mut seq: Vec<(VertexId, bool)> = Vec::new();
+    for i in 0..segs {
+        let (p, q) = (pts[i], pts[(i + 1) % m]);
+        let d = q - p;
+        let l2 = d.length_squared();
+        if l2 <= 0.0 {
+            continue;
+        }
+        let mut on: Vec<(f64, VertexId, bool)> = verts
+            .iter()
+            .filter_map(|(v, x)| {
+                let t = (*x - p).dot(d) / l2;
+                let foot = p + d * t.clamp(0.0, 1.0);
+                (foot.distance_to(*x) <= tol::VERTEX_TOL).then(|| {
+                    let orig =
+                        x.distance_to(p) <= tol::VERTEX_TOL || x.distance_to(q) <= tol::VERTEX_TOL;
+                    (t, *v, orig)
+                })
+            })
+            .collect();
+        on.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, v, orig) in on {
+            if seq.last().map(|s| s.0) != Some(v) {
+                seq.push((v, orig));
+            }
+        }
+    }
+    if closed && seq.len() > 1 && seq.first().map(|s| s.0) == seq.last().map(|s| s.0) {
+        seq.pop();
+    }
+    let n = seq.len();
+    if n < 2 {
+        return Vec::new();
+    }
+    let links = if closed { n } else { n - 1 };
+    let joined = |k: usize| {
+        let (a, b) = (seq[k].0, seq[(k + 1) % n].0);
+        edge.contains_key(&(a.min(b), a.max(b)))
+    };
+    let cut_at = |k: usize| {
+        let (v, orig) = seq[k % n];
+        !orig && adj.get(&v).map_or(0, Vec::len) > 2
+    };
+    let start = if closed {
+        match (0..n)
+            .find(|k| !joined(*k))
+            .map(|k| k + 1)
+            .or_else(|| (0..n).find(|k| cut_at(*k)))
+        {
+            Some(s) => s,
+            None => {
+                return vec![Piece {
+                    vertices: seq.iter().map(|s| s.0).collect(),
+                    closed: true,
+                }];
+            }
+        }
+    } else {
+        0
+    };
+    let mut out = Vec::new();
+    let mut cur: Vec<VertexId> = vec![seq[start % n].0];
+    for j in 0..links {
+        let k = (start + j) % n;
+        if !joined(k) {
+            if cur.len() >= 2 {
+                out.push(std::mem::take(&mut cur));
+            }
+            cur = vec![seq[(k + 1) % n].0];
+            continue;
+        }
+        cur.push(seq[(k + 1) % n].0);
+        if j + 1 < links && cut_at(k + 1) {
+            out.push(std::mem::take(&mut cur));
+            cur = vec![seq[(k + 1) % n].0];
+        }
+    }
+    if cur.len() >= 2 {
+        out.push(cur);
+    }
+    out.into_iter()
+        .map(|vertices| Piece {
+            vertices,
+            closed: false,
+        })
+        .collect()
+}
+
+/// Keep `piece` as one curve edge of the part of `curve` it covers. Arcs
+/// only; a piece too short for an arc, or off it, stays plain edges (`None`).
+fn attach(body: &mut Body, curve: &Curve, piece: &Piece) -> Result<Option<CurveEdgeId>, AlgoError> {
+    let Curve::Arc(arc) = curve else {
+        return Ok(None);
+    };
+    let pt = |v: VertexId| body.point(v).ok_or(AlgoError::Unsupported("vertex lost"));
+    let vs = &piece.vertices;
+    let sub = if piece.closed {
+        Some(*arc)
+    } else {
+        let (p0, p1) = (pt(vs[0])?, pt(vs[vs.len() - 1])?);
+        if arc.is_closed() {
+            // A piece of a full circle may run across its seam.
+            let mid = if vs.len() > 2 {
+                pt(vs[vs.len() / 2])?
+            } else {
+                Point3::new(
+                    (p0.x + p1.x) * 0.5,
+                    (p0.y + p1.y) * 0.5,
+                    (p0.z + p1.z) * 0.5,
+                )
+            };
+            let on = |p: Point3| arc.point_at(arc.closest_param(p));
+            Arc::from_three_points(on(p0), on(mid), on(p1)).ok()
+        } else {
+            arc.sub_arc(arc.closest_param(p0), arc.closest_param(p1))
+                .ok()
+        }
+    };
+    let Some(sub) = sub else {
+        return Ok(None);
+    };
+    let k = if piece.closed { vs.len() } else { vs.len() - 1 };
+    let mut edges = Vec::with_capacity(k);
+    for i in 0..k {
+        let (a, b) = (vs[i], vs[(i + 1) % vs.len()]);
+        edges.push(
+            body.edge_between(a, b)
+                .ok_or(AlgoError::Unsupported("curve edge lost an edge"))?,
+        );
+    }
+    // A piece that no longer follows its curve stays plain edges.
+    Ok(body.add_curve_edge(Curve::Arc(sub), edges).ok())
+}
+
+/// [`imprint_face`] without the curve edge bookkeeping.
+fn imprint_polyline(
     body: &mut Body,
     face: FaceId,
     curve: &[Point3],
@@ -452,8 +700,16 @@ pub fn imprint_face(
         kept: vec![face],
         created: faces[1..].iter().map(|f2| (*f2, Some(face))).collect(),
         deleted: Vec::new(),
+        ..Default::default()
     };
-    Ok((Imprinted { faces, new_faces }, lineage))
+    Ok((
+        Imprinted {
+            faces,
+            new_faces,
+            curve_edges: Vec::new(),
+        },
+        lineage,
+    ))
 }
 
 #[cfg(test)]
@@ -528,6 +784,210 @@ mod tests {
         imprint_face(&mut b, big, &x1, false).unwrap();
         b.validate_solid().unwrap();
         assert!((b.volume() - 4000.0 * 3000.0 * 1000.0).abs() < 1.0);
+    }
+
+    use crate::geom::{Arc, Curve, CurveChain, CurveGeom};
+    use crate::math::{Angle, Transform, Vec3};
+
+    /// The top face of a 4000 × 3000 × 1000 box tilted by `deg` about X and
+    /// moved `far` mm away, with the transform to place drawn points.
+    fn rig(deg: f64, far: f64) -> (Body, FaceId, Transform) {
+        let (mut b, _) = box_body(4000.0, 3000.0, 1000.0);
+        let t0 = top(&b);
+        let t = Transform::rotation(
+            Point3::ORIGIN,
+            Vec3::X.normalize().unwrap(),
+            Angle::from_deg(deg),
+        )
+        .then(&Transform::translation(Vec3::new(far, far, 0.0)));
+        b.transform(&t);
+        (b, t0, t)
+    }
+
+    fn arc3(t: &Transform, a: [f64; 2], m: [f64; 2], c: [f64; 2]) -> CurveChain {
+        let p = |q: [f64; 2]| t.apply(Point3::new(q[0], q[1], 1000.0));
+        let arc = Arc::from_three_points(p(a), p(m), p(c)).unwrap();
+        CurveChain::from_curves(vec![Curve::Arc(arc)]).unwrap()
+    }
+
+    /// Edges of faces `f` and `g` that both use.
+    fn shared_edges(b: &Body, f: FaceId, g: FaceId) -> Vec<crate::topo::EdgeId> {
+        let edges_of = |x: FaceId| -> std::collections::BTreeSet<crate::topo::EdgeId> {
+            let vs = b.loop_vertices(b.face(x).unwrap().outer);
+            (0..vs.len())
+                .filter_map(|i| b.edge_between(vs[i], vs[(i + 1) % vs.len()]))
+                .collect()
+        };
+        edges_of(f).intersection(&edges_of(g)).copied().collect()
+    }
+
+    #[test]
+    fn edge_to_edge_arc_splits_a_face_and_stays_one_curve_edge() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                let (mut b, t, xf) = rig(deg, far);
+                let chain = arc3(&xf, [1000.0, 0.0], [2000.0, 1000.0], [3000.0, 0.0]);
+                let (res, lin) = imprint_curves(&mut b, t, &chain, None).unwrap();
+                b.validate_solid().unwrap();
+                assert_eq!(res.faces.len(), 2, "{deg}° {far}");
+                assert_eq!(res.curve_edges.len(), 1, "{deg}° {far}");
+                let id = res.curve_edges[0];
+                assert_eq!(lin.curve_edges_created, vec![(id, None)]);
+                let ce = b.curve_edge(id).unwrap();
+                // Every edge between the two faces is the arc, and only it.
+                let mut shared = shared_edges(&b, res.faces[0], res.faces[1]);
+                let mut mine = ce.edges.clone();
+                shared.sort();
+                mine.sort();
+                assert_eq!(shared, mine, "{deg}° {far}");
+                assert!(ce.edges.len() > 4, "faceted");
+                for e in &ce.edges {
+                    assert_eq!(b.curve_edge_of(*e), Some(id));
+                }
+                let Curve::Arc(a) = &ce.curve else {
+                    panic!("arc kept")
+                };
+                assert!((a.radius() - 1000.0).abs() < 1e-6);
+                assert!((a.sweep().rad() - std::f64::consts::PI).abs() < 1e-9);
+                assert!((b.volume() - 1.2e10).abs() < 1e-3 * 1.2e10 * 1e-6 + 10.0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_cut_splits_a_curve_edge_with_lineage() {
+        for (deg, far) in [(0.0, 0.0), (30.0, 5_000_000.0), (45.0, 0.0)] {
+            let (mut b, t, xf) = rig(deg, far);
+            let chain = arc3(&xf, [1000.0, 0.0], [2000.0, 1000.0], [3000.0, 0.0]);
+            let (res, _) = imprint_curves(&mut b, t, &chain, None).unwrap();
+            let old = res.curve_edges[0];
+            let full = match &b.curve_edge(old).unwrap().curve {
+                Curve::Arc(a) => a.length(),
+                _ => unreachable!(),
+            };
+            // A straight line across the half-disc and the arc, top to bottom.
+            let line = [
+                xf.apply(Point3::new(2100.0, 0.0, 1000.0)),
+                xf.apply(Point3::new(2100.0, 3000.0, 1000.0)),
+            ];
+            let big = res.faces[0];
+            let (_, lin) = imprint_face(&mut b, big, &line, false).unwrap();
+            b.validate_solid().unwrap();
+            assert_eq!(lin.curve_edges_deleted, vec![old], "{deg}°");
+            assert_eq!(lin.curve_edges_created.len(), 2, "{deg}°");
+            assert!(lin.curve_edges_created.iter().all(|(_, p)| *p == Some(old)));
+            assert!(b.curve_edge(old).is_err());
+            let lens: f64 = lin
+                .curve_edges_created
+                .iter()
+                .map(|(id, _)| match &b.curve_edge(*id).unwrap().curve {
+                    Curve::Arc(a) => {
+                        assert!((a.radius() - 1000.0).abs() < 1e-6);
+                        a.length()
+                    }
+                    _ => panic!("arc"),
+                })
+                .sum();
+            assert!((lens - full).abs() < 1e-6, "{lens} vs {full}");
+        }
+    }
+
+    #[test]
+    fn a_circle_inside_a_face_is_one_closed_curve_edge() {
+        let (mut b, t, xf) = rig(30.0, 5_000_000.0);
+        let plane = crate::geom::Plane::from_origin_normal(
+            xf.apply(Point3::new(2000.0, 1500.0, 1000.0)),
+            b.face_normal(t).unwrap(),
+        );
+        let c = Arc::circle(plane, 600.0).unwrap();
+        let chain = CurveChain::from_curves(vec![Curve::Arc(c)]).unwrap();
+        let (res, _) = imprint_curves(&mut b, t, &chain, Some(24)).unwrap();
+        b.validate_solid().unwrap();
+        assert_eq!(res.new_faces.len(), 1);
+        assert_eq!(res.curve_edges.len(), 1);
+        let ce = b.curve_edge(res.curve_edges[0]).unwrap();
+        assert_eq!(ce.edges.len(), 24);
+        assert!(ce.curve.is_closed());
+    }
+
+    #[test]
+    fn an_arc_tangent_to_an_edge_stays_one_curve_edge() {
+        // r = 2500, lowest point (2000, 0) touches the y = 0 edge.
+        let (mut b, t, xf) = rig(0.0, 0.0);
+        let chain = arc3(&xf, [0.0, 1000.0], [2000.0, 0.0], [4000.0, 1000.0]);
+        // Default facets: the tangent point is no facet vertex, so the arc
+        // passes just inside the edge.
+        let (res, _) = imprint_curves(&mut b, t, &chain, None).unwrap();
+        b.validate_solid().unwrap();
+        assert_eq!(res.faces.len(), 2);
+        assert_eq!(res.curve_edges.len(), 1);
+        // 24 per turn puts a facet vertex on the tangent point: the face
+        // splits in three and the arc still is one curve edge.
+        let (mut b, t, xf) = rig(45.0, 5_000_000.0);
+        let chain = arc3(&xf, [0.0, 1000.0], [2000.0, 0.0], [4000.0, 1000.0]);
+        let (res, _) = imprint_curves(&mut b, t, &chain, Some(24)).unwrap();
+        b.validate_solid().unwrap();
+        assert_eq!(res.faces.len(), 3);
+        assert_eq!(res.curve_edges.len(), 1);
+    }
+
+    #[test]
+    fn a_crossing_line_already_there_splits_the_new_arc() {
+        let (mut b, t, xf) = rig(0.0, 0.0);
+        let line = [
+            Point3::new(2000.0, 0.0, 1000.0),
+            Point3::new(2000.0, 3000.0, 1000.0),
+        ];
+        let (res, _) = imprint_face(&mut b, t, &line, false).unwrap();
+        // The arc crosses x = 2000 at its top; drawn on one half, only the
+        // part on that half imprints, as one curve edge ending on the line.
+        let chain = arc3(&xf, [1000.0, 0.0], [2000.0, 1000.0], [3000.0, 0.0]);
+        let (r, _) = imprint_curves(&mut b, res.faces[0], &chain, None).unwrap();
+        b.validate_solid().unwrap();
+        assert_eq!(r.faces.len(), 2);
+        assert_eq!(r.curve_edges.len(), 1);
+        let Curve::Arc(a) = &b.curve_edge(r.curve_edges[0]).unwrap().curve else {
+            panic!("arc")
+        };
+        assert!((a.sweep().rad() - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_radius_at_short_curve_tol_still_imprints() {
+        let (mut b, t, _) = rig(0.0, 0.0);
+        let plane = crate::geom::Plane::from_origin_normal(
+            Point3::new(2000.0, 1500.0, 1000.0),
+            b.face_normal(t).unwrap(),
+        );
+        // Six facets of exactly SHORT_CURVE_TOL.
+        let c = Arc::circle(plane, tol::SHORT_CURVE_TOL).unwrap();
+        let chain = CurveChain::from_curves(vec![Curve::Arc(c)]).unwrap();
+        let (res, _) = imprint_curves(&mut b, t, &chain, Some(6)).unwrap();
+        b.validate_solid().unwrap();
+        assert_eq!(res.curve_edges.len(), 1);
+        assert_eq!(b.curve_edge(res.curve_edges[0]).unwrap().edges.len(), 6);
+    }
+
+    #[test]
+    fn lines_in_a_chain_stay_plain_edges() {
+        let (mut b, t, _) = rig(0.0, 0.0);
+        let p = |x: f64, y: f64| Point3::new(x, y, 1000.0);
+        let chain = CurveChain::from_curves(vec![
+            Curve::Line(crate::geom::Line::from_points(p(1000.0, 0.0), p(1000.0, 1000.0)).unwrap()),
+            Curve::Arc(
+                Arc::from_three_points(p(1000.0, 1000.0), p(1500.0, 1500.0), p(2000.0, 1000.0))
+                    .unwrap(),
+            ),
+            Curve::Line(crate::geom::Line::from_points(p(2000.0, 1000.0), p(2000.0, 0.0)).unwrap()),
+        ])
+        .unwrap();
+        let (res, _) = imprint_curves(&mut b, t, &chain, None).unwrap();
+        b.validate_solid().unwrap();
+        assert_eq!(res.faces.len(), 2);
+        assert_eq!(res.curve_edges.len(), 1);
+        let n = b.curve_edge(res.curve_edges[0]).unwrap().edges.len();
+        let shared = shared_edges(&b, res.faces[0], res.faces[1]).len();
+        assert_eq!(shared, n + 2, "the two lines are plain edges");
     }
 
     #[test]

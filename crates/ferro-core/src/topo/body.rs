@@ -1,5 +1,5 @@
-use super::{EdgeId, FaceId, HalfEdgeId, LoopId, TopoError, VertexId};
-use crate::geom::{polygon, Plane, Surface};
+use super::{CurveEdge, CurveEdgeId, EdgeId, FaceId, HalfEdgeId, LoopId, TopoError, VertexId};
+use crate::geom::{polygon, Curve, Plane, Surface};
 use crate::math::{tol, BoundingBox3, Point3, Transform, UnitVec3, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -68,6 +68,9 @@ pub struct Body {
     edges: BTreeMap<EdgeId, [Option<HalfEdgeId>; 2]>,
     loops: BTreeMap<LoopId, Loop>,
     faces: BTreeMap<FaceId, Face>,
+    /// Runs of edges that facet one exact curve (ADR 0030 amendment 2).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    curve_edges: BTreeMap<CurveEdgeId, CurveEdge>,
     /// Single counter for all ids: an id is never reused (D-25).
     next_id: u32,
 }
@@ -80,6 +83,7 @@ impl Default for Body {
             edges: BTreeMap::new(),
             loops: BTreeMap::new(),
             faces: BTreeMap::new(),
+            curve_edges: BTreeMap::new(),
             next_id: 1,
         }
     }
@@ -162,6 +166,7 @@ impl Body {
             edges: BTreeMap::new(),
             loops: BTreeMap::new(),
             faces: BTreeMap::new(),
+            curve_edges: BTreeMap::new(),
             next_id: self.next_id,
         };
         let mut directed: HashMap<(VertexId, VertexId), HalfEdgeId> = HashMap::new();
@@ -275,6 +280,11 @@ impl Body {
         }
         // Never move the counter backwards (allocations by the caller).
         nb.next_id = nb.next_id.max(self.next_id);
+        // A curve edge survives only while all its edges do.
+        nb.curve_edges = std::mem::take(&mut self.curve_edges)
+            .into_iter()
+            .filter(|(_, c)| c.edges.iter().all(|e| nb.edges.contains_key(e)))
+            .collect();
         *self = nb;
         Ok(face_ids)
     }
@@ -306,6 +316,117 @@ impl Body {
         } else {
             (b, a)
         }
+    }
+
+    /// The curve edges of this body, in id order.
+    pub fn curve_edges(&self) -> impl Iterator<Item = (CurveEdgeId, &CurveEdge)> + '_ {
+        self.curve_edges.iter().map(|(id, c)| (*id, c))
+    }
+
+    /// One curve edge.
+    pub fn curve_edge(&self, id: CurveEdgeId) -> Result<&CurveEdge, TopoError> {
+        self.curve_edges
+            .get(&id)
+            .ok_or_else(|| TopoError::NotFound(format!("curve edge {id}")))
+    }
+
+    /// The curve edge that edge `e` belongs to, if any (picking one edge of
+    /// an arc picks the arc).
+    pub fn curve_edge_of(&self, e: EdgeId) -> Option<CurveEdgeId> {
+        self.curve_edges
+            .iter()
+            .find(|(_, c)| c.edges.contains(&e))
+            .map(|(id, _)| *id)
+    }
+
+    /// Record `edges` (contiguous, in the curve's direction) as one curve
+    /// edge of `curve`. Fails with `NotFound` for a missing edge and
+    /// `Corrupt` when the edges are not contiguous, off the curve or already
+    /// part of a curve edge.
+    pub fn add_curve_edge(
+        &mut self,
+        curve: Curve,
+        edges: Vec<EdgeId>,
+    ) -> Result<CurveEdgeId, TopoError> {
+        for e in &edges {
+            if !self.edges.contains_key(e) {
+                return Err(TopoError::NotFound(format!("edge {e}")));
+            }
+            if self.curve_edge_of(*e).is_some() {
+                return Err(TopoError::Corrupt(format!(
+                    "edge {e} is already in a curve edge"
+                )));
+            }
+        }
+        let id = CurveEdgeId(self.alloc());
+        self.curve_edges.insert(id, CurveEdge { curve, edges });
+        if let Err(e) = self.check_curve_edge(id) {
+            self.curve_edges.remove(&id);
+            return Err(e);
+        }
+        Ok(id)
+    }
+
+    /// Forget a curve edge; its edges stay as plain edges.
+    pub fn remove_curve_edge(&mut self, id: CurveEdgeId) -> Option<CurveEdge> {
+        self.curve_edges.remove(&id)
+    }
+
+    /// The two vertices of edge `e`.
+    pub fn edge_vertices(&self, e: EdgeId) -> Option<(VertexId, VertexId)> {
+        let h = &self.half_edges[&self.edges.get(&e)?[0]?];
+        Some((h.origin, self.half_edges[&h.next].origin))
+    }
+
+    /// The edge joining vertices `a` and `b`, if any.
+    pub fn edge_between(&self, a: VertexId, b: VertexId) -> Option<EdgeId> {
+        self.half_edges.values().find_map(|h| {
+            let o = self.half_edges[&h.next].origin;
+            ((h.origin == a && o == b) || (h.origin == b && o == a)).then_some(h.edge)
+        })
+    }
+
+    /// Vertices of a curve edge in curve order (a closed one does not repeat
+    /// its first vertex); `None` if its edges are missing or not contiguous.
+    pub fn curve_edge_vertices(&self, id: CurveEdgeId) -> Option<Vec<VertexId>> {
+        let c = self.curve_edges.get(&id)?;
+        let ends: Vec<(VertexId, VertexId)> = c
+            .edges
+            .iter()
+            .map(|e| self.edge_vertices(*e))
+            .collect::<Option<_>>()?;
+        let (a, b) = *ends.first()?;
+        let first = match ends.get(1) {
+            Some(&(c2, d2)) if a == c2 || a == d2 => b,
+            Some(_) => a,
+            None => {
+                let s = c.curve.start();
+                let da = self.point(a)?.distance_to(s);
+                let db = self.point(b)?.distance_to(s);
+                if da <= db {
+                    a
+                } else {
+                    b
+                }
+            }
+        };
+        let mut out = vec![first];
+        let mut cur = first;
+        for (x, y) in &ends {
+            cur = if *x == cur {
+                *y
+            } else if *y == cur {
+                *x
+            } else {
+                return None;
+            };
+            out.push(cur);
+        }
+        if out.len() > 2 && out.first() == out.last() {
+            out.pop();
+        }
+        let mut seen = std::collections::HashSet::new();
+        out.iter().all(|v| seen.insert(*v)).then_some(out)
     }
 
     /// Current faces as specs (with ids), for algorithms that rebuild.
@@ -513,13 +634,50 @@ impl Body {
 
     // ---------------------------------------------------------------- edits
 
-    /// Move vertices (ids unchanged). Planar face surfaces are refitted.
+    /// Move vertices (ids unchanged). Planar face surfaces are refitted. A
+    /// curve edge whose vertices all move by one vector moves with them; one
+    /// moved otherwise becomes plain edges.
     pub fn move_vertices(&mut self, moves: &[(VertexId, Point3)]) -> Result<(), TopoError> {
+        let mut delta: HashMap<VertexId, Vec3> = HashMap::new();
         for (v, p) in moves {
-            self.vertices
+            let vx = self
+                .vertices
                 .get_mut(v)
-                .ok_or_else(|| TopoError::NotFound(format!("vertex {v}")))?
-                .point = *p;
+                .ok_or_else(|| TopoError::NotFound(format!("vertex {v}")))?;
+            delta.insert(*v, *p - vx.point);
+            vx.point = *p;
+        }
+        let ids: Vec<CurveEdgeId> = self.curve_edges.keys().copied().collect();
+        for id in ids {
+            let verts = self.curve_edge_vertices(id).unwrap_or_default();
+            let ds: Vec<Vec3> = verts
+                .iter()
+                .map(|v| delta.get(v).copied().unwrap_or(Vec3::ZERO))
+                .collect();
+            let Some(d) = ds.first().copied() else {
+                continue;
+            };
+            let rigid = ds.iter().all(|x| (*x - d).length() <= tol::VERTEX_TOL);
+            if rigid && d.length() <= tol::VERTEX_TOL {
+                continue;
+            }
+            let moved = rigid
+                .then(|| {
+                    self.curve_edges[&id]
+                        .curve
+                        .transformed(&Transform::translation(d))
+                })
+                .and_then(Result::ok);
+            match moved {
+                Some(c) => {
+                    if let Some(ce) = self.curve_edges.get_mut(&id) {
+                        ce.curve = c;
+                    }
+                }
+                None => {
+                    self.curve_edges.remove(&id);
+                }
+            }
         }
         self.refit_planes();
         Ok(())
@@ -530,6 +688,13 @@ impl Body {
         for v in self.vertices.values_mut() {
             v.point = t.apply(v.point);
         }
+        self.curve_edges = std::mem::take(&mut self.curve_edges)
+            .into_iter()
+            .filter_map(|(id, mut c)| {
+                c.curve = c.curve.transformed(t).ok()?;
+                Some((id, c))
+            })
+            .collect();
         for f in self.faces.values_mut() {
             // Carry the plane frame along so its in-plane axis follows the
             // rotation (refit below snaps it to the moved points).
@@ -641,7 +806,44 @@ impl Body {
                 return Err(TopoError::DegenerateLoop);
             }
         }
+        for id in self.curve_edges.keys() {
+            self.check_curve_edge(*id)?;
+        }
         self.check_self_intersection()
+    }
+
+    /// A curve edge's edges exist and are contiguous, and its vertices lie on
+    /// its curve within `VERTEX_TOL` plus the sagitta of a chord twice its
+    /// longest edge (a vertex cut into a facet chord sits on the chord), and
+    /// never less than the default facet's sagitta.
+    fn check_curve_edge(&self, id: CurveEdgeId) -> Result<(), TopoError> {
+        let c = &self.curve_edges[&id];
+        let verts = self
+            .curve_edge_vertices(id)
+            .ok_or_else(|| TopoError::Corrupt(format!("curve edge {id} is not contiguous")))?;
+        let pts: Vec<Point3> = verts.iter().filter_map(|v| self.point(*v)).collect();
+        let slack = match &c.curve {
+            Curve::Arc(a) => {
+                let r = a.radius();
+                let longest = pts
+                    .iter()
+                    .zip(pts.iter().cycle().skip(1))
+                    .map(|(p, q)| p.distance_to(*q))
+                    .fold(0.0, f64::max);
+                let facet = r * (1.0 - (crate::geom::TESSELLATION_ANGLE * 0.5).cos());
+                ((2.0 * longest).powi(2) / (8.0 * r)).max(facet)
+            }
+            _ => 0.0,
+        };
+        for (v, p) in verts.iter().zip(&pts) {
+            let off = c.curve.closest_point(*p).distance_to(*p);
+            if off > tol::VERTEX_TOL + slack {
+                return Err(TopoError::Corrupt(format!(
+                    "curve edge {id}: vertex {v} is {off:.3} mm off its curve"
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// Faces meet only along shared edges and vertices (D-11): two planar
@@ -929,5 +1131,152 @@ mod tests {
         let (b, _) = box_body(1000.0, 1000.0, 1000.0);
         let back: Body = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
         assert_eq!(back, b);
+    }
+
+    /// A 24-sided prism of radius 600 and height 1000 with its top ring kept
+    /// as one closed curve edge.
+    fn ring_prism() -> (Body, CurveEdgeId, Vec<VertexId>) {
+        use crate::geom::Arc;
+        let n = 24;
+        let r = 600.0;
+        let at = |i: usize, z: f64| {
+            let a = std::f64::consts::TAU * i as f64 / n as f64;
+            Point3::new(r * a.cos(), r * a.sin(), z)
+        };
+        let mut pts: Vec<Point3> = (0..n).map(|i| at(i, 0.0)).collect();
+        pts.extend((0..n).map(|i| at(i, 1000.0)));
+        let mut faces = vec![(0..n).rev().collect::<Vec<_>>(), (n..2 * n).collect()];
+        for i in 0..n {
+            let j = (i + 1) % n;
+            faces.push(vec![i, j, n + j, n + i]);
+        }
+        let (mut b, _) = Body::from_polygons(&pts, &faces).unwrap();
+        let top: Vec<VertexId> = b
+            .vertices()
+            .filter(|(_, p)| p.z > 500.0)
+            .map(|(v, _)| v)
+            .collect();
+        let edges: Vec<EdgeId> = (0..n)
+            .map(|i| b.edge_between(top[i], top[(i + 1) % n]).unwrap())
+            .collect();
+        let plane = Plane::from_frame(Point3::new(0.0, 0.0, 1000.0), Vec3::X, Vec3::Y).unwrap();
+        let c = Arc::circle(plane, r).unwrap();
+        let id = b.add_curve_edge(Curve::Arc(c), edges).unwrap();
+        (b, id, top)
+    }
+
+    #[test]
+    fn curve_edge_validate_fails_on_a_moved_facet_vertex() {
+        let (mut b, id, top) = ring_prism();
+        b.validate_solid().unwrap();
+        assert_eq!(b.curve_edge_vertices(id).unwrap().len(), 24);
+        // Tolerance edge: 0.005 mm off stays valid.
+        let mut nudged = b.clone();
+        nudged.vertices.get_mut(&top[3]).unwrap().point.x += 0.005;
+        nudged.validate().unwrap();
+        // Moving one facet vertex well off the arc (not through
+        // move_vertices, which would drop the curve edge) is caught.
+        let p = b.point(top[3]).unwrap();
+        b.vertices.get_mut(&top[3]).unwrap().point = Point3::new(p.x * 1.1, p.y * 1.1, p.z);
+        // (The side quad bends too, so check the curve edge rule itself.)
+        assert!(b.validate().is_err());
+        let e = b.check_curve_edge(id).unwrap_err();
+        assert_eq!(e.code(), "ferro.topo.corrupt");
+    }
+
+    #[test]
+    fn curve_edge_moves_rigidly_and_drops_on_a_bend() {
+        let (b, id, top) = ring_prism();
+        // Push / pull of the top: every vertex moves by one vector.
+        let mut up = b.clone();
+        let moves: Vec<(VertexId, Point3)> = top
+            .iter()
+            .map(|v| (*v, up.point(*v).unwrap() + Vec3::new(0.0, 0.0, 300.0)))
+            .collect();
+        up.move_vertices(&moves).unwrap();
+        up.validate_solid().unwrap();
+        assert!((up.curve_edge(id).unwrap().curve.start().z - 1300.0).abs() < 1e-9);
+        // One vertex alone: the ring is no arc any more.
+        let mut bent = b.clone();
+        let p = bent.point(top[0]).unwrap();
+        bent.move_vertices(&[(top[0], p + Vec3::new(50.0, 0.0, 0.0))])
+            .unwrap();
+        assert!(bent.curve_edge(id).is_err());
+        assert_eq!(
+            bent.edge_count(),
+            b.edge_count(),
+            "edges stay as plain edges"
+        );
+    }
+
+    #[test]
+    fn curve_edge_follows_a_transform_far_away() {
+        let (mut b, id, _) = ring_prism();
+        let t = Transform::rotation(
+            Point3::ORIGIN,
+            Vec3::new(1.0, 1.0, 0.0).normalize().unwrap(),
+            crate::math::Angle::from_deg(30.0),
+        )
+        .then(&Transform::translation(Vec3::new(5e6, -5e6, 0.0)));
+        b.transform(&t);
+        b.validate_solid().unwrap();
+        assert!(b.curve_edge(id).is_ok());
+    }
+
+    #[test]
+    fn curve_edge_round_trips_and_old_files_load() {
+        let (b, id, _) = ring_prism();
+        let json = serde_json::to_string(&b).unwrap();
+        assert!(json.contains("\"curve_edges\""));
+        let back: Body = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, b);
+        assert!(back.curve_edge(id).is_ok());
+        // A body without curve edges writes no key, and a file without the
+        // key (written before ADR 0030 amendment 2) loads.
+        let (plain, _) = box_body(1000.0, 1000.0, 1000.0);
+        let old = serde_json::to_string(&plain).unwrap();
+        assert!(!old.contains("curve_edges"));
+        let loaded: Body = serde_json::from_str(&old).unwrap();
+        assert_eq!(loaded.curve_edges().count(), 0);
+        assert_eq!(loaded, plain);
+    }
+
+    #[test]
+    fn curve_edge_refuses_bad_edges() {
+        let (mut b, id, top) = ring_prism();
+        let c = b.curve_edge(id).unwrap().clone();
+        // Already in a curve edge.
+        assert!(b.add_curve_edge(c.curve.clone(), vec![c.edges[0]]).is_err());
+        b.remove_curve_edge(id);
+        // Not contiguous.
+        let e = b.add_curve_edge(c.curve.clone(), vec![c.edges[0], c.edges[5]]);
+        assert_eq!(e.unwrap_err().code(), "ferro.topo.corrupt");
+        // A missing edge.
+        let e = b.add_curve_edge(c.curve.clone(), vec![EdgeId(999_999)]);
+        assert_eq!(e.unwrap_err().code(), "ferro.topo.not_found");
+        // A rebuild that removes one of its edges drops it.
+        let again = b.add_curve_edge(c.curve.clone(), c.edges.clone()).unwrap();
+        let mut specs = b.face_specs();
+        let top_face = specs
+            .iter()
+            .position(|s| s.outer.contains(&top[0]) && s.outer.contains(&top[12]))
+            .unwrap();
+        // Split the top face along a diameter: the ring edges survive.
+        let f = specs.remove(top_face);
+        let (half_a, half_b): (Vec<VertexId>, Vec<VertexId>) = {
+            let o = &f.outer;
+            let i0 = o.iter().position(|v| *v == top[0]).unwrap();
+            let rot: Vec<VertexId> = o[i0..].iter().chain(&o[..i0]).copied().collect();
+            (
+                rot[..=12].to_vec(),
+                rot[12..].iter().chain(&rot[..1]).copied().collect(),
+            )
+        };
+        specs.push(FaceSpec::new(half_a));
+        specs.push(FaceSpec::new(half_b));
+        let verts = b.vertex_map();
+        b.rebuild(verts, specs).unwrap();
+        assert!(b.curve_edge(again).is_ok(), "all its edges survive");
+        b.validate_solid().unwrap();
     }
 }
