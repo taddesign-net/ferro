@@ -51,3 +51,13 @@ None at tool level. Needed: typed `w,d`, square, quadrant sign, face imprint.
    centre rectangle (Ctrl) · square / golden-ratio inference.
 3. Anchor = first corner so Shift / arrows work.
 4. VCB at any time; `[x,y,z]` for the corner.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Rectangle in a face, Push/Pull the piece | works | `form/f30-push-pull-inner-piece` |
+| Rotated Rectangle | missing | `form/f29a-rect-tab` |

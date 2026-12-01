@@ -49,3 +49,13 @@ None at tool level.
    curves (Rhino).
 3. VCB `24s` segments, radius at any time.
 4. True circle geometry (M5-9).
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Circle in a face | works | `form/f31-circle-top-face` |
+| Segment count (`12s`) | missing: `segments: None` | `form/f31a-circle-tab` |
