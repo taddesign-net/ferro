@@ -215,3 +215,13 @@ fn curve_edges_through_a_boolean_are_deterministic() {
     let r2 = run(BooleanOp::Union, &a, &b, "second");
     assert_eq!(r1, r2);
 }
+
+#[test]
+fn a_tool_arc_on_one_of_a_is_not_added_twice() {
+    // The same boss twice: the tool's arc lies on a's, which keeps its id.
+    let (a, id) = boss(0.0);
+    let r = run(BooleanOp::Union, &a, &a.clone(), "same boss");
+    assert_eq!(r.body.curve_edge(id).unwrap(), a.curve_edge(id).unwrap());
+    assert!(r.lineage.curve_edges_created.is_empty(), "{:?}", r.lineage);
+    assert!(r.lineage.curve_edges_deleted.is_empty(), "{:?}", r.lineage);
+}

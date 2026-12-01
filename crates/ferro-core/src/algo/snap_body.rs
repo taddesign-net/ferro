@@ -104,8 +104,9 @@ fn onto_curve(q: Point3, curves: &[&Curve], cs: &[Constraint]) -> Option<Point3>
 /// with a face faces the other way). Curved faces of `a` are ignored.
 ///
 /// Between the two steps, a vertex of `b` within `VERTEX_TOL` of the exact
-/// curve of a `CurveEdge` of `a` moves onto the nearest such curve, unless
-/// that would take it off a plane it was snapped to. A curve edge of `b`
+/// curve of a `CurveEdge` of `a`, and not of a vertex of `a`, moves onto the
+/// nearest such curve, unless that would take it off a plane it was snapped
+/// to. A curve edge of `b`
 /// whose vertices move unevenly is dropped from the result
 /// (`Body::move_vertices`); [`keep_tool_curve_edges`](super::KernelResult::keep_tool_curve_edges) reads
 /// them from the unsnapped `b`.
@@ -158,20 +159,20 @@ pub fn snap_body_to_body(b: &Body, a: &Body) -> Result<Body, TopoError> {
         }
     }
     let curves: Vec<&Curve> = a.curve_edges().map(|(_, c)| &c.curve).collect();
+    let vertex_of_a = |q: Point3| {
+        a.vertices()
+            .filter(|(_, pa)| pa.distance_to(q) <= tol::VERTEX_TOL)
+            .min_by(|x, y| x.1.distance_to(q).total_cmp(&y.1.distance_to(q)))
+            .map(|(_, pa)| pa)
+    };
     let mut moves: Vec<(VertexId, Point3)> = Vec::new();
     for (v, p) in b.vertices() {
         let cs = constraints.get(&v).map(Vec::as_slice).unwrap_or_default();
-        let mut q = if cs.is_empty() { p } else { project(p, cs) };
-        if let Some(c) = onto_curve(q, &curves, cs) {
-            q = c;
-        }
-        if let Some((_, pa)) = a
-            .vertices()
-            .filter(|(_, pa)| pa.distance_to(q) <= tol::VERTEX_TOL)
-            .min_by(|x, y| x.1.distance_to(q).total_cmp(&y.1.distance_to(q)))
-        {
-            q = pa;
-        }
+        let q = if cs.is_empty() { p } else { project(p, cs) };
+        // A vertex of `a` wins: a cut vertex sits on a facet chord, off the arc.
+        let q = vertex_of_a(q)
+            .or_else(|| onto_curve(q, &curves, cs).map(|c| vertex_of_a(c).unwrap_or(c)))
+            .unwrap_or(q);
         if q.distance_to(p) > 0.0 {
             moves.push((v, q));
         }
@@ -186,6 +187,7 @@ pub fn snap_body_to_body(b: &Body, a: &Body) -> Result<Body, TopoError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::algo::imprint_face;
     use crate::algo::{imprint_curves, push_pull_face};
     use crate::geom::{Arc, CurveChain};
     use crate::math::{Angle, Transform, UnitVec3};
@@ -396,5 +398,35 @@ mod tests {
         plain.remove_curve_edge(id);
         let b = block(m + out * 0.006, out, Vec3::Z.cross(out), 100.0);
         assert_eq!(snap_body_to_body(&b, &plain).unwrap(), b);
+    }
+
+    #[test]
+    fn snap_prefers_a_cut_vertex_of_a_to_the_arc() {
+        // A line from the arc's centre cuts the arc 0.107 mm along its first
+        // facet: the cut vertex sits on the chord, ~0.007 mm off the arc. A tool
+        // corner 0.009 mm further along the chord is within VERTEX_TOL of both;
+        // moving it onto the arc first would leave it ~0.012 mm from the vertex.
+        let (mut a, half, id) = arc_box();
+        let vs = a.curve_edge_vertices(id).unwrap();
+        let (v0, v1) = (a.point(vs[0]).unwrap(), a.point(vs[1]).unwrap());
+        let u = (v1 - v0).normalize().unwrap().as_vec();
+        let x = v0 + u * 0.107;
+        imprint_face(&mut a, half, &[x, Point3::new(2000.0, 0.0, 1000.0)], false).unwrap();
+        a.validate_solid().unwrap();
+        let cut = nearest(&a, x);
+        assert!(cut.distance_to(x) < 1e-9, "set-up: the cut vertex");
+        let arcs: Vec<Curve> = a.curve_edges().map(|(_, c)| c.curve.clone()).collect();
+        let gap = arcs
+            .iter()
+            .map(|c| c.closest_point(x).distance_to(x))
+            .fold(f64::MAX, f64::min);
+        assert!(gap > 0.005 && gap < 0.009, "set-up: gap {gap}");
+        let corner = x + u * 0.009;
+        let b = block(corner, u, Vec3::Z.cross(u), 50.0);
+        let s = snap_body_to_body(&b, &a).unwrap();
+        assert!(
+            nearest(&s, corner).distance_to(cut) < 1e-9,
+            "onto the cut vertex"
+        );
     }
 }

@@ -351,7 +351,8 @@ fn drop_collinear(pts: &[Point3], faces: &mut [Work]) {
 ///   face that came from it keeps its id; other faces get new ids. Vertex
 ///   and edge ids of `a` are kept where the same points survive.
 /// * A `CurveEdge` of `a` is kept while all its edges survive; the others
-///   are reported in `lineage.curve_edges_deleted`.
+///   are reported in `lineage.curve_edges_deleted` (one the result cuts is
+///   dropped, not split into sub-arcs as an imprint does).
 ///
 /// Deterministic: the same `a` and `faces` give the same result.
 ///
