@@ -134,10 +134,6 @@ pub fn instance_counts(doc: &Document) -> HashMap<ElementId, usize> {
     m
 }
 
-/// What double-clicking `element` edits: a Form → Form editing; a typed
-/// wall / floor → Type editing of its type; a wall / floor type itself →
-/// Type editing of it; any other element drawn in the model → element
-/// editing; views, levels and missing ids → `None`.
 /// Double-click: Form editing for a Form, Element editing for any other
 /// element with geometry (ADR 0030 amendment 1 §1), Type editing for a
 /// type or a typed element without geometry. *Edit Type* opens Type
@@ -586,6 +582,11 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
     if !edits_directly(app.tool.kind) || app.tool.is_active() {
         return false;
     }
+    // Move converts only to move vertices, edges or faces (ADR 0030
+    // amendment 1 §1); with nothing sub-selected it moves the element.
+    if app.tool.kind == crate::tools::ToolKind::Move && app.sub_sel.is_empty() {
+        return false;
+    }
     if snap.and_then(|s| s.element) != Some(e) {
         return false;
     }
@@ -781,7 +782,9 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
             .on_hover_text("Edit this element's type: changes apply to every element of the type");
         let r = noted(ui, r, "edit:type", type_label);
         if r.clicked() {
-            app.sub_sel.clear();
+            // The element edit ends first, as its own undo step, so its
+            // changes are not merged into (or cancelled with) the type edit.
+            finish(app);
             enter_type(app, category, type_id);
         }
     }

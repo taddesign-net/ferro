@@ -33,7 +33,10 @@ corner → back (`tools::sub::candidates`); the prompt names it.
   picks a face with its edges, a triple-click everything.
 - Move on a sub-selection of a parametric wall / floor / roof / ceiling
   converts it to Direct on the first click (M7-19.4) and keeps the
-  sub-selection. Rotate / Scale of a sub-selection are refused with a
+  sub-selection; with nothing sub-selected, Move moves the element as it
+  is (no conversion).
+- *Edit Type* from Element editing finishes the element edit first (its
+  changes stay one undo step), then opens Type editing. Rotate / Scale of a sub-selection are refused with a
   message until `rotate_geometry` / `scale_geometry` (M7-24.7).
 - Esc: end the running command; then clear the sub-selection, then leave
   editing, then clear the selection. Esc twice always clears it.

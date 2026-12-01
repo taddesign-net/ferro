@@ -1845,3 +1845,39 @@ fn ux_wall_corner_by_tab_then_move() {
     let tctx_sub = h.app.sub_sel.clone();
     assert!(matches!(tctx_sub[0], SubPick::Vertex(_)));
 }
+
+/// Element editing of a wall, Move with nothing sub-selected: the wall
+/// moves as a wall (no conversion), one `move_elements` step.
+#[test]
+#[ignore]
+fn ux_element_editing_move_without_sub_selection_keeps_the_wall() {
+    let mut h = Harness::new("subwallmove");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [5000, 0, 0]}),
+    ));
+    let w = selected(&h, |e| e.as_wall().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    let face = Point3::new(2500.0, wb.min.y, wb.max.z * 0.5);
+    h.double_click(h.screen(face));
+    assert_eq!(h.app.editing, Some(EditState::Element(w)));
+    assert!(h.app.sub_sel.is_empty());
+    h.app.set_tool(ToolKind::Move);
+    h.step_dt(1.0, vec![]);
+    h.click(h.screen(face));
+    assert_eq!(h.app.editing, Some(EditState::Element(w)), "not converted");
+    h.key(Key::ArrowRight);
+    h.hover(h.screen(face + ferro_core::Vec3::X * 2000.0));
+    h.type_text("1000", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert!(
+        h.app.doc().get(w).is_some_and(|e| e.as_wall().is_some()),
+        "still a wall"
+    );
+    assert_eq!(h.app.session.undo_name(), Some("move_elements"));
+}
