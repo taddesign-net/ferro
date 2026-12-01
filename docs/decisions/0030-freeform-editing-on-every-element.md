@@ -288,12 +288,17 @@ core-geometry:
    - `Body::rebuild` keeps a `CurveEdge` while all its edges survive, and drops it
      otherwise (its edges become plain edges);
    - an imprint that cuts a `CurveEdge` splits it in two with `Arc::sub_arc`, reported in
-     `Lineage` as created with the parent;
+     `Lineage` (`curve_edges_created` with the parent, `curve_edges_deleted`);
    - `Body::validate` checks that the edges are contiguous and that their vertices lie on
-     the curve within `VERTEX_TOL`.
+     the curve within `VERTEX_TOL` **plus the sagitta of the facet chord** they sit on: a
+     vertex made by cutting a facet lies on the chord, not on the curve (spec 02 §2.6 rule 4,
+     confirmed 2026-12-01 from the M7-24.6.1 implementation);
+   - a rigid move of all of a `CurveEdge`'s vertices moves its curve with them; any other
+     move of its vertices makes its edges plain edges.
 4. **API.** `algo::imprint_curves(body, face, &CurveChain)` (lines and arcs). The
    `imprint_face` command gains an optional `curves: CurveChain` beside `points`, exactly
-   one of the two (both or neither is refused by `AnyCommand::from_tool` as bad arguments,
+   one of the two, and an optional **`segments`** (facet count for the curves, amendment 1
+   §7; omitted → the facet `TessellationSpec`) (both or neither of `points` / `curves` is refused by `AnyCommand::from_tool` as bad arguments,
    the existing path; no new failure code); the MCP schema gains `curves` (ai-agents leaf).
 5. **References.** An `EdgeReference` (ADR 0027) to an edge of a `CurveEdge` resolves to
    the `CurveEdge`. `snap_body` in the kernel snaps to the exact arc (later kernel leaf).
