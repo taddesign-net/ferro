@@ -489,3 +489,94 @@ fn protractor_places_an_angle_guide_by_click_or_typed_angle() {
     );
     assert!(!t.is_active());
 }
+
+/// The top face of box `bx` (1 m, at the origin) and a snap on it at `(x, y)`.
+fn on_top_of(doc: &Document, bx: ElementId) -> (FaceId, impl Fn(f64, f64, SnapKind) -> SnapResult) {
+    let body = doc.get(bx).and_then(|e| e.geometry()).expect("body");
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top face");
+    let snap = move |x: f64, y: f64, kind: SnapKind| SnapResult {
+        point: Point3::new(x, y, 1000.0),
+        kind,
+        element: Some(bx),
+        face: Some(top),
+        normal: Some(UnitVec3::Z),
+        edge_dir: None,
+    };
+    (top, snap)
+}
+
+#[test]
+fn arc_edge_to_edge_on_a_face_is_one_curve_edge() {
+    let mut s = session();
+    let bx = boxed(&mut s, 0.0);
+    let doc = s.doc().clone();
+    let faces = doc.get(bx).and_then(|e| e.geometry()).unwrap().face_count();
+    let (_, on) = on_top_of(&doc, bx);
+    let none = HashSet::new();
+    let mut t = ToolState::new(ToolKind::Arc);
+    t.click(&ctx(&doc, &none, on(0.0, 300.0, SnapKind::OnFace)), false);
+    t.click(
+        &ctx(&doc, &none, on(1000.0, 300.0, SnapKind::OnFace)),
+        false,
+    );
+    let cmd = commit(t.click(&ctx(&doc, &none, on(500.0, 600.0, SnapKind::OnFace)), false));
+    let AnyCommand::ImprintFace(im) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    assert!(
+        im.points.is_empty() && im.curves.is_some(),
+        "a curve, not a polyline"
+    );
+    execute(&mut s, cmd);
+    let body = s.doc().get(bx).and_then(|e| e.geometry()).unwrap();
+    assert_eq!(body.face_count(), faces + 1, "the face is split");
+    assert_eq!(body.curve_edges().count(), 1, "one curve edge");
+    // Picking any facet picks the whole arc.
+    let (_, ce) = body.curve_edges().next().unwrap();
+    let facet = ce.edges[ce.edges.len() / 2];
+    let picked = sub::expand(s.doc(), bx, &[SubPick::Edge(facet)]);
+    assert_eq!(picked.len(), ce.edges.len());
+    assert_eq!(sub::name_in(s.doc(), bx, SubPick::Edge(facet)), "Arc");
+}
+
+#[test]
+fn arc_variants_cycle_and_pie_and_three_point_draw() {
+    let mut s = session();
+    let bx = boxed(&mut s, 0.0);
+    let doc = s.doc().clone();
+    let (_, on) = on_top_of(&doc, bx);
+    let none = HashSet::new();
+    let mut t = ToolState::new(ToolKind::Arc);
+    assert_eq!(t.cycle_method(false), Some("arc.three_point"));
+    assert_eq!(t.cycle_method(false), Some("arc.pie"));
+    // Pie inside the top: centre, start, end → a closed imprint (inner face).
+    t.click(&ctx(&doc, &none, on(500.0, 500.0, SnapKind::OnFace)), false);
+    t.click(&ctx(&doc, &none, on(800.0, 500.0, SnapKind::OnFace)), false);
+    let cmd = commit(t.click(&ctx(&doc, &none, on(500.0, 900.0, SnapKind::OnFace)), false));
+    let AnyCommand::ImprintFace(im) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    assert!(im.closed && im.curves.as_ref().is_some_and(|c| c.curves().len() == 3));
+    execute(&mut s, cmd);
+    assert_eq!(
+        s.doc()
+            .get(bx)
+            .and_then(|e| e.geometry())
+            .unwrap()
+            .curve_edges()
+            .count(),
+        1
+    );
+    // 3-Point on the ground: arc and chord make a face.
+    let doc = s.doc().clone();
+    let mut t = ToolState::new(ToolKind::Arc);
+    t.set_method_key("arc.three_point");
+    t.click(&ctx(&doc, &none, ground_snap(p(3000.0, 0.0))), false);
+    t.click(&ctx(&doc, &none, ground_snap(p(3500.0, 400.0))), false);
+    let cmd = commit(t.click(&ctx(&doc, &none, ground_snap(p(4000.0, 0.0))), false));
+    assert!(matches!(cmd, AnyCommand::CreatePolygon(_)), "{cmd:?}");
+    execute(&mut s, cmd);
+}

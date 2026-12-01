@@ -1,3 +1,4 @@
+use super::draw_plane::arc_points;
 use super::*;
 
 #[test]

@@ -495,6 +495,7 @@ impl FerroApp {
                             .is_some_and(|q| r.contains(Pos2::new(q[0], q[1])))
                     };
                     let picks = crate::tools::sub::in_box(self.doc(), e, inside, window);
+                    let picks = crate::tools::sub::expand(self.doc(), e, &picks);
                     let (ctrl, shift) =
                         ctx.input(|i| (i.modifiers.ctrl || i.modifiers.mac_cmd, i.modifiers.shift));
                     let op = match SubOp::from_mods(ctrl, shift) {
@@ -644,7 +645,10 @@ impl FerroApp {
         } else {
             None
         };
-        self.tool.sub_hover = sub_hover.map(crate::tools::sub::name);
+        self.tool.sub_hover = match (sub_edit, sub_hover) {
+            (Some(e), Some(p)) => Some(crate::tools::sub::name_in(self.doc(), e, p)),
+            _ => None,
+        };
         let (preview_cmd, hover_face, rubber, section_live, marks, arrow, refusal) = {
             let tctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
@@ -705,7 +709,11 @@ impl FerroApp {
                     let mut m = self.tool.marks(&tctx);
                     if let (Some(e), Some(p)) = (sub_edit, sub_hover) {
                         if !self.sub_sel.contains(&p) {
-                            m.extend(crate::tools::sub::mark(self.doc(), e, p).map(|k| (k, false)));
+                            m.extend(
+                                crate::tools::sub::marks(self.doc(), e, p)
+                                    .into_iter()
+                                    .map(|k| (k, false)),
+                            );
                         }
                     }
                     m
@@ -776,7 +784,8 @@ impl FerroApp {
             // or Finish leaves editing (Revit Edit Group).
             self.sub_sel.clear();
         }
-        if let Some((op, picks)) = sub_op {
+        if let (Some((op, picks)), Some(e)) = (sub_op, self.sub_editing()) {
+            let picks = crate::tools::sub::expand(self.doc(), e, &picks);
             crate::tools::sub::apply(&mut self.sub_sel, op, &picks);
         }
         match event {

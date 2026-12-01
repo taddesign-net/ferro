@@ -15,6 +15,7 @@ use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
 use std::collections::HashSet;
 
+mod arcs;
 mod curves;
 mod draw_plane;
 mod elements;
@@ -26,8 +27,8 @@ mod solid;
 pub mod sub;
 
 pub use curves::CurveOptions;
+use draw_plane::distance_to_boundary;
 pub use draw_plane::DrawPlane;
-use draw_plane::{arc_points, distance_to_boundary};
 pub use geometry::{constrained, offset_polyline};
 use geometry::{line_param, plan_len};
 pub use mep::{MepOptions, MepTool, SlopeMode};
@@ -255,6 +256,7 @@ impl ToolKind {
         match self {
             ToolKind::Rectangle => &shapes::RECTANGLE_VARIANTS,
             ToolKind::Polygon => &shapes::POLYGON_VARIANTS,
+            ToolKind::Arc => &arcs::ARC_VARIANTS,
             _ => &[],
         }
     }
@@ -1702,18 +1704,37 @@ impl ToolState {
     /// should be on the face's edges); elsewhere arc + chord make a face.
     fn arc_cmd(&self, plane: &DrawPlane, m: Point3) -> Option<AnyCommand> {
         let [a, b] = <[Point3; 2]>::try_from(self.arc.as_slice()).ok()?;
-        let pts = arc_points(plane, a, b, m)?;
+        let n = plane.n.as_vec();
+        // The picks are start, end (2-Point); start, a point on the arc
+        // (3-Point); centre, start (Pie). `m` is the cursor.
+        let (chain, closed) = match self.variant {
+            1 => (arcs::chain(arcs::three_point(a, b, m)?)?, false),
+            2 => (arcs::pie(n, a, b, m)?, true),
+            _ => (arcs::chain(arcs::two_point(n, a, b, m)?)?, false),
+        };
         Some(match plane.face {
+            // On a face the arc stays one curve edge (ADR 0030 §5).
             Some((element, face)) => ImprintFace {
                 element,
                 face,
-                points: pts,
-                closed: false,
-                curves: None,
+                points: vec![],
+                closed,
+                curves: Some(chain),
                 segments: None,
             }
             .into(),
-            None => self.shape_cmd(plane, pts),
+            None => {
+                let mut pts = chain.tessellate();
+                if pts.len() > 2
+                    && pts
+                        .first()
+                        .zip(pts.last())
+                        .is_some_and(|(f, l)| f.distance_to(*l) < 1e-6)
+                {
+                    pts.pop();
+                }
+                self.shape_cmd(plane, pts)
+            }
         })
     }
 
@@ -1889,6 +1910,12 @@ impl ToolState {
             ToolKind::Align if self.opts.multiple => "Click the edge or face of each element to align; the reference stays. Type an offset and press Enter first to keep a gap.",
             ToolKind::Align => "Click the edge or face of the element to align (Ctrl keeps the reference). Type an offset and press Enter first to keep a gap.",
             ToolKind::Eraser => "Click an element to delete it.",
+            ToolKind::Arc if self.variant == 2 && self.arc.is_empty() => "Click the centre of the pie (on a face to draw on it).",
+            ToolKind::Arc if self.variant == 2 && self.arc.len() == 1 => "Click the start of the arc: it sets the radius.",
+            ToolKind::Arc if self.variant == 2 => "Click the end of the arc (counter-clockwise from the start).",
+            ToolKind::Arc if self.variant == 1 && self.arc.is_empty() => "Click the start of the arc (on a face's edge to split the face).",
+            ToolKind::Arc if self.variant == 1 && self.arc.len() == 1 => "Click a point the arc passes through.",
+            ToolKind::Arc if self.variant == 1 => "Click the end of the arc.",
             ToolKind::Arc if self.arc.is_empty() => "Click the start of the arc (on a face's edge to round a corner).",
             ToolKind::Arc if self.arc.len() == 1 => "Click the end of the arc.",
             ToolKind::Arc => "Move to set the bulge and click.",

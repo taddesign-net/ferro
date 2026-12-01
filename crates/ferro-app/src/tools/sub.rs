@@ -243,6 +243,44 @@ pub fn in_box(
     v
 }
 
+/// The picks with every edge of a curve edge whose facet was picked: an
+/// arc is one edge for selection (ADR 0030 §5, amendment 2).
+pub fn expand(doc: &Document, element: ElementId, picks: &[SubPick]) -> Vec<SubPick> {
+    let Some(b) = body(doc, element) else {
+        return picks.to_vec();
+    };
+    let mut out = Vec::new();
+    for p in picks {
+        let run = match p {
+            SubPick::Edge(e) => b
+                .curve_edge_of(*e)
+                .and_then(|c| b.curve_edge(c).ok())
+                .map(|c| c.edges.clone()),
+            _ => None,
+        };
+        match run {
+            Some(edges) => {
+                for e in edges {
+                    if !out.contains(&SubPick::Edge(e)) {
+                        out.push(SubPick::Edge(e));
+                    }
+                }
+            }
+            None if !out.contains(p) => out.push(*p),
+            None => {}
+        }
+    }
+    out
+}
+
+/// What to highlight for sub-element `p`: every facet of its curve edge.
+pub fn marks(doc: &Document, element: ElementId, p: SubPick) -> Vec<RefMark> {
+    expand(doc, element, &[p])
+        .into_iter()
+        .filter_map(|q| mark(doc, element, q))
+        .collect()
+}
+
 /// What to highlight for sub-element `p`.
 pub fn mark(doc: &Document, element: ElementId, p: SubPick) -> Option<RefMark> {
     let b = body(doc, element)?;
@@ -250,6 +288,15 @@ pub fn mark(doc: &Document, element: ElementId, p: SubPick) -> Option<RefMark> {
         SubPick::Face(f) => b.face(f).ok().map(|_| RefMark::Face(element, f)),
         SubPick::Edge(e) => edge_ends(b, e).map(|(a, z)| RefMark::Edge(a, z)),
         SubPick::Vertex(v) => b.point(v).map(RefMark::Point),
+    }
+}
+
+/// The name of a candidate for the status bar: "Arc" for a facet of a
+/// curve edge.
+pub fn name_in(doc: &Document, element: ElementId, p: SubPick) -> &'static str {
+    match (p, body(doc, element)) {
+        (SubPick::Edge(e), Some(b)) if b.curve_edge_of(e).is_some() => "Arc",
+        _ => name(p),
     }
 }
 
