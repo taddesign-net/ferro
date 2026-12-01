@@ -358,6 +358,7 @@ impl FerroApp {
                     | ElementBody::Beam(_)
                     | ElementBody::Grid(_)
                     | ElementBody::ReferencePlane(_) => self.structure_rows(ui, &u, &e),
+                    ElementBody::ReferenceLine(_) | ElementBody::ReferencePoint(_) => {}
                     ElementBody::Roof(_) | ElementBody::Ceiling(_) => {
                         for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")] {
                             if let Some(ParamValue::Length(l)) = e.param(k) {
