@@ -2481,6 +2481,7 @@ Parameter definitions (ADR 0004 §2.3, Foundation Spec §3.5): what a parameter 
 - fn `ParameterDataType::accepts` — `true` if `value` has this data type (see [`ParamValue::spec`]).
 - fn `ParameterDataType::describe` — Short name for messages, e.g. `"quantity (density)"`, `"text"`.
 - enum `ParameterGroup` — Where a parameter is shown in the properties panel (Revit: `GroupTypeId`).
+- fn `ParameterGroup::label` — Group title as Revit's Properties palette shows it (English UI text,
 - fn `ParameterGroup::revit_group` — Name of the Revit `GroupTypeId` property, e.g. `"Geometry"` for
 - enum `ParameterBinding` — Whether the parameter is set per element or per type (D-15; Revit:
 - struct `IfcPropertyMapping` — Where a parameter goes in IFC: a property in a property set, e.g.
