@@ -49,6 +49,9 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-20.1: Structural Column, Roof by Extrusion and Room Separator start the Column / Roof / Room tools on a method (`tools::entry_method`) without a new `ToolKind`; starting there does not change the method the tool's own button remembers. Test: `ribbon_entries_start_their_method`; script `qa/ui/draw_structure_roof_room.json`.
 - M7-24.5: Push/Pull took any point snap as the push target, so dragging over a corner of the pushed face itself gave a distance of 0 and the release committed nothing. Only point snaps off the face's plane set the distance. Test: `ux_document_unchanged_during_drag`.
 - M7-24.10: other worktrees building `ferro-app` into the shared `target-w5` replaced its test binary between build and run, so `cargo test` listed another branch's tests (new tests "filtered out", old failures shown). For tests that must be trusted, use a private `CARGO_TARGET_DIR` and delete it afterwards (disk).
+- M7-24.4: a press and release on a grip with no motion committed a tiny `scale_elements` (the pointer's projection onto the grip axis is never exactly zero), so a double-click on a selected Form's top changed it by 0.5 mm. A grip now stays put until the pointer leaves 4 px around the press. Test: `editing_box` in `ux_tests.rs` asserts nothing ran.
+- M7-24.4: Tab never reached the Select tool in editing: an earlier block in `app.rs` swallows Tab for every tool without drawing methods. Exempt the cases that use Tab before that block.
+- M7-24.4 (scripts): a hover a few pixels from a corner snaps to the Endpoint, so the Tab cycle starts on the corner, not the face; hover inside the face to show face → edge → corner.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

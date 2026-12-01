@@ -10,30 +10,41 @@ not a tool you pick: it is what the viewport does when no command runs
 [README](README.md#shared-mechanics-every-tool-today).
 
 ## Input methods (Tab cycle)
-Click, window, crossing. No Tab.
+Click, window, crossing. In Form or Element editing, Tab cycles the
+sub-element under the cursor: face → its nearest edge → that edge's nearest
+corner → back (`tools::sub::candidates`); the prompt names it.
 
 ## Click sequence
 - Click an element → `SelectOp::Set`; Shift+click toggles; click on empty
   clears (Shift+click on empty does nothing).
 - Drag left→right = window (fully inside); right→left = crossing (a vertex
   inside or the bbox intersects). Uses projected mesh positions.
-- Double-click any element → Form editing (a Form), Type editing (a typed
-  wall / floor, the element selected) or element editing (anything else)
-  ([type-editing](type-editing.md)). Read from the raw pointer before the
-  edit handles and section grips; never starts a window.
+- Double-click any element → Form editing (a Form) or Element editing
+  (any other element with geometry, ADR 0030 amendment 1 §1); *Edit Type*
+  on the banner opens Type editing ([type-editing](type-editing.md)). Read
+  from the raw pointer before the edit handles and section grips; never
+  starts a window.
 - While editing only the edited element (or the type's instances) can be
-  picked; in Form editing a click picks a vertex / edge / face
-  (`pick_sub`, 0.5 mm), Shift toggles, a click off the Form clears the
-  sub-selection.
+  picked. In Form and Element editing the hovered sub-element is
+  highlighted and named; a click picks it (the Tab candidate), **Ctrl adds,
+  Shift toggles, Ctrl+Shift removes**; a click off the element clears the
+  sub-selection. A box picks faces and edges (window: wholly inside,
+  crossing: touching); Ctrl+A picks every face and edge; a double-click
+  picks a face with its edges, a triple-click everything.
+- Move on a sub-selection of a parametric wall / floor / roof / ceiling
+  converts it to Direct on the first click (M7-19.4) and keeps the
+  sub-selection. Rotate / Scale of a sub-selection are refused with a
+  message until `rotate_geometry` / `scale_geometry` (M7-24.7).
 - Esc: end the running command; then clear the sub-selection, then leave
   editing, then clear the selection. Esc twice always clears it.
-- Ctrl+A selects every element with geometry.
+- Ctrl+A selects every element with geometry (outside editing).
 
 ## Typed values (VCB)
 None. A typed letter opens type-to-search.
 
 ## Modifiers
-Shift adds / toggles.
+Shift adds / toggles. In editing: Ctrl adds, Shift toggles, Ctrl+Shift
+removes; arrows lock Move to X / Y / Z, ↓ to the hovered edge's direction.
 
 ## Snaps / inference
 None (picking, not snapping).
@@ -63,10 +74,14 @@ Highlight, window / crossing rectangle; edit handles on the selection
 
 ## Tests / acceptance
 `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored`;
-`ux_commands_end_after_one_use_and_esc`.
+`ux_commands_end_after_one_use_and_esc`; M7-24.4: `ux_tab_cycles_face_edge_vertex`,
+`ux_ctrl_click_adds_sub_element`, `ux_arrow_locks_xyz`,
+`ux_move_edge_along_its_own_axis`, `ux_double_click_wall_enters_element_editing`,
+`ux_edit_type_button_enters_type_editing`, `ux_wall_corner_by_tab_then_move`;
+`tools::sub` unit tests; script `qa/ui/sub_element_wall.json`.
 
 ## Gaps vs free-3D principle
-1. Ctrl add, Ctrl+Shift subtract (SketchUp).
-2. Double / triple click: connected faces / everything connected.
+1. ~~Ctrl add, Ctrl+Shift subtract~~ (M7-24.4, in editing).
+2. ~~Double / triple click~~ (M7-24.4, in editing); outside editing still to do.
 3. Tab cycles through overlapping elements under the cursor (Revit).
 4. Selection filter by `Category`.
