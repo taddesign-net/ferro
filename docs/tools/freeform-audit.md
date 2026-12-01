@@ -18,13 +18,16 @@ Verifier: qa-release.
   [`freeform-audit/`](freeform-audit/), reproduce steps at the end.
 - Screenshots are under `ui-out/audit/<run>/<name>.png` (git-ignored; rerun the
   scripts to get them again). The image names below leave out `ui-out/audit/`.
-- Owner item 4 a–d has no written text in the repo. This audit reads it as the
-  ADR's sections: **4a** = §1 (which elements are free), **4b** = §2 (sub-element
-  editing), **4c** = §3 (shape handles move faces, Push/Pull extrudes), **4d** =
-  §4 (drags commit on release); §5 (draw on a face) and §6 (non-planar) are
-  added. The coordinator should confirm this mapping.
+- Owner item 4 (confirmed by Brain 2026-12-01): **4a** a line or arc drawn on a
+  face splits it, then each part is Push/Pulled (§5); **4b** double-click enters
+  editing, pick edge / vertex / face, Tab cycles, move along global axes or the
+  edge's own axis (§2); **4c** a triangle shape handle on every face moves it,
+  Push/Pull extrudes, kept separate (§3); **4d** controlled drags commit on release
+  (§4, D2); **4e** the SketchUp toolset and add-ins (§8); **4f** Ribbon creates BIM
+  elements, the Tool Strip edits shape (§7). Which elements are free (§1) is
+  checked first, since 4a–4d run on each of them.
 
-## 4a: which elements can be edited freely (§1)
+## §1: which elements can be edited freely
 
 | Check | Wall | Floor | Column | Form |
 |---|---|---|---|---|
@@ -86,7 +89,7 @@ railings wait for M7-24.3. Family instances wait for M7-24.15–.17.
 | Typing while held, Esc while held | **not testable**: the drag is ignored, and the UI driver (ADR 0023) has no press / hold / release step | — |
 | A typed value amends the last commit | not run | — |
 
-## §5 draw on a face splits it, §6 non-planar results
+## 4a: draw on a face splits it (§5); §6 non-planar results
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -99,7 +102,7 @@ railings wait for M7-24.3. Family instances wait for M7-24.15–.17.
 | Offset a face | **works** | `form/f33-offset-top-face` |
 | Bent face auto-folds into soft triangles | **missing**: refused with a hint (see vertex move) | `form/f13-move-vertex-z-lock-ghost` |
 
-## §8 SketchUp tool rows
+## 4e: SketchUp tool rows (§8)
 
 Tool presence is read from the registry (`ui/registry.rs` tool entries) and
 checked with type-to-search (`gaps/g-<word>`). The search popup is still fading
