@@ -1,0 +1,39 @@
+name: "Thiếu so với Revit / Revit parity gap"
+description: "Một việc làm được trong Revit nhưng Ferro chưa làm được hoặc làm khác. / Something Revit does that Ferro does not, or does differently."
+labels: ["revit-parity", "bim"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Đối chiếu với danh mục phần tử trong `docs/catalog/` trước khi gửi.
+        Check the element catalog in `docs/catalog/` first.
+  - type: input
+    id: element
+    attributes:
+      label: "Phần tử hoặc lệnh / Element or command"
+      placeholder: "Wall, Floor, Roof, Stair, Door, Dimension, Tag, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: revit
+    attributes:
+      label: "Trong Revit làm thế nào / How Revit does it"
+      description: "Tên lệnh, tab Ribbon, tham số, ảnh nếu có. / Command name, Ribbon tab, parameters, an image if you have one."
+    validations:
+      required: true
+  - type: textarea
+    id: ferro
+    attributes:
+      label: "Ferro hiện làm gì / What Ferro does now"
+      description: "Thiếu hẳn, thiếu tham số, hay kết quả khác. Kèm ảnh. / Missing, a missing parameter, or a different result. Attach an image."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: "Vì sao quan trọng trong dự án thật / Why it matters on real projects"
+  - type: input
+    id: revit_version
+    attributes:
+      label: "Phiên bản Revit / Revit version"
+      placeholder: "2025"

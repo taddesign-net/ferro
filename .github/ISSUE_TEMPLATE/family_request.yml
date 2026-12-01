@@ -1,0 +1,48 @@
+name: "Yêu cầu family / Family request"
+description: "Một family (cửa, cửa sổ, đồ nội thất, thiết bị, kết cấu) nên có trong thư viện Ferro. / A family that should be in the Ferro library."
+labels: ["family", "bim"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Định dạng và thư viện family: `docs/families/`. Chỉ gửi nội dung bạn có quyền chia sẻ (không copy family thương mại).
+        Family format and library: `docs/families/`. Only share content you have the right to share (no copied commercial families).
+  - type: dropdown
+    id: category
+    attributes:
+      label: "Category"
+      options: ["Doors", "Windows", "Furniture", "Casework", "Plumbing Fixtures", "Lighting Fixtures", "Mechanical Equipment", "Structural Columns", "Structural Framing", "Generic Models", "Other / Khác"]
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: "Tên family / Family name"
+      placeholder: "Cửa đi 2 cánh mở quay / Double swing door"
+    validations:
+      required: true
+  - type: textarea
+    id: types
+    attributes:
+      label: "Các type và kích thước / Types and sizes"
+      description: "Mỗi dòng một type, kích thước bằng mm. / One type per line, sizes in mm."
+      placeholder: |
+        1200 x 2200
+        1400 x 2400
+    validations:
+      required: true
+  - type: textarea
+    id: parameters
+    attributes:
+      label: "Tham số cần có / Parameters"
+      description: "Rộng, cao, vật liệu, ngưỡng cửa, ... / Width, height, material, sill, ..."
+  - type: textarea
+    id: reference
+    attributes:
+      label: "Hình tham khảo / Reference images"
+      description: "Ảnh, bản vẽ, hoặc link nhà sản xuất. / Photos, drawings, or a manufacturer link."
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: "Bạn có muốn tự làm family này? / Would you build it yourself?"
+      options: ["Có / Yes", "Cần hướng dẫn / With help", "Không / No"]

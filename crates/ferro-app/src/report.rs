@@ -10,20 +10,31 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Lines kept in the session log.
 pub const LOG_LINES: usize = 200;
 /// Where problems are reported.
-pub const ISSUES_URL: &str = "https://github.com/ktsdatpham/ferro/issues/new";
+pub const ISSUES_URL: &str = "https://github.com/taddesign-net/ferro/issues/new";
 /// Longest body put in the issue URL (browsers and GitHub limit URL size);
 /// the full report stays in the saved file.
 const URL_BODY_LIMIT: usize = 6000;
 
+#[cfg(not(test))]
 fn log() -> &'static Mutex<VecDeque<String>> {
-    static LOG: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+    static LOG: std::sync::OnceLock<Mutex<VecDeque<String>>> = std::sync::OnceLock::new();
     LOG.get_or_init(|| Mutex::new(VecDeque::with_capacity(LOG_LINES)))
+}
+
+// Tests run in parallel threads: each test thread gets its own log.
+#[cfg(test)]
+fn log() -> &'static Mutex<VecDeque<String>> {
+    thread_local! {
+        static LOG: &'static Mutex<VecDeque<String>> =
+            Box::leak(Box::new(Mutex::new(VecDeque::with_capacity(LOG_LINES))));
+    }
+    LOG.with(|l| *l)
 }
 
 fn now_s() -> u64 {
