@@ -1,4 +1,4 @@
-use super::FaceId;
+use super::{CurveEdgeId, FaceId};
 use serde::{Deserialize, Serialize};
 
 /// What a topological operation did to faces (D-25). References held by
@@ -11,6 +11,12 @@ pub struct Lineage {
     pub created: Vec<(FaceId, Option<FaceId>)>,
     /// Faces that no longer exist.
     pub deleted: Vec<FaceId>,
+    /// New curve edges, with the curve edge they were split from when there is one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curve_edges_created: Vec<(CurveEdgeId, Option<CurveEdgeId>)>,
+    /// Curve edges that no longer exist (split or dropped).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curve_edges_deleted: Vec<CurveEdgeId>,
 }
 
 impl Lineage {

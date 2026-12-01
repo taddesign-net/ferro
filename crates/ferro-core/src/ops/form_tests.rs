@@ -277,3 +277,93 @@ fn rotated_boxes_stay_valid_and_can_be_pushed() {
         body(&s, e).validate().unwrap();
     }
 }
+
+fn half_disc_chain() -> crate::geom::CurveChain {
+    use crate::geom::{Arc, Curve, CurveChain};
+    use crate::math::Point3;
+    let p = |x: f64, y: f64| Point3::new(x, y, 1000.0);
+    let arc = Arc::from_three_points(p(1000.0, 0.0), p(2000.0, 1000.0), p(3000.0, 0.0)).unwrap();
+    CurveChain::from_curves(vec![Curve::Arc(arc)]).unwrap()
+}
+
+#[test]
+fn imprint_face_takes_curves_and_keeps_the_arc_one_curve_edge() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    let curves = serde_json::to_value(half_disc_chain()).unwrap();
+    let o = run(
+        &mut s,
+        "imprint_face",
+        json!({"element": e, "face": top, "curves": curves}),
+    )
+    .unwrap();
+    assert_eq!(o.output["faces"].as_array().unwrap().len(), 2);
+    let ce: crate::topo::CurveEdgeId =
+        serde_json::from_value(o.output["curve_edges"][0].clone()).unwrap();
+    assert_eq!(o.output["lineage"]["curve_edges_created"][0][0], json!(ce));
+    // Push / pull the half disc 300 mm: the arc at its foot stays one curve edge.
+    let half: FaceId = serde_json::from_value(o.output["new_faces"][0].clone()).unwrap();
+    run(
+        &mut s,
+        "push_pull_face",
+        json!({"element": e, "face": half, "distance": 300}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert!(b.curve_edge(ce).is_ok());
+    // One undo restores the plain box (no curve edges).
+    s.undo().unwrap();
+    s.undo().unwrap();
+    assert_eq!(body(&s, e).curve_edges().count(), 0);
+}
+
+#[test]
+fn imprint_face_needs_exactly_one_of_points_and_curves() {
+    let curves = serde_json::to_value(half_disc_chain()).unwrap();
+    let pts = json!([{"x":1000,"y":0,"z":1000},{"x":1000,"y":3000,"z":1000}]);
+    let both = json!({"element": 1, "face": 1, "points": pts, "curves": curves});
+    let neither = json!({"element": 1, "face": 1});
+    assert!(AnyCommand::from_tool("imprint_face", &both).is_err());
+    assert!(AnyCommand::from_tool("imprint_face", &neither).is_err());
+    assert!(AnyCommand::from_tool(
+        "imprint_face",
+        &json!({"element": 1, "face": 1, "points": pts})
+    )
+    .is_ok());
+    assert!(AnyCommand::from_tool(
+        "imprint_face",
+        &json!({"element": 1, "face": 1, "curves": curves})
+    )
+    .is_ok());
+    // A command written before `curves` existed still reads back the same.
+    let old = AnyCommand::from_tool(
+        "imprint_face",
+        &json!({"element": 1, "face": 1, "points": pts, "closed": false}),
+    )
+    .unwrap();
+    let back: AnyCommand = serde_json::from_value(serde_json::to_value(&old).unwrap()).unwrap();
+    assert_eq!(back, old);
+    assert!(!serde_json::to_string(&old).unwrap().contains("curves"));
+}
+
+#[test]
+fn circle_on_a_face_is_one_closed_curve_edge_down_to_short_curve_tol() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    let o = run(&mut s, "create_circle", json!({"center": {"x":2000,"y":1500,"z":1000}, "radius": 600, "segments": 24, "element": e, "face": top})).unwrap();
+    let b = body(&s, e);
+    let ce: crate::topo::CurveEdgeId =
+        serde_json::from_value(o.output["curve_edges"][0].clone()).unwrap();
+    assert_eq!(b.curve_edge(ce).unwrap().edges.len(), 24);
+    // Tolerance edge: radius 0.5 mm as a hexagon has edges of exactly
+    // SHORT_CURVE_TOL. The big top face keeps its id.
+    let o = run(&mut s, "create_circle", json!({"center": {"x":500,"y":500,"z":1000}, "radius": 0.5, "segments": 6, "element": e, "face": top})).unwrap();
+    assert_eq!(o.output["curve_edges"].as_array().unwrap().len(), 1);
+    body(&s, e).validate_solid().unwrap();
+    // Just below: refused with the documented code.
+    let f = run(&mut s, "create_circle", json!({"center": {"x":3500,"y":500,"z":1000}, "radius": 0.49, "segments": 6, "element": e, "face": top})).unwrap_err();
+    assert_eq!(f[0].code, "ferro.geom.short_curve");
+}

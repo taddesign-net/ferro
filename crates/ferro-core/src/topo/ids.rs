@@ -65,3 +65,7 @@ topo_id! {
     /// Persistent face id, unique within one body.
     FaceId, "f"
 }
+topo_id! {
+    /// Persistent curve edge id, unique within one body (ADR 0030 amendment 2).
+    CurveEdgeId, "c"
+}
