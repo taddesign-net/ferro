@@ -155,6 +155,12 @@ fn degenerate_and_bad_reference_lines_are_refused() {
         json!({"point": null}),
         "ferro.model.invalid_location",
     );
+    expect_code(
+        &mut s,
+        "create_reference_point",
+        json!({}),
+        "ferro.model.invalid_location",
+    );
     assert!(s.doc().is_empty(), "nothing created");
 }
 
