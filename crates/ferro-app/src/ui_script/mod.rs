@@ -4,6 +4,7 @@
 //! app state. The process exits 0 only when every step passed.
 
 pub mod exercise;
+pub mod hold;
 pub mod step;
 
 #[cfg(test)]
@@ -72,6 +73,10 @@ pub struct ScriptRun {
     /// delay in real time, however fast frames run (a hidden window does
     /// not wait for vsync).
     hold_until: Option<Instant>,
+    /// `open` steps run so far: each gets its own copy of the fixture.
+    opens: u32,
+    /// The pointer and the button held across steps.
+    hold: hold::Hold,
 }
 
 /// Frame times recorded between `perf_start` and `perf_report`.
@@ -176,6 +181,8 @@ impl ScriptRun {
             clock: 0.0,
             invoked: None,
             hold_until: None,
+            opens: 0,
+            hold: hold::Hold::default(),
         }
     }
 
@@ -277,7 +284,7 @@ impl ScriptRun {
                 || app.console.setup.busy()
                 || app.console.detecting
                 || app.console.local_starting
-                || ctx.dragged_id().is_some()
+                || (ctx.dragged_id().is_some() && self.hold.held().is_none())
                 || crate::ui::view_cube::animating(ctx)
                 || ctx.input(|i| i.smooth_scroll_delta != Vec2::ZERO);
             let quiet = if busy { 0 } else { quiet + 1 };
@@ -316,6 +323,7 @@ impl ScriptRun {
         if press {
             self.clock += CLICK_GAP;
         }
+        self.hold.note(&frames);
         self.input.extend(frames);
         self.settle = settle;
     }
@@ -327,6 +335,10 @@ impl ScriptRun {
         let mac = cfg!(target_os = "macos");
         let mods = |m: &[String]| step::modifiers(m, mac);
         let drawn = |id: &str| crate::ui::drawn::rect_of(ctx, id);
+        if let Some(e) = self.hold.blocks(kind) {
+            self.result(i, kind, Err(e));
+            return false;
+        }
         let r: Result<step::Frames, String> = match s {
             Step::WaitFrames { n } => {
                 self.settle = *n;
@@ -338,9 +350,22 @@ impl ScriptRun {
                 self.idle = Some((0, 0, Instant::now(), deadline));
                 return false;
             }
-            Step::Move { at } => at
+            Step::Move { at, frames } => at
                 .resolve(vp, &drawn)
-                .map(|p| vec![vec![Event::PointerMoved(p)]]),
+                .map(|p| self.hold.move_to(p, *frames)),
+            Step::Press {
+                at,
+                button,
+                mods: m,
+            } => at
+                .resolve(vp, &drawn)
+                .and_then(|p| self.hold.press(i, p, button.egui(), mods(m)?)),
+            Step::Release { at, button } => match at {
+                Some(a) => a
+                    .resolve(vp, &drawn)
+                    .and_then(|p| self.hold.release(button.egui(), Some(p))),
+                None => self.hold.release(button.egui(), None),
+            },
             Step::Click {
                 at,
                 button,
@@ -394,7 +419,7 @@ impl ScriptRun {
                 return true;
             }
             Step::Key { name, mods: m } => {
-                step::key(name).and_then(|k| Ok(step::key_press(k, mods(m)?)))
+                step::key(name).and_then(|k| Ok(self.hold.keep_mods(step::key_press(k, mods(m)?))))
             }
             Step::Text { text } => Ok(step::text(text)),
             Step::ClickRegistry { id } => {
@@ -479,6 +504,7 @@ impl ScriptRun {
                 return false;
             }
             Step::Open { path } => {
+                self.opens += 1;
                 let r = self.copy_fixture(path).and_then(|p| {
                     app.open_path(p.clone());
                     let said = last_message(app);
@@ -565,13 +591,15 @@ impl ScriptRun {
     }
 
     /// Copy project `path` (relative to the script) into the out folder, so
-    /// autosave never writes the fixture; the copy's path.
+    /// autosave never writes the fixture; the copy's path. A new name per
+    /// `open`: copying over the project the app has open fails as "database
+    /// is locked".
     fn copy_fixture(&self, path: &str) -> Result<PathBuf, String> {
         let src = self.dir.join(path);
         let name = src
             .file_name()
             .ok_or_else(|| format!("{} is not a file", src.display()))?;
-        let dst = self.out.join(name);
+        let dst = self.out.join(copy_name(Path::new(name), self.opens));
         std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", src.display()))?;
         Ok(dst)
     }
@@ -670,6 +698,10 @@ impl ScriptRun {
     }
 
     fn finish(&mut self, ctx: &egui::Context) {
+        if let Some(m) = self.hold.left_held() {
+            let i = self.hold.held().map_or(0, |h| h.step);
+            self.result(i, "press", Err(m));
+        }
         self.finished = true;
         self.input.clear();
         let total = self.steps.len();
@@ -732,6 +764,19 @@ fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
     }
     app.selection = ids.iter().copied().collect();
     Ok(format!("{} selected", ids.len()))
+}
+
+/// The file name of the `n`-th opened copy (from 1) of fixture `name`:
+/// `name` itself first, then `<stem>-<n>.<ext>`.
+pub fn copy_name(name: &Path, n: u32) -> PathBuf {
+    if n <= 1 {
+        return name.to_path_buf();
+    }
+    let stem = name.file_stem().unwrap_or_default().to_string_lossy();
+    match name.extension() {
+        Some(e) => PathBuf::from(format!("{stem}-{n}.{}", e.to_string_lossy())),
+        None => PathBuf::from(format!("{stem}-{n}")),
+    }
 }
 
 /// The latest status message, for a failed command or open.

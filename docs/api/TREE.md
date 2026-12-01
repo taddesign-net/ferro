@@ -1229,6 +1229,21 @@ The `exercise` step of a UI script (ADR 0023): click every registry entry of one
 - fn `expand` — The `entry` steps of an `exercise` of `place`, and a summary for the log.
 - fn `entry_steps` — The plain steps that click `leaf` now, and a word for the log: an
 
+### `ferro_app::ui_script::hold`
+
+A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then `move` drags and `key` / `text` reach the tool while held, then `release`.
+
+- struct `Held` — The button held down, its modifiers and the `press` step's number.
+- struct `Hold` — The script's pointer: its last position and the held button, if any.
+- fn `Hold::held` — The held button, if any.
+- fn `Hold::note` — Record where `frames` leave the pointer.
+- fn `Hold::press` — Step `step` presses `b` at `p` and keeps it held.
+- fn `Hold::move_to` — Move the pointer to `p` in `frames` equal steps (default: one, or
+- fn `Hold::release` — Drag to `to` (if given) and release `b` where the pointer ends.
+- fn `Hold::blocks` — Why step kind `kind` cannot run while a button is held, if it cannot:
+- fn `Hold::keep_mods` — `frames` of a key step, with the held modifiers set again where the
+- fn `Hold::left_held` — The failure when the script ends with a button held.
+
 ### `ferro_app::ui_script::step`
 
 The steps of a UI script (ADR 0023): parsing and the egui events each input step injects, frame by frame. Positions are window points.
