@@ -122,6 +122,8 @@ pub enum ToolKind {
     Eraser,
     Paint,
     Tape,
+    /// Protractor (SketchUp): centre, reference, angle → a reference line.
+    Protractor,
     Section,
     Wall,
     Floor,
@@ -178,7 +180,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 58] = [
+    pub const ALL: [ToolKind; 59] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -196,6 +198,7 @@ impl ToolKind {
         ToolKind::Eraser,
         ToolKind::Paint,
         ToolKind::Tape,
+        ToolKind::Protractor,
         ToolKind::Section,
         ToolKind::Wall,
         ToolKind::Floor,
@@ -297,6 +300,7 @@ impl ToolKind {
             ToolKind::Circle => "Circle",
             ToolKind::Arc => "Arc",
             ToolKind::Tape => "Tape Measure",
+            ToolKind::Protractor => "Protractor",
             ToolKind::Section => "Section Plane",
             ToolKind::Polygon => "Polygon",
             ToolKind::Freehand => "Freehand",
@@ -748,6 +752,9 @@ pub struct ToolState {
     sides: u32,
     /// Tape: the last measurement (start, end), for a typed rescale.
     tape_last: Option<(Point3, Point3)>,
+    /// Tape: the direction of the edge the measurement started on (a
+    /// guide line parallel to it), `None` from a point (a guide point).
+    tape_edge: Option<Vec3>,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -981,6 +988,7 @@ impl ToolState {
             segments: None,
             sides: shapes::DEFAULT_SIDES,
             tape_last: None,
+            tape_edge: None,
         }
     }
 
@@ -1261,7 +1269,9 @@ impl ToolState {
             ToolKind::Rectangle if self.rotated() => self.poly.last().copied(),
             k if k.is_chain() => self.poly.last().copied(),
             ToolKind::Move => self.move_base,
-            ToolKind::Rotate | ToolKind::Scale => self.reference.or(self.pivot),
+            ToolKind::Rotate | ToolKind::Scale | ToolKind::Protractor => {
+                self.reference.or(self.pivot)
+            }
             ToolKind::Mirror => self.pivot,
             _ => None,
         }
@@ -1771,6 +1781,12 @@ impl ToolState {
                 .move_base
                 .and_then(|b| self.move_target(ctx).map(|t| m(t.distance_to(b))))
                 .unwrap_or_default(),
+            ToolKind::Protractor => (|| {
+                let (c, r, plane) = (self.pivot?, self.reference?, self.plane?);
+                let a = shapes::protractor_angle(plane.n.as_vec(), c, r, on_plane(ctx, &plane)?)?;
+                Some(crate::units::angle(units, a))
+            })()
+            .unwrap_or_default(),
             ToolKind::Rotate => self
                 .rotate_angle(ctx)
                 .map(|a| crate::units::angle(units, a))
@@ -1799,7 +1815,7 @@ impl ToolState {
             k if curves::value_label(k).is_some() => curves::value_label(k).unwrap_or("Value"),
             k if k.is_chain() => "Length",
             ToolKind::PushPull | ToolKind::Move | ToolKind::Offset => "Distance",
-            ToolKind::Rotate => "Angle",
+            ToolKind::Rotate | ToolKind::Protractor => "Angle",
             ToolKind::Scale => "Scale",
             ToolKind::Mirror => "Angle",
             ToolKind::Align => "Offset",
@@ -1856,9 +1872,12 @@ impl ToolState {
             ToolKind::Arc => "Move to set the bulge and click.",
             ToolKind::Section if self.section.is_none() => "Click a face: the section plane starts on it and cuts away what is in front.",
             ToolKind::Section => "Move into the model and click, or type the depth behind the face.",
-            ToolKind::Tape if self.tape.is_none() => "Click the first point to measure from.",
-            ToolKind::Tape if self.tape_last.is_some() => "Click the first point to measure from, or type a new length for the last measurement to rescale the edited or selected Forms.",
-            ToolKind::Tape => "Click the second point: the distance shows in the status bar.",
+            ToolKind::Tape if self.tape.is_none() && self.tape_last.is_none() => "Click the first point to measure from (an edge for a guide line, a point for a guide point).",
+            ToolKind::Tape if self.tape.is_none() && self.tape_last.is_some() => "Click the first point to measure from, or type a new length for the last measurement to rescale the edited or selected Forms.",
+            ToolKind::Tape => "Click the second point: a guide line (measured from an edge) or a guide point is placed there; Ctrl measures only. Or type the distance.",
+            ToolKind::Protractor if self.pivot.is_none() => "Click the centre of the angle (on a face to measure in its plane).",
+            ToolKind::Protractor if self.reference.is_none() => "Click the reference direction.",
+            ToolKind::Protractor => "Click to place an angle guide (snaps every 15°), or type the angle and press Enter.",
             ToolKind::Paint => "Click an element to paint it with the current material. Shift: every element with that material. Ctrl / Cmd: sample its material.",
             ToolKind::Subtract if self.solid_target.is_none() => "Click the Form to cut (the target).",
             ToolKind::Subtract => "Click the Form to cut away: it is subtracted and deleted.",
@@ -2043,14 +2062,61 @@ impl ToolState {
                     None => ToolEvent::None,
                 },
             },
+            ToolKind::Protractor => match (self.pivot, self.reference) {
+                (None, _) => {
+                    let plane = self.pick_plane(ctx, &s);
+                    self.pivot = Some(plane.project(s.point));
+                    self.plane = Some(plane);
+                    ToolEvent::None
+                }
+                (Some(c), None) => {
+                    if let Some(r) = self.plane.and_then(|pl| on_plane(ctx, &pl)) {
+                        if r.distance_to(c) >= 1.0 {
+                            self.reference = Some(r);
+                        }
+                    }
+                    ToolEvent::None
+                }
+                (Some(c), Some(r)) => {
+                    let Some(plane) = self.plane else {
+                        return ToolEvent::None;
+                    };
+                    let n = plane.n.as_vec();
+                    let cmd = on_plane(ctx, &plane)
+                        .and_then(|p| shapes::protractor_angle(n, c, r, p))
+                        .and_then(|a| shapes::protractor_guide(n, c, r, a));
+                    match cmd {
+                        Some(cmd) => {
+                            self.pivot = None;
+                            self.reference = None;
+                            self.plane = None;
+                            ToolEvent::Commit(cmd)
+                        }
+                        None => ToolEvent::None,
+                    }
+                }
+            },
             ToolKind::Tape => match self.tape {
                 None => {
                     self.tape = Some(s.point);
+                    self.tape_edge = match s.kind {
+                        SnapKind::OnEdge | SnapKind::Midpoint if s.element.is_some() => {
+                            s.edge_dir.map(|d| d.as_vec())
+                        }
+                        _ => None,
+                    };
                     ToolEvent::None
                 }
                 Some(a) => {
                     self.tape = None;
                     self.tape_last = Some((a, s.point));
+                    // A guide line (from an edge) or point; Ctrl / Cmd
+                    // measures only (SketchUp).
+                    if !ctx.copy {
+                        if let Some(c) = shapes::tape_guide(a, self.tape_edge, s.point) {
+                            return ToolEvent::Commit(c);
+                        }
+                    }
                     let d = s.point - a;
                     let u = &ctx.doc.project().settings.units;
                     let l = |v: f64| crate::units::length(u, v);
@@ -2619,6 +2685,22 @@ impl ToolState {
             };
         }
         match self.kind {
+            ToolKind::Protractor => {
+                let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
+                    .ok_or("type an angle, e.g. 30 or 30°")?;
+                let (c, r) = (
+                    self.pivot.ok_or("click the centre first")?,
+                    self.reference
+                        .ok_or("click the reference direction first")?,
+                );
+                let plane = self.plane.ok_or("click the centre first")?;
+                let cmd = shapes::protractor_guide(plane.n.as_vec(), c, r, rad)
+                    .ok_or("the reference direction is too short")?;
+                self.pivot = None;
+                self.reference = None;
+                self.plane = None;
+                return Ok(ToolEvent::Commit(cmd));
+            }
             ToolKind::Rotate => {
                 let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
                     .ok_or("type an angle, e.g. 90 or 90°")?;
@@ -2719,6 +2801,20 @@ impl ToolState {
                 self.circle_center = None;
                 self.plane = None;
                 Ok(ToolEvent::Commit(self.shape_cmd(&plane, pts)))
+            }
+            ToolKind::Tape if self.tape.is_some() => {
+                let from = self.tape.ok_or("click the first point first")?;
+                let cursor = ctx
+                    .snap
+                    .map(|s| s.point)
+                    .ok_or("move the cursor to set a direction")?;
+                let to = shapes::tape_offset(from, self.tape_edge, cursor, vals[0])
+                    .ok_or("move the cursor off the edge to set a direction")?;
+                let cmd =
+                    shapes::tape_guide(from, self.tape_edge, to).ok_or("type at least 1 mm")?;
+                self.tape = None;
+                self.tape_last = Some((from, to));
+                Ok(ToolEvent::Commit(cmd))
             }
             ToolKind::Tape => {
                 let last = self.tape_last.ok_or("measure a distance first")?;

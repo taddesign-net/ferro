@@ -364,9 +364,10 @@ fn tape_rescales_the_selected_forms_by_a_typed_length() {
     let none = HashSet::new();
     let mut t = ToolState::new(ToolKind::Tape);
     t.click(&ctx(&doc, &sel, ground_snap(p(0.0, 0.0))), false);
+    // From a point the second click places a guide point.
     assert!(matches!(
         t.click(&ctx(&doc, &sel, ground_snap(p(1000.0, 0.0))), false),
-        ToolEvent::Message(_)
+        ToolEvent::Commit(AnyCommand::CreateReferencePoint(_))
     ));
     assert!(
         t.typed("2000", &ctx(&doc, &none, ground_snap(p(0.0, 0.0))))
@@ -411,4 +412,80 @@ fn flip_along_mirrors_about_the_selection_centre() {
             .all(|x| (1000.0 - 1e-6..=2000.0 + 1e-6).contains(x)),
         "stays in place"
     );
+}
+
+#[test]
+fn tape_from_an_edge_places_a_parallel_guide_and_ctrl_only_measures() {
+    let mut s = session();
+    let bx = boxed(&mut s, 0.0);
+    let doc = s.doc().clone();
+    let none = HashSet::new();
+    let edge = SnapResult {
+        point: Point3::new(500.0, 0.0, 1000.0),
+        kind: SnapKind::OnEdge,
+        element: Some(bx),
+        face: None,
+        normal: None,
+        edge_dir: Some(UnitVec3::X),
+    };
+    let mut t = ToolState::new(ToolKind::Tape);
+    t.click(&ctx(&doc, &none, edge), false);
+    let cmd = commit(
+        t.typed(
+            "750",
+            &ctx(&doc, &none, ground_snap(Point3::new(800.0, 400.0, 1000.0))),
+        )
+        .expect("typed"),
+    );
+    let AnyCommand::CreateReferenceLine(l) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    assert_eq!(l.direction, Some(Vec3::X));
+    assert!(
+        l.origin
+            .unwrap()
+            .distance_to(Point3::new(500.0, 750.0, 1000.0))
+            < 1e-6,
+        "{l:?}"
+    );
+    execute(&mut s, cmd);
+    // Ctrl at the second click measures only.
+    t.click(&ctx(&doc, &none, edge), false);
+    let mut c = ctx(&doc, &none, ground_snap(p(500.0, 900.0)));
+    c.copy = true;
+    assert!(matches!(t.click(&c, false), ToolEvent::Message(_)));
+}
+
+#[test]
+fn protractor_places_an_angle_guide_by_click_or_typed_angle() {
+    let mut s = session();
+    let doc = s.doc().clone();
+    let none = HashSet::new();
+    let mut t = ToolState::new(ToolKind::Protractor);
+    t.click(&ctx(&doc, &none, ground_snap(p(0.0, 0.0))), false);
+    t.click(&ctx(&doc, &none, ground_snap(p(1000.0, 0.0))), false);
+    let c = ctx(&doc, &none, ground_snap(p(707.0, 714.0)));
+    assert!(t.measurement(&c).starts_with("45"), "{}", t.measurement(&c));
+    let cmd = commit(t.click(&c, false));
+    let AnyCommand::CreateReferenceLine(l) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    let d = l.direction.unwrap();
+    assert!((d.x - d.y).abs() < 1e-9 && d.x > 0.0, "45°: {d:?}");
+    execute(&mut s, cmd);
+    t.click(&ctx(&doc, &none, ground_snap(p(0.0, 0.0))), false);
+    t.click(&ctx(&doc, &none, ground_snap(p(0.0, 1000.0))), false);
+    let cmd = commit(
+        t.typed("90", &ctx(&doc, &none, ground_snap(p(5.0, 5.0))))
+            .expect("angle"),
+    );
+    let AnyCommand::CreateReferenceLine(l) = cmd else {
+        panic!("a line")
+    };
+    let d = l.direction.unwrap();
+    assert!(
+        (d.x + 1.0).abs() < 1e-9,
+        "90° counter-clockwise from +Y is -X: {d:?}"
+    );
+    assert!(!t.is_active());
 }

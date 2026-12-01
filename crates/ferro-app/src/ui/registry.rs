@@ -924,9 +924,13 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("paint", "Paint", Icon::Paint, Target::Paint)
     },
     RegistryEntry {
-        tip: "Measure distances and draw guides",
+        tip: "Measure distances; from an edge place a guide line, from a point a guide point (Ctrl measures only); type a length after measuring to rescale Forms",
         aliases: &["DI"],
         ..tool("tape", "Tape Measure", Icon::Tape, Target::Tape)
+    },
+    RegistryEntry {
+        tip: "Place an angle guide: centre, reference direction, then the angle (snaps every 15°)",
+        ..tool("protractor", "Protractor", Icon::Protractor, Target::Protractor)
     },
     RegistryEntry {
         tip: "Place a section plane on a face",
@@ -2726,7 +2730,15 @@ pub const RIBBON: &[TabLayout] = &[
                 ],
             ),
             group("Solid", &[Stack(&["subtract", "unite", "intersect"])]),
-            group("Tools", &[Large("tape"), Large("paint"), Large("section")]),
+            group(
+                "Tools",
+                &[
+                    Large("tape"),
+                    Large("protractor"),
+                    Large("paint"),
+                    Large("section"),
+                ],
+            ),
             group(
                 "Model by Face",
                 &[Stack(&["roof_by_face", "curtain_system", "wall_by_face"])],
@@ -2934,6 +2946,7 @@ pub const TOOL_STRIP: &[Option<&str>] = &[
     Some("eraser"),
     Some("paint"),
     Some("tape"),
+    Some("protractor"),
     None,
     Some("line"),
     Some("rectangle"),

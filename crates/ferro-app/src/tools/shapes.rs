@@ -7,6 +7,7 @@ use super::draw_plane::DrawPlane;
 use ferro_core::math::tol::VERTEX_TOL;
 use ferro_core::model::{keys, Document, ElementId, ParamValue};
 use ferro_core::ops::commands::SetParameter;
+use ferro_core::ops::datum_commands::{CreateReferenceLine, CreateReferencePoint};
 use ferro_core::ops::form_commands::ScaleElements;
 use ferro_core::ops::mirror_align_commands::{MirrorElements, MirrorPlane};
 use ferro_core::{AnyCommand, Point3, Vec3};
@@ -345,6 +346,89 @@ pub fn rescale(
     .into())
 }
 
+/// Tape guide (SketchUp; ADR 0030 amendment 1 §8): measured from an edge
+/// along `edge`, a reference line through `to` parallel to it; from a
+/// point, a reference point at `to`. `None` under 1 mm.
+pub fn tape_guide(from: Point3, edge: Option<Vec3>, to: Point3) -> Option<AnyCommand> {
+    if from.distance_to(to) < 1.0 {
+        return None;
+    }
+    Some(match edge.and_then(|d| d.normalize()) {
+        Some(d) => CreateReferenceLine {
+            origin: Some(to),
+            direction: Some(d.as_vec()),
+            points: None,
+            name: None,
+        }
+        .into(),
+        None => CreateReferencePoint {
+            point: Some(to),
+            name: None,
+        }
+        .into(),
+    })
+}
+
+/// Where a Tape guide `length` mm away lands: across the edge (toward the
+/// cursor) when measured from an edge, else along `from` → cursor.
+pub fn tape_offset(
+    from: Point3,
+    edge: Option<Vec3>,
+    cursor: Point3,
+    length: f64,
+) -> Option<Point3> {
+    let mut d = cursor - from;
+    if let Some(e) = edge.and_then(|e| e.normalize()) {
+        d = d - e.as_vec() * d.dot(e.as_vec());
+    }
+    Some(from + d.normalize()?.as_vec() * length)
+}
+
+/// Protractor: the signed angle from `reference` to `p` about `centre` in
+/// the plane of normal `n`, radians, snapped to 15° within 1.5°.
+pub fn protractor_angle(n: Vec3, centre: Point3, reference: Point3, p: Point3) -> Option<f64> {
+    let flat = |q: Point3| {
+        let d = q - centre;
+        d - n * d.dot(n)
+    };
+    let (a, b) = (
+        flat(reference).normalize()?.as_vec(),
+        flat(p).normalize()?.as_vec(),
+    );
+    let angle = a.cross(b).dot(n).atan2(a.dot(b));
+    let step = 15f64.to_radians();
+    let snapped = (angle / step).round() * step;
+    Some(if (angle - snapped).abs() < 1.5f64.to_radians() {
+        snapped
+    } else {
+        angle
+    })
+}
+
+/// Protractor guide: the reference line through `centre` at `angle`
+/// radians from `reference`, turning about `n` (counter-clockwise).
+pub fn protractor_guide(
+    n: Vec3,
+    centre: Point3,
+    reference: Point3,
+    angle: f64,
+) -> Option<AnyCommand> {
+    let n = n.normalize()?.as_vec();
+    let d = reference - centre;
+    let a = (d - n * d.dot(n)).normalize()?.as_vec();
+    let b = n.cross(a);
+    let dir = a * angle.cos() + b * angle.sin();
+    Some(
+        CreateReferenceLine {
+            origin: Some(centre),
+            direction: Some(dir),
+            points: None,
+            name: None,
+        }
+        .into(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -541,5 +625,60 @@ mod tests {
         let f = [ElementId(1)];
         assert!(rescale(&f, m, 0.0).is_err());
         assert!(rescale(&f, (m.0, m.0), 2000.0).is_err());
+    }
+
+    #[test]
+    fn tape_guides_from_an_edge_and_from_a_point() {
+        let from = Point3::new(0.0, 0.0, 0.0);
+        let to = Point3::new(0.0, 900.0, 0.0);
+        match tape_guide(from, Some(Vec3::X * 3.0), to) {
+            Some(AnyCommand::CreateReferenceLine(l)) => {
+                assert_eq!(l.origin, Some(to));
+                assert_eq!(l.direction, Some(Vec3::X));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            tape_guide(from, None, to),
+            Some(AnyCommand::CreateReferencePoint(_))
+        ));
+        assert!(
+            tape_guide(from, None, Point3::new(0.5, 0.0, 0.0)).is_none(),
+            "under 1 mm"
+        );
+        let p = tape_offset(from, Some(Vec3::X), Point3::new(700.0, 300.0, 0.0), 1200.0).unwrap();
+        assert!(
+            p.distance_to(Point3::new(0.0, 1200.0, 0.0)) < 1e-9,
+            "across the edge: {p:?}"
+        );
+        let p = tape_offset(from, None, Point3::new(3.0, 4.0, 0.0), 500.0).unwrap();
+        assert!(p.distance_to(Point3::new(300.0, 400.0, 0.0)) < 1e-9);
+        assert!(
+            tape_offset(from, Some(Vec3::X), Point3::new(800.0, 0.0, 0.0), 10.0).is_none(),
+            "on the edge's line"
+        );
+    }
+
+    #[test]
+    fn protractor_snaps_to_15_degrees_and_turns_counter_clockwise() {
+        let c = Point3::new(0.0, 0.0, 0.0);
+        let r = Point3::new(1000.0, 0.0, 0.0);
+        let a = protractor_angle(Vec3::Z, c, r, Point3::new(707.0, 714.0, 0.0)).unwrap();
+        assert!((a - 45f64.to_radians()).abs() < 1e-12, "snapped to 45°");
+        let a = protractor_angle(Vec3::Z, c, r, Point3::new(1000.0, -364.0, 50.0)).unwrap();
+        assert!(
+            (a.to_degrees() + 20.0).abs() < 0.1,
+            "clockwise is negative, {}",
+            a.to_degrees()
+        );
+        assert!(protractor_angle(Vec3::Z, c, c, r).is_none());
+        let Some(AnyCommand::CreateReferenceLine(l)) =
+            protractor_guide(Vec3::Z, c, r, 30f64.to_radians())
+        else {
+            panic!("a line")
+        };
+        let d = l.direction.unwrap();
+        assert!((d.x - 30f64.to_radians().cos()).abs() < 1e-12 && (d.y - 0.5).abs() < 1e-12);
+        assert_eq!(l.origin, Some(c));
     }
 }
