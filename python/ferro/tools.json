@@ -757,11 +757,16 @@
           "group": {
             "enum": [
               "constraints",
-              "dimensions",
-              "identity_data",
+              "construction",
+              "graphics",
+              "text",
               "materials",
-              "analysis",
+              "dimensions",
               "structural",
+              "mep",
+              "analysis",
+              "identity_data",
+              "phasing",
               "data"
             ],
             "type": "string"

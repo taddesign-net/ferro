@@ -236,7 +236,7 @@ pub fn list() -> Vec<Value> {
         tool("set_parameter_definition", "Define a project parameter key (like a Revit shared parameter): data type, group, instance / type binding, description and optional IFC property set mapping. Values set later must fit the type. Built-in ferro.* keys cannot be defined. Returns {key, uid}; pass `uid` (a Revit shared parameter GUID) to match an existing Revit parameter.",
             json!({"key": {"type":"string"},
                    "data_type": {"type":["string","object"], "description": format!("\"text\"|\"integer\"|\"bool\"|\"tags\"|\"element_ref\" or {{\"quantity\": \"<spec>\"}}, e.g. {{\"quantity\": \"u_value\"}}. Specs: {}", spec_ids())},
-                   "group": {"type":"string","enum":["constraints","dimensions","identity_data","materials","analysis","structural","data"]},
+                   "group": {"type":"string","enum": parameter_groups()},
                    "binding": {"type":"string","enum":["instance","type"]},
                    "description": {"type":"string"},
                    "uid": {"type":"string","description":"Optional UUID (8-4-4-4-12)"},
@@ -1567,8 +1567,45 @@ pub fn file_tools() -> Vec<Value> {
     ]
 }
 
+/// Every parameter group's stable key (`identity_data`, `mep`…), in the
+/// palette's display order.
+fn parameter_groups() -> Vec<Value> {
+    ferro_core::model::ParameterGroup::ALL
+        .iter()
+        .filter_map(|g| serde_json::to_value(g).ok())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+    /// The set_parameter_definition schema lists every parameter group.
+    #[test]
+    fn parameter_definition_groups_match_the_model() {
+        let all = super::list();
+        let t = all
+            .iter()
+            .find(|t| t["name"] == "set_parameter_definition")
+            .unwrap();
+        let listed = t["inputSchema"]["properties"]["group"]["enum"].clone();
+        assert_eq!(
+            listed,
+            serde_json::json!([
+                "constraints",
+                "construction",
+                "graphics",
+                "text",
+                "materials",
+                "dimensions",
+                "structural",
+                "mep",
+                "analysis",
+                "identity_data",
+                "phasing",
+                "data"
+            ])
+        );
+    }
+
     use super::*;
     use ferro_core::ops::SequentialIds;
     use ferro_core::QuantitySpec;

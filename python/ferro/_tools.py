@@ -533,7 +533,7 @@ def set_parameter_definition(
     data_type: Any,
     binding: Optional[Literal["instance", "type"]] = None,
     description: Optional[str] = None,
-    group: Optional[Literal["constraints", "dimensions", "identity_data", "materials", "analysis", "structural", "data"]] = None,
+    group: Optional[Literal["constraints", "construction", "graphics", "text", "materials", "dimensions", "structural", "mep", "analysis", "identity_data", "phasing", "data"]] = None,
     ifc: Optional[Dict[str, Any]] = None,
     in_design_option: Optional[Any] = None,
     uid: Optional[str] = None,
@@ -553,8 +553,8 @@ def set_parameter_definition(
             flow, currency, carbon_mass, time, ratio, number.
         binding: One of: instance, type. Optional.
         description: Text. Optional.
-        group: One of: constraints, dimensions, identity_data, materials, analysis,
-            structural, data. Optional.
+        group: One of: constraints, construction, graphics, text, materials, dimensions,
+            structural, mep, analysis, identity_data, phasing, data. Optional.
         ifc: JSON object. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
