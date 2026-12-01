@@ -215,3 +215,34 @@ New verbs proposed for the tools above (each gets an MCP tool, bim-model registe
 - app-ui: Ribbon / Tool Strip split, registry test, Tool Strip layout.
 - ai-agents: schemas for every new verb; interop: no format change expected (Direct
   bodies already save); qa-release: UI scripts for each owner item.
+
+## Amendment 1 (2026-12-01, coordinator, from the M7-24.2 audit)
+
+The drawing-tools audit (`docs/tools/freeform-audit.md` on `m7/drawing-freeform-audit`,
+build `4f21179`) found conflicts and unstated details. Decisions:
+
+1. **Double-click enters Element editing for every element** (§2 wins over ADR 0010 §8
+   and its amendment (g), which sent a typed wall / floor to Type editing). A Form still
+   enters Form editing. **Type editing is entered by *Edit Type*** (Properties palette,
+   radial menu, the contextual Ribbon tab, and an *Edit Type* button on the Element editing
+   banner), never by double-click, as in Revit. In Element editing a parametric wall,
+   floor, roof or ceiling is picked by sub-element like a Form; the first sub-element
+   transform or face drawing converts it to Direct through the M7-19.4 path (its own undo
+   step, *Cancel* undoes both). Glossary *Type editing* and *Element editing* updated.
+2. **Shape tools stay active after a commit** (SketchUp): Push/Pull, Line, Arc,
+   Rectangle, Circle, Polygon, Offset stay in the tool for the next pick, so the Push/Pull
+   double-click repeat (§3) is reachable; Esc or Space returns to Select. Ribbon BIM tools
+   and Move / Rotate / Scale keep their current rule (ADR 0017).
+3. **Modifiers in editing** (§2 made exact, SketchUp): click replaces, **Ctrl+click adds**,
+   Shift+click toggles, Ctrl+Shift+click removes. macOS uses Option for Ctrl here only if
+   the platform keymap already maps it so (ADR 0022 keymap targets).
+4. **Arcs on faces** need the core-geometry half of M7-24.6: `imprint_face` takes arc
+   segments and keeps each as one curve edge; the tool stops sending `arc_points`
+   polylines.
+5. ***Edit free* on an element that cannot convert yet** is disabled with the reason
+   ("Columns can't be edited freely yet"), never a no-op message; it converts once
+   M7-24.3 adds the body.
+6. **Owner item 4 a–d** maps to §1 (4a), §2 (4b), §3 (4c), §4 (4d), as the audit read it.
+7. **Circle segment count** (`12s`) and **N-sided Polygon** (inscribed / circumscribed,
+   `6s`) join the M7-24.10 tool gaps.
+

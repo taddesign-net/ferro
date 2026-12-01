@@ -115,3 +115,19 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
   as `ribbon:<id>`, `tool_strip:<id>` or `quick_access:<id>`.
 - **Covered targets.** `click_registry` fails when another window or popup
   is drawn over the centre of its target, instead of clicking that window.
+
+## Amendment 2 (2026-12-01, press / hold / release)
+
+For commit-on-release drags (ADR 0030 §4) a script must hold a button across steps:
+
+- `press` (`button`: `primary` default / `secondary` / `middle`, `at`: a position) puts the
+  pointer at `at` and presses the button; it stays held.
+- `move` while a button is held drags (pointer motion with the button down, `frames`
+  optional for a slow path); `key` and `text` while held reach the tool as typed values
+  and Esc.
+- `release` (`button`) releases it at the current position.
+- A script that ends with a button still held fails with the step number.
+- `assert doc_version` (`equals` / `changed_since`: a label set by `mark`) checks that
+  the document did not change during a drag; `mark` records the current version under a
+  label.
+
