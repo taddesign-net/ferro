@@ -3530,6 +3530,93 @@ def create_reference_plane(
     return _call("create_reference_plane", args)
 
 
+def create_reference_line(
+    *,
+    direction: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    origin: Optional[Point] = None,
+    points: Optional[Sequence[Point]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a reference line (a guide line, like SketchUp's Tape Measure guide): an
+    infinite line through `origin` along `direction`, or through two `points`. Used for
+    alignment and snapping; category reference_planes, no body, not exported to IFC;
+    move and erase it like any element. Fails with ferro.geom.degenerate (zero
+    direction, coincident points), ferro.model.invalid_location (neither or both forms),
+    ferro.model.out_of_extent (beyond 10 km). Returns {element}.
+
+    Args:
+        direction: Direction (any length, not zero). Point [x, y] or [x, y, z] in
+            millimetres (or strings with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        origin: A point on the line. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+            maxItems=2. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if direction is not None:
+        args["direction"] = direction
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if origin is not None:
+        args["origin"] = origin
+    if points is not None:
+        args["points"] = points
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_reference_line", args)
+
+
+def create_reference_point(
+    *,
+    point: Point,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a reference point (a guide point) at `point`, for alignment and snapping.
+    Category reference_planes, no body, not exported to IFC; move and erase it like any
+    element. Fails with ferro.model.out_of_extent (beyond 10 km). Returns {element}.
+
+    Args:
+        point: Location. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"point": point}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_reference_point", args)
+
+
 def set_reference_plane(
     *,
     reference_plane: ElementId,
@@ -9343,6 +9430,8 @@ TOOL_NAMES = (
     "create_grid",
     "set_grid",
     "create_reference_plane",
+    "create_reference_line",
+    "create_reference_point",
     "set_reference_plane",
     "create_pipe",
     "set_pipe",
