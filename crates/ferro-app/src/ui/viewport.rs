@@ -573,6 +573,48 @@ impl FerroApp {
                 self.last_snap = snap_res;
             }
         }
+        // Press, drag and release (ADR 0030 §4): the press is the first
+        // pick of an idle tool, taken where the button went down; the
+        // release is the next pick, or the typed value when one was typed
+        // while held. The document changes only at the release.
+        let (mut press_pick, mut release_pick) = (false, false);
+        if self.tool.kind.drags()
+            && primary_free
+            && !double_click
+            && !ctx.input(|i| i.modifiers.alt)
+        {
+            if resp.drag_started_by(PointerButton::Primary) {
+                if !self.tool.is_active() && !self.tool.awaiting_confirm() {
+                    if let (Some(o), Some((_, _, sc))) =
+                        (ctx.input(|i| i.pointer.press_origin()), &self.snap_scene)
+                    {
+                        ray = fc.ray([o.x, o.y]);
+                        let settings = SnapSettings {
+                            ground_z: level.map(|l| l.1).unwrap_or(0.0),
+                            reference: self.ref_dir,
+                            ..Default::default()
+                        };
+                        snap_res = snap(sc, &ray, [o.x, o.y], &fc, None, &settings);
+                        if let Some(s) = snap_res.as_mut() {
+                            if self.editing.is_some()
+                                && s.element
+                                    .is_some_and(|e| !super::type_edit::editable(self, e))
+                            {
+                                s.element = None;
+                                s.face = None;
+                                s.normal = None;
+                            }
+                        }
+                    }
+                    press_pick = true;
+                }
+                self.tool.set_held(true);
+            } else if resp.drag_stopped_by(PointerButton::Primary) && self.tool.held() {
+                self.tool.set_held(false);
+                release_pick = true;
+            }
+        }
+        let typed_at_release = release_pick && !self.vcb.trim().is_empty();
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);
         let (mut sub_set, mut sub_toggle) = (None, None);
@@ -609,6 +651,14 @@ impl FerroApp {
                     Some(p) => sub_set = Some(p),
                     None => exit_edit = true,
                 }
+            } else if press_pick || (release_pick && !typed_at_release) {
+                event = self.tool.click(&tctx, shift);
+                if release_pick && matches!(event, ToolEvent::None) && self.tool.awaiting_confirm()
+                {
+                    event = self.tool.confirm(&tctx);
+                }
+            } else if release_pick {
+                // The typed value is applied below, after this frame's picks.
             } else if resp.clicked_by(PointerButton::Primary) && !ctx.input(|i| i.modifiers.alt) {
                 // Fields typed but not entered (`*3 s=1200`) apply to the click.
                 if self.tool.take_typed_fields(&self.vcb, &tctx) {
@@ -646,6 +696,9 @@ impl FerroApp {
                 }
                 other => other,
             };
+        }
+        if typed_at_release {
+            self.apply_vcb();
         }
         if ctx.input(|i| i.key_pressed(Key::Enter)) && !ctx.egui_wants_keyboard_input() {
             if self.tool.is_active() || self.tool.kind.is_chain() || !self.vcb.is_empty() {

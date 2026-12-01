@@ -1393,13 +1393,16 @@ impl FerroApp {
         if typing || cmd {
             return;
         }
+        // A value typed while a grip is held goes to the value box and is
+        // applied on release (ADR 0030 §4), never to type-to-search.
+        let grip_held = self.handles.dragging();
         // Letters open the type-to-search list (AutoCAD dynamic input).
-        if crate::ui::command_search::handle_keys(self, ctx) {
+        if !grip_held && crate::ui::command_search::handle_keys(self, ctx) {
             return;
         }
         // "Just type" a value while a command runs (SketchUp VCB), or
         // right after a Move-copy (arrays: 5x, /5).
-        if self.command_active() || self.last_copy.is_some() {
+        if self.command_active() || self.last_copy.is_some() || grip_held {
             let text: String = ctx.input(|i| {
                 i.events
                     .iter()
@@ -1411,7 +1414,7 @@ impl FerroApp {
             });
             // After a copy only array input is captured (5x, /5); other keys
             // stay tool shortcuts.
-            let array_only = !self.command_active();
+            let array_only = !self.command_active() && !grip_held;
             let text: String = if array_only {
                 text.chars()
                     .filter(|c| c.is_ascii_digit() || "xX*/".contains(*c))
@@ -1488,7 +1491,7 @@ impl FerroApp {
             && self.section_grip.box_drag.is_none()
         {
             self.axis_lock = None;
-            if self.tool.cancel_pending() {
+            if self.tool.cancel_held() || self.tool.cancel_pending() {
                 self.vcb.clear();
             } else if self.command_active() || self.tool.is_active() || !self.vcb.is_empty() {
                 self.end_command();

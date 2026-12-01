@@ -1304,3 +1304,197 @@ fn ux_failed_group_keeps_no_stale_selection() {
     );
     assert!(h.app.selection.contains(&wall), "the selection before");
 }
+
+// ------------------------------------------------ drags (ADR 0030 §4)
+
+impl Harness {
+    /// Press the primary button at `p` and keep it held.
+    fn press(&mut self, p: Pos2) {
+        self.step(vec![Event::PointerMoved(p)]);
+        self.step(vec![button(p, true)]);
+    }
+
+    /// Move the held pointer from `a` to `b` in `n` frames.
+    fn drag_to(&mut self, a: Pos2, b: Pos2, n: usize) {
+        for k in 1..=n {
+            self.step(vec![Event::PointerMoved(a.lerp(b, k as f32 / n as f32))]);
+        }
+    }
+
+    /// Release the primary button at `p`.
+    fn release(&mut self, p: Pos2) {
+        self.step(vec![button(p, false)]);
+        self.frames(1);
+    }
+
+    fn top_z(&self, e: ElementId) -> f64 {
+        self.app
+            .doc()
+            .get(e)
+            .and_then(|x| x.bounding_box())
+            .map_or(f64::NAN, |b| b.max.z)
+    }
+}
+
+/// A 2 m box, nothing selected, Push/Pull running; the box top's centre.
+fn push_pull_box(h: &mut Harness) -> (ElementId, Point3) {
+    let bx = one_box(h);
+    h.app.selection.clear();
+    h.app.set_tool(ToolKind::PushPull);
+    h.frames(2);
+    (bx, Point3::new(1000.0, 1000.0, 2000.0))
+}
+
+#[test]
+#[ignore]
+fn ux_push_pull_by_drag() {
+    let mut h = Harness::new("ppdrag");
+    let (bx, top) = push_pull_box(&mut h);
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 500.0));
+    h.press(a);
+    h.drag_to(a, b, 8);
+    h.release(b);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    let z = h.top_z(bx);
+    assert!((z - 2500.0).abs() < 25.0, "dragged about 500 mm: {z}");
+    assert_eq!(h.app.tool.kind, ToolKind::PushPull, "the tool stays");
+    assert!(!h.app.tool.is_active() && !h.app.tool.held());
+    // A 2-pixel drag stays a click: the push starts and waits.
+    let top = Point3::new(1000.0, 1000.0, z);
+    let a = h.screen(top);
+    let steps = h.app.session.undo_name().map(str::to_string);
+    h.press(a);
+    h.drag_to(a, a + Vec2::new(0.0, -2.0), 2);
+    h.release(a + Vec2::new(0.0, -2.0));
+    assert!(h.app.tool.is_active(), "click mode: the face is picked");
+    assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
+}
+
+#[test]
+#[ignore]
+fn ux_typed_value_while_held_commits_exactly_on_release() {
+    let mut h = Harness::new("pptyped");
+    let (bx, top) = push_pull_box(&mut h);
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 300.0));
+    h.press(a);
+    h.drag_to(a, b, 6);
+    h.type_text("500", 0.05);
+    assert_eq!(h.app.vcb, "500", "the value box, not type-to-search");
+    h.release(b);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "{}", h.top_z(bx));
+    assert!(h.app.vcb.is_empty());
+}
+
+#[test]
+#[ignore]
+fn ux_document_unchanged_during_drag() {
+    let mut h = Harness::new("ppghost");
+    let (_, top) = push_pull_box(&mut h);
+    let before = h.app.doc().clone();
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 600.0));
+    h.press(a);
+    h.drag_to(a, b, 8);
+    assert!(h.app.tool.held() && h.app.tool.is_active());
+    assert!(ferro_scene::same_doc(&before, h.app.doc()), "ghost only");
+    let snapped = h.app.last_snap.map(|s| s.kind);
+    h.release(b);
+    assert!(
+        !ferro_scene::same_doc(&before, h.app.doc()),
+        "release commits; snap {snapped:?}, active {}, message {:?}",
+        h.app.tool.is_active(),
+        h.app.messages.last().map(|m| m.text.clone())
+    );
+}
+
+#[test]
+#[ignore]
+fn ux_esc_while_held_commits_nothing() {
+    let mut h = Harness::new("ppesc");
+    let (_, top) = push_pull_box(&mut h);
+    let before = h.app.doc().clone();
+    let steps = h.app.session.undo_name().map(str::to_string);
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 600.0));
+    h.press(a);
+    h.drag_to(a, b, 6);
+    h.type_text("400", 0.05);
+    h.key(Key::Escape);
+    h.release(b);
+    assert!(ferro_scene::same_doc(&before, h.app.doc()));
+    assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
+    assert_eq!(
+        h.app.tool.kind,
+        ToolKind::PushPull,
+        "Esc cancels the push, not the tool"
+    );
+    assert!(!h.app.tool.is_active() && h.app.vcb.is_empty());
+}
+
+#[test]
+#[ignore]
+fn ux_drag_snaps_to_endpoint_of_another_element() {
+    let mut h = Harness::new("ppsnap");
+    let (bx, top) = push_pull_box(&mut h);
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 4000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 3000}),
+    ));
+    h.app.selection.clear();
+    h.app.set_tool(ToolKind::PushPull);
+    h.frames(2);
+    let corner = Point3::new(4000.0, 0.0, 3000.0);
+    let (a, b) = (h.screen(top), h.screen(corner));
+    h.press(a);
+    h.drag_to(a, b, 10);
+    h.frames(2);
+    h.release(b);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    assert!(
+        (h.top_z(bx) - 3000.0).abs() < 1e-6,
+        "up to the corner: {}",
+        h.top_z(bx)
+    );
+}
+
+#[test]
+#[ignore]
+fn ux_push_pull_stays_active_and_double_click_repeats() {
+    let mut h = Harness::new("pprepeat");
+    let (bx, top) = push_pull_box(&mut h);
+    h.click(h.screen(top));
+    h.type_text("500", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    assert_eq!(h.app.tool.kind, ToolKind::PushPull, "still Push/Pull");
+    // Past egui's double-click time, then a double-click on the -Y face.
+    h.step_dt(1.0, vec![]);
+    h.double_click(h.screen(Point3::new(1000.0, 0.0, 1000.0)));
+    let b = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
+    assert!((b.min.y + 500.0).abs() < 1e-6, "repeated 500 mm: {b:?}");
+    assert_eq!(h.app.tool.kind, ToolKind::PushPull);
+}
+
+#[test]
+#[ignore]
+fn ux_move_by_drag_commits_on_release() {
+    let mut h = Harness::new("mvdrag");
+    let bx = one_box(&mut h);
+    h.app.set_tool(ToolKind::Move);
+    h.frames(1);
+    let before = h.app.doc().clone();
+    let base = Point3::new(2000.0, 0.0, 0.0);
+    let (a, b) = (h.screen(base), h.screen(Point3::new(5000.0, 0.0, 0.0)));
+    h.press(a);
+    h.drag_to(a, b, 10);
+    h.frames(2);
+    assert!(
+        ferro_scene::same_doc(&before, h.app.doc()),
+        "ghost only while held"
+    );
+    h.release(b);
+    assert_eq!(h.app.session.undo_name(), Some("move_elements"));
+    assert!(!h.app.tool.awaiting_confirm(), "the release commits");
+    let m = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
+    assert!((m.min.x - 3000.0).abs() < 1.0, "moved 3 m along X: {m:?}");
+}

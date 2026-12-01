@@ -118,6 +118,7 @@ pub fn cancel(app: &mut FerroApp) -> bool {
     let any = h.drag.is_some() || h.menu_for.is_some() || h.add_point.is_some();
     if h.drag.is_some() {
         h.swallow = true;
+        app.vcb.clear();
     }
     h.drag = None;
     h.menu_for = None;
@@ -210,12 +211,19 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
     if app.handles.drag.is_some() {
         ctx.set_cursor_icon(CursorIcon::Grabbing);
         update_drag(app, &fc, pointer);
+        let typed = typed_length(app);
+        if let (Some(len), Some(d)) = (typed, app.handles.drag.as_mut()) {
+            if let Some(dir) = (d.current - d.grip.at).normalize() {
+                d.current = d.grip.at + dir.as_vec() * len;
+            }
+        }
         if down {
             paint_drag(app, &painter, &fc, pointer);
         } else if let Some(d) = app.handles.drag.take() {
             if d.ends_add_point {
                 app.handles.add_point = None;
             }
+            app.vcb.clear();
             match drag_command(app.doc(), &d) {
                 Some(cmd) => {
                     app.run(cmd);
@@ -786,6 +794,16 @@ fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
         scene,
         ends_add_point,
     });
+}
+
+/// The length typed in the value box while a grip is held, mm: how far the
+/// grip moves along the dragged direction (ADR 0030 §4).
+fn typed_length(app: &FerroApp) -> Option<f64> {
+    let t = app.vcb.trim();
+    if t.is_empty() {
+        return None;
+    }
+    crate::units::parse_length(&app.doc().project().settings.units, t).filter(|l| l.is_finite())
 }
 
 /// Move the dragged grip to the pointer: snapped on the grip's horizontal

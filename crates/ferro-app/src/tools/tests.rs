@@ -460,13 +460,25 @@ fn commands_end_after_one_use_unless_chain_or_multiple() {
     assert!(ToolKind::Select.repeats(&o));
     assert!(!ToolKind::Wall.repeats(&o));
     assert!(!ToolKind::Move.repeats(&o));
-    assert!(!ToolKind::Rectangle.repeats(&o));
+    // Shape tools stay active (ADR 0030 amendment 1 §2).
+    for k in [
+        ToolKind::Line,
+        ToolKind::Arc,
+        ToolKind::Rectangle,
+        ToolKind::Circle,
+        ToolKind::Polygon,
+        ToolKind::PushPull,
+        ToolKind::Offset,
+    ] {
+        assert!(k.repeats(&o), "{k:?} stays active");
+    }
+    assert!(!ToolKind::Rotate.repeats(&o) && !ToolKind::Scale.repeats(&o));
     o.chain = true;
     assert!(ToolKind::Wall.repeats(&o) && ToolKind::Line.repeats(&o));
     assert!(!ToolKind::Move.repeats(&o), "Chain is not Multiple");
     o.multiple = true;
     assert!(ToolKind::Move.repeats(&o) && ToolKind::Door.repeats(&o));
-    assert!(!ToolKind::Rectangle.repeats(&o), "no option, no repeat");
+    assert!(!ToolKind::Section.repeats(&o), "no option, no repeat");
     for k in ToolKind::ALL {
         if k != ToolKind::Select {
             assert!(ToolState::new(k).prompt().contains("Esc: cancel"));

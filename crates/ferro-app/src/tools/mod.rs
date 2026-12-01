@@ -488,9 +488,34 @@ impl ToolKind {
 
     /// Whether the command stays after one finished use (its Chain or
     /// Multiple option is ticked). The idle selection always stays.
+    /// Shape tools stay active after a commit, as in SketchUp (ADR 0030
+    /// amendment 1 §2): Esc or Space goes back to Select.
+    pub fn stays_active(self) -> bool {
+        matches!(
+            self,
+            ToolKind::Line
+                | ToolKind::Arc
+                | ToolKind::Rectangle
+                | ToolKind::Circle
+                | ToolKind::Polygon
+                | ToolKind::PushPull
+                | ToolKind::Offset
+        )
+    }
+
+    /// Tools whose press, drag and release make the two clicks of
+    /// click-move-click, committing on release (ADR 0030 §4).
+    pub fn drags(self) -> bool {
+        matches!(
+            self,
+            ToolKind::PushPull | ToolKind::Move | ToolKind::Rotate | ToolKind::Scale
+        )
+    }
+
     pub fn repeats(self, o: &ToolOptions) -> bool {
         let opts = self.options();
         self == ToolKind::Select
+            || self.stays_active()
             || MepTool::of(self).is_some()
             || (opts.contains(&ToolOption::Chain) && o.chain)
             || (opts.contains(&ToolOption::Multiple) && o.multiple)
@@ -639,6 +664,9 @@ pub struct ToolState {
     pub opts: ToolOptions,
     /// The drawing method state (tools with methods, ADR 0012).
     run: MethodRun,
+    /// The primary button is held in a drag that this tool takes (ADR
+    /// 0030 §4): the release makes the next pick.
+    held: bool,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -865,7 +893,28 @@ impl ToolState {
             transform_set: None,
             opts: ToolOptions::default(),
             run: MethodRun::default(),
+            held: false,
         }
+    }
+
+    /// A drag of this tool is held (press seen, release not yet).
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
+    /// The press of a drag was taken (`true`) or its release (`false`).
+    pub fn set_held(&mut self, held: bool) {
+        self.held = held;
+    }
+
+    /// Esc while the button is held: drop the picks of this use, keep the
+    /// tool, and let the release do nothing. `false` when nothing is held.
+    pub fn cancel_held(&mut self) -> bool {
+        if !self.held {
+            return false;
+        }
+        self.cancel();
+        true
     }
 
     pub fn is_active(&self) -> bool {
@@ -1142,7 +1191,17 @@ impl ToolState {
 
     fn pp_distance(&self, ctx: &ToolCtx) -> Option<f64> {
         let d = self.drag.as_ref()?;
-        // Closest point on the normal line through `start` to the cursor ray.
+        // A point snap off the face's plane (a corner or edge of another
+        // element) sets the height it lies at; otherwise the closest point
+        // on the normal line through `start` to the cursor ray. A point in
+        // the face's own plane (its corners) would give no distance.
+        let along = |p: Point3| (p - d.start).dot(d.normal.as_vec());
+        if let Some(s) = ctx
+            .snap
+            .filter(|s| is_point_snap(s.kind) && along(s.point).abs() >= 1.0)
+        {
+            return Some(along(s.point));
+        }
         line_param(d.start, d.normal, &ctx.ray)
     }
 
