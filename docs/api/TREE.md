@@ -29,6 +29,28 @@ In-app AI chat (D-26, D-44): the user brings their own key for the Anthropic Mes
 - fn `AiSettings::is_ready` — Whether the in-app chat can send: a model, a key for Anthropic, and
 - struct `ImagePart` — An image sent with a user message (already encoded, at most
 - struct `UserTurn` — One user message: text (with attached text files folded in) and images.
+- fn `sees_images` — Whether the configured model takes image content blocks. Anthropic
+- enum `ChatEvent` — What the chat panel shows.
+- type `Post` — HTTP POST of a JSON body. A streamed answer is fed to `on_data` one
+- type `Exec` — Run a tool; Ok / Err carry the JSON tool result.
+- const `MAX_TOOL_RESULT_CHARS` — Longest tool result sent back to the model, in characters.
+- const `SMALL_MODEL_TOOLS` — Tools sent to a small local model per user message.
+- fn `select_tools` — The tools most relevant to `text` (English or Vietnamese), at most
+- fn `without_optional_ids` — `schema` without its optional id arguments (an integer, or a list of
+- fn `tool_result_text` — A tool result as text for the model, cut at [`MAX_TOOL_RESULT_CHARS`]
+- fn `user_message` — The user message in the provider's format (images first, then text).
+- fn `forget_old_images` — Replace the images of earlier user messages with a short text, so each
+- struct `AnthropicStream` — Rebuilds an Anthropic message from its server-sent events.
+- fn `AnthropicStream::feed` — Take one `data:` payload; text deltas and finished text blocks go to
+- fn `AnthropicStream::finish` — The message as the non-streaming API would have returned it.
+- struct `OpenAiStream` — Rebuilds an OpenAI-compatible chat completion from its stream chunks.
+- fn `OpenAiStream::feed` — Take one `data:` payload (`[DONE]` is ignored); text deltas go to
+- fn `OpenAiStream::finish` — The completion as the non-streaming API would have returned it.
+- fn `run_turn` — One user message: call the model, run its tool calls, repeat until it
+- fn `parse_text_tool_calls` — Tool calls a local model wrote as text instead of structured calls:
+- fn `ping_request` — A one-line request that checks a connection works, with no tools:
+- fn `ping` — Send [`ping_request`] with `post`; Ok carries the model's reply.
+- fn `http_post` — Real HTTP transport (blocking; call from a worker thread). Reads a
 
 ### `ferro_app::app`
 
@@ -611,6 +633,9 @@ Commands of the solid and join tools (two picks).
 
 The workspace UI (ADR 0010): Ribbon on top, Dock in the middle (the viewport with its Tool Strip, and the panels), status bar at the bottom; or the Start screen instead of all of it.
 
+- fn `category_label` — How the UI writes category `c`: its stable name in title case, as Revit
+- fn `show` — Lay out one frame of the window.
+- fn `element_label` — How the UI names `e`: its name, else its category and id ("Walls #6"),
 
 ### `ferro_app::ui::ai`
 
@@ -773,6 +798,15 @@ Type-to-search (AutoCAD dynamic input): typing a letter while no text field has 
 - enum `SearchAction` — What running an entry does.
 - struct `Entry` — One searchable entry.
 - fn `Entry::shortcut` — The shortcut shown beside the label: the shortest key, else alias.
+- fn `catalogue` — The whole catalogue for `app`: commands with their keymap keys, plugin
+- fn `fuzzy` — How well `text` matches `query` as a fuzzy subsequence (every query
+- fn `score` — Score of entry `e` for `query` (higher is better), `None` when it does
+- fn `rank` — The entries of `cat` matching `query`, best first (ties: tools, then
+- struct `SearchState` — The search shown now (app state).
+- fn `SearchState::is_open` — Whether the popup is open.
+- fn `SearchState::close` — Close the popup.
+- fn `handle_keys` — Keyboard input for the search, called by `shortcuts()` when no text
+- fn `popup` — The popup next to the cursor while a search is open; a click on a row
 
 ### `ferro_app::ui::datum_overlay`
 
@@ -1160,6 +1194,15 @@ Floating windows: command palette, problem report, project settings, About and *
 
 UI script driver (ADR 0023, dev and QA only): with `FERRO_UI_SCRIPT` set, the app replays a JSON list of steps by injecting egui input events, takes real screenshots of the composited window into `FERRO_UI_OUT` and checks app state. The process exits 0 only when every step passed.
 
+- struct `ScriptRun` — A running UI script.
+- fn `stats` — Mean, 95th percentile and maximum of `v` (ms); zeros when empty.
+- type `ExitCode` — The exit code main returns: 1 until the script ends with every step passed.
+- fn `ScriptRun::from_env` — The script named by `FERRO_UI_SCRIPT`, if set. A script that cannot be
+- fn `ScriptRun::note_invoked` — Registry entry `id` ran from a click (`registry::invoke`).
+- fn `ScriptRun::raw_input` — Replace the OS's user input of this frame with the script's.
+- fn `ScriptRun::after_frame` — Advance the script after the frame was laid out.
+- fn `ScriptRun::on_exit` — The window is closing: a script that did not finish fails.
+- fn `save_png` — Write `img` as an RGBA PNG.
 
 ### `ferro_app::ui_script::exercise`
 

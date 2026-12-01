@@ -1,7 +1,14 @@
-# 0010. Open core, paid services and the plugin marketplace
+# 0036. Open core, paid services and the plugin marketplace
 
-- **Status:** Accepted (2026-11-24, owner decision)
-- **Affects:** D-80 (ADR 0009 plugins), ADR 0005, licensing, CONTRIBUTING
+- **Status:** Accepted (2026-11-24, owner decision). **§1 (open core) and the first
+  alternative are superseded by [ADR 0032](0032-closed-core-open-extensions.md) (D-101,
+  2026-12-01)**; the services, seam, licence tokens, marketplace and CLA sections stay in force
+  under ADR 0032 (closed product, open SDK, freemium).
+- **Number:** written on `main` as 0010; renumbered 0036 when `main` was merged into the M7
+  docs (2026-12-01), because 0010 is `0010-workspace-ui.md`. Older references to "ADR 0010"
+  about services, accounts, licences, the marketplace or the CLA mean this ADR; its D-row
+  moved from D-81 to D-105 for the same reason
+- **Affects:** D-105 (this ADR, was D-81 on `main`), D-80 (ADR 0009 plugins), ADR 0005, licensing, CONTRIBUTING
 - **Detail:** service contract in [`docs/services/`](../services/README.md)
 
 ## Context
