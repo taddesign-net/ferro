@@ -1255,9 +1255,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-24.14 qa-release: `qa/ui/verify_freeform.json` covering owner items 4a–4d and 4f on a wall, floor, column and Form, by a non-author; corpus script with Direct columns, folded faces and a freely edited family; `ferro-cli check` (blocked: M7-24.3–.13, M7-24.15–.23)
 - [ ] **M7-25 AI: Claude connection that stays working, local AI by default** ([ADR 0031](../decisions/0031-local-ai-by-default.md), owner request 2026-11-30 item 5, priority) · order: (.1 ∥ .2) now → .3 → (.4 ∥ .5) → .6 → .7
   - [x] M7-25.1 coordinator: ADR 0031 accepted 2026-11-30 with the owner's decisions; D-100 and glossary *AI status*; leaves @coordinator · branch `m7/coord-owner-1130`
-  - [ ] M7-25.2 ai-agents: bug "connecting Claude does not work": reproduce on a clean macOS account and on the owner's Mac, confirm the root cause (evidence in ADR 0031 Context: Claude Desktop entry points at a dev `ferro-mcp` with a deleted ui-run scratch `FERRO_HOME`), fix: no registration from test runs (§1.1), config health check and *Repair* (§1.2), success only after a real agent call (§1.4); lesson in `docs/teams/ai-agents.md` · may start now (bug, §1.1–§1.2 do not wait for acceptance) · verify: qa-release
+  - [x] M7-25.2 ai-agents: bug "connecting Claude does not work": reproduce on a clean macOS account and on the owner's Mac, confirm the root cause (evidence in ADR 0031 Context: Claude Desktop entry points at a dev `ferro-mcp` with a deleted ui-run scratch `FERRO_HOME`), fix: no registration from test runs (§1.1), config health check and *Repair* (§1.2), success only after a real agent call (§1.4); lesson in `docs/teams/ai-agents.md` · may start now (bug, §1.1–§1.2 do not wait for acceptance) · verify: qa-release @agent-ai-agents (2bf7faa) ✓ verified @agent-qa-release
     ```
-    Task: M7-25.2 Claude connection root cause and repair   Team: ai-agents   Owner: (not assigned)
+    Task: M7-25.2 Claude connection root cause and repair   Team: ai-agents   Owner: @agent-ai-agents
     ADR / spec: ADR 0031 §1, ADR 0010 fourth amendment §1–§2   New term/code/verb/format? no
     Scope (may touch): crates/ferro-app/src/ui/ai/**, crates/ferro-app/src/link.rs, crates/ferro-mcp/**, docs/teams/ai-agents.md
     Must not touch: scripts/ui-run (qa-release, M7-25.3), ui/status.rs layout (app-ui reviews)

@@ -26,7 +26,7 @@ use crate::local_ai::{self, server::LocalServer, InstallEvent};
 use crate::theme;
 use attach::Attachment;
 use composer::{parse_slash, InputHistory, Slash};
-use connect::Detected;
+use connect::{AgentApp, Detected, Health};
 use eframe::egui::{self, ColorImage, RichText, Stroke};
 use ferro_core::ElementId;
 use ferro_tools::link::AgentInfo;
@@ -86,6 +86,8 @@ enum Job {
     Registered(Result<connect::Registered, String>),
     /// Claude Desktop was restarted (or could not be).
     Restarted(Result<(), String>),
+    /// Ferro's entries in the agent apps were checked.
+    Health(Detected, Vec<(AgentApp, Health)>),
     /// What this computer can run, and the user's Ollama models.
     Probed(local_ai::probe::Hardware, Option<Vec<String>>),
     /// Local AI install progress.
@@ -134,6 +136,10 @@ pub struct ConsoleState {
     pub detected_at: Option<std::time::Instant>,
     /// Claude Desktop is restarting.
     pub restarting: bool,
+    /// Ferro's entry in each agent app found, from the last check.
+    pub health: Vec<(AgentApp, Health)>,
+    /// The entries were checked (or are being checked) since the console opened.
+    pub health_checked: bool,
     /// Highlighted entry of the open popup.
     pub popup_sel: usize,
     /// Input text the popup was closed for (Esc); it reopens when the text changes.
@@ -173,6 +179,8 @@ impl Default for ConsoleState {
             detecting: false,
             detected_at: None,
             restarting: false,
+            health: Vec::new(),
+            health_checked: false,
             popup_sel: 0,
             popup_dismissed: None,
             cursor: None,
@@ -462,6 +470,7 @@ fn poll_jobs(app: &mut FerroApp, ctx: &egui::Context) {
             }
             Job::Registered(r) => {
                 app.console.registering = false;
+                app.console.health_checked = false;
                 let ev = match r {
                     Ok(reg) => {
                         app.console.connect_note = Some((true, reg.note));
@@ -473,6 +482,12 @@ fn poll_jobs(app: &mut FerroApp, ctx: &egui::Context) {
                     }
                 };
                 setup_event(app, ctx, ev);
+            }
+            Job::Health(det, h) => {
+                if app.console.detected.is_none() {
+                    app.console.detected = Some(det);
+                }
+                app.console.health = h;
             }
             Job::Restarted(r) => {
                 app.console.restarting = false;
@@ -571,7 +586,7 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
             app.console.connect_note = None;
             detect_agents(app, ctx);
         }
-        (Event::Register(which), Step::Sub(_, setup::Sub::Registering)) => {
+        (Event::Register(which) | Event::Repair(which), Step::Sub(_, setup::Sub::Registering)) => {
             let (which, det) = (*which, app.console.detected.clone().unwrap_or_default());
             app.console.registering = true;
             app.console.connect_note = None;
@@ -670,7 +685,7 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
                 Box::new(move || Job::Tested(crate::ai::ping(&cfg, &crate::ai::http_post))),
             );
         }
-        (Event::Tested(Ok(_)) | Event::AgentSeen, Step::Done(r)) => {
+        (Event::Tested(Ok(_)) | Event::AgentSeen(_), Step::Done(r)) => {
             if matches!(r, Route::ApiKey | Route::Local | Route::Ollama) {
                 app.chat.settings.route = Some(*r);
                 save_settings(app);
@@ -691,6 +706,23 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
         }
         _ => {}
     }
+}
+
+/// Check Ferro's entry in every agent app in the background: the panel
+/// shows a broken one as "needs repair". A test run with the user's real
+/// `HOME` leaves the user's agent apps alone.
+fn check_health(app: &mut FerroApp, ctx: &egui::Context) {
+    app.console.health_checked = true;
+    if connect::registration_refusal(&connect::run_facts()).is_some() {
+        return;
+    }
+    let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        let det = connect::detect();
+        let h = connect::check_health(&det);
+        let _ = tx.send(Job::Health(det, h));
+        repaint.request_repaint();
+    });
 }
 
 /// Look for the agent apps in the background (once at a time).
@@ -893,15 +925,17 @@ pub fn ai_console(app: &mut FerroApp, ui: &mut egui::Ui) {
     poll_jobs(app, &ctx);
     ensure_local_server(app, &ctx);
     poll_missing_agent(app, &ctx);
-    if matches!(
-        app.console.setup,
-        Step::Sub(
-            _,
-            setup::Sub::Waiting(_) | setup::Sub::Found | setup::Sub::Missing
-        )
-    ) && !app.console.agents.is_empty()
-    {
-        setup_event(app, &ctx, Event::AgentSeen);
+    let seen = app
+        .console
+        .agents
+        .iter()
+        .map(|a| Event::AgentSeen(a.name.clone()))
+        .find(|ev| setup::next(app.console.setup.clone(), ev.clone()) != app.console.setup);
+    if let Some(ev) = seen {
+        setup_event(app, &ctx, ev);
+    }
+    if !app.console.health_checked {
+        check_health(app, &ctx);
     }
     let t = theme::of(ui);
     let panel = ui.max_rect();

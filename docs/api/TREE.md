@@ -705,6 +705,7 @@ The AI Console composer: the multiline input with history, the `/` command popup
 - const `FIRST_PROMPT` — What to tell the user to type once connected.
 - enum `AgentApp` — An agent app Ferro can be registered in.
 - fn `AgentApp::label` — Name shown in the panel.
+- fn `AgentApp::is_client` — Whether an MCP client called `name` (its `clientInfo.name`) is this app.
 - fn `AgentApp::install_page` — The official page that explains how to install it.
 - fn `AgentApp::install_command` — The official one-line install command for this OS (`None` for
 - struct `ProcessCall` — A process to run: program, arguments and extra environment.
@@ -737,6 +738,19 @@ The AI Console composer: the multiline input with history, the `/` command popup
 - struct `Registered` — What a finished one-click connection reports.
 - fn `register` — Add Ferro to `app` and check it end to end (blocking, up to about a
 - fn `restart_desktop` — Quit Claude Desktop and open it again so it loads the new config
+- struct `RunFacts` — What decides whether this Ferro run may write an agent app's config.
+- fn `under_any` — Whether `p` lies inside one of `roots` (also after resolving links).
+- fn `is_dev_build` — Whether `p` looks like a development build (inside a `target` folder or
+- fn `test_run_reason` — Why this run is not the user's own Ferro (a UI script, a temporary
+- fn `registration_refusal` — Why this run must not write agent configs, or `None`: a test or
+- fn `temp_roots` — The system temporary folders (with and without resolved links).
+- fn `run_facts` — The facts of this run, read from the environment.
+- struct `Entry` — Ferro's server entry as an agent app has it.
+- enum `Health` — The state of Ferro's entry in one agent app.
+- fn `desktop_entry` — Ferro's entry in Claude Desktop's config text, if any.
+- fn `get_output_entry` — Ferro's entry in the output of `claude mcp get ferro` (or `codex mcp
+- fn `entry_health` — Check `entry` against this Ferro: its server exists, its `FERRO_HOME`
+- fn `check_health` — Read Ferro's entry in every agent app found in `det` and check it
 - fn `write_with_backup` — Write `text` to `path`, keeping the old file as `<name>.bak`.
 
 ### `ferro_app::ui::ai::markdown`
@@ -764,9 +778,11 @@ The guided setup of the AI Console (ADR 0010, third AI amendment): connecting an
 - fn `Step::open` — Whether the setup is showing (not done).
 - fn `Step::busy` — Whether a background job is running for this step.
 - fn `next` — The step after `ev` in `step`. Events that do not apply are ignored.
+- fn `route_of` — The setup route an agent app belongs to.
 - fn `plan_for` — The local plan for `model` on `hw`, with the user's Ollama model and
 - fn `probed_event` — The event for a probe result: a plan for the recommended model (or
 - fn `pill` — Text of the status pill in the chat header and whether it shows as
+- fn `needs_repair` — The agent apps whose Ferro entry is broken, with why; an app being
 
 ### `ferro_app::ui::ai::view`
 
