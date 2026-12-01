@@ -163,7 +163,10 @@ Rules:
    keeps a `CurveEdge` while all its edges survive; a rigid move of all its
    vertices moves its curve, any other move makes its edges plain. An imprint
    that cuts one splits it into sub-arcs, reported in `Lineage`
-   (`curve_edges_created` with the parent, `curve_edges_deleted`).
+   (`curve_edges_created` with the parent, `curve_edges_deleted`). Push/Pull
+   copies a `CurveEdge` on the pushed face's boundary to the new boundary as one
+   `CurveEdge` translated by the pull vector (`curve_edges_created` names the
+   source); a stretch moves it rigidly.
    `Body::validate()` checks its edges are contiguous and its vertices lie on the
    curve within `VERTEX_TOL` plus the facet chord's sagitta (a vertex cut into a
    facet sits on the chord).
