@@ -1,0 +1,5 @@
+# Generated brand files are compared byte for byte in tests; keep LF on every OS.
+*.svg text eol=lf
+*.json text eol=lf
+*.sh text eol=lf
+*.png binary
