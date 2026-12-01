@@ -45,6 +45,51 @@ pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
 }
 
 impl crate::app::FerroApp {
+    /// The element whose vertices, edges and faces are picked: a Form in
+    /// Form editing or an element with geometry in Element editing (ADR
+    /// 0030 §2).
+    pub(crate) fn sub_editing(&self) -> Option<ElementId> {
+        use crate::ui::type_edit::EditState;
+        match self.editing {
+            Some(EditState::Form(e)) | Some(EditState::Element(e)) => {
+                self.doc().get(e)?.geometry().map(|_| e)
+            }
+            _ => None,
+        }
+    }
+
+    /// The sub-element a click under `snap` picks now: the Tab candidate.
+    pub(crate) fn sub_under(&self, snap: Option<SnapResult>) -> Option<SubPick> {
+        let e = self.sub_editing()?;
+        let c = sub::candidates(self.doc(), e, &snap?);
+        let (base, i) = self.tool.sub_tab;
+        if c.first().copied() != base {
+            return c.first().copied();
+        }
+        c.get(i % c.len().max(1)).copied()
+    }
+
+    /// Tab in sub-element editing: the next candidate under the cursor
+    /// (face → edge → corner → back). `false` when not editing.
+    pub(crate) fn cycle_sub(&mut self, back: bool) -> bool {
+        let Some(e) = self.sub_editing() else {
+            return false;
+        };
+        let Some(s) = self.last_snap else {
+            return true;
+        };
+        let c = sub::candidates(self.doc(), e, &s);
+        let Some(first) = c.first().copied() else {
+            return true;
+        };
+        let n = c.len();
+        let (base, i) = self.tool.sub_tab;
+        let i = if base == Some(first) { i } else { 0 };
+        let i = if back { (i + n - 1) % n } else { (i + 1) % n };
+        self.tool.sub_tab = (Some(first), i);
+        true
+    }
+
     /// Start tool `k` on its method `key`, without changing the method the
     /// tool remembers for its own button.
     pub(crate) fn set_tool_method(&mut self, k: ToolKind, key: &str) {
@@ -665,6 +710,11 @@ pub struct ToolState {
     pub opts: ToolOptions,
     /// The drawing method state (tools with methods, ADR 0012).
     run: MethodRun,
+    /// Sub-element editing: the default candidate under the cursor when Tab
+    /// was last pressed, and the candidate index Tab reached.
+    pub(crate) sub_tab: (Option<SubPick>, usize),
+    /// Sub-element editing: the name of the candidate under the cursor.
+    pub(crate) sub_hover: Option<&'static str>,
     /// The primary button is held in a drag that this tool takes (ADR
     /// 0030 §4): the release makes the next pick.
     held: bool,
@@ -894,6 +944,8 @@ impl ToolState {
             transform_set: None,
             opts: ToolOptions::default(),
             run: MethodRun::default(),
+            sub_tab: (None, 0),
+            sub_hover: None,
             held: false,
         }
     }
@@ -1641,7 +1693,12 @@ impl ToolState {
     /// the keys that apply now.
     pub fn prompt(&self) -> String {
         if self.kind == ToolKind::Select {
-            return self.hint().to_string();
+            return match self.sub_hover {
+                Some(n) => format!(
+                    "{n} · Tab: next (face, edge, corner) · click picks, Ctrl adds, Shift toggles, Ctrl+Shift removes · double-click: face and edges"
+                ),
+                None => self.hint().to_string(),
+            };
         }
         let mut keys = Vec::new();
         if self.kind.has_methods() {
@@ -2055,6 +2112,11 @@ impl ToolState {
                 }
                 (Some(_), Some(_)) => ToolEvent::None,
             },
+            ToolKind::Rotate | ToolKind::Scale if ctx.editing.is_some() && !ctx.sub.is_empty() => {
+                ToolEvent::Message(
+                    "Rotate and Scale of faces, edges and corners are not available yet: Move them, or finish editing to rotate or scale the whole element".into(),
+                )
+            }
             ToolKind::Rotate | ToolKind::Scale => match (self.pivot, self.reference) {
                 (None, _) => {
                     let elems = self.targets(ctx, &s, self.kind == ToolKind::Scale);

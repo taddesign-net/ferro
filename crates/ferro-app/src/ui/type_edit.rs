@@ -138,11 +138,27 @@ pub fn instance_counts(doc: &Document) -> HashMap<ElementId, usize> {
 /// wall / floor → Type editing of its type; a wall / floor type itself →
 /// Type editing of it; any other element drawn in the model → element
 /// editing; views, levels and missing ids → `None`.
+/// Double-click: Form editing for a Form, Element editing for any other
+/// element with geometry (ADR 0030 amendment 1 §1), Type editing for a
+/// type or a typed element without geometry. *Edit Type* opens Type
+/// editing ([`type_target`]).
 pub fn edit_target(doc: &Document, element: ElementId) -> Option<EditState> {
-    typed_target(doc, element).or_else(|| {
-        let e = doc.get(element)?;
-        (e.geometry().is_some() && !e.is_definition()).then_some(EditState::Element(element))
-    })
+    let e = doc.get(element)?;
+    if e.as_form().is_some() || type_category(e).is_some() {
+        return typed_target(doc, element);
+    }
+    if e.geometry().is_some() && !e.is_definition() {
+        return Some(EditState::Element(element));
+    }
+    typed_target(doc, element)
+}
+
+/// The Type editing that *Edit Type* opens for `element`, if it is typed.
+pub fn type_target(doc: &Document, element: ElementId) -> Option<EditState> {
+    match typed_target(doc, element)? {
+        t @ EditState::Type { .. } => Some(t),
+        _ => None,
+    }
 }
 
 /// Form or Type editing for `element`, if it is a Form or typed.
@@ -549,7 +565,14 @@ pub fn edits_directly(k: crate::tools::ToolKind) -> bool {
     use crate::tools::ToolKind as K;
     matches!(
         k,
-        K::Line | K::Rectangle | K::Circle | K::Arc | K::Polygon | K::PushPull | K::Offset
+        K::Line
+            | K::Rectangle
+            | K::Circle
+            | K::Arc
+            | K::Polygon
+            | K::PushPull
+            | K::Offset
+            | K::Move
     )
 }
 
@@ -568,10 +591,13 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
     }
     let tool = app.tool.kind;
     let opts = app.tool.opts.clone();
+    // The body keeps its ids when frozen: the sub-selection stays.
+    let sub = app.sub_sel.clone();
     edit_freely(app, e);
     if app.editing_form() != Some(e) {
         return false;
     }
+    app.sub_sel = sub;
     app.tool = crate::tools::ToolState::new(tool);
     app.tool.opts = opts;
     true
@@ -626,6 +652,11 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     let cancel_label = "Cancel (Esc)";
     let free = free_target(app);
     let free_label = "Edit freely";
+    let edit_type = match app.editing {
+        Some(EditState::Element(e)) => type_target(app.doc(), e),
+        _ => None,
+    };
+    let type_label = "Edit Type";
     let font = egui::FontId::proportional(13.0);
     let text_w = ui
         .painter()
@@ -653,7 +684,16 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     } else {
         0.0
     };
-    let size = Vec2::new(text_w + free_w + button_w + cancel_w + 42.0, 30.0);
+    let type_w = if edit_type.is_some() {
+        ui.painter()
+            .layout_no_wrap(type_label.to_string(), font.clone(), Color32::WHITE)
+            .size()
+            .x
+            + 24.0
+    } else {
+        0.0
+    };
+    let size = Vec2::new(text_w + type_w + free_w + button_w + cancel_w + 48.0, 30.0);
     let top = viewport_rect.top() + 10.0;
     // Centred in the part left of the View Cube when it fits there.
     let left_of_cube = crate::ui::view_cube::cube_box(viewport_rect).left() - 8.0;
@@ -717,11 +757,35 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
     if resp.clicked() {
         finish(app);
     }
-    if let Some(e) = free {
-        let f_rect = egui::Rect::from_min_size(
-            egui::pos2(b_rect.left() - free_w - 6.0, rect.top() + 4.0),
-            Vec2::new(free_w, rect.height() - 8.0),
+    let f_rect = egui::Rect::from_min_size(
+        egui::pos2(b_rect.left() - free_w - 6.0, rect.top() + 4.0),
+        Vec2::new(free_w, rect.height() - 8.0),
+    );
+    if let Some(EditState::Type { category, type_id }) = edit_type {
+        let left = if free.is_some() {
+            f_rect.left()
+        } else {
+            b_rect.left()
+        };
+        let t_rect = egui::Rect::from_min_size(
+            egui::pos2(left - type_w - 6.0, rect.top() + 4.0),
+            Vec2::new(type_w, rect.height() - 8.0),
         );
+        let r = ui
+            .put(
+                t_rect,
+                egui::Button::new(RichText::new(type_label).color(theme.on_accent))
+                    .fill(theme.primary)
+                    .corner_radius(CornerRadius::same(11)),
+            )
+            .on_hover_text("Edit this element's type: changes apply to every element of the type");
+        let r = noted(ui, r, "edit:type", type_label);
+        if r.clicked() {
+            app.sub_sel.clear();
+            enter_type(app, category, type_id);
+        }
+    }
+    if let Some(e) = free {
         let r = ui
             .put(
                 f_rect,
@@ -1597,20 +1661,25 @@ mod tests {
     fn double_click_targets() {
         let (s, [thick, _, w1, _, ft, f, b, d]) = project();
         let doc = s.doc();
+        // Double-click: Element editing (ADR 0030 amendment 1 §1); Edit
+        // Type: Type editing.
+        assert_eq!(edit_target(doc, w1), Some(EditState::Element(w1)));
+        assert_eq!(edit_target(doc, f), Some(EditState::Element(f)));
         assert_eq!(
-            edit_target(doc, w1),
+            type_target(doc, w1),
             Some(EditState::Type {
                 category: Category::Walls,
                 type_id: thick
             })
         );
         assert_eq!(
-            edit_target(doc, f),
+            type_target(doc, f),
             Some(EditState::Type {
                 category: Category::Floors,
                 type_id: ft
             })
         );
+        assert_eq!(type_target(doc, b), None, "a Form has no type");
         // A type itself, a Form, a door (no types yet: element editing), nothing.
         assert_eq!(
             edit_target(doc, ft),

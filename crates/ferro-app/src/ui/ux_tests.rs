@@ -747,16 +747,26 @@ fn ux_edited_element_is_emphasised_and_edits_freely() {
     h.frames(2);
     let wb = h.app.doc().get(w1).and_then(|e| e.bounding_box()).unwrap();
     let at = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
+    // Edit Type: Type editing tints every instance of the type.
     h.double_click(h.screen(at));
-    assert!(h.app.editing.is_some());
-    assert_eq!(emphasized(&h.app), std::iter::once(w1).collect());
-    assert_eq!(h.app.scene.emphasis, std::iter::once(w1).collect());
+    assert_eq!(h.app.editing, Some(EditState::Element(w1)));
+    let Some(EditState::Type { category, type_id }) =
+        super::type_edit::type_target(h.app.doc(), w1)
+    else {
+        panic!("a typed wall")
+    };
+    super::type_edit::enter_type(&mut h.app, category, type_id);
+    h.frames(1);
     let tinted = highlighted(&h.app).expect("type editing tints instances");
     assert!(tinted.contains(&w2) && tinted.contains(&w1));
-    assert!(
-        !h.app.scene.emphasis.contains(&w2),
-        "lighter than the edited one"
-    );
+    super::type_edit::cancel(&mut h.app);
+    h.frames(1);
+    // Double-click: Element editing of the wall alone.
+    h.double_click(h.screen(at));
+    assert_eq!(h.app.editing, Some(EditState::Element(w1)));
+    assert_eq!(emphasized(&h.app), std::iter::once(w1).collect());
+    assert_eq!(h.app.scene.emphasis, std::iter::once(w1).collect());
+    assert!(!h.app.scene.emphasis.contains(&w2));
     assert!(tool_drawable(&h.app, ToolKind::PushPull));
     // Drawing tools start too: their first click on the wall converts it.
     assert!(tool_drawable(&h.app, ToolKind::Rectangle));
@@ -1497,4 +1507,294 @@ fn ux_move_by_drag_commits_on_release() {
     assert!(!h.app.tool.awaiting_confirm(), "the release commits");
     let m = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
     assert!((m.min.x - 3000.0).abs() < 1.0, "moved 3 m along X: {m:?}");
+}
+
+// ------------------------------------- sub-element editing (ADR 0030 §2)
+
+impl Harness {
+    /// A click at `p` with `mods` held.
+    fn click_with(&mut self, mods: Modifiers, p: Pos2) {
+        self.step(vec![Event::ModifiersChanged(mods), Event::PointerMoved(p)]);
+        self.step(vec![Event::PointerButton {
+            pos: p,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: mods,
+        }]);
+        self.step(vec![Event::PointerButton {
+            pos: p,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: mods,
+        }]);
+        self.step(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+        // Past egui's double-click time, so the next press is a new click.
+        self.step_dt(1.0, vec![]);
+    }
+
+    fn hover(&mut self, p: Pos2) {
+        self.step(vec![Event::PointerMoved(p)]);
+        self.frames(1);
+    }
+}
+
+/// The 2 m box of [`one_box`], in Form editing, nothing sub-selected.
+fn editing_box(h: &mut Harness) -> ElementId {
+    let bx = one_box(h);
+    h.double_click(h.screen(Point3::new(1000.0, 1000.0, 2000.0)));
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_box"),
+        "a double-click on the selected Form's grip changes nothing"
+    );
+    assert_eq!(h.app.editing, Some(EditState::Form(bx)));
+    h.app.sub_sel.clear();
+    h.step_dt(1.0, vec![]);
+    bx
+}
+
+#[test]
+#[ignore]
+fn ux_tab_cycles_face_edge_vertex() {
+    use crate::tools::SubPick;
+    let mut h = Harness::new("subtab");
+    editing_box(&mut h);
+    let p = h.screen(Point3::new(1300.0, 1350.0, 2000.0));
+    h.hover(p);
+    assert!(
+        matches!(h.app.sub_under(h.app.last_snap), Some(SubPick::Face(_))),
+        "{:?} {:?}",
+        h.app.last_snap,
+        h.app.sub_under(h.app.last_snap)
+    );
+    assert!(h.app.tool.prompt().starts_with("Face"));
+    h.key(Key::Tab);
+    assert!(matches!(
+        h.app.sub_under(h.app.last_snap),
+        Some(SubPick::Edge(_))
+    ));
+    assert!(
+        h.app.tool.prompt().starts_with("Edge"),
+        "{}",
+        h.app.tool.prompt()
+    );
+    h.key(Key::Tab);
+    assert!(h.app.tool.prompt().starts_with("Corner"));
+    let Some(SubPick::Vertex(v)) = h.app.sub_under(h.app.last_snap) else {
+        panic!("a corner")
+    };
+    h.click(p);
+    assert_eq!(
+        h.app.sub_sel,
+        [SubPick::Vertex(v)],
+        "the click picks the Tab candidate"
+    );
+    h.key(Key::Tab);
+    assert!(
+        matches!(h.app.sub_under(h.app.last_snap), Some(SubPick::Face(_))),
+        "and back"
+    );
+}
+
+#[test]
+#[ignore]
+fn ux_ctrl_click_adds_sub_element() {
+    let mut h = Harness::new("subctrl");
+    editing_box(&mut h);
+    let top = h.screen(Point3::new(1000.0, 1000.0, 2000.0));
+    let front = h.screen(Point3::new(1000.0, 0.0, 1000.0));
+    h.click_with(Modifiers::NONE, top);
+    assert_eq!(h.app.sub_sel.len(), 1);
+    h.click_with(Modifiers::CTRL, front);
+    h.click_with(Modifiers::CTRL, front);
+    assert_eq!(h.app.sub_sel.len(), 2, "Ctrl adds, once");
+    h.click_with(Modifiers::SHIFT, top);
+    assert_eq!(h.app.sub_sel.len(), 1, "Shift toggles the top off");
+    h.click_with(Modifiers::CTRL | Modifiers::SHIFT, front);
+    assert!(h.app.sub_sel.is_empty(), "Ctrl+Shift removes");
+    // Ctrl+A: every face and edge; a double-click: a face and its edges.
+    h.key_with(Modifiers::COMMAND, Key::A);
+    assert_eq!(h.app.sub_sel.len(), 18);
+    h.click_with(Modifiers::NONE, top);
+    h.double_click(top);
+    assert_eq!(h.app.sub_sel.len(), 5, "the top and its four edges");
+}
+
+#[test]
+#[ignore]
+fn ux_arrow_locks_xyz() {
+    use ferro_snap::{Axis, SnapKind};
+    let mut h = Harness::new("subarrow");
+    let bx = editing_box(&mut h);
+    let top = Point3::new(1000.0, 1000.0, 2000.0);
+    h.click(h.screen(top));
+    h.app.set_tool(ToolKind::Move);
+    h.step_dt(1.0, vec![]);
+    h.click(h.screen(top));
+    assert!(h.app.tool.is_active(), "base picked");
+    let base = h.app.tool.anchor().expect("the base");
+    for (k, a) in [
+        (Key::ArrowRight, Axis::X),
+        (Key::ArrowLeft, Axis::Y),
+        (Key::ArrowUp, Axis::Z),
+    ] {
+        h.key(k);
+        h.hover(h.screen(Point3::new(1600.0, 400.0, 2300.0)));
+        assert_eq!(h.app.axis_lock, Some(a));
+        let s = h.app.last_snap.expect("a snap");
+        assert_eq!(s.kind, SnapKind::OnAxis(a));
+        let d = s.point - base;
+        let off: f64 = [d.x, d.y, d.z]
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != a as usize)
+            .map(|(_, v)| v.abs())
+            .sum();
+        assert!(off < 1e-6, "{a:?}: {d:?}");
+    }
+    h.hover(h.screen(top + ferro_core::Vec3::Z * 2500.0));
+    h.type_text("500", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("move_geometry"),
+        "{:?} active {} vcb {:?}",
+        h.app.messages.last().map(|m| m.text.clone()),
+        h.app.tool.is_active(),
+        h.app.vcb
+    );
+    let b = h.app.doc().get(bx).and_then(|e| e.bounding_box()).unwrap();
+    assert!((b.max.z - 2500.0).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
+#[ignore]
+fn ux_move_edge_along_its_own_axis() {
+    use crate::tools::SubPick;
+    let mut h = Harness::new("subedge");
+    editing_box(&mut h);
+    let mid = Point3::new(1000.0, 0.0, 2000.0);
+    h.hover(h.screen(mid));
+    assert!(matches!(
+        h.app.sub_under(h.app.last_snap),
+        Some(SubPick::Edge(_))
+    ));
+    h.click(h.screen(mid));
+    h.app.set_tool(ToolKind::Move);
+    h.step_dt(1.0, vec![]);
+    h.click(h.screen(mid));
+    let base = h.app.tool.anchor().expect("the base");
+    h.key(Key::ArrowDown);
+    h.hover(h.screen(Point3::new(1700.0, -400.0, 2300.0)));
+    let s = h.app.last_snap.expect("a snap");
+    assert_eq!(s.kind, ferro_snap::SnapKind::Parallel, "locked to the edge");
+    let d = s.point - base;
+    assert!(
+        d.y.abs() < 1e-6 && d.z.abs() < 1e-6 && d.x > 100.0,
+        "along the edge: {d:?}"
+    );
+    let tctx = crate::tools::ToolCtx {
+        doc: h.app.doc(),
+        snap: h.app.last_snap,
+        ray: ferro_snap::Ray {
+            origin: Point3::new(0.0, 0.0, 10_000.0),
+            dir: -ferro_core::UnitVec3::Z,
+        },
+        selection: &h.app.selection,
+        level: None,
+        copy: false,
+        near_first_px: None,
+        material: None,
+        editing: h.app.editing_form(),
+        sub: &h.app.sub_sel,
+        connector: None,
+    };
+    let Some(AnyCommand::MoveGeometry(m)) = h.app.tool.preview(&tctx) else {
+        panic!("a move_geometry ghost")
+    };
+    assert!(
+        m.vector.y.abs() < 1e-6 && m.vector.z.abs() < 1e-6,
+        "{:?}",
+        m.vector
+    );
+}
+
+#[test]
+#[ignore]
+fn ux_double_click_wall_enters_element_editing() {
+    use crate::tools::SubPick;
+    let mut h = Harness::new("subwall");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
+    ));
+    let w = selected(&h, |e| e.as_wall().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
+    h.double_click(h.screen(face));
+    assert_eq!(
+        h.app.editing,
+        Some(EditState::Element(w)),
+        "not Type editing"
+    );
+    h.step_dt(1.0, vec![]);
+    h.click(h.screen(face));
+    assert!(
+        matches!(h.app.sub_sel.as_slice(), [SubPick::Face(_)]),
+        "{:?}",
+        h.app.sub_sel
+    );
+    // Move the face 100 mm out: the first Move click converts the wall.
+    h.app.set_tool(ToolKind::Move);
+    h.step_dt(1.0, vec![]);
+    h.click(h.screen(face));
+    assert_eq!(
+        h.app.editing,
+        Some(EditState::Form(w)),
+        "converted by the Move"
+    );
+    assert!(h.app.tool.is_active());
+    h.key(Key::ArrowLeft);
+    h.hover(h.screen(face - ferro_core::Vec3::Y * 800.0));
+    h.type_text("100", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("move_geometry"));
+    let after = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    assert!((after.min.y - (wb.min.y - 100.0)).abs() < 1e-6, "{after:?}");
+}
+
+#[test]
+#[ignore]
+fn ux_edit_type_button_enters_type_editing() {
+    let mut h = Harness::new("edittype");
+    super::drawn::enable(&h.ctx);
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
+    ));
+    let w = selected(&h, |e| e.as_wall().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
+    h.double_click(h.screen(face));
+    assert_eq!(h.app.editing, Some(EditState::Element(w)));
+    h.frames(2);
+    let r = super::drawn::rect_of(&h.ctx, "edit:type").expect("Edit Type on the banner");
+    h.step_dt(1.0, vec![]);
+    h.click(r.center());
+    h.frames(1);
+    assert!(
+        matches!(h.app.editing, Some(EditState::Type { .. })),
+        "{:?}",
+        h.app.editing
+    );
 }

@@ -86,7 +86,14 @@ struct Drag {
     scene: Option<SnapScene>,
     /// Exit *Add point on edge* when this drag ends.
     ends_add_point: bool,
+    /// Where the button went down, screen points: until the pointer leaves
+    /// [`CLICK_SLOP`] around it the grip stays where it was.
+    from: Option<Pos2>,
 }
+
+/// A grip press that moves less than this, points, is a click: it changes
+/// nothing (ADR 0030 §4).
+const CLICK_SLOP: f32 = 4.0;
 
 /// Edit handle state kept between frames (`FerroApp::handles`): the open
 /// radial menu, the grip being dragged and the *Add point on edge* mode.
@@ -271,6 +278,9 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             busy |= hot;
             if resp.drag_started() && show_grips {
                 start_drag(app, *g, false);
+                if let Some(d) = app.handles.drag.as_mut() {
+                    d.from = ctx.input(|i| i.pointer.press_origin());
+                }
                 busy = true;
             }
         }
@@ -793,6 +803,7 @@ fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
         current: g.at,
         scene,
         ends_add_point,
+        from: None,
     });
 }
 
@@ -810,6 +821,12 @@ fn typed_length(app: &FerroApp) -> Option<f64> {
 /// plane, or along the face normal for a Form face.
 fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Option<Pos2>) {
     let Some(p) = pointer else { return };
+    if let Some(d) = app.handles.drag.as_mut() {
+        if d.from.is_some_and(|f| f.distance(p) < CLICK_SLOP) {
+            d.current = d.grip.at;
+            return;
+        }
+    }
     let ray = fc.ray([p.x, p.y]);
     let anchor = app.handles.drag.as_ref().and_then(|d| match d.grip.kind {
         GripKind::WallEnd { at_start } => app
@@ -1781,6 +1798,7 @@ mod tests {
             current,
             scene: None,
             ends_add_point: false,
+            from: None,
         };
         assert!(matches!(
             drag_command(s.doc(), &drag(Point3::new(5000.0, 0.0, g[1].at.z))),
@@ -1815,6 +1833,7 @@ mod tests {
             current,
             scene: None,
             ends_add_point: false,
+            from: None,
         };
         let points = |c: Option<AnyCommand>| match c {
             Some(AnyCommand::SetFloor(f)) => f.points.unwrap_or_default().len(),

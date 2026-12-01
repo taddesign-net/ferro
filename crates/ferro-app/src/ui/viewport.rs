@@ -10,7 +10,8 @@ use crate::app::{design_options, failure_text, phases, FerroApp};
 use crate::camera::FrameCamera;
 use crate::render::{FrameData, Renderer, Vertex};
 use crate::scene::{self, line_vertex};
-use crate::tools::{pick_sub, RefMark, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
+use crate::tools::sub::SubOp;
+use crate::tools::{RefMark, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
 use crate::units;
 use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
@@ -484,7 +485,26 @@ impl FerroApp {
                 let r = Rect::from_two_pos(a, b);
                 let window = b.x >= a.x;
                 sel_rect = Some((r, window));
-                if resp.drag_stopped_by(PointerButton::Primary) {
+                if let (true, Some(e)) = (
+                    resp.drag_stopped_by(PointerButton::Primary),
+                    self.sub_editing(),
+                ) {
+                    // In editing the box picks faces and edges of the element.
+                    let inside = |p: ferro_core::Point3| {
+                        fc.project(p)
+                            .is_some_and(|q| r.contains(Pos2::new(q[0], q[1])))
+                    };
+                    let picks = crate::tools::sub::in_box(self.doc(), e, inside, window);
+                    let (ctrl, shift) =
+                        ctx.input(|i| (i.modifiers.ctrl || i.modifiers.mac_cmd, i.modifiers.shift));
+                    let op = match SubOp::from_mods(ctrl, shift) {
+                        SubOp::Set if picks.is_empty() => SubOp::Set,
+                        op => op,
+                    };
+                    crate::tools::sub::apply(&mut self.sub_sel, op, &picks);
+                    self.select_drag = None;
+                    sel_rect = None;
+                } else if resp.drag_stopped_by(PointerButton::Primary) {
                     let mut picked = Vec::new();
                     for e in self.doc().elements() {
                         if self.scene.hidden.contains(&e.id)
@@ -617,7 +637,14 @@ impl FerroApp {
         let typed_at_release = release_pick && !self.vcb.trim().is_empty();
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);
-        let (mut sub_set, mut sub_toggle) = (None, None);
+        let mut sub_op: Option<(SubOp, Vec<SubPick>)> = None;
+        let sub_edit = self.sub_editing();
+        let sub_hover = if self.tool.kind == ToolKind::Select && sub_edit.is_some() {
+            self.sub_under(snap_res)
+        } else {
+            None
+        };
+        self.tool.sub_hover = sub_hover.map(crate::tools::sub::name);
         let (preview_cmd, hover_face, rubber, section_live, marks, arrow, refusal) = {
             let tctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
@@ -641,14 +668,16 @@ impl FerroApp {
                 || (self.tool.kind.has_methods() && raw_double)
             {
                 event = self.tool.double_click(&tctx);
-            } else if let (ToolKind::Select, Some(e), true) = (
+            } else if let (ToolKind::Select, Some(_), true) = (
                 self.tool.kind,
-                self.editing_form(),
+                sub_edit,
                 resp.clicked_by(PointerButton::Primary),
             ) {
-                match snap_res.and_then(|s| pick_sub(self.doc(), e, &s)) {
-                    Some(p) if shift => sub_toggle = Some(p),
-                    Some(p) => sub_set = Some(p),
+                // Click picks, Ctrl adds, Shift toggles, Ctrl+Shift removes
+                // (ADR 0030 amendment 1 §3).
+                match sub_hover {
+                    Some(p) => sub_op = Some((SubOp::from_mods(copy, shift), vec![p])),
+                    None if copy || shift => {}
                     None => exit_edit = true,
                 }
             } else if press_pick || (release_pick && !typed_at_release) {
@@ -671,7 +700,15 @@ impl FerroApp {
                 self.tool.hover_face(&tctx),
                 self.tool.rubber_band(&tctx),
                 self.tool.section_preview(&tctx),
-                self.tool.marks(&tctx),
+                {
+                    let mut m = self.tool.marks(&tctx);
+                    if let (Some(e), Some(p)) = (sub_edit, sub_hover) {
+                        if !self.sub_sel.contains(&p) {
+                            m.extend(crate::tools::sub::mark(self.doc(), e, p).map(|k| (k, false)));
+                        }
+                    }
+                    m
+                },
                 self.tool.align_arrow(&tctx),
                 self.tool.refusal(&tctx),
             )
@@ -713,23 +750,33 @@ impl FerroApp {
             self.axis_lock = None;
             self.edge_lock = None;
         }
-        if let Some(e) = double_clicked {
-            super::type_edit::on_double_click(self, e);
+        match (double_clicked, sub_edit) {
+            // In editing, a double-click on a face picks it with its edges,
+            // a triple-click everything connected (SketchUp).
+            (Some(e), Some(edited)) if e == edited => {
+                let triple = ctx.input(|i| i.pointer.button_triple_clicked(PointerButton::Primary));
+                let picks = if triple {
+                    crate::tools::sub::all(self.doc(), e)
+                } else {
+                    match snap_res.and_then(|s| s.face) {
+                        Some(f) => crate::tools::sub::face_with_edges(self.doc(), e, f),
+                        None => Vec::new(),
+                    }
+                };
+                if !picks.is_empty() {
+                    sub_op = Some((SubOp::from_mods(copy, shift), picks));
+                }
+            }
+            (Some(e), _) => super::type_edit::on_double_click(self, e),
+            _ => {}
         }
         if exit_edit {
-            // A click off the Form clears its sub-selection; Esc or Finish
-            // leaves editing (Revit Edit Group).
+            // A click off the edited element clears its sub-selection; Esc
+            // or Finish leaves editing (Revit Edit Group).
             self.sub_sel.clear();
         }
-        if let Some(p) = sub_set {
-            self.sub_sel = vec![p];
-        }
-        if let Some(p) = sub_toggle {
-            if let Some(i) = self.sub_sel.iter().position(|x| *x == p) {
-                self.sub_sel.remove(i);
-            } else {
-                self.sub_sel.push(p);
-            }
+        if let Some((op, picks)) = sub_op {
+            crate::tools::sub::apply(&mut self.sub_sel, op, &picks);
         }
         let tape = self.tool.kind == ToolKind::Tape;
         match event {
@@ -902,7 +949,7 @@ impl FerroApp {
                 }
             }
         }
-        if let Some(e) = self.editing_form() {
+        if let Some(e) = self.sub_editing() {
             let sel = [0.18f32, 0.45, 0.95];
             if let Some(g) = display.get(e).and_then(|x| x.geometry()) {
                 for p in &self.sub_sel {
@@ -1191,7 +1238,7 @@ impl FerroApp {
                 Color32::from_rgb(200, 40, 40),
             );
         }
-        if let Some(e) = self.editing_form() {
+        if let Some(e) = self.sub_editing() {
             if let Some(g) = self.doc().get(e).and_then(|x| x.geometry()) {
                 for p in &self.sub_sel {
                     if let SubPick::Vertex(v) = p {
