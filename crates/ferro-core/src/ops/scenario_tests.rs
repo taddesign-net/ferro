@@ -2198,6 +2198,14 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "set_reference_plane",
             json!({"reference_plane": f.rp, "name": "Axis", "half_size": {"u": 1000, "v": 2000}}),
         ),
+        (
+            "create_reference_line",
+            json!({"origin": p(50_000.0, 1000.0, 0.0), "direction": {"x": 1, "y": 1, "z": 0}}),
+        ),
+        (
+            "create_reference_point",
+            json!({"point": p(50_000.0, 2000.0, 1500.0)}),
+        ),
         // envelope (ADR 0015 §5)
         (
             "create_roof_type",

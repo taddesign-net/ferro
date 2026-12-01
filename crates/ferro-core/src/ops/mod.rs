@@ -110,4 +110,6 @@ mod foundation_tests;
 #[cfg(test)]
 mod mep_tests;
 #[cfg(test)]
+mod reference_line_tests;
+#[cfg(test)]
 mod structure_tests;

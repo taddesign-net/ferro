@@ -402,6 +402,14 @@ pub(super) fn transform_elements(
                 transform_reference_plane(r, t);
                 Ok(())
             }
+            ElementBody::ReferenceLine(r) => {
+                super::datum_commands::transform_reference_line(r, t);
+                Ok(())
+            }
+            ElementBody::ReferencePoint(r) => {
+                r.point = t.apply(r.point);
+                Ok(())
+            }
             ElementBody::RoofType(_) | ElementBody::CeilingType(_) => {
                 Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
             }
@@ -933,6 +941,8 @@ any_command!(
     SetGrid,
     CreateReferencePlane,
     SetReferencePlane,
+    CreateReferenceLine,
+    CreateReferencePoint,
     CreateRoofType,
     SetRoofType,
     CreateRoof,

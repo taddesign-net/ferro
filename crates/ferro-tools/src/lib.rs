@@ -1085,6 +1085,7 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 | ElementBody::Beam(_)
                 | ElementBody::Grid(_)
                 | ElementBody::ReferencePlane(_) => structure::summarize(doc, e, &mut m),
+                ElementBody::ReferenceLine(_) | ElementBody::ReferencePoint(_) => {}
                 ElementBody::RoofType(t) => {
                     m.insert("thickness_mm".into(), json!(t.structure.thickness()));
                     m.insert("layers".into(), json!(t.structure.layers));

@@ -1,0 +1,21 @@
+# ezpz constraint solver spike (TREE M5-31, ADR 0026 decision 6).
+# Not part of the Ferro workspace: own [workspace] table, own Cargo.lock.
+# Native: ./run.sh            wasm32: ./run.sh wasm      (see README.md)
+[package]
+name = "ezpz-eval"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+
+[workspace]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+ezpz = { version = "=0.2.29", default-features = false }
+
+[profile.release]
+debug = false
+panic = "unwind"

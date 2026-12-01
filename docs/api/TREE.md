@@ -2564,6 +2564,17 @@ Railings (ADR 0015 §5, Revit `Railing`): a top rail and balusters along a rail.
 - fn `generate_railings` — Regenerate every railing of `doc` into `bodies`. A railing that lost
 - fn `railing_points` — Points that place a railing's own rail, for pin checks (empty for a
 
+### `ferro_core::model::reference_line`
+
+Reference lines and reference points (ADR 0003 §1, ADR 0030 amendment 1 §8): infinite alignment lines and alignment points, category `ReferencePlanes`. Saved and selectable, no body, not exported to IFC.
+
+- struct `ReferenceLine` — An infinite line through `origin` along the unit `direction` (mm).
+- struct `ReferencePoint` — A point used for alignment and snapping (mm).
+- fn `ReferenceLine::new` — The line through `origin` along `direction`; `None` when the
+- fn `ReferenceLine::closest_point` — Closest point of the line to `p`.
+- fn `reference_line_issues` — Problems of a reference line: `ferro.geom.degenerate` (no direction)
+- fn `reference_point_issues` — Problems of a reference point: `ferro.model.out_of_extent` (beyond 10 km).
+
 ### `ferro_core::model::reference_plane`
 
 Reference planes (ADR 0015 §5, D-16): named planes in 3D for alignment and as work planes. A datum: no body geometry, not exported to IFC.
@@ -2936,13 +2947,15 @@ Curve edit commands (ADR 0014 §7, M7-7.11.7) on model curves: split, trim, exte
 
 ### `ferro_core::ops::datum_commands`
 
-Grid and reference plane commands (ADR 0015 §5): `create_grid`, `set_grid`, `create_reference_plane`, `set_reference_plane`. Lengths in mm; each `NAME` is also the MCP tool name.
+Grid and reference commands (ADR 0015 §5, ADR 0003 §1): `create_grid`, `set_grid`, `create_reference_plane`, `set_reference_plane`, `create_reference_line`, `create_reference_point`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - const `DEFAULT_REFERENCE_PLANE_HALF` — Half size of a reference plane given by origin and normal (mm).
 - struct `CreateGrid` — Create a grid (ADR 0015 §5): a line `start` → `end`, an arc through
 - struct `SetGrid` — Change a grid; omitted fields keep their value. New `start`/`end`
 - struct `CreateReferencePlane` — Create a reference plane (ADR 0015 §5): `origin`, `normal` and an
 - struct `SetReferencePlane` — Change a reference plane; omitted fields keep their value. A new
+- struct `CreateReferenceLine` — Create a reference line (ADR 0003 §1; SketchUp: a guide line): an
+- struct `CreateReferencePoint` — Create a reference point (ADR 0003 §1; SketchUp: a guide point) at
 
 ### `ferro_core::ops::design_option_commands`
 

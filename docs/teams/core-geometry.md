@@ -7,6 +7,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - `crates/ferro-core/src/algo/{extrude,imprint,mesh,push_pull,error,mod}.rs`
 - Curve algorithms (ADR 0014 §3): `crates/ferro-core/src/algo/{interpolate,construct,divide,intersect,split,trim,extend,merge,fillet,chamfer,blend,offset,rebuild,bounded_area}.rs` and their solidcore oracle tests in `crates/ferro-kernel/tests/curves.rs`
 - `crates/ferro-core/src/ops/{form_commands,form_tests,stress_tests,fuzz_tests}.rs`
+- `spikes/ezpz-eval/**` (constraint solver spike, TREE M5-31)
 
 ## Read first
 - Foundation 01, 02, 05 §5.4 and §5.8.
@@ -36,6 +37,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M5-15.8: `Body::validate` now runs an exact triangle-intersection test (`ferro.topo.self_intersecting`). Gaps: faces that share a vertex are not compared, and `Cylinder` faces are skipped.
 - M5-15.7, 9952771: a pocket pulled back flush collapsed. Heal it by merging corners within `VERTEX_TOL` and removing the filled hole. The first fix regressed split-top, so always run the whole stress suite. Gap: coplanar faces split by an imprint stay two faces.
 - M5-15.12.2: a collinear outline returns `ferro.geom.degenerate` from both `create_polygon` and `create_floor`.
+- M5-31: ezpz reports "satisfied" for the last good priority level and does not list the constraints it dropped; with a duplicate guess it reports "satisfied" 193 mm off. Never trust a solver's own flag: re-check every constraint against `math::tol` and check `priority_solved()` (`docs/review/ezpz-spike.md` §8).
 - b9c998b: land the failing test first as `#[ignore]`, and enable it in the fix commit. No ignored test may remain at merge.
 
 ## Interfaces
