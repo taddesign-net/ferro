@@ -29,9 +29,11 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+pub(crate) mod account;
 pub(crate) mod design_options;
 pub(crate) mod history;
 pub(crate) mod joins;
+pub(crate) mod marketplace;
 pub(crate) mod phases;
 pub(crate) mod pins;
 pub(crate) mod plugins;
@@ -451,6 +453,10 @@ pub struct FerroApp {
     pub(crate) options_bar_rect: Option<Rect>,
     /// The UI script being replayed (`FERRO_UI_SCRIPT`, ADR 0023), if any.
     pub(crate) ui_script: Option<crate::ui_script::ScriptRun>,
+    /// Services: account, licences (ADR 0028).
+    account: account::AccountState,
+    /// The Marketplace window (ADR 0028).
+    market: marketplace::MarketState,
 }
 
 /// One line of the Messages panel.
@@ -569,6 +575,8 @@ impl FerroApp {
             dimmed: Default::default(),
             options_bar_rect: None,
             ui_script: None,
+            account: account::AccountState::load_from(ferro_services::ServiceConfig::load()),
+            market: Default::default(),
         };
         if let Some(p) = open {
             app.open_path(p);
@@ -2066,6 +2074,7 @@ impl eframe::App for FerroApp {
         self.process_agent_calls();
         self.poll_python(&ctx);
         self.poll_plugins(&ctx);
+        self.poll_services(&ctx);
         self.sync_view();
         self.sync_view_control();
         self.poll_chat();
