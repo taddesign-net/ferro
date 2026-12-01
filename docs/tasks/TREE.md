@@ -1074,7 +1074,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Lessons hit / new lesson for team doc: table columns size to measured content, never a fixed width
     ```
   - cleanup after M7-20.3 (tests and readers that still expect `Opening` bodies; each lands right after `w5/bim-model` merges into `m7/wave5`)
-  - [x] M7-20.10 app-ui: `ferro-app/src/ui/property_grid/tests.rs`: fixture uses the door's own type instead of `load_family` types[0]; `"opening"` dropped from the kinds lists (blocked: M7-20.3 merge, M7-20.7) @agent-app-ui · branch `m7/app-ui-property-grid-tests` · verify: bim-model
+  - [x] M7-20.10 app-ui: `ferro-app/src/ui/property_grid/tests.rs`: fixture uses the door's own type instead of `load_family` types[0]; `"opening"` dropped from the kinds lists (blocked: M7-20.3 merge, M7-20.7) @agent-app-ui · branch `m7/app-ui-property-grid-tests` · verify: bim-model · ✓ verified @bim-model (2026-12-01: on `m7/app-ui-property-grid-tests` d4d9f04 merged with `m7/interop-ifc-family-doors` 2a0c02c, `cargo test -p ferro-app property_grid` 6 pass, `properties_and_manage_windows_draw_headless -- --ignored` passes; fixture takes the door type from `create_opening`'s output, no `"opening"` kind left)
     - done (7b11180, merged into `m7/wave5`): door / window family instances get Position / Width / Height / Sill rows edited through `set_opening` (`property_grid.rs`, a real bug the tests showed); on `m7/wave5` (4f21179) `cargo test -p ferro-app property_grid` 6 pass + `properties_and_manage_windows_draw_headless -- --ignored` passes; `registry` 19, `theme` / `logo` / `units` / `settings_window`, `ui_smoke -- --ignored` pass
     - accept: `cargo test -p ferro-app property_grid`
     ```
