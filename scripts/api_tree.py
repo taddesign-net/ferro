@@ -156,7 +156,7 @@ def main():
             return 1
         return 0
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
+    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print(f"wrote {os.path.relpath(OUT, ROOT)}")
     return 0
