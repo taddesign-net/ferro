@@ -44,3 +44,12 @@ None at tool level.
 1. Per-face paint (M6-3); Alt sampler; Ctrl fill connected; Shift replace
    all.
 2. Texture rendering (M5-4.5).
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Alt sample, Ctrl connected, Shift all | missing: element material only | — |
