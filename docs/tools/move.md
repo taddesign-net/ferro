@@ -19,6 +19,12 @@ Move, copy (Ctrl), stretch (in Form editing), paste (Ctrl+V). No Tab.
 - In Form editing the first click picks the sub-selection (or the vertex /
   edge / face under the cursor) → stretch.
 - Ctrl+V starts a Move-copy from a base (`start_paste`, always copies).
+- Or press, drag and release (ADR 0030 §4): the press is the first pick
+  (snapped where the button went down), the release the next one and it
+  commits at once (no confirming click); only a ghost shows while held. A value typed while held
+  is used at the release. Esc while held cancels this use and keeps the
+  tool. A drag under egui's click tolerance stays a click.
+
 
 ## Options Bar
 Copy (always `copy_elements`), Constrain (keep the vector's largest

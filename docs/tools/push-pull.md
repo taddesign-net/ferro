@@ -13,6 +13,13 @@ One method. No Tab.
 - Move: distance = closest point on the face-normal line to the **cursor
   ray**. Click commits if |d| ≥ 1 mm and stores `last_push`.
 - Double-click a face repeats `last_push` (SketchUp).
+- Or press, drag and release (ADR 0030 §4): the press is the first pick
+  (snapped where the button went down), the release the next one and it
+  commits at once; only a ghost shows while held. A value typed while held
+  is used at the release. Esc while held cancels this use and keeps the
+  tool. A drag under egui's click tolerance stays a click.
+- The tool stays active after a commit; Esc or Space goes back to Select
+  (ADR 0030 amendment 1 §2).
 
 ## Typed values (VCB)
 Distance (also sets `last_push`).
@@ -21,7 +28,9 @@ Distance (also sets `last_push`).
 None. Locks have no effect (ray-based).
 
 ## Snaps / inference
-None: the distance ignores snap points.
+A point snap off the face's plane (a corner, edge or point of another
+element) sets the distance: push up to it. Points in the face's own plane
+are ignored (they would give 0); then the cursor ray decides.
 
 ## Commands emitted
 `push_pull_face` on Forms. On walls / floors / doors / windows it edits
@@ -51,8 +60,8 @@ Core `stress_tests` (0°/30°/45°, 5 km, pocket back to flush, pocket deeper
 than the box), `fuzz_tests`. None at tool level.
 
 ## Gaps vs free-3D principle
-1. Distance from the **snap point** projected on the normal: push to a
-   vertex height, an edge, a face, a level.
+1. ~~Distance from the snap point~~ (M7-24.5); still to come: a face or a
+   level as the target.
 2. Ctrl keeps the start face (new face stacked); Tab: normal · along an
    axis lock · free direction (extrude along a picked edge).
 3. Arrow / Shift locks honoured.

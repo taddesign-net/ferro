@@ -13,6 +13,11 @@ One method. No Tab.
 - Move: factor = |cursor − pivot| / |ref − pivot| (min 0.01), uniform.
   The click sets a ghost; a click, Enter or `FE` commits, Esc goes back a
   step; a typed factor commits at once (ADR 0017 amendment 2).
+- Or press, drag and release (ADR 0030 §4): the press is the first pick
+  (snapped where the button went down), the release the next one (the reference, then the angle or size) and it
+  commits at once; only a ghost shows while held. A value typed while held
+  is used at the release. Esc while held cancels this use and keeps the
+  tool. A drag under egui's click tolerance stays a click.
 
 ## Typed values (VCB)
 Factor (`2`, `0.5`).
