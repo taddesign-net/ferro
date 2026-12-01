@@ -111,7 +111,7 @@
 /docs/ROADMAP.md                                    @taddesign-net/coordinator
 /docs/decision-book/                                @taddesign-net/coordinator
 
-# Owner only: legal texts, repository settings and CI, the agent rules
-/docs/legal/                                        @ktsdatpham
-/.github/                                           @ktsdatpham
-/AGENTS.md                                          @ktsdatpham
+# Owner (and maintainers): legal texts, repository settings and CI, the agent rules
+/docs/legal/                                        @ktsdatpham @taddesign-net/maintainers
+/.github/                                           @ktsdatpham @taddesign-net/maintainers
+/AGENTS.md                                          @ktsdatpham @taddesign-net/maintainers

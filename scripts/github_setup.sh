@@ -70,8 +70,8 @@ done
 
 echo "# branch protection of main"
 protection='{
-  "required_status_checks": {"strict": true, "contexts": ["ci"]},
-  "enforce_admins": true,
+  "required_status_checks": {"strict": true, "contexts": ["ci", "cla"]},
+  "enforce_admins": false,
   "required_pull_request_reviews": {
     "required_approving_review_count": 1,
     "require_code_owner_reviews": true,
