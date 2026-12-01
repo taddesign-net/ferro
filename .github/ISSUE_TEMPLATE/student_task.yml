@@ -1,0 +1,47 @@
+name: "Việc cho học viên / Student task"
+description: "Một việc nhỏ, rõ ràng cho học viên BIM (thường do maintainer tạo). / A small, well-defined task for a BIM student (usually opened by a maintainer)."
+labels: ["student", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Học viên: comment "Mình nhận việc này" để được giao, rồi làm theo `CONTRIBUTING.md` → "Học viên BIM bắt đầu ở đây".
+        Students: comment "I'll take this" to be assigned, then follow `CONTRIBUTING.md` → "Học viên BIM bắt đầu ở đây".
+  - type: dropdown
+    id: kind
+    attributes:
+      label: "Loại việc / Kind"
+      options: ["Kiểm thử UI / UI test (qa/ui)", "Family", "Tài liệu / Docs", "So sánh Revit / Revit parity check", "Dịch / Translation", "Khác / Other"]
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: "Mục tiêu / Goal"
+      description: "Một câu: xong việc thì có gì. / One sentence: what exists when it is done."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Các bước gợi ý / Suggested steps"
+      description: "File cần sửa, lệnh cần chạy, tài liệu cần đọc. / Files to change, commands to run, docs to read."
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: "Đạt khi / Done when"
+      description: "Cách người review kiểm tra, ví dụ ảnh chụp màn hình hoặc `scripts/ui-run ...` PASS. / How the reviewer checks it."
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: "Thời gian ước tính / Estimated time"
+      placeholder: "2 giờ / 2 hours"
+  - type: input
+    id: mentor
+    attributes:
+      label: "Người hướng dẫn / Mentor"
+      placeholder: "@taddesign-net/qa-release"

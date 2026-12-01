@@ -1,0 +1,117 @@
+# Code owners: the "Owns" globs of docs/teams/*.md, one GitHub team per Ferro team.
+# The last matching line wins, so broad paths come first and exceptions after.
+# A pull request needs one approving review from an owner of every file it touches.
+# Teams need write access to the repository (scripts/github_setup.sh grants it).
+
+# Fallback
+*                                                   @taddesign-net/maintainers
+
+# bim-model
+/crates/ferro-core/src/model/                       @taddesign-net/bim-model
+/crates/ferro-core/src/ops/                         @taddesign-net/bim-model
+
+# core-geometry
+/crates/ferro-core/src/math/                        @taddesign-net/core-geometry
+/crates/ferro-core/src/geom/                        @taddesign-net/core-geometry
+/crates/ferro-core/src/topo/                        @taddesign-net/core-geometry
+/crates/ferro-core/src/algo/                        @taddesign-net/core-geometry
+/crates/ferro-core/src/ops/form_commands.rs         @taddesign-net/core-geometry
+/crates/ferro-core/src/ops/form_tests.rs            @taddesign-net/core-geometry
+/crates/ferro-core/src/ops/stress_tests.rs          @taddesign-net/core-geometry
+/crates/ferro-core/src/ops/fuzz_tests.rs            @taddesign-net/core-geometry
+
+# kernel
+/crates/ferro-kernel/                               @taddesign-net/kernel
+/crates/ferro-core/src/algo/kernel.rs               @taddesign-net/kernel
+/crates/ferro-core/src/algo/kernel_result.rs        @taddesign-net/kernel
+/crates/ferro-core/src/algo/snap_body.rs            @taddesign-net/kernel
+/crates/ferro-core/src/ops/kernel_tests.rs          @taddesign-net/kernel
+/spikes/kernel-eval/                                @taddesign-net/kernel
+/docs/review/kernel-spike.md                        @taddesign-net/kernel
+/crates/ferro-kernel/tests/curves.rs                @taddesign-net/core-geometry
+
+# interop
+/crates/ferro-io/                                   @taddesign-net/interop
+/crates/ferro-revit/                                @taddesign-net/interop
+/crates/ferro-ffi/                                  @taddesign-net/interop
+/crates/ferro-worksharing/                          @taddesign-net/interop
+/revit-addin/                                       @taddesign-net/interop
+
+# families
+/crates/ferro-core/src/model/family*.rs             @taddesign-net/families
+/crates/ferro-io/src/ffa.rs                         @taddesign-net/families @taddesign-net/interop
+/library/                                           @taddesign-net/families
+/docs/families/                                     @taddesign-net/families
+
+# app-ui (ferro-app shell; drawing-tools, viewport-render and ai-agents files follow)
+/crates/ferro-app/                                  @taddesign-net/app-ui
+/brand/                                             @taddesign-net/app-ui
+
+# drawing-tools
+/crates/ferro-snap/                                 @taddesign-net/drawing-tools
+/crates/ferro-app/src/tools.rs                      @taddesign-net/drawing-tools
+/crates/ferro-app/src/tools/                        @taddesign-net/drawing-tools
+/crates/ferro-app/src/ui/handles.rs                 @taddesign-net/drawing-tools
+/crates/ferro-app/src/ui/tool_strip.rs              @taddesign-net/drawing-tools @taddesign-net/app-ui
+
+# viewport-render
+/crates/ferro-scene/                                @taddesign-net/viewport-render
+/crates/ferro-app/src/render.rs                     @taddesign-net/viewport-render
+/crates/ferro-app/src/shader.wgsl                   @taddesign-net/viewport-render
+/crates/ferro-app/src/scene.rs                      @taddesign-net/viewport-render
+/crates/ferro-app/src/camera.rs                     @taddesign-net/viewport-render
+/crates/ferro-app/src/ui/viewport.rs                @taddesign-net/viewport-render
+/crates/ferro-app/src/ui/view_cube.rs               @taddesign-net/viewport-render
+/crates/ferro-app/src/ui/section_grip.rs            @taddesign-net/viewport-render
+
+# ai-agents
+/crates/ferro-mcp/                                  @taddesign-net/ai-agents
+/crates/ferro-tools/                                @taddesign-net/ai-agents
+/crates/ferro-app/src/ai.rs                         @taddesign-net/ai-agents
+/crates/ferro-app/src/link.rs                       @taddesign-net/ai-agents
+/crates/ferro-app/src/app/python.rs                 @taddesign-net/ai-agents
+/crates/ferro-app/src/app/plugins.rs                @taddesign-net/ai-agents
+/crates/ferro-app/src/ui/ai/                        @taddesign-net/ai-agents
+/crates/ferro-app/src/local_ai/                     @taddesign-net/ai-agents
+/python/                                            @taddesign-net/ai-agents
+/scripts/gen_python.py                              @taddesign-net/ai-agents
+/docs/plugins/                                      @taddesign-net/ai-agents
+
+# qa-release
+/crates/ferro-cli/                                  @taddesign-net/qa-release
+/crates/ferro-app/src/ui_script/                    @taddesign-net/qa-release
+/scripts/                                           @taddesign-net/qa-release
+/qa/                                                @taddesign-net/qa-release
+/packaging/                                         @taddesign-net/qa-release
+/packaging/Ferro.icns                               @taddesign-net/app-ui
+/rust-toolchain.toml                                @taddesign-net/qa-release
+/Cargo.toml                                         @taddesign-net/qa-release
+/Cargo.lock                                         @taddesign-net/qa-release
+/docs/api/TREE.md                                   @taddesign-net/qa-release
+
+# Team docs and tool briefs: the team itself
+/docs/teams/                                        @taddesign-net/coordinator
+/docs/teams/core-geometry.md                        @taddesign-net/core-geometry
+/docs/teams/kernel.md                               @taddesign-net/kernel
+/docs/teams/bim-model.md                            @taddesign-net/bim-model
+/docs/teams/families.md                             @taddesign-net/families
+/docs/teams/drawing-tools.md                        @taddesign-net/drawing-tools
+/docs/teams/viewport-render.md                      @taddesign-net/viewport-render
+/docs/teams/app-ui.md                               @taddesign-net/app-ui
+/docs/teams/interop.md                              @taddesign-net/interop
+/docs/teams/ai-agents.md                            @taddesign-net/ai-agents
+/docs/teams/qa-release.md                           @taddesign-net/qa-release
+
+# coordinator
+/CLAUDE.md                                          @taddesign-net/coordinator
+/docs/foundation/README.md                          @taddesign-net/coordinator
+/docs/foundation/05-naming-conventions.md           @taddesign-net/coordinator
+/docs/decisions/                                    @taddesign-net/coordinator
+/docs/tasks/TREE.md                                 @taddesign-net/coordinator
+/docs/ROADMAP.md                                    @taddesign-net/coordinator
+/docs/decision-book/                                @taddesign-net/coordinator
+
+# Owner only: legal texts, repository settings and CI, the agent rules
+/docs/legal/                                        @ktsdatpham
+/.github/                                           @ktsdatpham
+/AGENTS.md                                          @ktsdatpham

@@ -8,7 +8,8 @@ By submitting a contribution (code, documentation, data, or anything else) to
 the Ferro project, you agree:
 
 1. **Licence to the project.** You grant the project owner (GitHub
-   `ktsdatpham`, "TaD", and any company the owner designates to hold the
+   `ktsdatpham`, "TaD", who administers the GitHub organization `taddesign-net`
+   that hosts the project, and any company the owner designates to hold the
    project) a
    perpetual, worldwide, non-exclusive, royalty-free, irrevocable licence to
    use, reproduce, modify, sublicense and distribute your contribution under
@@ -26,7 +27,9 @@ the Ferro project, you agree:
 
 ## How to sign
 
-Add this line to the description of your first pull request:
+Add this line to the description of every pull request you open on
+`github.com/taddesign-net/ferro`, with your own GitHub login in place of the
+placeholder (the check compares it with the pull request's author):
 
 ```
 I have read the Ferro CLA (docs/legal/CLA.md) and I agree to it. — <your GitHub login>
