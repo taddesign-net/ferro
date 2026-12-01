@@ -26,7 +26,8 @@ Facts (checked 2026-11-30):
   "MPL-2.0"`, every crate inherits it, `LICENSE` is the MPL-2.0 text.
 - Every commit is by the owner (authors "TaD" and "datpham.rvt", 389 commits). Since
   2026-11-24 outside contributions need the CLA (`docs/legal/CLA.md`), which grants
-  relicensing. The owner holds all copyright, so the owner can license **future**
+  relicensing; it is a **draft v0.1 not yet reviewed by a lawyer** (it says so), so the owner
+  confirms it per pull request until a lawyer approves it (D-28 note, TREE M8-7.0). The owner holds all copyright, so the owner can license **future**
   versions under any terms.
 - What was already published stays MPL-2.0 for whoever received it, forever: anyone can
   fork the last public commit and keep developing it under MPL-2.0. Closing protects only
