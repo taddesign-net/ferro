@@ -269,8 +269,12 @@ core-geometry:
    Vec<EdgeId> }>`, file key **`curve_edges`** (stable string), `#[serde(default,
    skip_serializing_if = "BTreeMap::is_empty")]`: additive, old files load unchanged.
    `CurveEdgeId` comes from the body's single id counter (D-25) and is never reused.
-   interop reviews the format and records whether `FORMAT_VERSION` moves (expected: no
-   bump, an additive key with a default).
+   **`FORMAT_VERSION` 10 → 11** (interop's format review, 2026-12-01; corrects the first
+   wording, which expected no bump): a format-10 reader ignores the unknown key, so opening
+   a new file in an older build and saving it would drop the arcs silently; with the bump
+   older builds refuse the file with `ferro.io.version` (the rule of format 7 `pinned` and
+   format 9 `mirrored`). Migration `v10_to_v11` is a no-op step, landing with
+   `curve_edges` in the same merge.
 3. **Rules** (core-geometry, `topo/body.rs`, `algo/imprint.rs`):
    - facets follow `Curve::tessellate()` with the facet `TessellationSpec` (ADR 0014),
      unless the tool gives a segment count (amendment 1 §7);
