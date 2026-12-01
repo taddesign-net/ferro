@@ -298,7 +298,6 @@ core-geometry:
      vertex made by cutting a facet lies on the chord, not on the curve (spec 02 §2.6 rule 4,
      confirmed 2026-12-01 from the M7-24.6.1 implementation);
    - a rigid move of all of a `CurveEdge`'s vertices moves its curve with them; any other
-     move of its vertices makes its edges plain edges.
      move of its vertices makes its edges plain edges;
    - Push/Pull and face Move copy a `CurveEdge` on the moved face's boundary to the new
      face as one `CurveEdge` with its curve translated by the pull vector, recorded in
