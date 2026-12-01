@@ -24,6 +24,7 @@ skeleton only, **planned** nothing yet.
 | Circle | [circle](circle.md) | drawing-tools | C | partial |
 | Arc | [arc](arc.md) | drawing-tools | A | partial |
 | Polygon | [polygon](polygon.md) | drawing-tools | G | partial |
+| Freehand | [freehand](freehand.md) | drawing-tools | Shift+F | ok |
 | Push/Pull | [push-pull](push-pull.md) | drawing-tools | P | partial |
 | Offset | [offset](offset.md) | drawing-tools | F, OF | partial |
 | Move | [move](move.md) | drawing-tools | M, MV | ok |
@@ -32,6 +33,7 @@ skeleton only, **planned** nothing yet.
 | Eraser | [eraser](eraser.md) | drawing-tools | E | partial |
 | Paint | [paint](paint.md) | drawing-tools | B, PT | partial |
 | Tape Measure | [tape](tape.md) | drawing-tools | T | partial |
+| Protractor | [protractor](protractor.md) | drawing-tools | Shift+T | ok |
 | Section Plane | [section](section.md) | drawing-tools | J | partial |
 | Wall | [wall](wall.md) | drawing-tools | WA | partial |
 | Floor | [floor](floor.md) | drawing-tools | SB | partial |

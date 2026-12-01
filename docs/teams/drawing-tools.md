@@ -52,6 +52,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-24.4: a press and release on a grip with no motion committed a tiny `scale_elements` (the pointer's projection onto the grip axis is never exactly zero), so a double-click on a selected Form's top changed it by 0.5 mm. A grip now stays put until the pointer leaves 4 px around the press. Test: `editing_box` in `ux_tests.rs` asserts nothing ran.
 - M7-24.4: Tab never reached the Select tool in editing: an earlier block in `app.rs` swallows Tab for every tool without drawing methods. Exempt the cases that use Tab before that block.
 - M7-24.4 (scripts): a hover a few pixels from a corner snaps to the Endpoint, so the Tab cycle starts on the corner, not the face; hover inside the face to show face → edge → corner.
+- M7-24.10: Freehand, a chain tool, gave its last sample as the inference anchor, so red / green axis inferences turned the stroke into steps that doubled back and `create_polygon` refused it. A tool that follows the cursor reads the raw ray, never the snap, and has no anchor. Test: `ux_freehand_follows_the_cursor_and_closes_a_face`.
+- M7-24.10: on the shared target a release build linked another worktree's `ferro-core` (no `ReferenceLine`), and `cargo build … | tail -1 && cp` copied the old binary because `tail` succeeded. Touch `ferro-core` too, and gate the copy on cargo's own exit status.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

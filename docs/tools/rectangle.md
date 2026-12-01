@@ -51,3 +51,11 @@ None at tool level. Needed: typed `w,d`, square, quadrant sign, face imprint.
    centre rectangle (Ctrl) · square / golden-ratio inference.
 3. Anchor = first corner so Shift / arrows work.
 4. VCB at any time; `[x,y,z]` for the corner.
+
+## Rotated rectangle (M7-24.10)
+Tab switches to *Rotated, 3 points*: first corner, end of the first edge
+(any direction in the plane), then the depth (or type the edge length, then
+the depth, or `w,d` after the first corner). Emits `create_polygon` or
+`imprint_face` on a face; the undo step reads *Rectangle*. Tests:
+`shapes::tests::rotated_rectangle_*`, `gap_tests::rotated_rectangle_*`;
+script `qa/ui/tool_gaps.json` (03).

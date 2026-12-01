@@ -49,3 +49,8 @@ None at tool level.
    curves (Rhino).
 3. VCB `24s` segments, radius at any time.
 4. True circle geometry (M5-9).
+
+## Segment count (M7-24.10)
+`Ns` (3 to 360) sets the segments of the next circles (`create_circle`
+`segments`); the default stays 24. Test: `gap_tests::circle_takes_typed_segments`;
+script `qa/ui/tool_gaps.json` (05).

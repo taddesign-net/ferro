@@ -47,3 +47,12 @@ None at tool level.
 2. Tab methods: free outline · regular N-sided inscribed · circumscribed
    (VCB `6s` sides).
 3. ✓ / double-click finish, auto close.
+
+## Regular polygons (M7-24.10)
+Tab cycles *Points* → *Regular, inscribed* → *Regular, circumscribed*.
+Regular: click the centre, then the radius and the direction of the first
+corner (inscribed) or of the first edge's middle (circumscribed), or type
+the radius. `Ns` (3 to 360) sets the sides (default 6) and stays for the
+next polygon; `Ns` in *Points* is refused. Tests:
+`shapes::tests::*hexagon*`, `*square*`, `gap_tests::regular_polygon_*`;
+script `qa/ui/tool_gaps.json` (04).

@@ -70,3 +70,10 @@ normals and ids, copy, pins, 0.005 / 0.01 / 0.02 mm axis, 30°, 5 km); app
 ## Gaps vs free-3D principle
 No 3-point (any 3D plane) method in the app yet (the command takes `plane`);
 no Tab cycle between methods; no datum (`Grid`, `ReferencePlane`) pick.
+
+## Flip Along (M7-24.10)
+*Flip Along Red / Green / Blue* (Massing › Edit; registry `flip_red`,
+`flip_green`, `flip_blue`) mirror the selection about the plane through its
+bounding-box centre across X, Y or Z in one `mirror_elements` step (walls
+refuse a Z flip as Mirror does). Test: `gap_tests::flip_along_mirrors_about_the_selection_centre`;
+script `qa/ui/tool_gaps.json` (06).
