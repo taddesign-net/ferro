@@ -79,7 +79,7 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `history_key` — The undo / redo shortcut among `events`, if one was pressed: Z with the
 - fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
 - fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
-- fn `tool_step_label` — The step name for command `name` run by drawing tool `tool`, when the
+- fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
 - struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
 - fn `SelectionSteps::observe` — Record the steps added since the last call (`names` most recent
@@ -874,7 +874,7 @@ The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribb
 
 ### `ferro_app::ui::palette_create`
 
-Elements the command palette creates with default parameters, for element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry builds one command from the document and the active level; the palette lists entries after the built-in targets (`Target::Create`), and each has its Ribbon button through the command registry (ADR 0022).
+Command palette create entries (`Target::Create`), listed after the built-in targets, each with its Ribbon button through the command registry (ADR 0022). An entry with a drawing method (`tools::entry_method`) starts that tool on it; any other entry builds one command with default parameters from the document and the active level.
 
 - struct `CreateEntry` — One palette entry: its label and how it builds its command. `build`
 - const `ENTRIES` — Palette entries, in palette order.
