@@ -118,16 +118,15 @@ a GPU, so the viewport shows its fallback and no pixels are produced.
 
 ## Amendment 2 (2026-12-01, press / hold / release)
 
-For commit-on-release drags (ADR 0030 §4) a script must hold a button across steps:
+For commit-on-release drags (ADR 0030 §4) a script must hold a button across steps. Step
+kinds only, no new term:
 
-- `press` (`button`: `primary` default / `secondary` / `middle`, `at`: a position) puts the
-  pointer at `at` and presses the button; it stays held.
-- `move` while a button is held drags (pointer motion with the button down, `frames`
-  optional for a slow path); `key` and `text` while held reach the tool as typed values
-  and Esc.
-- `release` (`button`) releases it at the current position.
+- `press` (`at`: a position, `button`: `primary` default / `secondary` / `middle`,
+  `modifiers` optional) moves the pointer to `at` and presses the button; it stays held.
+- `move` while a button is held drags with the button down; `key`, `text`, `assert` and
+  `screenshot` run while held (typed values and Esc reach the tool).
+- `release` (`at`, `button`) moves to `at` and releases.
+- `press` + `move` + `release` produce the same events as `drag`.
+- `wait_idle` does not wait on a drag the script itself holds.
 - A script that ends with a button still held fails with the step number.
-- `assert doc_version` (`equals` / `changed_since`: a label set by `mark`) checks that
-  the document did not change during a drag; `mark` records the current version under a
-  label.
-
+- "Nothing committed while held" is checked with the existing undo-label `assert`.
