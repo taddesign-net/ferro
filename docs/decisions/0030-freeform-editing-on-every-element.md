@@ -184,7 +184,7 @@ Popular extensions to cover (behaviour only, no code taken):
 New verbs proposed for the tools above (each gets an MCP tool, bim-model registers):
 `follow_me` (face + path → Form solid), `intersect_faces`, `outer_shell`, `trim_forms`,
 `split_forms`, `thicken_faces`, `fillet_edges`, `chamfer_edges`, `soften_edges`,
-`rotate_geometry`, `scale_geometry`, `create_guide`. Names become stable on acceptance.
+`rotate_geometry`, `scale_geometry` (`create_guide` withdrawn by amendment 1 §8). Names become stable on acceptance.
 
 ### Owner decisions (2026-11-30)
 
@@ -245,4 +245,13 @@ build `4f21179`) found conflicts and unstated details. Decisions:
 6. **Owner item 4 a–d** maps to §1 (4a), §2 (4b), §3 (4c), §4 (4d), as the audit read it.
 7. **Circle segment count** (`12s`) and **N-sided Polygon** (inscribed / circumscribed,
    `6s`) join the M7-24.10 tool gaps.
+8. **No `create_guide`.** "Guide" is a listed non-synonym (glossary, ADR 0003): Tape guide
+   lines and points are `ReferenceLine` / `ReferencePoint` elements made by
+   `create_reference_line` / `create_reference_point` (ADR 0003 §1); a Protractor guide is
+   a `ReferenceLine` through a point at an angle. The UI may say "Guide" in the SketchUp
+   keymap only. The §8 verb list drops `create_guide`.
+9. **Axes** set a per-view axis frame (a `Plane`: origin, X, Y) that `ferro-snap`'s axis
+   inference and arrow locks use; it is app state, not saved, like `DrawPlane`. Saving it
+   with a view (SketchUp keeps axes in the model) needs a `View` field and is left for a
+   later ADR if users ask.
 
