@@ -1,6 +1,7 @@
 import json,sys
-# Generates qa/ui/drag_commit_on_release.json (M7-24.5, ADR 0030 §4). Pass "final" as the
-# second argument once `release` takes `at` (ADR 0023 amendment 2, 553704b).
+# Generates qa/ui/drag_commit_on_release.json (M7-24.5, ADR 0030 §4):
+#   python3 qa/ui/drag_commit_on_release.py qa/ui/drag_commit_on_release.json final
+# "final": `release` takes `at` (ADR 0023 amendment 2, 553704b).
 SPEC_FINAL = len(sys.argv)>2 and sys.argv[2]=="final"
 TOP=[675,470]; UP=[675,390]; FRONT=[645,530]; CORNER=[782,491]
 def W(n=6): return {"do":"wait_frames","n":n}

@@ -118,14 +118,11 @@
    "name": "01-pp-held-ghost"
   },
   {
-   "do": "move",
+   "do": "release",
    "at": [
     675,
     390
    ]
-  },
-  {
-   "do": "release"
   },
   {
    "do": "wait_frames",
@@ -263,14 +260,11 @@
    "name": "03-pp-typed-while-held"
   },
   {
-   "do": "move",
+   "do": "release",
    "at": [
     675,
     430
    ]
-  },
-  {
-   "do": "release"
   },
   {
    "do": "wait_frames",
@@ -427,14 +421,11 @@
    "n": 4
   },
   {
-   "do": "move",
+   "do": "release",
    "at": [
     675,
     390
    ]
-  },
-  {
-   "do": "release"
   },
   {
    "do": "wait_frames",
@@ -575,14 +566,11 @@
    "name": "07-pp-snap-corner-held"
   },
   {
-   "do": "move",
+   "do": "release",
    "at": [
     782,
     491
    ]
-  },
-  {
-   "do": "release"
   },
   {
    "do": "wait_frames",
@@ -711,14 +699,11 @@
    "name": "09-move-held-ghost"
   },
   {
-   "do": "move",
+   "do": "release",
    "at": [
     760,
     600
    ]
-  },
-  {
-   "do": "release"
   },
   {
    "do": "wait_frames",
