@@ -298,7 +298,10 @@ core-geometry:
      vertex made by cutting a facet lies on the chord, not on the curve (spec 02 §2.6 rule 4,
      confirmed 2026-12-01 from the M7-24.6.1 implementation);
    - a rigid move of all of a `CurveEdge`'s vertices moves its curve with them; any other
-     move of its vertices makes its edges plain edges.
+     move of its vertices makes its edges plain edges;
+   - Push/Pull and face Move copy a `CurveEdge` on the moved face's boundary to the new
+     face as one `CurveEdge` with its curve translated by the pull vector, recorded in
+     `curve_edges_created` with the source as parent (M7-24.6.5).
 4. **API.** `algo::imprint_curves(body, face, &CurveChain)` (lines and arcs). The
    `imprint_face` command gains an optional `curves: CurveChain` beside `points`, exactly
    one of the two, and an optional **`segments`** (facet count for the curves, amendment 1
