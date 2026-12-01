@@ -180,6 +180,15 @@ The designer-first workflow happens inside **`Form`** elements:
   `Rooms` …) plus parameters turns sketch geometry into BIM data. Converting a
   Form into a true system family (a real `Wall` with a location curve) is a
   separate, explicit command.
+- **Converted to Direct** (`set_geometry_source direct`, ADR 0004 §1, ADR 0030
+  §1): walls, floors, roofs, ceilings, columns, beams, foundations, stairs and
+  railings keep their current solid as a Form body; category, type, level and
+  parameters stay, and computed quantities (volume, height, a floor's area) come
+  from the solid. Elements generated from the host are converted with it, in the
+  same undo step: openings and wall foundations of a wall, railings of a stair or
+  floor. Family instances (ADR 0030 §1, family freeform editing) and MEP curves
+  are refused (`ferro.model.no_geometry`). Only plain walls and floors are
+  recognised back as parametric.
 
 This is the bridge between "design freely" and "Revit-grade data".
 
