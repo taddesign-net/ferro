@@ -63,9 +63,13 @@ def scan_file(path):
     in_test = False
     current_impl = None
     for i, raw in enumerate(lines):
+        # Skip only the item under `#[cfg(test)]`, up to its closing line at column 0.
         if raw.startswith("#[cfg(test)]"):
             in_test = True
+            continue
         if in_test:
+            if raw.startswith("}") or (raw[:1].strip() and raw.rstrip().endswith(";")):
+                in_test = False
             continue
         m_impl = re.match(r"^impl(?:<[^>]*>)?\s+(?:([A-Za-z_][\w:<>, ]*)\s+for\s+)?([A-Za-z_]\w*)", raw)
         if m_impl:
