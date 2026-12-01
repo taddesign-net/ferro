@@ -135,6 +135,11 @@ pub fn tool_step_label(name: &str, tool: ToolKind) -> Option<&'static str> {
     if name == "imprint_face" && sketch {
         return Some(label);
     }
+    // Guides: the step is named for the tool that placed them.
+    let guide = matches!(tool, ToolKind::Tape | ToolKind::Protractor);
+    if guide && matches!(name, "create_reference_line" | "create_reference_point") {
+        return Some(label);
+    }
     let runs_it = registry::ENTRIES.iter().any(|e| {
         e.label == label && e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_))
     });
@@ -596,6 +601,18 @@ mod tests {
         assert_eq!(
             tool_step_label("imprint_face", ToolKind::Line),
             Some("Line")
+        );
+        assert_eq!(
+            tool_step_label("create_reference_line", ToolKind::Tape),
+            Some("Tape Measure")
+        );
+        assert_eq!(
+            tool_step_label("create_reference_point", ToolKind::Tape),
+            Some("Tape Measure")
+        );
+        assert_eq!(
+            tool_step_label("create_reference_line", ToolKind::Protractor),
+            Some("Protractor")
         );
         // One function runs it: step_label already names it.
         assert_eq!(tool_step_label("create_walls", ToolKind::Wall), None);

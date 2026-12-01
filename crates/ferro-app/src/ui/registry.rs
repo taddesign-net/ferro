@@ -681,9 +681,12 @@ impl FerroApp {
             C::ProjectParameters => self.manage.parameters_open = true,
             C::FlipAlong(axis) => {
                 let sel: Vec<_> = self.selection.iter().copied().collect();
+                let label = ["Flip Along Red", "Flip Along Green", "Flip Along Blue"]
+                    .get(usize::from(axis))
+                    .copied();
                 match crate::tools::flip_along(self.doc(), &sel, usize::from(axis)) {
                     Ok(cmd) => {
-                        self.run(cmd);
+                        self.run_as(cmd, label);
                     }
                     Err(m) => self.say(m, true),
                 }
