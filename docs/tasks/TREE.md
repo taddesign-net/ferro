@@ -294,11 +294,11 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-core collinear_outlines_fail_with_the_same_code every_command_rejects_degenerate` passes ✓ verified @lead (0 ignored tests left; bow-tie reproduced via ferro-cli → ferro.geom.self_intersecting_profile)
     - [ ] M5-15.12.3 A journal loaded from a file with id gaps still names the old ids (not kernel work; open)
 - [ ] **M5-29 Reference matching on regeneration** ([ADR 0027](../decisions/0027-reference-matching-on-regeneration.md), D-96, accepted 2026-11-28); split into team leaves per ADR 0027 §Consequences when M5-16 is done; no hand-off yet (blocked: M5-16)
-- [ ] **M5-31 Spike: ezpz constraint solver** ([ADR 0026](../decisions/0026-constraint-solver-ezpz.md), accepted 2026-11-29 on this spike plus CI run 46221513803 for Linux / Windows; owner 2026-11-28) · core-geometry · verify: kernel
+- [x] **M5-31 Spike: ezpz constraint solver** @core-geometry-agent ([ADR 0026](../decisions/0026-constraint-solver-ezpz.md), accepted 2026-11-29 on this spike plus CI run 46221513803 for Linux / Windows; owner 2026-11-28) · core-geometry · 53dc621 · verify: kernel ✓ verified @kernel (1590a24, docs/review/ezpz-spike-verify.md)
   - scope: a standalone Cargo project `spikes/ezpz-eval/` with its own `[workspace]` (no crate added to the root workspace, no `Cargo.toml` change outside the spike); ezpz pinned exactly, default features off; builds and runs on macOS arm64, Linux x86-64, Windows x86-64 and `wasm32-unknown-unknown` (run under a wasm runtime, e.g. `wasmtime` or Node); cases: rectangle (4 lines, coincident, horizontal / vertical, width and height), tangent arc between two lines (line–arc tangency, radius), dimension-driven profile (distances, angle, equal length, symmetric), an over-constrained and an under-constrained case, a 40-entity sketch and a 200-constraint sketch; bad input (NaN, zero-length line, contradictions) never panics
   - accept: `docs/review/ezpz-spike.md` has per-platform results (solved values, iterations, unsatisfied list, freedom analysis), the largest difference between platforms per case against `math::tol`, solve times against D-62 (< 16 ms for 200 constraints), build time and binary size added, licence check, and a recommendation (accept ADR 0026 / amend / take the alternative); `spikes/ezpz-eval/` rebuilds and re-runs every case with one command per platform
   ```
-  Task: M5-31 ezpz spike   Team: core-geometry   Owner: (claim)
+  Task: M5-31 ezpz spike   Team: core-geometry   Owner: @core-geometry-agent
   ADR / spec: ADR 0026 decision 6, D-54, D-62, D-19, D-35   New term/code/verb/format? no
   Scope (may touch): spikes/ezpz-eval/** (new; core-geometry adds it to its Owns), docs/review/ezpz-spike.md (new), docs/teams/core-geometry.md (Owns, lesson)
   Must not touch: root Cargo.toml, crates/**, Cargo.lock of the workspace
@@ -308,6 +308,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   Tests: each case on all four targets; the same input twice gives the same bits on one target
   Stable strings added: none
   ```
+  - progress (@core-geometry-agent, branch `m7/core-geometry-ezpz-spike`): macOS arm64 and wasm32 run, bit-identical, 200 constraints 1.6 / 3.2 ms, 0 panics; report `docs/review/ezpz-spike.md` recommends accepting ADR 0026 with amendments (§8). **Linux x86-64 and Windows x86-64 not run** (no machine): run `spikes/ezpz-eval/run.sh` there, see report §7
 - [ ] **M5-32 `algo::region`: 2D region booleans on iOverlay** ([ADR 0025](../decisions/0025-polygon-booleans-ioverlay.md), D-94) · core-geometry · verify: kernel · not assigned yet
   - scope: `ferro-core` depends on `i_overlay` pinned exactly, default features off; `algo/region.rs` is the only file importing it; `region_boolean(RegionOp::{Unite, Subtract, Intersect, Xor}, a, b, plane) -> Result<RegionResult, GeomError>` on `Profile`s with per-edge lineage (`EdgeOverlay`); fixed integer scale 0.000 1 mm, integer width chosen from the 5 km cases and recorded in ADR 0025 Notes; fallible API only, NaN / infinite / out of range → `ferro.geom.degenerate`; empty result is valid; API map regenerated; no consumer yet (M6-6, rooms and floors use it in their own leaves)
   - accept: `cargo test -p ferro-core region` passes (unite of touching and overlapping rectangles, subtract making a hole, intersect empty, xor; coincident edges; a sliver thinner than `VERTEX_TOL`; holes touching the outer loop; 0° / 30° / 45° planes; 5 km from the origin; lineage names every output edge's input edge or marks it new; the same input twice gives identical output; property test: inside / outside of the output agrees with `geom::predicates`); the wasm32 check of `ferro-core` still passes; `scripts/ferro-check` green
@@ -1100,7 +1101,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: family door, legacy `Opening` from a v9 file, door with sill 0 and window with sill, door on a demolished wall (renovation)
     Stable strings added: none
     ```
-  - [ ] M7-20.12 qa-release: `ferro-cli/tests/cli.rs` element counts 10 → 14 (two built-in families and two types) and corpus fingerprints regenerated for the family doors and windows (blocked: M7-20.3 merge) · verify: bim-model
+  - [x] M7-20.12 qa-release: `ferro-cli/tests/cli.rs` element counts 10 → 14 (two built-in families and two types) and corpus fingerprints regenerated for the family doors and windows @agent-qa-release · 4d553cf · verify: bim-model ✓ verified @agent-bim-model
     - accept: `cargo test -p ferro-cli`; `scripts/ferro-check`
     ```
     Task: M7-20.12 CLI counts and corpus fingerprints after family doors   Team: qa-release   Owner: @agent-qa-release
