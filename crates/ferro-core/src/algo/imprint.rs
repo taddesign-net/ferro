@@ -786,7 +786,7 @@ mod tests {
         assert!((b.volume() - 4000.0 * 3000.0 * 1000.0).abs() < 1.0);
     }
 
-    use crate::geom::{Arc, Curve, CurveChain, CurveGeom};
+    use crate::geom::{Arc, Curve, CurveChain};
     use crate::math::{Angle, Transform, Vec3};
 
     /// The top face of a 4000 × 3000 × 1000 box tilted by `deg` about X and
