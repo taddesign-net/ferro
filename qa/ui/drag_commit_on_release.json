@@ -1,0 +1,830 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Drag"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "press",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-pp-held-ghost"
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "release"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-pp-released"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Drag"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "press",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    430
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "500"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-pp-typed-while-held"
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    430
+   ]
+  },
+  {
+   "do": "release"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-pp-typed-released"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "double_click",
+   "at": [
+    645,
+    530
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "05-double-click-repeats"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Drag"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "press",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "release"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "06-esc-while-held"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Drag"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "press",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    480
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    782,
+    491
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name"
+  },
+  {
+   "do": "screenshot",
+   "name": "07-pp-snap-corner-held"
+  },
+  {
+   "do": "move",
+   "at": [
+    782,
+    491
+   ]
+  },
+  {
+   "do": "release"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "08-pp-snapped-to-corner"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Drag"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    645,
+    530
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "press",
+   "at": [
+    645,
+    530
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    600
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name"
+  },
+  {
+   "do": "screenshot",
+   "name": "09-move-held-ghost"
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    600
+   ]
+  },
+  {
+   "do": "release"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "10-move-released"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Drag"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "11-form-selected-grips"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
