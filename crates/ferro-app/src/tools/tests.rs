@@ -469,6 +469,9 @@ fn commands_end_after_one_use_unless_chain_or_multiple() {
         ToolKind::Polygon,
         ToolKind::PushPull,
         ToolKind::Offset,
+        ToolKind::Freehand,
+        ToolKind::Tape,
+        ToolKind::Protractor,
     ] {
         assert!(k.repeats(&o), "{k:?} stays active");
     }

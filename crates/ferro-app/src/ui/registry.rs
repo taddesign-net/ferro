@@ -820,7 +820,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Draw a rectangular face; Tab: rotated, by 3 points",
         aliases: &["REC"],
-        mcp: &["create_rectangle"],
+        mcp: &["create_rectangle", "create_polygon"],
         ..tool("rectangle", "Rectangle", Icon::Rectangle, Target::Rectangle)
     },
     RegistryEntry {
@@ -843,7 +843,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Draw a freehand stroke: click, move, click; on a face it splits it",
         aliases: &["FH"],
-        mcp: &["imprint_face"],
+        mcp: &["imprint_face", "create_polygon"],
         ..tool("freehand", "Freehand", Icon::Freehand, Target::Freehand)
     },
     RegistryEntry {

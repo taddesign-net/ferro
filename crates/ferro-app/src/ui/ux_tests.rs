@@ -1881,3 +1881,31 @@ fn ux_element_editing_move_without_sub_selection_keeps_the_wall() {
     );
     assert_eq!(h.app.session.undo_name(), Some("move_elements"));
 }
+
+/// Freehand follows the cursor (no axis steps) and closes into a face.
+#[test]
+#[ignore]
+fn ux_freehand_follows_the_cursor_and_closes_a_face() {
+    let mut h = Harness::new("freehand");
+    h.app.set_tool(ToolKind::Freehand);
+    h.frames(2);
+    let rect = h.app.viewport_rect.expect("viewport");
+    let c = rect.center() + Vec2::new(0.0, 150.0);
+    h.click(c + Vec2::new(80.0, 0.0));
+    for a in (20..260).step_by(20) {
+        let t = (a as f32).to_radians();
+        h.step(vec![Event::PointerMoved(
+            c + Vec2::new(80.0 * t.cos(), 45.0 * t.sin()),
+        )]);
+        h.frames(2);
+    }
+    h.step_dt(1.0, vec![]);
+    h.click(c + Vec2::new(15.0, -44.0));
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("Freehand"),
+        "{:?}",
+        h.app.messages.last().map(|m| m.text.clone())
+    );
+    assert_eq!(h.app.tool.kind, ToolKind::Freehand, "stays active");
+}

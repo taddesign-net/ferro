@@ -559,7 +559,8 @@ impl ToolKind {
     /// Whether the command stays after one finished use (its Chain or
     /// Multiple option is ticked). The idle selection always stays.
     /// Shape tools stay active after a commit, as in SketchUp (ADR 0030
-    /// amendment 1 §2): Esc or Space goes back to Select.
+    /// amendment 1 §2), and so do Tape and Protractor (a typed rescale
+    /// follows a measurement): Esc or Space goes back to Select.
     pub fn stays_active(self) -> bool {
         matches!(
             self,
@@ -570,6 +571,9 @@ impl ToolKind {
                 | ToolKind::Polygon
                 | ToolKind::PushPull
                 | ToolKind::Offset
+                | ToolKind::Freehand
+                | ToolKind::Tape
+                | ToolKind::Protractor
         )
     }
 
@@ -777,6 +781,17 @@ fn on_plane(ctx: &ToolCtx, plane: &DrawPlane) -> Option<Point3> {
         }
     }
     ctx.snap.map(|s| plane.project(s.point))
+}
+
+/// Where `ray` meets `plane` in front of its origin.
+fn ray_on_plane(ray: &Ray, plane: &DrawPlane) -> Option<Point3> {
+    let n = plane.n.as_vec();
+    let den = ray.dir.as_vec().dot(n);
+    if den.abs() <= 1e-9 {
+        return None;
+    }
+    let t = (plane.origin - ray.origin).dot(n) / den;
+    (t > 0.0).then(|| ray.at(t))
 }
 
 /// The face of Form `element` whose plane holds every point of `pts`, with
@@ -1079,7 +1094,9 @@ impl ToolState {
             return;
         }
         let Some(plane) = self.plane else { return };
-        if let Some(p) = on_plane(ctx, &plane) {
+        // The raw cursor on the draw plane: snaps and axis inferences would
+        // pull the stroke into steps that double back on themselves.
+        if let Some(p) = ray_on_plane(&ctx.ray, &plane) {
             shapes::freehand_sample(&mut self.poly, p);
         }
     }
@@ -1267,6 +1284,7 @@ impl ToolState {
         match self.kind {
             ToolKind::Polygon if self.regular().is_some() => self.circle_center,
             ToolKind::Rectangle if self.rotated() => self.poly.last().copied(),
+            ToolKind::Freehand => None,
             k if k.is_chain() => self.poly.last().copied(),
             ToolKind::Move => self.move_base,
             ToolKind::Rotate | ToolKind::Scale | ToolKind::Protractor => {
@@ -2111,8 +2129,10 @@ impl ToolState {
                     self.tape = None;
                     self.tape_last = Some((a, s.point));
                     // A guide line (from an edge) or point; Ctrl / Cmd
-                    // measures only (SketchUp).
-                    if !ctx.copy {
+                    // measures only (SketchUp), and so does a measurement
+                    // that ends on a corner or midpoint.
+                    let on_point = matches!(s.kind, SnapKind::Endpoint | SnapKind::Midpoint);
+                    if !ctx.copy && !on_point {
                         if let Some(c) = shapes::tape_guide(a, self.tape_edge, s.point) {
                             return ToolEvent::Commit(c);
                         }
