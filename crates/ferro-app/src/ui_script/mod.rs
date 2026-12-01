@@ -12,7 +12,7 @@ mod tests;
 
 use crate::app::FerroApp;
 use eframe::egui::{self, Event, Vec2};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -77,8 +77,6 @@ pub struct ScriptRun {
     opens: u32,
     /// The pointer and the button held across steps.
     hold: hold::Hold,
-    /// Document versions recorded by `mark`, by label.
-    marks: HashMap<String, u64>,
 }
 
 /// Frame times recorded between `perf_start` and `perf_report`.
@@ -166,7 +164,6 @@ impl ScriptRun {
             hold_until: None,
             opens: 0,
             hold: hold::Hold::default(),
-            marks: HashMap::new(),
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -349,13 +346,12 @@ impl ScriptRun {
             } => at
                 .resolve(vp, &drawn)
                 .and_then(|p| self.hold.press(i, p, button.egui(), mods(m)?)),
-            Step::Release { button } => self.hold.release(button.egui()),
-            Step::Mark { label } => {
-                let v = app.doc().version();
-                self.marks.insert(label.clone(), v);
-                self.result(i, kind, Ok(format!("{label} = {v}")));
-                return true;
-            }
+            Step::Release { at, button } => match at {
+                Some(a) => a
+                    .resolve(vp, &drawn)
+                    .and_then(|p| self.hold.release(button.egui(), Some(p))),
+                None => self.hold.release(button.egui(), None),
+            },
             Step::Click {
                 at,
                 button,
@@ -673,24 +669,6 @@ impl ScriptRun {
                 s.clone(),
                 self.invoked.clone().unwrap_or_default(),
             ),
-            Check::DocVersion(d) => {
-                let (label, same) = d.target()?;
-                let at = *self
-                    .marks
-                    .get(label)
-                    .ok_or_else(|| format!("doc_version: no `mark` named {label:?}"))?;
-                let now = app.doc().version();
-                match (same, now == at) {
-                    (true, true) => Ok(format!("doc_version = {label} ({now})")),
-                    (true, false) => Err(format!(
-                        "doc_version: changed since {label} ({at} -> {now})"
-                    )),
-                    (false, false) => {
-                        Ok(format!("doc_version changed since {label} ({at} -> {now})"))
-                    }
-                    (false, true) => Err(format!("doc_version: unchanged since {label} ({now})")),
-                }
-            }
             Check::NoPanic => {
                 let now = crate::report::pending_crashes().len();
                 if now > self.crashes_at_start {

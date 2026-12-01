@@ -1162,7 +1162,7 @@ A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then
 - fn `Hold::note` — Record where `frames` leave the pointer.
 - fn `Hold::press` — Step `step` presses `b` at `p` and keeps it held.
 - fn `Hold::move_to` — Move the pointer to `p` in `frames` equal steps (default: one, or
-- fn `Hold::release` — Release `b` where the pointer is.
+- fn `Hold::release` — Drag to `to` (if given) and release `b` where the pointer ends.
 - fn `Hold::blocks` — Why step kind `kind` cannot run while a button is held, if it cannot:
 - fn `Hold::keep_mods` — `frames` of a key step, with the held modifiers set again where the
 - fn `Hold::left_held` — The failure when the script ends with a button held.
@@ -1176,8 +1176,6 @@ The steps of a UI script (ADR 0023): parsing and the egui events each input step
 - enum `Button` — A mouse button name in a step.
 - fn `Button::egui` — The egui pointer button.
 - enum `Check` — One check of an `assert` step.
-- struct `DocVersion` — `doc_version` of an `assert`: exactly one of `equals` (the document is
-- fn `DocVersion::target` — The `mark` label and whether the version must still equal it.
 - struct `Checks` — The checks of an `assert` step: `{"do": "assert", "selection_count": 1, ...}`.
 - fn `Checks::list` — The checks asked for, in a fixed order.
 - enum `Step` — One step of a UI script, `{"do": "<kind>", ...}`.

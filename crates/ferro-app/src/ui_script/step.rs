@@ -87,28 +87,6 @@ pub enum Check {
     Invoked(String),
     /// No crash report was written since the script started.
     NoPanic,
-    /// The document version against one recorded by `mark`.
-    DocVersion(DocVersion),
-}
-
-/// `doc_version` of an `assert`: exactly one of `equals` (the document is
-/// unchanged since `mark` `label`) and `changed_since` (it changed).
-#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DocVersion {
-    pub equals: Option<String>,
-    pub changed_since: Option<String>,
-}
-
-impl DocVersion {
-    /// The `mark` label and whether the version must still equal it.
-    pub fn target(&self) -> Result<(&str, bool), String> {
-        match (&self.equals, &self.changed_since) {
-            (Some(l), None) => Ok((l, true)),
-            (None, Some(l)) => Ok((l, false)),
-            _ => Err("doc_version takes exactly one of `equals`, `changed_since`".into()),
-        }
-    }
 }
 
 /// The checks of an `assert` step: `{"do": "assert", "selection_count": 1, ...}`.
@@ -122,7 +100,6 @@ pub struct Checks {
     pub tool_active: Option<String>,
     pub edit_state: Option<String>,
     pub invoked: Option<String>,
-    pub doc_version: Option<DocVersion>,
     /// `true` checks that nothing panicked.
     #[serde(default)]
     pub no_panic: bool,
@@ -156,9 +133,6 @@ impl Checks {
         if self.no_panic {
             v.push(Check::NoPanic);
         }
-        if let Some(d) = &self.doc_version {
-            v.push(Check::DocVersion(d.clone()));
-        }
         v
     }
 }
@@ -191,16 +165,17 @@ pub enum Step {
         at: At,
         #[serde(default)]
         button: Button,
-        #[serde(default)]
+        #[serde(default, alias = "modifiers")]
         mods: Vec<String>,
     },
-    /// Release the held `button` where the pointer is.
+    /// Drag to `at` (default: where the pointer is) and release the held
+    /// `button` there.
     Release {
+        #[serde(default)]
+        at: Option<At>,
         #[serde(default)]
         button: Button,
     },
-    /// Record the document version under `label` (`assert doc_version`).
-    Mark { label: String },
     /// Press and release a mouse button.
     Click {
         at: At,
@@ -325,7 +300,6 @@ impl Step {
             Step::Move { .. } => "move",
             Step::Press { .. } => "press",
             Step::Release { .. } => "release",
-            Step::Mark { .. } => "mark",
             Step::Click { .. } => "click",
             Step::DoubleClick { .. } => "double_click",
             Step::Drag { .. } => "drag",
@@ -371,10 +345,6 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 Step::Assert(c) if c.list().is_empty() => {
                     Err(format!("step {i}: assert checks nothing"))
                 }
-                Step::Assert(Checks {
-                    doc_version: Some(d),
-                    ..
-                }) if d.target().is_err() => Err(format!("step {i}: {}", d.target().unwrap_err())),
                 _ => Ok(step),
             }
         })

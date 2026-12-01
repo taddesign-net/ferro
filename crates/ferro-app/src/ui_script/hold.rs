@@ -86,8 +86,8 @@ impl Hold {
             .collect()
     }
 
-    /// Release `b` where the pointer is.
-    pub fn release(&mut self, b: PointerButton) -> Result<Frames, String> {
+    /// Drag to `to` (if given) and release `b` where the pointer ends.
+    pub fn release(&mut self, b: PointerButton, to: Option<Pos2>) -> Result<Frames, String> {
         let h = match self.held {
             Some(h) if h.button == b => h,
             Some(h) => {
@@ -98,14 +98,18 @@ impl Hold {
             }
             None => return Err(format!("{b:?} is not held")),
         };
-        let pos = self.pointer.ok_or("the pointer has not moved yet")?;
+        let mut f = match to {
+            Some(p) => self.move_to(p, None),
+            None => Vec::new(),
+        };
+        let pos = to.or(self.pointer).ok_or("the pointer has not moved yet")?;
         self.held = None;
-        let mut f = vec![vec![Event::PointerButton {
+        f.push(vec![Event::PointerButton {
             pos,
             button: b,
             pressed: false,
             modifiers: h.mods,
-        }]];
+        }]);
         if !h.mods.is_none() {
             f.push(vec![Event::ModifiersChanged(Modifiers::NONE)]);
         }

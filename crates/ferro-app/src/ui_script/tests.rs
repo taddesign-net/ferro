@@ -378,21 +378,21 @@ fn each_open_of_a_fixture_gets_its_own_copy() {
 }
 
 #[test]
-fn parses_press_release_mark_and_doc_version() {
-    use super::step::{Button, DocVersion};
+fn parses_press_and_release() {
+    use super::step::Button;
     let s = step::parse(
-        r#"[{"do": "mark", "label": "before"},
-            {"do": "press", "at": [10, 20], "button": "primary", "mods": ["shift"]},
+        r#"[{"do": "press", "at": [10, 20], "button": "primary", "modifiers": ["shift"]},
             {"do": "move", "at": {"viewport": [0.5, 0.5]}, "frames": 6},
             {"do": "text", "text": "500"},
-            {"do": "release"},
-            {"do": "assert", "doc_version": {"changed_since": "before"}}]"#,
+            {"do": "assert", "undo_label": ""},
+            {"do": "release", "at": [40, 20]},
+            {"do": "release", "button": "secondary"}]"#,
     )
     .unwrap();
     assert_eq!(s.len(), 6);
-    assert!(matches!(&s[1], Step::Press { button: Button::Left, mods, .. } if mods == &["shift"]));
+    assert!(matches!(&s[0], Step::Press { button: Button::Left, mods, .. } if mods == &["shift"]));
     assert!(matches!(
-        &s[2],
+        &s[1],
         Step::Move {
             frames: Some(6),
             ..
@@ -401,38 +401,28 @@ fn parses_press_release_mark_and_doc_version() {
     assert!(matches!(
         &s[4],
         Step::Release {
+            at: Some(_),
             button: Button::Left
         }
     ));
-    let want = DocVersion {
-        changed_since: Some("before".into()),
-        ..Default::default()
-    };
-    assert!(matches!(&s[5], Step::Assert(c) if c.doc_version == Some(want.clone())));
     assert!(matches!(
-        step::parse(r#"[{"do": "release", "button": "secondary"}]"#).unwrap()[0],
+        &s[5],
         Step::Release {
+            at: None,
             button: Button::Right
         }
     ));
 }
 
 #[test]
-fn unknown_fields_and_bad_doc_version_name_the_step() {
-    let e = step::parse(
-        r#"[{"do": "mark", "label": "a"}, {"do": "press", "at": [1, 2], "hold": true}]"#,
-    )
-    .unwrap_err();
-    assert!(e.starts_with("step 1:") && e.contains("hold"), "{e}");
-    let e = step::parse(r#"[{"do": "release", "at": [1, 2]}]"#).unwrap_err();
-    assert!(e.starts_with("step 0:"), "{e}");
-    let e = step::parse(r#"[{"do": "assert", "doc_version": {"equals": "a", "since": "b"}}]"#)
+fn unknown_press_and_release_fields_name_the_step() {
+    let e = step::parse(r#"[{"do": "wait_idle"}, {"do": "press", "at": [1, 2], "hold": true}]"#)
         .unwrap_err();
-    assert!(e.starts_with("step 0:") && e.contains("since"), "{e}");
-    for bad in [r#"{}"#, r#"{"equals": "a", "changed_since": "a"}"#] {
-        let e = step::parse(&format!(r#"[{{"do": "assert", "doc_version": {bad}}}]"#)).unwrap_err();
-        assert!(e.contains("exactly one"), "{e}");
-    }
+    assert!(e.starts_with("step 1:") && e.contains("hold"), "{e}");
+    let e = step::parse(r#"[{"do": "release", "to": [1, 2]}]"#).unwrap_err();
+    assert!(e.starts_with("step 0:") && e.contains("to"), "{e}");
+    let e = step::parse(r#"[{"do": "press"}]"#).unwrap_err();
+    assert!(e.starts_with("step 0:") && e.contains("at"), "{e}");
 }
 
 #[test]
@@ -450,10 +440,16 @@ fn press_move_release_sends_what_a_drag_sends() {
     let f = h.move_to(z, None);
     h.note(&f);
     got.extend(f);
-    got.extend(h.release(b).unwrap());
+    got.extend(h.release(b, None).unwrap());
     assert_eq!(got.len(), step::drag(a, z, b, Modifiers::NONE).len());
     assert_eq!(got, step::drag(a, z, b, Modifiers::NONE));
     assert!(h.held().is_none() && h.left_held().is_none());
+    // `release` with `at` drags there itself.
+    let mut h = Hold::default();
+    let mut got = h.press(3, a, b, Modifiers::NONE).unwrap();
+    h.note(&got);
+    got.extend(h.release(b, Some(z)).unwrap());
+    assert_eq!(got, step::drag(a, z, b, Modifiers::NONE));
 }
 
 #[test]
@@ -462,7 +458,7 @@ fn a_held_button_is_tracked_across_steps() {
     use eframe::egui::{Event, Modifiers, PointerButton, Pos2};
     let b = PointerButton::Primary;
     let mut h = Hold::default();
-    assert!(h.release(b).unwrap_err().contains("not held"));
+    assert!(h.release(b, None).unwrap_err().contains("not held"));
     let f = h
         .press(7, Pos2::new(5.0, 5.0), b, Modifiers::SHIFT)
         .unwrap();
@@ -483,7 +479,6 @@ fn a_held_button_is_tracked_across_steps() {
         "text",
         "assert",
         "screenshot",
-        "mark",
         "wait_frames",
         "release",
     ] {
@@ -497,7 +492,7 @@ fn a_held_button_is_tracked_across_steps() {
         &vec![Event::ModifiersChanged(Modifiers::SHIFT)]
     );
     assert!(h
-        .release(PointerButton::Secondary)
+        .release(PointerButton::Secondary, None)
         .unwrap_err()
         .contains("step 7"));
     let end = h.left_held().unwrap();
@@ -505,7 +500,7 @@ fn a_held_button_is_tracked_across_steps() {
         end.contains("step 7") && end.contains("still held"),
         "{end}"
     );
-    let r = h.release(b).unwrap();
+    let r = h.release(b, None).unwrap();
     assert_eq!(
         r.last().unwrap(),
         &vec![Event::ModifiersChanged(Modifiers::NONE)]
