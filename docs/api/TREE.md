@@ -1041,7 +1041,8 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `switch_windows_widget` — *Switch Windows*: the open views; picking one shows it (Revit Switch
 - fn `plugin_commands_widget` — The loaded plugins' panel commands as buttons.
 - fn `recent_widget` — *Recent*: the recently opened projects (File menu).
-- fn `quit_widget` — *Quit*: close the window (File menu).
+- fn `account_widget` — *Quit*: close the window (File menu).
+- fn `quit_widget`
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
 ### `ferro_app::ui::section_grip`
@@ -1202,7 +1203,7 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 
 ### `ferro_app::ui::windows`
 
-Floating windows: command palette, problem report, project settings, About and *Connect an AI agent*.
+Floating windows: command palette, problem report, project settings, About, *Connect an AI agent*, and the account and Marketplace windows.
 
 - fn `centred` — `w` first opened centred over the window, as Revit opens its dialogs
 

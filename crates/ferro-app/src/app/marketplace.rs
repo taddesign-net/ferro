@@ -242,8 +242,18 @@ impl FerroApp {
         }
     }
 
+    /// Open the Marketplace window (Add-ins › Marketplace).
+    pub(crate) fn open_marketplace(&mut self) {
+        self.market.show_window = true;
+    }
+
+    /// Close the Marketplace window.
+    pub(crate) fn close_marketplace(&mut self) {
+        self.market.show_window = false;
+    }
+
     /// The Marketplace window.
-    pub(super) fn marketplace_window(&mut self, ctx: &egui::Context) {
+    pub(crate) fn marketplace_window(&mut self, ctx: &egui::Context) {
         if !self.market.show_window {
             return;
         }
@@ -256,7 +266,7 @@ impl FerroApp {
         let mut buy: Option<Listing> = None;
         let mut cancel_order = false;
         let mut select: Option<Option<String>> = None;
-        egui::Window::new("Marketplace")
+        crate::ui::windows::centred(egui::Window::new("Marketplace"), ctx)
             .open(&mut open)
             .resizable(true)
             .default_width(520.0)

@@ -1298,7 +1298,7 @@ fn file_button(app: &mut FerroApp, ui: &mut egui::Ui) {
         .fill(t.primary)
         .corner_radius(CornerRadius::same(3))
         .min_size(Vec2::new(52.0, 22.0));
-    egui::containers::menu::MenuButton::from_button(b).ui(ui, |ui| {
+    let (resp, _) = egui::containers::menu::MenuButton::from_button(b).ui(ui, |ui| {
         ui.set_min_width(220.0);
         for item in registry::FILE_MENU {
             match *item {
@@ -1317,6 +1317,7 @@ fn file_button(app: &mut FerroApp, ui: &mut egui::Ui) {
             }
         }
     });
+    super::drawn::note(ui, "file", "File", resp.rect);
 }
 
 /// One File menu row: the entry's label and fixed shortcut.
@@ -1329,11 +1330,11 @@ fn menu_entry(app: &mut FerroApp, ui: &mut egui::Ui, id: &str) {
     }
     let st = e.state(app);
     let b = egui::Button::new(e.label_now(app)).shortcut_text(e.shortcut_now());
-    if ui
+    let r = ui
         .add_enabled(st.enabled.is_ok(), b)
-        .on_disabled_hover_text(st.enabled.err().unwrap_or_default())
-        .clicked()
-    {
+        .on_disabled_hover_text(st.enabled.err().unwrap_or_default());
+    super::drawn::note_in(ui, "file_menu", e.id, e.label, r.rect);
+    if r.clicked() {
         ui.close();
         registry::invoke(app, e);
     }
@@ -1489,6 +1490,14 @@ pub fn recent_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
 }
 
 /// *Quit*: close the window (File menu).
+/// *File › Sign in… / Account: name… / Sign out* (the account menu).
+pub fn account_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
+    let top = ui.cursor().min;
+    app.account_menu(ui);
+    let rect = egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().min.y));
+    super::drawn::note_in(ui, "file_menu", e.id, e.label, rect);
+}
+
 pub fn quit_widget(_: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry) {
     if ui.button(e.label).clicked() {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
