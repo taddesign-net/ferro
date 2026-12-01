@@ -40,6 +40,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M5-31: ezpz reports "satisfied" for the last good priority level and does not list the constraints it dropped; with a duplicate guess it reports "satisfied" 193 mm off. Never trust a solver's own flag: re-check every constraint against `math::tol` and check `priority_solved()` (`docs/review/ezpz-spike.md` §8).
 - M7-24.6.1: `cargo test` takes one positional filter. Pass several after `--` (`cargo test -p ferro-core -- imprint curve_edge`), or cargo refuses the command.
 - M7-24.6.1: a vertex that an imprint cuts into a facet chord lies on the chord, not on the arc. `CurveEdge` checks allow `VERTEX_TOL` plus that sagitta. Never snap such a vertex onto the arc: that bends the neighbouring faces.
+- M7-24.6.1: an additive saved key (`Body.curve_edges`) still needs a `FORMAT_VERSION` bump: an older reader ignores the unknown key and drops it on save. Ask interop for the bump in the same merge (06-interop rule 4; interop doc).
 - b9c998b: land the failing test first as `#[ignore]`, and enable it in the fix commit. No ignored test may remain at merge.
 
 ## Interfaces

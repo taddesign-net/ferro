@@ -158,7 +158,8 @@ Rules:
    behind the same trait without changing the topology (D-39).
 4. Edges are straight; an arc drawn on a face is faceted (`Curve::tessellate`, or
    the tool's segment count) and kept with its exact curve as one `CurveEdge` in
-   `Body.curve_edges` (file key `curve_edges`, omitted when empty). A rebuild
+   `Body.curve_edges` (file key `curve_edges`, omitted when empty; added in
+   format 11, so an older build refuses the file rather than dropping the arcs). A rebuild
    keeps a `CurveEdge` while all its edges survive; a rigid move of all its
    vertices moves its curve, any other move makes its edges plain. An imprint
    that cuts one splits it into sub-arcs, reported in `Lineage`
