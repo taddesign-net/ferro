@@ -363,3 +363,16 @@ fn wait_idle_takes_an_optional_frame_limit() {
     );
     assert!(step::parse(r#"[{"do": "wait_idle", "frames": 3}]"#).is_err());
 }
+
+#[test]
+fn each_open_of_a_fixture_gets_its_own_copy() {
+    use super::copy_name;
+    use std::path::{Path, PathBuf};
+    let f = Path::new("form.fro");
+    assert_eq!(copy_name(f, 1), PathBuf::from("form.fro"));
+    assert_eq!(copy_name(f, 2), PathBuf::from("form-2.fro"));
+    assert_eq!(copy_name(f, 12), PathBuf::from("form-12.fro"));
+    assert_eq!(copy_name(Path::new("plain"), 3), PathBuf::from("plain-3"));
+    let names: std::collections::HashSet<_> = (1..=5).map(|n| copy_name(f, n)).collect();
+    assert_eq!(names.len(), 5);
+}

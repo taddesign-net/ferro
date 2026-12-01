@@ -63,8 +63,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   [select] [shots]` (clicks every entry of `tab:<name>`, `tab:contextual`,
   `tool_strip` or `quick_access`: an enabled one must run, a disabled one is
   hovered for its reason and must not), `run_command command` (an
-  `AnyCommand` object), `open path` (relative to the script; a copy is
-  opened), `screenshot name`, `assert` with any of `selection_count`,
+  `AnyCommand` object), `open path` (relative to the script; each `open`
+  opens a fresh copy in the out dir: `name`, then `name-2`, `name-3`, ...), `screenshot name`, `assert` with any of `selection_count`,
   `element_count`, `undo_label`, `redo_label` (the name people read, "Move",
   as in the status bar), `tool_active`, `edit_state` (`none`, `form`, `type`,
   `element`), `invoked` (the registry entry the latest click ran),
@@ -118,6 +118,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - eab2de2: the scenario list went stale after a rebase. Re-run it after every rebase.
 - M7 QA (modify): egui popups (type-to-search, the undo list) fade in over egui's animation time, and a script's frames are a few ms each, so a screenshot 5 or 30 frames after opening one shows it almost transparent. Wait about 200 frames before a popup screenshot. `undo_label` / `redo_label` compare the name people read ("Move"), not the command id.
 - M7-20.5 (verify sweep): Push/Pull picks the face under the last hover, so `move` to the face and wait a few frames before the `click`, or the click lands on whatever was hovered before (a wall edge). Its sequence is click, move, click (or a typed value): a `drag` does nothing. The Manage windows (Phases, Project Parameters, Load Family, Tag All) record no drawn ids, so scripts click them by window points at the default window size; keep the script at that size. Create commands read as short names in `undo_label` (`create_grid` → "Grid").
+- M7-24.22: the `open` step copied the fixture over `<out>/<name>`, the project the app still had open (its store keeps a SQLite connection for autosave), so in long scripts a reopen failed "database is locked" and the case silently ran on the previous case's state (3 of 19 reopens in the M7-24.2 audit's form script). Each `open` now gets its own copy (`copy_name`). Never write a file the app may hold open; read every `open: FAIL` in a log before trusting the steps after it.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.

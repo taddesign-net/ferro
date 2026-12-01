@@ -72,6 +72,8 @@ pub struct ScriptRun {
     /// delay in real time, however fast frames run (a hidden window does
     /// not wait for vsync).
     hold_until: Option<Instant>,
+    /// `open` steps run so far: each gets its own copy of the fixture.
+    opens: u32,
 }
 
 /// Frame times recorded between `perf_start` and `perf_report`.
@@ -157,6 +159,7 @@ impl ScriptRun {
             clock: 0.0,
             invoked: None,
             hold_until: None,
+            opens: 0,
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -465,6 +468,7 @@ impl ScriptRun {
                 return false;
             }
             Step::Open { path } => {
+                self.opens += 1;
                 let r = self.copy_fixture(path).and_then(|p| {
                     app.open_path(p.clone());
                     let said = last_message(app);
@@ -551,13 +555,15 @@ impl ScriptRun {
     }
 
     /// Copy project `path` (relative to the script) into the out folder, so
-    /// autosave never writes the fixture; the copy's path.
+    /// autosave never writes the fixture; the copy's path. A new name per
+    /// `open`: copying over the project the app has open fails as "database
+    /// is locked".
     fn copy_fixture(&self, path: &str) -> Result<PathBuf, String> {
         let src = self.dir.join(path);
         let name = src
             .file_name()
             .ok_or_else(|| format!("{} is not a file", src.display()))?;
-        let dst = self.out.join(name);
+        let dst = self.out.join(copy_name(Path::new(name), self.opens));
         std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", src.display()))?;
         Ok(dst)
     }
@@ -718,6 +724,19 @@ fn select_category(app: &mut FerroApp, name: &str) -> Result<String, String> {
     }
     app.selection = ids.iter().copied().collect();
     Ok(format!("{} selected", ids.len()))
+}
+
+/// The file name of the `n`-th opened copy (from 1) of fixture `name`:
+/// `name` itself first, then `<stem>-<n>.<ext>`.
+pub fn copy_name(name: &Path, n: u32) -> PathBuf {
+    if n <= 1 {
+        return name.to_path_buf();
+    }
+    let stem = name.file_stem().unwrap_or_default().to_string_lossy();
+    match name.extension() {
+        Some(e) => PathBuf::from(format!("{stem}-{n}.{}", e.to_string_lossy())),
+        None => PathBuf::from(format!("{stem}-{n}")),
+    }
 }
 
 /// The latest status message, for a failed command or open.
