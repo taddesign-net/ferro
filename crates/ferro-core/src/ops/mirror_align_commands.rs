@@ -381,6 +381,18 @@ fn mirror_elements(
                     Ok(())
                 })?;
             }
+            ElementBody::ReferenceLine(_) | ElementBody::ReferencePoint(_) => {
+                tx.modify(*id, |e| {
+                    match &mut e.body {
+                        ElementBody::ReferenceLine(r) => {
+                            super::datum_commands::transform_reference_line(r, m)
+                        }
+                        ElementBody::ReferencePoint(r) => r.point = m.apply(r.point),
+                        _ => {}
+                    }
+                    Ok(())
+                })?;
+            }
             ElementBody::Level(_) => {
                 return Err(err(
                     "ferro.model.not_movable",
