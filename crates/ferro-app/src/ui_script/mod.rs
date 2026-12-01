@@ -199,6 +199,8 @@ impl ScriptRun {
 
     /// Replace the OS's user input of this frame with the script's.
     pub fn raw_input(&mut self, raw: &mut egui::RawInput) {
+        // The clock offset stays after the end: egui's time must never go back.
+        raw.time = raw.time.map(|t| t + self.clock);
         if self.finished {
             return;
         }
@@ -213,7 +215,6 @@ impl ScriptRun {
         self.perf.frame_start = Some(now);
         raw.events.retain(|e| !step::is_user_input(e));
         raw.focused = true;
-        raw.time = raw.time.map(|t| t + self.clock);
         if let Some(batch) = self.input.pop_front() {
             raw.events.extend(batch);
         }
