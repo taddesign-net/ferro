@@ -1190,7 +1190,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-24.6 drawing-tools + core-geometry: draw on a face splits it for every Line / Arc variant / Rectangle / Circle / Polygon on Direct elements and Forms; arcs stay one curve edge (ADR 0030 §5); the audit confirmed arc imprint is missing (ADR 0030 amendment 1 §4), so the work is two PRs · verify: kernel
     - scope: drawing-tools `tools/**`; core-geometry `algo/imprint.rs`, `ops/form_commands.rs` (split as two PRs if both change)
     - accept: `cargo test -p ferro-core imprint` (edge-to-edge arc splits a face; 0° / 30° / 45° faces; 5 km); ui-run: arc across a wall face, Push/Pull one half 300 mm
-    - [ ] M7-24.6.1 core-geometry: `imprint_face` accepts arc segments and keeps each as one curve edge (no polyline); `Lineage` of the split faces; may start now · verify: kernel
+    - [~] M7-24.6.1 core-geometry: `imprint_face` accepts arc segments and keeps each as one curve edge (no polyline); `Lineage` of the split faces; may start now @core-geometry · verify: kernel
       - scope: `algo/imprint.rs`, `ops/form_commands.rs`, tests · accept: `cargo test -p ferro-core imprint` (edge-to-edge arc on a face → two faces sharing one arc edge; 0° / 30° / 45° faces; 5 km; arc tangent to an edge; radius at `SHORT_CURVE_TOL`)
     - [ ] M7-24.6.2 drawing-tools: Arc / Line / Rectangle / Circle / Polygon on Direct elements and Forms send curve segments, not `arc_points` polylines; Arc variants 2-Point, 3-Point, Pie in Tab order (blocked: M7-24.6.1) · verify: core-geometry
       - accept: `cargo test -p ferro-app tools::` (`ux_arc_on_face_is_one_edge`); ui-run: arc across a wall face, Push/Pull one half 300 mm, edge count of the split = 1 arc
