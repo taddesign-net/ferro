@@ -282,8 +282,8 @@ core-geometry:
      the curve within `VERTEX_TOL`.
 4. **API.** `algo::imprint_curves(body, face, &CurveChain)` (lines and arcs). The
    `imprint_face` command gains an optional `curves: CurveChain` beside `points`, exactly
-   one of the two (both or neither → `ferro.command.invalid_arguments`, the existing code
-   for bad arguments); the MCP schema gains `curves` (ai-agents leaf).
+   one of the two (both or neither is refused by `AnyCommand::from_tool` as bad arguments,
+   the existing path; no new failure code); the MCP schema gains `curves` (ai-agents leaf).
 5. **References.** An `EdgeReference` (ADR 0027) to an edge of a `CurveEdge` resolves to
    the `CurveEdge`. `snap_body` in the kernel snaps to the exact arc (later kernel leaf).
 
