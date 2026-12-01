@@ -659,6 +659,7 @@ impl FerroApp {
                 sub: &self.sub_sel,
                 connector,
             };
+            self.tool.track(&tctx);
             let under = under_raw;
             if double_click {
                 double_clicked = under;
@@ -778,7 +779,6 @@ impl FerroApp {
         if let Some((op, picks)) = sub_op {
             crate::tools::sub::apply(&mut self.sub_sel, op, &picks);
         }
-        let tape = self.tool.kind == ToolKind::Tape;
         match event {
             ToolEvent::Commit(c) => {
                 if self.run(c) {
@@ -799,11 +799,11 @@ impl FerroApp {
                 }
                 SelectOp::Clear => self.selection.clear(),
             },
-            ToolEvent::Message(m) => {
-                self.say(m, false);
-                if tape {
-                    self.command_finished();
-                }
+            ToolEvent::Message(m) => self.say(m, false),
+            ToolEvent::SetMaterial(m) => {
+                self.material = Some(m);
+                let name = self.doc().get(m).map(|e| e.label()).unwrap_or_default();
+                self.say(format!("Paint: sampled {name}"), false);
             }
             ToolEvent::Section(p) => {
                 self.set_section(Some(p));

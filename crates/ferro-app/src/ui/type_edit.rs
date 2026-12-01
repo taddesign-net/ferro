@@ -566,6 +566,7 @@ pub fn edits_directly(k: crate::tools::ToolKind) -> bool {
             | K::Circle
             | K::Arc
             | K::Polygon
+            | K::Freehand
             | K::PushPull
             | K::Offset
             | K::Move
@@ -590,8 +591,7 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
     if snap.and_then(|s| s.element) != Some(e) {
         return false;
     }
-    let tool = app.tool.kind;
-    let opts = app.tool.opts.clone();
+    let tool = app.tool.fresh();
     // The body keeps its ids when frozen: the sub-selection stays.
     let sub = app.sub_sel.clone();
     edit_freely(app, e);
@@ -599,8 +599,7 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
         return false;
     }
     app.sub_sel = sub;
-    app.tool = crate::tools::ToolState::new(tool);
-    app.tool.opts = opts;
+    app.tool = tool;
     true
 }
 

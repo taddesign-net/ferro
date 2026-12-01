@@ -128,6 +128,7 @@ fn describe(ev: &ToolEvent) -> String {
         ToolEvent::CommitAll(v) => format!("CommitAll({})", v.len()),
         ToolEvent::Select(_) => "Select".into(),
         ToolEvent::Section(_) => "Section".into(),
+        ToolEvent::SetMaterial(_) => "SetMaterial".into(),
     }
 }
 

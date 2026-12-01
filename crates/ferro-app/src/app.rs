@@ -831,9 +831,7 @@ impl FerroApp {
         self.tool = ToolState::new(k);
         self.tool.opts = self.tool_options.clone();
         if let Some(key) = self.settings.tool_methods.get(k.label()) {
-            if let Some(i) = k.methods().iter().position(|m| m.key == key) {
-                self.tool.set_method(i);
-            }
+            self.tool.set_method_key(key);
         }
         self.vcb.clear();
         self.search.close();
@@ -1438,7 +1436,7 @@ impl FerroApp {
         if nothing_focused && ctx.input(|i| i.key_pressed(Key::Tab)) {
             ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
             let sub_tab = self.tool.kind == ToolKind::Select && self.sub_editing().is_some();
-            if self.tool.kind.methods().len() < 2 && !sub_tab {
+            if !self.tool.kind.tab_cycles() && !sub_tab {
                 ctx.input_mut(|i| {
                     i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
                     i.consume_key(egui::Modifiers::NONE, Key::Tab);
@@ -1459,7 +1457,7 @@ impl FerroApp {
                 self.cycle_sub(back);
             }
         }
-        if self.tool.kind.methods().len() > 1 {
+        if self.tool.kind.tab_cycles() {
             let tab = ctx.input_mut(|i| {
                 if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
                     Some(true)

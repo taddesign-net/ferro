@@ -125,7 +125,12 @@ pub fn tool_step_label(name: &str, tool: ToolKind) -> Option<&'static str> {
     let label = tool.label();
     let sketch = matches!(
         tool,
-        ToolKind::Line | ToolKind::Rectangle | ToolKind::Circle | ToolKind::Arc | ToolKind::Polygon
+        ToolKind::Line
+            | ToolKind::Rectangle
+            | ToolKind::Circle
+            | ToolKind::Arc
+            | ToolKind::Polygon
+            | ToolKind::Freehand
     );
     if name == "imprint_face" && sketch {
         return Some(label);

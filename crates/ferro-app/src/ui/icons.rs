@@ -46,6 +46,8 @@ pub enum Icon {
     Circle,
     Arc,
     Polygon,
+    Freehand,
+    FlipAlong,
     PushPull,
     Offset,
     Move,
@@ -226,6 +228,7 @@ impl Icon {
             ToolKind::Circle => Icon::Circle,
             ToolKind::Arc => Icon::Arc,
             ToolKind::Polygon => Icon::Polygon,
+            ToolKind::Freehand => Icon::Freehand,
             ToolKind::PushPull => Icon::PushPull,
             ToolKind::Offset => Icon::Offset,
             ToolKind::Move => Icon::Move,
@@ -571,6 +574,26 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.fill(&pts, top);
             pen.closed(&pts, 1.4, ln);
             pen.dot((12.0, 13.0), 2.0, new);
+        }
+        Icon::Freehand => {
+            let pts = [
+                (4.0, 18.0),
+                (6.5, 12.5),
+                (9.5, 15.5),
+                (12.5, 8.5),
+                (15.5, 12.5),
+                (19.5, 5.5),
+            ];
+            pen.line(&pts, 1.6, ln);
+            pen.dot(pts[0], 2.2, new);
+            pen.dot(pts[5], 2.2, new);
+        }
+        Icon::FlipAlong => {
+            pen.line(&[(12.0, 3.0), (12.0, 21.0)], 1.2, md);
+            let a = [(10.0, 7.0), (4.0, 12.0), (10.0, 17.0)];
+            pen.fill(&a, top);
+            pen.closed(&a, 1.4, ln);
+            pen.closed(&[(14.0, 7.0), (20.0, 12.0), (14.0, 17.0)], 1.4, new);
         }
         Icon::PushPull => {
             let o = Pen::fit((12.0, 17.0), 12.0, 12.0, 4.0);
@@ -2228,13 +2251,15 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 169] = [
+pub(crate) const ALL: [Icon; 171] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
     Icon::Circle,
     Icon::Arc,
     Icon::Polygon,
+    Icon::Freehand,
+    Icon::FlipAlong,
     Icon::PushPull,
     Icon::Offset,
     Icon::Move,

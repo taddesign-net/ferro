@@ -21,6 +21,7 @@ mod elements;
 mod geometry;
 mod mep;
 mod method;
+mod shapes;
 mod solid;
 pub mod sub;
 
@@ -31,6 +32,7 @@ pub use geometry::{constrained, offset_polyline};
 use geometry::{line_param, plan_len};
 pub use mep::{MepOptions, MepTool, SlopeMode};
 pub use method::{DrawingMethod, MethodRun};
+pub use shapes::{flip_along, Variant};
 pub use solid::{join_command, solid_command};
 
 /// The tool and drawing method that a Ribbon create entry starts, by the
@@ -94,9 +96,7 @@ impl crate::app::FerroApp {
     /// tool remembers for its own button.
     pub(crate) fn set_tool_method(&mut self, k: ToolKind, key: &str) {
         self.set_tool(k);
-        if let Some(i) = k.methods().iter().position(|m| m.key == key) {
-            self.tool.set_method(i);
-        }
+        self.tool.set_method_key(key);
     }
 }
 
@@ -108,6 +108,8 @@ pub enum ToolKind {
     Circle,
     Arc,
     Polygon,
+    /// Freehand (SketchUp): click, move to draw the stroke, click to end.
+    Freehand,
     PushPull,
     Offset,
     Move,
@@ -176,13 +178,14 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 57] = [
+    pub const ALL: [ToolKind; 58] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
         ToolKind::Circle,
         ToolKind::Arc,
         ToolKind::Polygon,
+        ToolKind::Freehand,
         ToolKind::PushPull,
         ToolKind::Offset,
         ToolKind::Move,
@@ -238,7 +241,23 @@ impl ToolKind {
     /// Tools that draw a chain of clicked points, or run drawing methods
     /// (Backspace steps back, an empty Enter finishes).
     pub fn is_chain(self) -> bool {
-        matches!(self, ToolKind::Line | ToolKind::Polygon) || self.has_methods()
+        matches!(
+            self,
+            ToolKind::Line | ToolKind::Polygon | ToolKind::Freehand
+        ) || self.has_methods()
+    }
+    /// The Tab variants of a tool without drawing methods (SketchUp
+    /// sub-tools); empty for the others.
+    pub fn variants(self) -> &'static [Variant] {
+        match self {
+            ToolKind::Rectangle => &shapes::RECTANGLE_VARIANTS,
+            ToolKind::Polygon => &shapes::POLYGON_VARIANTS,
+            _ => &[],
+        }
+    }
+    /// Whether Tab cycles something in this tool (methods or variants).
+    pub fn tab_cycles(self) -> bool {
+        self.methods().len() > 1 || self.variants().len() > 1
     }
     /// The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
     /// the first-use default. Empty for tools without methods.
@@ -280,6 +299,7 @@ impl ToolKind {
             ToolKind::Tape => "Tape Measure",
             ToolKind::Section => "Section Plane",
             ToolKind::Polygon => "Polygon",
+            ToolKind::Freehand => "Freehand",
             ToolKind::PushPull => "Push/Pull",
             ToolKind::Offset => "Offset",
             ToolKind::Move => "Move",
@@ -639,6 +659,8 @@ pub enum ToolEvent {
     /// element per picked edge, face or grid intersection).
     CommitAll(Vec<AnyCommand>),
     Select(SelectOp),
+    /// Paint's sampler (Ctrl / Cmd click): this material becomes current.
+    SetMaterial(ElementId),
 }
 
 /// A section plane: a point on it and the normal of the side cut away
@@ -718,6 +740,14 @@ pub struct ToolState {
     /// The primary button is held in a drag that this tool takes (ADR
     /// 0030 §4): the release makes the next pick.
     held: bool,
+    /// Index into [`ToolKind::variants`] (Tab cycles it).
+    variant: usize,
+    /// Circle: segments typed as `Ns` (24 until then).
+    segments: Option<u32>,
+    /// Regular polygon: sides typed as `Ns`.
+    sides: u32,
+    /// Tape: the last measurement (start, end), for a typed rescale.
+    tape_last: Option<(Point3, Point3)>,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -947,6 +977,10 @@ impl ToolState {
             sub_tab: (None, 0),
             sub_hover: None,
             held: false,
+            variant: 0,
+            segments: None,
+            sides: shapes::DEFAULT_SIDES,
+            tape_last: None,
         }
     }
 
@@ -968,6 +1002,114 @@ impl ToolState {
         }
         self.cancel();
         true
+    }
+
+    /// A new state of the same tool that keeps what the user set: options,
+    /// method or variant, typed fields, segments, sides and the last push.
+    pub fn fresh(&self) -> ToolState {
+        let mut t = self.clone();
+        t.cancel();
+        t
+    }
+
+    /// The running Tab variant, for tools that have variants.
+    pub fn variant(&self) -> Option<Variant> {
+        self.kind.variants().get(self.variant).copied()
+    }
+
+    /// Start on the method or variant with stable `key`; `false` if the
+    /// tool has none by that key.
+    pub fn set_method_key(&mut self, key: &str) -> bool {
+        if let Some(i) = self.kind.methods().iter().position(|m| m.key == key) {
+            self.set_method(i);
+            return true;
+        }
+        match self.kind.variants().iter().position(|v| v.key == key) {
+            Some(i) => {
+                self.cancel();
+                self.variant = i;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Tab on a tool with variants: the next or previous one, dropping the
+    /// picks. Returns its key.
+    pub(super) fn cycle_variant(&mut self, back: bool) -> Option<&'static str> {
+        let n = self.kind.variants().len();
+        if n < 2 {
+            return None;
+        }
+        let i = if back {
+            (self.variant + n - 1) % n
+        } else {
+            (self.variant + 1) % n
+        };
+        self.cancel();
+        self.variant = i;
+        self.variant().map(|v| v.key)
+    }
+
+    /// The regular-polygon variant runs (inscribed or circumscribed).
+    fn regular(&self) -> Option<bool> {
+        match (self.kind, self.variant) {
+            (ToolKind::Polygon, 1) => Some(false),
+            (ToolKind::Polygon, 2) => Some(true),
+            _ => None,
+        }
+    }
+
+    /// The rotated-rectangle variant runs.
+    fn rotated(&self) -> bool {
+        self.kind == ToolKind::Rectangle && self.variant == 1
+    }
+
+    /// Each frame with the cursor: Freehand samples its stroke.
+    pub fn track(&mut self, ctx: &ToolCtx) {
+        if self.kind != ToolKind::Freehand || self.poly.is_empty() {
+            return;
+        }
+        let Some(plane) = self.plane else { return };
+        if let Some(p) = on_plane(ctx, &plane) {
+            shapes::freehand_sample(&mut self.poly, p);
+        }
+    }
+
+    /// End the Freehand stroke at the cursor: closed when it ends near its
+    /// start or inside a face, open (splitting) when it ends on the face's
+    /// edge; in space it closes into a face, as Line does.
+    fn finish_freehand(&mut self, ctx: &ToolCtx) -> ToolEvent {
+        let Some(plane) = self.plane else {
+            return ToolEvent::None;
+        };
+        if let Some(p) = ctx.snap.map(|s| s.point).or_else(|| on_plane(ctx, &plane)) {
+            let p = plane.project(p);
+            if self.poly.last().is_none_or(|l| l.distance_to(p) >= 1.0) {
+                self.poly.push(p);
+            }
+        }
+        let near_start = ctx.near_first_px.is_some_and(|d| d <= 10.0);
+        let mut pts = shapes::simplify(&self.poly, shapes::FREEHAND_TOL);
+        if near_start && pts.len() >= 4 {
+            pts.pop();
+        }
+        let open = !near_start
+            && match plane.face {
+                Some((e, f)) => {
+                    let ends = [pts.first(), pts.last()];
+                    ends.iter()
+                        .all(|q| q.is_some_and(|q| on_face_boundary(ctx.doc, e, f, *q)))
+                }
+                None => false,
+            };
+        self.poly = pts;
+        if self.poly.len() < if open { 2 } else { 3 } {
+            self.poly.clear();
+            self.plane = None;
+            return ToolEvent::Message("Draw a longer stroke".into());
+        }
+        self.close_chain(!open)
     }
 
     pub fn is_active(&self) -> bool {
@@ -1078,11 +1220,15 @@ impl ToolState {
         let last = self.last_push;
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
+        let (variant, segments, sides) = (self.variant, self.segments, self.sides);
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.opts = opts;
         self.run.index = index;
         self.run.fields = fields;
+        self.variant = variant;
+        self.segments = segments;
+        self.sides = sides;
     }
 
     /// Rotate about `centre` (the selection's centre, Options Bar *Centre
@@ -1111,6 +1257,8 @@ impl ToolState {
             return self.run.picks.last().map(|p| p.point);
         }
         match self.kind {
+            ToolKind::Polygon if self.regular().is_some() => self.circle_center,
+            ToolKind::Rectangle if self.rotated() => self.poly.last().copied(),
             k if k.is_chain() => self.poly.last().copied(),
             ToolKind::Move => self.move_base,
             ToolKind::Rotate | ToolKind::Scale => self.reference.or(self.pivot),
@@ -1171,6 +1319,7 @@ impl ToolState {
             | ToolKind::Circle
             | ToolKind::Arc
             | ToolKind::Polygon
+            | ToolKind::Freehand
                 if !self.is_active() && s.kind == SnapKind::OnFace =>
             {
                 is_form(ctx.doc, e).then_some((e, f))
@@ -1376,6 +1525,19 @@ impl ToolState {
             };
         }
         match self.kind {
+            ToolKind::Rectangle if self.rotated() => {
+                let plane = self.plane?;
+                let [a, b] = <[Point3; 2]>::try_from(self.poly.as_slice()).ok()?;
+                let c = on_plane(ctx, &plane)?;
+                let pts = shapes::rotated_rectangle(&plane, a, b, c)?;
+                Some(self.shape_cmd(&plane, pts.to_vec()))
+            }
+            ToolKind::Polygon if self.regular().is_some() => {
+                let (c, plane) = (self.circle_center?, self.plane?);
+                let p = on_plane(ctx, &plane)?;
+                let pts = shapes::regular_polygon(&plane, c, p, self.sides, self.regular()?)?;
+                Some(self.shape_cmd(&plane, pts))
+            }
             ToolKind::Rectangle => {
                 let (first, plane) = (self.rect_first?, self.plane?);
                 let p = on_plane(ctx, &plane)?;
@@ -1397,7 +1559,7 @@ impl ToolState {
                 let m = on_plane(ctx, &plane)?;
                 self.arc_cmd(&plane, m)
             }
-            ToolKind::Polygon | ToolKind::Line => None,
+            ToolKind::Polygon | ToolKind::Line | ToolKind::Freehand => None,
             ToolKind::PushPull => {
                 let d = self.drag.as_ref()?;
                 let dist = self.pp_distance(ctx)?;
@@ -1532,7 +1694,7 @@ impl ToolState {
             center: c,
             radius: Length::from_mm(r.round().max(1.0)),
             normal: Some(plane.n.as_vec()),
-            segments: None,
+            segments: self.segments,
             element,
             face,
             level: plane.level,
@@ -1549,6 +1711,23 @@ impl ToolState {
             return self.method_measurement(ctx).map(m).unwrap_or_default();
         }
         match self.kind {
+            ToolKind::Rectangle if self.rotated() => (|| {
+                let l = *self.poly.last()?;
+                let p = on_plane(ctx, &self.plane?)?;
+                if self.poly.len() == 2 {
+                    let a = self.poly[0];
+                    let eu = (l - a).normalize()?.as_vec();
+                    let w = p - l;
+                    return Some(m((w - eu * w.dot(eu)).length()));
+                }
+                Some(m(p.distance_to(l)))
+            })()
+            .unwrap_or_default(),
+            ToolKind::Polygon if self.regular().is_some() => (|| {
+                let p = on_plane(ctx, &self.plane?)?;
+                Some(m(p.distance_to(self.circle_center?)))
+            })()
+            .unwrap_or_default(),
             ToolKind::Rectangle => (|| {
                 let (f, plane) = (self.rect_first?, self.plane?);
                 let p = on_plane(ctx, &plane)?;
@@ -1611,8 +1790,10 @@ impl ToolState {
 
     pub fn value_label(&self) -> &'static str {
         match self.kind {
+            ToolKind::Rectangle if self.rotated() => "Length",
             ToolKind::Rectangle => "Dimensions",
             ToolKind::Circle => "Radius",
+            ToolKind::Polygon if self.regular().is_some() => "Radius",
             ToolKind::Tape => "Length",
             ToolKind::Section => "Depth",
             k if curves::value_label(k).is_some() => curves::value_label(k).unwrap_or("Value"),
@@ -1634,10 +1815,17 @@ impl ToolState {
             ToolKind::Select => "Click to select · drag right for a window, left for a crossing · Shift adds / removes · double-click edits · type to find a command",
             ToolKind::Line if self.poly.is_empty() => "Click the start point. Start on a face to split it.",
             ToolKind::Line => "Click the next point or type a length. Ending on the face's edge splits it; click the first point to close.",
+            ToolKind::Rectangle if self.rotated() && self.poly.is_empty() => "Click the first corner (on a face to draw on it).",
+            ToolKind::Rectangle if self.rotated() && self.poly.len() == 1 => "Click the end of the first edge (any direction), or type its length.",
+            ToolKind::Rectangle if self.rotated() => "Click to set the depth, or type it and press Enter.",
             ToolKind::Rectangle if self.rect_first.is_none() => "Click the first corner (on a face to draw on it).",
             ToolKind::Rectangle => "Click the opposite corner, or type width,depth (e.g. 4000,3000 or 4m,3m) and press Enter.",
             ToolKind::Circle if self.circle_center.is_none() => "Click the centre (on a face to draw on it).",
-            ToolKind::Circle => "Click to set the radius, or type it and press Enter.",
+            ToolKind::Circle => "Click to set the radius, or type it and press Enter. Type 24s for 24 segments.",
+            ToolKind::Polygon if self.regular().is_some() && self.circle_center.is_none() => "Click the centre (on a face to draw on it). Type 8s for 8 sides.",
+            ToolKind::Polygon if self.regular().is_some() => "Click to set the radius and the first corner, or type the radius. Type 8s for 8 sides.",
+            ToolKind::Freehand if self.poly.is_empty() => "Click the start (on a face to draw on it), then move to draw.",
+            ToolKind::Freehand => "Move to draw; click to end. End on the start to close, on the face's edge to split it.",
             ToolKind::Polygon if self.poly.is_empty() => "Click the first point.",
             ToolKind::Polygon => "Click the next point. Click the first point or press Enter to close. Backspace removes the last point.",
             ToolKind::PushPull if self.drag.is_none() => "Click a face to push or pull it. Double-click repeats the last distance.",
@@ -1669,8 +1857,9 @@ impl ToolState {
             ToolKind::Section if self.section.is_none() => "Click a face: the section plane starts on it and cuts away what is in front.",
             ToolKind::Section => "Move into the model and click, or type the depth behind the face.",
             ToolKind::Tape if self.tape.is_none() => "Click the first point to measure from.",
+            ToolKind::Tape if self.tape_last.is_some() => "Click the first point to measure from, or type a new length for the last measurement to rescale the edited or selected Forms.",
             ToolKind::Tape => "Click the second point: the distance shows in the status bar.",
-            ToolKind::Paint => "Click an element to paint it with the current material (pick one in the Materials panel).",
+            ToolKind::Paint => "Click an element to paint it with the current material. Shift: every element with that material. Ctrl / Cmd: sample its material.",
             ToolKind::Subtract if self.solid_target.is_none() => "Click the Form to cut (the target).",
             ToolKind::Subtract => "Click the Form to cut away: it is subtracted and deleted.",
             ToolKind::Unite if self.solid_target.is_none() => "Click the Form to keep (the target).",
@@ -1718,13 +1907,26 @@ impl ToolState {
             keys.push("Backspace: undo point");
         }
         keys.push("Esc: cancel");
-        format!("{}  ·  {}", self.hint(), keys.join("  ·  "))
+        match self.variant() {
+            Some(v) => format!(
+                "{} ({}/{}, Tab: next method): {}  ·  {}",
+                v.label,
+                self.variant + 1,
+                self.kind.variants().len(),
+                self.hint(),
+                keys.join("  ·  ")
+            ),
+            None => format!("{}  ·  {}", self.hint(), keys.join("  ·  ")),
+        }
     }
 
     /// Double-click (Push/Pull repeats the last distance on the face).
     pub fn double_click(&mut self, ctx: &ToolCtx) -> ToolEvent {
         if self.kind.has_methods() {
             return self.finish(ctx);
+        }
+        if self.kind == ToolKind::Freehand && !self.poly.is_empty() {
+            return self.finish_freehand(ctx);
         }
         if self.kind != ToolKind::PushPull {
             return ToolEvent::None;
@@ -1795,6 +1997,23 @@ impl ToolState {
                     Err(m) => ToolEvent::Message(m),
                 }
             }
+            ToolKind::Paint if ctx.copy => {
+                match s.element.and_then(|e| shapes::material_of(ctx.doc, e)) {
+                    Some(m) => ToolEvent::SetMaterial(m),
+                    None => ToolEvent::Message("That element has no material to sample".into()),
+                }
+            }
+            ToolKind::Paint if shift => match (s.element, ctx.material) {
+                (Some(e), Some(m)) => {
+                    let cmds = shapes::paint_replace_all(ctx.doc, e, m);
+                    if cmds.is_empty() {
+                        ToolEvent::None
+                    } else {
+                        ToolEvent::CommitAll(cmds)
+                    }
+                }
+                _ => ToolEvent::None,
+            },
             ToolKind::Paint => match (s.element, ctx.material) {
                 (Some(e), Some(m)) => ToolEvent::Commit(
                     SetParameter {
@@ -1831,6 +2050,7 @@ impl ToolState {
                 }
                 Some(a) => {
                     self.tape = None;
+                    self.tape_last = Some((a, s.point));
                     let d = s.point - a;
                     let u = &ctx.doc.project().settings.units;
                     let l = |v: f64| crate::units::length(u, v);
@@ -1883,6 +2103,56 @@ impl ToolState {
                     None => ToolEvent::None,
                 },
             },
+            ToolKind::Rectangle if self.rotated() => match self.poly.len() {
+                0 => {
+                    let plane = self.pick_plane(ctx, &s);
+                    self.poly.push(plane.project(s.point));
+                    self.plane = Some(plane);
+                    ToolEvent::None
+                }
+                1 => {
+                    if let Some(p) = self.plane.and_then(|pl| on_plane(ctx, &pl)) {
+                        if p.distance_to(self.poly[0]) >= 1.0 {
+                            self.poly.push(p);
+                        }
+                    }
+                    ToolEvent::None
+                }
+                _ => match self.preview(ctx) {
+                    Some(c) => {
+                        self.poly.clear();
+                        self.plane = None;
+                        ToolEvent::Commit(c)
+                    }
+                    None => ToolEvent::None,
+                },
+            },
+            ToolKind::Polygon if self.regular().is_some() => match self.circle_center {
+                None => {
+                    let plane = self.pick_plane(ctx, &s);
+                    self.circle_center = Some(plane.project(s.point));
+                    self.plane = Some(plane);
+                    ToolEvent::None
+                }
+                Some(_) => match self.preview(ctx) {
+                    Some(c) => {
+                        self.circle_center = None;
+                        self.plane = None;
+                        ToolEvent::Commit(c)
+                    }
+                    None => ToolEvent::None,
+                },
+            },
+            ToolKind::Freehand => {
+                if self.poly.is_empty() {
+                    let plane = self.pick_plane(ctx, &s);
+                    self.poly.push(plane.project(s.point));
+                    self.plane = Some(plane);
+                    ToolEvent::None
+                } else {
+                    self.finish_freehand(ctx)
+                }
+            }
             ToolKind::Rectangle => match self.rect_first {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
@@ -2321,11 +2591,32 @@ impl ToolState {
             return self.method_typed(text, ctx);
         }
         if text.trim().is_empty() {
-            return Ok(if self.kind.is_chain() {
+            return Ok(if self.kind == ToolKind::Freehand {
+                if self.poly.is_empty() {
+                    ToolEvent::None
+                } else {
+                    self.finish_freehand(ctx)
+                }
+            } else if self.kind.is_chain() {
                 self.close_chain(false)
             } else {
                 ToolEvent::None
             });
+        }
+        if let Some(n) = shapes::parse_count(text) {
+            return match self.kind {
+                ToolKind::Circle => {
+                    self.segments = Some(n);
+                    Ok(ToolEvent::Message(format!("Circles: {n} segments")))
+                }
+                ToolKind::Polygon if self.regular().is_some() => {
+                    self.sides = n;
+                    Ok(ToolEvent::Message(format!("Polygons: {n} sides")))
+                }
+                _ => {
+                    Err("Ns sets the segments of a circle or the sides of a regular polygon".into())
+                }
+            };
         }
         match self.kind {
             ToolKind::Rotate => {
@@ -2382,6 +2673,68 @@ impl ToolState {
         }
         let vals = crate::units::parse_lengths(&ctx.doc.project().settings.units, text)?;
         match self.kind {
+            ToolKind::Rectangle if self.rotated() => {
+                let plane = self.plane.ok_or("click the first corner first")?;
+                let c = on_plane(ctx, &plane).ok_or("move the cursor to set a direction")?;
+                match self.poly.as_slice() {
+                    [a] => {
+                        let dir = (c - *a)
+                            .normalize()
+                            .ok_or("move the cursor to set a direction")?;
+                        let b = *a + dir * vals[0];
+                        if let [w, d] = vals.as_slice() {
+                            let b = *a + dir * *w;
+                            let pts = shapes::rotated_rectangle_depth(&plane, *a, b, c, *d)
+                                .ok_or("size too small")?;
+                            self.poly.clear();
+                            self.plane = None;
+                            return Ok(ToolEvent::Commit(self.shape_cmd(&plane, pts.to_vec())));
+                        }
+                        self.poly.push(b);
+                        Ok(ToolEvent::None)
+                    }
+                    [a, b] => {
+                        let pts = shapes::rotated_rectangle_depth(&plane, *a, *b, c, vals[0])
+                            .ok_or("size too small")?;
+                        self.poly.clear();
+                        self.plane = None;
+                        Ok(ToolEvent::Commit(self.shape_cmd(&plane, pts.to_vec())))
+                    }
+                    _ => Err("click the first corner first".into()),
+                }
+            }
+            ToolKind::Polygon if self.regular().is_some() => {
+                let c = self.circle_center.ok_or("click the centre first")?;
+                let plane = self.plane.ok_or("click the centre first")?;
+                let dir = on_plane(ctx, &plane).map(|p| p - c).unwrap_or(Vec3::ZERO);
+                let pts = shapes::regular_polygon_radius(
+                    &plane,
+                    c,
+                    dir,
+                    vals[0],
+                    self.sides,
+                    self.regular().unwrap_or(false),
+                )
+                .ok_or("radius too small")?;
+                self.circle_center = None;
+                self.plane = None;
+                Ok(ToolEvent::Commit(self.shape_cmd(&plane, pts)))
+            }
+            ToolKind::Tape => {
+                let last = self.tape_last.ok_or("measure a distance first")?;
+                let forms: Vec<ElementId> = match ctx.editing {
+                    Some(e) => vec![e],
+                    None => ctx
+                        .selection
+                        .iter()
+                        .copied()
+                        .filter(|e| is_form(ctx.doc, *e))
+                        .collect(),
+                };
+                let cmd = shapes::rescale(&forms, last, vals[0])?;
+                self.tape_last = None;
+                Ok(ToolEvent::Commit(cmd))
+            }
             ToolKind::Rectangle => {
                 let first = self.rect_first.ok_or("click the first corner first")?;
                 let plane = self.plane.ok_or("click the first corner first")?;
@@ -2525,10 +2878,22 @@ impl ToolState {
                 segs.push((c, p));
             }
         }
+        if let (true, Some(plane)) = (self.rotated(), self.plane) {
+            if let (Some(l), Some(p)) = (self.poly.last(), on_plane(ctx, &plane)) {
+                if self.poly.len() == 1 {
+                    segs.push((*l, p));
+                }
+            }
+            if let [a, b] = self.poly.as_slice() {
+                segs.push((*a, *b));
+            }
+        }
         segs
     }
 }
 
+#[cfg(test)]
+mod gap_tests;
 #[cfg(test)]
 mod mep_tests;
 #[cfg(test)]

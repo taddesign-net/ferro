@@ -243,7 +243,7 @@ impl ToolState {
     pub fn cycle_method(&mut self, back: bool) -> Option<&'static str> {
         let n = self.kind.methods().len();
         if n < 2 {
-            return None;
+            return self.cycle_variant(back);
         }
         let i = if back {
             (self.run.index + n - 1) % n

@@ -104,6 +104,9 @@ pub enum AppCommand {
     LoadFamily,
     /// The Project Parameters window (`set_parameter_definition`).
     ProjectParameters,
+    /// Flip the selection along the red (0), green (1) or blue (2) axis
+    /// about its centre (SketchUp *Flip Along*, `mirror_elements`).
+    FlipAlong(u8),
 }
 
 /// The selected MEP curves, in id order.
@@ -200,6 +203,7 @@ impl AppCommand {
             C::TagAll => 44,
             C::LoadFamily => 45,
             C::ProjectParameters => 46,
+            C::FlipAlong(_) => 47,
         }
     }
 
@@ -273,6 +277,7 @@ impl AppCommand {
             ]
             .map(C::Renovate),
         );
+        v.extend([0, 1, 2].map(C::FlipAlong));
         v
     }
 
@@ -281,7 +286,9 @@ impl AppCommand {
         use AppCommand as C;
         let any = !app.selection.is_empty();
         match self {
-            C::Copy | C::CopyToClipboard | C::Renovate(_) => ok_if(any, SELECT_FIRST),
+            C::Copy | C::CopyToClipboard | C::Renovate(_) | C::FlipAlong(_) => {
+                ok_if(any, SELECT_FIRST)
+            }
             C::Paste => ok_if(!app.clipboard.is_empty(), "Copy elements first"),
             C::EditInPlace => ok_if(single_selected(app).is_some(), "Select one element"),
             C::Undo => ok_if(app.can_undo_now(), "Nothing to undo"),
@@ -672,6 +679,15 @@ impl FerroApp {
             C::TagAll => self.manage.open_tag_all(),
             C::LoadFamily => self.manage.load_family_open = true,
             C::ProjectParameters => self.manage.parameters_open = true,
+            C::FlipAlong(axis) => {
+                let sel: Vec<_> = self.selection.iter().copied().collect();
+                match crate::tools::flip_along(self.doc(), &sel, usize::from(axis)) {
+                    Ok(cmd) => {
+                        self.run(cmd);
+                    }
+                    Err(m) => self.say(m, true),
+                }
+            }
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -802,13 +818,13 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("line", "Line", Icon::Line, Target::Line)
     },
     RegistryEntry {
-        tip: "Draw a rectangular face",
+        tip: "Draw a rectangular face; Tab: rotated, by 3 points",
         aliases: &["REC"],
         mcp: &["create_rectangle"],
         ..tool("rectangle", "Rectangle", Icon::Rectangle, Target::Rectangle)
     },
     RegistryEntry {
-        tip: "Draw a circular face",
+        tip: "Draw a circular face (type 24s for 24 segments)",
         aliases: &["C"],
         mcp: &["create_circle"],
         ..tool("circle", "Circle", Icon::Circle, Target::Circle)
@@ -819,10 +835,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("arc", "Arc", Icon::Arc, Target::Arc)
     },
     RegistryEntry {
-        tip: "Draw a regular polygon face",
+        tip: "Draw a polygon face by points; Tab: regular, inscribed or circumscribed (type 6s for 6 sides)",
         aliases: &["POL"],
         mcp: &["create_polygon"],
         ..tool("polygon", "Polygon", Icon::Polygon, Target::Polygon)
+    },
+    RegistryEntry {
+        tip: "Draw a freehand stroke: click, move, click; on a face it splits it",
+        aliases: &["FH"],
+        mcp: &["imprint_face"],
+        ..tool("freehand", "Freehand", Icon::Freehand, Target::Freehand)
     },
     RegistryEntry {
         tip: "Push or pull a face along its normal",
@@ -860,6 +882,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
         aliases: &["MI", "MM"],
         mcp: &["mirror_elements"],
         ..tool("mirror", "Mirror", Icon::Mirror, Target::Mirror)
+    },
+    RegistryEntry {
+        id: "flip_red",
+        label: "Flip Along Red",
+        icon: Icon::FlipAlong,
+        tip: "Flip the selection along the red (X) axis about its centre",
+        run: App(A::FlipAlong(0)),
+        ..E
+    },
+    RegistryEntry {
+        id: "flip_green",
+        label: "Flip Along Green",
+        icon: Icon::FlipAlong,
+        tip: "Flip the selection along the green (Y) axis about its centre",
+        run: App(A::FlipAlong(1)),
+        ..E
+    },
+    RegistryEntry {
+        id: "flip_blue",
+        label: "Flip Along Blue",
+        icon: Icon::FlipAlong,
+        tip: "Flip the selection along the blue (Z) axis about its centre",
+        run: App(A::FlipAlong(2)),
+        ..E
     },
     RegistryEntry {
         tip: "Align: pick the reference edge or face, then the edge or face to move",
@@ -2660,11 +2706,16 @@ pub const RIBBON: &[TabLayout] = &[
                     Large("line"),
                     Large("rectangle"),
                     Stack(&["circle", "arc", "polygon"]),
+                    Large("freehand"),
                 ],
             ),
             group(
                 "Edit",
-                &[Large("push_pull"), Stack(&["offset", "move", "eraser"])],
+                &[
+                    Large("push_pull"),
+                    Stack(&["offset", "move", "eraser"]),
+                    Stack(&["flip_red", "flip_green", "flip_blue"]),
+                ],
             ),
             group(
                 "Curves",
@@ -2889,6 +2940,7 @@ pub const TOOL_STRIP: &[Option<&str>] = &[
     Some("circle"),
     Some("arc"),
     Some("polygon"),
+    Some("freehand"),
     Some("push_pull"),
     None,
 ];

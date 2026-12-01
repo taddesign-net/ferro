@@ -29,6 +29,7 @@ pub fn is_drawing_tool(k: ToolKind) -> bool {
             | ToolKind::Circle
             | ToolKind::Arc
             | ToolKind::Polygon
+            | ToolKind::Freehand
             | ToolKind::PushPull
     )
 }
