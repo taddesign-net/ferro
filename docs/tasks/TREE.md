@@ -1234,15 +1234,23 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 
 Order: M7-25 first (priority), then M7-22..M7-24 close; M8-1 (the cut) before any M8-3..M8-5 code so the new algorithms are never public (ADR 0032 D5a). Research and spikes (M8-3.2, M8-4.2) may run earlier: they write docs and `spikes/` only. Verifier is never the author. Nothing on GitHub changes before the owner accepts ADR 0032.
 
-- [ ] **M8-1 Closed core, open extensions** ([ADR 0032](../decisions/0032-closed-core-open-extensions.md), Proposed: owner D1–D6) · no GitHub change until accepted
-  - [~] M8-1.1 coordinator: ADR 0032 with options A / B / C; on acceptance D-101, AGENTS.md ("open-source" → closed core, open extensions), team docs' owned paths marked closed / open @coordinator · branch `m7/coord-owner-1130`
+- [ ] **M8-1 Closed core, open extensions** ([ADR 0032](../decisions/0032-closed-core-open-extensions.md), Proposed: D2–D6 decided 2026-12-01 (format, Revit add-in, MCP open; cut after M7; freemium), D1 pending) · no GitHub change until accepted
+  - [~] M8-1.1 coordinator: ADR 0032 with options A / B / C / D (FSL-1.1 / BUSL-1.1), OpenBIM commitment, Trademark; on acceptance D-101, AGENTS.md ("open-source" → closed core, open extensions), team docs' owned paths marked closed / open @coordinator · branch `m7/coord-owner-1130`
   - [ ] M8-1.2 qa-release: licence audit of every dependency for closed distribution (`cargo deny` licences; `solidcore` git dependency checked explicitly; NOTICE file for MIT / Apache crates) · may start now (report only) · verify: kernel
     - accept: `cargo deny check licenses` config in the PR; a table of every non-MIT / Apache / BSD licence with its crate and the decision
   - [ ] M8-1.3 qa-release: private repository and the export: `scripts/export_open.py` (allow-list of open paths), CI guard failing on a closed path or a secret, `last-mpl-core` tag plan (blocked: ADR 0032 accepted) · verify: coordinator
-  - [ ] M8-1.4 interop: `ferro-format` crate (serde types of `.fro` and the change format, no algorithms) split from `ferro-core::model`, if owner D2 = open (blocked: ADR 0032 accepted) · verify: bim-model
-  - [ ] M8-1.5 ai-agents: `ferro-mcp` as a thin Ferro Link client buildable without the closed crates, if owner D4 = open; Python SDK tests against a binary Ferro (blocked: ADR 0032 accepted) · verify: qa-release
+  - [ ] M8-1.4 interop: `ferro-format` crate (serde types of `.fro` and the change format, no algorithms) split from `ferro-core::model` (owner D2 = open) (blocked: ADR 0032 accepted) · verify: bim-model
+  - [ ] M8-1.5 ai-agents: `ferro-mcp` as a thin Ferro Link client buildable without the closed crates (owner D4 = open); Python SDK tests against a binary Ferro (blocked: ADR 0032 accepted) · verify: qa-release
   - [ ] M8-1.6 qa-release: public CI on the open subset against binary releases; private CI unchanged; `Cargo.toml` licence fields (`LicenseRef-Ferro-EULA`, `publish = false`) (blocked: M8-1.3–.5) · verify: ai-agents
-  - [ ] M8-1.7 coordinator: README, CONTRIBUTING, AGENTS.md, team docs rewritten; ADR number clash (main's `0010-open-core-and-marketplace.md` vs this branch's `0010-workspace-ui.md`) renumbered at merge; EULA draft for the owner (blocked: ADR 0032 accepted)
+  - [ ] M8-1.7 coordinator: README, CONTRIBUTING, AGENTS.md, team docs rewritten; ADR number clash (main's `0010-open-core-and-marketplace.md` vs this branch's `0010-workspace-ui.md`) renumbered at merge; EULA draft for the owner, freemium (D6) (blocked: ADR 0032 accepted)
+  - [ ] M8-1.8 coordinator + owner: trademark (ADR 0032 §Trademark): clearance-search brief and filing brief for the IP attorney (Vietnam IP Office, then Madrid Protocol, classes 9 and 42; word mark and logo), `docs/legal/TRADEMARKS.md` policy draft; owner files · may start now (brief and draft only; not blocked by D1) · verify: app-ui (logo files in `brand/**`)
+- [ ] **M8-6 OpenBIM commitment** (ADR 0032 §OpenBIM commitment, applies to every option; each item needs its ADR before code) · order: .1 → (.2 ∥ .3 ∥ .4) → .5
+  - [ ] M8-6.1 coordinator: ADRs for IFC 4.3 import (concept mapping to Ferro elements, failure codes), BCF 3.0 (issues, viewpoints, GUIDs) and IDS 1.0 checking (report shape, `ferro-cli check` integration)
+  - [ ] M8-6.2 interop: IFC 4.3 export alongside today's IFC4 (schema switch, IFC 4.3 entities for site / infrastructure where used), validated with buildingSMART's validation service; certification gap list (blocked: M8-6.1) · verify: bim-model
+  - [ ] M8-6.3 interop + bim-model: IFC import (IFC4 and 4.3) to native elements where mapped, `Form` in its IFC category otherwise (blocked: M8-6.1) · verify: qa-release
+  - [ ] M8-6.4 interop + app-ui: BCF 3.0 file import / export, issue list panel, viewpoint restore (blocked: M8-6.1) · verify: qa-release
+  - [ ] M8-6.5 interop + qa-release: IDS 1.0 checker in the app and `ferro-cli check --ids` (blocked: M8-6.1) · verify: bim-model
+  - [ ] M8-6.6 qa-release: buildingSMART certification submission when M8-6.2 passes the validation service (owner approves fees) (blocked: M8-6.2)
 - [ ] **M8-2 New Project wizard** ([ADR 0033](../decisions/0033-new-project-wizard.md), Proposed) · order: .1 → .2 → (.3 ∥ .4) → .5 → .6
   - [~] M8-2.1 coordinator: ADR 0033; on acceptance D-102, glossary *New Project wizard*, *Project information* @coordinator · branch `m7/coord-owner-1130`
   - [ ] M8-2.2 bim-model: `ProjectInfo` fields of ADR 0033 §2 and `set_project_info` (one undo step), spec 03 (blocked: ADR 0033 accepted) · verify: interop
