@@ -47,6 +47,9 @@ address, author, status or issue date.
    `set_project_info` as one undo group; *Undo* after *Create* goes back to an empty
    document (as a template today).
 
+4. **Free** (ADR 0032 §Free forever): the wizard and project information are part of the
+   free tier.
+
 ## Alternatives considered
 
 - Free-form key / value project parameters only. Rejected: Revit users expect these names,

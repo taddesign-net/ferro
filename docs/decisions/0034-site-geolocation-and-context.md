@@ -75,8 +75,9 @@ and `SiteLocation` (latitude, longitude, elevation, UTC offset) since M5-24.
    trees (Meta / WRI canopy height). Each adopted source is pinned in a source table
    (`ferro-geo::sources`) with URL, licence, attribution text, max zoom and rate limit; a
    source whose terms forbid this use is not adopted, whatever its quality.
-7. **Closed or open** follows ADR 0032 (proposed there: `ferro-geo` closed, attribution and
-   source table public in the docs).
+7. **Closed or open, free or paid** (ADR 0032, accepted): `ferro-geo` is closed; the
+   attribution and source table are public in the docs. The site map and context are **free**
+   (they run on the user's machine against keyless public sources).
 
 ## Alternatives considered
 

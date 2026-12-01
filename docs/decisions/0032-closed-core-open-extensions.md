@@ -1,13 +1,14 @@
 # 0032. Closed core, open extensions
 
-- **Status:** Proposed (owner request 2026-11-30 C). Owner decided D2–D6 on 2026-12-01;
-  **D1 (the option) is pending**
-- **Date:** 2026-11-30, amended 2026-12-01 (Option D, OpenBIM commitment, Trademark)
-- **Supersedes (on acceptance):** §1 and the first alternative of "0010. Open core, paid
+- **Status:** Accepted (2026-12-01, owner decision: Option B; D2–D4 open, D5 (a), D6
+  freemium). **Execution is gated:** nothing changes on GitHub (no visibility change, no new
+  repository, no push of the cut) until the owner approves the execution step separately
+- **Date:** 2026-11-30, amended and accepted 2026-12-01
+- **Supersedes:** §1 and the first alternative of "0010. Open core, paid
   services and the plugin marketplace" on `main` (accepted 2026-11-24: "keep the core
   open"). That file shares number 0010 with this branch's `0010-workspace-ui.md`; the
   merge renumbers it (TREE M8-1.7).
-- **Affects:** D-101 (this ADR); `LICENSE`, `Cargo.toml` `license`, README §License,
+- **Affects:** D-101 (this ADR); `docs/legal/FREE-TIER.md` (new); `LICENSE`, `Cargo.toml` `license`, README §License,
   CONTRIBUTING, `docs/legal/CLA.md`, AGENTS.md ("open-source"), every team doc's owned
   paths; ADR 0005 (Python SDK), ADR 0009 (plugins), ADR 0007 (kernel), ADR 0026 (solver);
   CI (`.github/**`), packaging; `docs/legal/TRADEMARKS.md` (new), `brand/**`; IFC, BCF, IDS
@@ -45,6 +46,8 @@ Facts (checked 2026-11-30):
 
 ## Options
 
+Option D (source-available core) is under *Alternatives considered*.
+
 ### Option A: Closed engine, open everything around it
 
 - **Closed:** `ferro-core::{geom, topo, algo}` (math stays open as plain types), `ferro-kernel`,
@@ -58,7 +61,7 @@ Facts (checked 2026-11-30):
   reference engine must be maintained, and the model / command design (much of Ferro's
   value) stays public.
 
-### Option B: Closed product, open SDK (recommended)
+### Option B: Closed product, open SDK (chosen)
 
 - **Closed** (private repository): `ferro-core` (all layers), `ferro-kernel`, `ferro-snap`,
   `ferro-scene`, `ferro-app`, `ferro-cli`, `ferro-io` internals, `ferro-services` client,
@@ -89,49 +92,7 @@ Facts (checked 2026-11-30):
   algorithms stay open, which is the opposite of the owner's request, and closed crates
   still need a boundary inside the app.
 
-### Option D: Source-available core (FSL-1.1 or BUSL-1.1)
-
-The whole repository stays public and readable; the licence of **new** versions of the
-core changes from MPL-2.0 to a source-available licence that forbids competing commercial
-use and turns each release into an open-source licence after a delay. The extension
-surface of Option B stays MPL-2.0.
-
-- **FSL-1.1** (Functional Source License, Fair Source): any use is allowed except a
-  *Competing Use* (offering the software, or a substantially similar product or service,
-  commercially in competition with it); internal use, research, education and
-  professional services are allowed. Each release converts to **Apache-2.0** (variant
-  `FSL-1.1-ALv2`) or MIT (`FSL-1.1-MIT`) **two years** after it is published; the delay
-  and the competing-use text are fixed by the licence (no custom terms, which is why it
-  reads clearly). Conversion to MPL-2.0 is not a published variant: it would need a
-  modified licence text, so the ADR proposes `FSL-1.1-ALv2` if D is chosen.
-- **BUSL-1.1** (Business Source License): use is limited to what an *Additional Use
-  Grant* written by the licensor allows (for Ferro: "any use except offering a BIM
-  authoring product or hosted service that competes with Ferro"); each version converts
-  on its *Change Date* (at most four years, chosen per release, e.g. two) to a *Change
-  License* compatible with GPL-2.0-or-later, so **MPL-2.0 is allowed**. Custom grant text
-  is flexible but less predictable for users and lawyers.
-- Neither is an OSI open-source licence: Ferro could no longer call the core "open
-  source" (it would say "source available"); some Linux distributions and public bodies
-  exclude such code.
-
-**Option B compared with Option D**
-
-| | B: closed product, open SDK | D: source-available core (FSL / BUSL) |
-|---|---|---|
-| Clones selling a competing app | Stopped: no code after the cut | Stopped by licence for 2 years (FSL) / the Change Date (BUSL); needs enforcement |
-| Big tech reading the architecture and algorithms | Not possible after the cut (trade secret) | Possible at once; reimplementation (clean room) is legal; each release becomes Apache-2.0 / MPL-2.0 after the delay |
-| Lead time protected | Indefinite | Two years per release (a rolling lead) |
-| OpenBIM ethos, trust, audits | Through the open SDK, open `.fro` reader and open standards (below) | Strongest: every line is readable; regulators and universities can audit |
-| Outside agents and contributors | Work through MCP, Python, docs; no core pull requests | Read and patch the core (CLA kept); useful bug reports with code |
-| "Open source" label | Open SDK only | Not OSI open source anywhere in the core |
-| Mechanics | Private repo, export script and guard, `ferro-format` split, public CI on binaries | One repo; licence files, headers and `Cargo.toml` fields change; no export, no split needed (`ferro-format` still useful) |
-| Fork of the last MPL commit | Possible either way (tag `last-mpl-core`) | Possible either way; the HashiCorp → OpenTofu fork (2023) shows it happens when a popular MPL project relicenses |
-| Change later | B → D is easy (publish more) | D → B is hard for what was already published |
-
-A **hybrid** is possible: the core under D, and the new high-value algorithms (site /
-geodata, sun, wind, point cloud, auto-fold, ADR 0030 §8 kernel ops) closed as in B.
-
-## Decision (proposed: Option B; Option D, as `FSL-1.1-ALv2`, is the best alternative)
+## Decision: Option B, closed product, open SDK
 
 1. **Repositories.** A private repository `ktsdatpham/ferro-core-private` (name for the owner)
    holds the whole workspace as today and becomes the place where work happens. The public
@@ -162,13 +123,45 @@ geodata, sun, wind, point cloud, auto-fold, ADR 0030 §8 kernel ops) closed as i
    an `ARCHITECTURE-PUBLIC.md` describing only the extension surface.
 7. **Already-published code.** The last public commit before the cut is tagged
    `last-mpl-core` and stays available; the README says so plainly.
-8. **If D1 = D** instead: no private repository and no export script (§1, §4 drop); the
-   core paths get `LICENSE-FSL` (or `LICENSE-BUSL`) and SPDX headers `FSL-1.1-ALv2`, the
-   SDK paths keep `LICENSE` (MPL-2.0) and a `LICENSING.md` maps paths to licences; every
-   release states its conversion date; §2 (EULA) covers only the signed binaries and
-   services; §3, §5–§7 stay.
+8. **Timing (D5 a).** The cut happens after M7 closes on `main` and before any M8 site or
+   analysis code is written, so the new algorithms are never published under MPL-2.0.
+9. **Execution gate.** Accepting this ADR approves the design, not the execution. The
+   private repository, the export, the public README change and every push that carries the
+   cut wait for a separate owner approval of the execution step (TREE M8-1.9). Until then work
+   may prepare scripts, drafts and docs on branches only.
 
-## OpenBIM commitment (applies to every option)
+## Free forever (the freemium promise)
+
+Ferro is freemium (D6). The free tier is a promise, not a trial: SketchUp Make was free for
+years, was then replaced by a web-only free version and later a subscription, and its users
+lost the desktop app they relied on. Ferro writes its promise into the EULA and a public page
+(`docs/legal/FREE-TIER.md`) so it cannot be withdrawn later.
+
+1. **Free forever, in the desktop app, offline, with no account and no time limit:**
+   - every modelling and drawing tool, every element category, Forms and freeform editing,
+     families and the packaged library, the family editor;
+   - every view type, sheets, annotations, schedules, printing and PDF / image export when
+     they exist, with no watermark and no model-size limit;
+   - opening and saving `.fro` (every released version), IFC import / export, BCF, IDS,
+     glTF / OBJ export, the Revit add-in and Ferro Link;
+   - the AI Console with local AI (ADR 0031) and bring-your-own agents through MCP; the
+     Python SDK and installing plugins from anywhere (ADR 0009);
+   - analysis that runs on the user's machine (sun, wind, point cloud) when it ships;
+   - commercial use (unlike SketchUp's free versions, which were non-commercial).
+2. **Paid** (main's ADR 0010 §2): what costs Ferro money to run or support: account-based
+   cloud sync and collaboration, hosted AI agents and credits, heavy cloud compute (render,
+   energy, large point clouds), enterprise features (SSO, admin, audit), priority support,
+   and the marketplace commission on paid plugins.
+3. **Rules that keep the promise:**
+   - a feature on the free list never moves to paid; the list only grows;
+   - a new feature is classified free or paid in its ADR, by the rule above (local and
+     single-user is free; what needs Ferro's servers or staff may be paid);
+   - the free tier never needs an internet connection or an account to open, edit or save
+     local files;
+   - if the free tier ever ends, the last free version keeps working under a perpetual
+     licence, and the open `ferro-format` reader keeps every file readable.
+
+## OpenBIM commitment
 
 Closing or restricting the core never closes the user's data or the standards. Ferro
 commits to:
@@ -189,9 +182,9 @@ commits to:
 Each item gets its own leaf, and IFC import and IDS checking each need their own ADR
 before code (concept mapping, failure codes).
 
-## Trademark (applies to every option)
+## Trademark
 
-The licence protects code; the name protects the product. No licence above grants
+The licence protects code; the name protects the product. Neither MPL-2.0 nor the EULA grants
 trademark rights (MPL-2.0 §2.3 says so explicitly), so a fork may use the code its licence
 allows but not the name.
 
@@ -207,17 +200,14 @@ allows but not the name.
    *Ferro* in a product or company name needs written permission.
 3. The README, the app's About box and the installers carry "Ferro and the Ferro logo are
    trademarks of <owner>".
-## Owner decisions
+## Owner decisions (all decided 2026-12-01)
 
-- **D1. Pending.** Option A, B (recommended), C, D (FSL-1.1-ALv2 or BUSL-1.1), or the
-  hybrid of D and B. The owner's concerns: the OpenBIM ethos, clones, big tech.
-- **D2. Decided 2026-12-01: open.** `ferro-format` (`.fro` reader / writer) is open.
-- **D3. Decided 2026-12-01: open.** The Revit add-in is open.
-- **D4. Decided 2026-12-01: open.** `ferro-mcp` is open as a Ferro Link client.
-- **D5. Decided 2026-12-01: (a).** The cut happens after M7 closes on `main` and before any
-  M8 site / analysis code, so the new algorithms are never public under MPL-2.0.
-- **D6. Decided 2026-12-01: freemium.** The app is free to use; paid services (main's ADR
-  0010) bring revenue; the EULA (or, under D, the licence plus the binary EULA) says so.
+- **D1: Option B.** Closed product, open SDK.
+- **D2: open.** `ferro-format` (`.fro` reader / writer).
+- **D3: open.** The Revit add-in.
+- **D4: open.** `ferro-mcp` as a Ferro Link client.
+- **D5: (a).** The cut after M7 closes, before M8 code.
+- **D6: freemium**, with the free-forever promise above.
 
 ## Alternatives considered
 
@@ -225,6 +215,51 @@ allows but not the name.
   already have it, and MPL-2.0 grants cannot be withdrawn; it only breaks links.
 - **AGPL for the core plus a commercial licence.** Not what the owner asked (closed, not
   copyleft); stays possible via the CLA.
+
+### Option D: source-available core (FSL-1.1 or BUSL-1.1), rejected
+
+**Rejected by the owner (2026-12-01):** competitors could read the core algorithms and the
+architecture at once and reimplement them legally; the licence only delays commercial use.
+Kept for the record:
+
+The whole repository stays public and readable; the licence of **new** versions of the
+core changes from MPL-2.0 to a source-available licence that forbids competing commercial
+use and turns each release into an open-source licence after a delay. The extension
+surface of Option B stays MPL-2.0.
+
+- **FSL-1.1** (Functional Source License, Fair Source): any use is allowed except a
+  *Competing Use* (offering the software, or a substantially similar product or service,
+  commercially in competition with it); internal use, research, education and
+  professional services are allowed. Each release converts to **Apache-2.0** (variant
+  `FSL-1.1-ALv2`) or MIT (`FSL-1.1-MIT`) **two years** after it is published; the delay
+  and the competing-use text are fixed by the licence (no custom terms, which is why it
+  reads clearly). Conversion to MPL-2.0 is not a published variant: it would need a
+  modified licence text, so D would have used `FSL-1.1-ALv2`.
+- **BUSL-1.1** (Business Source License): use is limited to what an *Additional Use
+  Grant* written by the licensor allows (for Ferro: "any use except offering a BIM
+  authoring product or hosted service that competes with Ferro"); each version converts
+  on its *Change Date* (at most four years, chosen per release, e.g. two) to a *Change
+  License* compatible with GPL-2.0-or-later, so **MPL-2.0 is allowed**. Custom grant text
+  is flexible but less predictable for users and lawyers.
+- Neither is an OSI open-source licence: Ferro could no longer call the core "open
+  source" (it would say "source available"); some Linux distributions and public bodies
+  exclude such code.
+
+**Option B compared with Option D**
+
+| | B: closed product, open SDK | D: source-available core (FSL / BUSL) |
+|---|---|---|
+| Clones selling a competing app | Stopped: no code after the cut | Stopped by licence for 2 years (FSL) / the Change Date (BUSL); needs enforcement |
+| Big tech reading the architecture and algorithms | Not possible after the cut (trade secret) | Possible at once; reimplementation (clean room) is legal; each release becomes Apache-2.0 / MPL-2.0 after the delay |
+| Lead time protected | Indefinite | Two years per release (a rolling lead) |
+| OpenBIM ethos, trust, audits | Through the open SDK, open `.fro` reader and open standards (below) | Strongest: every line is readable; regulators and universities can audit |
+| Outside agents and contributors | Work through MCP, Python, docs; no core pull requests | Read and patch the core (CLA kept); useful bug reports with code |
+| "Open source" label | Open SDK only | Not OSI open source anywhere in the core |
+| Mechanics | Private repo, export script and guard, `ferro-format` split, public CI on binaries | One repo; licence files, headers and `Cargo.toml` fields change; no export, no split needed (`ferro-format` still useful) |
+| Fork of the last MPL commit | Possible either way (tag `last-mpl-core`) | Possible either way; the HashiCorp → OpenTofu fork (2023) shows it happens when a popular MPL project relicenses |
+| Change later | B → D is easy (publish more) | D → B is hard for what was already published |
+
+A hybrid (core under D, new algorithms closed) was rejected with D.
 
 ## Consequences
 
@@ -234,4 +269,5 @@ allows but not the name.
 - Agents lose nothing in the private repo; outside agents work through MCP, Python and
   the docs of the open surface.
 - Every new crate states closed or open in its ADR from now on.
-- OpenBIM work (TREE M8-6) and the trademark filing (M8-1.8) start whatever D1 is.
+- OpenBIM work (TREE M8-6) and the trademark filing (M8-1.8) do not depend on the cut.
+- Every new feature ADR states free or paid (§Free forever 3).

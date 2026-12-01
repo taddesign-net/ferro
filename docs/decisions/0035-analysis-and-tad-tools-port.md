@@ -78,8 +78,9 @@ Inventory of `~/Projects/tad-tools` (2026-11-30, read-only):
    `ferro-cli check`; later, when sheets exist: sheets, printing, PDF, shop drawings; not
    ported: KeyLockCeiling (vendor product), Revit-only fixes, the AI assistant (Ferro has
    its own, ADR 0010)).
-8. **Closed or open** follows ADR 0032 (proposed there: `ferro-analysis`,
-   `ferro-pointcloud` closed).
+8. **Closed or open, free or paid** (ADR 0032, accepted): `ferro-analysis` and
+   `ferro-pointcloud` are closed. Analysis that runs on the user's machine is **free**;
+   cloud runs of large wind cases or large point clouds, if ever offered, are paid services.
 
 ## Alternatives considered
 
