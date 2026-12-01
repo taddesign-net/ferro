@@ -1219,6 +1219,7 @@ UI script driver (ADR 0023, dev and QA only): with `FERRO_UI_SCRIPT` set, the ap
 - fn `ScriptRun::raw_input` — Replace the OS's user input of this frame with the script's.
 - fn `ScriptRun::after_frame` — Advance the script after the frame was laid out.
 - fn `ScriptRun::on_exit` — The window is closing: a script that did not finish fails.
+- fn `copy_name` — The file name of the `n`-th opened copy (from 1) of fixture `name`:
 - fn `save_png` — Write `img` as an RGBA PNG.
 
 ### `ferro_app::ui_script::exercise`
