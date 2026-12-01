@@ -22,6 +22,7 @@ mod geometry;
 mod mep;
 mod method;
 mod solid;
+pub mod sub;
 
 pub use curves::CurveOptions;
 pub use draw_plane::DrawPlane;
