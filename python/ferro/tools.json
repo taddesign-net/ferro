@@ -868,7 +868,7 @@
       "name": "set_category"
     },
     {
-      "description": "Switch where an element's geometry comes from. 'direct': freeze a parametric wall / floor so it can be edited freely like a SketchUp group (keeps category, type, parameters; hosted doors / windows freeze with it). 'parametric': turn a directly edited wall (rectangular box) or floor (flat slab with vertical sides) back into a parametric one, using a type of the same thickness; fails with ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element, changed}.",
+      "description": "Switch where an element's geometry comes from. 'direct': freeze a parametric wall, floor, roof, ceiling, column, beam, foundation, stair or railing so it can be edited freely like a SketchUp group (keeps category, type, level and parameters; quantities then come from the solid). Elements shaped by their host freeze with it in the same step: doors, windows, openings and wall foundations of a wall; railings of a stair or floor. Family instances and MEP curves are refused. 'parametric': turn a directly edited wall (rectangular box) or floor (flat slab with vertical sides) back into a parametric one, using a type of the same thickness; other categories have no parametric form yet. Fails with ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element, changed}.",
       "inputSchema": {
         "properties": {
           "element": {
