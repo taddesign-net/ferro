@@ -35,7 +35,8 @@ pub(crate) fn fixes() -> &'static Result<(), String> {
 /// onto `a` at `VERTEX_TOL`, D-06), runs the boolean on a thread with a
 /// 64 MiB stack, reads solidcore's per-face history for both operands, and
 /// assembles the result with [`assemble_kernel_result`] (vertex and
-/// coplanar merge at Ferro tolerances, `a`'s ids kept). solidcore errors and
+/// coplanar merge at Ferro tolerances, `a`'s ids kept), then adds `b`'s
+/// curve edges that survive. solidcore errors and
 /// panics come back as `ferro.kernel.*` codes, never as panics.
 /// Deterministic: the same operands give the same result.
 #[derive(Debug, Clone, Copy, Default)]
@@ -151,13 +152,15 @@ impl Kernel for SolidcoreKernel {
         if let Err(e) = fixes() {
             return Err(failed(format!("upstream fixes refused: {e}")));
         }
-        let b = snap_body_to_body(b, a)
+        let snapped = snap_body_to_body(b, a)
             .map_err(|e| KernelError::new(KernelError::NOT_SOLID, e.to_string()))?;
         let ra = body_to_record(a)?;
-        let rb = body_to_record(&b)?;
+        let rb = body_to_record(&snapped)?;
         let faces =
             on_kernel_thread(move || run_boolean(op, ra.brep, rb.brep, ra.faces, rb.faces))?;
-        assemble_kernel_result(a, &faces)
+        let mut result = assemble_kernel_result(a, &faces)?;
+        result.keep_tool_curve_edges(b, &snapped);
+        Ok(result)
     }
 
     fn sweep_profile_rail(
