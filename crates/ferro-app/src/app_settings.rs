@@ -70,6 +70,34 @@ pub struct AppSettings {
     /// ADR 0012 §2): a tool opens on it.
     #[serde(default)]
     pub tool_methods: std::collections::BTreeMap<String, String>,
+    /// View Cube preferences (ADR 0028 §2).
+    #[serde(default)]
+    pub view_cube: ViewCubeSettings,
+}
+
+/// The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ViewCubeSettings {
+    /// Draw the compass ring under the cube (*Show Compass*).
+    #[serde(default = "yes")]
+    pub show_compass: bool,
+    /// *Set View as Front*: view key (`#<view id>`, `default` for the
+    /// unsaved 3D view) → radians the cube's FRONT is turned about Z.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub fronts: std::collections::BTreeMap<String, f64>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for ViewCubeSettings {
+    fn default() -> Self {
+        ViewCubeSettings {
+            show_compass: true,
+            fronts: Default::default(),
+        }
+    }
 }
 
 /// A saved camera pose: the View Cube's Home view.

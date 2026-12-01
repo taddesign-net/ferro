@@ -173,6 +173,7 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 - fn `OrbitStyle::label` — UI label.
 - struct `RecentProject` — A project opened or saved recently (Start screen list).
 - struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
+- struct `ViewCubeSettings` — The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.
 - struct `HomeView` — A saved camera pose: the View Cube's Home view.
 - fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
 - fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
@@ -185,13 +186,18 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 
 Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32` offsets from `origin`, picking and snapping stay in `f64`.
 
+- const `TOP_PITCH_DEG` — Pitch of Top / Bottom views, degrees (as the Ribbon's Top view).
+- const `VERTICAL_DEG` — Views this close to straight down / up (degrees) count as Top / Bottom.
 - struct `OrbitCamera`
 - fn `OrbitCamera::eye`
+- fn `OrbitCamera::axes` — Unit screen right, screen up and eye direction (from the target
+- fn `OrbitCamera::roll_for_up` — The roll (radians) that makes `up` the screen up for this yaw and
+- fn `OrbitCamera::look_along` — Turn so the eye lies along `eye_dir` from the target (the view looks
 - fn `OrbitCamera::orbit`
 - fn `OrbitCamera::pan` — Pan by screen pixels.
 - fn `OrbitCamera::zoom` — Zoom by a factor (> 1 = closer), moving towards `focus` when given.
 - fn `OrbitCamera::zoom_extents`
-- fn `OrbitCamera::set_view`
+- fn `OrbitCamera::set_view` — Turn to a yaw / pitch (degrees), upright (roll 0).
 - fn `OrbitCamera::view_proj` — View-projection relative to `origin`, for a viewport aspect.
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
@@ -1091,20 +1097,39 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 
 ### `ferro_app::ui::view_cube`
 
-The View Cube (glossary, ADR 0010 §6), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
+The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
 
 - type `CubeDir` — A cube direction: each component −1, 0 or 1, not all 0. A face has one
-- fn `hit_test` — The face, edge or corner of the cube under a screen offset `local`
-- fn `target_view` — The camera yaw and pitch (radians) looking from cube direction `dir`
-- fn `dir_name` — Human name of a cube direction, for tooltips ("Top", "Front Right",
+- fn `target_view` — The camera yaw and pitch (radians, cube space) looking from cube
+- fn `dir_name` — Human name of a cube direction, for tooltips and the *Orient to a
+- fn `all_dirs` — The 26 cube directions: faces, then edges, then corners.
 - struct `Pose` — A camera pose the View Cube animates between.
 - fn `Pose::of` — The pose of `cam`.
 - fn `Pose::apply` — Put `cam` in this pose (projection unchanged).
 - fn `Pose::lerp` — The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
 - fn `cancel_animation` — Stop a running View Cube animation (the user took the camera).
 - fn `animating` — Is a View Cube camera animation running? (The UI script driver's
-- fn `go_home` — Go to the Home view, animated.
-- fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons)
+- fn `go_home` — *Go Home*: the Home view, animated.
+- fn `locked_to_selection` — Is *Lock to Selection* on?
+- fn `toggle_lock_to_selection` — *Lock to Selection*: orbiting and cube clicks centre on the selection.
+- fn `turn_to` — Click a face, edge or corner, or *Orient to a Direction*: animate to
+- enum `Side` — A side of the face-on cube on screen.
+- fn `turn_adjacent` — A face-on triangle: turn to the adjacent face on `side`.
+- fn `roll_view` — A roll arrow: roll the view 90° about the view direction.
+- fn `set_orthographic` — *Perspective* / *Orthographic*: the active camera's projection.
+- fn `set_home` — *Set Current View as Home*.
+- fn `set_front` — *Set View as Front*: the cube's FRONT faces the current view direction
+- fn `reset_front` — *Reset Front*: FRONT faces −Y again in the active view.
+- fn `toggle_compass` — *Show Compass*.
+- fn `orient_to_view` — *Orient to View*: look along view `id` (plan, section or 3D), framed on
+- fn `start_orient_to_plane` — *Orient to a Plane…*: the next viewport click picks a face, a reference
+- fn `orient_pending` — Is an *Orient to a Plane* pick waiting for a viewport click?
+- fn `cancel_orient` — Stop waiting for an *Orient to a Plane* pick.
+- fn `facing_plane` — The camera looking square at the plane through `point` with normal `n`
+- fn `orient_pick` — The viewport click of an *Orient to a Plane* pick: `snap` is what lies
+- fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
+- fn `open_options` — *Options…*: the cube's options window.
+- fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
 - fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:

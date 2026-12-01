@@ -469,6 +469,18 @@ impl FerroApp {
         self.last_snap = snap_res;
         let connector = self.connector_snap(hover, &fc, ray);
 
+        // View Cube *Orient to a Plane*: this click picks the plane, not
+        // the tool.
+        let orienting = super::view_cube::orient_pending(&ctx);
+        if orienting {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                super::view_cube::cancel_orient(&ctx);
+            } else if primary_free && resp.clicked_by(PointerButton::Primary) {
+                let datum = hover.and_then(|p| overlay_pick(&overlay_hits, p));
+                super::view_cube::orient_pick(self, &ctx, snap_res, datum);
+            }
+        }
+
         // Window (left→right: fully inside) / crossing (right→left: touching)
         // selection while no command runs.
         let mut sel_rect: Option<(Rect, bool)> = None;
@@ -553,6 +565,7 @@ impl FerroApp {
         let shift = ctx.input(|i| i.modifiers.shift);
         let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
         if primary_free
+            && !orienting
             && !double_click
             && resp.clicked_by(PointerButton::Primary)
             && !ctx.input(|i| i.modifiers.alt)
@@ -593,8 +606,9 @@ impl FerroApp {
             let under = under_raw;
             if double_click {
                 double_clicked = under;
-            } else if !primary_free {
-                // An edit handle has the pointer.
+            } else if !primary_free || orienting {
+                // An edit handle or an *Orient to a Plane* pick has the
+                // pointer.
             } else if resp.double_clicked_by(PointerButton::Primary)
                 || (self.tool.kind.has_methods() && raw_double)
             {

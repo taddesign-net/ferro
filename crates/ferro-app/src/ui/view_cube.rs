@@ -1,30 +1,39 @@
-//! The View Cube (glossary, ADR 0010 §6), top right of the viewport, and
-//! its orbit settings (`app.settings.orbit_style`, saved with
+//! The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the
+//! viewport, and its orbit settings (`app.settings.orbit_style`, saved with
 //! `app.settings.save()`).
 //!
-//! The cube is drawn with the camera's orientation (Ferro is Z up; FRONT
-//! faces −Y, RIGHT faces +X, TOP faces +Z) above a compass ring (N = +Y).
-//! Its 6 faces, 12 edges and 8 corners are clickable: each turns the
-//! camera, animated, to look from that direction. Dragging the cube
-//! orbits, dragging the ring turns about the vertical. The house button
-//! goes to the Home view; the small menu holds the `OrbitStyle`,
-//! Perspective / Parallel and *Set current view as Home*.
+//! The cube is a small box drawn in its own fixed perspective from the
+//! camera's rotation (Ferro is Z up; FRONT faces −Y, RIGHT faces +X, TOP
+//! faces +Z), over a compass ring (N = +Y). [`Basis::project`] draws it and
+//! [`Basis::on_plane`] inverts the same projection for hit testing, so what
+//! lights up is what a click picks. Its 6 faces, 12 edges and 8 corners
+//! turn the camera, animated. Face-on, four triangles turn to the adjacent
+//! face and two arrows roll the view. Dragging the cube orbits, dragging the
+//! ring turns about the vertical. The house button goes Home; right-click
+//! (or the ▾ button) opens Revit's ViewCube menu; the switch under the ring
+//! picks the `OrbitStyle`.
 //!
 //! [`navigate`] maps mouse drags to camera moves per `OrbitStyle`; the
 //! viewport calls it.
 
 use crate::app::FerroApp;
 use crate::app_settings::{HomeView, OrbitStyle};
-use crate::camera::OrbitCamera;
+use crate::camera::{OrbitCamera, TOP_PITCH_DEG};
 use crate::scene;
 use eframe::egui::{
     self, Color32, Id, Mesh, PointerButton, Pos2, Rect, Response, Sense, Shape, Stroke, Vec2,
 };
-use ferro_core::{Point3, Vec3};
+use ferro_core::model::view::ViewType;
+use ferro_core::model::ElementBody;
+use ferro_core::{BoundingBox3, ElementId, Point3, Vec3};
+use ferro_snap::SnapResult;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-/// Half the cube's edge on screen, points.
-const HALF: f32 = 22.0;
+/// Half the cube's edge on screen at its centre, points.
+const HALF: f32 = 20.0;
+/// The cube's eye: 3.5 cube sizes (7 half-edges) from its centre, so the
+/// cube fills about a 30° field of view (ADR 0028 §1).
+const EYE: f64 = 7.0;
 /// Inner and outer radius of the compass ring, in half-edges.
 const RING_IN: f64 = 1.5;
 const RING_OUT: f64 = 1.85;
@@ -32,17 +41,29 @@ const RING_OUT: f64 = 1.85;
 const RING_Z: f64 = -1.0;
 /// Face coordinates beyond this (of 1) are edge or corner cells.
 const EDGE_BAND: f64 = 0.6;
-/// Faces seen more edge-on than this (cosine) are neither drawn nor hit.
+/// Faces seen more edge-on than this (cosine past the eye) are neither
+/// drawn nor hit.
 const MIN_FACING: f64 = 0.02;
+/// A view this close to a face normal (cosine) is face-on: triangles and
+/// roll arrows show.
+const FACE_ON_COS: f64 = 0.9998;
+/// Distance of the adjacent-face triangles from the centre, half-edges.
+const TRI_AT: f32 = 1.62;
+/// Radius of the roll arrows' arc, half-edges.
+const ROLL_R: f32 = 1.7;
 /// Camera animation length, seconds.
 const ANIM_SECS: f64 = 0.3;
-/// Pitch of the Top / Bottom views, degrees (as the ribbon's Top view).
-const TOP_PITCH_DEG: f64 = 89.9;
 /// Default Home view orientation, degrees (as the ribbon's Iso view).
 const HOME_YAW_DEG: f64 = -60.0;
 const HOME_PITCH_DEG: f64 = 30.0;
 /// Gap between the cube's box and the viewport edge, points.
 const MARGIN: f32 = 10.0;
+/// Half the side of the square holding cube, ring, Home and ▾, points.
+const REACH: f32 = 2.45 * HALF;
+/// The orbit style switch under the ring: top offset from the cube centre
+/// and size, points.
+const SWITCH_TOP: f32 = REACH + 4.0;
+const SWITCH_SIZE: Vec2 = Vec2::new(96.0, 16.0);
 
 /// A cube direction: each component −1, 0 or 1, not all 0. A face has one
 /// non-zero component, an edge two, a corner three.
@@ -54,21 +75,36 @@ fn dot(a: V3, b: V3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
+fn add(a: V3, b: V3, k: f64) -> V3 {
+    [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 }
 
 fn f(d: CubeDir) -> V3 {
     [d[0] as f64, d[1] as f64, d[2] as f64]
 }
 
-/// Camera axes for a yaw / pitch: `right`, screen `up`, and `eye` (from
-/// the target towards the eye). Matches [`OrbitCamera::view_proj`],
-/// including straight down / up views.
+fn v3(v: Vec3) -> V3 {
+    [v.x, v.y, v.z]
+}
+
+/// The cube direction of the axis `v` lies nearest to.
+fn snap_axis(v: V3) -> CubeDir {
+    let k = (0..3)
+        .max_by(|a, b| v[*a].abs().total_cmp(&v[*b].abs()))
+        .unwrap_or(2);
+    let mut d = [0i8; 3];
+    d[k] = if v[k] < 0.0 { -1 } else { 1 };
+    d
+}
+
+/// `v` (cube space) turned by `front` radians about Z into model space.
+fn to_model(v: V3, front: f64) -> Vec3 {
+    let (s, c) = front.sin_cos();
+    Vec3::new(v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
+}
+
+/// The cube's camera: screen `right`, screen `up` and `eye` (from the cube
+/// centre towards the eye) in cube space, from [`OrbitCamera::axes`].
 #[derive(Debug, Clone, Copy)]
 struct Basis {
     right: V3,
@@ -77,19 +113,63 @@ struct Basis {
 }
 
 impl Basis {
-    fn new(yaw: f64, pitch: f64) -> Basis {
-        let (cp, sp) = (pitch.cos(), pitch.sin());
-        let eye = [cp * yaw.cos(), cp * yaw.sin(), sp];
-        // (−eye) × Z, normalised: independent of pitch, so it also holds
-        // looking straight down.
-        let right = [-yaw.sin(), yaw.cos(), 0.0];
-        let up = cross(eye, right);
-        Basis { right, up, eye }
+    fn new(yaw: f64, pitch: f64, roll: f64) -> Basis {
+        let cam = OrbitCamera {
+            yaw,
+            pitch,
+            roll,
+            ..Default::default()
+        };
+        let (r, u, e) = cam.axes();
+        Basis {
+            right: v3(r),
+            up: v3(u),
+            eye: v3(e),
+        }
     }
 
-    /// Screen offset of a cube-space point, in half-edges (y down).
+    /// The cube of `cam` whose FRONT is turned `front` radians about Z.
+    fn of(cam: &OrbitCamera, front: f64) -> Basis {
+        Basis::new(cam.yaw - front, cam.pitch, cam.roll)
+    }
+
+    /// Screen offset of a cube-space point, in half-edges at the cube's
+    /// centre plane (y down): the cube's fixed perspective.
     fn project(&self, p: V3) -> Vec2 {
-        Vec2::new(dot(p, self.right) as f32, -dot(p, self.up) as f32)
+        let k = EYE / (EYE - dot(p, self.eye)).max(0.1);
+        Vec2::new(
+            (dot(p, self.right) * k) as f32,
+            (-dot(p, self.up) * k) as f32,
+        )
+    }
+
+    /// Where the eye ray through screen offset `s` meets the plane
+    /// `n · x = c`: ray parameter and point. The inverse of
+    /// [`Basis::project`]; `None` when parallel or behind the eye.
+    fn on_plane(&self, s: Vec2, n: V3, c: f64) -> Option<(f64, V3)> {
+        let e = add([0.0; 3], self.eye, EYE);
+        let p = add(add([0.0; 3], self.right, s.x as f64), self.up, -s.y as f64);
+        let d = add(p, e, -1.0);
+        let den = dot(n, d);
+        if den.abs() < 1e-12 {
+            return None;
+        }
+        let t = (c - dot(n, e)) / den;
+        (t > 0.0).then(|| (t, add(e, d, t)))
+    }
+
+    /// How far the eye lies outside the plane of the face with normal `n`
+    /// (> 0: the face is seen from outside).
+    fn facing(&self, n: V3) -> f64 {
+        dot(n, self.eye) - 1.0 / EYE
+    }
+
+    /// The face looked at square on, if any.
+    fn face_on(&self) -> Option<CubeDir> {
+        FACES
+            .iter()
+            .map(|fc| fc.n)
+            .find(|n| dot(f(*n), self.eye) > FACE_ON_COS)
     }
 }
 
@@ -144,12 +224,7 @@ const FACES: [Face; 6] = [
 impl Face {
     /// Cube-space point at face coordinates `(u, v)` ∈ [−1, 1]².
     fn at(&self, u: f64, v: f64) -> V3 {
-        let (n, a, b) = (f(self.n), f(self.a), f(self.b));
-        [
-            n[0] + a[0] * u + b[0] * v,
-            n[1] + a[1] * u + b[1] * v,
-            n[2] + a[2] * u + b[2] * v,
-        ]
+        add(add(f(self.n), f(self.a), u), f(self.b), v)
     }
 
     /// Screen points (half-edges) of the face-coordinate rectangle
@@ -161,6 +236,15 @@ impl Face {
             b.project(self.at(u1, v1)),
             b.project(self.at(u0, v1)),
         ]
+    }
+
+    /// The region (face, edge or corner) of face cell `(su, sv)`.
+    fn region(&self, su: i8, sv: i8) -> CubeDir {
+        let mut d = [0i8; 3];
+        for (k, dk) in d.iter_mut().enumerate() {
+            *dk = self.n[k] + su * self.a[k] + sv * self.b[k];
+        }
+        d
     }
 }
 
@@ -184,45 +268,38 @@ fn cell_range(c: i8) -> (f64, f64) {
     }
 }
 
-/// The face, edge or corner of the cube under a screen offset `local`
-/// from the cube's centre, in half-edges (y down), for a camera at `yaw`,
-/// `pitch` (radians). `None` when the offset misses the cube.
-pub(crate) fn hit_test(yaw: f64, pitch: f64, local: Vec2) -> Option<CubeDir> {
-    let b = Basis::new(yaw, pitch);
-    let mut best: Option<(f64, CubeDir)> = None;
-    for face in &FACES {
-        let facing = dot(f(face.n), b.eye);
-        if facing <= MIN_FACING {
+/// The face hit (index in [`FACES`]) and the region under screen offset
+/// `local` from the cube's centre (half-edges, y down). Only faces seen
+/// from outside are tested; the nearest hit wins.
+fn hit_face(b: &Basis, local: Vec2) -> Option<(usize, CubeDir)> {
+    let mut best: Option<(f64, usize, CubeDir)> = None;
+    for (i, face) in FACES.iter().enumerate() {
+        if b.facing(f(face.n)) <= MIN_FACING {
             continue;
         }
-        let c = b.project(f(face.n));
-        let ax = b.project(f(face.a));
-        let bx = b.project(f(face.b));
-        let det = (ax.x * bx.y - ax.y * bx.x) as f64;
-        if det.abs() < 1e-6 {
+        let Some((t, x)) = b.on_plane(local, f(face.n), 1.0) else {
             continue;
-        }
-        let q = local - c;
-        let u = (q.x * bx.y - q.y * bx.x) as f64 / det;
-        let v = (ax.x * q.y - ax.y * q.x) as f64 / det;
+        };
+        let (u, v) = (dot(x, f(face.a)), dot(x, f(face.b)));
         if u.abs() > 1.0 + 1e-6 || v.abs() > 1.0 + 1e-6 {
             continue;
         }
-        let (su, sv) = (cell(u), cell(v));
-        let mut d = [0i8; 3];
-        for (k, dk) in d.iter_mut().enumerate() {
-            *dk = face.n[k] + su * face.a[k] + sv * face.b[k];
-        }
-        if best.is_none_or(|(bf, _)| facing > bf) {
-            best = Some((facing, d));
+        if best.is_none_or(|(bt, _, _)| t < bt) {
+            best = Some((t, i, face.region(cell(u), cell(v))));
         }
     }
-    best.map(|(_, d)| d)
+    best.map(|(_, i, d)| (i, d))
 }
 
-/// The camera yaw and pitch (radians) looking from cube direction `dir`
-/// towards the centre. Top and Bottom keep the current yaw rounded to a
-/// quarter turn, so the plan does not spin.
+/// The face, edge or corner of the cube under a screen offset `local` from
+/// the cube's centre, in half-edges (y down). `None` when it misses.
+fn hit_test(b: &Basis, local: Vec2) -> Option<CubeDir> {
+    hit_face(b, local).map(|(_, d)| d)
+}
+
+/// The camera yaw and pitch (radians, cube space) looking from cube
+/// direction `dir` towards the centre. Top and Bottom keep the current yaw
+/// rounded to a quarter turn, so the plan does not spin.
 pub(crate) fn target_view(dir: CubeDir, current_yaw: f64) -> (f64, f64) {
     let d = f(dir);
     let h = d[0].hypot(d[1]);
@@ -235,8 +312,8 @@ pub(crate) fn target_view(dir: CubeDir, current_yaw: f64) -> (f64, f64) {
     }
 }
 
-/// Human name of a cube direction, for tooltips ("Top", "Front Right",
-/// "Top Front Left").
+/// Human name of a cube direction, for tooltips and the *Orient to a
+/// Direction* menu ("Top", "Front Right", "Top Front Left").
 pub(crate) fn dir_name(dir: CubeDir) -> String {
     let mut parts = Vec::new();
     match dir[2] {
@@ -257,6 +334,22 @@ pub(crate) fn dir_name(dir: CubeDir) -> String {
     parts.join(" ")
 }
 
+/// The 26 cube directions: faces, then edges, then corners.
+pub(crate) fn all_dirs() -> Vec<CubeDir> {
+    let mut v: Vec<CubeDir> = Vec::with_capacity(26);
+    for x in -1i8..=1 {
+        for y in -1i8..=1 {
+            for z in -1i8..=1 {
+                if [x, y, z] != [0, 0, 0] {
+                    v.push([x, y, z]);
+                }
+            }
+        }
+    }
+    v.sort_by_key(|d| d.iter().filter(|c| **c != 0).count());
+    v
+}
+
 /// `a` minus `b`, wrapped into (−π, π].
 fn angle_diff(a: f64, b: f64) -> f64 {
     let mut d = (a - b) % TAU;
@@ -275,6 +368,8 @@ pub(crate) struct Pose {
     pub yaw: f64,
     /// Radians.
     pub pitch: f64,
+    /// Radians about the view direction.
+    pub roll: f64,
     /// Model mm.
     pub target: [f64; 3],
     /// mm.
@@ -287,6 +382,7 @@ impl Pose {
         Pose {
             yaw: cam.yaw,
             pitch: cam.pitch,
+            roll: cam.roll,
             target: [cam.target.x, cam.target.y, cam.target.z],
             distance: cam.distance,
         }
@@ -296,12 +392,14 @@ impl Pose {
     pub fn apply(&self, cam: &mut OrbitCamera) {
         cam.yaw = self.yaw;
         cam.pitch = self.pitch;
+        cam.roll = self.roll;
         cam.target = Point3::new(self.target[0], self.target[1], self.target[2]);
         cam.distance = self.distance;
     }
 
     /// The pose a fraction `t` ∈ [0, 1] of the way from `a` to `b`; yaw
-    /// turns the short way round, distance interpolates geometrically.
+    /// and roll turn the short way round, distance interpolates
+    /// geometrically.
     pub fn lerp(a: &Pose, b: &Pose, t: f64) -> Pose {
         if t <= 0.0 {
             return *a;
@@ -313,6 +411,7 @@ impl Pose {
         Pose {
             yaw: a.yaw + angle_diff(b.yaw, a.yaw) * t,
             pitch: l(a.pitch, b.pitch),
+            roll: a.roll + angle_diff(b.roll, a.roll) * t,
             target: [
                 l(a.target[0], b.target[0]),
                 l(a.target[1], b.target[1]),
@@ -328,6 +427,7 @@ impl From<HomeView> for Pose {
         Pose {
             yaw: h.yaw,
             pitch: h.pitch,
+            roll: 0.0,
             target: h.target,
             distance: h.distance,
         }
@@ -411,10 +511,338 @@ fn home_pose(app: &FerroApp) -> Pose {
     Pose::of(&cam)
 }
 
-/// Go to the Home view, animated.
+/// *Go Home*: the Home view, animated.
 pub(crate) fn go_home(app: &mut FerroApp, ctx: &egui::Context) {
-    let to = home_pose(app);
+    let to = framed(app, ctx, home_pose(app));
     animate_to(app, ctx, to);
+}
+
+/// Session state of the cube (egui temp memory): *Lock to Selection*,
+/// a pending *Orient to a Plane* pick, the *Save View* name being typed
+/// and the *Options…* window.
+#[derive(Debug, Clone, Default)]
+struct CubeState {
+    lock: bool,
+    orient_pick: bool,
+    save_name: Option<String>,
+    options: bool,
+}
+
+fn state_id() -> Id {
+    Id::unique("ferro_view_cube_state")
+}
+
+fn state(ctx: &egui::Context) -> CubeState {
+    ctx.data(|d| d.get_temp::<CubeState>(state_id()))
+        .unwrap_or_default()
+}
+
+fn set_state(ctx: &egui::Context, f: impl FnOnce(&mut CubeState)) {
+    ctx.data_mut(|d| f(d.get_temp_mut_or_default::<CubeState>(state_id())));
+}
+
+/// Is *Lock to Selection* on?
+pub(crate) fn locked_to_selection(ctx: &egui::Context) -> bool {
+    state(ctx).lock
+}
+
+/// *Lock to Selection*: orbiting and cube clicks centre on the selection.
+pub(crate) fn toggle_lock_to_selection(ctx: &egui::Context) {
+    set_state(ctx, |s| s.lock = !s.lock);
+}
+
+/// The selection's bounding box, if anything with geometry is selected.
+fn selection_box(app: &FerroApp) -> Option<BoundingBox3> {
+    let doc = app.doc();
+    app.selection
+        .iter()
+        .filter_map(|id| doc.get(*id).and_then(|e| e.bounding_box()))
+        .reduce(|a, b| a.union(b))
+}
+
+/// `to`, framed on the selection when *Lock to Selection* is on.
+fn framed(app: &FerroApp, ctx: &egui::Context, to: Pose) -> Pose {
+    if !locked_to_selection(ctx) {
+        return to;
+    }
+    let Some(bb) = selection_box(app) else {
+        return to;
+    };
+    let mut cam = app.camera.clone();
+    to.apply(&mut cam);
+    cam.zoom_extents(Some(bb));
+    Pose::of(&cam)
+}
+
+/// The settings key of the active view for *Set View as Front*.
+fn front_key(app: &FerroApp) -> String {
+    app.active_view()
+        .map(|id| id.to_string())
+        .unwrap_or_else(|| "default".into())
+}
+
+/// Radians the cube's FRONT is turned about Z in the active view.
+fn front(app: &FerroApp) -> f64 {
+    app.settings
+        .view_cube
+        .fronts
+        .get(&front_key(app))
+        .copied()
+        .unwrap_or(0.0)
+}
+
+/// The cube of the app's camera.
+fn basis(app: &FerroApp) -> Basis {
+    Basis::of(&app.camera, front(app))
+}
+
+/// Click a face, edge or corner, or *Orient to a Direction*: animate to
+/// the view from cube direction `dir`, upright, projection kept.
+pub(crate) fn turn_to(app: &mut FerroApp, ctx: &egui::Context, dir: CubeDir) {
+    let fr = front(app);
+    let (yaw, pitch) = target_view(dir, app.camera.yaw - fr);
+    let mut to = Pose::of(&app.camera);
+    to.yaw = yaw + fr;
+    to.pitch = pitch;
+    to.roll = 0.0;
+    let to = framed(app, ctx, to);
+    animate_to(app, ctx, to);
+}
+
+/// A side of the face-on cube on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Side {
+    Right,
+    Left,
+    Up,
+    Down,
+}
+
+impl Side {
+    const ALL: [Side; 4] = [Side::Right, Side::Left, Side::Up, Side::Down];
+
+    /// Screen direction (y down).
+    fn screen(self) -> Vec2 {
+        match self {
+            Side::Right => Vec2::new(1.0, 0.0),
+            Side::Left => Vec2::new(-1.0, 0.0),
+            Side::Up => Vec2::new(0.0, -1.0),
+            Side::Down => Vec2::new(0.0, 1.0),
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Side::Right => "right",
+            Side::Left => "left",
+            Side::Up => "up",
+            Side::Down => "down",
+        }
+    }
+}
+
+/// The eye and up directions (cube space, snapped to axes) after turning a
+/// face-on view to the face on `side`: the cube turns about the screen
+/// axis, so screen up stays up for left / right turns.
+fn adjacent(b: &Basis, side: Side) -> (CubeDir, CubeDir) {
+    let neg = |d: CubeDir| d.map(|c| -c);
+    let (r, u, e) = (snap_axis(b.right), snap_axis(b.up), snap_axis(b.eye));
+    match side {
+        Side::Right => (r, u),
+        Side::Left => (neg(r), u),
+        Side::Up => (u, neg(e)),
+        Side::Down => (neg(u), e),
+    }
+}
+
+/// The eye and up directions (cube space) after rolling the view a quarter
+/// turn: `clockwise` turns the model clockwise on screen.
+fn rolled(b: &Basis, clockwise: bool) -> (CubeDir, CubeDir) {
+    let (r, e) = (snap_axis(b.right), snap_axis(b.eye));
+    (e, if clockwise { r.map(|c| -c) } else { r })
+}
+
+/// Animate the camera to look from cube-space `eye` with cube-space `up`.
+fn look_cube(app: &mut FerroApp, ctx: &egui::Context, (eye, up): (CubeDir, CubeDir)) {
+    let fr = front(app);
+    let mut cam = app.camera.clone();
+    cam.look_along(to_model(f(eye), fr), to_model(f(up), fr));
+    let to = framed(app, ctx, Pose::of(&cam));
+    animate_to(app, ctx, to);
+}
+
+/// A face-on triangle: turn to the adjacent face on `side`.
+pub(crate) fn turn_adjacent(app: &mut FerroApp, ctx: &egui::Context, side: Side) {
+    let b = basis(app);
+    look_cube(app, ctx, adjacent(&b, side));
+}
+
+/// A roll arrow: roll the view 90° about the view direction.
+pub(crate) fn roll_view(app: &mut FerroApp, ctx: &egui::Context, clockwise: bool) {
+    let b = basis(app);
+    look_cube(app, ctx, rolled(&b, clockwise));
+}
+
+/// *Perspective* / *Orthographic*: the active camera's projection.
+pub(crate) fn set_orthographic(app: &mut FerroApp, orthographic: bool) {
+    app.camera.parallel = orthographic;
+}
+
+/// Why the projection cannot change in the active view, if it cannot.
+fn projection_locked(app: &FerroApp) -> Option<&'static str> {
+    let v = app.active_view()?;
+    let view = app.doc().get(v)?.as_view()?;
+    match view.view_type {
+        ViewType::View3D { .. } => None,
+        _ => Some("Plan and section views are orthographic"),
+    }
+}
+
+/// *Set Current View as Home*.
+pub(crate) fn set_home(app: &mut FerroApp) {
+    app.settings.home_view = Some(Pose::of(&app.camera).into());
+    save_settings(app);
+    app.say("Home view set", false);
+}
+
+/// *Set View as Front*: the cube's FRONT faces the current view direction
+/// in the active view (app setting).
+pub(crate) fn set_front(app: &mut FerroApp) {
+    let front = angle_diff(app.camera.yaw + FRAC_PI_2, 0.0);
+    let key = front_key(app);
+    app.settings.view_cube.fronts.insert(key, front);
+    save_settings(app);
+    app.say("This view is now the cube's Front", false);
+}
+
+/// *Reset Front*: FRONT faces −Y again in the active view.
+pub(crate) fn reset_front(app: &mut FerroApp) {
+    let key = front_key(app);
+    if app.settings.view_cube.fronts.remove(&key).is_some() {
+        save_settings(app);
+    }
+}
+
+/// *Show Compass*.
+pub(crate) fn toggle_compass(app: &mut FerroApp) {
+    app.settings.view_cube.show_compass = !app.settings.view_cube.show_compass;
+    save_settings(app);
+}
+
+/// *Orient to View*: look along view `id` (plan, section or 3D), framed on
+/// its section box when it has an active one, else on the model.
+pub(crate) fn orient_to_view(app: &mut FerroApp, ctx: &egui::Context, id: ElementId) {
+    let doc = app.doc();
+    let Some(view) = doc.get(id).and_then(|e| e.as_view()) else {
+        return;
+    };
+    let eye = view.camera.eye - view.camera.target;
+    let up = view.camera.up.as_vec();
+    let bb = match view.view_type {
+        ViewType::View3D {
+            section_box: Some(b),
+            ..
+        } if view.section_box_active => Some(b),
+        _ => None,
+    }
+    .or_else(|| scene::doc_bounds(doc));
+    let mut cam = app.camera.clone();
+    cam.look_along(eye, up);
+    if bb.is_some() {
+        cam.zoom_extents(bb);
+    }
+    animate_to(app, ctx, Pose::of(&cam));
+}
+
+/// *Orient to a Plane…*: the next viewport click picks a face, a reference
+/// plane or a level (Esc cancels).
+pub(crate) fn start_orient_to_plane(app: &mut FerroApp, ctx: &egui::Context) {
+    set_state(ctx, |s| s.orient_pick = true);
+    app.say(
+        "Orient to a Plane: click a face, a reference plane or a level (Esc cancels)",
+        false,
+    );
+}
+
+/// Is an *Orient to a Plane* pick waiting for a viewport click?
+pub(crate) fn orient_pending(ctx: &egui::Context) -> bool {
+    state(ctx).orient_pick
+}
+
+/// Stop waiting for an *Orient to a Plane* pick.
+pub(crate) fn cancel_orient(ctx: &egui::Context) {
+    set_state(ctx, |s| s.orient_pick = false);
+}
+
+/// The plane of a level or reference plane at `near`: a point on it, its
+/// normal and its own up direction (model Z for a level, so a plan keeps
+/// the screen's up).
+fn datum_plane(app: &FerroApp, id: ElementId, near: Point3) -> Option<(Point3, Vec3, Vec3)> {
+    let e = app.doc().get(id)?;
+    match &e.body {
+        ElementBody::Level(l) => Some((
+            Point3::new(near.x, near.y, l.elevation.mm()),
+            Vec3::Z,
+            Vec3::Z,
+        )),
+        ElementBody::ReferencePlane(r) => {
+            let p = r.plane().ok()?;
+            Some((p.project(near), p.normal().as_vec(), p.y_axis().as_vec()))
+        }
+        _ => None,
+    }
+}
+
+/// The camera looking square at the plane through `point` with normal `n`
+/// (turned towards the eye), its up `up` as far as it allows; distance
+/// kept.
+pub(crate) fn facing_plane(cam: &OrbitCamera, point: Point3, n: Vec3, up: Vec3) -> OrbitCamera {
+    let n = if (cam.eye() - point).dot(n) < 0.0 {
+        -n
+    } else {
+        n
+    };
+    let mut c = cam.clone();
+    c.target = point;
+    c.look_along(n, up);
+    c
+}
+
+/// The viewport click of an *Orient to a Plane* pick: `snap` is what lies
+/// under the cursor, `datum` a level or reference plane drawn there.
+/// Returns `true` when the camera turned (the pick is over).
+pub(crate) fn orient_pick(
+    app: &mut FerroApp,
+    ctx: &egui::Context,
+    snap: Option<SnapResult>,
+    datum: Option<ElementId>,
+) -> bool {
+    let near = snap.map_or(app.camera.target, |s| s.point);
+    let plane = datum
+        .and_then(|id| datum_plane(app, id, near))
+        .or_else(|| snap.and_then(|s| Some((s.point, s.normal?.as_vec(), Vec3::Z))));
+    let Some((p, n, up)) = plane else {
+        app.say(
+            "Orient to a Plane: no face here; click a face, a reference plane or a level",
+            true,
+        );
+        return false;
+    };
+    cancel_orient(ctx);
+    let cam = facing_plane(&app.camera, p, n, up);
+    animate_to(app, ctx, Pose::of(&cam));
+    true
+}
+
+/// *Save View*: ask for a name, then create a 3D view from the screen.
+pub(crate) fn start_save_view(app: &FerroApp, ctx: &egui::Context) {
+    let name = crate::app::views::unique_view_name(app.doc(), "3D View");
+    set_state(ctx, |s| s.save_name = Some(name));
+}
+
+/// *Options…*: the cube's options window.
+pub(crate) fn open_options(ctx: &egui::Context) {
+    set_state(ctx, |s| s.options = true);
 }
 
 /// What the pointer is over in the View Cube.
@@ -423,6 +851,10 @@ enum Over {
     Cube(CubeDir),
     /// The compass ring; `Some(dir)` on a letter (N = +Y …).
     Ring(Option<CubeDir>),
+    /// A face-on triangle.
+    Turn(Side),
+    /// A roll arrow: `true` = clockwise.
+    Roll(bool),
 }
 
 /// Compass letters: direction (cube space) and label.
@@ -435,16 +867,12 @@ const COMPASS: [(CubeDir, &str); 4] = [
 
 /// The ring under `local` (half-edges from the cube centre), if any.
 fn ring_hit(b: &Basis, local: Vec2) -> Option<Over> {
-    let px = b.project([1.0, 0.0, 0.0]);
-    let py = b.project([0.0, 1.0, 0.0]);
-    let det = (px.x * py.y - px.y * py.x) as f64;
-    if det.abs() < 0.05 {
-        // Seen edge-on: the ring is a line.
+    // Seen edge-on (the eye at the ring's height) the ring is a line.
+    if (b.eye[2] * EYE - RING_Z).abs() < 0.05 {
         return None;
     }
-    let q = local - b.project([0.0, 0.0, RING_Z]);
-    let x = (q.x * py.y - q.y * py.x) as f64 / det;
-    let y = (px.x * q.y - px.y * q.x) as f64 / det;
+    let (_, p) = b.on_plane(local, [0.0, 0.0, 1.0], RING_Z)?;
+    let (x, y) = (p[0], p[1]);
     let r = x.hypot(y);
     if !(RING_IN - 0.15..=RING_OUT + 0.15).contains(&r) {
         return None;
@@ -456,22 +884,70 @@ fn ring_hit(b: &Basis, local: Vec2) -> Option<Over> {
     Some(Over::Ring(letter))
 }
 
-/// Half the side of the View Cube's box (ring, Home and menu buttons).
-const REACH: f32 = RING_OUT as f32 * HALF + 4.0;
+/// Angular span (degrees, counter-clockwise from screen right, y up) of a
+/// roll arrow's arc, from its tail to its head.
+fn roll_span(clockwise: bool) -> (f32, f32) {
+    if clockwise {
+        (38.0, 16.0)
+    } else {
+        (52.0, 74.0)
+    }
+}
+
+/// The face-on triangle or roll arrow under `local`, if the view is
+/// face-on.
+fn control_hit(b: &Basis, local: Vec2) -> Option<Over> {
+    b.face_on()?;
+    for side in Side::ALL {
+        if (local - side.screen() * TRI_AT).length() < 0.3 {
+            return Some(Over::Turn(side));
+        }
+    }
+    let r = local.length();
+    if (r - ROLL_R).abs() < 0.3 {
+        let deg = (-local.y).atan2(local.x).to_degrees();
+        for cw in [true, false] {
+            let (a, z) = roll_span(cw);
+            if deg >= a.min(z) - 4.0 && deg <= a.max(z) + 4.0 {
+                return Some(Over::Roll(cw));
+            }
+        }
+    }
+    None
+}
+
+/// What lies under `local`: controls first, then the cube, then the ring.
+fn over_at(b: &Basis, local: Vec2, compass: bool) -> Option<Over> {
+    control_hit(b, local)
+        .or_else(|| hit_test(b, local).map(Over::Cube))
+        .or_else(|| compass.then(|| ring_hit(b, local)).flatten())
+}
 
 /// Screen centre of the cube in a viewport rect.
 fn cube_center(viewport_rect: Rect) -> Pos2 {
     Pos2::new(
         viewport_rect.right() - MARGIN - REACH,
-        viewport_rect.top() + MARGIN + REACH + 6.0,
+        viewport_rect.top() + MARGIN + REACH,
     )
 }
 
-/// The screen rect the View Cube's box (cube, ring, Home and menu buttons)
-/// takes in `viewport_rect`, so overlays such as the command prompt keep
-/// clear of it.
+/// The orbit style switch's rect for a cube centre.
+fn switch_rect(center: Pos2) -> Rect {
+    Rect::from_min_size(
+        center + Vec2::new(-SWITCH_SIZE.x * 0.5, SWITCH_TOP),
+        SWITCH_SIZE,
+    )
+}
+
+/// The screen rect the View Cube's box (cube, ring, Home and menu buttons,
+/// orbit style switch) takes in `viewport_rect`, so overlays such as the
+/// command prompt keep clear of it.
 pub fn cube_box(viewport_rect: Rect) -> Rect {
-    Rect::from_center_size(cube_center(viewport_rect), Vec2::splat(2.0 * REACH))
+    let c = cube_center(viewport_rect);
+    Rect::from_min_max(
+        c - Vec2::splat(REACH),
+        Pos2::new(c.x + REACH, switch_rect(c).bottom()),
+    )
 }
 
 /// Draw the View Cube in the top-right corner of `viewport_rect` and
@@ -481,25 +957,23 @@ pub fn cube_box(viewport_rect: Rect) -> Rect {
 pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) {
     let ctx = ui.ctx().clone();
     tick(app, &ctx);
-    if viewport_rect.width() < 8.0 * HALF || viewport_rect.height() < 8.0 * HALF {
+    dialogs(app, &ctx, viewport_rect);
+    if viewport_rect.width() < 2.0 * REACH + 2.0 * MARGIN + 40.0
+        || viewport_rect.height() < cube_box(viewport_rect).height() + 2.0 * MARGIN
+    {
         return;
     }
-    let reach = REACH;
     let center = cube_center(viewport_rect);
-    let area = Rect::from_center_size(center, Vec2::splat(2.0 * reach));
+    let area = Rect::from_center_size(center, Vec2::splat(2.0 * REACH));
     let id = Id::unique("ferro_view_cube");
-    let basis = Basis::new(app.camera.yaw, app.camera.pitch);
+    let b = basis(app);
+    let compass = app.settings.view_cube.show_compass;
 
     // What the pointer is over (only when nothing else covers it).
     let pointer = ctx.input(|i| i.pointer.hover_pos()).filter(|p| {
         viewport_rect.contains(*p) && ctx.layer_id_at(*p).is_none_or(|l| l == ui.layer_id())
     });
-    let over = pointer.and_then(|p| {
-        let local = (p - center) / HALF;
-        hit_test(app.camera.yaw, app.camera.pitch, local)
-            .map(Over::Cube)
-            .or_else(|| ring_hit(&basis, local))
-    });
+    let over = pointer.and_then(|p| over_at(&b, (p - center) / HALF, compass));
     let dragging = ctx.is_being_dragged(id);
     if over.is_some() || dragging {
         // A user grabbing the cube takes the camera from any animation.
@@ -507,26 +981,29 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
             cancel_animation(&ctx);
         }
     } else if ctx.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta != Vec2::ZERO)
-        && pointer.is_some_and(|p| !area.contains(p))
+        && pointer.is_some_and(|p| !cube_box(viewport_rect).contains(p))
     {
         cancel_animation(&ctx);
     }
 
     let painter = ui.painter_at(viewport_rect);
     let active = over.is_some() || dragging;
-    paint(ui, &painter, &basis, center, over, active);
-    note_cells(ui, app.camera.yaw, app.camera.pitch, center);
+    paint(ui, &painter, &b, center, over, active, compass);
+    note_cells(ui, &b, center, compass);
 
-    // The cube's widget exists only while the pointer is over the cube or
-    // ring (or dragging it), so the rest of the box stays the viewport's.
+    // The cube's widget exists only while the pointer is over the cube,
+    // ring or a control (or dragging it), so the rest of the box stays the
+    // viewport's.
+    let mut open_menu = false;
     if over.is_some() || dragging {
         let resp = ui.interact(area, id, Sense::click_and_drag());
+        open_menu = resp.secondary_clicked();
         cube_input(app, &ctx, &resp, id, over);
     }
 
     // Home button, top left of the box.
     let home_rect = Rect::from_center_size(
-        center + Vec2::new(-reach + 9.0, -reach + 9.0),
+        center + Vec2::new(-REACH + 9.0, -REACH + 9.0),
         Vec2::splat(18.0),
     );
     let home = ui
@@ -538,64 +1015,94 @@ pub fn view_cube(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rec
         go_home(app, &ctx);
     }
 
-    // Options menu, bottom right of the box.
+    // Options menu, bottom right of the cube's square (right-click the
+    // cube opens the same menu).
     let menu_rect = Rect::from_center_size(
-        center + Vec2::new(reach - 8.0, reach - 8.0),
+        center + Vec2::new(REACH - 8.0, REACH - 8.0),
         Vec2::splat(16.0),
     );
     let menu = ui
         .interact(menu_rect, id.with("menu"), Sense::click())
-        .on_hover_text("View Cube options: orbit style, projection, Home");
+        .on_hover_text("View Cube menu (or right-click the cube)");
     super::drawn::note(ui, "view_cube:menu", "", menu_rect);
     paint_chevron(&painter, menu_rect, menu.hovered(), ui.visuals().dark_mode);
-    egui::Popup::menu(&menu).show(|ui| options_menu(app, ui));
+    if open_menu {
+        egui::Popup::open_id(&ctx, egui::Popup::default_response_id(&menu));
+    }
+    egui::Popup::menu(&menu).show(|ui| context_menu(app, ui));
+
+    orbit_switch(app, ui, &painter, switch_rect(center));
 }
 
-/// Record a clickable point of every visible face, edge and corner cell
-/// for the UI script driver (ADR 0023): `view_cube:top`,
-/// `view_cube:top_front_right`.
-fn note_cells(ui: &egui::Ui, yaw: f64, pitch: f64, center: Pos2) {
-    let b = Basis::new(yaw, pitch);
-    for x in -1i8..=1 {
-        for y in -1i8..=1 {
-            for z in -1i8..=1 {
-                let d: CubeDir = [x, y, z];
-                if d == [0, 0, 0] {
-                    continue;
-                }
-                // The cell on the most facing face among the direction's
-                // components, inside its edge band.
-                let Some(n) = (0..3)
-                    .filter(|k| d[*k] != 0)
-                    .map(|k| {
-                        let mut n = [0i8; 3];
-                        n[k] = d[k];
-                        n
-                    })
-                    .max_by(|a, c| dot(f(*a), b.eye).total_cmp(&dot(f(*c), b.eye)))
-                else {
-                    continue;
-                };
-                let p = [0, 1, 2].map(|k| f64::from(n[k]) + 0.8 * f64::from(d[k] - n[k]));
-                let local = b.project(p);
-                if hit_test(yaw, pitch, local) != Some(d) {
-                    continue;
-                }
-                let name = dir_name(d);
-                let key = format!("view_cube:{}", name.to_lowercase().replace(' ', "_"));
-                let at = center + local * HALF;
-                super::drawn::note(
-                    ui,
-                    &key,
-                    &name,
-                    Rect::from_center_size(at, Vec2::splat(4.0)),
+/// Record a clickable point of every visible face, edge and corner cell,
+/// compass letter and face-on control for the UI script driver (ADR 0023):
+/// `view_cube:top`, `view_cube:top_front_right`, `view_cube:compass:n`,
+/// `view_cube:turn:right`, `view_cube:roll:cw`.
+fn note_cells(ui: &egui::Ui, b: &Basis, center: Pos2, compass: bool) {
+    let note = |key: &str, label: &str, local: Vec2| {
+        let at = center + local * HALF;
+        super::drawn::note(ui, key, label, Rect::from_center_size(at, Vec2::splat(4.0)));
+    };
+    for d in all_dirs() {
+        // The cell's centre on the most facing face holding it.
+        let best = FACES
+            .iter()
+            .filter(|fc| dot(f(fc.n), f(d)) > 0.5 && b.facing(f(fc.n)) > MIN_FACING)
+            .max_by(|x, y| b.facing(f(x.n)).total_cmp(&b.facing(f(y.n))));
+        let Some(face) = best else {
+            continue;
+        };
+        let su = dot(f(d), f(face.a)) * 0.8;
+        let sv = dot(f(d), f(face.b)) * 0.8;
+        let local = b.project(face.at(su, sv));
+        if hit_test(b, local) != Some(d) {
+            continue;
+        }
+        let name = dir_name(d);
+        note(
+            &format!("view_cube:{}", name.to_lowercase().replace(' ', "_")),
+            &name,
+            local,
+        );
+    }
+    if compass {
+        let mid = (RING_IN + RING_OUT) * 0.5;
+        for (d, label) in COMPASS {
+            let local = b.project([mid * d[0] as f64, mid * d[1] as f64, RING_Z]);
+            if ring_hit(b, local) == Some(Over::Ring(Some(d))) && hit_test(b, local).is_none() {
+                note(
+                    &format!("view_cube:compass:{}", label.to_lowercase()),
+                    label,
+                    local,
                 );
             }
         }
     }
+    if b.face_on().is_some() {
+        for side in Side::ALL {
+            note(
+                &format!("view_cube:turn:{}", side.key()),
+                "",
+                side.screen() * TRI_AT,
+            );
+        }
+        for cw in [true, false] {
+            let (a, z) = roll_span(cw);
+            let m = ((a + z) * 0.5).to_radians();
+            note(
+                if cw {
+                    "view_cube:roll:cw"
+                } else {
+                    "view_cube:roll:ccw"
+                },
+                "",
+                Vec2::new(m.cos(), -m.sin()) * ROLL_R,
+            );
+        }
+    }
 }
 
-/// Clicks and drags on the cube or ring.
+/// Clicks and drags on the cube, ring and controls.
 fn cube_input(
     app: &mut FerroApp,
     ctx: &egui::Context,
@@ -613,35 +1120,38 @@ fn cube_input(
         let d = resp.drag_delta();
         let ring = ctx.data(|m| m.get_temp::<bool>(mode_id)).unwrap_or(false);
         let dy = if ring { 0.0 } else { d.y as f64 };
-        app.camera.orbit(d.x as f64, dy);
+        match selection_box(app).filter(|_| locked_to_selection(ctx)) {
+            Some(bb) => orbit_about(&mut app.camera, bb.center(), d.x as f64, dy),
+            None => app.camera.orbit(d.x as f64, dy),
+        }
         ctx.request_repaint();
         return;
     }
+    let tip = match over {
+        Some(Over::Cube(dir)) => dir_name(dir),
+        Some(Over::Ring(Some(d))) => format!("View from {}", compass_name(d)),
+        Some(Over::Ring(None)) => "Drag to turn the view".to_string(),
+        Some(Over::Turn(_)) => "Turn to this side".to_string(),
+        Some(Over::Roll(true)) => "Roll the view 90° clockwise".to_string(),
+        Some(Over::Roll(false)) => "Roll the view 90° counter-clockwise".to_string(),
+        None => return,
+    };
+    let resp = resp.clone().on_hover_text(tip);
+    if !resp.clicked() {
+        return;
+    }
     match over {
-        Some(Over::Cube(dir)) => {
-            let resp = resp.clone().on_hover_text(dir_name(dir));
-            if resp.clicked() {
-                let (yaw, pitch) = target_view(dir, app.camera.yaw);
-                let mut to = Pose::of(&app.camera);
-                to.yaw = yaw;
-                to.pitch = pitch;
-                animate_to(app, ctx, to);
-            }
+        Some(Over::Cube(dir)) => turn_to(app, ctx, dir),
+        Some(Over::Ring(Some(d))) => {
+            let fr = front(app);
+            let (yaw, _) = target_view(d, app.camera.yaw - fr);
+            let mut to = Pose::of(&app.camera);
+            to.yaw = yaw + fr;
+            animate_to(app, ctx, to);
         }
-        Some(Over::Ring(letter)) => {
-            let tip = match letter {
-                Some(d) => format!("View from {}", compass_name(d)),
-                None => "Drag to turn the view".to_string(),
-            };
-            let resp = resp.clone().on_hover_text(tip);
-            if let (true, Some(d)) = (resp.clicked(), letter) {
-                let (yaw, _) = target_view(d, app.camera.yaw);
-                let mut to = Pose::of(&app.camera);
-                to.yaw = yaw;
-                animate_to(app, ctx, to);
-            }
-        }
-        None => {}
+        Some(Over::Turn(side)) => turn_adjacent(app, ctx, side),
+        Some(Over::Roll(cw)) => roll_view(app, ctx, cw),
+        _ => {}
     }
 }
 
@@ -654,75 +1164,299 @@ fn compass_name(d: CubeDir) -> &'static str {
     }
 }
 
-/// The ▾ menu: orbit style, projection, Home.
-fn options_menu(app: &mut FerroApp, ui: &mut egui::Ui) {
-    ui.label(egui::RichText::new("Orbit style").strong());
-    for s in OrbitStyle::ALL {
-        let tip = match s {
-            OrbitStyle::SketchUp => "Middle drag orbits, Shift + middle drag pans",
+/// The two-segment orbit style switch under the ring (ADR 0028 §3).
+fn orbit_switch(app: &mut FerroApp, ui: &mut egui::Ui, painter: &egui::Painter, r: Rect) {
+    let dark = ui.visuals().dark_mode;
+    let accent = crate::theme::of_painter(painter).accent;
+    let (bg, fg, line) = if dark {
+        (
+            Color32::from_rgba_unmultiplied(60, 63, 70, 220),
+            Color32::from_gray(215),
+            Color32::from_gray(110),
+        )
+    } else {
+        (
+            Color32::from_rgba_unmultiplied(236, 238, 242, 230),
+            Color32::from_gray(60),
+            Color32::from_gray(160),
+        )
+    };
+    painter.rect_filled(r, 4.0, bg);
+    let half = r.width() * 0.5;
+    for (k, style) in [OrbitStyle::Revit, OrbitStyle::SketchUp]
+        .into_iter()
+        .enumerate()
+    {
+        let seg = Rect::from_min_size(
+            r.min + Vec2::new(half * k as f32, 0.0),
+            r.size() * Vec2::new(0.5, 1.0),
+        );
+        let tip = match style {
             OrbitStyle::Revit => {
-                "Shift + middle drag orbits around the selection or the point \
-                 under the cursor, middle drag pans"
+                "Revit: Shift + middle drag orbits around the selection or the \
+                 point under the cursor, middle drag pans"
             }
+            OrbitStyle::SketchUp => "SketchUp: middle drag orbits, Shift + middle drag pans",
         };
-        let r = ui
-            .radio(app.settings.orbit_style == s, s.label())
+        let resp = ui
+            .interact(
+                seg,
+                Id::unique("ferro_view_cube_orbit").with(k),
+                Sense::click(),
+            )
             .on_hover_text(tip);
-        menu_note(ui, s.label(), &r);
-        if r.clicked() {
-            app.settings.orbit_style = s;
+        super::drawn::note(
+            ui,
+            &format!("view_cube:orbit:{}", style.label().to_lowercase()),
+            style.label(),
+            seg,
+        );
+        let on = app.settings.orbit_style == style;
+        if on {
+            painter.rect_filled(seg.shrink(1.0), 3.0, accent.gamma_multiply(0.85));
+        } else if resp.hovered() {
+            painter.rect_filled(seg.shrink(1.0), 3.0, accent.gamma_multiply(0.25));
+        }
+        painter.text(
+            seg.center(),
+            egui::Align2::CENTER_CENTER,
+            style.label(),
+            egui::FontId::proportional(10.0),
+            if on { Color32::WHITE } else { fg },
+        );
+        if resp.clicked() && !on {
+            app.settings.orbit_style = style;
             save_settings(app);
         }
     }
-    ui.separator();
-    ui.label(egui::RichText::new("Projection").strong());
-    let r = ui.radio(!app.camera.parallel, "Perspective");
-    menu_note(ui, "Perspective", &r);
-    if r.clicked() {
-        app.camera.parallel = false;
+    painter.rect_stroke(r, 4.0, Stroke::new(0.8, line), egui::StrokeKind::Inside);
+}
+
+/// Record a menu line for the UI script driver (ADR 0023) as
+/// `view_cube:item:<label in lower case, spaces as _, no …>`.
+fn menu_note(ui: &egui::Ui, label: &str, r: &egui::Response) {
+    let key = format!(
+        "view_cube:item:{}",
+        label.to_lowercase().replace('…', "").replace(' ', "_")
+    );
+    super::drawn::note(ui, &key, label, r.rect);
+}
+
+/// A menu button that closes the menu when clicked.
+fn item(ui: &mut egui::Ui, label: &str, tip: &str) -> bool {
+    let r = ui.button(label);
+    let r = if tip.is_empty() {
+        r
+    } else {
+        r.on_hover_text(tip)
+    };
+    menu_note(ui, label, &r);
+    let clicked = r.clicked();
+    if clicked {
+        ui.close();
     }
-    let r = ui.radio(app.camera.parallel, "Parallel");
-    menu_note(ui, "Parallel", &r);
-    if r.clicked() {
-        app.camera.parallel = true;
-    }
-    ui.separator();
+    clicked
+}
+
+/// Revit's ViewCube context menu, in Revit's order (ADR 0028 §2).
+fn context_menu(app: &mut FerroApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
-    let r = ui.button("Go Home");
-    menu_note(ui, "Go Home", &r);
-    if r.clicked() {
+    if item(ui, "Go Home", "") {
         go_home(app, &ctx);
-        ui.close();
     }
-    let r = ui
-        .button("Set current view as Home")
-        .on_hover_text("The house button returns to this view (saved for this computer)");
-    menu_note(ui, "Set current view as Home", &r);
-    if r.clicked() {
-        app.settings.home_view = Some(Pose::of(&app.camera).into());
-        save_settings(app);
-        app.say("Home view set".to_string(), false);
-        ui.close();
+    if item(
+        ui,
+        "Save View",
+        "Create a 3D view from the screen, named by you",
+    ) {
+        start_save_view(app, &ctx);
     }
+    let mut lock = locked_to_selection(&ctx);
     let r = ui
-        .add_enabled(
-            app.settings.home_view.is_some(),
-            egui::Button::new("Reset Home"),
-        )
-        .on_hover_text("Home returns to the default 3D view, zoomed to the model");
-    menu_note(ui, "Reset Home", &r);
-    if r.clicked() {
-        app.settings.home_view = None;
-        save_settings(app);
-        ui.close();
+        .checkbox(&mut lock, "Lock to Selection")
+        .on_hover_text("Orbiting and cube clicks centre on the selection");
+    menu_note(ui, "Lock to Selection", &r);
+    if r.changed() {
+        toggle_lock_to_selection(&ctx);
+    }
+    ui.separator();
+    let reason = projection_locked(app);
+    for (ortho, label) in [(false, "Perspective"), (true, "Orthographic")] {
+        let r = ui.add_enabled(
+            reason.is_none(),
+            egui::RadioButton::new(app.camera.parallel == ortho, label),
+        );
+        let r = match reason {
+            Some(why) => r.on_disabled_hover_text(why),
+            None => r,
+        };
+        menu_note(ui, label, &r);
+        if r.clicked() {
+            set_orthographic(app, ortho);
+        }
+    }
+    ui.separator();
+    if item(
+        ui,
+        "Set Current View as Home",
+        "The house button returns to this view (saved for this computer)",
+    ) {
+        set_home(app);
+    }
+    if item(
+        ui,
+        "Set View as Front",
+        "The cube's FRONT faces this view direction",
+    ) {
+        set_front(app);
+    }
+    if item(ui, "Reset Front", "FRONT faces south (−Y) again") {
+        reset_front(app);
+    }
+    ui.separator();
+    let r = ui.menu_button("Orient to View", |ui| {
+        let views: Vec<(ElementId, String)> = app
+            .doc()
+            .views()
+            .iter()
+            .map(|e| (e.id, e.label()))
+            .collect();
+        if views.is_empty() {
+            ui.label("No saved views");
+        }
+        for (id, label) in views {
+            let r = ui.button(&label);
+            super::drawn::note(
+                ui,
+                &format!(
+                    "view_cube:item:view:{}",
+                    label.to_lowercase().replace(' ', "_")
+                ),
+                &label,
+                r.rect,
+            );
+            if r.clicked() {
+                orient_to_view(app, &ctx, id);
+                ui.close();
+            }
+        }
+    });
+    menu_note(ui, "Orient to View", &r.response);
+    let r = ui.menu_button("Orient to a Direction", |ui| {
+        for d in all_dirs() {
+            let name = dir_name(d);
+            let r = ui.button(&name);
+            super::drawn::note(
+                ui,
+                &format!(
+                    "view_cube:item:dir:{}",
+                    name.to_lowercase().replace(' ', "_")
+                ),
+                &name,
+                r.rect,
+            );
+            if r.clicked() {
+                turn_to(app, &ctx, d);
+                ui.close();
+            }
+        }
+    });
+    menu_note(ui, "Orient to a Direction", &r.response);
+    if item(
+        ui,
+        "Orient to a Plane…",
+        "Click a face, a reference plane or a level: the view looks square at it",
+    ) {
+        start_orient_to_plane(app, &ctx);
+    }
+    ui.separator();
+    let mut show = app.settings.view_cube.show_compass;
+    let r = ui.checkbox(&mut show, "Show Compass");
+    menu_note(ui, "Show Compass", &r);
+    if r.changed() {
+        toggle_compass(app);
+    }
+    if item(ui, "Options…", "") {
+        open_options(&ctx);
     }
 }
 
-/// Record an options menu line for the UI script driver (ADR 0023) as
-/// `view_cube:item:<label in lower case, spaces as _>`, labelled `label`.
-fn menu_note(ui: &egui::Ui, label: &str, r: &egui::Response) {
-    let key = format!("view_cube:item:{}", label.to_lowercase().replace(' ', "_"));
-    super::drawn::note(ui, &key, label, r.rect);
+/// The *Save View* name prompt and the *Options…* window.
+fn dialogs(app: &mut FerroApp, ctx: &egui::Context, viewport_rect: Rect) {
+    let st = state(ctx);
+    if let Some(mut name) = st.save_name {
+        let mut done: Option<bool> = None;
+        egui::Window::new("Save View")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.label("Name of the new 3D view:");
+                let r = ui.text_edit_singleline(&mut name);
+                super::drawn::note(ui, "view_cube:save_view:name", "", r.rect);
+                r.request_focus();
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                ui.horizontal(|ui| {
+                    let ok = ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Save"));
+                    super::drawn::note(ui, "view_cube:save_view:save", "Save", ok.rect);
+                    if ok.clicked() || (enter && !name.trim().is_empty()) {
+                        done = Some(true);
+                    }
+                    let cancel = ui.button("Cancel");
+                    if cancel.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        done = Some(false);
+                    }
+                });
+            });
+        match done {
+            Some(save) => {
+                set_state(ctx, |s| s.save_name = None);
+                if save {
+                    app.save_view_as(name.trim().to_string());
+                }
+            }
+            None => set_state(ctx, |s| s.save_name = Some(name)),
+        }
+    }
+    if st.options {
+        let mut open = true;
+        egui::Window::new("View Cube Options")
+            .default_pos(cube_box(viewport_rect).left_bottom() + Vec2::new(-200.0, 8.0))
+            .collapsible(false)
+            .resizable(false)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                let mut show = app.settings.view_cube.show_compass;
+                if ui.checkbox(&mut show, "Show compass").changed() {
+                    toggle_compass(app);
+                }
+                ui.label("Orbit style");
+                for s in OrbitStyle::ALL {
+                    if ui.radio(app.settings.orbit_style == s, s.label()).clicked() {
+                        app.settings.orbit_style = s;
+                        save_settings(app);
+                    }
+                }
+                ui.separator();
+                if ui
+                    .add_enabled(
+                        app.settings.home_view.is_some(),
+                        egui::Button::new("Reset Home"),
+                    )
+                    .on_hover_text("Home returns to the default 3D view, zoomed to the model")
+                    .clicked()
+                {
+                    app.settings.home_view = None;
+                    save_settings(app);
+                }
+                if ui.button("Reset Front").clicked() {
+                    reset_front(app);
+                }
+            });
+        if !open {
+            set_state(ctx, |s| s.options = false);
+        }
+    }
 }
 
 fn save_settings(app: &mut FerroApp) {
@@ -739,32 +1473,44 @@ struct Palette {
     ring: Color32,
     ring_edge: Color32,
     letter: Color32,
+    control: Color32,
 }
 
 fn palette(dark: bool, opacity: f32) -> Palette {
     let a = |c: Color32| c.gamma_multiply(opacity);
     if dark {
         Palette {
-            face: [92.0, 96.0, 104.0],
-            edge: a(Color32::from_gray(150)),
-            text: a(Color32::from_gray(225)),
+            face: [112.0, 117.0, 126.0],
+            edge: a(Color32::from_gray(40)),
+            text: a(Color32::from_gray(235)),
             ring: a(Color32::from_rgba_unmultiplied(70, 74, 82, 200)),
             ring_edge: a(Color32::from_gray(120)),
             letter: a(Color32::from_gray(210)),
+            control: a(Color32::from_gray(200)),
         }
     } else {
         Palette {
-            face: [236.0, 238.0, 242.0],
-            edge: a(Color32::from_gray(125)),
-            text: a(Color32::from_gray(60)),
+            face: [240.0, 242.0, 246.0],
+            edge: a(Color32::from_gray(105)),
+            text: a(Color32::from_gray(55)),
             ring: a(Color32::from_rgba_unmultiplied(205, 208, 214, 210)),
             ring_edge: a(Color32::from_gray(150)),
             letter: a(Color32::from_gray(70)),
+            control: a(Color32::from_gray(95)),
         }
     }
 }
 
-/// Paint the ring, the cube and the hover highlight.
+/// Brightness of a face with outward normal `n`: a fixed light from the
+/// viewer's upper left, so the face most towards the viewer is lightest.
+fn shade(b: &Basis, n: V3) -> f32 {
+    let l = add(add(add([0.0; 3], b.right, -0.45), b.up, 0.55), b.eye, 1.0);
+    let len = dot(l, l).sqrt();
+    let k = (dot(n, l) / len).max(0.0);
+    (0.58 + 0.42 * k) as f32
+}
+
+/// Paint the ring, the cube, the hover highlight and the face-on controls.
 fn paint(
     ui: &egui::Ui,
     painter: &egui::Painter,
@@ -772,12 +1518,70 @@ fn paint(
     center: Pos2,
     over: Option<Over>,
     active: bool,
+    compass: bool,
 ) {
     let accent = crate::theme::of_painter(painter).accent;
-    let pal = palette(ui.visuals().dark_mode, if active { 1.0 } else { 0.72 });
+    let opacity = if active { 1.0 } else { 0.72 };
+    let pal = palette(ui.visuals().dark_mode, opacity);
     let to_screen = |v: Vec2| center + v * HALF;
 
-    // Compass ring.
+    if compass {
+        paint_ring(painter, b, &pal, accent, over, active, to_screen);
+    }
+
+    // Faces seen from outside; the cube is convex, so they never overlap.
+    let hover_dir = match over {
+        Some(Over::Cube(d)) => Some(d),
+        _ => None,
+    };
+    for face in FACES.iter().filter(|fc| b.facing(f(fc.n)) > MIN_FACING) {
+        let nf = f(face.n);
+        let k = shade(b, nf);
+        let c = pal.face;
+        let fill = Color32::from_rgb(
+            (c[0] * k).min(255.0) as u8,
+            (c[1] * k).min(255.0) as u8,
+            (c[2] * k).min(255.0) as u8,
+        )
+        .gamma_multiply(opacity);
+        let quad = face.quad(b, (-1.0, 1.0), (-1.0, 1.0)).map(to_screen);
+        painter.add(Shape::convex_polygon(quad.to_vec(), fill, Stroke::NONE));
+        if let Some(d) = hover_dir {
+            // The hovered region covers this face where d·n = 1.
+            if dot(f(d), nf) > 0.5 {
+                let su = dot(f(d), f(face.a)).round() as i8;
+                let sv = dot(f(d), f(face.b)).round() as i8;
+                let cell = face.quad(b, cell_range(su), cell_range(sv)).map(to_screen);
+                painter.add(Shape::convex_polygon(
+                    cell.to_vec(),
+                    accent.gamma_multiply(0.55),
+                    Stroke::new(1.0, accent),
+                ));
+            }
+        }
+        if b.facing(nf) > 0.15 {
+            face_label(ui, painter, face, b, center, pal.text);
+        }
+        let mut outline = quad.to_vec();
+        outline.push(quad[0]);
+        painter.add(Shape::line(outline, Stroke::new(1.0, pal.edge)));
+    }
+
+    if b.face_on().is_some() {
+        paint_controls(painter, &pal, accent, over, to_screen);
+    }
+}
+
+/// The compass ring and its letters.
+fn paint_ring(
+    painter: &egui::Painter,
+    b: &Basis,
+    pal: &Palette,
+    accent: Color32,
+    over: Option<Over>,
+    active: bool,
+    to_screen: impl Fn(Vec2) -> Pos2,
+) {
     let ring_hover = matches!(over, Some(Over::Ring(_)));
     let mut mesh = Mesh::default();
     let n = 64;
@@ -823,55 +1627,65 @@ fn paint(
             color,
         );
     }
+}
 
-    // Faces, farthest first.
-    let mut faces: Vec<(&Face, f64)> = FACES
-        .iter()
-        .map(|fc| (fc, dot(f(fc.n), b.eye)))
-        .filter(|(_, k)| *k > MIN_FACING)
-        .collect();
-    faces.sort_by(|x, y| x.1.total_cmp(&y.1));
-    let hover_dir = match over {
-        Some(Over::Cube(d)) => Some(d),
-        _ => None,
-    };
-    let opacity = if active { 1.0 } else { 0.72 };
-    for (face, facing) in faces {
-        let nf = f(face.n);
-        let shade = (0.74 + 0.22 * facing + 0.06 * nf[2]).clamp(0.0, 1.0) as f32;
-        let c = pal.face;
-        let fill = Color32::from_rgb(
-            (c[0] * shade).min(255.0) as u8,
-            (c[1] * shade).min(255.0) as u8,
-            (c[2] * shade).min(255.0) as u8,
-        )
-        .gamma_multiply(opacity);
-        let quad = face.quad(b, (-1.0, 1.0), (-1.0, 1.0)).map(to_screen);
+/// The face-on triangles and roll arrows.
+fn paint_controls(
+    painter: &egui::Painter,
+    pal: &Palette,
+    accent: Color32,
+    over: Option<Over>,
+    to_screen: impl Fn(Vec2) -> Pos2,
+) {
+    for side in Side::ALL {
+        let d = side.screen();
+        let perp = Vec2::new(-d.y, d.x);
+        let color = if over == Some(Over::Turn(side)) {
+            accent
+        } else {
+            pal.control
+        };
+        let pts = vec![
+            to_screen(d * (TRI_AT + 0.2)),
+            to_screen(d * (TRI_AT - 0.1) + perp * 0.24),
+            to_screen(d * (TRI_AT - 0.1) - perp * 0.24),
+        ];
+        painter.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+    }
+    for cw in [true, false] {
+        let color = if over == Some(Over::Roll(cw)) {
+            accent
+        } else {
+            pal.control
+        };
+        let (a, z) = roll_span(cw);
+        let at = |deg: f32| {
+            let t = deg.to_radians();
+            Vec2::new(t.cos(), -t.sin()) * ROLL_R
+        };
+        let steps = 10;
+        let arc: Vec<Pos2> = (0..=steps)
+            .map(|k| to_screen(at(a + (z - a) * k as f32 / steps as f32)))
+            .collect();
+        painter.add(Shape::line(arc, Stroke::new(1.6, color)));
+        // Arrow head at the arc's end, along the arc.
+        let tip = at(z);
+        let back = at(z - (z - a).signum() * 9.0);
+        let dir = (tip - back).normalized();
+        let perp = Vec2::new(-dir.y, dir.x);
         painter.add(Shape::convex_polygon(
-            quad.to_vec(),
-            fill,
-            Stroke::new(1.0, pal.edge),
+            vec![
+                to_screen(tip + dir * 0.16),
+                to_screen(tip - dir * 0.08 + perp * 0.15),
+                to_screen(tip - dir * 0.08 - perp * 0.15),
+            ],
+            color,
+            Stroke::NONE,
         ));
-        if let Some(d) = hover_dir {
-            // The hovered element covers this face where d·n = 1.
-            if dot(f(d), nf) > 0.5 {
-                let su = dot(f(d), f(face.a)).round() as i8;
-                let sv = dot(f(d), f(face.b)).round() as i8;
-                let cell = face.quad(b, cell_range(su), cell_range(sv)).map(to_screen);
-                painter.add(Shape::convex_polygon(
-                    cell.to_vec(),
-                    accent.gamma_multiply(0.55),
-                    Stroke::new(1.0, accent),
-                ));
-            }
-        }
-        if facing > 0.2 {
-            face_label(ui, painter, face, b, center, pal.text);
-        }
     }
 }
 
-/// The face's label, laid flat on the face (skewed with it).
+/// The face's label, laid on the face plane in the cube's perspective.
 fn face_label(
     ui: &egui::Ui,
     painter: &egui::Painter,
@@ -992,12 +1806,12 @@ fn paint_chevron(painter: &egui::Painter, r: Rect, hovered: bool, dark: bool) {
 /// Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 /// the target: the pivot keeps its place on screen (Revit orbit).
 pub(crate) fn orbit_about(cam: &mut OrbitCamera, pivot: Point3, dx: f64, dy: f64) {
-    let before = Basis::new(cam.yaw, cam.pitch);
+    let before = Basis::new(cam.yaw, cam.pitch, cam.roll);
     let o = cam.target - pivot;
     let o = [o.x, o.y, o.z];
     let (os, ou, oe) = (dot(o, before.right), dot(o, before.up), dot(o, before.eye));
     cam.orbit(dx, dy);
-    let after = Basis::new(cam.yaw, cam.pitch);
+    let after = Basis::new(cam.yaw, cam.pitch, cam.roll);
     let v = |k: usize| after.right[k] * os + after.up[k] * ou + after.eye[k] * oe;
     cam.target = pivot + Vec3::new(v(0), v(1), v(2));
 }
@@ -1005,13 +1819,7 @@ pub(crate) fn orbit_about(cam: &mut OrbitCamera, pivot: Point3, dx: f64, dy: f64
 /// The Revit orbit centre: the selection's centre, else the point under
 /// the cursor, else the camera target.
 fn orbit_pivot(app: &FerroApp) -> Point3 {
-    let doc = app.doc();
-    let sel = app
-        .selection
-        .iter()
-        .filter_map(|id| doc.get(*id).and_then(|e| e.bounding_box()))
-        .reduce(|a, b| a.union(b));
-    if let Some(bb) = sel {
+    if let Some(bb) = selection_box(app) {
         return bb.center();
     }
     app.last_snap.map(|s| s.point).unwrap_or(app.camera.target)
@@ -1021,8 +1829,10 @@ fn orbit_pivot(app: &FerroApp) -> Point3 {
 /// SketchUp = middle / right drag orbits about the target, with Shift
 /// pans; Revit = middle / right drag pans, with Shift orbits about the
 /// selection or the point under the cursor. Alt + left drag orbits in both.
+/// With *Lock to Selection* both orbit about the selection.
 /// `resp` is the viewport's response, `rect` its rect.
 pub(crate) fn navigate(app: &mut FerroApp, ctx: &egui::Context, resp: &Response, rect: Rect) {
+    let locked = locked_to_selection(ctx) && !app.selection.is_empty();
     let revit = app.settings.orbit_style == OrbitStyle::Revit;
     let pivot_id = Id::unique("ferro_orbit_pivot");
     let shift = ctx.input(|i| i.modifiers.shift);
@@ -1046,7 +1856,7 @@ pub(crate) fn navigate(app: &mut FerroApp, ctx: &egui::Context, resp: &Response,
     let (dx, dy) = (d.x as f64, d.y as f64);
     if pan {
         app.camera.pan(dx, dy, rect.height() as f64);
-    } else if revit {
+    } else if revit || locked {
         let pivot = match ctx.data(|m| m.get_temp::<[f64; 3]>(pivot_id)) {
             Some(p) if !resp.drag_started() => Point3::new(p[0], p[1], p[2]),
             _ => {
@@ -1075,92 +1885,167 @@ mod tests {
         (a - b).abs() < 1e-9
     }
 
-    /// Screen offset (half-edges) of a cube-space point.
-    fn at(yaw: f64, pitch: f64, p: V3) -> Vec2 {
-        Basis::new(yaw, pitch).project(p)
+    fn view(yaw: f64, pitch: f64) -> Basis {
+        Basis::new(deg(yaw), deg(pitch), 0.0)
+    }
+
+    /// Views the tests sweep: faces, the ADR's 0° / 30° / 45° orbits at
+    /// several yaws, corners, below, rolled.
+    fn views() -> Vec<Basis> {
+        let mut v = Vec::new();
+        for yaw in [-90.0, -60.0, -45.0, 0.0, 30.0, 135.0, 200.0] {
+            for pitch in [0.0, 30.0, 45.0, -30.0, TOP_PITCH_DEG] {
+                v.push(view(yaw, pitch));
+            }
+        }
+        v.push(view(-45.0, 35.264));
+        v.push(Basis::new(deg(-90.0), 0.0, FRAC_PI_2));
+        v.push(Basis::new(deg(-60.0), deg(30.0), 0.4));
+        v
+    }
+
+    #[test]
+    fn vertical_edges_converge_in_a_30_degree_pitch_view() {
+        // Looking down at 30°, the bottom of the cube is farther from the
+        // eye than the top: its vertical edges close in downwards.
+        for yaw in [-90.0, -60.0, -45.0] {
+            let b = view(yaw, 30.0);
+            let width = |z: f64| {
+                let xs: Vec<f32> = [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]]
+                    .iter()
+                    .map(|[x, y]| b.project([*x, *y, z]).x)
+                    .collect();
+                xs.iter().cloned().fold(f32::MIN, f32::max)
+                    - xs.iter().cloned().fold(f32::MAX, f32::min)
+            };
+            let (top, bottom) = (width(1.0), width(-1.0));
+            assert!(bottom < top * 0.97, "yaw {yaw}: top {top} bottom {bottom}");
+            // The same edge is not parallel on screen: its direction changes
+            // from one vertical edge to the opposite one.
+            let dir = |x: f64, y: f64| {
+                let d = b.project([x, y, 1.0]) - b.project([x, y, -1.0]);
+                d.x / d.y
+            };
+            assert!((dir(1.0, -1.0) - dir(-1.0, -1.0)).abs() > 0.02, "yaw {yaw}");
+        }
+    }
+
+    #[test]
+    fn every_sampled_point_of_each_of_26_regions_hits_that_region() {
+        for b in views() {
+            let mut seen = std::collections::HashSet::new();
+            for (fi, face) in FACES.iter().enumerate() {
+                if b.facing(f(face.n)) <= MIN_FACING + 0.05 {
+                    continue;
+                }
+                for su in -1i8..=1 {
+                    for sv in -1i8..=1 {
+                        let want = face.region(su, sv);
+                        let (u0, u1) = cell_range(su);
+                        let (v0, v1) = cell_range(sv);
+                        for i in 1..=4 {
+                            for j in 1..=4 {
+                                let u = u0 + (u1 - u0) * i as f64 / 5.0;
+                                let v = v0 + (v1 - v0) * j as f64 / 5.0;
+                                let s = b.project(face.at(u, v));
+                                assert_eq!(
+                                    hit_face(&b, s),
+                                    Some((fi, want)),
+                                    "{b:?} {} ({u}, {v})",
+                                    face.label
+                                );
+                            }
+                        }
+                        seen.insert(want);
+                    }
+                }
+            }
+            assert!(seen.len() >= 9, "{b:?}: {}", seen.len());
+        }
+        // Over all views, all 26 regions were sampled.
+        let mut all = std::collections::HashSet::new();
+        for b in views() {
+            for face in FACES.iter().filter(|fc| b.facing(f(fc.n)) > MIN_FACING) {
+                for su in -1i8..=1 {
+                    for sv in -1i8..=1 {
+                        all.insert(face.region(su, sv));
+                    }
+                }
+            }
+        }
+        assert_eq!(all.len(), 26);
+    }
+
+    #[test]
+    fn back_faces_never_hit() {
+        for b in views() {
+            // A screen grid over the whole cube.
+            for i in -30..=30 {
+                for j in -30..=30 {
+                    let s = Vec2::new(i as f32 * 0.08, j as f32 * 0.08);
+                    if let Some((fi, d)) = hit_face(&b, s) {
+                        let n = f(FACES[fi].n);
+                        assert!(b.facing(n) > MIN_FACING, "{b:?} {s:?}");
+                        // The region lies on the face hit.
+                        assert!(dot(f(d), n) > 0.5);
+                    }
+                }
+            }
+            // Points on back faces project inside the cube's outline, but
+            // they pick a front face.
+            for face in FACES.iter().filter(|fc| b.facing(f(fc.n)) < 0.0) {
+                let s = b.project(face.at(0.0, 0.0));
+                if let Some((fi, _)) = hit_face(&b, s) {
+                    assert!(b.facing(f(FACES[fi].n)) > 0.0);
+                }
+            }
+        }
     }
 
     #[test]
     fn front_view_shows_front_face_in_the_middle() {
-        let (yaw, pitch) = (deg(-90.0), 0.0);
-        assert_eq!(hit_test(yaw, pitch, Vec2::ZERO), Some([0, -1, 0]));
-        // Right edge of the front face is the front-right edge; its top
-        // right corner the top-front-right corner.
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(0.9, 0.0)), Some([1, -1, 0]));
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(0.9, -0.9)), Some([1, -1, 1]));
-        assert_eq!(
-            hit_test(yaw, pitch, Vec2::new(-0.9, 0.9)),
-            Some([-1, -1, -1])
-        );
-        assert_eq!(
-            hit_test(yaw, pitch, Vec2::new(0.0, -0.95)),
-            Some([0, -1, 1])
-        );
-        // Outside the cube.
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(1.2, 0.0)), None);
+        let b = view(-90.0, 0.0);
+        assert_eq!(hit_test(&b, Vec2::ZERO), Some([0, -1, 0]));
+        let front = &FACES[2];
+        let at = |u: f64, v: f64| b.project(front.at(u, v));
+        assert_eq!(hit_test(&b, at(0.9, 0.0)), Some([1, -1, 0]));
+        assert_eq!(hit_test(&b, at(0.9, 0.9)), Some([1, -1, 1]));
+        assert_eq!(hit_test(&b, at(-0.9, -0.9)), Some([-1, -1, -1]));
+        assert_eq!(hit_test(&b, at(0.0, 0.95)), Some([0, -1, 1]));
+        // Edge band: just inside the face cell vs just inside the edge cell.
+        assert_eq!(hit_test(&b, at(EDGE_BAND - 1e-3, 0.0)), Some([0, -1, 0]));
+        assert_eq!(hit_test(&b, at(EDGE_BAND + 1e-3, 0.0)), Some([1, -1, 0]));
+        // Outside the cube; the near face looks bigger than the half-edge.
+        assert_eq!(hit_test(&b, at(1.02, 0.0)), None);
+        assert!(at(1.0, 0.0).x > 1.1);
+        // Only the front face is seen from straight ahead.
+        assert!(b.facing([0.0, 0.0, 1.0]) < 0.0 && b.facing([1.0, 0.0, 0.0]) < 0.0);
     }
 
     #[test]
     fn top_view_has_north_up() {
-        let (yaw, pitch) = (deg(-90.0), deg(TOP_PITCH_DEG));
-        assert_eq!(hit_test(yaw, pitch, Vec2::ZERO), Some([0, 0, 1]));
+        let b = view(-90.0, TOP_PITCH_DEG);
+        assert_eq!(hit_test(&b, Vec2::ZERO), Some([0, 0, 1]));
+        let top = &FACES[0];
         // Screen up (negative y) is north = back.
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(0.0, -0.9)), Some([0, 1, 1]));
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(0.9, 0.0)), Some([1, 0, 1]));
-    }
-
-    #[test]
-    fn iso_view_hits_the_three_visible_faces_and_their_corner() {
-        let (yaw, pitch) = (deg(-45.0), deg(35.264));
-        for (p, want) in [
-            ([0.0, 0.0, 1.0], [0, 0, 1]),
-            ([0.0, -1.0, 0.0], [0, -1, 0]),
-            ([1.0, 0.0, 0.0], [1, 0, 0]),
-            ([1.0, -1.0, 1.0], [1, -1, 1]),
-            ([0.0, -1.0, 1.0], [0, -1, 1]),
-        ] {
-            let s = at(yaw, pitch, p);
-            // Nudge slightly towards the screen centre to stay inside.
-            let s = s * 0.97;
-            assert_eq!(hit_test(yaw, pitch, s), Some(want), "{p:?}");
-        }
-        // The hidden corner (behind the visible one) is never hit.
-        let s = at(yaw, pitch, [-1.0, 1.0, -1.0]);
-        assert_eq!(hit_test(yaw, pitch, s), Some([1, -1, 1]));
-    }
-
-    #[test]
-    fn edge_band_tolerance() {
-        let (yaw, pitch) = (deg(-90.0), 0.0);
-        // Just inside the face cell vs just inside the edge cell.
-        assert_eq!(
-            hit_test(yaw, pitch, Vec2::new((EDGE_BAND - 1e-3) as f32, 0.0)),
-            Some([0, -1, 0])
-        );
-        assert_eq!(
-            hit_test(yaw, pitch, Vec2::new((EDGE_BAND + 1e-3) as f32, 0.0)),
-            Some([1, -1, 0])
-        );
-        // On the outline (|u| = 1) still hits; beyond misses.
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(1.0, 0.0)), Some([1, -1, 0]));
-        assert_eq!(hit_test(yaw, pitch, Vec2::new(1.0 + 1e-3, 0.0)), None);
+        let n = b.project(top.at(0.0, 0.9));
+        assert!(n.y < 0.0);
+        assert_eq!(hit_test(&b, n), Some([0, 1, 1]));
+        assert_eq!(hit_test(&b, b.project(top.at(0.9, 0.0))), Some([1, 0, 1]));
     }
 
     #[test]
     fn every_dir_is_reachable_and_hits_itself_when_viewed_from_it() {
-        for x in -1i8..=1 {
-            for y in -1i8..=1 {
-                for z in -1i8..=1 {
-                    let d = [x, y, z];
-                    if d == [0, 0, 0] {
-                        continue;
-                    }
-                    let (yaw, pitch) = target_view(d, deg(-60.0));
-                    // Looking from d, the cube centre is d itself.
-                    assert_eq!(hit_test(yaw, pitch, Vec2::ZERO), Some(d), "{d:?}");
-                }
-            }
+        for d in all_dirs() {
+            let (yaw, pitch) = target_view(d, deg(-60.0));
+            let b = Basis::new(yaw, pitch, 0.0);
+            // Looking from d, the cube centre is d itself.
+            assert_eq!(hit_test(&b, Vec2::ZERO), Some(d), "{d:?}");
         }
+        assert_eq!(all_dirs().len(), 26);
+        let names: std::collections::HashSet<String> =
+            all_dirs().into_iter().map(dir_name).collect();
+        assert_eq!(names.len(), 26);
     }
 
     #[test]
@@ -1193,42 +2078,199 @@ mod tests {
     #[test]
     fn basis_matches_the_camera_projection() {
         // A cube point to the right on screen in the cube is to the right
-        // in the rendered view too.
-        let cam = OrbitCamera {
-            yaw: deg(-60.0),
-            pitch: deg(30.0),
-            ..Default::default()
-        };
-        let fc = FrameCamera::new(&cam, cam.target, [0.0, 0.0, 800.0, 800.0]);
-        let b = Basis::new(cam.yaw, cam.pitch);
-        for p in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
-            let s = b.project(p);
-            let w = cam.target + Vec3::new(p[0], p[1], p[2]) * 100.0;
-            let c = fc.project(cam.target).unwrap_or([0.0; 2]);
-            let q = fc.project(w).unwrap_or([0.0; 2]);
-            let (sx, sy) = (q[0] - c[0], q[1] - c[1]);
-            assert!(
-                s.x * sx >= -1e-3 && s.y * sy >= -1e-3,
-                "{p:?} {s:?} {sx} {sy}"
-            );
+        // in the rendered view too, rolled or not.
+        for roll in [0.0, 0.5, FRAC_PI_2] {
+            let cam = OrbitCamera {
+                yaw: deg(-60.0),
+                pitch: deg(30.0),
+                roll,
+                ..Default::default()
+            };
+            let fc = FrameCamera::new(&cam, cam.target, [0.0, 0.0, 800.0, 800.0]);
+            let b = Basis::of(&cam, 0.0);
+            for p in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
+                let s = b.project(p);
+                let w = cam.target + Vec3::new(p[0], p[1], p[2]) * 100.0;
+                let c = fc.project(cam.target).unwrap_or([0.0; 2]);
+                let q = fc.project(w).unwrap_or([0.0; 2]);
+                let (sx, sy) = (q[0] - c[0], q[1] - c[1]);
+                let (len_s, len_q) = (s.length(), sx.hypot(sy));
+                let cos = (s.x * sx + s.y * sy) / (len_s * len_q).max(1e-6);
+                assert!(cos > 0.95, "{roll} {p:?} {s:?} {sx} {sy}");
+            }
         }
     }
 
     #[test]
-    fn yaw_animates_the_short_way() {
+    fn triangles_and_roll_arrows_only_face_on() {
+        let front = view(-90.0, 0.0);
+        assert_eq!(front.face_on(), Some([0, -1, 0]));
+        assert_eq!(
+            control_hit(&front, Vec2::new(TRI_AT, 0.0)),
+            Some(Over::Turn(Side::Right))
+        );
+        assert_eq!(
+            control_hit(&front, Vec2::new(0.0, -TRI_AT)),
+            Some(Over::Turn(Side::Up))
+        );
+        let m = 27f32.to_radians();
+        assert_eq!(
+            control_hit(&front, Vec2::new(m.cos(), -m.sin()) * ROLL_R),
+            Some(Over::Roll(true))
+        );
+        let m = 63f32.to_radians();
+        assert_eq!(
+            control_hit(&front, Vec2::new(m.cos(), -m.sin()) * ROLL_R),
+            Some(Over::Roll(false))
+        );
+        // Top views (89.9°) count as face-on.
+        assert_eq!(view(-90.0, TOP_PITCH_DEG).face_on(), Some([0, 0, 1]));
+        // Not face-on: nothing, whatever the point.
+        for b in [
+            view(-60.0, 30.0),
+            view(-90.0, 30.0),
+            view(-90.0, 45.0),
+            view(-45.0, 0.0),
+        ] {
+            assert_eq!(b.face_on(), None);
+            for side in Side::ALL {
+                assert_eq!(control_hit(&b, side.screen() * TRI_AT), None);
+            }
+        }
+        // Face-on, the triangles miss the cube and win over the ring.
+        for side in Side::ALL {
+            assert_eq!(hit_test(&front, side.screen() * TRI_AT), None);
+            assert!(matches!(
+                over_at(&front, side.screen() * TRI_AT, true),
+                Some(Over::Turn(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn triangles_turn_to_the_adjacent_face() {
+        let front = view(-90.0, 0.0);
+        assert_eq!(adjacent(&front, Side::Right), ([1, 0, 0], [0, 0, 1]));
+        assert_eq!(adjacent(&front, Side::Left), ([-1, 0, 0], [0, 0, 1]));
+        // Up from Front is Top, north up.
+        assert_eq!(adjacent(&front, Side::Up), ([0, 0, 1], [0, 1, 0]));
+        assert_eq!(adjacent(&front, Side::Down), ([0, 0, -1], [0, -1, 0]));
+        // Down from Top (north up) is Front, upright.
+        let top = view(-90.0, TOP_PITCH_DEG);
+        assert_eq!(adjacent(&top, Side::Down), ([0, -1, 0], [0, 0, 1]));
+        // The camera lands there.
+        let mut cam = OrbitCamera::default();
+        let (e, u) = adjacent(&front, Side::Up);
+        cam.look_along(to_model(f(e), 0.0), to_model(f(u), 0.0));
+        let b = Basis::of(&cam, 0.0);
+        assert_eq!(hit_test(&b, Vec2::ZERO), Some([0, 0, 1]));
+        assert!(b.up[1] > 0.99);
+    }
+
+    #[test]
+    fn roll_arrows_roll_plus_and_minus_90_degrees() {
+        for (yaw, pitch) in [(-90.0, 0.0), (0.0, 0.0), (-90.0, TOP_PITCH_DEG)] {
+            let b = view(yaw, pitch);
+            for cw in [true, false] {
+                let (e, u) = rolled(&b, cw);
+                let mut cam = OrbitCamera::default();
+                cam.set_view(yaw, pitch);
+                cam.look_along(to_model(f(e), 0.0), to_model(f(u), 0.0));
+                let (r1, u1, e1) = cam.axes();
+                // Same view direction, screen up turned a quarter: the old
+                // right is the new up (counter-clockwise) or down.
+                assert!(dot(v3(e1), b.eye) > 0.9999, "{yaw} {pitch} {cw}");
+                let want = if cw { -1.0 } else { 1.0 };
+                assert!(
+                    (dot(v3(u1), b.right) - want).abs() < 1e-3,
+                    "{yaw} {pitch} {cw} {u1:?}"
+                );
+                assert!(dot(v3(r1), b.up).abs() > 0.999);
+                // Four turns come back upright.
+                let mut c = cam.clone();
+                for _ in 0..3 {
+                    let bb = Basis::of(&c, 0.0);
+                    let (e, u) = rolled(&bb, cw);
+                    c.look_along(to_model(f(e), 0.0), to_model(f(u), 0.0));
+                }
+                let (_, u4, _) = c.axes();
+                assert!(dot(v3(u4), b.up) > 0.999, "{yaw} {pitch} {cw}");
+            }
+        }
+    }
+
+    #[test]
+    fn orient_to_a_plane_looks_square_at_it() {
+        // A 30° roof face and a vertical face 5 km from the origin.
+        let slope = Vec3::new(0.0, -(30f64.to_radians().sin()), 30f64.to_radians().cos());
+        for (p, n) in [
+            (Point3::new(1000.0, -500.0, 3000.0), slope),
+            (Point3::new(5_000_000.0, 2000.0, 1500.0), Vec3::X),
+            (Point3::new(5_000_000.0, 2000.0, 1500.0), -Vec3::Y),
+        ] {
+            // A camera on the other side picks the plane's other side.
+            for side in [1.0, -1.0] {
+                let mut start = OrbitCamera::default();
+                start.look_along(n * side + Vec3::new(0.3, 0.2, 0.1), Vec3::Z);
+                start.target = p + Vec3::new(700.0, -300.0, 200.0);
+                let c = facing_plane(&start, p, n, Vec3::Z);
+                let rect = [0.0, 0.0, 800.0, 600.0];
+                let fc = FrameCamera::new(&c, p, rect);
+                let ray = fc.ray([400.0, 300.0]);
+                assert!(
+                    (ray.dir.as_vec().dot(n) + side).abs() < 1e-6,
+                    "{p:?} {n:?} {side}"
+                );
+                let s = fc.project(p).expect("in view");
+                assert!((s[0] - 400.0).abs() < 0.01 && (s[1] - 300.0).abs() < 0.01);
+                // Square on: two points of the plane at the same depth.
+                let (r, u, _) = c.axes();
+                let a = fc.project(p + r * 1000.0).expect("a");
+                let b = fc.project(p - r * 1000.0).expect("b");
+                assert!(((a[0] - 400.0) + (b[0] - 400.0)).abs() < 0.05);
+                // Upright: model Z, projected, points up the screen.
+                assert!(u.z >= 0.0, "{u:?}");
+                assert!(c.distance == start.distance);
+            }
+        }
+    }
+
+    #[test]
+    fn a_redefined_front_turns_the_cube() {
+        // Front set while looking from yaw 0 (from the east): the cube's
+        // FRONT is now east, so a FRONT click keeps yaw 0.
+        let fr = angle_diff(0.0 + FRAC_PI_2, 0.0);
+        let (yaw, _) = target_view([0, -1, 0], 0.0 - fr);
+        assert!(angle_diff(yaw + fr, 0.0).abs() < 1e-12);
+        // And the cube of that camera shows FRONT in the middle.
+        let cam = OrbitCamera {
+            yaw: 0.0,
+            pitch: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(hit_test(&Basis::of(&cam, fr), Vec2::ZERO), Some([0, -1, 0]));
+        let m = to_model([0.0, -1.0, 0.0], fr);
+        assert!((m.x - 1.0).abs() < 1e-12 && m.y.abs() < 1e-12);
+    }
+
+    #[test]
+    fn yaw_and_roll_animate_the_short_way() {
         let a = Pose {
             yaw: deg(170.0),
             pitch: 0.0,
+            roll: deg(170.0),
             target: [0.0; 3],
             distance: 1000.0,
         };
         let b = Pose {
             yaw: deg(-170.0),
+            roll: deg(-170.0),
             distance: 4000.0,
             ..a
         };
         let m = Pose::lerp(&a, &b, 0.5);
         assert!((angle_diff(m.yaw, deg(180.0))).abs() < 1e-9);
+        assert!((angle_diff(m.roll, deg(180.0))).abs() < 1e-9);
         assert!((m.distance - 2000.0).abs() < 1e-6);
         assert_eq!(Pose::lerp(&a, &b, 0.0), a);
         let end = Pose::lerp(&a, &b, 1.0);
@@ -1260,15 +2302,22 @@ mod tests {
 
     #[test]
     fn ring_hits_letters_and_misses_the_middle() {
-        let b = Basis::new(deg(-90.0), deg(TOP_PITCH_DEG));
+        let b = view(-90.0, TOP_PITCH_DEG);
         let mid = (RING_IN + RING_OUT) * 0.5;
         let north = b.project([0.0, mid, RING_Z]);
         assert_eq!(ring_hit(&b, north), Some(Over::Ring(Some([0, 1, 0]))));
         let ne = b.project([mid * 0.707, mid * 0.707, RING_Z]);
         assert_eq!(ring_hit(&b, ne), Some(Over::Ring(None)));
         assert_eq!(ring_hit(&b, b.project([0.0, 0.0, RING_Z])), None);
-        // Edge-on (front view) the ring cannot be hit.
-        assert_eq!(ring_hit(&Basis::new(deg(-90.0), 0.0), Vec2::ZERO), None);
+        // In the 30° view the ring is drawn and hit with the same
+        // perspective: the south letter, nearest the eye.
+        let b = view(-90.0, 30.0);
+        let south = b.project([0.0, -mid, RING_Z]);
+        assert_eq!(over_at(&b, south, true), Some(Over::Ring(Some([0, -1, 0]))));
+        assert_eq!(over_at(&b, south, false), None);
+        // Eye at the ring's height: a line, not a target.
+        let b = view(-90.0, (RING_Z / EYE).asin().to_degrees());
+        assert_eq!(ring_hit(&b, b.project([0.0, -mid, RING_Z])), None);
     }
 
     /// Click the FRONT face in a headless UI: the camera turns to the
@@ -1302,7 +2351,7 @@ mod tests {
         step(&mut app, vec![]);
         let vr = app.viewport_rect.unwrap_or(Rect::NOTHING);
         app.camera.set_view(-60.0, 30.0);
-        let b = Basis::new(app.camera.yaw, app.camera.pitch);
+        let b = Basis::of(&app.camera, 0.0);
         let p = cube_center(vr) + b.project([0.0, -1.0, 0.0]) * HALF;
         let button = |pressed| egui::Event::PointerButton {
             pos: p,

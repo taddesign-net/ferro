@@ -5,6 +5,11 @@ use ferro_core::{BoundingBox3, Point3, UnitVec3, Vec3};
 use ferro_snap::{Projector, Ray};
 use glam::{Mat4, Vec3 as G3, Vec4};
 
+/// Pitch of Top / Bottom views, degrees (as the Ribbon's Top view).
+pub const TOP_PITCH_DEG: f64 = 89.9;
+/// Views this close to straight down / up (degrees) count as Top / Bottom.
+pub const VERTICAL_DEG: f64 = 0.5;
+
 #[derive(Debug, Clone)]
 pub struct OrbitCamera {
     pub target: Point3,
@@ -17,6 +22,9 @@ pub struct OrbitCamera {
     pub fov_y: f64,
     /// Orthographic (parallel) projection.
     pub parallel: bool,
+    /// Radians the view is turned about the view direction (View Cube
+    /// roll arrows); 0 = upright.
+    pub roll: f64,
 }
 
 impl Default for OrbitCamera {
@@ -28,6 +36,7 @@ impl Default for OrbitCamera {
             distance: 20_000.0,
             fov_y: 45f64.to_radians(),
             parallel: false,
+            roll: 0.0,
         }
     }
 }
@@ -38,6 +47,73 @@ impl OrbitCamera {
         self.target + Vec3::new(cp * self.yaw.cos(), cp * self.yaw.sin(), sp) * self.distance
     }
 
+    /// Unit screen right, screen up and eye direction (from the target
+    /// towards the eye), roll applied. Straight down / up views take their
+    /// up from the yaw. Rendering, panning and the View Cube use these.
+    pub fn axes(&self) -> (Vec3, Vec3, Vec3) {
+        let (cp, sp) = (self.pitch.cos(), self.pitch.sin());
+        let eye = Vec3::new(cp * self.yaw.cos(), cp * self.yaw.sin(), sp);
+        // (−eye) × Z, normalised: independent of pitch, so it also holds
+        // looking straight down.
+        let right = Vec3::new(-self.yaw.sin(), self.yaw.cos(), 0.0);
+        let up = eye.cross(right);
+        let (sr, cr) = self.roll.sin_cos();
+        (right * cr + up * sr, up * cr - right * sr, eye)
+    }
+
+    /// The roll (radians) that makes `up` the screen up for this yaw and
+    /// pitch: the inverse of [`OrbitCamera::axes`].
+    pub fn roll_for_up(&self, up: Vec3) -> f64 {
+        let upright = OrbitCamera {
+            roll: 0.0,
+            ..self.clone()
+        };
+        let (r, u, _) = upright.axes();
+        let (x, y) = (up.dot(r), up.dot(u));
+        if x.hypot(y) <= 1e-12 {
+            return 0.0;
+        }
+        (-x).atan2(y)
+    }
+
+    /// Turn so the eye lies along `eye_dir` from the target (the view looks
+    /// along −`eye_dir`) with `up` as the screen up as far as it allows.
+    /// Views within [`VERTICAL_DEG`] of straight down / up become Top /
+    /// Bottom views at ±[`TOP_PITCH_DEG`], their yaw taken from `up` (or
+    /// the current screen up when `up` is vertical). Target and distance
+    /// are kept; a zero `eye_dir` changes nothing.
+    pub fn look_along(&mut self, eye_dir: Vec3, up: Vec3) {
+        let Some(e) = eye_dir.normalize().map(|u| u.as_vec()) else {
+            return;
+        };
+        if e.z.abs() >= (90.0 - VERTICAL_DEG).to_radians().sin() {
+            let flat = Vec3::new(up.x, up.y, 0.0);
+            let flat = if flat.length() > 1e-9 {
+                flat
+            } else {
+                let (r, u, _) = self.axes();
+                let pick = if u.x.hypot(u.y) > 1e-9 { u } else { r };
+                Vec3::new(pick.x, pick.y, 0.0)
+            };
+            // Upright Top views look north-up for yaw −90°: their screen
+            // up is (−cos yaw, −sin yaw); Bottom views the opposite.
+            let sign = e.z.signum();
+            self.yaw = (-sign * flat.y).atan2(-sign * flat.x);
+            self.pitch = sign * TOP_PITCH_DEG.to_radians();
+            self.roll = 0.0;
+            return;
+        }
+        self.yaw = e.y.atan2(e.x);
+        self.pitch = e.z.clamp(-1.0, 1.0).asin();
+        self.roll = 0.0;
+        let up = up - e * up.dot(e);
+        if up.length() > 1e-9 {
+            let roll = self.roll_for_up(up);
+            // Upright is exact: no drift from a model Z hint.
+            self.roll = if roll.abs() < 1e-12 { 0.0 } else { roll };
+        }
+    }
+
     pub fn orbit(&mut self, dx: f64, dy: f64) {
         self.yaw -= dx * 0.008;
         self.pitch = (self.pitch + dy * 0.008).clamp(-1.55, 1.55);
@@ -46,16 +122,7 @@ impl OrbitCamera {
     /// Pan by screen pixels.
     pub fn pan(&mut self, dx: f64, dy: f64, viewport_h: f64) {
         let world_per_px = 2.0 * self.distance * (self.fov_y * 0.5).tan() / viewport_h.max(1.0);
-        let fwd = (self.target - self.eye())
-            .normalize()
-            .map(|u| u.as_vec())
-            .unwrap_or(Vec3::Y);
-        let right = fwd
-            .cross(Vec3::Z)
-            .normalize()
-            .map(|u| u.as_vec())
-            .unwrap_or(Vec3::X);
-        let up = right.cross(fwd);
+        let (right, up, _) = self.axes();
         self.target = self.target - right * (dx * world_per_px) + up * (dy * world_per_px);
     }
 
@@ -84,9 +151,11 @@ impl OrbitCamera {
         self.distance = r / (self.fov_y * 0.5).sin() * 1.1;
     }
 
+    /// Turn to a yaw / pitch (degrees), upright (roll 0).
     pub fn set_view(&mut self, yaw_deg: f64, pitch_deg: f64) {
         self.yaw = yaw_deg.to_radians();
         self.pitch = pitch_deg.to_radians();
+        self.roll = 0.0;
     }
 
     /// View-projection relative to `origin`, for a viewport aspect.
@@ -95,12 +164,8 @@ impl OrbitCamera {
             let v = p - origin;
             G3::new(v.x as f32, v.y as f32, v.z as f32)
         };
-        let up = if self.pitch.abs() > 1.54 {
-            // Looking straight down/up: use yaw direction as up.
-            G3::new(-(self.yaw.cos() as f32), -(self.yaw.sin() as f32), 0.0)
-        } else {
-            G3::Z
-        };
+        let (_, u, _) = self.axes();
+        let up = G3::new(u.x as f32, u.y as f32, u.z as f32);
         let view = look_at_rh(rel(self.eye()), rel(self.target), up);
         let near = (self.distance * 0.002).max(5.0) as f32;
         let far = (self.distance * 200.0 + 2_000_000.0) as f32;
@@ -399,6 +464,102 @@ mod tests {
         let t = fc.toward_eye(cam.target).unwrap();
         let back = (cam.eye() - cam.target).normalize().unwrap();
         assert!(t.dot(back) > 1.0 - 1e-6);
+    }
+
+    fn near(a: Vec3, b: Vec3) -> bool {
+        (a - b).length() < 1e-9
+    }
+
+    #[test]
+    fn axes_are_the_view_projection_axes_and_roll_turns_them() {
+        let mut cam = OrbitCamera::default();
+        cam.set_view(-90.0, 0.0);
+        let (r, u, e) = cam.axes();
+        assert!(near(r, Vec3::X) && near(u, Vec3::Z) && near(e, -Vec3::Y));
+        // Roll +90°: model up now points to screen left, screen up is −X.
+        cam.roll = std::f64::consts::FRAC_PI_2;
+        let (r, u, e2) = cam.axes();
+        assert!(
+            near(r, Vec3::Z) && near(u, -Vec3::X) && near(e2, e),
+            "{r:?} {u:?}"
+        );
+        assert!((cam.roll_for_up(u) - cam.roll).abs() < 1e-12);
+        // Roll −90°.
+        cam.roll = -std::f64::consts::FRAC_PI_2;
+        let (r, u, _) = cam.axes();
+        assert!(near(r, -Vec3::Z) && near(u, Vec3::X));
+        // The rendered view agrees: a point to the screen right of the
+        // target projects to the right.
+        let fc = FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0]);
+        let c = fc.project(cam.target).unwrap();
+        let p = fc.project(cam.target + r * 1000.0).unwrap();
+        let q = fc.project(cam.target + u * 1000.0).unwrap();
+        assert!(
+            p[0] > c[0] + 1.0 && (p[1] - c[1]).abs() < 0.5,
+            "{c:?} {p:?}"
+        );
+        assert!(
+            q[1] < c[1] - 1.0 && (q[0] - c[0]).abs() < 0.5,
+            "{c:?} {q:?}"
+        );
+        // Panning moves along the rolled axes.
+        let t0 = cam.target;
+        cam.pan(-10.0, 0.0, 600.0);
+        let moved = (cam.target - t0).normalize().unwrap().as_vec();
+        assert!(near(moved, r), "{moved:?}");
+    }
+
+    #[test]
+    fn look_along_faces_a_plane_square() {
+        // A 30° slope facing south-east, 5 km from the origin.
+        let n = Vec3::new(
+            0.5f64.sqrt() * 0.5,
+            -(0.5f64.sqrt()) * 0.5,
+            3f64.sqrt() * 0.5,
+        );
+        for at in [
+            Point3::new(5_000_000.0, 0.0, 0.0),
+            Point3::new(1000.0, 0.0, 0.0),
+        ] {
+            let mut cam = OrbitCamera {
+                target: at,
+                ..Default::default()
+            };
+            cam.look_along(n, Vec3::Z);
+            let (_, u, e) = cam.axes();
+            assert!(near(e, n), "{e:?}");
+            assert!(cam.roll.abs() < 1e-12);
+            assert!(u.z > 0.0);
+            let fc = FrameCamera::new(&cam, at, [0.0, 0.0, 800.0, 600.0]);
+            let c = fc.project(at).unwrap();
+            assert!((c[0] - 400.0).abs() < 0.01 && (c[1] - 300.0).abs() < 0.01);
+            let ray = fc.ray([400.0, 300.0]);
+            assert!(ray.dir.as_vec().dot(n) < -1.0 + 1e-6);
+        }
+        // A vertical face, up = the plane's own up (a tilted reference
+        // plane): rolled.
+        let mut cam = OrbitCamera::default();
+        let x = Vec3::new(0.0, 0.0, 1.0);
+        cam.look_along(Vec3::X, Vec3::new(0.0, 1.0, 0.0));
+        let (r, u, e) = cam.axes();
+        assert!(near(e, Vec3::X) && near(u, Vec3::Y), "{r:?} {u:?}");
+        assert!(near(r, -x) || near(r, x));
+        // Horizontal: a Top view, yaw from the up hint (north up).
+        cam.look_along(Vec3::Z, Vec3::Y);
+        assert!((cam.pitch - TOP_PITCH_DEG.to_radians()).abs() < 1e-12);
+        let (_, u, _) = cam.axes();
+        assert!(u.y > 0.99, "{u:?}");
+        // Vertical up hint on a horizontal face: keeps the screen up.
+        cam.look_along(Vec3::Z, Vec3::Z);
+        let (_, u2, _) = cam.axes();
+        assert!(near(u, u2));
+        // From below: a Bottom view.
+        cam.look_along(-Vec3::Z, Vec3::Y);
+        assert!(cam.pitch < -1.5);
+        // Degenerate direction: unchanged.
+        let before = cam.clone();
+        cam.look_along(Vec3::ZERO, Vec3::Z);
+        assert_eq!(cam.yaw, before.yaw);
     }
 
     #[test]

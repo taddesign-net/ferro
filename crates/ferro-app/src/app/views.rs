@@ -82,7 +82,9 @@ pub struct ViewTab {
 pub fn camera_to_view(c: &OrbitCamera) -> ViewCamera {
     // Straight down / up: the up direction follows the yaw, as in
     // `OrbitCamera::view_proj`.
-    let up = if c.pitch.abs() > 1.54 {
+    let up = if c.roll.abs() > tol::ANGLE_TOL {
+        c.axes().1.normalize().unwrap_or(UnitVec3::Z)
+    } else if c.pitch.abs() > 1.54 {
         Vec3::new(-c.yaw.cos(), -c.yaw.sin(), 0.0)
             .normalize()
             .unwrap_or(UnitVec3::Y)
@@ -116,14 +118,22 @@ pub fn camera_from_view(v: &ViewCamera) -> OrbitCamera {
         let u = v.up.as_vec();
         (-u.y).atan2(-u.x)
     };
-    OrbitCamera {
+    let mut cam = OrbitCamera {
         target: v.target,
         yaw,
         pitch: pitch.clamp(-1.55, 1.55),
         distance,
         fov_y: v.fov_y.rad(),
         parallel: v.projection == Projection::Parallel,
+        roll: 0.0,
+    };
+    if horizontal > tol::VERTEX_TOL {
+        let roll = cam.roll_for_up(v.up.as_vec());
+        if roll.abs() > tol::ANGLE_TOL {
+            cam.roll = roll;
+        }
     }
+    cam
 }
 
 /// `true` if two cameras are the same within the tolerances (VERTEX_TOL on
@@ -691,6 +701,14 @@ impl FerroApp {
         }
     }
 
+    /// Create a 3D view named `name` from the screen (View Cube *Save
+    /// View*: projection kept) and show it.
+    pub(crate) fn save_view_as(&mut self, name: String) {
+        if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
+            self.switch_view(v);
+        }
+    }
+
     /// Side panel section: the views of the project.
     pub(crate) fn views_ui(&mut self, ui: &mut egui::Ui) {
         let doc = self.session.doc();
@@ -845,6 +863,7 @@ mod tests {
             distance: 12_000.0,
             fov_y: 0.9,
             parallel: true,
+            roll: 0.0,
         };
         let v = camera_to_view(&c);
         v.validate().unwrap();
@@ -852,6 +871,13 @@ mod tests {
         assert!(same_camera(&camera_to_view(&back), &v));
         assert!((back.yaw - 0.7).abs() < 1e-9 && (back.pitch - 0.4).abs() < 1e-9);
         assert!(back.parallel);
+        // A rolled view (View Cube roll arrows) keeps its roll.
+        let rolled = OrbitCamera {
+            roll: std::f64::consts::FRAC_PI_2,
+            ..c
+        };
+        let back = camera_from_view(&camera_to_view(&rolled));
+        assert!((back.roll - rolled.roll).abs() < 1e-9, "{}", back.roll);
     }
 
     #[test]
