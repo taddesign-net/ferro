@@ -255,6 +255,17 @@ build `4f21179`) found conflicts and unstated details. Decisions:
    with a view (SketchUp keeps axes in the model) needs a `View` field and is left for a
    later ADR if users ask.
 
+10. **Push/Pull "new starting face"** (§3, §4; from drawing-tools M7-24.5). `push_pull_face`
+   gains an optional argument **`new_start_face: bool`** (stable string, default `false`;
+   omitted when false). When true, the pushed face is not stretched from where it is: its
+   boundary edges stay in place as a ring and a new segment of side faces is added from
+   there (SketchUp's Ctrl with Push/Pull), so the body gains faces even where the side faces
+   were coplanar with the push direction. Lineage: the pushed face keeps its id, the ring of
+   new side faces is *created*. It applies to Forms and Direct bodies; on a parametric
+   element (the semantic push / pull path) `new_start_face: true` is refused with the
+   existing `ferro.model.wrong_type`, because the tool converts the element first
+   (amendment 1 §1). The tool's Ctrl toggles it.
+
 ## Amendment 2 (2026-12-01, coordinator, `CurveEdge`, from core-geometry for M7-24.6.1)
 
 `topo::Body` edges are straight segments and a body has no per-edge data, so "an arc stays
