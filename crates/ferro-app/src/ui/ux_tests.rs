@@ -1798,3 +1798,50 @@ fn ux_edit_type_button_enters_type_editing() {
         h.app.editing
     );
 }
+
+/// Element editing of a wall: Tab to a top corner, click picks the corner,
+/// the first Move click converts the wall and stretches that corner.
+#[test]
+#[ignore]
+fn ux_wall_corner_by_tab_then_move() {
+    use crate::tools::SubPick;
+    let mut h = Harness::new("subwallcorner");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [5000, 0, 0]}),
+    ));
+    let w = selected(&h, |e| e.as_wall().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    let face = Point3::new(2500.0, wb.min.y, wb.max.z * 0.5);
+    h.double_click(h.screen(face));
+    assert_eq!(h.app.editing, Some(EditState::Element(w)));
+    h.step_dt(1.0, vec![]);
+    let near = h.screen(Point3::new(4850.0, wb.min.y, wb.max.z - 150.0));
+    h.hover(near);
+    let c0 = h.app.sub_under(h.app.last_snap);
+    h.key(Key::Tab);
+    h.key(Key::Tab);
+    let c2 = h.app.sub_under(h.app.last_snap);
+    assert!(
+        matches!(c2, Some(SubPick::Vertex(_))),
+        "{c0:?} → {c2:?}, snap {:?}",
+        h.app.last_snap
+    );
+    h.click(near);
+    assert_eq!(
+        h.app.sub_sel.as_slice(),
+        [c2.unwrap()],
+        "the click picks the corner"
+    );
+    h.app.set_tool(ToolKind::Move);
+    h.step_dt(1.0, vec![]);
+    h.click(near);
+    assert_eq!(h.app.editing, Some(EditState::Form(w)));
+    assert_eq!(h.app.sub_sel.len(), 1, "kept through the conversion");
+    let tctx_sub = h.app.sub_sel.clone();
+    assert!(matches!(tctx_sub[0], SubPick::Vertex(_)));
+}
