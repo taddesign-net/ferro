@@ -540,6 +540,25 @@ fn arc_edge_to_edge_on_a_face_is_one_curve_edge() {
     let picked = sub::expand(s.doc(), bx, &[SubPick::Edge(facet)]);
     assert_eq!(picked.len(), ce.edges.len());
     assert_eq!(sub::name_in(s.doc(), bx, SubPick::Edge(facet)), "Arc");
+    // Hovering a vertex between two facets of the arc picks the arc.
+    let a = body
+        .edges()
+        .find(|(e, _, _)| *e == facet)
+        .map(|(_, a, _)| a)
+        .unwrap();
+    let hover = SnapResult {
+        point: a,
+        kind: SnapKind::Endpoint,
+        element: Some(bx),
+        face: None,
+        normal: None,
+        edge_dir: None,
+    };
+    let c = sub::candidates(s.doc(), bx, &hover);
+    assert!(
+        matches!(c.first(), Some(SubPick::Edge(e)) if ce.edges.contains(e)),
+        "{c:?}"
+    );
 }
 
 #[test]

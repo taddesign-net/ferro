@@ -54,6 +54,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-24.4 (scripts): a hover a few pixels from a corner snaps to the Endpoint, so the Tab cycle starts on the corner, not the face; hover inside the face to show face → edge → corner.
 - M7-24.10: Freehand, a chain tool, gave its last sample as the inference anchor, so red / green axis inferences turned the stroke into steps that doubled back and `create_polygon` refused it. A tool that follows the cursor reads the raw ray, never the snap, and has no anchor. Test: `ux_freehand_follows_the_cursor_and_closes_a_face`.
 - M7-24.10: on the shared target a release build linked another worktree's `ferro-core` (no `ReferenceLine`), and `cargo build … | tail -1 && cp` copied the old binary because `tail` succeeded. Touch `ferro-core` too, and gate the copy on cargo's own exit status.
+- M7-24.6.2: an arc's facet vertices snap as endpoints, so a click on the arc picked one vertex. A vertex strictly inside one curve edge now picks the arc (`sub::candidates`); test in `arc_edge_to_edge_on_a_face_is_one_curve_edge`.
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.

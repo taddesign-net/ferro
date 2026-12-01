@@ -54,3 +54,22 @@ Weakest area versus the Rhino-grade curve goal.
 3. Curve set (M5-9 first): NURBS, interpolated and control-point curves,
    fillet / chamfer, offset, blend, trim / extend, project / intersect.
 4. VCB for every step.
+
+## Exact arcs and variants (M7-24.6.2)
+- Tab cycles *2-Point (bulge)* → *3-Point* (start, a point on the arc, end)
+  → *Pie* (centre, start = radius, end counter-clockwise; arc plus two
+  radii, closed).
+- On a face (Form or Direct element) the tool sends `imprint_face` with
+  `curves` (an exact `geom::Arc` in a `CurveChain`), not `arc_points`: an
+  arc edge to edge splits the face and stays one `CurveEdge`; a pie inside
+  a face makes an inner face. In space the arc and its chord (or the pie)
+  make a face through `create_polygon`, as before.
+- In editing, hovering or picking any facet of a curve edge highlights and
+  picks the whole arc ("Arc" in the prompt); a vertex between two facets is
+  not a corner. Snapping to the exact curve is kernel's M7-24.6.4.
+- Tests: `tools::arcs` (bulge apex, three points, pie, 5 km),
+  `gap_tests::arc_edge_to_edge_on_a_face_is_one_curve_edge`,
+  `arc_variants_cycle_and_pie_and_three_point_draw`; script
+  `qa/ui/arc_on_wall.json` (arc across a wall face, Push/Pull one half 300 mm,
+  the arc picked whole, Pie on the wall).
+

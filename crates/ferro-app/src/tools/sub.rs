@@ -149,6 +149,28 @@ pub fn candidates(doc: &Document, element: ElementId, s: &SnapResult) -> Vec<Sub
     let on_vertex = matches!(s.kind, SnapKind::Endpoint)
         .then(|| vertex_at(b, p))
         .flatten();
+    // A vertex inside a curve edge (between two facets of one arc) is not
+    // a corner: it picks the arc.
+    let inside_curve = on_vertex.and_then(|v| {
+        let q = b.point(v)?;
+        let at: Vec<EdgeId> = b
+            .edges()
+            .filter(|(_, a, z)| a.distance_to(q) <= SAME || z.distance_to(q) <= SAME)
+            .map(|(e, _, _)| e)
+            .collect();
+        let c = b.curve_edge_of(*at.first()?)?;
+        let ends = b.curve_edge_vertices(c)?;
+        let interior = at.len() == 2
+            && at.iter().all(|e| b.curve_edge_of(*e) == Some(c))
+            && ends.first() != Some(&v)
+            && ends.last() != Some(&v);
+        interior.then_some(at[0])
+    });
+    let on_vertex = if inside_curve.is_some() {
+        None
+    } else {
+        on_vertex
+    };
     let on_edge = || {
         b.edges()
             .filter(|(_, a, z)| to_segment(p, *a, *z) <= SAME)
@@ -175,6 +197,7 @@ pub fn candidates(doc: &Document, element: ElementId, s: &SnapResult) -> Vec<Sub
         }
     }
     let first = match (on_vertex, s.kind) {
+        _ if inside_curve.is_some() => inside_curve.map(SubPick::Edge),
         (Some(v), _) => Some(SubPick::Vertex(v)),
         (None, SnapKind::OnEdge | SnapKind::Midpoint) => on_edge().map(SubPick::Edge),
         _ => None,
