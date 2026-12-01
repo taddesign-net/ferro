@@ -48,8 +48,13 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
-  scroll or View Cube animation runs; `timeout_s` for downloads and local
-  models), `move at`, `click at [button] [mods]`, `double_click at`,
+  scroll or View Cube animation runs, a drag the script holds excepted;
+  `timeout_s` for downloads and local models), `move at [frames]`,
+  `press at [button] [mods]` / `release [button]` (ADR 0023 amendment 2: the
+  button stays held between them, `move` drags, `key` / `text` / `assert` /
+  `screenshot` run while held, a click, drag, hover or open fails; a script
+  that ends held fails at the `press` step; `button` `primary` / `secondary` /
+  `middle` or `left` / `right`), `mark label` (records the document version), `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
   (`trackpad: true`: two-finger scrolling split over `frames` frames),
   `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
@@ -67,7 +72,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   opens a fresh copy in the out dir: `name`, then `name-2`, `name-3`, ...), `screenshot name`, `assert` with any of `selection_count`,
   `element_count`, `undo_label`, `redo_label` (the name people read, "Move",
   as in the status bar), `tool_active`, `edit_state` (`none`, `form`, `type`,
-  `element`), `invoked` (the registry entry the latest click ran),
+  `element`), `doc_version` (`{"equals": label}` or `{"changed_since": label}`,
+  a `mark` label: the document did or did not change, e.g. during a held drag), `invoked` (the registry entry the latest click ran),
   `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
   since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
   above `max_ms`), and `quit`. AI Console widgets are recorded by label
@@ -88,7 +94,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   screen directions must be axis directions.
 - Examples: `qa/ui/smoke.json` (every Ribbon tab), `draw_wall_floor.json`
   (typed wall lengths, floor by points), `undo_redo.json` (Cmd+Z / Cmd+Shift+Z
-  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation).
+  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation). Held drags:
+  `drag_hold.json` (section box grip: press, move, type while held, release).
   View suite: `view_zoom_ghost.json` / `view_zoom_frames.json` (frames during
   wheel, trackpad, pinch, View Cube animation, Move ghost, after Esc, section
   box), `view_zoom_close.json` (no grid lines through a floor up close),
@@ -119,6 +126,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - M7 QA (modify): egui popups (type-to-search, the undo list) fade in over egui's animation time, and a script's frames are a few ms each, so a screenshot 5 or 30 frames after opening one shows it almost transparent. Wait about 200 frames before a popup screenshot. `undo_label` / `redo_label` compare the name people read ("Move"), not the command id.
 - M7-20.5 (verify sweep): Push/Pull picks the face under the last hover, so `move` to the face and wait a few frames before the `click`, or the click lands on whatever was hovered before (a wall edge). Its sequence is click, move, click (or a typed value): a `drag` does nothing. The Manage windows (Phases, Project Parameters, Load Family, Tag All) record no drawn ids, so scripts click them by window points at the default window size; keep the script at that size. Create commands read as short names in `undo_label` (`create_grid` → "Grid").
 - M7-24.22: the `open` step copied the fixture over `<out>/<name>`, the project the app still had open (its store keeps a SQLite connection for autosave), so in long scripts a reopen failed "database is locked" and the case silently ran on the previous case's state (3 of 19 reopens in the M7-24.2 audit's form script). Each `open` now gets its own copy (`copy_name`). Never write a file the app may hold open; read every `open: FAIL` in a log before trusting the steps after it.
+- M7-24.18: `Document::version()` follows the content, so after Undo it equals the version `mark`ed before the change again: write `doc_version: {"equals": ...}` after an Undo, not `changed_since`. A typed value while a grip is held goes to type-to-search until the tool takes it (M7-24.5): press Esc after `release`.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.

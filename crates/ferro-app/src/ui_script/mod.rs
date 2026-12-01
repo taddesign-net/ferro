@@ -4,6 +4,7 @@
 //! app state. The process exits 0 only when every step passed.
 
 pub mod exercise;
+pub mod hold;
 pub mod step;
 
 #[cfg(test)]
@@ -11,7 +12,7 @@ mod tests;
 
 use crate::app::FerroApp;
 use eframe::egui::{self, Event, Vec2};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -74,6 +75,10 @@ pub struct ScriptRun {
     hold_until: Option<Instant>,
     /// `open` steps run so far: each gets its own copy of the fixture.
     opens: u32,
+    /// The pointer and the button held across steps.
+    hold: hold::Hold,
+    /// Document versions recorded by `mark`, by label.
+    marks: HashMap<String, u64>,
 }
 
 /// Frame times recorded between `perf_start` and `perf_report`.
@@ -160,6 +165,8 @@ impl ScriptRun {
             invoked: None,
             hold_until: None,
             opens: 0,
+            hold: hold::Hold::default(),
+            marks: HashMap::new(),
         };
         run.write(&format!(
             "script {} ({} steps)",
@@ -266,7 +273,7 @@ impl ScriptRun {
                 || app.console.setup.busy()
                 || app.console.detecting
                 || app.console.local_starting
-                || ctx.dragged_id().is_some()
+                || (ctx.dragged_id().is_some() && self.hold.held().is_none())
                 || crate::ui::view_cube::animating(ctx)
                 || ctx.input(|i| i.smooth_scroll_delta != Vec2::ZERO);
             let quiet = if busy { 0 } else { quiet + 1 };
@@ -305,6 +312,7 @@ impl ScriptRun {
         if press {
             self.clock += CLICK_GAP;
         }
+        self.hold.note(&frames);
         self.input.extend(frames);
         self.settle = settle;
     }
@@ -316,6 +324,10 @@ impl ScriptRun {
         let mac = cfg!(target_os = "macos");
         let mods = |m: &[String]| step::modifiers(m, mac);
         let drawn = |id: &str| crate::ui::drawn::rect_of(ctx, id);
+        if let Some(e) = self.hold.blocks(kind) {
+            self.result(i, kind, Err(e));
+            return false;
+        }
         let r: Result<step::Frames, String> = match s {
             Step::WaitFrames { n } => {
                 self.settle = *n;
@@ -327,9 +339,23 @@ impl ScriptRun {
                 self.idle = Some((0, 0, Instant::now(), deadline));
                 return false;
             }
-            Step::Move { at } => at
+            Step::Move { at, frames } => at
                 .resolve(vp, &drawn)
-                .map(|p| vec![vec![Event::PointerMoved(p)]]),
+                .map(|p| self.hold.move_to(p, *frames)),
+            Step::Press {
+                at,
+                button,
+                mods: m,
+            } => at
+                .resolve(vp, &drawn)
+                .and_then(|p| self.hold.press(i, p, button.egui(), mods(m)?)),
+            Step::Release { button } => self.hold.release(button.egui()),
+            Step::Mark { label } => {
+                let v = app.doc().version();
+                self.marks.insert(label.clone(), v);
+                self.result(i, kind, Ok(format!("{label} = {v}")));
+                return true;
+            }
             Step::Click {
                 at,
                 button,
@@ -383,7 +409,7 @@ impl ScriptRun {
                 return true;
             }
             Step::Key { name, mods: m } => {
-                step::key(name).and_then(|k| Ok(step::key_press(k, mods(m)?)))
+                step::key(name).and_then(|k| Ok(self.hold.keep_mods(step::key_press(k, mods(m)?))))
             }
             Step::Text { text } => Ok(step::text(text)),
             Step::ClickRegistry { id } => {
@@ -647,6 +673,24 @@ impl ScriptRun {
                 s.clone(),
                 self.invoked.clone().unwrap_or_default(),
             ),
+            Check::DocVersion(d) => {
+                let (label, same) = d.target()?;
+                let at = *self
+                    .marks
+                    .get(label)
+                    .ok_or_else(|| format!("doc_version: no `mark` named {label:?}"))?;
+                let now = app.doc().version();
+                match (same, now == at) {
+                    (true, true) => Ok(format!("doc_version = {label} ({now})")),
+                    (true, false) => Err(format!(
+                        "doc_version: changed since {label} ({at} -> {now})"
+                    )),
+                    (false, false) => {
+                        Ok(format!("doc_version changed since {label} ({at} -> {now})"))
+                    }
+                    (false, true) => Err(format!("doc_version: unchanged since {label} ({now})")),
+                }
+            }
             Check::NoPanic => {
                 let now = crate::report::pending_crashes().len();
                 if now > self.crashes_at_start {
@@ -662,6 +706,10 @@ impl ScriptRun {
     }
 
     fn finish(&mut self, ctx: &egui::Context) {
+        if let Some(m) = self.hold.left_held() {
+            let i = self.hold.held().map_or(0, |h| h.step);
+            self.result(i, "press", Err(m));
+        }
         self.finished = true;
         self.input.clear();
         let total = self.steps.len();

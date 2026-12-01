@@ -1,0 +1,141 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "mark",
+   "label": "before"
+  },
+  {
+   "do": "press",
+   "at": {
+    "drawn": "section:box_grip:z_max"
+   },
+   "button": "primary"
+  },
+  {
+   "do": "move",
+   "at": {
+    "drawn": "section:box_grip:z_max",
+    "offset": [
+     0,
+     60
+    ]
+   },
+   "frames": 8
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "doc_version": {
+    "equals": "before"
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "01-held"
+  },
+  {
+   "do": "text",
+   "text": "500"
+  },
+  {
+   "do": "move",
+   "at": {
+    "drawn": "section:box_grip:z_max",
+    "offset": [
+     0,
+     120
+    ]
+   }
+  },
+  {
+   "do": "assert",
+   "doc_version": {
+    "equals": "before"
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "02-held-typed"
+  },
+  {
+   "do": "release",
+   "button": "primary"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "doc_version": {
+    "changed_since": "before"
+   },
+   "undo_label": "Set view"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-released"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "doc_version": {
+    "equals": "before"
+   },
+   "redo_label": "Set view"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
