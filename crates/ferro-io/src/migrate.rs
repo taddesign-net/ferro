@@ -250,7 +250,7 @@ mod file_tests {
         use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
         let mut s = Session::new(Document::new("c"), Box::new(SequentialIds::new(1)));
         let user = ExecContext::user();
-        let mut run = |s: &mut Session, name: &str, args: serde_json::Value| {
+        let run = |s: &mut Session, name: &str, args: serde_json::Value| {
             s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
                 .unwrap_or_else(|f| panic!("{name}: {f:?}"))
                 .output
