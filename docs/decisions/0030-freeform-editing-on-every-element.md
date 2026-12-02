@@ -362,8 +362,12 @@ those of `push_pull_face` / `erase_edges`.
     as `element`. The command maps its picks and vectors into the family's frame, edits the
     family's Direct form, and regenerates every instance, as **one undo step per command**,
     so Undo and amend-after-commit keep working; *Finish* only leaves editing (it no longer
-    saves, §1 is amended). Face and edge ids are the family form's. No new verb. A family that
-    is not Direct is refused with `ferro.family.not_direct`.
+    saves, §1 is amended). Face and edge ids are the family form's. No new verb.
+    **Which instances** (wording amended 2026-12-03, Brain, from bim-model's M7-24.25.3
+    question): an instance of a Direct family edits the family form as above; `push_pull_face`
+    on a parametric door or window instance keeps the existing parameter push / pull
+    (`semantic_push_pull`, M5: width, height, sill); any other instance of a family that is not
+    Direct is refused with `ferro.family.not_direct`.
     **Warning** (§1 made exact): once per family; editing an instance of a family that is
     already Direct starts without asking.
 
