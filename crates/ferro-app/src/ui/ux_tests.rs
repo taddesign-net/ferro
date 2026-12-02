@@ -2272,3 +2272,114 @@ fn ux_value_typed_after_a_commit_amends_it() {
     let r2 = shape(&h);
     assert!((r2.max.x - r2.min.x - 3000.0).abs() < 1e-6, "unchanged");
 }
+
+#[test]
+#[ignore]
+fn ux_rotate_and_scale_a_picked_face_in_editing() {
+    use crate::tools::SubPick;
+    let mut h = Harness::new("sub-rotate");
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+    ));
+    let e = *h.app.selection.iter().next().expect("the box");
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    super::type_edit::on_double_click(&mut h.app, e);
+    let body = h
+        .app
+        .doc()
+        .get(e)
+        .and_then(|x| x.geometry())
+        .expect("box")
+        .clone();
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top");
+    let volume = |h: &Harness| {
+        h.app
+            .doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .expect("box")
+            .volume()
+    };
+    let pick_top = |h: &mut Harness| {
+        h.app.sub_sel = vec![SubPick::Face(top)];
+    };
+    let centre = Point3::new(1000.0, 1000.0, 2000.0);
+    let edge = Point3::new(1900.0, 1000.0, 2000.0);
+
+    // Rotate the top 30° about its centre: a ghost first, then the typed
+    // value commits one rotate_geometry step and the sides fold.
+    pick_top(&mut h);
+    h.app.set_tool(ToolKind::Rotate);
+    h.frames(1);
+    h.click(h.screen(centre));
+    h.click(h.screen(edge));
+    h.step(vec![Event::PointerMoved(
+        h.screen(Point3::new(1500.0, 1700.0, 2000.0)),
+    )]);
+    h.frames(1);
+    assert!(
+        matches!(
+            h.app.preview_memo.as_ref().map(|m| &m.1),
+            Some(ferro_core::AnyCommand::RotateGeometry(_))
+        ),
+        "the ghost previews rotate_geometry"
+    );
+    let depth = h.app.session.undo_depth();
+    h.type_text("30", 0.05);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one step");
+    assert_eq!(h.app.session.undo_name(), Some("rotate_geometry"));
+    assert!(
+        (volume(&h) - 8.0e9).abs() > 1.0,
+        "the twisted top changed the solid"
+    );
+    assert_eq!(h.app.editing, Some(EditState::Form(e)), "still editing");
+
+    // A fold that would cross itself fails, says why, and changes nothing.
+    h.app.session.undo();
+    h.app.refresh_view();
+    let before = h.app.doc().clone();
+    // A top corner turned 180° about the top's centre lands on the opposite
+    // corner: the folded sides would cross.
+    let corner = body
+        .vertices()
+        .find(|(_, p)| p.z > 1999.0 && p.x < 1.0 && p.y < 1.0)
+        .map(|(v, _)| v)
+        .expect("a top corner");
+    h.app.sub_sel = vec![SubPick::Vertex(corner)];
+    h.app.set_tool(ToolKind::Rotate);
+    h.click(h.screen(centre));
+    h.click(h.screen(edge));
+    h.type_text("180", 0.05);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.doc(), &before, "nothing changed");
+    assert!(
+        h.app
+            .status
+            .as_ref()
+            .is_some_and(|s| s.error && s.text.contains("cross itself")),
+        "the failure is shown: {:?}",
+        h.app.status.as_ref().map(|s| &s.text)
+    );
+
+    // Scale the top by 0.5 about its centre: a frustum.
+    h.key(Key::Escape);
+    pick_top(&mut h);
+    h.app.set_tool(ToolKind::Scale);
+    h.click(h.screen(centre));
+    h.click(h.screen(edge));
+    h.type_text("0.5", 0.05);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("scale_geometry"));
+    let frustum = 2000.0 * (4.0e6 + 1.0e6 + 2.0e6) / 3.0;
+    assert!((volume(&h) - frustum).abs() < 1.0, "{}", volume(&h));
+}
