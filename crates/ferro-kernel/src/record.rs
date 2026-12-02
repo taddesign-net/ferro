@@ -57,11 +57,11 @@ pub(crate) struct Record {
 #[allow(clippy::type_complexity)]
 fn regions(body: &Body) -> Result<(Vec<Vec<FaceId>>, Vec<(Vec<usize>, bool)>), KernelError> {
     let nest = shell_nesting(body);
-    let solid: Vec<bool> = nest.iter().map(|(_, v, _)| *v > 0.0).collect();
+    let solid: Vec<bool> = nest.iter().map(|n| n.volume > 0.0).collect();
     let mut inside: Vec<Vec<usize>> = vec![Vec::new(); nest.len()];
     let mut top = Vec::new();
-    for (i, (_, _, parent)) in nest.iter().enumerate() {
-        match parent {
+    for (i, n) in nest.iter().enumerate() {
+        match &n.parent {
             Some(p) if solid[*p] != solid[i] => inside[*p].push(i),
             None if solid[i] => top.push(i),
             _ => {
@@ -88,7 +88,7 @@ fn regions(body: &Body) -> Result<(Vec<Vec<FaceId>>, Vec<(Vec<usize>, bool)>), K
         shells.extend(inside[*i].iter().map(|j| at[*j]));
         regions.push((shells, !solid[*i]));
     }
-    let shells = order.into_iter().map(|i| nest[i].0.clone()).collect();
+    let shells = order.into_iter().map(|i| nest[i].faces.clone()).collect();
     Ok((shells, regions))
 }
 

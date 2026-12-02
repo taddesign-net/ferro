@@ -261,6 +261,11 @@ depends on solidcore.
   faces, which move to `lineage.deleted`. `algo::outer_shell_of(a)` does the
   same for one multi-shell body without a kernel. Planar only; `a`'s ids
   kept as for `boolean`.
+- **Split (SketchUp Split / Trim, M7-24.11.2).** `split(a, b)` gives the
+  pieces `[a − b, a ∩ b, b − a]` from three `boolean` calls: the first two
+  in `a`'s id space, the last in `b`'s; an empty piece is `None`, not
+  `ferro.kernel.empty_result` (`split_forms`, ADR 0030; SketchUp Trim is
+  `subtract_forms` keeping the cutter).
 - **Phase 2 operations (ADR 0014 §5, M7-7.11.16).** `sweep_profile_rail(profile,
   rail)` (Sweep1, Roadlike frame: the profile's up axis stays in the
   vertical plane through the rail tangent; a vertical rail is

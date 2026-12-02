@@ -266,3 +266,23 @@ fn unite_forms_of_a_hollow_form_keeps_the_void() {
     assert!((g.volume() - (1.0e9 - 2.16e8 + 1.25e8)).abs() < 1e-3);
     assert!(void.iter().all(|f| g.face(*f).is_ok()));
 }
+
+#[test]
+fn split_maps_an_empty_piece_to_none_and_passes_other_errors() {
+    use crate::algo::{Kernel, KernelError};
+    use crate::math::{Transform, Vec3};
+    use crate::topo::tests_support::box_body;
+    let k = DisjointKernel;
+    let (a, _) = box_body(1000.0, 1000.0, 1000.0);
+    let (mut b, _) = box_body(1000.0, 1000.0, 1000.0);
+    b.transform(&Transform::translation(Vec3::new(3000.0, 0.0, 0.0)));
+    let [only_a, both, only_b] = k.split(&a, &b).unwrap();
+    assert_eq!(only_a.unwrap().body, a);
+    assert!(both.is_none());
+    assert_eq!(only_b.unwrap().body, b);
+    // Overlapping operands are beyond the stand-in: its error comes through.
+    let (c, _) = box_body(500.0, 500.0, 500.0);
+    let (d, _) = box_body(800.0, 800.0, 800.0);
+    let e = k.split(&c, &d).unwrap_err();
+    assert_eq!(e.code, KernelError::UNSUPPORTED);
+}
