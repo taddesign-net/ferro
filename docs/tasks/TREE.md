@@ -867,7 +867,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-snap connector` passes (only open connectors, 12 px in / 13 px out, other domains ignored, 5 km)
     - [x] M7-14.14.3 Flex Pipe and Flex Duct tools: `flex_*.points`, tangent to start / end connectors; keymap `FP` `FD` @agent-w4-mep-tools · branch `m7/w4-mep-tools`
       - accept: `cargo test -p ferro-app flex_duct_from_a_duct_end_is_tangent_to_it` passes
-    - [ ] M7-14.14.4 Methods 4–6 (`to_connector`, `pick_lines`, `parallel`), accessory snap-into-curve (§12.3), edit grips and `+` drags (§12.4) (blocked: M7-14.8 `connect` on `place_family_instance`)
+    - [~] M7-14.14.4 Methods 4–6 (`to_connector`, `pick_lines`, `parallel`), accessory snap-into-curve (§12.3), edit grips and `+` drags (§12.4) (blocked: M7-14.8 `connect` on `place_family_instance`) @agent-drawing-tools · branch `m7/drawing-mep-methods` (from `m7/integrate-1203` 0784159): methods 4–6 first; accessory snap-into-curve stays blocked on M7-14.8 `connect`
       - accept: in the app, Connect Into from a selected pipe to a fixture connector gives one `create_pipe` with `start` and `end`; Parallel Pipes `*3 300` gives three runs
     - accept: in the app, Pipe tool: click a WC outlet `+`, two points in 3D, double-click → one `create_pipe` in the journal with 2 elbows previewed and committed; typing `o=3000` mid-run adds a riser
   - [ ] M7-14.15 viewport-render: MEP draw records: coarse centre lines with fitting symbols, medium / fine bodies, insulation shell, system colours, open-connector glyphs (ADR 0019 §7.1, §8) (blocked: M7-14.6)
