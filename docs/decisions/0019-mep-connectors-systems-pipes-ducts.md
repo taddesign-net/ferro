@@ -737,3 +737,13 @@ Decisions taken while building the routing tools, to review with the wave:
 - **Not yet:** methods 4–6, accessory snap-into-curve (§12.3), edit grips
   and `+` drags (§12.4), a sloped run that ends on a connector (the slope
   moves the end off it and the command refuses).
+
+## Amendment 3 (2026-12-03, M7-14.14.4 Connect into)
+
+- **No Tab flip.** §12 method 4 said "Tab flips" the Connect-into route.
+  That clashes with ADR 0012 §7, where Tab cycles the drawing methods, and
+  ADR 0012 wins (Brain, 2026-12-03). Tab is not reused for the route.
+- **Route.** The Connect-into route is always across, then vertical:
+  the horizontal segment first, the vertical one ending on the target.
+- **Flip key deferred.** A key that flips the route to vertical, then
+  across, is deferred. drawing-tools records the gap in `docs/tools/pipe.md`.

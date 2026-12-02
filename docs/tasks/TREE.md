@@ -857,6 +857,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-app flex_duct_from_a_duct_end_is_tangent_to_it` passes
     - [~] M7-14.14.4 Methods 4–6 (`to_connector`, `pick_lines`, `parallel`), accessory snap-into-curve (§12.3), edit grips and `+` drags (§12.4) @drawing-tools · branch `m7/integrate-1203` (2026-12-03) · the accessory snap-into-curve part stays blocked on M7-14.8 (`connect` on `place_family_instance`)
       - accept: in the app, Connect Into from a selected pipe to a fixture connector gives one `create_pipe` with `start` and `end`; Parallel Pipes `*3 300` gives three runs
+      - note (2026-12-03, coordinator): ADR 0019 amendment 3: the Connect-into route is always across, then vertical; Tab is not reused (ADR 0012 §7 wins); the flip key is deferred, so record the gap in `docs/tools/pipe.md`
     - accept: in the app, Pipe tool: click a WC outlet `+`, two points in 3D, double-click → one `create_pipe` in the journal with 2 elbows previewed and committed; typing `o=3000` mid-run adds a riser
   - [ ] M7-14.15 viewport-render: MEP draw records: coarse centre lines with fitting symbols, medium / fine bodies, insulation shell, system colours, open-connector glyphs (ADR 0019 §7.1, §8) (blocked: M7-14.6)
     - accept: 2 000 pipe segments with fittings keep the D-62 frame budget; switching detail level never re-meshes
