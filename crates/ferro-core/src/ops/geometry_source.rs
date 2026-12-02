@@ -43,14 +43,7 @@ pub struct SetGeometrySource {
 impl Command for SetGeometrySource {
     const NAME: &'static str = "set_geometry_source";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let e = tx.element(self.element)?;
-        let Some(current) = e.geometry_source() else {
-            return Err(err(
-                "ferro.model.no_geometry",
-                format!("{} has no geometry", e.label()),
-            )
-            .on(e.id));
-        };
+        let current = source_of(tx.doc(), self.element)?;
         if current == self.source {
             return Ok(json!({ "element": self.element, "changed": [] }));
         }
@@ -65,11 +58,34 @@ impl Command for SetGeometrySource {
     }
 }
 
-/// Parametric → direct. Returns the elements changed (the element and the
-/// openings it hosts).
-fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
-    let e = tx.element(id)?;
-    if opening_kind(tx.doc(), e).is_some() {
+/// Whether the element can convert to direct geometry (`set_geometry_source` direct).
+///
+/// `Ok` when the command would convert it (or it is already direct),
+/// otherwise the failure the command would report (`ferro.model.not_found`,
+/// `ferro.model.no_geometry`, `ferro.model.hosted_opening`).
+pub fn can_convert_to_direct(doc: &Document, id: ElementId) -> Result<(), CommandError> {
+    match source_of(doc, id)? {
+        GeometrySource::Direct => Ok(()),
+        GeometrySource::Parametric => freeze_check(doc, id),
+    }
+}
+
+/// The element's current geometry source, or the command's failure.
+fn source_of(doc: &Document, id: ElementId) -> Result<GeometrySource, CommandError> {
+    let e = doc.get(id).ok_or_else(|| CommandError::not_found(id))?;
+    e.geometry_source().ok_or_else(|| {
+        err(
+            "ferro.model.no_geometry",
+            format!("{} has no geometry", e.label()),
+        )
+        .on(id)
+    })
+}
+
+/// The refusals of parametric → direct, judged before anything changes.
+fn freeze_check(doc: &Document, id: ElementId) -> Result<(), CommandError> {
+    let e = doc.get(id).ok_or_else(|| CommandError::not_found(id))?;
+    if opening_kind(doc, e).is_some() {
         return Err(err(
             "ferro.model.hosted_opening",
             "an opening is frozen with its host wall; freeze the wall",
@@ -90,6 +106,14 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
         )
         .on(id));
     }
+    Ok(())
+}
+
+/// Parametric → direct. Returns the elements changed (the element and the
+/// openings it hosts).
+fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
+    freeze_check(tx.doc(), id)?;
+    let e = tx.element(id)?;
     let mut ids = vec![id];
     let mut hosted: Vec<ElementId> = tx
         .doc()

@@ -3204,6 +3204,7 @@ Foundation commands (ADR 0015 §5): `create_foundation_type`, `set_foundation_ty
 Switching an element's geometry source (ADR 0004 §1, ADR 0030 §1): freeze a parametric element into directly edited geometry, or recognise a directly edited wall / floor shape as parametric again. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - struct `SetGeometrySource` — Change where an element's geometry comes from.
+- fn `can_convert_to_direct` — Whether the element can convert to direct geometry (`set_geometry_source` direct).
 - struct `RecognisedWall` — A straight wall recognised from a solid.
 - struct `RecognisedFloor` — A floor recognised from a solid.
 - fn `recognise_wall` — Recognise a straight wall: a box with horizontal top and bottom and a
