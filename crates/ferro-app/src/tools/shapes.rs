@@ -12,23 +12,23 @@ use ferro_core::ops::form_commands::ScaleElements;
 use ferro_core::ops::mirror_align_commands::{MirrorElements, MirrorPlane};
 use ferro_core::{AnyCommand, Point3, Vec3};
 
-/// One Tab variant of a tool that has no drawing methods (SketchUp's
-/// sub-tools: Rotated Rectangle, regular Polygon).
+/// The key and label of a drawing method run by the tool's own state
+/// (Rotated Rectangle, regular Polygon, Arc variants by Tab).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Variant {
-    /// Stable key `<tool>.<variant>`, remembered like a method key.
+pub struct MethodName {
+    /// Stable key `<tool>.<method>`, remembered like a method key.
     pub key: &'static str,
     /// Label shown in the prompt.
     pub label: &'static str,
 }
 
 /// Rectangle: two corners, or three points (rotated: an edge, then the depth).
-pub const RECTANGLE_VARIANTS: [Variant; 2] = [
-    Variant {
+pub const RECTANGLE_METHODS: [MethodName; 2] = [
+    MethodName {
         key: "rectangle.corners",
         label: "2 corners",
     },
-    Variant {
+    MethodName {
         key: "rectangle.rotated",
         label: "Rotated, 3 points",
     },
@@ -36,16 +36,16 @@ pub const RECTANGLE_VARIANTS: [Variant; 2] = [
 
 /// Polygon: points, or regular with N sides inscribed in / circumscribed
 /// about the radius.
-pub const POLYGON_VARIANTS: [Variant; 3] = [
-    Variant {
+pub const POLYGON_METHODS: [MethodName; 3] = [
+    MethodName {
         key: "polygon.points",
         label: "Points",
     },
-    Variant {
+    MethodName {
         key: "polygon.inscribed",
         label: "Regular, inscribed",
     },
-    Variant {
+    MethodName {
         key: "polygon.circumscribed",
         label: "Regular, circumscribed",
     },

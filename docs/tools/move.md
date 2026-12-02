@@ -68,3 +68,16 @@ None at tool level; core covers the commands.
 Closest to the principle already. Add: typed vector `[x,y,z]` /
 `<dx,dy,dz>`; constrain along an edge or a face; amend the last distance or
 array count after commit; Tab: move · copy · stretch.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Move a face / an edge in editing | works | `form/f16-move-top-face-500` |
+| Move a vertex (bends a face) | partly: refused, no auto-fold | `form/f13-move-vertex-z-lock-ghost` |
+| Arrow locks; ↓ parallel to edge | works | `form/f17-arrow-down-edge-lock` |
+| Column sub-element | missing: moves the whole column | `column/c06-move-edge-z-500` |
+| Drag commits on release | missing: click-move-click only | `wall/w07-move-element-ghost` |

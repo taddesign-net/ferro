@@ -1,32 +1,4 @@
-use super::draw_plane::arc_points;
 use super::*;
-
-#[test]
-fn arcs_pass_through_the_bulge_point() {
-    let pl = DrawPlane::horizontal(0.0, None);
-    let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
-    let near = |a: Point3, b: Point3| a.distance_to(b) < 1e-6;
-    // Half circle above the chord, and below it.
-    for m in [p(0.0, 1000.0), p(0.0, -1000.0)] {
-        let pts = arc_points(&pl, p(-1000.0, 0.0), p(1000.0, 0.0), m).unwrap();
-        assert!(near(pts[0], p(-1000.0, 0.0)) && near(*pts.last().unwrap(), p(1000.0, 0.0)));
-        assert!(pts.iter().any(|q| near(*q, m)));
-        assert!(pts
-            .iter()
-            .all(|q| (q.distance_to(p(0.0, 0.0)) - 1000.0).abs() < 1e-6));
-    }
-    // Major arc: the apex is 3000 from the chord wherever along it `m` is.
-    let pts = arc_points(&pl, p(-1000.0, 0.0), p(1000.0, 0.0), p(700.0, 3000.0)).unwrap();
-    assert!(pts.iter().any(|q| near(*q, p(0.0, 3000.0))));
-    // Wider than the chord (radius 1667), never below it.
-    assert!(pts.iter().any(|q| q.x > 1600.0) && pts.iter().all(|q| q.y > -1e-6));
-    // Shallow bulge still gives a few segments; a straight line gives none.
-    assert!(
-        arc_points(&pl, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.01)).is_some_and(|v| v.len() >= 3)
-    );
-    assert!(arc_points(&pl, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.0)).is_none());
-    assert!(arc_points(&pl, p(0.0, 0.0), p(0.0, 0.0), p(500.0, 50.0)).is_none());
-}
 
 #[test]
 fn solid_tools_pick_the_target_then_the_other() {

@@ -1,5 +1,5 @@
 //! Floating windows: command palette, problem report, project settings,
-//! About and *Connect an AI agent*.
+//! About, *Connect an AI agent*, and the account and Marketplace windows.
 
 use crate::app::FerroApp;
 use eframe::egui::{self, Key, RichText, Vec2};
@@ -27,6 +27,8 @@ const DIALOGS: &[(&str, CloseDialog)] = &[
     ("AI settings (advanced)", |a| a.chat.show_settings = false),
     ("New plugin", |a| a.plugins.new_name = None),
     ("Plugins", |a| a.plugins.show_window = false),
+    ("Ferro account", |a| a.close_account_window()),
+    ("Marketplace", |a| a.close_marketplace()),
 ];
 
 impl FerroApp {
@@ -198,6 +200,8 @@ impl FerroApp {
         self.project_settings_window(ctx);
         self.manage_windows(ctx);
         self.plugins_windows(ctx);
+        self.account_window(ctx);
+        self.marketplace_window(ctx);
         centred(egui::Window::new("About Ferro"), ctx).open(&mut self.show_about).resizable(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 crate::logo::paint_logo(ui, 48.0);

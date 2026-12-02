@@ -313,6 +313,33 @@
   },
   {
    "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:finish"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "04b-finished"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
    "n": 2
   },
   {

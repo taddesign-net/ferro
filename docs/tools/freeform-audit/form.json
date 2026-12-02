@@ -1,0 +1,2 @@
+[{"id":"l1","tool":"create_level","args":{"name":"Ground","elevation":0}},
+ {"tool":"create_box","args":{"origin":[0,0,0],"width":"3m","depth":"3m","height":"2m"}}]

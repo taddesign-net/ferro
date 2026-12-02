@@ -55,6 +55,17 @@ Weakest area versus the Rhino-grade curve goal.
    fillet / chamfer, offset, blend, trim / extend, project / intersect.
 4. VCB for every step.
 
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Edge-to-edge arc splits a face (Form, wall, floor) | works | `form/f28-arc-piece-selected` |
+| Arc stays one curve edge | missing: imprinted as a polyline | `extra/x28-arc-hover` |
+| Arc variants by Tab (3-point, pie, centre) | missing: one method | `form/f26-arc-tab` |
+
 ## Exact arcs and variants (M7-24.6.2)
 - Tab cycles *2-Point (bulge)* → *3-Point* (start, a point on the arc, end)
   → *Pie* (centre, start = radius, end counter-clockwise; arc plus two

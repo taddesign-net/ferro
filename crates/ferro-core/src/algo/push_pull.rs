@@ -1,6 +1,9 @@
 use super::AlgoError;
+use crate::geom::Curve;
 use crate::math::{tol, Point3};
-use crate::topo::{Body, FaceId, FaceSpec, Lineage, VertexId};
+use crate::math::{Transform, Vec3};
+use crate::topo::{Body, CurveEdgeId, FaceId, FaceSpec, Lineage, VertexId};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How a push / pull was carried out (useful for UI hints and tests).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,10 +43,119 @@ pub enum PushPullMode {
 /// e.g. a pocket pushed deeper than the solid (past `VERTEX_TOL` beyond the
 /// opposite face), returns `Topo(SelfIntersecting)`
 /// (`ferro.topo.self_intersecting`).
+///
+/// A `CurveEdge` on the face's boundary is copied to the new boundary as one
+/// `CurveEdge` translated by the pull vector (`curve_edges_created` names the
+/// source); curve edges whose edges vanish are in `curve_edges_deleted`.
 pub fn push_pull_face(
     body: &mut Body,
     face: FaceId,
     distance: f64,
+) -> Result<(PushPullMode, Lineage), AlgoError> {
+    let sources = boundary_curve_edges(body, face)?;
+    let before: Vec<CurveEdgeId> = body.curve_edges().map(|(id, _)| id).collect();
+    let mut copies = Vec::new();
+    let (mode, mut lineage) = push_pull_body(body, face, distance, &mut copies)?;
+    let offset = copies
+        .first()
+        .and_then(|(a, b)| Some(body.point(*b)? - body.point(*a)?));
+    if let Some(offset) = offset {
+        let map: BTreeMap<VertexId, VertexId> = copies.into_iter().collect();
+        lineage.curve_edges_created = copy_curve_edges(body, &sources, &map, offset);
+    }
+    lineage.curve_edges_deleted = before
+        .into_iter()
+        .filter(|id| body.curve_edge(*id).is_err())
+        .collect();
+    Ok((mode, lineage))
+}
+
+/// A curve edge on the pushed face's boundary, as it was before the push.
+struct Source {
+    id: CurveEdgeId,
+    /// Its vertices in curve order.
+    vertices: Vec<VertexId>,
+    curve: Curve,
+    closed: bool,
+}
+
+/// Curve edges of `body` lying on a loop of `face`.
+fn boundary_curve_edges(body: &Body, face: FaceId) -> Result<Vec<Source>, AlgoError> {
+    let f = body.face(face)?;
+    let mut sides = BTreeSet::new();
+    for l in std::iter::once(f.outer).chain(f.holes.iter().copied()) {
+        let lv = body.loop_vertices(l);
+        for i in 0..lv.len() {
+            let (a, b) = (lv[i], lv[(i + 1) % lv.len()]);
+            sides.insert((a.min(b), a.max(b)));
+        }
+    }
+    let mut out = Vec::new();
+    for (id, c) in body.curve_edges() {
+        let on_face = c.edges.iter().all(|e| {
+            body.edge_vertices(*e)
+                .is_some_and(|(a, b)| sides.contains(&(a.min(b), a.max(b))))
+        });
+        if !on_face {
+            continue;
+        }
+        if let Some(vs) = body.curve_edge_vertices(id) {
+            let closed = vs.len() == c.edges.len();
+            out.push(Source {
+                id,
+                vertices: vs,
+                curve: c.curve.clone(),
+                closed,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Rebuild each source curve edge on the vertices `map` copied its vertices
+/// to, its curve translated by `offset`; the (new, source) pairs. A copy
+/// whose edges are missing or that fails validation stays plain edges.
+fn copy_curve_edges(
+    body: &mut Body,
+    sources: &[Source],
+    map: &BTreeMap<VertexId, VertexId>,
+    offset: Vec3,
+) -> Vec<(CurveEdgeId, Option<CurveEdgeId>)> {
+    let mut out = Vec::new();
+    for src in sources {
+        let Some(nv) = src
+            .vertices
+            .iter()
+            .map(|v| map.get(v).copied())
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let n = nv.len();
+        let pairs = if src.closed { n } else { n.saturating_sub(1) };
+        let Some(edges) = (0..pairs)
+            .map(|i| body.edge_between(nv[i], nv[(i + 1) % n]))
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let Ok(moved) = src.curve.transformed(&Transform::translation(offset)) else {
+            continue;
+        };
+        if let Ok(id) = body.add_curve_edge(moved, edges) {
+            out.push((id, Some(src.id)));
+        }
+    }
+    out
+}
+
+/// The push / pull itself; `copies` gets (old, new) for every boundary
+/// vertex copied to a new position.
+fn push_pull_body(
+    body: &mut Body,
+    face: FaceId,
+    distance: f64,
+    copies: &mut Vec<(VertexId, VertexId)>,
 ) -> Result<(PushPullMode, Lineage), AlgoError> {
     if distance.abs() < tol::SHORT_CURVE_TOL {
         return Err(AlgoError::ZeroDistance);
@@ -61,7 +173,7 @@ pub fn push_pull_face(
 
     let mut work = body.clone();
     if distance < 0.0 && work.is_closed() && loops.len() == 1 {
-        if let Some(r) = push_through(&mut work, face, &loops[0], n, -distance)? {
+        if let Some(r) = push_through(&mut work, face, &loops[0], n, -distance, copies)? {
             check_solid(&work)?;
             *body = work;
             return Ok(r);
@@ -73,7 +185,7 @@ pub fn push_pull_face(
                 "push / pull of a face that is part of an open multi-face body",
             ));
         }
-        extrude_sheet(&mut work, face, &loops, offset, distance)?
+        extrude_sheet(&mut work, face, &loops, offset, distance, copies)?
     } else {
         let neighbors = work.neighbors(face)?;
         let perpendicular = |nf: FaceId| -> Result<bool, AlgoError> {
@@ -125,9 +237,9 @@ pub fn push_pull_face(
                 },
             )
         } else if flags.iter().all(|x| !*x) {
-            prism(&mut work, face, &loops, offset, false)?
+            prism(&mut work, face, &loops, offset, false, copies)?
         } else {
-            prism(&mut work, face, &loops, offset, true)?
+            prism(&mut work, face, &loops, offset, true, copies)?
         }
     };
 
@@ -319,6 +431,7 @@ fn push_through(
     outer: &[VertexId],
     n: crate::math::UnitVec3,
     depth: f64,
+    copies: &mut Vec<(VertexId, VertexId)>,
 ) -> Result<Option<(PushPullMode, Lineage)>, AlgoError> {
     let offset = n * -depth;
     let target: Vec<Point3> = outer
@@ -388,6 +501,7 @@ fn push_through(
     }
     let verts = work.vertex_map();
     let ids = work.rebuild(verts, specs)?;
+    copies.extend(outer.iter().copied().zip(bottom.iter().copied()));
     Ok(Some((
         PushPullMode::Through,
         Lineage {
@@ -405,6 +519,7 @@ fn extrude_sheet(
     loops: &[Vec<VertexId>],
     offset: crate::math::Vec3,
     distance: f64,
+    copies: &mut Vec<(VertexId, VertexId)>,
 ) -> Result<(PushPullMode, Lineage), AlgoError> {
     let up = distance > 0.0;
     let mut specs = Vec::new();
@@ -418,6 +533,7 @@ fn extrude_sheet(
                 work.add_vertex(p + offset)
             })
             .collect();
+        copies.extend(l.iter().copied().zip(top.iter().copied()));
         let k = l.len();
         let groups = smooth_runs(work, l);
         for i in 0..k {
@@ -543,6 +659,7 @@ fn prism(
     loops: &[Vec<VertexId>],
     offset: crate::math::Vec3,
     heal: bool,
+    copies: &mut Vec<(VertexId, VertexId)>,
 ) -> Result<(PushPullMode, Lineage), AlgoError> {
     let mut specs: Vec<FaceSpec> = work
         .face_specs()
@@ -560,6 +677,7 @@ fn prism(
                 work.add_vertex(p + offset)
             })
             .collect();
+        copies.extend(l.iter().copied().zip(top.iter().copied()));
         let k = l.len();
         let groups = smooth_runs(work, l);
         for i in 0..k {
@@ -914,5 +1032,203 @@ mod tests {
             Err(AlgoError::Unsupported(_)) => {} // mixed neighbours: acceptable in M1
             Err(e) => panic!("{e}"),
         }
+    }
+
+    use crate::algo::imprint_curves;
+    use crate::geom::{Arc, Curve, CurveChain, Plane};
+    use crate::math::{Angle, Transform};
+    use crate::topo::CurveEdgeId;
+
+    /// A 4000 × 3000 × 1000 box tilted by `deg` about X and moved `far` mm
+    /// away; its top face and the transform that placed it.
+    fn tilted_box(deg: f64, far: f64) -> (Body, FaceId, Transform) {
+        let (mut b, ids) = box_body(4000.0, 3000.0, 1000.0);
+        let top = ids
+            .into_iter()
+            .find(|f| b.face_normal(*f).unwrap().as_vec().z > 0.9)
+            .unwrap();
+        let t = Transform::rotation(
+            Point3::ORIGIN,
+            Vec3::X.normalize().unwrap(),
+            Angle::from_deg(deg),
+        )
+        .then(&Transform::translation(Vec3::new(far, far, 0.0)));
+        b.transform(&t);
+        (b, top, t)
+    }
+
+    /// Imprint `arc` (drawn in box coordinates) on `top`; the smallest new
+    /// face (the region the arc closes off) and the arc's curve edge.
+    fn imprint(b: &mut Body, top: FaceId, arc: Arc, t: &Transform) -> (FaceId, CurveEdgeId) {
+        let arc = Curve::Arc(arc).transformed(t).unwrap();
+        let chain = CurveChain::from_curves(vec![arc]).unwrap();
+        let (res, _) = imprint_curves(b, top, &chain, None).unwrap();
+        let area = |f: &FaceId| b.face_area_vector(*f).unwrap().length();
+        let small = *res
+            .faces
+            .iter()
+            .min_by(|x, y| area(x).total_cmp(&area(y)))
+            .unwrap();
+        (small, res.curve_edges[0])
+    }
+
+    fn half_disc() -> Arc {
+        let p = |x: f64, y: f64| Point3::new(x, y, 1000.0);
+        Arc::from_three_points(p(1000.0, 0.0), p(2000.0, 1000.0), p(3000.0, 0.0)).unwrap()
+    }
+
+    fn circle() -> Arc {
+        let plane = Plane::from_origin_normal(
+            Point3::new(2000.0, 1500.0, 1000.0),
+            Vec3::Z.normalize().unwrap(),
+        );
+        Arc::circle(plane, 600.0).unwrap()
+    }
+
+    fn arc_of(b: &Body, id: CurveEdgeId) -> Arc {
+        match &b.curve_edge(id).unwrap().curve {
+            Curve::Arc(a) => *a,
+            c => panic!("not an arc: {c:?}"),
+        }
+    }
+
+    /// The copy is the source translated by `d` along `n`, same radius,
+    /// same facet count; the source is untouched.
+    fn assert_copied(b: &Body, lin: &Lineage, src: CurveEdgeId, before: &Arc, n: Vec3, d: f64) {
+        assert_eq!(lin.curve_edges_created.len(), 1, "{lin:?}");
+        let (new, parent) = lin.curve_edges_created[0];
+        assert_eq!(parent, Some(src));
+        assert!(lin.curve_edges_deleted.is_empty(), "{lin:?}");
+        let (a, c) = (arc_of(b, src), arc_of(b, new));
+        assert!(a.center().distance_to(before.center()) < 1e-6);
+        assert!(c.center().distance_to(before.center() + n * d) < 1e-6);
+        assert!((c.radius() - before.radius()).abs() < 1e-9);
+        assert_eq!(
+            b.curve_edge(new).unwrap().edges.len(),
+            b.curve_edge(src).unwrap().edges.len()
+        );
+        b.validate_solid().unwrap();
+    }
+
+    #[test]
+    fn push_pull_copies_an_arc_on_the_face_boundary_to_the_new_face() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                for d in [300.0, -300.0] {
+                    let (mut b, top, t) = tilted_box(deg, far);
+                    let (f, src) = imprint(&mut b, top, half_disc(), &t);
+                    let n = b.face_normal(f).unwrap().as_vec();
+                    let before = arc_of(&b, src);
+                    let (mode, lin) = push_pull_face(&mut b, f, d).unwrap();
+                    assert_eq!(mode, PushPullMode::Prism, "{deg}° {far} {d}");
+                    assert_eq!(b.curve_edges().count(), 2);
+                    assert_copied(&b, &lin, src, &before, n, d);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn push_pull_copies_a_closed_circle_as_one_closed_curve_edge() {
+        for deg in [0.0, 45.0] {
+            for d in [250.0, -250.0] {
+                let (mut b, top, t) = tilted_box(deg, 5_000_000.0);
+                let (f, src) = imprint(&mut b, top, circle(), &t);
+                let n = b.face_normal(f).unwrap().as_vec();
+                let before = arc_of(&b, src);
+                let (_, lin) = push_pull_face(&mut b, f, d).unwrap();
+                assert_copied(&b, &lin, src, &before, n, d);
+                let new = lin.curve_edges_created[0].0;
+                let vs = b.curve_edge_vertices(new).unwrap();
+                assert_eq!(vs.len(), b.curve_edge(new).unwrap().edges.len(), "closed");
+            }
+        }
+    }
+
+    #[test]
+    fn push_through_copies_the_circle_to_the_hole_on_the_far_face() {
+        let (mut b, top, t) = tilted_box(30.0, 0.0);
+        let (f, src) = imprint(&mut b, top, circle(), &t);
+        let n = b.face_normal(f).unwrap().as_vec();
+        let before = arc_of(&b, src);
+        let (mode, lin) = push_pull_face(&mut b, f, -1000.0).unwrap();
+        assert_eq!(mode, PushPullMode::Through);
+        assert_copied(&b, &lin, src, &before, n, -1000.0);
+    }
+
+    /// A lone disc sheet (24 facets) whose boundary is one closed curve edge.
+    fn disc_sheet() -> (Body, FaceId, CurveEdgeId) {
+        let pts: Vec<Point3> = (0..24)
+            .map(|i| {
+                let a = std::f64::consts::TAU * f64::from(i) / 24.0;
+                Point3::new(800.0 * a.cos(), 800.0 * a.sin(), 0.0)
+            })
+            .collect();
+        let (mut b, ids) = Body::from_polygons(&pts, &[(0..24).collect()]).unwrap();
+        let vs = b.loop_vertices(b.face(ids[0]).unwrap().outer);
+        let edges = (0..vs.len())
+            .map(|i| b.edge_between(vs[i], vs[(i + 1) % vs.len()]).unwrap())
+            .collect();
+        let start = vs
+            .iter()
+            .position(|v| b.point(*v).unwrap().distance_to(pts[0]) < 1e-9)
+            .unwrap();
+        let mut edges: Vec<_> = edges;
+        edges.rotate_left(start);
+        let plane = Plane::from_origin_normal(Point3::ORIGIN, b.face_normal(ids[0]).unwrap());
+        let arc = Arc::circle(plane, 800.0).unwrap();
+        let id = b.add_curve_edge(Curve::Arc(arc), edges).unwrap();
+        (b, ids[0], id)
+    }
+
+    #[test]
+    fn an_extruded_disc_keeps_both_rims_and_a_stretch_moves_the_top_rim() {
+        let (mut b, f, src) = disc_sheet();
+        let n = b.face_normal(f).unwrap().as_vec();
+        let before = arc_of(&b, src);
+        let (mode, lin) = push_pull_face(&mut b, f, 500.0).unwrap();
+        assert_eq!(mode, PushPullMode::Extrude);
+        // The kept face is the cap: the base rim keeps the source id.
+        assert_copied(&b, &lin, src, &before, n, 500.0);
+        let rim = lin.curve_edges_created[0].0;
+        let at = arc_of(&b, rim).center();
+        let (mode, lin) = push_pull_face(&mut b, f, 200.0).unwrap();
+        assert_eq!(mode, PushPullMode::Stretch);
+        assert!(lin.curve_edges_created.is_empty() && lin.curve_edges_deleted.is_empty());
+        let moved = arc_of(&b, rim).center();
+        assert!(moved.distance_to(at + n * 200.0) < 1e-6);
+        b.validate_solid().unwrap();
+    }
+
+    #[test]
+    fn push_pull_at_short_curve_tol_copies_and_below_it_changes_nothing() {
+        let (mut b, top, t) = tilted_box(45.0, 5_000_000.0);
+        let (f, src) = imprint(&mut b, top, circle(), &t);
+        let n = b.face_normal(f).unwrap().as_vec();
+        let before = arc_of(&b, src);
+        let mut short = b.clone();
+        assert!(matches!(
+            push_pull_face(&mut short, f, tol::SHORT_CURVE_TOL * 0.98),
+            Err(AlgoError::ZeroDistance)
+        ));
+        assert_eq!(short, b);
+        let (_, lin) = push_pull_face(&mut b, f, tol::SHORT_CURVE_TOL).unwrap();
+        assert_copied(&b, &lin, src, &before, n, tol::SHORT_CURVE_TOL);
+    }
+
+    #[test]
+    fn moving_a_circle_face_in_its_plane_moves_its_curve_edge() {
+        let (mut b, top, t) = tilted_box(30.0, 0.0);
+        let (f, src) = imprint(&mut b, top, circle(), &t);
+        let before = arc_of(&b, src);
+        let v = t.apply_vec(Vec3::new(200.0, -100.0, 0.0));
+        let moves: Vec<(VertexId, Point3)> = b
+            .loop_vertices(b.face(f).unwrap().outer)
+            .into_iter()
+            .map(|x| (x, b.point(x).unwrap() + v))
+            .collect();
+        b.move_vertices(&moves).unwrap();
+        b.validate_solid().unwrap();
+        assert!(arc_of(&b, src).center().distance_to(before.center() + v) < 1e-6);
     }
 }
