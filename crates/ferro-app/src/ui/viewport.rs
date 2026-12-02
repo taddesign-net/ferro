@@ -552,7 +552,19 @@ impl FerroApp {
         });
         let shift = ctx.input(|i| i.modifiers.shift);
         let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
-        self.tool.ctrl(copy);
+        // The raw events: app shortcuts (undo) consume theirs before this.
+        let shortcut = ctx.input(|i| {
+            i.raw.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::Key { pressed: true, .. }
+                        | egui::Event::Copy
+                        | egui::Event::Cut
+                        | egui::Event::Paste(_)
+                )
+            })
+        });
+        self.tool.ctrl(copy, shortcut);
         if primary_free
             && !double_click
             && resp.clicked_by(PointerButton::Primary)
@@ -668,7 +680,9 @@ impl FerroApp {
                 event = self.tool.click(&tctx, shift);
             }
             (
-                self.tool.preview(&tctx),
+                self.tool
+                    .typed_preview(&self.vcb, &tctx)
+                    .or_else(|| self.tool.preview(&tctx)),
                 self.tool.hover_face(&tctx),
                 self.tool.rubber_band(&tctx),
                 self.tool.section_preview(&tctx),
