@@ -888,7 +888,7 @@ Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn
 
 ### `ferro_app::ui::command_search`
 
-Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace edits. The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`aliases`]). Built-in entries come from the command registry (ADR 0022).
+Type-to-search (AutoCAD dynamic input): typing a letter while no text field has focus opens a list next to the cursor and a command line in the status bar. ↑ / ↓ pick, Enter runs, Esc closes, Backspace edits, Space types a space (two-word searches such as "rotated rectangle"). The list comes from [`catalogue`], which the command palette (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views, levels, elements and settings, matched by name, by keymap shortcut and by AutoCAD alias ([`aliases`]). Built-in entries come from the command registry (ADR 0022).
 
 - const `MAX_RESULTS` — Most entries listed at once.
 - enum `EntryKind` — What kind of thing an entry is (shown as a tag, and orders ties).
@@ -903,6 +903,7 @@ Type-to-search (AutoCAD dynamic input): typing a letter while no text field has 
 - struct `SearchState` — The search shown now (app state).
 - fn `SearchState::is_open` — Whether the popup is open.
 - fn `SearchState::close` — Close the popup.
+- fn `SearchState::type_char` — Add a character typed at `now` (seconds) to the open search; a space
 - fn `handle_keys` — Keyboard input for the search, called by `shortcuts()` when no text
 - fn `popup` — The popup next to the cursor while a search is open; a click on a row
 

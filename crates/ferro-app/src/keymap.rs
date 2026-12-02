@@ -3,7 +3,7 @@
 //! Three schemes: **SketchUp** (one key per modelling tool), **Revit**
 //! (two-letter codes typed in sequence, Autodesk's defaults) and **Ferro**
 //! (both). Letters typed in the app open type-to-search
-//! (`ui::command_search`), which lists a key's target first: Enter or Space
+//! (`ui::command_search`), which lists a key's target first: Enter
 //! runs it, and a Revit code typed within [`SEQUENCE_WINDOW_S`] runs at
 //! once when no other command's name starts with its letters. Space,
 //! Delete and Shift+letter bindings act at once. [`KeyResolver::letter`]

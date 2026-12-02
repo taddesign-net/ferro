@@ -1,0 +1,29 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "move", "at": {"viewport": [0.5, 0.5]}},
+
+  {"do": "text", "text": "rotated"},
+  {"do": "key", "name": "Space"},
+  {"do": "text", "text": " rectangle"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "assert", "tool_active": "modify"},
+  {"do": "screenshot", "name": "01-rotated-rectangle-open"},
+  {"do": "key", "name": "Escape"},
+  {"do": "assert", "tool_active": "modify"},
+
+  {"do": "text", "text": "text"},
+  {"do": "key", "name": "Space"},
+  {"do": "text", "text": " note"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "assert", "tool_active": "modify"},
+  {"do": "screenshot", "name": "02-text-note-open"},
+  {"do": "key", "name": "Enter"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "assert", "tool_active": "text_note"},
+  {"do": "screenshot", "name": "03-enter-runs-text-note"},
+  {"do": "key", "name": "Escape"},
+  {"do": "key", "name": "Escape"}
+ ]
+}

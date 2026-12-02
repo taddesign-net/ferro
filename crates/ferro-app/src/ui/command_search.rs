@@ -1,8 +1,9 @@
 //! Type-to-search (AutoCAD dynamic input): typing a letter while no text
 //! field has focus opens a list next to the cursor and a command line in
-//! the status bar. ↑ / ↓ pick, Enter or Space runs, Esc closes, Backspace
-//! edits. The list comes from [`catalogue`], which the command palette
-//! (Ctrl+K) uses too: tools, ribbon commands, plugin commands, views,
+//! the status bar. ↑ / ↓ pick, Enter runs, Esc closes, Backspace edits,
+//! Space types a space (two-word searches such as "rotated rectangle").
+//! The list comes from [`catalogue`], which the command palette (Ctrl+K)
+//! uses too: tools, ribbon commands, plugin commands, views,
 //! levels, elements and settings, matched by name, by keymap shortcut and
 //! by AutoCAD alias ([`aliases`]). Built-in entries come from the command
 //! registry (ADR 0022).
@@ -314,6 +315,45 @@ impl SearchState {
         self.sel = 0;
         self.results_for = None;
     }
+
+    /// Add a character typed at `now` (seconds) to the open search; a space
+    /// separates words, so it never starts the query or doubles.
+    pub fn type_char(&mut self, c: char, now: f64) {
+        if c == ' ' && (self.query.is_empty() || self.query.ends_with(' ')) {
+            return;
+        }
+        self.query.push(c);
+        self.times.push(now);
+    }
+
+    /// What `key` does to the open search: Enter runs the highlighted row;
+    /// Space is typed through [`SearchState::type_char`], never runs.
+    fn key(&mut self, key: Key) -> KeyStep {
+        match key {
+            Key::Backspace => {
+                self.query.pop();
+                self.times.pop();
+            }
+            Key::ArrowDown => self.sel += 1,
+            Key::ArrowUp => self.sel = self.sel.saturating_sub(1),
+            Key::Enter => return KeyStep::Run,
+            Key::Escape => self.close(),
+            Key::Space => {}
+            _ => return KeyStep::Ignored,
+        }
+        KeyStep::Used
+    }
+}
+
+/// What a key press did to the open search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeyStep {
+    /// Run the highlighted row.
+    Run,
+    /// The search used the key.
+    Used,
+    /// Not a search key.
+    Ignored,
 }
 
 impl FerroApp {
@@ -415,10 +455,7 @@ pub fn handle_keys(app: &mut FerroApp, ctx: &egui::Context) -> bool {
                         to_vcb = true;
                         used = true;
                     } else if app.search.is_open() {
-                        if c != ' ' {
-                            app.search.query.push(c);
-                            app.search.times.push(now);
-                        }
+                        app.search.type_char(c, now);
                         used = true;
                     } else if starts_search(app, c) {
                         // Shift+letter keeps its own binding (Shift+H).
@@ -436,29 +473,13 @@ pub fn handle_keys(app: &mut FerroApp, ctx: &egui::Context) -> bool {
             }
             egui::Event::Key {
                 key, pressed: true, ..
-            } if app.search.is_open() => match key {
-                Key::Backspace => {
-                    app.search.query.pop();
-                    app.search.times.pop();
-                    used = true;
-                }
-                Key::ArrowDown => {
-                    app.search.sel += 1;
-                    used = true;
-                }
-                Key::ArrowUp => {
-                    app.search.sel = app.search.sel.saturating_sub(1);
-                    used = true;
-                }
-                Key::Enter | Key::Space => {
+            } if app.search.is_open() => match app.search.key(*key) {
+                KeyStep::Run => {
                     run = Some(app.search.sel);
                     used = true;
                 }
-                Key::Escape => {
-                    app.search.close();
-                    used = true;
-                }
-                _ => {}
+                KeyStep::Used => used = true,
+                KeyStep::Ignored => {}
             },
             _ => {}
         }
@@ -551,7 +572,7 @@ pub fn popup(app: &mut FerroApp, ctx: &egui::Context) {
                         }
                     });
                 ui.label(
-                    RichText::new("Up / Down pick · Enter or Space runs · Esc closes")
+                    RichText::new("Up / Down pick · Enter runs · Esc closes")
                         .weak()
                         .small(),
                 );
@@ -703,6 +724,45 @@ mod tests {
         assert_eq!(find("MI"), Some(tool_action(ToolKind::Mirror)));
         assert_eq!(find("MM"), Some(tool_action(ToolKind::Mirror)));
         assert_eq!(find("AL"), Some(tool_action(ToolKind::Align)));
+    }
+
+    /// The events of one Space press (egui sends the key and its text).
+    fn press_space(s: &mut SearchState, now: f64) -> KeyStep {
+        let step = s.key(Key::Space);
+        s.type_char(' ', now);
+        step
+    }
+
+    #[test]
+    fn search_space_types_a_space_and_only_enter_runs() {
+        let mut s = SearchState::default();
+        for (i, c) in "rotated".chars().enumerate() {
+            s.type_char(c, i as f64);
+        }
+        assert_eq!(press_space(&mut s, 8.0), KeyStep::Used, "Space never runs");
+        assert_eq!(press_space(&mut s, 9.0), KeyStep::Used);
+        for c in "rectangle".chars() {
+            s.type_char(c, 10.0);
+        }
+        assert!(s.is_open(), "a two-word query keeps the box open");
+        assert_eq!(s.query, "rotated rectangle", "one space, not two");
+        assert_eq!(s.times.len(), s.query.chars().count());
+        assert_eq!(s.key(Key::Enter), KeyStep::Run);
+        assert_eq!(s.key(Key::Tab), KeyStep::Ignored);
+        let mut empty = SearchState::default();
+        empty.type_char(' ', 0.0);
+        assert!(!empty.is_open(), "a space never opens the search");
+    }
+
+    #[test]
+    fn search_two_word_queries_find_their_entries() {
+        for (q, label) in [("text note", "Text Note"), ("model line", "Model Line")] {
+            let r = rank(cat(), q, 5);
+            assert!(
+                r.iter().any(|e| e.label.eq_ignore_ascii_case(label)),
+                "{q}: {r:?}"
+            );
+        }
     }
 
     #[test]

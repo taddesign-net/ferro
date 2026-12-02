@@ -267,6 +267,15 @@ fn ux_type_to_search() {
     assert!(h.app.search.is_open());
     h.key(Key::Escape);
 
+    // Space types a space: a two-word search keeps the box open (M7-24.21).
+    h.type_text("rotated", slow);
+    h.step(vec![key_event(Key::Space, true), Event::Text(" ".into())]);
+    h.type_text("rectangle", slow);
+    assert!(h.app.search.is_open(), "Space did not run the top match");
+    assert_eq!(h.app.search.query, "rotated rectangle");
+    assert_eq!(h.app.tool.kind, ToolKind::Select);
+    h.key(Key::Escape);
+
     // During a command, digits go to the value box, letters after a digit too.
     h.app.set_tool(ToolKind::Rectangle);
     h.frames(1);
