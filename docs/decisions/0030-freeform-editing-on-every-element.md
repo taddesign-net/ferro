@@ -355,3 +355,15 @@ those of `push_pull_face` / `erase_edges`.
     faces, edges or corners of the edited element (M7-24.13); *select by material* waits for
     per-face materials (M6-3); *layer* is dropped, Ferro has no layer concept (worksets and
     categories cover it).
+11. **Family freeform editing through the Form commands** (2026-12-03, director; from
+    drawing-tools' pre-read of M7-24.16, option (a)): `push_pull_face`, `offset_face`,
+    `move_geometry`, `imprint_face`, `erase_edges`, `erase_faces` (and `rotate_geometry` /
+    `scale_geometry` once M7-24.7 lands) accept a `FamilyInstance` whose `Family` is Direct
+    as `element`. The command maps its picks and vectors into the family's frame, edits the
+    family's Direct form, and regenerates every instance, as **one undo step per command**,
+    so Undo and amend-after-commit keep working; *Finish* only leaves editing (it no longer
+    saves, §1 is amended). Face and edge ids are the family form's. No new verb. A family that
+    is not Direct is refused with `ferro.family.not_direct`.
+    **Warning** (§1 made exact): once per family; editing an instance of a family that is
+    already Direct starts without asking.
+
