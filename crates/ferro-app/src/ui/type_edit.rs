@@ -1663,8 +1663,7 @@ mod tests {
     fn double_click_targets() {
         let (s, [thick, _, w1, _, ft, f, b, d]) = project();
         let doc = s.doc();
-        // Double-click: Element editing (ADR 0030 amendment 1 §1); Edit
-        // Type: Type editing.
+        // A double-click edits the element; Edit Type edits its type.
         assert_eq!(edit_target(doc, w1), Some(EditState::Element(w1)));
         assert_eq!(edit_target(doc, f), Some(EditState::Element(f)));
         assert_eq!(
@@ -1792,8 +1791,7 @@ mod tests {
         let walls_a = instances_of(app.doc(), a);
         let wall_b = instances_of(app.doc(), b)[0];
         app.selection.clear();
-        // A double-click edits the wall itself (ADR 0030 amendment 1 §1);
-        // the banner's Edit Type (finish, then enter) edits its type.
+        // A double-click edits the element; Edit Type edits its type.
         on_double_click(&mut app, walls_a[0]);
         assert_eq!(app.editing, Some(EditState::Element(walls_a[0])));
         finish(&mut app);

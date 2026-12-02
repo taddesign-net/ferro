@@ -339,6 +339,7 @@ impl FerroApp {
                 .filter(|p| rect.contains(*p))
         });
         let level = self.level_info();
+        let axes = self.axis_frame();
         let mut snap_res = None;
         let mut ray = fc.ray([rect.center().x, rect.center().y]);
         let mut near_first = None;
@@ -347,7 +348,7 @@ impl FerroApp {
             let settings = SnapSettings {
                 ground_z: level.map(|l| l.1).unwrap_or(0.0),
                 reference: self.ref_dir,
-                frame: self.axis_frame(),
+                frame: axes,
                 ..Default::default()
             };
             if let Some((_, _, sc)) = &self.snap_scene {
@@ -373,19 +374,18 @@ impl FerroApp {
             } else {
                 self.shift_lock = None;
             }
-            let frame = self.axis_frame();
             let arrow = self
                 .axis_lock
-                .map(|axis| (SnapKind::OnAxis(axis), axis.dir_in(frame.as_ref()).as_vec()));
+                .map(|axis| (SnapKind::OnAxis(axis), axis.dir_in(axes.as_ref()).as_vec()));
             let edge = match (self.edge_lock, self.ref_dir) {
                 (Some(SnapKind::Parallel), Some(r)) => Some((SnapKind::Parallel, r.as_vec())),
                 (Some(SnapKind::Perpendicular), Some(r)) => {
-                    let blue = ferro_snap::Axis::Z.dir_in(frame.as_ref()).as_vec();
+                    let blue = ferro_snap::Axis::Z.dir_in(axes.as_ref()).as_vec();
                     let p = blue.cross(r.as_vec());
                     let p = if p.length() > 1e-9 {
                         p
                     } else {
-                        ferro_core::Vec3::X
+                        ferro_snap::Axis::X.dir_in(axes.as_ref()).as_vec()
                     };
                     Some((SnapKind::Perpendicular, p))
                 }
@@ -585,7 +585,7 @@ impl FerroApp {
                 let settings = SnapSettings {
                     ground_z: level.map(|l| l.1).unwrap_or(0.0),
                     reference: self.ref_dir,
-                    frame: self.axis_frame(),
+                    frame: axes,
                     ..Default::default()
                 };
                 snap_res = snap(&sc, &ray, [p.x, p.y], &fc, self.tool.anchor(), &settings);
@@ -612,7 +612,7 @@ impl FerroApp {
                         let settings = SnapSettings {
                             ground_z: level.map(|l| l.1).unwrap_or(0.0),
                             reference: self.ref_dir,
-                            frame: self.axis_frame(),
+                            frame: axes,
                             ..Default::default()
                         };
                         snap_res = snap(sc, &ray, [o.x, o.y], &fc, None, &settings);
@@ -662,7 +662,7 @@ impl FerroApp {
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
                 connector,
-                frame: self.axis_frame(),
+                frame: axes,
             };
             self.tool.track(&tctx);
             let under = under_raw;
@@ -1205,7 +1205,7 @@ impl FerroApp {
                     editing: self.editing_form(),
                     sub: &self.sub_sel,
                     connector,
-                    frame: self.axis_frame(),
+                    frame: axes,
                 };
                 self.tool.measurement(&tctx)
             };

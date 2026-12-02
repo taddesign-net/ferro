@@ -44,6 +44,10 @@ to its exact point.
 ## Never / pitfalls
 - Never read model X / Y / Z for an inference direction: use
   `Axis::dir_in(ctx.frame)` (snap, method planes, arrow locks, Flip Along).
+- The ground (and a level's work plane) stays horizontal at the level's
+  height under a tilted frame: a click in empty space lands on that plane,
+  not on the frame's XY plane; draw on a face (or *Align to face*) for a
+  tilted plane.
 - The frame is not drawn yet: the grid and the red / green / blue lines in
   the viewport stay on the model axes (viewport-render follow-up). Reference
   lines are not drawn either (M7-24.10.3).
