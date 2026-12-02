@@ -818,6 +818,9 @@ fn sized_type(
             )
             .on(family)
         })?;
+    if def.is_direct() {
+        return Err(direct_size_refused(&def.name).on(family));
+    }
     let param = |key: &str| {
         def.parameter_by_key(key)
             .map(|p| p.name.clone())
@@ -852,6 +855,46 @@ fn sized_type(
         name,
         values,
         from_type: from,
+    }
+    .execute(tx)?;
+    id_in(&out, "element")
+}
+
+/// A Direct family's width and height are fixed by its geometry.
+fn direct_size_refused(family: &str) -> CommandError {
+    err(
+        family::codes::PARAMETER_DROPPED,
+        format!("{family} is Direct: its width and height are fixed by its geometry"),
+    )
+}
+
+/// A type of a Direct `family` for a new instance: the first loaded type,
+/// else its first catalog type loaded now.
+fn direct_type(tx: &mut Transaction, family: ElementId) -> Result<ElementId, CommandError> {
+    if let Some(t) = family_type::types_of(tx.doc(), family).first() {
+        return Ok(t.id);
+    }
+    let first = tx
+        .element(family)?
+        .as_family()
+        .and_then(|f| f.catalog.first())
+        .cloned()
+        .ok_or_else(|| {
+            err(
+                family::codes::NOT_A_FAMILY,
+                format!("{family} has no type to place"),
+            )
+            .on(family)
+        })?;
+    let out = CreateFamilyType {
+        family,
+        name: first.name,
+        values: first
+            .values
+            .into_iter()
+            .map(|(k, v)| (k, Some(v)))
+            .collect(),
+        from_type: None,
     }
     .execute(tx)?;
     id_in(&out, "element")
@@ -964,7 +1007,18 @@ impl Command for CreateOpening {
         let sill = self.sill.map_or(ds, |l| l.mm());
         check_size(width, height)?;
         let fam = builtin_family(tx, self.kind)?;
-        let t = sized_type(tx, fam, width, height, None)?;
+        let direct = tx
+            .element(fam)?
+            .as_family()
+            .filter(|f| f.family.is_direct())
+            .map(|f| f.family.name.clone());
+        let t = match direct {
+            Some(name) if self.width.is_some() || self.height.is_some() => {
+                return Err(direct_size_refused(&name).on(fam));
+            }
+            Some(_) => direct_type(tx, fam)?,
+            None => sized_type(tx, fam, width, height, None)?,
+        };
         let (s, d, _) = lay.frame().ok_or_else(|| {
             err(
                 "ferro.opening.curved_host",
