@@ -1262,9 +1262,154 @@ fn ribbon_entries_start_their_method() {
         ("structural_column", ToolKind::Column, "column.structural"),
         ("roof_extrusion", ToolKind::Roof, "roof.extrusion"),
         ("room_separation", ToolKind::Room, "room.separator"),
+        (
+            "foundation_isolated",
+            ToolKind::Foundation,
+            "foundation.isolated",
+        ),
+        ("foundation_wall", ToolKind::Foundation, "foundation.wall"),
+        (
+            "foundation_slab",
+            ToolKind::Foundation,
+            "foundation.slab_sketch",
+        ),
     ] {
         assert_eq!(entry_method(id), Some((kind, key)));
         assert!(kind.methods().iter().any(|m| m.key == key), "{key}");
     }
-    assert_eq!(entry_method("foundation_slab"), None);
+    assert_eq!(entry_method("place_basic_door"), None);
+}
+
+// ------------------------------------------------------------ foundations
+
+#[test]
+fn isolated_foundations_by_point_and_at_grids() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Foundation, "foundation.isolated");
+    let v = one(h.ground(&mut t, 1000.0, 2000.0));
+    assert_eq!(v["command"], "create_foundation");
+    assert_eq!(v["kind"], "isolated");
+    assert!(near(mm(&v["location"]["x"]), 1000.0) && near(mm(&v["location"]["y"]), 2000.0));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(near(mm(&v["offset"]), 0.0));
+    // Under a column base on Level 2: the footing's top is there.
+    let v = one(h.pt(&mut t, 0.0, 0.0, 3000.0));
+    assert_eq!(eid(&v["level"]), Some(h.l2), "{v}");
+    assert!(near(mm(&v["offset"]), 0.0));
+    let v = one(h.pt(&mut t, 0.0, 0.0, -1200.0));
+    assert!(
+        near(mm(&v["offset"]), -1200.0),
+        "below the lowest level: {v}"
+    );
+    for (a, b) in [
+        ([0, 0, 0], [0, 9000, 0]),
+        ([6000, 0, 0], [6000, 9000, 0]),
+        ([-1000, 2000, 0], [8000, 2000, 0]),
+        ([-1000, 7000, 0], [8000, 7000, 0]),
+    ] {
+        let c = AnyCommand::from_tool("create_grid", &json!({"start": a, "end": b})).expect("args");
+        h.exec(c);
+    }
+    let mut t = tool(ToolKind::Foundation, "foundation.isolated_at_grids");
+    h.ground(&mut t, -500.0, -500.0);
+    let v = all(h.ground(&mut t, 7000.0, 8000.0));
+    assert_eq!(v.len(), 4, "one footing per grid intersection");
+    assert!(v.iter().all(|c| c["kind"] == "isolated"));
+    for c in v {
+        h.exec(serde_json::from_value::<AnyCommand>(c).expect("command"));
+    }
+    let mut t = tool(ToolKind::Foundation, "foundation.isolated_at_grids");
+    h.ground(&mut t, 100.0, 100.0);
+    assert!(refused(h.ground(&mut t, 900.0, 900.0)).contains("No grid"));
+}
+
+#[test]
+fn wall_foundations_by_picking_walls() {
+    let mut h = h();
+    let walls = AnyCommand::from_tool(
+        "create_walls",
+        &json!({"points": [[0,0,0],[0,4000,0],[5000,4000,0],[5000,0,0]], "closed": true}),
+    )
+    .expect("args");
+    h.exec(walls);
+    let ids: Vec<ElementId> =
+        h.s.doc()
+            .elements()
+            .filter(|e| e.as_wall().is_some())
+            .map(|e| e.id)
+            .collect();
+    assert_eq!(ids.len(), 4);
+    let on = |w: ElementId| {
+        let mut s = snap_at(Point3::new(0.0, 0.0, 1000.0), SnapKind::OnFace);
+        s.element = Some(w);
+        s.face = Some(ferro_core::topo::FaceId(1));
+        s.normal = Some(UnitVec3::X);
+        s
+    };
+    let mut t = tool(ToolKind::Foundation, "foundation.wall");
+    for w in &ids {
+        t.click(&h.ctx(Some(on(*w))), false);
+    }
+    let v = all(h.finish(&mut t));
+    assert_eq!(v.len(), 4, "4 walls, 4 wall foundations");
+    let hosts: Vec<Option<ElementId>> = v.iter().map(|c| eid(&c["wall"])).collect();
+    assert!(ids.iter().all(|w| hosts.contains(&Some(*w))));
+    for c in v {
+        h.exec(serde_json::from_value::<AnyCommand>(c).expect("command"));
+    }
+    // Picked again: they already have one.
+    let mut t = tool(ToolKind::Foundation, "foundation.wall");
+    t.click(&h.ctx(Some(on(ids[0]))), false);
+    assert!(refused(h.finish(&mut t)).contains("already"));
+    // A box is not a wall.
+    let bx = h.box_at([9000.0, 0.0, 0.0], [1000.0, 1000.0, 1000.0]);
+    let mut t = tool(ToolKind::Foundation, "foundation.wall");
+    t.click(&h.ctx(Some(on(bx))), false);
+    assert!(refused(h.finish(&mut t)).contains("walls only"));
+}
+
+#[test]
+fn foundation_slabs_by_sketch_and_pick_walls() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Foundation, "foundation.slab_sketch");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 4000.0, 0.0);
+    h.pt(&mut t, 0.0, 4000.0, 0.0);
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["kind"], "slab");
+    assert_eq!(v["outline"].as_array().map(Vec::len), Some(4), "{v}");
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(near(mm(&v["offset"]), 0.0));
+    h.exec(serde_json::from_value::<AnyCommand>(v).expect("command"));
+    // Three points on one line have no area.
+    let mut t = tool(ToolKind::Foundation, "foundation.slab_sketch");
+    for x in [0.0, 1000.0, 2000.0] {
+        h.pt(&mut t, x, 0.0, 0.0);
+    }
+    assert!(refused(h.finish(&mut t)).contains("no area"));
+    let walls = AnyCommand::from_tool(
+        "create_walls",
+        &json!({"points": [[10000,0,0],[10000,4000,0],[15000,4000,0],[15000,0,0]], "closed": true}),
+    )
+    .expect("args");
+    h.exec(walls);
+    let mut t = tool(ToolKind::Foundation, "foundation.slab_pick_walls");
+    let v = one(h.ground(&mut t, 12500.0, 2000.0));
+    assert_eq!(v["kind"], "slab");
+    let xs: Vec<f64> = v["outline"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|p| mm(&p["x"]))
+        .collect();
+    assert_eq!(xs.len(), 4, "{v}");
+    assert!(
+        xs.iter().all(|x| *x > 10000.0 && *x < 15000.0),
+        "inside the walls: {xs:?}"
+    );
+    h.exec(serde_json::from_value::<AnyCommand>(v).expect("command"));
+    let mut t = tool(ToolKind::Foundation, "foundation.slab_pick_walls");
+    assert!(refused(h.ground(&mut t, 30_000.0, 0.0)).contains("not inside"));
 }

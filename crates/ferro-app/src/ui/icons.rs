@@ -257,6 +257,7 @@ impl Icon {
             ToolKind::SwitchJoinOrder => Icon::SwitchJoin,
             ToolKind::Level => Icon::Level,
             ToolKind::Column => Icon::Column,
+            ToolKind::Foundation => Icon::Foundation,
             ToolKind::Beam => Icon::Beam,
             ToolKind::Grid => Icon::Grid,
             ToolKind::ReferencePlane => Icon::ReferencePlane,

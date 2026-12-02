@@ -529,6 +529,9 @@ pub static DIMENSION: [DrawingMethod; 2] = [
     ),
 ];
 
+mod foundations;
+pub use foundations::FOUNDATION;
+
 /// The methods of `kind` in Tab order (empty for tools without methods).
 pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
     match kind {
@@ -536,6 +539,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Floor => &FLOOR,
         ToolKind::Level => &LEVEL,
         ToolKind::Column => &COLUMN,
+        ToolKind::Foundation => &FOUNDATION,
         ToolKind::Beam => &BEAM,
         ToolKind::Grid => &GRID,
         ToolKind::ReferencePlane => &REFERENCE_PLANE,

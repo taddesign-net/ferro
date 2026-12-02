@@ -1147,7 +1147,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - lane → M7-7.3.13.2 app-ui: Library dock panel (blocked: M7-7.3.12; leaf under M7-7.3.13) · verify: qa-release
   - 5c (after 5b)
   - lane → M7-7.3.13.1 drawing-tools: family placement tool (blocked: M7-7.3.12, M7-7.13.8; leaf under M7-7.3.13) · verify: families
-  - [ ] M7-20.6 drawing-tools: foundation drawing methods (isolated: click and at grid intersections; wall: pick walls; slab: sketch / pick walls), their Ribbon rows become tools (app-ui reviews); tools snap to reference planes (M7-7.10.3) (blocked: M7-7.3.13.1) · verify: qa-release
+  - [~] M7-20.6 drawing-tools: foundation drawing methods (isolated: click and at grid intersections; wall: pick walls; slab: sketch / pick walls), their Ribbon rows become tools (app-ui reviews); tools snap to reference planes (M7-7.10.3) (blocked: M7-7.3.13.1) · verify: qa-release @agent-drawing-tools · branch `m7/drawing-foundation-methods`
     - accept: `cargo test -p ferro-app method_tests`; ui-run: a window over grids places one isolated foundation per intersection; picking 4 walls gives 4 wall foundations; a line snaps to a reference plane
 
 - [ ] **M7-21 Properties: "Flip hand" has no checkbox on doors and windows** (bug; "Flip facing" on the same instance shows one) · app-ui · verify: qa-release · not assigned yet

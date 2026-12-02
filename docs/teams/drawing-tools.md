@@ -28,6 +28,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+- M7-20.6: a qa/ui script clicked the SketchUp Line tool in a project and nothing ran: free drawing is gated outside a Form (`tool_strip::tool_drawable`). Draw lines in project scripts with Model Line (`model_curve`).
 - a7d9285: in a plan view, a top corner and the corner below it share a pixel, so drawing from a roof corner started at z=0. Same-kind candidates within 0.5 px now prefer the one nearer the camera. Test: `in_plan_view_the_nearer_of_two_coincident_corners_wins`.
 - M5-15.11: faces ranked above directions meant an axis inference could never win. Directions now rank above faces (SketchUp's order).
 - a63024a: pinned elements get no grips. Each wall end has one marker, not an old square drawn over the grip.

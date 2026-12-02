@@ -45,6 +45,9 @@ pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
         "structural_column" => (ToolKind::Column, "column.structural"),
         "roof_extrusion" => (ToolKind::Roof, "roof.extrusion"),
         "room_separation" => (ToolKind::Room, "room.separator"),
+        "foundation_isolated" => (ToolKind::Foundation, "foundation.isolated"),
+        "foundation_wall" => (ToolKind::Foundation, "foundation.wall"),
+        "foundation_slab" => (ToolKind::Foundation, "foundation.slab_sketch"),
         _ => return None,
     })
 }
@@ -169,6 +172,7 @@ pub enum ToolKind {
     /// Element tools with drawing methods (ADR 0012 §11).
     Level,
     Column,
+    Foundation,
     Beam,
     Grid,
     ReferencePlane,
@@ -204,7 +208,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 60] = [
+    pub const ALL: [ToolKind; 61] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -238,6 +242,7 @@ impl ToolKind {
         ToolKind::SwitchJoinOrder,
         ToolKind::Level,
         ToolKind::Column,
+        ToolKind::Foundation,
         ToolKind::Beam,
         ToolKind::Grid,
         ToolKind::ReferencePlane,
@@ -354,6 +359,7 @@ impl ToolKind {
             ToolKind::SwitchJoinOrder => "Switch Join Order",
             ToolKind::Level => "Level",
             ToolKind::Column => "Column",
+            ToolKind::Foundation => "Foundation",
             ToolKind::Beam => "Beam",
             ToolKind::Grid => "Grid",
             ToolKind::ReferencePlane => "Reference Plane",
