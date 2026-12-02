@@ -38,6 +38,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
 - M5-5.3, 8e981ed: voids derive from the `cut` table. They are hidden once they cut and left out of phase quantities.
 - M5-22.2: a delete cleans up in the same transaction: every view's hidden list, and a level's plan views.
 - M7-20.3: doors and windows are two bodies until every file is migrated (legacy `Opening`, door / window `FamilyInstance`). Read them through `model::opening::opening_size`, never by matching `ElementBody::Opening`, or push / pull, dimensions and freeze silently skip family doors. A wrapper writes exactly what `place_family_instance` writes (the file migration compares the two).
+- M7-24.11.1.1: `outer_shell` takes a hollowed Form, with or without `other` (kernel drops the operands' voids first, 5b999bb). `unite_forms` still refuses an operand with an inner void (`ferro.kernel.unsupported`) until M7-24.11.8. Corpus `outer-shell.json` covers `outer_shell` alone and with `other`.
 - M7-24.3: a hosted element whose generator reads the host's parametric body (opening, wall foundation, railing) must be frozen with its host. Before this, freezing a wall left its wall foundation with `ferro.foundation.no_host` and freezing a floor left its railing with `ferro.railing.no_host`. Add any new host-driven body to `shaped_by_host` in `ops/geometry_source.rs`.
 - M5-15.1/.2: every command gets the full scenario set through `from_tool` and `execute`:
   - basic and degenerate cases;

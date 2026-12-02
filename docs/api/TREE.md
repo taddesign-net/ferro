@@ -3386,6 +3386,12 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 - fn `Session::undo`
 - fn `Session::redo`
 
+### `ferro_core::ops::solid_commands`
+
+Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is one transaction through the geometry kernel. Lengths in mm; each `NAME` is also the MCP tool name.
+
+- struct `OuterShell` — Keep only the outer shell of a Form (SketchUp Outer Shell, ADR 0030).
+
 ### `ferro_core::ops::stair_commands`
 
 Stair commands (ADR 0015 §5): `create_stair_type`, `set_stair_type`, `create_stair`, `set_stair`. Lengths in mm; each `NAME` is also the MCP tool name.

@@ -1439,6 +1439,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.model.not_found",
         ),
         (
+            "outer_shell",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "outer_shell",
+            json!({"target": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "outer_shell",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "outer_shell",
+            json!({"target": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
             "unite_forms",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -2027,6 +2047,10 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "intersect_forms",
             json!({"target": f.bx, "other": f.inner, "keep_other": true}),
+        ),
+        (
+            "outer_shell",
+            json!({"target": f.bx, "other": f.cut, "keep_other": true}),
         ),
         (
             "set_geometry_source",
