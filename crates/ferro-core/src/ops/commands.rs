@@ -907,6 +907,8 @@ any_command!(
     CreateCircle,
     OffsetFace,
     MoveGeometry,
+    RotateGeometry,
+    ScaleGeometry,
     ScaleElements,
     EraseEdges,
     EraseFaces,
