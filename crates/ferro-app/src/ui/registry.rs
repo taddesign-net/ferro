@@ -1361,7 +1361,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("intersect", "Intersect", Icon::Intersect, Target::Intersect)
     },
     RegistryEntry {
-        long: "Trim (keep the cutter)",
+        long: "Trim Forms",
         tip: "Cut one Form with another; the cutter Form stays",
         mcp: &["subtract_forms"],
         ..tool("trim", "Trim", Icon::Subtract, Target::Trim)
