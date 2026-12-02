@@ -58,6 +58,27 @@ impl crate::app::FerroApp {
         crate::ui::type_edit::leave(self);
     }
 
+    /// Amend the last commit with `cmd` (ADR 0012 §5): undo it and run
+    /// `cmd` as one step, while that commit is still the last step; if
+    /// `cmd` fails the commit comes back.
+    pub(crate) fn amend_last(&mut self, cmd: AnyCommand) {
+        let last =
+            self.tool.amend_depth() == Some(self.session.undo_depth()) && !self.session.can_redo();
+        if !last {
+            self.say("Nothing to amend: the last step is not this tool's", true);
+            return;
+        }
+        // Undo cancels the tool: keep the base so a next value amends again.
+        let base = self.tool.amend.take();
+        self.undo();
+        if self.run(cmd) {
+            self.tool.amend = base;
+            self.tool.committed(self.session.undo_depth());
+        } else {
+            self.redo();
+        }
+    }
+
     /// The active view's axis frame (M7-24.10.2); `None` = the model axes.
     pub(crate) fn axis_frame(&self) -> Option<ferro_core::geom::Plane> {
         self.axes.get(self.active_view())
@@ -709,6 +730,9 @@ pub enum ToolEvent {
     SetMaterial(ElementId),
     /// The Axes tool: this frame becomes the active view's axis frame.
     Axes(ferro_core::geom::Plane),
+    /// A value typed right after a commit: undo that commit and run this
+    /// instead, as one step (ADR 0012 §5).
+    Amend(Box<AnyCommand>),
 }
 
 /// A section plane: a point on it and the normal of the side cut away
@@ -807,6 +831,14 @@ pub struct ToolState {
     /// Tape: the direction of the edge the measurement started on (a
     /// guide line parallel to it), `None` from a point (a guide point).
     tape_edge: Option<Vec3>,
+    /// The face plane frozen while Shift is held (ADR 0012 §3 rule 2).
+    shift_face: Option<DrawPlane>,
+    /// The tool just before its last commit, replayed by a value typed
+    /// right after it (ADR 0012 §5).
+    amend: Option<Box<ToolState>>,
+    /// Undo depth right after that commit: amending needs it to still be
+    /// the last step.
+    amend_depth: Option<usize>,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
@@ -1073,6 +1105,9 @@ impl ToolState {
             sides: shapes::DEFAULT_SIDES,
             tape_last: None,
             tape_edge: None,
+            shift_face: None,
+            amend: None,
+            amend_depth: None,
         }
     }
 
@@ -1459,7 +1494,71 @@ impl ToolState {
     /// The draw plane the first click would pick, its u along the frame's
     /// red where the frame's red lies in it.
     fn pick_plane(&self, ctx: &ToolCtx, s: &SnapResult) -> DrawPlane {
-        self.pick_plane_raw(ctx, s).aligned(ctx.frame.as_ref())
+        let plane = match self.shift_face {
+            // Off the frozen face, a shape is drawn on its plane, not on it.
+            Some(mut f) => {
+                if f.face != s.element.zip(s.face) {
+                    f.face = None;
+                }
+                f
+            }
+            None => self.pick_plane_raw(ctx, s),
+        };
+        plane.aligned(ctx.frame.as_ref())
+    }
+
+    /// Whether Shift held on a face freezes its plane for this tool (rule
+    /// 2); Line and the modify tools keep Shift as the inference lock.
+    fn shift_freezes_face(&self) -> bool {
+        self.method().is_some()
+            || matches!(
+                self.kind,
+                ToolKind::Rectangle
+                    | ToolKind::Circle
+                    | ToolKind::Arc
+                    | ToolKind::Polygon
+                    | ToolKind::Freehand
+                    | ToolKind::Protractor
+            )
+    }
+
+    /// Shift held (or not) this frame, with the snap under the cursor and
+    /// whether its element is a Form: pressed on a face before the first
+    /// pick, it freezes that face's plane until released (ADR 0012 §3
+    /// rule 2).
+    pub fn hold_shift(&mut self, held: bool, snap: Option<SnapResult>, on_form: bool) {
+        if !held || !self.shift_freezes_face() {
+            self.shift_face = None;
+            return;
+        }
+        // After the first pick Shift is the inference lock (the plane is
+        // chosen by then).
+        if self.shift_face.is_some() || self.anchor().is_some() {
+            return;
+        }
+        let Some((s, face, n)) = snap.and_then(|s| Some((s, s.face?, s.normal?))) else {
+            return;
+        };
+        let host = s
+            .element
+            .filter(|_| on_form && !self.kind.is_bim())
+            .map(|e| (e, face));
+        self.shift_face = Some(DrawPlane::on_face(s.point, n, host));
+    }
+
+    /// A first pick on `plane`: the snap projected onto it, or where the
+    /// cursor ray meets a Shift-frozen face plane when the snap is not a
+    /// point (rule 2: the cursor has left the face).
+    fn first_on(&self, ctx: &ToolCtx, plane: &DrawPlane, s: &SnapResult) -> Point3 {
+        match self.shift_face {
+            Some(_) => on_plane(ctx, plane).unwrap_or_else(|| plane.project(s.point)),
+            None => plane.project(s.point),
+        }
+    }
+
+    /// The face plane frozen by Shift, if any.
+    pub fn shift_face(&self) -> Option<&DrawPlane> {
+        self.shift_face.as_ref()
     }
 
     fn pick_plane_raw(&self, ctx: &ToolCtx, s: &SnapResult) -> DrawPlane {
@@ -2156,6 +2255,47 @@ impl ToolState {
     }
 
     pub fn click(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
+        let before = self.amend_base();
+        let ev = self.click_pick(ctx, shift);
+        self.keep_amend(before, &ev);
+        ev
+    }
+
+    /// This tool as an amend base: a copy while it holds picks.
+    fn amend_base(&self) -> Option<Box<ToolState>> {
+        self.is_active().then(|| {
+            let mut b = Box::new(self.clone());
+            b.amend = None;
+            b.amend_depth = None;
+            b
+        })
+    }
+
+    /// After an event: a commit keeps `before` to amend; a new pick drops
+    /// the old base.
+    fn keep_amend(&mut self, before: Option<Box<ToolState>>, ev: &ToolEvent) {
+        if matches!(ev, ToolEvent::Commit(_)) && before.is_some() {
+            self.amend = before;
+            self.amend_depth = None;
+        } else if self.is_active() {
+            self.amend = None;
+            self.amend_depth = None;
+        }
+    }
+
+    /// The last commit ran and left the undo stack `depth` deep.
+    pub fn committed(&mut self, depth: usize) {
+        if self.amend.is_some() {
+            self.amend_depth = Some(depth);
+        }
+    }
+
+    /// Undo depth the last amendable commit left, if any.
+    pub fn amend_depth(&self) -> Option<usize> {
+        self.amend_depth
+    }
+
+    fn click_pick(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
         if self.awaiting_confirm() {
             return self.confirm(ctx);
         }
@@ -2254,7 +2394,7 @@ impl ToolState {
             ToolKind::Protractor => match (self.pivot, self.reference) {
                 (None, _) => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.pivot = Some(plane.project(s.point));
+                    self.pivot = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2332,7 +2472,7 @@ impl ToolState {
                         self.pending_face_of = s.element;
                         self.arc.push(s.point);
                     } else {
-                        self.arc.push(plane.project(s.point));
+                        self.arc.push(self.first_on(ctx, &plane, &s));
                     }
                     self.plane = Some(plane);
                     ToolEvent::None
@@ -2363,7 +2503,7 @@ impl ToolState {
             ToolKind::Rectangle if self.rotated() => match self.poly.len() {
                 0 => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.poly.push(plane.project(s.point));
+                    self.poly.push(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2387,7 +2527,7 @@ impl ToolState {
             ToolKind::Polygon if self.regular().is_some() => match self.circle_center {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.circle_center = Some(plane.project(s.point));
+                    self.circle_center = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2403,7 +2543,7 @@ impl ToolState {
             ToolKind::Freehand => {
                 if self.poly.is_empty() {
                     let plane = self.pick_plane(ctx, &s);
-                    self.poly.push(plane.project(s.point));
+                    self.poly.push(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 } else {
@@ -2413,7 +2553,7 @@ impl ToolState {
             ToolKind::Rectangle => match self.rect_first {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.rect_first = Some(plane.project(s.point));
+                    self.rect_first = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2429,7 +2569,7 @@ impl ToolState {
             ToolKind::Circle => match self.circle_center {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.circle_center = Some(plane.project(s.point));
+                    self.circle_center = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2840,6 +2980,22 @@ impl ToolState {
 
     /// Enter pressed with typed text (value control box).
     pub fn typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
+        if !self.is_active() && !text.trim().is_empty() && self.amend_depth.is_some() {
+            if let Some(mut base) = self.amend.clone() {
+                if let Ok(ToolEvent::Commit(c)) = base.typed_value(text, ctx) {
+                    return Ok(ToolEvent::Amend(Box::new(c)));
+                }
+            }
+        }
+        let before = self.amend_base();
+        let ev = self.typed_value(text, ctx);
+        if let Ok(e) = &ev {
+            self.keep_amend(before, e);
+        }
+        ev
+    }
+
+    fn typed_value(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
         }

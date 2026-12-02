@@ -16,7 +16,8 @@ One method: centre, radius. No Tab.
 Radius.
 
 ## Modifiers
-None; no anchor, so no locks.
+None; no anchor, so no locks. Shift held on a face before the first pick freezes that
+face's plane until released (ADR 0012 §3 rule 2).
 
 ## Snaps / inference
 Shared snap, projected onto the plane.
