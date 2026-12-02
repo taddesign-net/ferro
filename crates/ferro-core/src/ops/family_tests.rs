@@ -714,3 +714,91 @@ fn doors_of_a_direct_family_are_placed_resized_and_checked_by_its_geometry() {
     )
     .is_err());
 }
+
+#[test]
+fn family_direct_edit_through_one_instance_changes_every_instance() {
+    let (mut s, l1, _) = fixture();
+    let (o, r) = (5.0e6, 6000.0);
+    let wall_at = |s: &mut Session, deg: f64, dx: f64| {
+        let (sn, cs) = deg.to_radians().sin_cos();
+        let w = id(&run(
+            s,
+            "create_wall",
+            json!({"start": p(o + dx, o, 0.0), "end": p(o + dx + r * cs, o + r * sn, 0.0),
+                   "level": l1, "height": 3000}),
+        ));
+        (w, p(o + dx + 0.5 * r * cs, o + 0.5 * r * sn, 0.0))
+    };
+    let (w30, w45) = (wall_at(&mut s, 30.0, 0.0), wall_at(&mut s, 45.0, 20_000.0));
+    let (f, t) = door(&mut s);
+    let place = |s: &mut Session, (wall, at): (ElementId, Value)| {
+        id(&run(
+            s,
+            "place_family_instance",
+            json!({"type": t, "point": at, "host": {"element": wall}}),
+        ))
+    };
+    let (a, b) = (place(&mut s, w30), place(&mut s, w45));
+    run(
+        &mut s,
+        "set_family_instance",
+        json!({"element": b, "flip_hand": true, "flip_facing": true}),
+    );
+    let other = |s: &Session| s.doc().get(b).unwrap().clone();
+    let e = crate::model::family_instance::direct_family_of(s.doc(), &other(&s)).unwrap_err();
+    assert_eq!(e.code, codes::NOT_DIRECT);
+    run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let (fid, fam) = crate::model::family_instance::direct_family_of(s.doc(), &other(&s)).unwrap();
+    assert_eq!(fid, f);
+    let def = fam.family.clone();
+
+    // A pick on b: its face whose model normal is the model facing of b.
+    let bi = instance(&s, b).clone();
+    let facing = bi.to_model_vector(crate::math::Vec3::Y);
+    let picked = bi
+        .geometry
+        .face_ids()
+        .find(|&fc| {
+            bi.geometry
+                .face_normal(fc)
+                .is_ok_and(|n| (n.as_vec() - facing).length() < 1e-6)
+        })
+        .unwrap();
+    let face = def.direct_face(picked).unwrap();
+    let form = def.direct_body().unwrap();
+    let local = form.face_normal(face).unwrap().as_vec();
+    assert!((local - bi.to_family_vector(facing)).length() < 1e-6);
+    let pull = facing * 50.0;
+    let d = bi.to_family_vector(pull).dot(local);
+    assert!(tol::eq_len(d, 50.0));
+    let (edited, _) = def
+        .edit_direct(|body| {
+            crate::algo::push_pull_face(body, face, d)
+                .map_err(|e| family::FamilyError::new(e.code(), e.to_string()))
+        })
+        .unwrap();
+    assert!(edited.version > def.version);
+
+    let vol = |s: &Session, e: ElementId| instance(s, e).geometry.volume();
+    let (va, vb) = (vol(&s, a), vol(&s, b));
+    let catalog = s.doc().get(f).unwrap().as_family().unwrap().catalog.clone();
+    let pkg = family::FamilyPackage {
+        family: edited,
+        types: catalog,
+    };
+    run(&mut s, "load_family", json!({"family": pkg, "types": []}));
+    assert!(vol(&s, a) > va + 1.0 && tol::eq_len(vol(&s, a), vol(&s, b)));
+    assert!(tol::eq_len(vol(&s, b) - vb, vol(&s, a) - va));
+    // The pulled face kept its id and moved 50 along b's model facing.
+    let bi2 = instance(&s, b);
+    let pts0 = bi.geometry.face_points(picked).unwrap();
+    let pts1 = bi2.geometry.face_points(picked).unwrap();
+    assert_eq!(pts0.len(), pts1.len());
+    for (q0, q1) in pts0.iter().zip(&pts1) {
+        assert!(((*q1 - *q0) - pull).length() < tol::VERTEX_TOL);
+    }
+}
