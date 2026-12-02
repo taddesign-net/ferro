@@ -1797,8 +1797,13 @@ def move_geometry(
     in_design_option: Optional[Any] = None,
     vertices: Optional[Sequence[int]] = None,
 ) -> Dict[str, Any]:
-    """Move vertices, edges or faces of a Form (connected faces stretch), e.g. move a
-    top edge sideways to make a sloped roof. Faces must stay flat.
+    """Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a
+    sloped roof. Connected faces stretch; a face bent out of its plane folds into flat
+    pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage.
+    Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
+    ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face
+    with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would
+    cross itself), ferro.algo.collapse (the solid turns inside out).
 
     Args:
         element: Form id.
@@ -1843,8 +1848,11 @@ def rotate_geometry(
     degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a
     face bent out of its plane folds into flat pieces joined by soft edges. Returns
     element, moved_vertices, folded_faces, lineage. Fails with
-    ferro.ops.nothing_selected, ferro.geom.degenerate (zero axis, or a face would
-    collapse), ferro.algo.collapse (the solid crosses itself or turns inside out).
+    ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
+    ferro.geom.degenerate (a face would collapse; an axis without length),
+    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
+    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
+    (the solid turns inside out).
 
     Args:
         element: Form id.
@@ -1894,8 +1902,11 @@ def scale_geometry(
     factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of
     its plane folds into flat pieces joined by soft edges. Returns element,
     moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no
-    factor, zero or not finite), ferro.ops.nothing_selected, ferro.geom.degenerate,
-    ferro.algo.collapse.
+    factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found,
+    ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse),
+    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
+    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
+    (the solid turns inside out).
 
     Args:
         element: Form id.
