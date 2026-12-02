@@ -611,6 +611,15 @@ pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
     if app.family_edit_entry(element) {
         return;
     }
+    // A family instance is edited as an element: its family is shared.
+    if app
+        .doc()
+        .get(element)
+        .is_some_and(|e| e.as_family_instance().is_some())
+    {
+        on_double_click(app, element);
+        return;
+    }
     let cmd = ferro_core::ops::geometry_source::SetGeometrySource {
         element,
         source: ferro_core::model::GeometrySource::Direct,

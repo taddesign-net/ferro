@@ -2109,6 +2109,25 @@ fn ux_family_edit_warns_once_then_edits() {
     assert!(h.app.sub_editing() == Some(b), "faces and edges pick");
 }
 
+/// The banner's *Edit freely* on a family instance warns like a double-click
+/// and, once the family is Direct, edits it as an element (never Form).
+#[test]
+#[ignore]
+fn ux_edit_freely_on_a_family_instance_edits_the_element() {
+    use super::type_edit::{edit_freely, finish};
+    let mut h = Harness::new("family-edit-freely");
+    let (family, a, b) = two_doors(&mut h);
+    edit_freely(&mut h.app, a);
+    assert!(h.app.family_warning.is_some(), "a parametric family warns");
+    assert_eq!(h.app.editing, None);
+    h.app.family_edit_continue();
+    finish(&mut h.app);
+    assert!(direct(&h, family));
+    edit_freely(&mut h.app, b);
+    assert!(h.app.family_warning.is_none());
+    assert_eq!(h.app.editing, Some(EditState::Element(b)));
+}
+
 #[test]
 #[ignore]
 fn ux_cancel_on_warning_changes_nothing() {

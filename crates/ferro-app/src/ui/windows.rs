@@ -1,5 +1,6 @@
 //! Floating windows: command palette, problem report, project settings,
-//! About, *Connect an AI agent*, and the account and Marketplace windows.
+//! About, *Connect an AI agent*, the account and Marketplace windows, and
+//! the family edit warning.
 
 use crate::app::FerroApp;
 use eframe::egui::{self, Key, RichText, Vec2};
@@ -196,7 +197,48 @@ impl FerroApp {
         }
     }
 
+    /// The modal warning before a parametric family becomes Direct (ADR 0030
+    /// amendment 3 §11): Continue converts and edits, Cancel changes nothing.
+    /// Enter and Esc are handled in the shortcuts.
+    pub(crate) fn family_warning_ui(&mut self, ctx: &egui::Context) {
+        let Some(w) = &self.family_warning else {
+            return;
+        };
+        let count = w.count_text();
+        let mut pick = None;
+        egui::Modal::new(egui::Id::unique("family_edit_warning")).show(ctx, |ui| {
+            ui.set_max_width(380.0);
+            ui.label(RichText::new("Edit family freely?").strong().size(15.0));
+            ui.add_space(4.0);
+            ui.label(
+                "Parametric parameters of this family will be lost, and every other \
+                 instance of this family and its types will change shape too.",
+            );
+            ui.add_space(4.0);
+            ui.label(RichText::new(count).strong());
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let r = ui.button("Continue");
+                crate::ui::drawn::note(ui, "family_edit:continue", "Continue", r.rect);
+                if r.clicked() {
+                    pick = Some(true);
+                }
+                let r = ui.button("Cancel");
+                crate::ui::drawn::note(ui, "family_edit:cancel", "Cancel", r.rect);
+                if r.clicked() {
+                    pick = Some(false);
+                }
+            });
+        });
+        match pick {
+            Some(true) => self.family_edit_continue(),
+            Some(false) => self.family_edit_cancel(),
+            None => {}
+        }
+    }
+
     pub(crate) fn windows(&mut self, ctx: &egui::Context) {
+        self.family_warning_ui(ctx);
         self.project_settings_window(ctx);
         self.manage_windows(ctx);
         self.plugins_windows(ctx);
