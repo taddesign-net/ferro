@@ -172,6 +172,26 @@ pub trait Kernel: Send + Sync {
         Ok(r)
     }
 
+    /// `a` and `b` cut into the pieces `[a − b, a ∩ b, b − a]` (SketchUp
+    /// Split, the `split_forms` command, ADR 0030). `a − b` and
+    /// `a ∩ b` are in `a`'s id space, `b − a` in `b`'s; an empty piece is
+    /// `None`.
+    ///
+    /// # Errors
+    /// As [`Kernel::boolean`], except that an empty piece is not an error.
+    fn split(&self, a: &Body, b: &Body) -> Result<[Option<KernelResult>; 3], KernelError> {
+        let piece = |op, x: &Body, y: &Body| match self.boolean(op, x, y) {
+            Ok(r) => Ok(Some(r)),
+            Err(e) if e.code == KernelError::EMPTY_RESULT => Ok(None),
+            Err(e) => Err(e),
+        };
+        Ok([
+            piece(BooleanOp::Difference, a, b)?,
+            piece(BooleanOp::Intersection, a, b)?,
+            piece(BooleanOp::Difference, b, a)?,
+        ])
+    }
+
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014
     /// §5): the profile is swept where it lies, normally square to the rail
     /// at its start, and its up direction stays in the vertical plane
