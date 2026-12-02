@@ -1051,6 +1051,9 @@ impl Command for SetOpening {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetWall {
     pub wall: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub start: Option<Point3>,
     #[serde(default)]
@@ -1126,6 +1129,9 @@ impl Command for SetWall {
             }
             _ => Err(err("ferro.model.not_a_wall", "element is not a wall").on(e.id)),
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.wall, l)?;
+        }
         Ok(json!({ "element": self.wall }))
     }
 }
@@ -1135,6 +1141,9 @@ impl Command for SetWall {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetFloor {
     pub floor: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub points: Option<Vec<Point2>>,
     #[serde(default)]
@@ -1175,6 +1184,9 @@ impl Command for SetFloor {
             }
             _ => Err(err("ferro.model.not_a_floor", "element is not a floor").on(e.id)),
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.floor, l)?;
+        }
         Ok(json!({ "element": self.floor }))
     }
 }

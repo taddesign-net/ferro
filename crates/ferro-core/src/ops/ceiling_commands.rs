@@ -163,6 +163,9 @@ impl Command for CreateCeiling {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetCeiling {
     pub ceiling: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<Vec<Point2>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -196,6 +199,9 @@ impl Command for SetCeiling {
             }
             _ => Err(err("ferro.model.not_a_ceiling", "element is not a ceiling").on(e.id)),
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.ceiling, l)?;
+        }
         Ok(json!({ "element": self.ceiling }))
     }
 }

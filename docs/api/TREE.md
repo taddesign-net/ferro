@@ -3507,6 +3507,7 @@ Column and beam commands (ADR 0015 §5): `create_column_type`, `set_column_type`
 - fn `Transaction::element`
 - fn `Transaction::create` — Create an element and return its id. A datum (`Category::is_datum`)
 - fn `Transaction::duplicate` — Duplicate an element with a new id and uid (Q-B7: copies get both).
+- fn `Transaction::set_level` — Move an element to another level (Revit Base Constraint / Level): its
 - fn `Transaction::modify` — Modify an element in place.
 - fn `Transaction::add_relationship` — Add a relationship row (ADR 0004 §5) with a new uid; returns it.
 - fn `Transaction::add_connection` — Add an MEP connection row (ADR 0019 §5): a `connect` row joining

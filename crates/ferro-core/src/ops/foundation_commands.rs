@@ -529,6 +529,9 @@ impl Command for CreateFoundation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetFoundation {
     pub foundation: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub location: Option<Point3>,
     #[serde(default)]
@@ -601,6 +604,9 @@ impl Command for SetFoundation {
             }
             Ok(())
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.foundation, l)?;
+        }
         Ok(json!({ "element": id }))
     }
 }
