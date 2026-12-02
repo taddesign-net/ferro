@@ -16,6 +16,10 @@ finish with ✓, double-click or empty Enter. The command ends after one use.
 Points as in ADR 0012 §5.
 
 ## Snaps / inference
+Other tools snap to a reference plane's drawn line (infinite, "On Reference
+Line", crossings with edges) and its rectangle's edges (`ferro-snap`
+`SnapScene::add_reference_plane`; test
+`reference_planes_snap_along_their_line_and_cross_edges`).
 Shared snap; the plane rule per pick is the method's. Level and offsets
 come from the picks' z (ADR 0012 §8) unless the method is Revit-classic
 (active level).
@@ -40,4 +44,4 @@ The method's command each frame; refusals in red at the bottom left.
 `cargo test -p ferro-app method_tests`: `grids_and_reference_planes`.
 
 ## Gaps vs free-3D principle
-Tools do not snap to reference planes yet (D-60 datums); *Set Work Plane* from a reference plane.
+*Set Work Plane* from a reference plane.

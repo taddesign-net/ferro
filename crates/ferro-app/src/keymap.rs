@@ -82,6 +82,7 @@ pub enum Target {
     /// Element tools with drawing methods (ADR 0012 §11).
     Level,
     Column,
+    Foundation,
     Beam,
     Grid,
     ReferencePlane,
@@ -127,7 +128,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 74] = [
+    pub const ALL: [Target; 75] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -174,6 +175,7 @@ impl Target {
         Target::SwitchJoinOrder,
         Target::Level,
         Target::Column,
+        Target::Foundation,
         Target::Beam,
         Target::Grid,
         Target::ReferencePlane,
@@ -240,6 +242,7 @@ impl Target {
             Target::SwitchJoinOrder => ToolKind::SwitchJoinOrder,
             Target::Level => ToolKind::Level,
             Target::Column => ToolKind::Column,
+            Target::Foundation => ToolKind::Foundation,
             Target::Beam => ToolKind::Beam,
             Target::Grid => ToolKind::Grid,
             Target::ReferencePlane => ToolKind::ReferencePlane,
@@ -412,6 +415,7 @@ const REVIT: &[(&str, Target)] = &[
     ("TX", Target::TextNote),
     ("DM", Target::Dimension),
     ("CL", Target::Column),
+    ("FT", Target::Foundation),
     ("BM", Target::Beam),
     ("RF", Target::Roof),
     ("CE", Target::Ceiling),

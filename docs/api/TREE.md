@@ -604,6 +604,11 @@ The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, 
 - fn `methods_of` — The methods of `kind` in Tab order (empty for tools without methods).
 - fn `walls_area` — The area bounded by walls around `p` (their faces or location lines):
 
+### `ferro_app::tools::elements::foundations`
+
+Foundation drawing methods (ADR 0015 §5): isolated footings by a click or at grid intersections, wall foundations by picking walls, foundation slabs by a sketch or by clicking inside walls; each builds `create_foundation`.
+
+
 ### `ferro_app::tools::geometry`
 
 Pure geometry helpers of the drawing tools (mm, radians).
@@ -4193,9 +4198,10 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapPoint`
 - struct `SnapEdge`
 - struct `SnapTriangle`
-- struct `SnapLine` — An infinite `ReferenceLine` through `origin` along `dir`.
+- struct `SnapLine` — An infinite line through `origin` along `dir`: a `ReferenceLine`, or a
 - struct `SnapScene` — Snappable geometry extracted from a document.
 - fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
+- fn `SnapScene::add_reference_plane` — Add a reference plane of `element`: its line along `x_dir` through
 - fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).
 - struct `SnapSettings` — Snap settings (UI-level).

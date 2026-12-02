@@ -1187,11 +1187,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("beam", "Beam", Icon::Beam, Target::Beam)
     },
     RegistryEntry {
+        tip: "Foundation: isolated footings, wall foundations or a slab",
+        mcp: &["create_foundation"],
+        ..tool("foundation", "Foundation", Icon::Foundation, Target::Foundation)
+    },
+    RegistryEntry {
         id: "foundation_isolated",
         label: "Isolated",
         long: "Isolated foundation",
         icon: Icon::Foundation,
-        tip: "Isolated footing 1500 × 1500 on the active level",
+        tip: "Isolated footing: click, or a window over the grids",
         run: Create("foundation_isolated"),
         mcp: &["create_foundation"],
         ..E
@@ -1201,7 +1206,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Wall",
         long: "Wall foundation",
         icon: Icon::Foundation,
-        tip: "Wall foundation under the first wall without one",
+        tip: "Wall foundation: pick walls",
         run: Create("foundation_wall"),
         mcp: &["create_foundation"],
         ..E
@@ -1211,7 +1216,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Slab",
         long: "Foundation slab",
         icon: Icon::Foundation,
-        tip: "Foundation slab 10 × 8 m on the active level",
+        tip: "Foundation slab: sketch, or click inside walls",
         run: Create("foundation_slab"),
         mcp: &["create_foundation"],
         ..E
@@ -2676,9 +2681,8 @@ pub const RIBBON: &[TabLayout] = &[
             group(
                 "Foundation",
                 &[
-                    Large("foundation_isolated"),
-                    Large("foundation_wall"),
-                    Large("foundation_slab"),
+                    Large("foundation"),
+                    Stack(&["foundation_isolated", "foundation_wall", "foundation_slab"]),
                 ],
             ),
             group(
