@@ -17,6 +17,7 @@ use ferro_snap::Projector;
 fn set_join(wall: ElementId, at_start: bool, state: WallJoin) -> SetWall {
     SetWall {
         wall,
+        level: None,
         start: None,
         end: None,
         mid: None,
