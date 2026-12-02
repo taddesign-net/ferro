@@ -1592,7 +1592,8 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 - struct `KernelFace` — One planar face of a kernel result, before merging.
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
 - fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
-- fn `shell_nesting` — The shells of `body` with how they nest: for each shell (faces connected
+- struct `NestedShell` — One shell of a body and where it sits (see [`shell_nesting`]).
+- fn `shell_nesting` — The shells of `body`, in order of their smallest face id, with their
 - fn `KernelResult::keep_outer_shells` — Keep only the outer shells of `body` (SketchUp Outer Shell): void
 - fn `outer_shell_of` — The outer shells of one body (SketchUp Outer Shell on a single solid):
 
@@ -3423,6 +3424,7 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is one transaction through the geometry kernel. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - struct `OuterShell` — Keep only the outer shell of a Form (SketchUp Outer Shell, ADR 0030).
+- struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
 
 ### `ferro_core::ops::stair_commands`
 

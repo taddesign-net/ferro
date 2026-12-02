@@ -691,20 +691,34 @@ fn winding(body: &Body, shell: &[FaceId], p: Point3) -> f64 {
     sum / (4.0 * std::f64::consts::PI)
 }
 
-/// The shells of `body` with how they nest: for each shell (faces connected
-/// across edges, in order of their smallest face id) its faces, its signed
-/// volume in mm³ (negative for a void, whose faces face inward) and the
-/// index of the smallest shell around it (`None` at the top level).
-/// Deterministic.
-pub fn shell_nesting(body: &Body) -> Vec<(Vec<FaceId>, f64, Option<usize>)> {
+/// One shell of a body and where it sits (see [`shell_nesting`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NestedShell {
+    /// The shell's faces (connected across edges), sorted.
+    pub faces: Vec<FaceId>,
+    /// Signed volume in mm³: negative for a void (faces facing inward).
+    pub volume: f64,
+    /// Index of the smallest shell around this one; `None` at the top level.
+    pub parent: Option<usize>,
+}
+
+/// The shells of `body`, in order of their smallest face id, with their
+/// volumes and how they nest. Deterministic.
+pub fn shell_nesting(body: &Body) -> Vec<NestedShell> {
     let all = shells(body);
     let volume: Vec<f64> = all.iter().map(|s| shell_volume(body, s)).collect();
-    // A point inside a face of the shell: on no other shell of a valid body.
+    // A point on the shell and on no other shell of a valid body: inside one
+    // of its faces, else one of its corners.
     let sample = |s: &[FaceId]| -> Option<Point3> {
-        let f = *s.first()?;
-        let t = body.face_triangles(f).ok()?.into_iter().next()?;
-        let [a, b, c] = t.map(|v| body.point(v));
-        Point3::centroid(&[a?, b?, c?])
+        let inside = s.iter().find_map(|f| {
+            let t = body.face_triangles(*f).ok()?.into_iter().next()?;
+            let [a, b, c] = t.map(|v| body.point(v));
+            Point3::centroid(&[a?, b?, c?])
+        });
+        inside.or_else(|| {
+            s.iter()
+                .find_map(|f| body.face_points(*f).ok()?.first().copied())
+        })
     };
     all.iter()
         .enumerate()
@@ -714,7 +728,11 @@ pub fn shell_nesting(body: &Body) -> Vec<(Vec<FaceId>, f64, Option<usize>)> {
                     .filter(|j| *j != i && winding(body, &all[*j], p).abs() >= 0.5)
                     .min_by(|x, y| volume[*x].abs().total_cmp(&volume[*y].abs()).then(x.cmp(y)))
             });
-            (s.clone(), volume[i], parent)
+            NestedShell {
+                faces: s.clone(),
+                volume: volume[i],
+                parent,
+            }
         })
         .collect()
 }
@@ -1037,6 +1055,34 @@ mod tests {
             for f in kept {
                 assert_eq!(r.faces[&f], vec![FaceSource::FromA(f)], "{what}");
             }
+        }
+    }
+
+    #[test]
+    fn shell_nesting_finds_each_shells_parent() {
+        for (deg, at) in places() {
+            let what = format!("{deg} {at:?}");
+            let (a, ids) = shells_body(
+                &[
+                    CUBE,
+                    ([100.0; 3], [900.0; 3], true),
+                    ([300.0; 3], [700.0; 3], false),
+                    ([2000.0, 0.0, 0.0], [3000.0, 1000.0, 1000.0], false),
+                ],
+                deg,
+                at,
+            );
+            let n = shell_nesting(&a);
+            assert_eq!(n.len(), 4, "{what}");
+            for (k, s) in n.iter().enumerate() {
+                let mut want = ids[k].clone();
+                want.sort();
+                assert_eq!(s.faces, want, "{what}: shell {k}");
+            }
+            let parents: Vec<Option<usize>> = n.iter().map(|s| s.parent).collect();
+            assert_eq!(parents, [None, Some(0), Some(1), None], "{what}");
+            assert!(rel_eq(n[1].volume, -(800.0_f64.powi(3))), "{what}");
+            assert!(rel_eq(n[2].volume, 400.0_f64.powi(3)), "{what}");
         }
     }
 

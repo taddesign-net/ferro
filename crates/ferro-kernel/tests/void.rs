@@ -65,7 +65,7 @@ fn hollow(x0: f64, pl: (f64, [f64; 3])) -> Body {
 
 /// Number of void shells of `b`.
 fn voids(b: &Body) -> usize {
-    shell_nesting(b).iter().filter(|(_, v, _)| *v < 0.0).count()
+    shell_nesting(b).iter().filter(|n| n.volume < 0.0).count()
 }
 
 fn run(op: BooleanOp, a: &Body, b: &Body, what: &str) -> KernelResult {
@@ -114,8 +114,8 @@ fn void_unite_with_a_touching_box_keeps_the_void() {
         // The void's faces keep their ids.
         let void_a: Vec<FaceId> = shell_nesting(&h)
             .into_iter()
-            .filter(|(_, v, _)| *v < 0.0)
-            .flat_map(|(f, _, _)| f)
+            .filter(|n| n.volume < 0.0)
+            .flat_map(|n| n.faces)
             .collect();
         assert_eq!(void_a.len(), 6, "{what}");
         for f in &void_a {

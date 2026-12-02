@@ -2182,6 +2182,39 @@ def outer_shell(
     return _call("outer_shell", args)
 
 
+def split_forms(
+    *,
+    target: int,
+    other: int,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Split two overlapping Forms into three (SketchUp Split): the target becomes
+    target minus other, the other becomes other minus target, and a new Form holds the
+    common part (with the target's category, level, phase, workset, design option and
+    material). A side piece that comes out empty deletes its element. Closed solids with
+    flat faces only. Returns element (target), other, common (the new Form), deleted
+    (ids of empty pieces removed) and lineage {element, common, other} (target and
+    common in the target's face ids, other in its own; null for a deleted piece). Fails
+    with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element,
+    ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.
+
+    Args:
+        target: Form to split.
+        other: Form it overlaps.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"target": target, "other": other}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("split_forms", args)
+
+
 def create_workset(
     *,
     name: str,
@@ -9568,6 +9601,7 @@ TOOL_NAMES = (
     "unite_forms",
     "intersect_forms",
     "outer_shell",
+    "split_forms",
     "create_workset",
     "set_workset",
     "delete_workset",
