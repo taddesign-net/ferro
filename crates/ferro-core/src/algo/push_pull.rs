@@ -52,10 +52,41 @@ pub fn push_pull_face(
     face: FaceId,
     distance: f64,
 ) -> Result<(PushPullMode, Lineage), AlgoError> {
+    push_pull(body, face, distance, false)
+}
+
+/// Push / pull face `face` of `body` by `distance` mm from a new starting
+/// face (ADR 0030 amendment 1 §10, SketchUp's Ctrl): the face's boundary stays
+/// as a ring and a new segment of side faces is added from it, even where the
+/// sides are coplanar with a neighbour, so a closed solid always gets a
+/// `Prism` (never a stretch, never merged into a neighbour). The face keeps its
+/// id and the side faces are in `Lineage::created`. An open sheet extrudes
+/// and a push exactly onto an opposite face cuts through (`Through`, the face
+/// is deleted), as `push_pull_face`. A side that lies in the plane of the
+/// neighbour across its edge and runs into it (a box face or half a split top
+/// pushed in, a pocket floor pulled up) is refused up front with
+/// `Unsupported(NEW_START_INTO_NEIGHBOUR)` (`ferro.algo.unsupported`) and the
+/// body unchanged; a side in a neighbour's plane running away from it (a box
+/// top pulled up) is a new face beside it.
+pub fn push_pull_face_new_start(
+    body: &mut Body,
+    face: FaceId,
+    distance: f64,
+) -> Result<(PushPullMode, Lineage), AlgoError> {
+    push_pull(body, face, distance, true)
+}
+
+/// `push_pull_face` and `push_pull_face_new_start`, with the curve edge copy.
+fn push_pull(
+    body: &mut Body,
+    face: FaceId,
+    distance: f64,
+    new_start: bool,
+) -> Result<(PushPullMode, Lineage), AlgoError> {
     let sources = boundary_curve_edges(body, face)?;
     let before: Vec<CurveEdgeId> = body.curve_edges().map(|(id, _)| id).collect();
     let mut copies = Vec::new();
-    let (mode, mut lineage) = push_pull_body(body, face, distance, &mut copies)?;
+    let (mode, mut lineage) = push_pull_body(body, face, distance, new_start, &mut copies)?;
     let offset = copies
         .first()
         .and_then(|(a, b)| Some(body.point(*b)? - body.point(*a)?));
@@ -149,12 +180,14 @@ fn copy_curve_edges(
     out
 }
 
-/// The push / pull itself; `copies` gets (old, new) for every boundary
-/// vertex copied to a new position.
+/// The push / pull itself (`new_start`: always a prism, no merge into
+/// neighbours); `copies` gets (old, new) for every boundary vertex copied to
+/// a new position.
 fn push_pull_body(
     body: &mut Body,
     face: FaceId,
     distance: f64,
+    new_start: bool,
     copies: &mut Vec<(VertexId, VertexId)>,
 ) -> Result<(PushPullMode, Lineage), AlgoError> {
     if distance.abs() < tol::SHORT_CURVE_TOL {
@@ -172,6 +205,9 @@ fn push_pull_body(
         .collect();
 
     let mut work = body.clone();
+    if new_start && work.is_closed() {
+        refuse_coplanar_overlap(&work, face, &loops, offset)?;
+    }
     if distance < 0.0 && work.is_closed() && loops.len() == 1 {
         if let Some(r) = push_through(&mut work, face, &loops[0], n, -distance, copies)? {
             check_solid(&work)?;
@@ -186,6 +222,8 @@ fn push_pull_body(
             ));
         }
         extrude_sheet(&mut work, face, &loops, offset, distance, copies)?
+    } else if new_start {
+        prism(&mut work, face, &loops, offset, false, copies)?
     } else {
         let neighbors = work.neighbors(face)?;
         let perpendicular = |nf: FaceId| -> Result<bool, AlgoError> {
@@ -246,6 +284,53 @@ fn push_pull_body(
     check_solid(&work)?;
     *body = work;
     Ok(result)
+}
+
+/// The refusal of a new starting face whose side would overlap a neighbour.
+pub const NEW_START_INTO_NEIGHBOUR: &str =
+    "push / pull from a new starting face into a coplanar neighbour";
+
+/// Refuse (`Unsupported(NEW_START_INTO_NEIGHBOUR)`) a new-start prism whose
+/// side quad on an edge of `loops` lies in the plane of the neighbour across
+/// that edge and points into it (the two faces would overlap).
+fn refuse_coplanar_overlap(
+    work: &Body,
+    face: FaceId,
+    loops: &[Vec<VertexId>],
+    offset: Vec3,
+) -> Result<(), AlgoError> {
+    let specs = work.face_specs();
+    for l in loops {
+        let k = l.len();
+        for i in 0..k {
+            let (a, b) = (l[i], l[(i + 1) % k]);
+            let (Some(pa), Some(pb)) = (work.point(a), work.point(b)) else {
+                return Err(AlgoError::Collapse);
+            };
+            for sp in specs.iter().filter(|sp| sp.id != Some(face)) {
+                let has = std::iter::once(&sp.outer).chain(sp.holes.iter()).any(|lp| {
+                    let n = lp.len();
+                    (0..n).any(|x| lp[x] == b && lp[(x + 1) % n] == a)
+                });
+                let Some(crate::geom::Surface::Plane(pl)) = sp.surface else {
+                    continue;
+                };
+                if !has || !pl.contains(pa + offset) || !pl.contains(pb + offset) {
+                    continue;
+                }
+                // The neighbour's loop runs b → a with its interior on the left.
+                let nn = match sp.id {
+                    Some(id) => work.face_normal(id)?.as_vec(),
+                    None => pl.normal().as_vec(),
+                };
+                let inward = nn.cross(pa - pb);
+                if inward.dot(offset) > 0.0 {
+                    return Err(AlgoError::Unsupported(NEW_START_INTO_NEIGHBOUR));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// After a stretch: merge each moved vertex of `outer` (the loop of `face`)
@@ -1230,5 +1315,177 @@ mod tests {
         b.move_vertices(&moves).unwrap();
         b.validate_solid().unwrap();
         assert!(arc_of(&b, src).center().distance_to(before.center() + v) < 1e-6);
+    }
+
+    #[test]
+    fn new_start_on_a_box_top_adds_a_ring_of_sides_at_any_angle_and_distance() {
+        for deg in [0.0, 30.0, 45.0] {
+            for far in [0.0, 5_000_000.0] {
+                let (mut b, top, _) = tilted_box(deg, far);
+                let n = b.face_normal(top).unwrap().as_vec();
+                let at: Vec<Point3> = b.face_points(top).unwrap();
+                let (v, faces) = (b.volume(), b.face_count());
+                let (mode, lin) = push_pull_face_new_start(&mut b, top, 300.0).unwrap();
+                assert_eq!(mode, PushPullMode::Prism, "{deg} {far}");
+                b.validate_solid().unwrap();
+                assert_eq!(b.face_count(), faces + 4);
+                let area = 4000.0 * 3000.0;
+                assert!(
+                    (b.volume() - (v + area * 300.0)).abs() < 1e-6 * v,
+                    "{deg} {far}"
+                );
+                assert!(lin.kept.contains(&top) && lin.deleted.is_empty());
+                assert_eq!(lin.created.len(), 4);
+                assert!(lin.created.iter().all(|(_, p)| *p == Some(top)));
+                // The old boundary is still there, the top moved by 300 along n.
+                assert!(at
+                    .iter()
+                    .all(|p| b.vertices().any(|(_, q)| q.distance_to(*p) < 1e-6)));
+                assert!(b
+                    .face_points(top)
+                    .unwrap()
+                    .iter()
+                    .all(|p| at.iter().any(|q| q.distance_to(*p - n * 300.0) < 1e-6)));
+            }
+        }
+    }
+
+    #[test]
+    fn new_start_on_half_a_split_top_keeps_its_sides_unmerged() {
+        use crate::algo::imprint_face;
+        let (mut b, ids) = box_body(4000.0, 3000.0, 1000.0);
+        let chord = [
+            Point3::new(1500.0, 0.0, 1000.0),
+            Point3::new(1500.0, 3000.0, 1000.0),
+        ];
+        let (imp, _) = imprint_face(&mut b, ids[1], &chord, false).unwrap();
+        let small = imp.faces[1];
+        let mut merged = b.clone();
+        push_pull_face(&mut merged, small, 500.0).unwrap();
+        let (mode, lin) = push_pull_face_new_start(&mut b, small, 500.0).unwrap();
+        assert_eq!(mode, PushPullMode::Prism);
+        b.validate_solid().unwrap();
+        assert!((b.volume() - merged.volume()).abs() < 1.0);
+        assert_eq!(lin.created.len(), 4);
+        assert_eq!(b.face_count(), 7 + 4);
+        assert!(b.face_count() > merged.face_count());
+    }
+
+    #[test]
+    fn new_start_on_a_pocket_floor_adds_a_second_ring_instead_of_stretching() {
+        let (mut b, _, f) = pocket(300.0);
+        let (v, faces) = (b.volume(), b.face_count());
+        let mut stretched = b.clone();
+        let (mode, _) = push_pull_face(&mut stretched, f, -200.0).unwrap();
+        assert_eq!(mode, PushPullMode::Stretch);
+        let (mode, lin) = push_pull_face_new_start(&mut b, f, -200.0).unwrap();
+        assert_eq!(mode, PushPullMode::Prism);
+        b.validate_solid().unwrap();
+        assert!((b.volume() - (v - 1e6 * 200.0)).abs() < 1.0);
+        assert!((b.volume() - stretched.volume()).abs() < 1.0);
+        assert_eq!(b.face_count(), faces + 4);
+        assert_eq!(lin.created.len(), 4);
+    }
+
+    #[test]
+    fn new_start_on_an_open_sheet_extrudes_as_push_pull() {
+        let (mut a, fa) = rect_sheet(1000.0, 2000.0);
+        let mut b = a.clone();
+        let la = push_pull_face(&mut a, fa, 700.0).unwrap();
+        let lb = push_pull_face_new_start(&mut b, fa, 700.0).unwrap();
+        assert_eq!(la, lb);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn new_start_into_a_coplanar_neighbour_is_refused_up_front_and_changes_nothing() {
+        use crate::algo::imprint_face;
+        let refused = Err(AlgoError::Unsupported(NEW_START_INTO_NEIGHBOUR));
+        // A whole box face pushed in.
+        let (mut b, ids) = box_body(1000.0, 1000.0, 1000.0);
+        let before = b.clone();
+        // Down to the bottom and past it too: one named refusal, not a collapse.
+        for d in [-300.0, -999.0, -1000.0, -1500.0] {
+            let r = push_pull_face_new_start(&mut b, ids[1], d).map(|_| ());
+            assert_eq!(r, refused, "{d}");
+            assert_eq!(b, before);
+        }
+        // Half of a split top pushed in (the default gives a merged step).
+        let (mut b, ids) = box_body(4000.0, 3000.0, 1000.0);
+        let chord = [
+            Point3::new(1500.0, 0.0, 1000.0),
+            Point3::new(1500.0, 3000.0, 1000.0),
+        ];
+        let (imp, _) = imprint_face(&mut b, ids[1], &chord, false).unwrap();
+        let small = imp.faces[1];
+        assert!(push_pull_face(&mut b.clone(), small, -200.0).is_ok());
+        let before = b.clone();
+        for d in [-200.0, -999.0, -1000.0] {
+            let r = push_pull_face_new_start(&mut b, small, d).map(|_| ());
+            assert_eq!(r, refused, "{d}");
+            assert_eq!(b, before);
+        }
+        // A pocket floor pulled up (the default stretches the walls).
+        let (mut b, _, f) = pocket(300.0);
+        let before = b.clone();
+        for d in [100.0, 300.0, 500.0] {
+            assert!(push_pull_face(&mut b.clone(), f, d).is_ok(), "{d}");
+            let r = push_pull_face_new_start(&mut b, f, d).map(|_| ());
+            assert_eq!(r, refused, "{d}");
+            assert_eq!(b, before);
+        }
+    }
+
+    #[test]
+    fn new_start_pushing_a_pocket_floor_onto_the_bottom_cuts_through_as_push_pull() {
+        // Floor at z 1700: exactly to the bottom and within VERTEX_TOL of it.
+        for d in [-1700.0, -1700.004, -1699.996] {
+            let (mut a, _, f) = pocket(300.0);
+            let mut b = a.clone();
+            let la = push_pull_face(&mut a, f, d).unwrap();
+            let (mode, lin) = push_pull_face_new_start(&mut b, f, d).unwrap();
+            assert_eq!(mode, PushPullMode::Through, "{d}");
+            assert_eq!((mode, lin.clone()), la, "{d}");
+            assert_eq!(a, b);
+            b.validate_solid().unwrap();
+            assert!(lin.deleted.contains(&f) && b.face(f).is_err());
+        }
+    }
+
+    #[test]
+    fn new_start_at_short_curve_tol_adds_the_ring_and_below_it_changes_nothing() {
+        let (mut b, ids) = box_body(1000.0, 1000.0, 1000.0);
+        let before = b.clone();
+        assert!(matches!(
+            push_pull_face_new_start(&mut b, ids[1], tol::SHORT_CURVE_TOL * 0.98),
+            Err(AlgoError::ZeroDistance)
+        ));
+        assert_eq!(b, before);
+        let (mode, lin) = push_pull_face_new_start(&mut b, ids[1], tol::SHORT_CURVE_TOL).unwrap();
+        assert_eq!(mode, PushPullMode::Prism);
+        assert_eq!(lin.created.len(), 4);
+        b.validate_solid().unwrap();
+    }
+
+    #[test]
+    fn new_start_keeps_the_rim_on_the_ring_and_copies_it_to_the_new_face() {
+        let (mut b, f, base) = disc_sheet();
+        push_pull_face(&mut b, f, 500.0).unwrap();
+        let n = b.face_normal(f).unwrap().as_vec();
+        let rim = b
+            .curve_edges()
+            .map(|(id, _)| id)
+            .find(|id| *id != base)
+            .unwrap();
+        let before = arc_of(&b, rim);
+        let (mode, lin) = push_pull_face_new_start(&mut b, f, 200.0).unwrap();
+        assert_eq!(mode, PushPullMode::Prism);
+        b.validate_solid().unwrap();
+        assert_eq!(b.curve_edges().count(), 3);
+        // The rim stays where it was (on the ring), the copy is 200 up.
+        assert!(arc_of(&b, rim).center().distance_to(before.center()) < 1e-9);
+        assert_copied(&b, &lin, rim, &before, n, 200.0);
+        assert!(lin.curve_edges_deleted.is_empty());
+        assert_eq!(lin.created.len(), 24);
     }
 }

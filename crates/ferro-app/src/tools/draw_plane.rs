@@ -52,6 +52,28 @@ impl DrawPlane {
         }
     }
 
+    /// The plane with u along `frame`'s red laid into it (v = n × u), when
+    /// red is more than `ANGLE_TOL` off the normal; unchanged otherwise or
+    /// without a frame.
+    pub(super) fn aligned(mut self, frame: Option<&ferro_core::geom::Plane>) -> Self {
+        let Some(f) = frame else { return self };
+        let (n, red) = (self.n.as_vec(), f.x_axis().as_vec());
+        let laid = red - n * red.dot(n);
+        if laid.length() <= ferro_core::math::tol::ANGLE_TOL {
+            return self;
+        }
+        if let Some(u) = laid.normalize() {
+            self.u = u.as_vec();
+            self.v = n.cross(self.u);
+        }
+        self
+    }
+
+    /// u is model X (a horizontal plane's rectangle is `create_rectangle`).
+    pub fn is_model_aligned(&self) -> bool {
+        self.u.dot(Vec3::X) > 1.0 - 1e-9
+    }
+
     pub fn is_horizontal(&self) -> bool {
         self.n.as_vec().z.abs() > 1.0 - 1e-9
     }
@@ -71,56 +93,6 @@ impl DrawPlane {
     }
 }
 
-/// Points of the arc from `a` to `b` (in `plane`), about every 7.5°. As in
-/// SketchUp, `m` sets the bulge: the arc's apex is as far from the chord as
-/// `m` is, on the same side. `None` when there is no bulge.
-pub(super) fn arc_points(
-    plane: &DrawPlane,
-    a: Point3,
-    b: Point3,
-    m: Point3,
-) -> Option<Vec<Point3>> {
-    let (ax, ay) = plane.local(a);
-    let (bx, by) = plane.local(b);
-    let (px, py) = plane.local(m);
-    let len = ((bx - ax).powi(2) + (by - ay).powi(2)).sqrt();
-    if len < 1e-6 {
-        return None;
-    }
-    // Unit normal of the chord and the signed bulge.
-    let (nx, ny) = (-(by - ay) / len, (bx - ax) / len);
-    let h = (px - ax) * nx + (py - ay) * ny;
-    let (mx, my) = ((ax + bx) / 2.0 + h * nx, (ay + by) / 2.0 + h * ny);
-    let d = 2.0 * (ax * (by - my) + bx * (my - ay) + mx * (ay - by));
-    if d.abs() < 1e-6 {
-        return None;
-    }
-    let sq = |x: f64, y: f64| x * x + y * y;
-    let cx = (sq(ax, ay) * (by - my) + sq(bx, by) * (my - ay) + sq(mx, my) * (ay - by)) / d;
-    let cy = (sq(ax, ay) * (mx - bx) + sq(bx, by) * (ax - mx) + sq(mx, my) * (bx - ax)) / d;
-    let r = ((ax - cx).powi(2) + (ay - cy).powi(2)).sqrt();
-    let ang = |x: f64, y: f64| (y - cy).atan2(x - cx);
-    let (t0, t1, tm) = (ang(ax, ay), ang(bx, by), ang(mx, my));
-    let tau = std::f64::consts::TAU;
-    let ccw = |from: f64, to: f64| (to - from).rem_euclid(tau);
-    // Sweep from a to b passing through m.
-    let sweep = if ccw(t0, tm) <= ccw(t0, t1) {
-        ccw(t0, t1)
-    } else {
-        -(tau - ccw(t0, t1))
-    };
-    // Even, so the apex is one of the points.
-    let n = ((sweep.abs() / 15f64.to_radians()).ceil() as usize).max(1) * 2;
-    Some(
-        (0..=n)
-            .map(|i| {
-                let t = t0 + sweep * i as f64 / n as f64;
-                plane.at(cx + r * t.cos(), cy + r * t.sin())
-            })
-            .collect(),
-    )
-}
-
 /// Closest distance from `p` to the polygon boundary (2D in `plane`).
 pub(super) fn distance_to_boundary(plane: &DrawPlane, p: Point3, boundary: &[Point3]) -> f64 {
     let (px, py) = plane.local(p);
@@ -136,4 +108,33 @@ pub(super) fn distance_to_boundary(plane: &DrawPlane, p: Point3, boundary: &[Poi
             (a + ab * t).distance_to(q)
         })
         .fold(f64::INFINITY, f64::min)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ferro_core::geom::Plane;
+
+    #[test]
+    fn aligned_follows_the_frame_red_unless_it_is_along_the_normal() {
+        let a = 30f64.to_radians();
+        let turned = Plane::from_frame(
+            Point3::ORIGIN,
+            Vec3::new(a.cos(), a.sin(), 0.0),
+            Vec3::new(-a.sin(), a.cos(), 0.0),
+        )
+        .unwrap();
+        let p = DrawPlane::horizontal(0.0, None).aligned(Some(&turned));
+        assert!(p.u.is_almost_equal(Vec3::new(a.cos(), a.sin(), 0.0)));
+        assert!(p.v.is_almost_equal(Vec3::new(-a.sin(), a.cos(), 0.0)));
+        assert!(!p.is_model_aligned());
+        // Red a hair (below ANGLE_TOL) off the plane's normal: u stays.
+        let e = ferro_core::math::tol::ANGLE_TOL * 0.5;
+        let steep = Plane::from_frame(Point3::ORIGIN, Vec3::new(e, 0.0, 1.0), Vec3::Y).unwrap();
+        let q = DrawPlane::horizontal(0.0, None).aligned(Some(&steep));
+        assert!(q.u.is_almost_equal(Vec3::X) && q.is_model_aligned());
+        assert!(DrawPlane::horizontal(0.0, None)
+            .aligned(None)
+            .is_model_aligned());
+    }
 }

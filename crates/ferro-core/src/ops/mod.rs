@@ -71,6 +71,8 @@ mod mirror_align_tests;
 #[cfg(test)]
 mod mirror_body_tests;
 #[cfg(test)]
+mod new_start_face_tests;
+#[cfg(test)]
 mod opening_tests;
 #[cfg(test)]
 mod phase_tests;
@@ -109,5 +111,7 @@ mod family_tests;
 mod foundation_tests;
 #[cfg(test)]
 mod mep_tests;
+#[cfg(test)]
+mod reference_line_tests;
 #[cfg(test)]
 mod structure_tests;

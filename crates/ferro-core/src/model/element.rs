@@ -90,6 +90,10 @@ pub enum ElementBody {
     Grid(super::grid::Grid),
     /// A reference plane datum (ADR 0015 §5).
     ReferencePlane(super::reference_plane::ReferencePlane),
+    /// An infinite alignment line (category `ReferencePlanes`, ADR 0003 §1).
+    ReferenceLine(super::reference_line::ReferenceLine),
+    /// An alignment point (category `ReferencePlanes`, ADR 0003 §1).
+    ReferencePoint(super::reference_line::ReferencePoint),
     /// A roof by footprint or extrusion (category `Roofs`, ADR 0015 §5).
     Roof(super::roof::Roof),
     /// A roof type (category `Roofs`).
@@ -171,6 +175,8 @@ impl ElementBody {
             ElementBody::Beam(_) => "beam",
             ElementBody::Grid(_) => "grid",
             ElementBody::ReferencePlane(_) => "reference_plane",
+            ElementBody::ReferenceLine(_) => "reference_line",
+            ElementBody::ReferencePoint(_) => "reference_point",
             ElementBody::Roof(_) => "roof",
             ElementBody::RoofType(_) => "roof_type",
             ElementBody::Ceiling(_) => "ceiling",
@@ -543,6 +549,13 @@ impl Element {
                 a.origin.distance_to(b.origin) > VERTEX_TOL
                     || !a.normal.is_almost_equal(b.normal)
                     || !a.x_dir.is_almost_equal(b.x_dir)
+            }
+            (ElementBody::ReferenceLine(a), ElementBody::ReferenceLine(b)) => {
+                a.origin.distance_to(b.origin) > VERTEX_TOL
+                    || !a.direction.is_almost_equal(b.direction)
+            }
+            (ElementBody::ReferencePoint(a), ElementBody::ReferencePoint(b)) => {
+                a.point.distance_to(b.point) > VERTEX_TOL
             }
             _ => false,
         }

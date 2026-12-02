@@ -173,11 +173,14 @@ def gen_function(tool):
         if k in required:
             params.append(f"{pn}: {ann}")
             req_items.append(f"{json.dumps(k)}: {pn}")
+        elif isinstance(s.get("default"), (bool, int, float, str)):
+            params.append(f"{pn}: {ann} = {s['default']!r}")
+            req_items.append(f"{json.dumps(k)}: {pn}")
         else:
             opt = ann if ann.startswith("Optional[") else f"Optional[{ann}]"
             params.append(f"{pn}: {opt} = None")
             opt_items.append((k, pn))
-        label = "" if k in required else " Optional."
+        label = "" if k in required else (f" Default {s['default']!r}." if "default" in s else " Optional.")
         doc_args.append((pn, describe(s) + label))
 
     sig = f"def {name}(*, {', '.join(params)}) -> Dict[str, Any]:" if params else f"def {name}() -> Dict[str, Any]:"

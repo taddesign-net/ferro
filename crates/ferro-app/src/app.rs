@@ -375,6 +375,8 @@ pub struct FerroApp {
     pub(crate) sub_sel: Vec<SubPick>,
     /// Axis locked with the arrow keys (→ red X, ← green Y, ↑ blue Z).
     pub(crate) axis_lock: Option<ferro_snap::Axis>,
+    /// The axis frame of each view this session (the Axes tool; never saved).
+    pub(crate) axes: crate::tools::ViewAxes,
     /// Axis locked while Shift is held over an axis inference.
     pub(crate) shift_lock: Option<(SnapKind, ferro_core::Vec3)>,
     /// ↓ lock (ADR 0012 §4): parallel (`Parallel`) or perpendicular
@@ -535,6 +537,7 @@ impl FerroApp {
             editing: None,
             sub_sel: Vec::new(),
             axis_lock: None,
+            axes: Default::default(),
             shift_lock: None,
             edge_lock: None,
             keymap: Keymap::scheme(KeyScheme::Ferro),
@@ -840,9 +843,7 @@ impl FerroApp {
         self.tool = ToolState::new(k);
         self.tool.opts = self.tool_options.clone();
         if let Some(key) = self.settings.tool_methods.get(k.label()) {
-            if let Some(i) = k.methods().iter().position(|m| m.key == key) {
-                self.tool.set_method(i);
-            }
+            self.tool.set_method_key(key);
         }
         self.vcb.clear();
         self.search.close();
@@ -1391,7 +1392,10 @@ impl FerroApp {
         if (paste_ev || cmd && pressed(Key::V)) && !typing {
             self.paste();
         }
-        if cmd && pressed(Key::A) && !typing {
+        if let (true, Some(e)) = (cmd && pressed(Key::A) && !typing, self.sub_editing()) {
+            // In editing, Ctrl+A picks every face and edge of the element.
+            self.sub_sel = crate::tools::sub::all(self.session.doc(), e);
+        } else if cmd && pressed(Key::A) && !typing {
             self.selection = self
                 .session
                 .doc()
@@ -1403,13 +1407,16 @@ impl FerroApp {
         if typing || cmd {
             return;
         }
+        // A value typed while a grip is held goes to the value box and is
+        // applied on release (ADR 0030 §4), never to type-to-search.
+        let grip_held = self.handles.dragging();
         // Letters open the type-to-search list (AutoCAD dynamic input).
-        if crate::ui::command_search::handle_keys(self, ctx) {
+        if !grip_held && crate::ui::command_search::handle_keys(self, ctx) {
             return;
         }
         // "Just type" a value while a command runs (SketchUp VCB), or
         // right after a Move-copy (arrays: 5x, /5).
-        if self.command_active() || self.last_copy.is_some() {
+        if self.command_active() || self.last_copy.is_some() || grip_held {
             let text: String = ctx.input(|i| {
                 i.events
                     .iter()
@@ -1421,7 +1428,7 @@ impl FerroApp {
             });
             // After a copy only array input is captured (5x, /5); other keys
             // stay tool shortcuts.
-            let array_only = !self.command_active();
+            let array_only = !self.command_active() && !grip_held;
             let text: String = if array_only {
                 text.chars()
                     .filter(|c| c.is_ascii_digit() || "xX*/".contains(*c))
@@ -1441,14 +1448,29 @@ impl FerroApp {
         let nothing_focused = ctx.memory(|m| m.focused().is_none());
         if nothing_focused && ctx.input(|i| i.key_pressed(Key::Tab)) {
             ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-            if self.tool.kind.methods().len() < 2 {
+            let sub_tab = self.tool.kind == ToolKind::Select && self.sub_editing().is_some();
+            if !self.tool.kind.tab_cycles() && !sub_tab {
                 ctx.input_mut(|i| {
                     i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
                     i.consume_key(egui::Modifiers::NONE, Key::Tab);
                 });
             }
         }
-        if self.tool.kind.methods().len() > 1 {
+        if self.tool.kind == ToolKind::Select && self.sub_editing().is_some() {
+            let tab = ctx.input_mut(|i| {
+                if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
+                    Some(true)
+                } else if i.consume_key(egui::Modifiers::NONE, Key::Tab) {
+                    Some(false)
+                } else {
+                    None
+                }
+            });
+            if let Some(back) = tab {
+                self.cycle_sub(back);
+            }
+        }
+        if self.tool.kind.tab_cycles() {
             let tab = ctx.input_mut(|i| {
                 if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
                     Some(true)
@@ -1498,12 +1520,12 @@ impl FerroApp {
             && self.section_grip.box_drag.is_none()
         {
             self.axis_lock = None;
-            if self.tool.cancel_pending() {
+            if self.tool.cancel_held() || self.tool.cancel_pending() {
                 self.vcb.clear();
             } else if self.command_active() || self.tool.is_active() || !self.vcb.is_empty() {
                 self.end_command();
             } else if self.editing.is_some() {
-                if self.sub_sel.is_empty() || self.editing_form().is_none() {
+                if self.sub_sel.is_empty() || self.sub_editing().is_none() {
                     crate::ui::type_edit::cancel(self);
                 } else {
                     self.sub_sel.clear();
@@ -1687,6 +1709,7 @@ impl FerroApp {
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
                 connector: None,
+                frame: self.axis_frame(),
             };
             self.tool.typed(&text, &ctx)
         };

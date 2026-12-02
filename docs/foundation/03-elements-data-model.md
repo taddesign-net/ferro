@@ -249,6 +249,7 @@ Datums are elements that other elements are constrained to.
 | `Level` | A named elevation (Z) | `Level` |
 | `Grid` | A named vertical plane from a line / arc in plan | `Grid` |
 | `ReferencePlane` | A named infinite plane used for alignment and as a work plane host | `ReferencePlane` |
+| `ReferenceLine` / `ReferencePoint` | An infinite alignment line / an alignment point (SketchUp guides, ADR 0003 §1) | reference plane (on request) / `ReferencePoint` |
 | `WorkPlane` | The plane sketches are drawn on (hosted by a level, reference plane or face) | `SketchPlane` |
 
 Stored inputs (ADR 0015 §5; body kind tags `grid`, `reference_plane`):
@@ -265,6 +266,16 @@ Stored inputs (ADR 0015 §5; body kind tags `grid`, `reference_plane`):
   unit in-plane x direction; `half_size { u, v }` is the drawn rectangle
   (the plane is infinite). Names are unique among reference planes. Not
   exported to IFC. Problem: `ferro.reference_plane.degenerate`.
+- `ReferenceLine { origin, direction }` (body kind `reference_line`): an
+  infinite line, unit direction; `create_reference_line` takes `origin` +
+  `direction` or two `points`. `ReferencePoint { point }` (body kind
+  `reference_point`), from `create_reference_point`. Both are category
+  `ReferencePlanes`, saved, selectable, have no body and are not exported to
+  IFC; the Revit add-in sends a reference line as a vertical reference plane
+  when asked. Moved, rotated, mirrored, copied and erased with the usual
+  commands. Problems: `ferro.geom.degenerate` (zero direction, coincident
+  points), `ferro.model.out_of_extent`. The UI may call them "Guide" in the
+  SketchUp keymap only (ADR 0030 amendment 1 §8).
 
 Datums have no body geometry. A change to a grid's curves or a reference
 plane's origin / directions is a move (refused when pinned); renaming is

@@ -946,6 +946,8 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::Beam(_)
             | ElementBody::Grid(_)
             | ElementBody::ReferencePlane(_)
+            | ElementBody::ReferenceLine(_)
+            | ElementBody::ReferencePoint(_)
             | ElementBody::MepCurve(_)
             | ElementBody::MepCurveType(_)
             | ElementBody::MepSystem(_)
@@ -1191,6 +1193,12 @@ fn generate_full(
             ElementBody::ReferencePlane(r) => out
                 .issues
                 .extend(super::reference_plane::reference_plane_issues(e, r)),
+            ElementBody::ReferenceLine(r) => out
+                .issues
+                .extend(super::reference_line::reference_line_issues(e, r)),
+            ElementBody::ReferencePoint(r) => out
+                .issues
+                .extend(super::reference_line::reference_point_issues(e, r)),
             _ => {}
         }
     }

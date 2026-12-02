@@ -5,7 +5,7 @@
 
 use super::{FaceSource, KernelError, KernelResult};
 use crate::geom::{polygon, predicates, Plane, Surface};
-use crate::math::{tol, Point2, Point3, UnitVec3, Vec3};
+use crate::math::{tol, Point2, Point3, Transform, UnitVec3, Vec3};
 use crate::topo::{Body, FaceId, FaceSpec, Lineage, TopoError, Vertex, VertexId};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -350,6 +350,9 @@ fn drop_collinear(pts: &[Point3], faces: &mut [Work]) {
 /// * Ids: for each face of `a` (in id order), the largest unclaimed result
 ///   face that came from it keeps its id; other faces get new ids. Vertex
 ///   and edge ids of `a` are kept where the same points survive.
+/// * A `CurveEdge` of `a` is kept while all its edges survive; the others
+///   are reported in `lineage.curve_edges_deleted` (one the result cuts is
+///   dropped, not split into sub-arcs as an imprint does).
 ///
 /// Deterministic: the same `a` and `faces` give the same result.
 ///
@@ -548,12 +551,80 @@ pub fn assemble_kernel_result(a: &Body, faces: &[KernelFace]) -> Result<KernelRe
             lineage.created.push((*fid, from));
         }
     }
+    lineage.curve_edges_deleted = a
+        .curve_edges()
+        .map(|(id, _)| id)
+        .filter(|id| body.curve_edge(*id).is_err())
+        .collect();
     body.validate_solid().map_err(from_topo)?;
     Ok(KernelResult {
         body,
         faces: out_faces,
         lineage,
     })
+}
+
+/// Snap moves of a curve edge's vertices this close count as one move (mm).
+const SAME_SHIFT: f64 = 1e-6;
+
+impl KernelResult {
+    /// Add the `CurveEdge`s of the tool `b` whose edges all survive in
+    /// `body` as new curve edges (in `b`'s id order, reported in
+    /// `lineage.curve_edges_created` with no parent). `snapped` is `b` as
+    /// the kernel got it ([`snap_body_to_body`](super::snap_body_to_body)):
+    /// same ids, the positions used to find the result's vertices within
+    /// `VERTEX_TOL`; a curve whose vertices the snap moved all alike moves
+    /// with them. A curve edge of `b` that lies on one of `a`'s, or whose
+    /// vertices left its curve, is skipped.
+    pub fn keep_tool_curve_edges(&mut self, b: &Body, snapped: &Body) {
+        for (id, ce) in b.curve_edges() {
+            let Some(verts) = b.curve_edge_vertices(id) else {
+                continue;
+            };
+            let found: Option<Vec<VertexId>> = verts
+                .iter()
+                .map(|v| snapped.point(*v).and_then(|p| self.vertex_near(p)))
+                .collect();
+            let Some(found) = found else { continue };
+            let closed = ce.edges.len() == verts.len();
+            let pairs = found.len() - usize::from(!closed);
+            let edges: Option<Vec<_>> = (0..pairs)
+                .map(|i| {
+                    self.body
+                        .edge_between(found[i], found[(i + 1) % found.len()])
+                })
+                .collect();
+            let Some(edges) = edges else { continue };
+            let shifts: Option<Vec<Vec3>> = verts
+                .iter()
+                .map(|v| Some(snapped.point(*v)? - b.point(*v)?))
+                .collect();
+            let curve = match shifts.as_deref() {
+                Some([d, rest @ ..])
+                    if d.length() > SAME_SHIFT
+                        && rest.iter().all(|x| (*x - *d).length() <= SAME_SHIFT) =>
+                {
+                    ce.curve
+                        .transformed(&Transform::translation(*d))
+                        .unwrap_or_else(|_| ce.curve.clone())
+                }
+                _ => ce.curve.clone(),
+            };
+            if let Ok(new) = self.body.add_curve_edge(curve, edges) {
+                self.lineage.curve_edges_created.push((new, None));
+            }
+        }
+    }
+
+    /// The vertex of `body` nearest `p` within `VERTEX_TOL` (lowest id on a tie).
+    fn vertex_near(&self, p: Point3) -> Option<VertexId> {
+        self.body
+            .vertices()
+            .map(|(v, q)| (v, q.distance_to(p)))
+            .filter(|(_, d)| *d <= tol::VERTEX_TOL)
+            .min_by(|x, y| x.1.total_cmp(&y.1))
+            .map(|(v, _)| v)
+    }
 }
 
 #[cfg(test)]

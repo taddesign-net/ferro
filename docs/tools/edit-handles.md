@@ -18,7 +18,9 @@ Not a drawing tool; no Tab.
   `scale_elements` `factors`.
 
 ## Typed values (VCB)
-None yet.
+A length typed while a grip is held goes to the value box (not
+type-to-search): the grip moves that far along the dragged direction, the
+ghost shows it, the release applies it. Esc while held drops it (M7-24.5).
 
 ## Modifiers
 Esc cancels a drag.

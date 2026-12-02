@@ -9,7 +9,16 @@ Shortcut: T. Status: partial. Code: `ferro-app/src/tools/mod.rs`
 One method. No Tab.
 
 ## Click sequence
-Click A, click B → message: distance plus Δx / Δy / Δz in project units.
+Click A, click B → message: distance plus Δx / Δy / Δz in project units,
+and a guide (M7-24.10, ADR 0030 amendment 1 §8):
+- started on an edge → a `ReferenceLine` through B parallel to that edge;
+- started on a point → a `ReferencePoint` at B;
+- no guide when B is a corner or midpoint (measuring between points), or
+  with Ctrl / Cmd held at B.
+A length typed after A places the guide that far (across the edge, or along
+A → cursor). A length typed after a measurement rescales the edited Form or
+the selected Forms so the measured distance becomes that length
+(`scale_elements` about A). The tool stays active; Esc ends it.
 
 ## Typed values (VCB)
 **Parsed then ignored** (D-72 violation).
@@ -41,8 +50,8 @@ Live measurement in the value box.
 None.
 
 ## Gaps vs free-3D principle
-1. Tab methods: measure · `ReferenceLine` (parallel offset from an edge) ·
-   `ReferencePoint` (M6-1, ADR 0003), and snapping to them.
+1. ~~`ReferenceLine` / `ReferencePoint` and snapping to them~~ (M7-24.10,
+   M7-24.10.2: lines snap as infinite lines, with their crossings).
 2. Typed length after measuring rescales the model or a Form (SketchUp).
 3. `Dimension` placement is a separate tool (M6-2).
 

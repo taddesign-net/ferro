@@ -186,6 +186,7 @@ Naming rules are in chapter 5. Examples:
 | `algo::offset` | `offset_loop(&CurveLoop, Length, &Plane) -> Result<CurveLoop, GeomError>` |
 | `algo::extrude` | `extrude_profile(&Profile, &Plane, Length) -> Result<Solid, GeomError>` |
 | `algo::push_pull` | `push_pull_face(&mut Solid, FaceId, Length) -> Result<(), GeomError>` |
+| `algo::push_pull` | `push_pull_face_new_start(&mut Solid, FaceId, Length)`: new starting face (ADR 0030 amendment 1 §10): the boundary stays as a ring, side faces are created, never a stretch or a merge; a side running into a coplanar neighbour is refused up front (`ferro.algo.unsupported`) |
 | `algo::boolean` | `boolean_union(&Solid, &Solid) -> Result<Solid, GeomError>` |
 | `algo::triangulate` | `triangulate_face(&Solid, FaceId) -> Mesh` |
 

@@ -65,3 +65,22 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 | Edge-to-edge arc splits a face (Form, wall, floor) | works | `form/f28-arc-piece-selected` |
 | Arc stays one curve edge | missing: imprinted as a polyline | `extra/x28-arc-hover` |
 | Arc variants by Tab (3-point, pie, centre) | missing: one method | `form/f26-arc-tab` |
+
+## Exact arcs and variants (M7-24.6.2)
+- Tab cycles *2-Point (bulge)* → *3-Point* (start, a point on the arc, end)
+  → *Pie* (centre, start = radius, end counter-clockwise; arc plus two
+  radii, closed).
+- On a face (Form or Direct element) the tool sends `imprint_face` with
+  `curves` (an exact `geom::Arc` in a `CurveChain`), not `arc_points`: an
+  arc edge to edge splits the face and stays one `CurveEdge`; a pie inside
+  a face makes an inner face. In space the arc and its chord (or the pie)
+  make a face through `create_polygon`, as before.
+- In editing, hovering or picking any facet of a curve edge highlights and
+  picks the whole arc ("Arc" in the prompt); a vertex between two facets is
+  not a corner. Snapping to the exact curve is kernel's M7-24.6.4.
+- Tests: `tools::arcs` (bulge apex, three points, pie, 5 km),
+  `gap_tests::arc_edge_to_edge_on_a_face_is_one_curve_edge`,
+  `arc_variants_cycle_and_pie_and_three_point_draw`; script
+  `qa/ui/arc_on_wall.json` (arc across a wall face, Push/Pull one half 300 mm,
+  the arc picked whole, Pie on the wall).
+

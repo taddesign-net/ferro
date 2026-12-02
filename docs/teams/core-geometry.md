@@ -41,6 +41,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M7-24.6.1: `cargo test` takes one positional filter. Pass several after `--` (`cargo test -p ferro-core -- imprint curve_edge`), or cargo refuses the command.
 - M7-24.6.1: a vertex that an imprint cuts into a facet chord lies on the chord, not on the arc. `CurveEdge` checks allow `VERTEX_TOL` plus that sagitta. Never snap such a vertex onto the arc: that bends the neighbouring faces.
 - M7-24.6.1: an additive saved key (`Body.curve_edges`) still needs a `FORMAT_VERSION` bump: an older reader ignores the unknown key and drops it on save. Ask interop for the bump in the same merge (06-interop rule 4; interop doc).
+- M7-24.5.1 (kernel review): a new-start side lying in a neighbour's plane and running into it overlaps that face; left to `check_solid` it failed as `SelfIntersecting` / `NonManifold` naming scratch-rebuild face ids. Refuse such cases up front with one named error before any rebuild, and test every case the doc names.
 - b9c998b: land the failing test first as `#[ignore]`, and enable it in the fix commit. No ignored test may remain at merge.
 
 ## Interfaces
