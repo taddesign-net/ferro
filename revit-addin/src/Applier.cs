@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
@@ -50,6 +51,7 @@ namespace Ferro.Revit
                     {
                         case "delete": Delete(op); break;
                         case "material": Material(op); break;
+                        case "parameter_definition": ParameterDefinitionOp(op); break;
                         case "level": Level(op); break;
                         case "wall_type": HostType(op, floor: false); break;
                         case "floor_type": HostType(op, floor: true); break;
@@ -160,6 +162,80 @@ namespace Ferro.Revit
             {
                 // Values are applied; without the tag the op is just re-sent.
                 _report.Problems.Add($"site location: not tagged ({ex.Message})");
+            }
+        }
+
+        /// <summary>A static `ForgeTypeId` member by name, nested classes dotted:
+        /// `GroupTypeId.Phasing`, `SpecTypeId.String.Text`. Null if absent.</summary>
+        private static ForgeTypeId? TypeIdMember(Type owner, string dotted)
+        {
+            var parts = dotted.Split('.');
+            Type? t = owner;
+            foreach (var p in parts[..^1]) t = t?.GetNestedType(p);
+            return t?.GetProperty(parts[^1], BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as ForgeTypeId;
+        }
+
+        /// <summary>A project shared parameter: GUID, name, spec and
+        /// `GroupTypeId` from the op, bound to its categories. A new one is
+        /// made through a temporary shared parameter file. Revit cannot change
+        /// a parameter's spec, so a mismatch is reported.</summary>
+        private void ParameterDefinitionOp(JsonObject op)
+        {
+            var guid = Guid.Parse(Str(op, "guid"));
+            var name = Str(op, "name");
+            var group = TypeIdMember(typeof(GroupTypeId), Str(op, "group"))
+                ?? throw new InvalidOperationException($"Revit has no GroupTypeId.{Str(op, "group")}");
+            var spec = TypeIdMember(typeof(SpecTypeId), Str(op, "spec"))
+                ?? throw new InvalidOperationException($"Revit has no SpecTypeId.{Str(op, "spec")}");
+            var cats = new CategorySet();
+            foreach (var c in op["categories"]!.AsArray())
+            {
+                var n = c!.GetValue<string>();
+                var cat = Enum.TryParse<BuiltInCategory>(n, out var bic) ? Category.GetCategory(_doc, bic) : null;
+                if (cat != null && cat.AllowsBoundParameters) cats.Insert(cat);
+                else _report.Problems.Add($"parameter {name}: {n} takes no project parameters");
+            }
+            if (cats.IsEmpty) return;
+            var create = _doc.Application.Create;
+            Binding binding = Str(op, "binding") == "type" ? create.NewTypeBinding(cats) : create.NewInstanceBinding(cats);
+            var existing = SharedParameterElement.Lookup(_doc, guid);
+            if (existing != null)
+            {
+                var def = existing.GetDefinition();
+                if (!def.GetDataType().Equals(spec))
+                    _report.Problems.Add($"parameter {name}: Revit cannot change a parameter's type; delete it in Revit to send it again");
+                if (!def.GetGroupTypeId().Equals(group)) def.SetGroupTypeId(group);
+                if (!_doc.ParameterBindings.ReInsert(def, binding, group))
+                    _doc.ParameterBindings.Insert(def, binding, group);
+            }
+            else
+            {
+                BindNewShared(guid, name, Str(op, "description"), spec, group, binding);
+            }
+            var element = SharedParameterElement.Lookup(_doc, guid)
+                ?? throw new InvalidOperationException("the shared parameter was not created");
+            Tag(element, op, created: existing == null);
+        }
+
+        private void BindNewShared(Guid guid, string name, string description, ForgeTypeId spec, ForgeTypeId group, Binding binding)
+        {
+            var app = _doc.Application;
+            var previous = app.SharedParametersFilename;
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"ferro-shared-{guid:N}.txt");
+            System.IO.File.WriteAllText(path, "");
+            try
+            {
+                app.SharedParametersFilename = path;
+                var file = app.OpenSharedParameterFile() ?? throw new InvalidOperationException("cannot open a shared parameter file");
+                var options = new ExternalDefinitionCreationOptions(name, spec) { GUID = guid, Description = description };
+                var def = file.Groups.Create("Ferro").Definitions.Create(options);
+                if (!_doc.ParameterBindings.Insert(def, binding, group))
+                    throw new InvalidOperationException($"a parameter named {name} already exists with another GUID");
+            }
+            finally
+            {
+                app.SharedParametersFilename = previous ?? "";
+                try { System.IO.File.Delete(path); } catch (System.IO.IOException) { }
             }
         }
 

@@ -3606,6 +3606,12 @@ IFC for roofs (ADR 0015 §3): an `IfcRoof` aggregating one `IfcSlab` `.ROOF.` pe
 IFC for MEP (ADR 0019 §10): segment and fitting classes with their `PredefinedType`, `IfcDistributionPort`s nested in each element with stable GlobalIds, `IfcRelConnectsPorts` per connection row, and `IfcDistributionSystem` / `IfcDistributionCircuit` groups serving the building.
 
 
+### `ferro_io::ifc::params`
+
+Project parameters in IFC (ADR 0004 §2.3, ADR 0029 §3): each value of a key with a project definition goes into a property set. A definition's `ifc` mapping names the set and property; otherwise the set is named after the definition's group as Revit's IFC export names it ("Phasing", "Construction", "Identity Data"…) and the property is the key.
+
+- fn `group_property_set` — Property set of a group's parameters: the group's title in Revit's
+
 ### `ferro_io::json`
 
 - fn `element_to_value` — Element → JSON with references rewritten as uids and the local id dropped.
@@ -3897,6 +3903,15 @@ Revit link for MEP (ADR 0019 §11): system types, pipes, ducts, cable trays, con
 - struct `OpMepSystem` — `doc.Create.NewPipingSystem(base, connectors, type)` /
 - fn `is_fitting` — `true` for fittings, which go as [`OpMepFitting`] instead of a shape.
 - fn `mep_ops` — Every MEP operation of `doc` in creation order: system types, curves,
+
+### `ferro_revit::parameters`
+
+Project parameters → Revit shared parameters (ADR 0004 §2.3, ADR 0029 §3). A project definition becomes a shared parameter whose GUID is the definition `Uid`, bound under its group's `GroupTypeId` to the categories of the sent elements that carry a value. Revit built-ins and Ferro's own `ferro.*` keys are not sent.
+
+- const `PARAMETER_UID_PREFIX` — Prefix of the tracking uid of a shared parameter (`ferro:parameter:<guid>`).
+- type `CategoriesByKey` — Revit categories (`BuiltInCategory` names) of the sent elements, per
+- fn `revit_spec` — Name of the Revit `SpecTypeId` member for a data type, nested classes
+- fn `parameter_ops` — `parameter_definition` ops for the project definitions with values on
 
 ### `ferro_revit::plan`
 
