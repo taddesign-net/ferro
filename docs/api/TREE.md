@@ -4339,8 +4339,10 @@ MEP tools (ADR 0019 §9): pipes, ducts, cable trays, conduits, flex curves, thei
 
 Model curve tools (ADR 0014 §7, M7-7.11.6, M7-7.11.7): `create_model_curve`, `set_model_curve`, the ten curve edit tools, the unit conversion of their arguments, and the summary fields of a model curve.
 
+- fn `curves_prop` — The `curves` argument: lines and arcs by their points, end to end.
 - fn `tools` — Tool definitions for model curves.
 - fn `normalize` — Convert the point lists of the model curve tools to mm (`curves`,
+- fn `imprint_curves` — `imprint_face` `curves` given as `{start, end, mid?}` (mm) become the
 - fn `summary` — Summary fields of a model curve: its curves as stored, length, whether
 
 ### `ferro_tools::parameter`
