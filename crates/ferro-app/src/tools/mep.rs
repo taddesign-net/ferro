@@ -913,9 +913,12 @@ fn run_points(segs: &[(Point3, Point3)]) -> Vec<Point3> {
     pts
 }
 
-/// `pts` moved `d` mm to the side `side` of its horizontal legs (corners
-/// mitred, risers moved with the leg beside them, a vertical run along
-/// `side` itself). `side` is horizontal and unit.
+/// `pts` moved `d` mm to the side of its horizontal legs: each point by
+/// the plan mitre of the nearest horizontal legs before and after it, so a
+/// riser (no horizontal side) stays plumb with the legs beside it; a run of
+/// risers only goes along `side`. `normals[j]` is the unit side of leg
+/// `j` (`pts[j]`–`pts[j + 1]`), `None` for a riser; `side` is horizontal
+/// and unit.
 pub(super) fn offset_run(
     pts: &[Point3],
     side: Vec3,
@@ -925,8 +928,11 @@ pub(super) fn offset_run(
     pts.iter()
         .enumerate()
         .map(|(k, p)| {
-            let before = k.checked_sub(1).and_then(|j| normals[j]);
-            let after = normals.get(k).copied().flatten();
+            let before = normals[..k.min(normals.len())]
+                .iter()
+                .rev()
+                .find_map(|n| *n);
+            let after = normals.get(k..).and_then(|r| r.iter().find_map(|n| *n));
             let m = match (before, after) {
                 (Some(n1), Some(n2)) if n1.dot(n2) > -0.9 => (n1 + n2) * (1.0 / (1.0 + n1.dot(n2))),
                 (Some(n), _) | (None, Some(n)) => n,
@@ -954,23 +960,24 @@ fn build_parallel(t: MepTool, i: &MethodInput) -> Built {
     if count > 100 {
         return Err("At most 100 parallel runs at once.".into());
     }
-    let off = to.point - first.point;
-    let off = Vec3::new(off.x, off.y, 0.0);
-    let spacing = off.length();
-    if spacing < SHORT_CURVE_TOL {
-        return Err("Move the cursor to the side, or type the spacing.".into());
-    }
-    let side = off * (1.0 / spacing);
-    let (segs, at) = run_through(i.doc, e, t.domain());
-    let pts = run_points(&segs);
     let horizontal = |a: Point3, b: Point3| {
         let n = Vec3::Z.cross(b - a);
         let n = Vec3::new(n.x, n.y, 0.0);
         (n.length() > VERTEX_TOL).then(|| n * (1.0 / n.length()))
     };
+    let (segs, at) = run_through(i.doc, e, t.domain());
+    let picked = segs.get(at).and_then(|(a, b)| horizontal(*a, *b));
+    let off = to.point - first.point;
+    let off = Vec3::new(off.x, off.y, 0.0);
+    // The spacing is measured across the picked leg (a riser: in plan).
+    let spacing = picked.map_or(off.length(), |n| off.dot(n).abs());
+    if spacing < SHORT_CURVE_TOL {
+        return Err("Move the cursor to the side, or type the spacing.".into());
+    }
+    let side = off * (1.0 / off.length());
+    let pts = run_points(&segs);
     let mut normals: Vec<Option<Vec3>> = pts.windows(2).map(|w| horizontal(w[0], w[1])).collect();
     // The side of the picked leg decides the side of every leg.
-    let picked = segs.get(at).and_then(|(a, b)| horizontal(*a, *b));
     if picked.is_some_and(|n| n.dot(side) < 0.0) {
         normals.iter_mut().flatten().for_each(|n| *n = *n * -1.0);
     }
@@ -1099,12 +1106,52 @@ fn type_named(doc: &Document, cat: Category, name: &str) -> Option<ElementId> {
 /// (`0` turns it off), `t=` type by name. Returns the text left for the
 /// method engine, or the event when nothing is left; fails with the
 /// message the cursor shows.
+/// A length typed after the run of Parallel runs is picked: the spacing
+/// across the picked leg (a riser: in plan), on the cursor's side.
+fn parallel_spacing(
+    state: &mut ToolState,
+    t: MepTool,
+    typed: Option<f64>,
+    ctx: &ToolCtx,
+) -> Result<Option<ToolEvent>, String> {
+    let parallel = state.method().is_some_and(|m| m.key.ends_with(".parallel"));
+    let (Some(l), true, [first]) = (typed, parallel, state.picks()) else {
+        return Ok(None);
+    };
+    let first = *first;
+    if l < SHORT_CURVE_TOL {
+        return Err("Type a spacing longer than the fittings allow.".into());
+    }
+    let cursor = state
+        .cursor_pick(ctx)
+        .ok_or("Move the cursor to the side to copy to.")?;
+    let off = cursor.point - first.point;
+    let off = Vec3::new(off.x, off.y, 0.0);
+    let across = first
+        .element
+        .and_then(|e| centre_line(ctx.doc, e, t.domain()))
+        .and_then(|(a, b)| {
+            let n = Vec3::Z.cross(b - a);
+            let n = Vec3::new(n.x, n.y, 0.0);
+            (n.length() > VERTEX_TOL).then(|| n * (1.0 / n.length()))
+        });
+    let dir = match across {
+        Some(n) if off.dot(n).abs() > VERTEX_TOL => n * off.dot(n).signum(),
+        None if off.length() > VERTEX_TOL => off * (1.0 / off.length()),
+        _ => return Err("Move the cursor to the side to copy to.".into()),
+    };
+    Ok(Some(state.add_pick(ctx, Pick::at(first.point + dir * l))))
+}
+
 pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Result<Typed, String> {
     let Some(t) = MepTool::of(state.kind) else {
         return Ok(Typed::Rest(text.to_string()));
     };
     let units = ctx.doc.project().settings.units.clone();
     let length = |v: &str| crate::units::parse_length(&units, v);
+    if let Some(ev) = parallel_spacing(state, t, length(text.trim()), ctx)? {
+        return Ok(Typed::Done(ev));
+    }
     let mut rest: Vec<&str> = Vec::new();
     let mut ev = ToolEvent::None;
     let mut consumed = false;

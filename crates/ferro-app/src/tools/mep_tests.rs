@@ -969,8 +969,9 @@ fn parallel_runs_copy_an_l_run_at_the_spacing_with_mitred_corners() {
     let mut t = tool(ToolKind::Pipe, "pipe.parallel");
     h.typed(&mut t, "*3").expect("count");
     h.on(&mut t, first, Point3::new(1000.0, 25.0, 2725.0));
-    // The inside of the L (+y of the first leg), 300 mm away, typed.
-    let cursor = snap(Point3::new(1000.0, 800.0, 2700.0), SnapKind::Ground, None);
+    // The inside of the L (+y of the first leg), 300 mm across it, typed
+    // with the cursor off square.
+    let cursor = snap(Point3::new(1600.0, 800.0, 2700.0), SnapKind::Ground, None);
     let ev = t.typed("300", &h.ctx(Some(cursor), None)).expect("spacing");
     let cmds = all_json(&ev);
     assert_eq!(cmds.len(), 3);
@@ -1047,14 +1048,34 @@ fn chains_corners_and_offsets_degenerate_tolerance_and_5_km() {
     assert!(normals[1].is_none(), "the riser has no horizontal side");
     let moved = offset_run(&pts, Vec3::Y, &normals, 300.0);
     assert!(near(moved[0], Point3::new(0.0, 300.0, 2700.0) + o));
+    // The riser's foot and top both take the mitre of the legs beside it:
+    // it stays plumb.
     assert!(
-        near(moved[1], Point3::new(4000.0, 300.0, 2700.0) + o),
-        "riser foot moves with the first leg"
+        near(moved[1], Point3::new(3700.0, 300.0, 2700.0) + o),
+        "{moved:?}"
     );
     assert!(
-        near(moved[2], Point3::new(3700.0, 0.0, 4000.0) + o),
-        "riser top moves with the last leg"
+        near(moved[2], Point3::new(3700.0, 300.0, 4000.0) + o),
+        "{moved:?}"
     );
+    assert!(
+        near(moved[3], Point3::new(3700.0, 3000.0, 4000.0) + o),
+        "{moved:?}"
+    );
+    // A riser at either end of a run moves with the leg next to it, not
+    // along the cursor side.
+    let ends = [
+        Point3::new(0.0, 0.0, 0.0) + o,
+        Point3::new(0.0, 0.0, 2700.0) + o,
+        Point3::new(4000.0, 0.0, 2700.0) + o,
+        Point3::new(4000.0, 0.0, 5000.0) + o,
+    ];
+    let normals: Vec<Option<Vec3>> = ends.windows(2).map(|w| n(w[0], w[1])).collect();
+    let diagonal = Vec3::new(1.0, 1.0, 0.0) * 0.5f64.sqrt();
+    let moved = offset_run(&ends, diagonal, &normals, 300.0);
+    for (k, q) in moved.iter().enumerate() {
+        assert!(near(*q, ends[k] + Vec3::Y * 300.0), "{k}: {moved:?}");
+    }
     // A run that is only a riser goes along the picked side.
     let up = [
         Point3::new(0.0, 0.0, 0.0) + o,
@@ -1090,6 +1111,15 @@ fn parallel_refuses_no_spacing_and_too_many_and_keeps_a_duct_size() {
     assert_eq!(cmds[0]["size"]["width"], 400.0);
     let p = points(&cmds[0]);
     assert!(near(p[0], Point3::new(0.0, -800.0, 3000.0)), "{p:?}");
+    // An oblique cursor: the spacing is the distance across the duct.
+    let mut t = tool(ToolKind::Duct, "duct.parallel");
+    h.on(&mut t, duct, Point3::new(2500.0, 200.0, 3000.0));
+    let oblique = snap(Point3::new(3100.0, -800.0, 3000.0), SnapKind::Ground, None);
+    let p = points(&all_json(&t.click(&h.ctx(Some(oblique), None), false))[0]);
+    assert!(
+        near(p[0], Point3::new(0.0, -800.0, 3000.0)),
+        "across, not 1000: {p:?}"
+    );
     let mut t = tool(ToolKind::Duct, "duct.parallel");
     h.typed(&mut t, "*101").expect("count");
     h.on(&mut t, duct, Point3::new(2500.0, 200.0, 3000.0));
