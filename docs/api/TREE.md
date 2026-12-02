@@ -599,6 +599,14 @@ The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, 
 - fn `methods_of` — The methods of `kind` in Tab order (empty for tools without methods).
 - fn `walls_area` — The area bounded by walls around `p` (their faces or location lines):
 
+### `ferro_app::tools::family_edit`
+
+Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once, then makes the family Direct and edits the instance; a Direct family edits without asking.
+
+- struct `FamilyEditWarning` — The pending warning before a family becomes Direct: what the dialog shows.
+- fn `FamilyEditWarning::of` — The warning for editing `instance`, or `None` when it is not an
+- fn `FamilyEditWarning::count_text` — "3 instances of Basic Door will change" ("1 instance" for one).
+
 ### `ferro_app::tools::geometry`
 
 Pure geometry helpers of the drawing tools (mm, radians).
