@@ -20,6 +20,7 @@ mod axes;
 mod curves;
 mod draw_plane;
 mod elements;
+pub mod family_edit;
 mod geometry;
 mod mep;
 mod method;

@@ -442,6 +442,8 @@ pub struct FerroApp {
     /// Undo and redo depths when editing was entered: undo stops there,
     /// Finish merges the steps after it, Cancel undoes them.
     pub(crate) edit_base: history::EditBase,
+    /// The warning up before a family becomes Direct (family freeform editing).
+    pub(crate) family_warning: Option<crate::tools::family_edit::FamilyEditWarning>,
     /// The selection around each undo step, restored by undo and redo.
     pub(crate) sel_steps: history::SelectionSteps,
     /// The edited element was converted to Direct while editing (banner note).
@@ -572,6 +574,7 @@ impl FerroApp {
             tool_options: ToolOptions::default(),
             search: Default::default(),
             edit_base: Default::default(),
+            family_warning: None,
             sel_steps: Default::default(),
             converted_direct: None,
             ghost: Default::default(),
@@ -1341,6 +1344,20 @@ impl FerroApp {
         let (cmd, shift) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift));
         let pressed = |k: Key| ctx.input(|i| i.key_pressed(k));
         if self.escape_closes_dialog(ctx) {
+            return;
+        }
+        // The family edit warning is modal: Enter continues, Esc cancels,
+        // no other key acts.
+        if self.family_warning.is_some() {
+            if pressed(Key::Escape) {
+                self.family_edit_cancel();
+            } else if pressed(Key::Enter) {
+                self.family_edit_continue();
+            }
+            ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, Key::Escape);
+                i.consume_key(egui::Modifiers::NONE, Key::Enter);
+            });
             return;
         }
         // Esc twice within a second stops a running script (even in a text
