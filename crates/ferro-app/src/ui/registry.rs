@@ -887,13 +887,13 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Rotate the selection about a vertical axis",
         aliases: &["RO"],
-        mcp: &["rotate_elements"],
+        mcp: &["rotate_elements", "rotate_geometry"],
         ..tool("rotate", "Rotate", Icon::Rotate, Target::Rotate)
     },
     RegistryEntry {
         tip: "Scale the selection about a base point",
         aliases: &["SC"],
-        mcp: &["scale_elements"],
+        mcp: &["scale_elements", "scale_geometry"],
         ..tool("scale", "Scale", Icon::Scale, Target::Scale)
     },
     RegistryEntry {
@@ -3195,6 +3195,10 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
+    (
+        "outer_shell",
+        Elsewhere::Gap("M7-24.11.1.2 Outer Shell tool (drawing-tools)"),
+    ),
     (
         "create_mep_system",
         Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),

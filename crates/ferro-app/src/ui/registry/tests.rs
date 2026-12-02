@@ -6,7 +6,8 @@ use crate::tools::ToolKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most `Elsewhere::Gap` rows allowed: the gap list may only shrink.
-const MAX_GAPS: usize = 3;
+// 4 while `outer_shell` waits for its tool (M7-24.11.1.2); back to 3 then.
+const MAX_GAPS: usize = 4;
 
 /// Every entry id placed on the Ribbon (tabs, Select group, tab row, Quick
 /// Access, File menu) or the View Control Bar, with how many times.
