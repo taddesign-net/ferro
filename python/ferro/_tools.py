@@ -2013,6 +2013,43 @@ def intersect_forms(
     return _call("intersect_forms", args)
 
 
+def outer_shell(
+    *,
+    target: int,
+    in_design_option: Optional[Any] = None,
+    keep_other: Optional[bool] = None,
+    other: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the
+    target becomes the outer skin of target plus other; without it, the target alone is
+    cleaned. Void shells and solids inside a void are dropped. Closed solids with flat
+    faces only. The other Form is deleted unless keep_other is true. Faces of the target
+    that survive keep their ids; returns element, other_deleted, lineage and faces as
+    unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form,
+    ferro.kernel.unavailable (with other only) or the kernel's codes.
+
+    Args:
+        target: Form to keep the outer shell of.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        keep_other: Keep the other Form (default false: it is deleted). Optional.
+        other: Optional Form to add first. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"target": target}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if keep_other is not None:
+        args["keep_other"] = keep_other
+    if other is not None:
+        args["other"] = other
+    return _call("outer_shell", args)
+
+
 def create_workset(
     *,
     name: str,
@@ -9396,6 +9433,7 @@ TOOL_NAMES = (
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
+    "outer_shell",
     "create_workset",
     "set_workset",
     "delete_workset",
