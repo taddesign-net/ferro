@@ -61,9 +61,13 @@ pub fn push_pull_face(
 /// sides are coplanar with a neighbour, so a closed solid always gets a
 /// `Prism` (never a stretch, never merged into a neighbour). The face keeps its
 /// id and the side faces are in `Lineage::created`. An open sheet extrudes
-/// and a push exactly onto an opposite face cuts through, as `push_pull_face`;
-/// sides that would overlap a neighbour (a whole box face pushed in) return
-/// `Topo(SelfIntersecting)` or `Collapse` with the body unchanged.
+/// and a push exactly onto an opposite face cuts through (`Through`, the face
+/// is deleted), as `push_pull_face`. A side that lies in the plane of the
+/// neighbour across its edge and runs into it (a box face or half a split top
+/// pushed in, a pocket floor pulled up) is refused up front with
+/// `Unsupported(NEW_START_INTO_NEIGHBOUR)` (`ferro.algo.unsupported`) and the
+/// body unchanged; a side in a neighbour's plane running away from it (a box
+/// top pulled up) is a new face beside it.
 pub fn push_pull_face_new_start(
     body: &mut Body,
     face: FaceId,
@@ -201,6 +205,9 @@ fn push_pull_body(
         .collect();
 
     let mut work = body.clone();
+    if new_start && work.is_closed() {
+        refuse_coplanar_overlap(&work, face, &loops, offset)?;
+    }
     if distance < 0.0 && work.is_closed() && loops.len() == 1 {
         if let Some(r) = push_through(&mut work, face, &loops[0], n, -distance, copies)? {
             check_solid(&work)?;
@@ -215,6 +222,8 @@ fn push_pull_body(
             ));
         }
         extrude_sheet(&mut work, face, &loops, offset, distance, copies)?
+    } else if new_start {
+        prism(&mut work, face, &loops, offset, false, copies)?
     } else {
         let neighbors = work.neighbors(face)?;
         let perpendicular = |nf: FaceId| -> Result<bool, AlgoError> {
@@ -226,9 +235,7 @@ fn push_pull_body(
             flags.push(perpendicular(*nb)?);
         }
         let has_holes = loops.len() > 1;
-        if new_start {
-            prism(&mut work, face, &loops, offset, false, copies)?
-        } else if flags.iter().all(|x| *x) && !has_holes {
+        if flags.iter().all(|x| *x) && !has_holes {
             let moves: Vec<(VertexId, Point3)> = loops[0]
                 .iter()
                 .map(|v| (*v, work.point(*v).expect("loop vertex") + offset))
@@ -277,6 +284,53 @@ fn push_pull_body(
     check_solid(&work)?;
     *body = work;
     Ok(result)
+}
+
+/// The refusal of a new starting face whose side would overlap a neighbour.
+pub const NEW_START_INTO_NEIGHBOUR: &str =
+    "push / pull from a new starting face into a coplanar neighbour";
+
+/// Refuse (`Unsupported(NEW_START_INTO_NEIGHBOUR)`) a new-start prism whose
+/// side quad on an edge of `loops` lies in the plane of the neighbour across
+/// that edge and points into it (the two faces would overlap).
+fn refuse_coplanar_overlap(
+    work: &Body,
+    face: FaceId,
+    loops: &[Vec<VertexId>],
+    offset: Vec3,
+) -> Result<(), AlgoError> {
+    let specs = work.face_specs();
+    for l in loops {
+        let k = l.len();
+        for i in 0..k {
+            let (a, b) = (l[i], l[(i + 1) % k]);
+            let (Some(pa), Some(pb)) = (work.point(a), work.point(b)) else {
+                return Err(AlgoError::Collapse);
+            };
+            for sp in specs.iter().filter(|sp| sp.id != Some(face)) {
+                let has = std::iter::once(&sp.outer).chain(sp.holes.iter()).any(|lp| {
+                    let n = lp.len();
+                    (0..n).any(|x| lp[x] == b && lp[(x + 1) % n] == a)
+                });
+                let Some(crate::geom::Surface::Plane(pl)) = sp.surface else {
+                    continue;
+                };
+                if !has || !pl.contains(pa + offset) || !pl.contains(pb + offset) {
+                    continue;
+                }
+                // The neighbour's loop runs b → a with its interior on the left.
+                let nn = match sp.id {
+                    Some(id) => work.face_normal(id)?.as_vec(),
+                    None => pl.normal().as_vec(),
+                };
+                let inward = nn.cross(pa - pb);
+                if inward.dot(offset) > 0.0 {
+                    return Err(AlgoError::Unsupported(NEW_START_INTO_NEIGHBOUR));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// After a stretch: merge each moved vertex of `outer` (the loop of `face`)
@@ -1344,20 +1398,57 @@ mod tests {
     }
 
     #[test]
-    fn new_start_pushing_a_whole_box_face_in_is_refused_and_changes_nothing() {
+    fn new_start_into_a_coplanar_neighbour_is_refused_up_front_and_changes_nothing() {
+        use crate::algo::imprint_face;
+        let refused = Err(AlgoError::Unsupported(NEW_START_INTO_NEIGHBOUR));
+        // A whole box face pushed in.
         let (mut b, ids) = box_body(1000.0, 1000.0, 1000.0);
         let before = b.clone();
-        for d in [-300.0, -1000.0, -1500.0] {
+        // Down to the bottom and past it too: one named refusal, not a collapse.
+        for d in [-300.0, -999.0, -1000.0, -1500.0] {
             let r = push_pull_face_new_start(&mut b, ids[1], d).map(|_| ());
-            assert!(
-                matches!(
-                    r,
-                    Err(AlgoError::Collapse
-                        | AlgoError::Topo(crate::topo::TopoError::SelfIntersecting(_)))
-                ),
-                "{d} {r:?}"
-            );
+            assert_eq!(r, refused, "{d}");
             assert_eq!(b, before);
+        }
+        // Half of a split top pushed in (the default gives a merged step).
+        let (mut b, ids) = box_body(4000.0, 3000.0, 1000.0);
+        let chord = [
+            Point3::new(1500.0, 0.0, 1000.0),
+            Point3::new(1500.0, 3000.0, 1000.0),
+        ];
+        let (imp, _) = imprint_face(&mut b, ids[1], &chord, false).unwrap();
+        let small = imp.faces[1];
+        assert!(push_pull_face(&mut b.clone(), small, -200.0).is_ok());
+        let before = b.clone();
+        for d in [-200.0, -999.0, -1000.0] {
+            let r = push_pull_face_new_start(&mut b, small, d).map(|_| ());
+            assert_eq!(r, refused, "{d}");
+            assert_eq!(b, before);
+        }
+        // A pocket floor pulled up (the default stretches the walls).
+        let (mut b, _, f) = pocket(300.0);
+        let before = b.clone();
+        for d in [100.0, 300.0, 500.0] {
+            assert!(push_pull_face(&mut b.clone(), f, d).is_ok(), "{d}");
+            let r = push_pull_face_new_start(&mut b, f, d).map(|_| ());
+            assert_eq!(r, refused, "{d}");
+            assert_eq!(b, before);
+        }
+    }
+
+    #[test]
+    fn new_start_pushing_a_pocket_floor_onto_the_bottom_cuts_through_as_push_pull() {
+        // Floor at z 1700: exactly to the bottom and within VERTEX_TOL of it.
+        for d in [-1700.0, -1700.004, -1699.996] {
+            let (mut a, _, f) = pocket(300.0);
+            let mut b = a.clone();
+            let la = push_pull_face(&mut a, f, d).unwrap();
+            let (mode, lin) = push_pull_face_new_start(&mut b, f, d).unwrap();
+            assert_eq!(mode, PushPullMode::Through, "{d}");
+            assert_eq!((mode, lin.clone()), la, "{d}");
+            assert_eq!(a, b);
+            b.validate_solid().unwrap();
+            assert!(lin.deleted.contains(&f) && b.face(f).is_err());
         }
     }
 

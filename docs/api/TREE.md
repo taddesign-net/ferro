@@ -1526,6 +1526,7 @@ Planar curve offsets (Rhino OffsetCrv; ADR 0014 §3): exact for lines and arcs, 
 - enum `PushPullMode` — How a push / pull was carried out (useful for UI hints and tests).
 - fn `push_pull_face` — Push / pull face `face` of `body` by `distance` mm along its normal
 - fn `push_pull_face_new_start` — Push / pull face `face` of `body` by `distance` mm from a new starting
+- const `NEW_START_INTO_NEIGHBOUR` — The refusal of a new starting face whose side would overlap a neighbour.
 
 ### `ferro_core::algo::rail_sweep`
 
