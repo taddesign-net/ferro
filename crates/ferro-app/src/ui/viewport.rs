@@ -586,7 +586,8 @@ impl FerroApp {
         self.tool.ctrl(copy, shortcut);
         if primary_free
             && !double_click
-            && resp.clicked_by(PointerButton::Primary)
+            && (resp.clicked_by(PointerButton::Primary)
+                || (self.tool.kind.drags() && resp.drag_started_by(PointerButton::Primary)))
             && !ctx.input(|i| i.modifiers.alt)
             && super::type_edit::auto_edit_freely(self, snap_res)
         {
