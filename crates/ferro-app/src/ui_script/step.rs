@@ -238,6 +238,12 @@ pub enum Step {
         #[serde(default)]
         max_ms: Option<f32>,
     },
+    /// Hold modifier keys `mods` down until `unhold`: every later step's
+    /// clicks, keys and moves carry them (ADR 0012 rule 2: Shift held over
+    /// a face). A script that ends with keys held fails.
+    Hold { mods: Vec<String> },
+    /// Let go of the keys of `hold`.
+    Unhold {},
     /// Press and release key `name` (egui names: `Z`, `Enter`, `Escape`…).
     Key {
         name: String,
@@ -307,6 +313,8 @@ impl Step {
             Step::Pinch { .. } => "pinch",
             Step::PerfStart => "perf_start",
             Step::PerfReport { .. } => "perf_report",
+            Step::Hold { .. } => "hold",
+            Step::Unhold {} => "unhold",
             Step::Key { .. } => "key",
             Step::Text { .. } => "text",
             Step::ClickRegistry { .. } => "click_registry",

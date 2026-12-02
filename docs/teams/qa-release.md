@@ -58,7 +58,11 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   at` drags there first; `key` / `text` / `assert` / `screenshot` run while
   held; a click, drag, hover or open fails; a script that ends held fails at
   the `press` step; `button` `primary` / `secondary` / `middle` or `left` /
-  `right`; check that nothing commits while held with `undo_label`), `click at [button] [mods]`, `double_click at`,
+  `right`; check that nothing commits while held with `undo_label`),
+  `hold mods` / `unhold` (modifier keys held across steps: every later click,
+  press, key and move carries them, a step's own `mods` add to them; a script
+  that ends with keys held fails at the `hold` step; example
+  `qa/ui/hold_keys.json`), `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
   (`trackpad: true`: two-finger scrolling split over `frames` frames),
   `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
@@ -157,3 +161,4 @@ cargo test -p ferro-app ui_script
 scripts/ui-run qa/ui/smoke.json
 python3 scripts/api_tree.py --check
 ```
+- `hold` / `unhold` (drawing-tools' ADR 0012 rule 2, Shift held over a face): egui keeps `i.modifiers` from the last `ModifiersChanged`, so a held key is one event at `hold`, one at `unhold`, and the held modifiers merged into every injected button, key and modifier event in between (`Hold::with_keys` in `push`); a key step's own `ModifiersChanged(NONE)` would otherwise let go of Shift. Unit variants of the internally tagged `Step` enum accept unknown fields despite `deny_unknown_fields`: write a new field-less kind as `Unhold {}`. The first `hold_keys.json` run passed but `ui-run` exited 1: under `set -e` a failed `rm -rf` of the scratch home in the EXIT trap ("Directory not empty", something still writing right after quit) replaced the app's status. The trap now retries once and warns, never changing the status.
