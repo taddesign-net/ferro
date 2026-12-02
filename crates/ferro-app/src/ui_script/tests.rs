@@ -507,3 +507,31 @@ fn a_held_button_is_tracked_across_steps() {
     );
     assert!(h.left_held().is_none() && h.blocks("click").is_none());
 }
+
+#[test]
+fn time_never_goes_back_after_the_last_step() {
+    use super::{ExitCode, ScriptRun};
+    use std::time::Duration;
+    let mut run = ScriptRun::new(
+        Vec::new(),
+        ".".into(),
+        std::env::temp_dir(),
+        Duration::from_secs(1),
+        ExitCode::default(),
+        None,
+    );
+    let t = |run: &mut ScriptRun, now: f64| {
+        let mut raw = egui::RawInput {
+            time: Some(now),
+            ..Default::default()
+        };
+        run.raw_input(&mut raw);
+        raw.time.unwrap()
+    };
+    run.clock = 3.0;
+    let during = t(&mut run, 10.0);
+    run.finished = true;
+    let after = t(&mut run, 10.1);
+    assert!(after >= during, "{after} < {during}");
+    assert_eq!(during, 13.0);
+}

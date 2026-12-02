@@ -1177,6 +1177,8 @@ impl ToolState {
                 face,
                 points: pts,
                 closed: true,
+                curves: None,
+                segments: None,
             }
             .into(),
             None => CreatePolygon {
@@ -1464,6 +1466,8 @@ impl ToolState {
                 face,
                 points: pts,
                 closed: false,
+                curves: None,
+                segments: None,
             }
             .into(),
             None => self.shape_cmd(plane, pts),
@@ -2232,6 +2236,8 @@ impl ToolState {
                         face,
                         points: pts,
                         closed,
+                        curves: None,
+                        segments: None,
                     }
                     .into(),
                 )

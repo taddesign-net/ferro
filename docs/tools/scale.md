@@ -53,3 +53,12 @@ None at tool level.
 1. Ctrl about centre; Shift non-uniform; typed `x,y,z` factors; typed target
    length (`3000mm` scales to that length).
 2. Tab: uniform · one axis · two axes (SketchUp scale handles).
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Scale a sub-selection | missing: element scale runs | `form/f19-scale-face-selected` |

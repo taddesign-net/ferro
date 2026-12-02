@@ -1,8 +1,8 @@
-//! Elements the command palette creates with default parameters, for
-//! element kinds whose drawing tools (ADR 0012) do not exist yet. Each entry
-//! builds one command from the document and the active level; the palette
-//! lists entries after the built-in targets (`Target::Create`), and each has
-//! its Ribbon button through the command registry (ADR 0022).
+//! Command palette create entries (`Target::Create`), listed after the
+//! built-in targets, each with its Ribbon button through the command
+//! registry (ADR 0022). An entry with a drawing method
+//! (`tools::entry_method`) starts that tool on it; any other entry builds one
+//! command with default parameters from the document and the active level.
 
 use crate::app::FerroApp;
 use ferro_core::{AnyCommand, Document, ElementId};
@@ -33,7 +33,7 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
     },
     CreateEntry {
         id: "structural_column",
-        label: "Structural column",
+        label: "Structural Column",
         build: structure::structural_column,
     },
     CreateEntry {
@@ -166,7 +166,8 @@ pub(crate) fn label(i: u16) -> &'static str {
 }
 
 impl FerroApp {
-    /// Run palette entry `i` as one command (one undo step).
+    /// Start palette entry `i`: its tool on its drawing method, else its one
+    /// command (one undo step).
     pub(crate) fn run_create_entry(&mut self, i: u16) {
         let Some(entry) = ENTRIES.get(usize::from(i)) else {
             return;

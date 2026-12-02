@@ -70,3 +70,17 @@ Highlight, window / crossing rectangle; edit handles on the selection
 2. Double / triple click: connected faces / everything connected.
 3. Tab cycles through overlapping elements under the cursor (Revit).
 4. Selection filter by `Category`.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Hover in editing pre-highlights vertex / edge / face | partly: snap glyph and status label only | `extra/x02-hover-vertex` |
+| Tab cycles face → edge → vertex | missing | `form/f05-tab-once` |
+| Click / Shift+click on sub-elements | works | `form/f07-shift-click-adds` |
+| Ctrl+click adds | missing: replaces | `extra/x08-ctrl-click` |
+| Box, Ctrl+A, double- and triple-click in editing | missing | `form/f09-box-select` |
+| Wall / floor double-click | partly: enters Type editing, not Element editing | `wall/w01-double-click` |

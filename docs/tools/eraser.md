@@ -43,3 +43,12 @@ None at tool level.
 ## Gaps vs free-3D principle
 1. In Form editing: erase edges / faces (`erase_edges`, `erase_faces`).
 2. Drag to erase several; Shift hide; Ctrl soften / smooth (SketchUp).
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Shift hide, Ctrl soften | missing | `gaps/g-soften` |

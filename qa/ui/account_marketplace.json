@@ -1,0 +1,28 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "assert", "no_panic": true},
+  {"do": "click_registry", "id": "file"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "00-file-menu-sign-in"},
+  {"do": "click_registry", "id": "account"},
+  {"do": "wait_frames", "n": 30},
+  {"do": "screenshot", "name": "01-account-window"},
+  {"do": "assert", "no_panic": true},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "02-account-closed-by-esc"},
+  {"do": "click_registry", "id": "tab:add-ins"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "marketplace"},
+  {"do": "assert", "invoked": "marketplace"},
+  {"do": "wait_frames", "n": 30},
+  {"do": "screenshot", "name": "03-marketplace-window"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "04-marketplace-closed-by-esc"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

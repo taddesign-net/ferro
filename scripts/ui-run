@@ -5,7 +5,9 @@
 #   scripts/ui-run --debug qa/ui/zoom.json
 #   scripts/ui-run --bin path/to/ferro --out /tmp/ui qa/ui/undo_redo.json
 #
-# Uses a scratch FERRO_HOME, so your settings and recent files are untouched.
+# Uses a scratch FERRO_HOME and a scratch HOME (APPDATA, LOCALAPPDATA, XDG_CONFIG_HOME),
+# so your settings, recent files and agent configs (Claude Desktop, Claude Code,
+# Codex) are untouched; their checksums before and after end the log.
 # Exit status is the app's: 0 when every step and assert passed.
 set -euo pipefail
 
@@ -39,8 +41,52 @@ rm -rf "$out"
 mkdir -p "$out"
 home="$(mktemp -d "${TMPDIR:-/tmp}/ferro-ui-home.XXXXXX")"
 trap 'rm -rf "$home"' EXIT
+mkdir -p "$home/ferro" "$home/user/AppData/Roaming" "$home/user/AppData/Local" "$home/user/.config"
+
+# The real agent configs the app may register Ferro in (Claude Desktop, Claude Code, Codex).
+real_home="${HOME:-}"
+agent_configs=(
+  "$real_home/Library/Application Support/Claude/claude_desktop_config.json"
+  "$real_home/.config/Claude/claude_desktop_config.json"
+  "$real_home/.claude.json"
+  "$real_home/.codex/config.toml"
+)
+[[ -n "${APPDATA:-}" ]] && agent_configs+=("$APPDATA/Claude/claude_desktop_config.json")
+checksums() {
+  local f
+  for f in "${agent_configs[@]}"; do
+    if [[ -f "$f" ]]; then
+      echo "$(cksum < "$f" | awk '{print $1}') $f"
+    else
+      echo "absent $f"
+    fi
+  done
+}
+before="$(checksums)"
 
 status=0
-FERRO_HOME="$home" FERRO_UI_SCRIPT="$script" FERRO_UI_OUT="$out" "$bin" || status=$?
+HOME="$home/user" APPDATA="$home/user/AppData/Roaming" LOCALAPPDATA="$home/user/AppData/Local" \
+  XDG_CONFIG_HOME="$home/user/.config" FERRO_HOME="$home/ferro" \
+  FERRO_UI_SCRIPT="$script" FERRO_UI_OUT="$out" "$bin" || status=$?
+
+after="$(checksums)"
+{
+  echo "agent configs (cksum before -> after; HOME was $home/user):"
+  paste -d '|' <(echo "$before") <(echo "$after") | while IFS='|' read -r b a; do
+    echo "  ${b%% *} -> ${a%% *}  ${b#* }"
+  done
+} >> "$out/log.txt"
+wrote=0
+for f in "${agent_configs[@]}"; do
+  if [[ -f "$f" ]] && grep -qF "$home" "$f"; then
+    wrote=1
+    echo "  FAIL this run wrote its scratch path into $f" >> "$out/log.txt"
+    echo "ui-run: this run wrote $f; restore it from its .bak" >&2
+    [[ "$status" == 0 ]] && status=3
+  fi
+done
+if [[ "$wrote" == 0 && "$before" != "$after" ]]; then
+  echo "ui-run: an agent config changed during the run, not by this run; see $out/log.txt" >&2
+fi
 echo "$out"
 exit "$status"

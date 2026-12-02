@@ -47,3 +47,13 @@ None at tool level.
 2. Tab methods: free outline · regular N-sided inscribed · circumscribed
    (VCB `6s` sides).
 3. ✓ / double-click finish, auto close.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Polygon in a face | works (free polygon by points) | `form2/f32-polygon-top-face` |
+| N sides, inscribed / circumscribed | missing | `form2/f32a-polygon-tab` |
