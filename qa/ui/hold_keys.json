@@ -1,0 +1,211 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": -3000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1500,
+    "depth": 1500,
+    "height": 1500
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1500,
+    "depth": 1500,
+    "height": 1500
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 3000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1500,
+    "depth": 1500,
+    "height": 1500
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-three-boxes"
+  },
+  {
+   "do": "move",
+   "at": [
+    540,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    540,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "hold",
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "move",
+   "at": [
+    635,
+    525
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    635,
+    525
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "move",
+   "at": [
+    740,
+    555
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    740,
+    555
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-shift-held-three-selected"
+  },
+  {
+   "do": "unhold"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "move",
+   "at": [
+    540,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    540,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "02-unheld-click-one"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

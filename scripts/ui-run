@@ -40,7 +40,14 @@ out="${out:-$root/ui-out/$name}"
 rm -rf "$out"
 mkdir -p "$out"
 home="$(mktemp -d "${TMPDIR:-/tmp}/ferro-ui-home.XXXXXX")"
-trap 'rm -rf "$home"' EXIT
+# A process the app started may still write into the scratch home for a moment
+# after it quits; a failed cleanup must never turn a passing run into exit 1.
+cleanup() {
+  rm -rf "$home" 2>/dev/null || { sleep 1; rm -rf "$home" 2>/dev/null; } ||
+    echo "ui-run: could not remove $home: $(find "$home" 2>/dev/null | head -5 | tr '\n' ' ')" >&2
+  return 0
+}
+trap cleanup EXIT
 mkdir -p "$home/ferro" "$home/user/AppData/Roaming" "$home/user/AppData/Local" "$home/user/.config"
 
 # The real agent configs the app may register Ferro in (Claude Desktop, Claude Code, Codex).
