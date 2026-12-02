@@ -1682,8 +1682,9 @@ def imprint_face(
     polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays
     one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face
     (push in to make a pocket, push to the opposite face to cut a hole), and
-    curve_edges. Fails with ferro.geom.loop_not_connected (a gap in `curves`),
-    ferro.geom.short_curve or ferro.geom.degenerate.
+    curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end,
+    mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or
+    ferro.geom.degenerate.
 
     Args:
         element: Form id.
