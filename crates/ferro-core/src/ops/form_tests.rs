@@ -911,6 +911,81 @@ mod family_direct {
     }
 
     #[test]
+    fn rotate_and_scale_geometry_edit_a_direct_family_through_its_instance() {
+        for deg in [30.0, 45.0] {
+            let mut f = fx(deg, true);
+            let b = f.b;
+            let face = front(&f.s, b);
+            let facing = inst(&f.s, b).to_model_vector(Vec3::Y);
+            let q = inst(&f.s, b).geometry.face_points(face).unwrap();
+            let n = q.len() as f64;
+            let c = Point3::new(
+                q.iter().map(|p| p.x).sum::<f64>() / n,
+                q.iter().map(|p| p.y).sum::<f64>() / n,
+                q.iter().map(|p| p.z).sum::<f64>() / n,
+            );
+
+            // rotate_geometry: the front face spins 15° about its own normal (model frame).
+            let o = both_change(
+                &mut f,
+                "rotate_geometry",
+                json!({"element": b, "faces": [face], "center": pt(c), "axis": pt(Point3::ORIGIN + facing), "angle": 15f64.to_radians()}),
+            );
+            assert!(
+                !o.output["folded_faces"].as_array().unwrap().is_empty(),
+                "{deg}: sides fold"
+            );
+            let g = &inst(&f.s, b).geometry;
+            let n1 = g.face_normal(face).unwrap().as_vec();
+            assert!(
+                (n1 - facing).length() < 1e-6,
+                "{deg}: the face stays in its plane"
+            );
+            let q1 = g.face_points(face).unwrap();
+            let r = |p: &Point3| (*p - c).length();
+            for (p0, p1) in q.iter().zip(&q1) {
+                assert!(
+                    (r(p0) - r(p1)).abs() < tol::VERTEX_TOL,
+                    "{deg}: corners keep their distance"
+                );
+                let turned = (*p0 - c).cross(*p1 - c).dot(facing);
+                assert!(
+                    turned > 0.0,
+                    "{deg}: counter-clockwise about the model axis"
+                );
+            }
+            f.s.undo().unwrap();
+
+            // scale_geometry: a front edge 2× about its midpoint (model frame).
+            let near = |u: Point3, v: Point3| u.distance_to(v) < tol::VERTEX_TOL;
+            let (edge, u, v) = inst(&f.s, b)
+                .geometry
+                .edges()
+                .find(|(_, u, v)| {
+                    (near(*u, q[0]) && near(*v, q[1])) || (near(*u, q[1]) && near(*v, q[0]))
+                })
+                .expect("a front edge");
+            let mid = u + (v - u) * 0.5;
+            both_change(
+                &mut f,
+                "scale_geometry",
+                json!({"element": b, "edges": [edge], "center": pt(mid), "factor": 2.0}),
+            );
+            let (u1, v1) = inst(&f.s, b)
+                .geometry
+                .edges()
+                .find(|(e, _, _)| *e == edge)
+                .map(|(_, u, v)| (u, v))
+                .unwrap();
+            assert!(
+                ((u1.distance_to(v1)) - 2.0 * u.distance_to(v)).abs() < tol::VERTEX_TOL,
+                "{deg}: the edge doubled in b's model frame"
+            );
+            assert!(near(u1 + (v1 - u1) * 0.5, mid), "{deg}: about its midpoint");
+        }
+    }
+
+    #[test]
     fn form_commands_refuse_a_parametric_family_and_other_elements() {
         let mut f = fx(30.0, false);
         let face = front(&f.s, f.b);

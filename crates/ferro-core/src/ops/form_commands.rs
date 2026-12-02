@@ -555,18 +555,18 @@ fn transform_geometry(
     )
 }
 
-/// `to` for a Form; a family instance is not taken (yet) by this command.
-fn form_only(
+/// A model-space point map `to` as a map of the target form's frame:
+/// form → model, `to`, model → form (the identity frame for a Form).
+fn in_form_frame(
     target: &Target,
-    to: Box<dyn Fn(Point3) -> Point3>,
+    to: impl Fn(Point3) -> Point3 + 'static,
 ) -> Result<Box<dyn Fn(Point3) -> Point3>, CommandError> {
-    match target {
-        Target::Form => Ok(to),
-        Target::Family { .. } => Err(err(
-            "ferro.model.not_a_form",
-            "this command edits Forms only",
-        )),
-    }
+    let to_form = target.to_form()?;
+    let to_model = match target {
+        Target::Form => Transform::IDENTITY,
+        Target::Family { frame, .. } => frame.family_to_model(),
+    };
+    Ok(Box::new(move |p| to_form.apply(to(to_model.apply(p)))))
 }
 
 impl Command for MoveGeometry {
@@ -587,8 +587,9 @@ impl Command for MoveGeometry {
 
 /// Rotate some vertices, edges or faces of a Form about an axis through
 /// `center` (SketchUp Rotate on selected geometry); connected faces stretch
-/// and bent faces fold as in [`MoveGeometry`]. `angle` in radians,
-/// counter-clockwise about `axis` (default +Z).
+/// and bent faces fold as in [`MoveGeometry`]; `element` may be an instance
+/// of a Direct family. `angle` in radians, counter-clockwise about `axis`
+/// (default +Z), all in model coordinates.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RotateGeometry {
     pub element: ElementId,
@@ -622,7 +623,7 @@ impl Command for RotateGeometry {
             tx,
             self.element,
             (&self.vertices, &self.edges, &self.faces),
-            |target| form_only(target, Box::new(move |p| t.apply(p))),
+            |target| in_form_frame(target, move |p| t.apply(p)),
         )
     }
 }
@@ -630,7 +631,7 @@ impl Command for RotateGeometry {
 /// Scale some vertices, edges or faces of a Form about `center` by `factor`
 /// (uniform) or per model axis `factors` (SketchUp Scale on selected
 /// geometry); connected faces stretch and bent faces fold as in
-/// [`MoveGeometry`].
+/// [`MoveGeometry`]; `element` may be an instance of a Direct family.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScaleGeometry {
     pub element: ElementId,
@@ -674,13 +675,10 @@ impl Command for ScaleGeometry {
             self.element,
             (&self.vertices, &self.edges, &self.faces),
             |target| {
-                form_only(
-                    target,
-                    Box::new(move |p| {
-                        let d = p - c;
-                        c + Vec3::new(d.x * sx, d.y * sy, d.z * sz)
-                    }),
-                )
+                in_form_frame(target, move |p| {
+                    let d = p - c;
+                    c + Vec3::new(d.x * sx, d.y * sy, d.z * sz)
+                })
             },
         )
     }
