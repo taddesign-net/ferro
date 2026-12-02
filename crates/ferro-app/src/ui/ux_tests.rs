@@ -1380,6 +1380,72 @@ fn ux_push_pull_by_drag() {
     assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
 }
 
+/// Editing a wall: one press, drag and release on its face converts it to
+/// Direct and pushes it (two undo steps); a 2-pixel press stays a click.
+#[test]
+#[ignore]
+fn ux_editing_a_wall_converts_on_drag() {
+    let mut h = Harness::new("wallppdrag");
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0]}),
+    ));
+    let w = selected(&h, |e| e.as_wall().is_some());
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let depth = |h: &Harness| {
+        let b = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+        b.max.y - b.min.y
+    };
+    let wb = h.app.doc().get(w).and_then(|e| e.bounding_box()).unwrap();
+    let thick = depth(&h);
+    let face = Point3::new(wb.min.x + 1800.0, wb.min.y, (wb.min.z + wb.max.z) * 0.5);
+    h.double_click(h.screen(face));
+    assert!(h.app.editing.is_some());
+    h.app.set_tool(ToolKind::PushPull);
+    h.frames(1);
+
+    let (a, b) = (h.screen(face), h.screen(face - ferro_core::Vec3::Y * 300.0));
+    h.press(a);
+    h.drag_to(a, b, 8);
+    h.release(b);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    assert_eq!(h.app.editing, Some(EditState::Form(w)), "converted");
+    assert!(h.app.doc().get(w).is_some_and(|e| e.as_form().is_some()));
+    let grown = depth(&h) - thick;
+    assert!(
+        (grown - 300.0).abs() < 25.0,
+        "thickened about 300 mm: {grown}"
+    );
+    assert!(!h.app.tool.is_active() && !h.app.tool.held());
+
+    h.app.undo();
+    assert_eq!(h.app.session.undo_name(), Some("set_geometry_source"));
+    assert!(h.app.doc().get(w).is_some_and(|e| e.as_form().is_some()));
+    assert!((depth(&h) - thick).abs() < 1e-3, "the push is undone");
+    h.app.undo();
+    assert!(h.app.doc().get(w).is_some_and(|e| e.as_wall().is_some()));
+
+    // A 2-pixel press on the parametric wall is a click: it converts and
+    // picks the face, and nothing is pushed.
+    h.app.editing = None;
+    h.app.set_tool(ToolKind::Select);
+    h.frames(1);
+    h.double_click(h.screen(face));
+    assert!(h.app.editing.is_some());
+    h.app.set_tool(ToolKind::PushPull);
+    h.frames(1);
+    let a = h.screen(face);
+    h.press(a);
+    h.drag_to(a, a + Vec2::new(0.0, -2.0), 2);
+    h.release(a + Vec2::new(0.0, -2.0));
+    assert!(h.app.tool.is_active(), "click mode: the face is picked");
+    assert_eq!(h.app.session.undo_name(), Some("set_geometry_source"));
+    assert!((depth(&h) - thick).abs() < 1e-3, "nothing pushed");
+}
+
 impl Harness {
     /// One frame with `mods` held and no events.
     fn hold_mods(&mut self, mods: Modifiers) {
