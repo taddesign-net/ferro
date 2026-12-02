@@ -14,8 +14,10 @@ Not a drawing tool; no Tab.
   floor *Add point on edge*, wall *Flip*, wall join per end, Form *Edit Form*.
 - Grips (one selected element), drag and release:
   wall ends → `set_wall`; wall mid → `move_elements`; floor vertices and
-  edge midpoints (inserts a vertex) → `set_floor`; Form bbox face arrows →
-  `scale_elements` `factors`.
+  edge midpoints (inserts a vertex) → `set_floor`; Form shape handles (one
+  triangle per planar face, at its centroid, along its outward normal; only
+  faces turned to the eye; not on facets of curved surfaces) →
+  `move_geometry { faces: [f] }`, adjacent faces stretch (ADR 0030 §3).
 
 ## Typed values (VCB)
 A length typed while a grip is held goes to the value box (not
@@ -26,7 +28,8 @@ ghost shows it, the release applies it. Esc while held drops it (M7-24.5).
 Esc cancels a drag.
 
 ## Snaps / inference
-Grip points snap like a tool point.
+Grip points snap like a tool point. Shape handles do not snap yet: the pointer
+is projected on the face's normal line; a typed value is exact (gap).
 
 ## Commands emitted
 One command on release (above).
@@ -47,7 +50,9 @@ None yet.
 
 ## Tests / acceptance
 `floor_and_form_drags_run_one_command_each`,
-`face_scale_keeps_the_opposite_face` (13 tests in the M7 work).
+`polygon_centroid_of_square_l_shape_and_degenerate`; ui-run
+`qa/ui/shape_handle_30.json` with `shape_handle_30.py --check` (30° face
+dragged 200 mm: 6 faces, 19.2 m³).
 
 ## Gaps vs free-3D principle
 Typed distance while dragging (VCB), Shift / arrow axis lock on grips,
@@ -60,5 +65,5 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 
 | Check | Result | Screenshot |
 |---|---|---|
-| Shape handle on every planar face | missing: six FormFace box grips only | `form/f34-form-selected-handles` |
-| Handle drag moves the face | missing: the top grip scales the Form (commits on release) | `form2/f35-handle-drag-top` |
+| Shape handle on every planar face | done in M7-24.8 (was: six FormFace box grips only) | `form/f34-form-selected-handles` |
+| Handle drag moves the face | done in M7-24.8: `move_geometry` on release (was: scaled the Form) | `form2/f35-handle-drag-top` |
