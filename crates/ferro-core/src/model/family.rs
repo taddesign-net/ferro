@@ -13,7 +13,7 @@ use super::{Category, ElementId, ParamValue, ParameterDataType, ParameterGroup, 
 use crate::algo::{BooleanOp, Kernel};
 use crate::geom::{polygon, predicates};
 use crate::math::{tol, Angle, Point2, Point3, QuantitySpec, Transform, UnitVec3, Vec3};
-use crate::topo::{Body, FaceSpec, VertexId};
+use crate::topo::{Body, EdgeId, FaceId, FaceSpec, VertexId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -74,6 +74,8 @@ pub mod codes {
     pub const NOT_A_FAMILY: &str = "ferro.family.not_a_family";
     /// A value of a parameter the reloaded family no longer has.
     pub const PARAMETER_DROPPED: &str = "ferro.family.parameter_dropped";
+    /// A Form command on an instance of a family that is not Direct.
+    pub const NOT_DIRECT: &str = "ferro.family.not_direct";
 }
 
 /// A family regeneration or definition problem with its stable code.
@@ -1583,7 +1585,11 @@ pub fn regenerate_family(
             solids.push(m);
         }
     }
-    let mut body = body_of(&solids)?;
+    // A Direct family's form is used as is, so its instances share its face and edge ids.
+    let mut body = match def.direct_body() {
+        Some(b) if solids.len() == 1 => b.clone(),
+        _ => body_of(&solids)?,
+    };
     let mut warnings = Vec::new();
     let host_cut_forms: Vec<&str> = match &def.host_cut {
         Some(HostCut::Forms { forms }) => forms.iter().map(String::as_str).collect(),
@@ -1841,6 +1847,38 @@ impl FamilyDefinition {
             .iter()
             .find(|f| f.name == DIRECT_FORM && !f.void)
             .and_then(|f| f.body.as_ref())
+    }
+
+    /// The face of the Direct form an instance face id names: instances of
+    /// a Direct family share its form's face ids.
+    pub fn direct_face(&self, face: FaceId) -> Option<FaceId> {
+        self.direct_body()?.face(face).ok().map(|_| face)
+    }
+
+    /// The edge of the Direct form an instance edge id names.
+    pub fn direct_edge(&self, edge: EdgeId) -> Option<EdgeId> {
+        self.direct_body()?.edge_vertices(edge).map(|_| edge)
+    }
+
+    /// Run `edit` on the Direct form's solids (family frame, mm): this
+    /// definition with the edited solids and its version raised, and what
+    /// `edit` returned. Every instance takes the shape at regeneration.
+    ///
+    /// # Errors
+    /// `ferro.family.not_direct` when the family is not Direct, an empty
+    /// result as `ferro.family.invalid_definition`, or `edit`'s own error.
+    pub fn edit_direct<T, E: From<FamilyError>>(
+        &self,
+        edit: impl FnOnce(&mut Body) -> Result<T, E>,
+    ) -> Result<(FamilyDefinition, T), E> {
+        let mut body = self
+            .direct_body()
+            .ok_or_else(|| {
+                FamilyError::new(codes::NOT_DIRECT, format!("{} is not Direct", self.name))
+            })?
+            .clone();
+        let out = edit(&mut body)?;
+        Ok((self.with_direct_body(body)?, out))
     }
 
     /// This Direct definition with its solids replaced by `body` (family

@@ -335,3 +335,57 @@ fn keys_and_loadable_categories() {
     assert!(!is_loadable(Category::Walls) && !is_loadable(Category::Columns));
     assert!(is_profile_category(Category::StructuralFraming));
 }
+
+#[test]
+fn family_direct_edit_maps_points_and_vectors_there_and_back() {
+    use crate::math::{Angle, Point3, Vec3};
+    use crate::model::FamilyInstance;
+    let v = Vec3::new(37.0, -1250.5, 812.25);
+    let q = Point3::new(-450.0, 120.0, 2100.0);
+    let ups = [None, Some(Vec3::new(0.3, -0.2, 1.0))];
+    for deg in [0.0, 30.0, 45.0, -135.0] {
+        for (flip_hand, flip_facing) in [(false, false), (true, false), (false, true), (true, true)]
+        {
+            for up in ups {
+                let fi = FamilyInstance {
+                    point: Point3::new(5.0e6, -5.0e6, 3150.0),
+                    rotation: Angle::from_deg(deg),
+                    up,
+                    flip_facing,
+                    flip_hand,
+                    host: None,
+                    geometry: Default::default(),
+                };
+                let back = fi.to_model_vector(fi.to_family_vector(v));
+                assert!(
+                    (back - v).length() < tol::VERTEX_TOL,
+                    "{deg} {flip_hand} {flip_facing}"
+                );
+                let pb = fi.to_model_point(fi.to_family_point(q));
+                assert!((pb - q).length() < tol::VERTEX_TOL);
+                let pf = fi.to_family_point(fi.to_model_point(q));
+                assert!((pf - q).length() < tol::VERTEX_TOL);
+                // Lengths survive (rigid map), flips mirror local X / Y.
+                assert!(tol::eq_len(fi.to_family_vector(v).length(), v.length()));
+                let x = fi.to_model_vector(Vec3::X);
+                let hand = crate::model::family_instance::hand_of(
+                    fi.up.unwrap_or(Vec3::Z).normalize().unwrap().as_vec(),
+                    fi.rotation,
+                );
+                let sign = if flip_hand { -1.0 } else { 1.0 };
+                assert!((x - hand * sign).length() < 1e-9);
+            }
+        }
+    }
+}
+
+#[test]
+fn family_direct_edit_refuses_a_family_that_is_not_direct() {
+    let door = basic_door().unwrap();
+    let e = door
+        .family
+        .edit_direct(|_| Ok::<(), FamilyError>(()))
+        .unwrap_err();
+    assert_eq!(e.code, codes::NOT_DIRECT);
+    assert_eq!(door.family.direct_face(crate::topo::FaceId(1)), None);
+}

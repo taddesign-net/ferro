@@ -2321,6 +2321,9 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - fn `FamilyDefinition::is_direct` — `true` when the geometry is Direct: every form is a fixed body.
 - fn `FamilyDefinition::direct_opening_size` — Width (x) and height (z) of a Direct family's host cut, else of its
 - fn `FamilyDefinition::direct_body` — The solids of a Direct family (family frame, mm).
+- fn `FamilyDefinition::direct_face` — The face of the Direct form an instance face id names: instances of
+- fn `FamilyDefinition::direct_edge` — The edge of the Direct form an instance edge id names.
+- fn `FamilyDefinition::edit_direct` — Run `edit` on the Direct form's solids (family frame, mm): this
 - fn `FamilyDefinition::with_direct_body` — This Direct definition with its solids replaced by `body` (family
 - fn `make_direct` — Make a family's geometry Direct (ADR 0030 §1, family freeform editing):
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
@@ -2337,6 +2340,12 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 
 - struct `HostReference` — Where a hosted instance sits in its host's frame.
 - struct `FamilyInstance` — A placed family type. The type is `Element::type_id`; a host that
+- fn `FamilyInstance::family_to_model` — Family frame → model, from the placement last regenerated
+- fn `FamilyInstance::to_family_point` — A model point in the family frame (mm).
+- fn `FamilyInstance::to_family_vector` — A model vector in the family frame (mm).
+- fn `FamilyInstance::to_model_point` — A family-frame point in the model (mm).
+- fn `FamilyInstance::to_model_vector` — A family-frame vector in the model (mm).
+- fn `direct_family_of` — The Direct family of instance `e`, for the Form commands that edit a
 - fn `Element::as_family_instance` — The family instance body, if this is a `FamilyInstance` element.
 - fn `reference_axis` — The reference axis rotations are measured from in the plane normal to
 - fn `hand_of` — The hand direction for a rotation about `up`.
