@@ -282,6 +282,7 @@ impl FerroApp {
         let cam = self.camera.clone();
         let origin = fc.origin;
         let mut overlay_hits = self.datum_overlay(ui, rect);
+        overlay_hits.extend(self.reference_overlay(ui, rect));
         overlay_hits.extend(self.annotation_overlay(ui, rect));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
@@ -472,6 +473,18 @@ impl FerroApp {
         self.last_snap = snap_res;
         let connector = self.connector_snap(hover, &fc, ray);
 
+        // View Cube *Orient to a Plane*: this click picks the plane, not
+        // the tool.
+        let orienting = super::view_cube::orient_pending(&ctx);
+        if orienting {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                super::view_cube::cancel_orient(&ctx);
+            } else if primary_free && resp.clicked_by(PointerButton::Primary) {
+                let datum = hover.and_then(|p| overlay_pick(&overlay_hits, p));
+                super::view_cube::orient_pick(self, &ctx, snap_res, datum);
+            }
+        }
+
         // Window (left→right: fully inside) / crossing (right→left: touching)
         // selection while no command runs.
         let mut sel_rect: Option<(Rect, bool)> = None;
@@ -589,6 +602,7 @@ impl FerroApp {
         });
         self.tool.ctrl(copy, shortcut);
         if primary_free
+            && !orienting
             && !double_click
             && resp.clicked_by(PointerButton::Primary)
             && !ctx.input(|i| i.modifiers.alt)
@@ -685,8 +699,9 @@ impl FerroApp {
             let under = under_raw;
             if double_click {
                 double_clicked = under;
-            } else if !primary_free {
-                // An edit handle has the pointer.
+            } else if !primary_free || orienting {
+                // An edit handle or an *Orient to a Plane* pick has the
+                // pointer.
             } else if resp.double_clicked_by(PointerButton::Primary)
                 || (self.tool.kind.has_methods() && raw_double)
             {
@@ -920,6 +935,7 @@ impl FerroApp {
         let mut olines: Vec<Vertex> = self.scene.cut.clone();
         olines.extend(scene::grid_lines(
             origin,
+            &axes.unwrap_or(ferro_core::geom::Plane::XY),
             cam.target,
             (cam.distance * 1.2).clamp(10_000.0, 500_000.0),
             eye,
@@ -1693,6 +1709,146 @@ mod tests {
     }
 }
 
+/// Headless runs of projection as view state (ADR 0028 §4). Ignored by
+/// default like `ui::ux_tests` (they set `FERRO_HOME`); run with
+/// `cargo test -p ferro-app ux_projection -- --ignored --test-threads=1`.
+#[cfg(test)]
+mod projection_tests {
+    use crate::app::FerroApp;
+    use crate::ui::registry::AppCommand;
+    use eframe::egui::{self, Pos2, Rect, Vec2};
+    use eframe::App as _;
+    use ferro_core::model::{Projection, ViewCamera};
+    use ferro_core::ops::view_commands::{CreateView, ViewTypeName};
+
+    struct Harness {
+        ctx: egui::Context,
+        app: FerroApp,
+        frame: eframe::Frame,
+        time: f64,
+        home: std::path::PathBuf,
+    }
+
+    impl Harness {
+        fn new(tag: &str) -> Harness {
+            let home =
+                std::env::temp_dir().join(format!("ferro-ux-proj-{tag}-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&home);
+            std::env::set_var("FERRO_HOME", &home);
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            app.new_document();
+            let mut h = Harness {
+                ctx,
+                app,
+                frame: eframe::Frame::_new_kittest(),
+                time: 0.0,
+                home,
+            };
+            h.frames(3);
+            h
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.time += 0.05;
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                    time: Some(self.time),
+                    ..Default::default()
+                };
+                let (app, frame) = (&mut self.app, &mut self.frame);
+                let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+                out.textures_delta.clear();
+            }
+        }
+
+        fn view_projection(&self) -> Option<Projection> {
+            let v = self.app.active_view()?;
+            Some(self.app.doc().get(v)?.as_view()?.camera.projection)
+        }
+    }
+
+    impl Drop for Harness {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.home);
+        }
+    }
+
+    /// The toggle is one `set_view` of the view's projection: the camera
+    /// keeps its target and distance, the view saves `parallel`, one undo
+    /// brings perspective back. A new 3D view starts orthographic.
+    #[test]
+    #[ignore]
+    fn ux_projection_toggle_is_one_view_change() {
+        let mut h = Harness::new("toggle");
+        assert!(!h.app.camera.parallel);
+        let (target, distance) = (h.app.camera.target, h.app.camera.distance);
+        let undo_before = h.app.undo_list().len();
+        h.app.run_app_command(AppCommand::Parallel);
+        h.frames(3);
+        assert!(h.app.camera.parallel);
+        assert!(h.app.camera.target.distance_to(target) < 1e-6);
+        assert!((h.app.camera.distance - distance).abs() < 1e-6);
+        assert_eq!(h.view_projection(), Some(Projection::Parallel));
+        assert_eq!(h.app.undo_list().len(), undo_before + 1, "one undo step");
+        h.app.undo();
+        h.frames(3);
+        assert!(!h.app.camera.parallel, "undo restores perspective");
+        // New 3D view: orthographic.
+        h.app.redo();
+        h.frames(2);
+        h.app.run_app_command(AppCommand::Parallel);
+        h.frames(2);
+        assert!(!h.app.camera.parallel);
+        h.app.run_app_command(AppCommand::New3dView);
+        h.frames(3);
+        assert!(h.app.camera.parallel, "a new 3D view is orthographic");
+        assert_eq!(h.view_projection(), Some(Projection::Parallel));
+    }
+
+    /// Plan views are orthographic only: the toggle is disabled with the
+    /// reason and refuses, and nothing is written.
+    #[test]
+    #[ignore]
+    fn ux_projection_plan_views_stay_orthographic() {
+        let mut h = Harness::new("plan");
+        let lv = ferro_core::AnyCommand::from_tool(
+            "create_level",
+            &serde_json::json!({"name": "L1", "elevation": 0}),
+        )
+        .expect("create_level");
+        assert!(h.app.run(lv));
+        let level = h.app.doc().levels().first().map(|e| e.id).expect("a level");
+        let z = 0.0;
+        let mut cmd = CreateView::view_3d("Plan", ViewCamera::plan(0.0, 0.0, z));
+        cmd.view_type = ViewTypeName::PlanView;
+        cmd.level = Some(level);
+        cmd.view_range = Some(Box::default());
+        assert!(h.app.run(cmd.into()));
+        let plan = h
+            .app
+            .doc()
+            .views()
+            .iter()
+            .find(|e| e.label() == "Plan")
+            .map(|e| e.id)
+            .expect("plan view");
+        h.app.activate_view(plan);
+        h.frames(3);
+        assert!(h.app.camera.parallel);
+        assert_eq!(
+            AppCommand::Parallel.available(&h.app),
+            Err(crate::app::views::ORTHOGRAPHIC_ONLY)
+        );
+        let undo_before = h.app.undo_list().len();
+        assert!(!h.app.set_projection(false));
+        h.frames(2);
+        assert!(h.app.camera.parallel);
+        assert_eq!(h.app.undo_list().len(), undo_before, "nothing written");
+    }
+}
+
 /// Headless runs of the camera tools through the app's frames. Ignored by
 /// default like `ui::ux_tests` (they set `FERRO_HOME`); run with
 /// `cargo test -p ferro-app ux_camera -- --ignored --test-threads=1`.
@@ -1843,7 +1999,7 @@ mod camera_tool_tests {
         // Where the window's right edge meets the box top's depth.
         let fc0 = h.app.frame_camera(rect);
         let edge_ray = fc0.ray([c.x + half.x, c.y]);
-        let (_, _, f) = before.basis();
+        let f = -before.axes().2;
         let t = (aim - edge_ray.origin).dot(f) / edge_ray.dir.as_vec().dot(f);
         let edge = edge_ray.at(t);
         h.drag(c - half, c + half, 6);
@@ -1902,7 +2058,7 @@ mod camera_tool_tests {
 
         h.app.run_app_command(AppCommand::Camera(CameraTool::Walk));
         let eye = h.app.camera.eye();
-        let (_, _, f) = h.app.camera.basis();
+        let f = -h.app.camera.axes().2;
         h.step(vec![Event::PointerMoved(c)]);
         h.button(c, true);
         h.step(vec![Event::PointerMoved(c - Vec2::new(0.0, 100.0))]);

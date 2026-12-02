@@ -1,0 +1,708 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-home-30deg"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top_front_right"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-corner"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:front"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-front-0deg-face-on"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top_front"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-edge-45deg"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": {
+    "drawn": "view_cube:front_right"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "06-hover-edge"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:front"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:turn:right"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "07-triangle-right"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:turn:up"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "08-triangle-up-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:turn:down"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "09-triangle-down-front"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:roll:cw"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "10-roll-cw"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:roll:ccw"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "11-roll-ccw-upright"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:compass:e"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "12-compass-east"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "drawn": "view_cube:compass:e",
+    "offset": [
+     0,
+     0
+    ]
+   },
+   "to": {
+    "drawn": "view_cube:compass:e",
+    "offset": [
+     40,
+     0
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "13-ring-drag"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:orbit:revit"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "14-switch-revit"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:orbit:sketchup"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "15-context-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:orthographic"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "16-orthographic"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:perspective"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "17-perspective"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:set_view_as_front"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "18-set-view-as-front"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:reset_front"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "19-reset-front"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:orient_to_a_direction"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "20-direction-submenu"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:dir:bottom_front_left"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "21-oriented-bottom-front-left"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:menu"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:go_home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "22-go-home"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:save_view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "key",
+   "name": "A",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "text",
+   "text": "Cube Saved"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "screenshot",
+   "name": "23-save-view-name"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "24-saved-view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:top"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:orient_to_view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "25-orient-to-view-submenu"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:view:cube_saved"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "26-oriented-to-saved-view"
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:lock_to_selection"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:front"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "27-locked-front-frames-selection"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:front"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:lock_to_selection"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:front"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:set_current_view_as_home"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "28-set-home"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:front"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:orient_to_a_plane"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "29-orient-plane-prompt"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "30-oriented-to-plane"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:front"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:show_compass"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "31-compass-hidden"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:front"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:show_compass"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:front"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:options"
+  },
+  {
+   "do": "wait_frames",
+   "n": 40
+  },
+  {
+   "do": "screenshot",
+   "name": "32-options"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
