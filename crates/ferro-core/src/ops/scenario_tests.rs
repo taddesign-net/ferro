@@ -499,7 +499,7 @@ impl Fx {
 #[test]
 fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
     let mut f = Fx::new();
-    let (wall, door, floor, bx, sheet, arc) = (f.wall, f.door, f.floor, f.bx, f.sheet, f.arc);
+    let (wall, floor, bx, sheet, arc) = (f.wall, f.floor, f.bx, f.sheet, f.arc);
     let (l1, l2, mat, wt, ft) = (f.l1, f.l2, f.mat, f.wt, f.ft);
     let bx_top = f.top(bx);
     let floor_side = f.side(floor, Vec3::X);
@@ -798,11 +798,6 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "set_geometry_source",
             json!({"element": l1, "source": "direct"}),
             "ferro.model.no_geometry",
-        ),
-        (
-            "set_geometry_source",
-            json!({"element": door, "source": "direct"}),
-            "ferro.model.hosted_opening",
         ),
         (
             "set_geometry_source",

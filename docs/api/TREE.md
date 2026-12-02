@@ -2328,6 +2328,14 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - fn `FamilyCache::new` — An empty cache.
 - fn `FamilyCache::regenerate` — [`regenerate_family`] through the cache.
 - fn `FamilyCache::hits` — How many calls were answered from the cache.
+- const `DIRECT_FORM` — Name of the fixed form that holds a Direct family's solids.
+- const `DIRECT_CUT_FORM` — Name of the fixed void form that holds a Direct family's `forms` host cut.
+- struct `DirectFamily` — A family whose geometry became Direct ([`make_direct`]).
+- fn `FamilyDefinition::is_direct` — `true` when the geometry is Direct: every form is a fixed body.
+- fn `FamilyDefinition::direct_opening_size` — Width (x) and height (z) of a Direct family's host cut, else of its
+- fn `FamilyDefinition::direct_body` — The solids of a Direct family (family frame, mm).
+- fn `FamilyDefinition::with_direct_body` — This Direct definition with its solids replaced by `body` (family
+- fn `make_direct` — Make a family's geometry Direct (ADR 0030 §1, family freeform editing):
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
 - const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
@@ -2347,6 +2355,7 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 - fn `hand_of` — The hand direction for a rotation about `up`.
 - fn `rotation_of` — The rotation about `up` that gives `hand`.
 - struct `InstanceLocation` — A resolved placement: the derived fields and the world transform.
+- fn `instances_of` — The instances of every type of `family`, in id order (the count shown
 - fn `offset_of` — `ferro.family.offset` of an instance (mm): its own value, else the
 - fn `face_plane` — The plane of a planar face of `body`.
 - fn `resolve_placement` — Resolve where an instance sits now (ADR 0013 §4). `host_body` gives the
@@ -3217,6 +3226,7 @@ Foundation commands (ADR 0015 §5): `create_foundation_type`, `set_foundation_ty
 Switching an element's geometry source (ADR 0004 §1, ADR 0030 §1): freeze a parametric element into directly edited geometry, or recognise a directly edited wall / floor shape as parametric again. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - struct `SetGeometrySource` — Change where an element's geometry comes from.
+- fn `can_convert_to_direct` — Whether the element can convert to direct geometry (`set_geometry_source` direct).
 - struct `RecognisedWall` — A straight wall recognised from a solid.
 - struct `RecognisedFloor` — A floor recognised from a solid.
 - fn `recognise_wall` — Recognise a straight wall: a box with horizontal top and bottom and a

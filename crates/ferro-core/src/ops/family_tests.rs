@@ -558,3 +558,159 @@ fn undo_restores_exact_documents_for_family_commands() {
     assert_eq!(*s.doc(), before);
     let _ = ElementBody::FamilyType(crate::model::FamilyType { family: f });
 }
+
+#[test]
+fn a_door_family_made_direct_and_pushed_changes_every_instance_in_one_undo_step() {
+    let (mut s, _, wall) = fixture();
+    let mut pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+    pkg["family"]["parameters"].as_array_mut().unwrap().push(
+        json!({"name": "Fire rating", "key": "family.fire_rating", "scope": "type",
+                     "data_type": "text", "default": "EI 30"}),
+    );
+    let (f, t) = load(&mut s, pkg);
+    let place = |s: &mut Session, x: f64| {
+        id(&run(
+            s,
+            "place_family_instance",
+            json!({"type": t[0], "point": p(x, 0.0, 0.0), "host": {"element": wall}}),
+        ))
+    };
+    let (a, b) = (place(&mut s, 1500.0), place(&mut s, 4000.0));
+    assert_eq!(
+        crate::model::family_instance::instances_of(s.doc(), f),
+        vec![a, b]
+    );
+    let def = |s: &Session| s.doc().get(f).unwrap().as_family().unwrap().family.clone();
+    let vol = |s: &Session, e: ElementId| instance(s, e).geometry.volume();
+    let parametric = def(&s);
+    let (va, vb) = (vol(&s, a), vol(&s, b));
+    let depth = s.undo_depth();
+
+    let o = run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let changed: Vec<ElementId> = serde_json::from_value(o.output["changed"].clone()).unwrap();
+    assert_eq!(changed, vec![f, a, b]);
+    let direct = def(&s);
+    assert!(direct.is_direct() && !parametric.is_direct());
+    assert_eq!(
+        (direct.uid, &direct.name),
+        (parametric.uid, &parametric.name)
+    );
+    assert!(direct.parameter("Width").is_none() && direct.parameter("Inset").is_none());
+    assert!(direct.parameter("Fire rating").is_some() && direct.parameter("Offset").is_some());
+    assert!(tol::eq_len(vol(&s, a), va) && tol::eq_len(vol(&s, b), vb));
+    for e in [a, b] {
+        assert_eq!(s.doc().get(e).unwrap().type_id, Some(t[0]));
+    }
+    assert_eq!(s.undo_depth(), depth + 1, "the conversion is one undo step");
+    // Converting again changes nothing.
+    let o = run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": b, "source": "direct"}),
+    );
+    assert_eq!(o.output["changed"], json!([]));
+
+    // Finish: the edited body saved back through a reload, one undo step.
+    let mut body = direct.direct_body().unwrap().clone();
+    let face = body
+        .face_ids()
+        .find(|&fc| {
+            body.face_normal(fc)
+                .is_ok_and(|n| tol::eq_len(n.as_vec().dot(crate::math::Vec3::Y), 1.0))
+        })
+        .unwrap();
+    crate::algo::push_pull_face(&mut body, face, 50.0).unwrap();
+    let edited = direct.with_direct_body(body).unwrap();
+    let catalog = s.doc().get(f).unwrap().as_family().unwrap().catalog.clone();
+    let pkg = family::FamilyPackage {
+        family: edited.clone(),
+        types: catalog,
+    };
+    run(&mut s, "load_family", json!({"family": pkg, "types": []}));
+    assert!(vol(&s, a) > va + 1.0 && vol(&s, b) > vb + 1.0);
+    assert!(tol::eq_len(vol(&s, a), vol(&s, b)));
+    assert_eq!(def(&s), edited);
+    assert!(s.doc().get(a).unwrap().as_family_instance().is_some());
+    s.undo();
+    assert_eq!(def(&s), direct);
+    assert!(tol::eq_len(vol(&s, a), va));
+    while s.undo_depth() > depth {
+        s.undo();
+    }
+    assert_eq!(def(&s), parametric);
+    assert!(tol::eq_len(vol(&s, a), va));
+}
+
+#[test]
+fn make_direct_drops_geometry_parameters_and_keeps_direct_families() {
+    let pkg = family::basic_door().unwrap();
+    let fam = family::Family {
+        family: pkg.family,
+        catalog: pkg.types,
+    };
+    let d = family::make_direct(&fam, &Default::default(), None).unwrap();
+    assert!(d.dropped.contains(&"Width".to_string()));
+    assert!(d
+        .family
+        .catalog
+        .iter()
+        .all(|t| !t.values.contains_key("Width")));
+    let again = family::make_direct(&d.family, &Default::default(), None).unwrap();
+    assert_eq!(again.family, d.family);
+    assert!(again.dropped.is_empty());
+    let e = fam
+        .family
+        .with_direct_body(crate::topo::Body::default())
+        .unwrap_err();
+    assert_eq!(e.code, codes::INVALID_DEFINITION);
+}
+
+#[test]
+fn doors_of_a_direct_family_are_placed_resized_and_checked_by_its_geometry() {
+    let (mut s, _, wall) = fixture();
+    let door = |s: &mut Session, at: f64, extra: Value| {
+        let mut args = json!({"wall": wall, "kind": "door", "position": at});
+        args.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        try_run(s, "create_opening", args)
+    };
+    let a = id(&door(&mut s, 1500.0, json!({})).unwrap());
+    run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let o = door(&mut s, 4000.0, json!({})).unwrap();
+    let b = id(&o);
+    let size =
+        |s: &Session, e| crate::model::opening::opening_size(s.doc(), s.doc().get(e).unwrap());
+    let sb = size(&s, b).unwrap();
+    assert!(tol::eq_len(sb.width, 900.0) && tol::eq_len(sb.height, 2100.0));
+    assert!(tol::eq_len(sb.position, 4000.0));
+    assert_eq!(size(&s, a).unwrap().width, sb.width);
+    assert!(instance(&s, b).geometry.volume() > 1.0);
+
+    let snap = snapshot(&s);
+    let e = door(&mut s, 2500.0, json!({"width": 1000})).unwrap_err();
+    assert_eq!(e[0].code, codes::PARAMETER_DROPPED);
+    let e = try_run(&mut s, "set_opening", json!({"opening": b, "height": 2000})).unwrap_err();
+    assert_eq!(e[0].code, codes::PARAMETER_DROPPED);
+    assert_eq!(snapshot(&s), snap);
+    run(
+        &mut s,
+        "set_opening",
+        json!({"opening": b, "position": 4200}),
+    );
+    assert!(tol::eq_len(size(&s, b).unwrap().position, 4200.0));
+    assert!(try_run(
+        &mut s,
+        "create_opening",
+        json!({"wall": wall, "kind": "door", "position": 4300})
+    )
+    .is_err());
+}
