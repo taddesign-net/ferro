@@ -2979,6 +2979,9 @@ const TYPE: Elsewhere = Elsewhere::Panel("Type");
 const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 
 #[cfg_attr(not(test), allow(dead_code))]
+const GUIDES_GAP: Elsewhere =
+    Elsewhere::Gap("M7-24.10 Tape guides and Protractor create reference lines and points");
+#[cfg_attr(not(test), allow(dead_code))]
 const MEP_TOOLS_GAP: Elsewhere =
     Elsewhere::Gap("M7-14.14 MEP drawing tools: Connect Into, method 4 (ADR 0019 §12)");
 
@@ -3096,6 +3099,8 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
+    ("create_reference_line", GUIDES_GAP),
+    ("create_reference_point", GUIDES_GAP),
     (
         "create_mep_system",
         Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),
