@@ -1297,6 +1297,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.model.not_a_form",
         ),
         (
+            "rotate_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0), "axis": p(0.0,0.0,0.0), "angle": 0.5}),
+            "ferro.geom.degenerate",
+        ),
+        (
+            "rotate_geometry",
+            json!({"element": bx, "center": p(0.0,0.0,0.0), "angle": 0.5}),
+            "ferro.ops.nothing_selected",
+        ),
+        (
+            "scale_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0), "factor": 0.0}),
+            "ferro.ops.invalid_scale",
+        ),
+        (
+            "scale_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0)}),
+            "ferro.ops.invalid_scale",
+        ),
+        (
             "scale_elements",
             json!({"elements": [bx], "center": p(0.0,0.0,0.0)}),
             "ferro.ops.invalid_scale",
@@ -1896,6 +1916,13 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
     let bx_top = f.top(f.bx);
     let wall_top = f.top(f.wall);
     let bx_edge = geometry(&f.s, f.bx).edges().next().expect("edge").0;
+    let top_pts = geometry(&f.s, f.bx).face_points(bx_top).expect("top");
+    let n = top_pts.len() as f64;
+    let top_mid = p(
+        top_pts.iter().map(|q| q.x).sum::<f64>() / n,
+        top_pts.iter().map(|q| q.y).sum::<f64>() / n,
+        top_pts[0].z,
+    );
     let (stair_t, railing_t) = (type_of(f, f.stair), type_of(f, f.railing));
     vec![
         (
@@ -2024,6 +2051,14 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "move_geometry",
             json!({"element": f.bx, "faces": [bx_top], "vector": p(0.0, 0.0, 100.0)}),
+        ),
+        (
+            "rotate_geometry",
+            json!({"element": f.bx, "faces": [bx_top], "center": top_mid, "angle": 0.1}),
+        ),
+        (
+            "scale_geometry",
+            json!({"element": f.bx, "faces": [bx_top], "center": top_mid, "factor": 1.1}),
         ),
         (
             "scale_elements",

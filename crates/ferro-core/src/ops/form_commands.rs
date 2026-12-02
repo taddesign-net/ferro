@@ -5,7 +5,7 @@ use super::commands::{Command, CommandOutput};
 use super::{CommandError, Transaction};
 use crate::algo::{imprint_curves, imprint_face, BooleanOp};
 use crate::geom::{polygon, CurveChain, Plane};
-use crate::math::{tol, Length, Point3, Transform, UnitVec3, Vec3};
+use crate::math::{tol, Angle, Length, Point3, Transform, UnitVec3, Vec3};
 use crate::model::{Category, ElementBody, ElementId, Form};
 use crate::topo::{Body, EdgeId, FaceId, FaceSpec, VertexId};
 use serde::{Deserialize, Serialize};
@@ -292,7 +292,8 @@ impl Command for OffsetFace {
 // ------------------------------------------------------------------ stretch
 
 /// Move some vertices, edges or faces of a Form (SketchUp Move on selected
-/// geometry): connected faces stretch. Faces must stay planar.
+/// geometry): connected faces stretch, and a face bent out of its plane folds
+/// into flat pieces joined by soft edges (ADR 0030 §6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MoveGeometry {
     pub element: ElementId,
@@ -336,58 +337,196 @@ pub fn geometry_vertices(
     Ok(set)
 }
 
+/// Move the picked vertices of a Form to `to(point)`, fold bent faces into
+/// soft-edged pieces, and refuse a result that collapses a face, crosses
+/// itself or turns the solid inside out. Shared by `move_geometry`,
+/// `rotate_geometry` and `scale_geometry`.
+fn transform_geometry(
+    tx: &mut Transaction,
+    element: ElementId,
+    picked: (&[VertexId], &[EdgeId], &[FaceId]),
+    to: impl Fn(Point3) -> Point3,
+) -> Result<CommandOutput, CommandError> {
+    let mut body = form_body(tx, element)?;
+    let set = geometry_vertices(&body, picked.0, picked.1, picked.2).map_err(|e| e.on(element))?;
+    if set.is_empty() {
+        return Err(err(
+            "ferro.ops.nothing_selected",
+            "give vertices, edges or faces",
+        ));
+    }
+    let before = body.clone();
+    let moves: Vec<(VertexId, Point3)> = set
+        .iter()
+        .map(|v| {
+            let p = body
+                .point(*v)
+                .ok_or_else(|| err("ferro.topo.not_found", format!("vertex {v}")))?;
+            Ok((*v, to(p)))
+        })
+        .collect::<Result<_, CommandError>>()?;
+    body.move_vertices(&moves)?;
+    let lineage = body.fold_bent_faces(&before).map_err(|e| match e {
+        crate::topo::TopoError::NonPlanarFace(_) => err(
+            "ferro.geom.not_planar",
+            "this edit would bend a face that cannot fold (a face with holes); move whole faces or edges in their plane",
+        )
+        .on(element),
+        e => CommandError::from(e).on(element),
+    })?;
+    // Every face must stay flat and keep a positive area.
+    let mut touched = BTreeSet::new();
+    for f in body.face_ids().collect::<Vec<_>>() {
+        let pts = body.face_points(f)?;
+        let Some(n) = polygon::polygon_normal(&pts) else {
+            return Err(err("ferro.geom.degenerate", "a face would collapse").on(element));
+        };
+        let plane = Plane::from_origin_normal(pts[0], n);
+        if pts
+            .iter()
+            .any(|p| plane.signed_distance_to(*p).abs() > tol::VERTEX_TOL)
+        {
+            return Err(err(
+                "ferro.geom.not_planar",
+                "this edit would bend a curved face; move whole faces or edges in their plane",
+            )
+            .on(element));
+        }
+        let face = body.face(f)?;
+        if std::iter::once(face.outer)
+            .chain(face.holes.iter().copied())
+            .any(|l| body.loop_vertices(l).iter().any(|v| set.contains(v)))
+        {
+            touched.insert(f);
+        }
+    }
+    body.check_faces_apart(&touched).map_err(|e| {
+        err(
+            e.code(),
+            format!("this edit would make the solid cross itself: {e}"),
+        )
+        .on(element)
+    })?;
+    if before.is_closed() && body.volume() <= 0.0 {
+        return Err(err(
+            "ferro.algo.collapse",
+            "this edit turns the solid inside out",
+        )
+        .on(element));
+    }
+    store(tx, element, body)?;
+    let folded: Vec<FaceId> = lineage.created_ids().collect();
+    Ok(
+        json!({"element": element, "moved_vertices": set.len(), "folded_faces": folded, "lineage": lineage}),
+    )
+}
+
 impl Command for MoveGeometry {
     const NAME: &'static str = "move_geometry";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let mut body = form_body(tx, self.element)?;
-        let set = geometry_vertices(&body, &self.vertices, &self.edges, &self.faces)
-            .map_err(|e| e.on(self.element))?;
-        if set.is_empty() {
-            return Err(err(
-                "ferro.ops.nothing_selected",
-                "give vertices, edges or faces",
-            ));
+        let v = self.vector;
+        transform_geometry(
+            tx,
+            self.element,
+            (&self.vertices, &self.edges, &self.faces),
+            |p| p + v,
+        )
+    }
+}
+
+/// Rotate some vertices, edges or faces of a Form about an axis through
+/// `center` (SketchUp Rotate on selected geometry); connected faces stretch
+/// and bent faces fold as in [`MoveGeometry`]. `angle` in radians,
+/// counter-clockwise about `axis` (default +Z).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RotateGeometry {
+    pub element: ElementId,
+    #[serde(default)]
+    pub vertices: Vec<VertexId>,
+    #[serde(default)]
+    pub edges: Vec<EdgeId>,
+    #[serde(default)]
+    pub faces: Vec<FaceId>,
+    pub center: Point3,
+    /// Axis direction (any length); `None` = +Z.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<Vec3>,
+    pub angle: Angle,
+}
+
+impl Command for RotateGeometry {
+    const NAME: &'static str = "rotate_geometry";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let axis = match self.axis {
+            None => UnitVec3::Z,
+            Some(a) => a
+                .normalize()
+                .ok_or_else(|| err("ferro.geom.degenerate", "the rotation axis has no length"))?,
+        };
+        if !self.angle.rad().is_finite() {
+            return Err(err("ferro.geom.degenerate", "the angle is not a number"));
         }
-        let before = body.clone();
-        let moves: Vec<(VertexId, Point3)> = set
-            .iter()
-            .map(|v| {
-                Ok((
-                    *v,
-                    body.point(*v)
-                        .ok_or_else(|| err("ferro.topo.not_found", format!("vertex {v}")))?
-                        + self.vector,
-                ))
-            })
-            .collect::<Result<_, CommandError>>()?;
-        body.move_vertices(&moves)?;
-        // Every face must stay flat and keep a positive area.
-        for f in body.face_ids().collect::<Vec<_>>() {
-            let pts = body.face_points(f)?;
-            let Some(n) = polygon::polygon_normal(&pts) else {
-                return Err(err("ferro.geom.degenerate", "a face would collapse").on(self.element));
-            };
-            let plane = Plane::from_origin_normal(pts[0], n);
-            if pts
-                .iter()
-                .any(|p| plane.signed_distance_to(*p).abs() > tol::VERTEX_TOL)
-            {
-                return Err(err(
-                    "ferro.geom.not_planar",
-                    "this move would bend a face; move whole faces or edges in their plane",
-                )
-                .on(self.element));
-            }
-        }
-        if before.is_closed() && body.volume() <= 0.0 {
-            return Err(err(
-                "ferro.algo.collapse",
-                "this move turns the solid inside out",
-            )
-            .on(self.element));
-        }
-        store(tx, self.element, body)?;
-        Ok(json!({"element": self.element, "moved_vertices": set.len()}))
+        let t = Transform::rotation(self.center, axis, self.angle);
+        transform_geometry(
+            tx,
+            self.element,
+            (&self.vertices, &self.edges, &self.faces),
+            |p| t.apply(p),
+        )
+    }
+}
+
+/// Scale some vertices, edges or faces of a Form about `center` by `factor`
+/// (uniform) or per model axis `factors` (SketchUp Scale on selected
+/// geometry); connected faces stretch and bent faces fold as in
+/// [`MoveGeometry`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScaleGeometry {
+    pub element: ElementId,
+    #[serde(default)]
+    pub vertices: Vec<VertexId>,
+    #[serde(default)]
+    pub edges: Vec<EdgeId>,
+    #[serde(default)]
+    pub faces: Vec<FaceId>,
+    pub center: Point3,
+    #[serde(default)]
+    pub factor: Option<f64>,
+    #[serde(default)]
+    pub factors: Option<[f64; 3]>,
+}
+
+/// The three scale factors of `factor` / `factors`, refused when missing,
+/// zero or not finite (`ferro.ops.invalid_scale`).
+fn scale_factors(factor: Option<f64>, factors: Option<[f64; 3]>) -> Result<[f64; 3], CommandError> {
+    let f = match (factors, factor) {
+        (Some(f), _) => f,
+        (None, Some(f)) => [f, f, f],
+        _ => return Err(err("ferro.ops.invalid_scale", "give factor or factors")),
+    };
+    if f.iter().any(|x| !x.is_finite() || x.abs() < 1e-6) {
+        return Err(err(
+            "ferro.ops.invalid_scale",
+            "scale factors must be non-zero",
+        ));
+    }
+    Ok(f)
+}
+
+impl Command for ScaleGeometry {
+    const NAME: &'static str = "scale_geometry";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let [sx, sy, sz] = scale_factors(self.factor, self.factors)?;
+        let c = self.center;
+        transform_geometry(
+            tx,
+            self.element,
+            (&self.vertices, &self.edges, &self.faces),
+            |p| {
+                let d = p - c;
+                c + Vec3::new(d.x * sx, d.y * sy, d.z * sz)
+            },
+        )
     }
 }
 
@@ -407,20 +546,7 @@ pub struct ScaleElements {
 impl Command for ScaleElements {
     const NAME: &'static str = "scale_elements";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let [sx, sy, sz] = match (self.factors, self.factor) {
-            (Some(f), _) => f,
-            (None, Some(f)) => [f, f, f],
-            _ => return Err(err("ferro.ops.invalid_scale", "give factor or factors")),
-        };
-        if [sx, sy, sz]
-            .iter()
-            .any(|f| !f.is_finite() || f.abs() < 1e-6)
-        {
-            return Err(err(
-                "ferro.ops.invalid_scale",
-                "scale factors must be non-zero",
-            ));
-        }
+        let [sx, sy, sz] = scale_factors(self.factor, self.factors)?;
         let c = self.center.to_vec();
         let t = Transform::translation(-c)
             .then(&Transform {

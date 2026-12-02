@@ -1851,7 +1851,10 @@ Exact geometric predicates (D-53). Every topological decision (left / right, ins
 - fn `points_are_collinear` — Exact: are all points on one line (or all coincident)? Such an outline
 - fn `polygons_touch` — Exact: do two closed polygons share at least one point (an edge of one
 - fn `polygons_touch_boundary` — Exact: does an edge of closed polygon `a` touch an edge of closed
+- fn `point_in_triangle` — Exact point-in-triangle test in 2D, boundary included.
 - fn `triangle_is_degenerate` — Exact: is the triangle degenerate (its three points collinear or
+- fn `segment_meets_triangle` — Exact: does the closed segment `p q` meet the closed triangle `t`?
+- fn `coplanar_same_side` — Exact: are `u, v, a, c` coplanar with `a` and `c` strictly on the same
 - fn `triangles_intersect` — Exact triangle–triangle intersection test (D-53): `true` when the two
 - fn `point_in_polygon` — Exact point-in-polygon (crossing number with exact orientation tests).
 - fn `signed_area2` — Twice the signed area of a 2D polygon (positive = counter-clockwise).
@@ -3209,6 +3212,8 @@ SketchUp-style editing of Forms (milestone 4): drawing on faces, circles, offset
 - fn `inset_polygon` — Inset a planar polygon (counter-clockwise about `normal`) by `d`.
 - struct `MoveGeometry` — Move some vertices, edges or faces of a Form (SketchUp Move on selected
 - fn `geometry_vertices` — Vertices of the given edges and faces (plus explicit vertices).
+- struct `RotateGeometry` — Rotate some vertices, edges or faces of a Form about an axis through
+- struct `ScaleGeometry` — Scale some vertices, edges or faces of a Form about `center` by `factor`
 - struct `ScaleElements` — Scale Forms about `center` by `factor` (uniform) or per axis `factors`.
 - struct `EraseEdges` — Erase edges of a Form. An edge between two faces in the same plane merges
 - struct `EraseFaces` — Erase faces of a Form (the Form becomes open, like deleting a face in
@@ -3555,6 +3560,11 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 
 - enum `TopoError` — Topological failures. Codes are stable (`ferro.topo.*`).
 - fn `TopoError::code`
+
+### `ferro_core::topo::fold`
+
+- fn `Body::fold_bent_faces` — Fold every planar face whose points no longer lie in one plane into
+- fn `Body::check_faces_apart` — Exact check that the `faces` meet every other face only along shared
 
 ### `ferro_core::topo::ids`
 

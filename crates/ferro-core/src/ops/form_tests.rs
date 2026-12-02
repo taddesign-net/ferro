@@ -162,15 +162,301 @@ fn move_geometry_stretches_and_refuses_bending() {
     )
     .unwrap();
     body(&s, e).validate_solid().unwrap();
-    // Moving one corner up would bend faces.
+    // Moving one corner up bends the top and one side: both fold (D3).
     let b = body(&s, e);
+    let n = b.face_count();
     let v = b.vertices().find(|(_, p)| p.z > 1400.0).unwrap().0;
+    run(
+        &mut s,
+        "move_geometry",
+        json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":300}}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert!(b.face_count() > n);
+}
+
+// ------------------------------------------------- fold, rotate, scale (M7-24.7)
+
+/// Box placements: rotation about Z through the origin (degrees), then a shift.
+fn frames() -> Vec<(f64, [f64; 3])> {
+    let mut v = Vec::new();
+    for a in [0.0, 30.0, 45.0] {
+        for shift in [[0.0; 3], [5_000_000.0, 3_000_000.0, 100.0]] {
+            v.push((a, shift));
+        }
+    }
+    v
+}
+
+fn placed(s: &mut Session, (a, shift): (f64, [f64; 3])) -> ElementId {
+    let e = boxed(s);
+    run(
+        s,
+        "rotate_elements",
+        json!({"elements": [e], "center": {"x":0,"y":0,"z":0}, "angle": a.to_radians()}),
+    )
+    .unwrap();
+    run(
+        s,
+        "move_elements",
+        json!({"elements": [e], "vector": {"x": shift[0], "y": shift[1], "z": shift[2]}}),
+    )
+    .unwrap();
+    e
+}
+
+fn top_vertex(b: &Body) -> crate::topo::VertexId {
+    // Any top corner: highest z, then lowest x + y for a fixed pick.
+    b.vertices()
+        .filter(|(_, p)| b.vertices().all(|(_, q)| q.z <= p.z + 1e-6))
+        .min_by(|(_, p), (_, q)| (p.x + p.y).total_cmp(&(q.x + q.y)))
+        .unwrap()
+        .0
+}
+
+fn pt(p: crate::math::Point3) -> Value {
+    json!({"x": p.x, "y": p.y, "z": p.z})
+}
+
+#[test]
+fn vertex_move_on_a_box_top_folds_into_two_triangles() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let v = top_vertex(&b);
+        let o = run(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":300}}),
+        )
+        .unwrap_or_else(|f| panic!("{fr:?}: {f:?}"));
+        let b = body(&s, e);
+        b.validate_solid().unwrap();
+        // The top folds into two triangles; the sides through the corner stay flat.
+        assert_eq!(b.face_count(), 7, "{fr:?}");
+        let folded = o.output["folded_faces"].as_array().unwrap();
+        assert_eq!(folded.len(), 1, "{fr:?}");
+        let new: FaceId = serde_json::from_value(folded[0].clone()).unwrap();
+        let tops: Vec<FaceId> = b
+            .face_ids()
+            .filter(|f| b.face_normal(*f).unwrap().as_vec().z > 0.5)
+            .collect();
+        assert_eq!(tops.len(), 2, "{fr:?}");
+        assert!(tops.contains(&new));
+        for f in &tops {
+            assert_eq!(b.face_points(*f).unwrap().len(), 3, "{fr:?}");
+        }
+        // Soft edge: both triangles share one smooth group.
+        let g: Vec<Option<u32>> = tops
+            .iter()
+            .map(|f| b.face(*f).unwrap().smooth_group)
+            .collect();
+        assert!(g[0].is_some() && g[0] == g[1], "{fr:?}");
+        // The moved corner is cut off: the other triangle stays level.
+        assert!(tops
+            .iter()
+            .any(|f| b.face_normal(*f).unwrap().as_vec().z > 1.0 - 1e-9));
+        // 4 × 3 m box, 1 m high, plus a 6 m² triangle rising to 300 mm.
+        let want = 1.2e10 + 6.0e6 * 100.0;
+        assert!((b.volume() - want).abs() < 1e3, "{fr:?}: {}", b.volume());
+        // One undo step restores the box.
+        s.undo().unwrap();
+        assert_eq!(body(&s, e).face_count(), 6);
+    }
+}
+
+#[test]
+fn fold_tolerance_edge() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let v = top_vertex(&body(&s, e));
+    let t = crate::math::tol::VERTEX_TOL;
+    // A corner lifted by d leaves the face d / 2 off its plane: still flat.
+    run(
+        &mut s,
+        "move_geometry",
+        json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":1.5 * t}}),
+    )
+    .unwrap();
+    assert_eq!(body(&s, e).face_count(), 6);
+    run(
+        &mut s,
+        "move_geometry",
+        json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":1.5 * t}}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    assert_eq!(b.face_count(), 7);
+    b.validate_solid().unwrap();
+}
+
+#[test]
+fn fold_refused_cleanly_when_it_would_self_intersect() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let v = top_vertex(&b);
+        let p = b.point(v).unwrap();
+        let low = b.vertices().map(|(_, q)| q.z).fold(f64::INFINITY, f64::min);
+        let before = s.doc().clone();
+        // Down through the bottom, inside the footprint: the folded sides and
+        // top pierce the bottom face.
+        let (a, _) = fr;
+        let (c, sn) = (a.to_radians().cos(), a.to_radians().sin());
+        let inward =
+            crate::math::Vec3::new(3000.0 * c - 2000.0 * sn, 3000.0 * sn + 2000.0 * c, 0.0);
+        let to = crate::math::Point3::new(p.x, p.y, low - 200.0) + inward;
+        let r = run(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": pt(crate::math::Point3::new(0.0,0.0,0.0) + (to - p))}),
+        );
+        let f = r.expect_err("a fold through the bottom");
+        assert_eq!(f[0].code, "ferro.topo.self_intersecting", "{fr:?}: {f:?}");
+        assert_eq!(s.doc(), &before, "{fr:?}");
+        // Straight down below the bottom: the side faces turn into bow-ties.
+        let r = run(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z": low - p.z - 500.0}}),
+        );
+        assert_eq!(
+            r.unwrap_err()[0].code,
+            "ferro.topo.self_intersecting",
+            "{fr:?}"
+        );
+        assert_eq!(s.doc(), &before);
+    }
+}
+
+#[test]
+fn bent_face_with_a_hole_is_refused() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    run(&mut s, "imprint_face", json!({"element": e, "face": top, "closed": true, "points": [
+        {"x":1000,"y":1000,"z":1000},{"x":2000,"y":1000,"z":1000},{"x":2000,"y":2000,"z":1000},{"x":1000,"y":2000,"z":1000}]})).unwrap();
+    let v = top_vertex(&body(&s, e));
     let r = run(
         &mut s,
         "move_geometry",
         json!({"element": e, "vertices": [v], "vector": {"x":0,"y":0,"z":300}}),
     );
     assert_eq!(r.unwrap_err()[0].code, "ferro.geom.not_planar");
+}
+
+#[test]
+fn rotate_geometry_twists_the_top_and_folds_the_sides() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let top = face_towards(&b, [0.0, 0.0, 1.0]);
+        let pts = b.face_points(top).unwrap();
+        let c = crate::math::Point3::new(
+            pts.iter().map(|p| p.x).sum::<f64>() / 4.0,
+            pts.iter().map(|p| p.y).sum::<f64>() / 4.0,
+            pts[0].z,
+        );
+        let o = run(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": e, "faces": [top], "center": pt(c), "angle": 30f64.to_radians()}),
+        )
+        .unwrap_or_else(|f| panic!("{fr:?}: {f:?}"));
+        let b = body(&s, e);
+        b.validate_solid().unwrap();
+        // Four twisted sides, each folded once.
+        assert_eq!(b.face_count(), 10, "{fr:?}");
+        assert_eq!(o.output["folded_faces"].as_array().unwrap().len(), 4);
+        // The top turned rigidly: same area, still level.
+        assert!((b.face_area(top).unwrap() - 1.2e7).abs() < 1.0);
+        assert!(b.face_normal(top).unwrap().as_vec().z > 1.0 - 1e-9);
+    }
+}
+
+#[test]
+fn rotate_geometry_tilts_the_top_without_folding() {
+    let mut s = session();
+    let e = boxed(&mut s);
+    let top = face_towards(&body(&s, e), [0.0, 0.0, 1.0]);
+    run(
+        &mut s,
+        "rotate_geometry",
+        json!({"element": e, "faces": [top], "center": {"x":2000,"y":1500,"z":1000},
+               "axis": {"x":1,"y":0,"z":0}, "angle": 10f64.to_radians()}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert_eq!(b.face_count(), 6);
+    // Section in YZ: 3 m wide, the top edge turned about its middle.
+    let want = 4000.0 * 1.5e6 * (1.0 + 10f64.to_radians().cos());
+    assert!((b.volume() - want).abs() < 1e3, "{}", b.volume());
+    // Degenerate input.
+    let r = run(
+        &mut s,
+        "rotate_geometry",
+        json!({"element": e, "faces": [top], "center": {"x":0,"y":0,"z":0}, "axis": {"x":0,"y":0,"z":0}, "angle": 1.0}),
+    );
+    assert_eq!(r.unwrap_err()[0].code, "ferro.geom.degenerate");
+    let r = run(
+        &mut s,
+        "rotate_geometry",
+        json!({"element": e, "center": {"x":0,"y":0,"z":0}, "angle": 1.0}),
+    );
+    assert_eq!(r.unwrap_err()[0].code, "ferro.ops.nothing_selected");
+}
+
+#[test]
+fn scale_geometry_makes_a_frustum_and_folds_an_edge_scale() {
+    for fr in frames() {
+        let mut s = session();
+        let e = placed(&mut s, fr);
+        let b = body(&s, e);
+        let top = face_towards(&b, [0.0, 0.0, 1.0]);
+        let pts = b.face_points(top).unwrap();
+        let c = crate::math::Point3::new(
+            pts.iter().map(|p| p.x).sum::<f64>() / 4.0,
+            pts.iter().map(|p| p.y).sum::<f64>() / 4.0,
+            pts[0].z,
+        );
+        run(
+            &mut s,
+            "scale_geometry",
+            json!({"element": e, "faces": [top], "center": pt(c), "factor": 0.5}),
+        )
+        .unwrap_or_else(|f| panic!("{fr:?}: {f:?}"));
+        let b = body(&s, e);
+        b.validate_solid().unwrap();
+        assert_eq!(b.face_count(), 6, "{fr:?}");
+        // Frustum: h / 3 (A1 + A2 + sqrt(A1 A2)) = 1000 / 3 (12 + 3 + 6) m².
+        assert!((b.volume() - 7.0e9).abs() < 1e3, "{fr:?}: {}", b.volume());
+    }
+    // Per-axis factors that lift one corner only out of plane: z scale about
+    // a point off the top folds it.
+    let mut s = session();
+    let e = boxed(&mut s);
+    let v = top_vertex(&body(&s, e));
+    run(
+        &mut s,
+        "scale_geometry",
+        json!({"element": e, "vertices": [v], "center": {"x":0,"y":0,"z":0}, "factors": [1.0, 1.0, 1.5]}),
+    )
+    .unwrap();
+    let b = body(&s, e);
+    b.validate_solid().unwrap();
+    assert_eq!(b.face_count(), 7);
+    let r = run(
+        &mut s,
+        "scale_geometry",
+        json!({"element": e, "vertices": [v], "center": {"x":0,"y":0,"z":0}, "factor": 0.0}),
+    );
+    assert_eq!(r.unwrap_err()[0].code, "ferro.ops.invalid_scale");
 }
 
 #[test]
