@@ -481,7 +481,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - audit 2026-12-02 (coordinator): on-screen close-out in M7-20.1 (49455d9) ✓ verified @agent-qa-release
           - wave 5 (2026-11-28): code and `method_tests` present on `m7/wave5`; only the on-screen check is open → M7-20.1
       - accept: on screen: each Ribbon button starts its tool; each Tab method ends in its existing `create_*` command; `3000 *4` in Level adds 4 levels; a window over two crossing grid pairs places 4 columns
-    - [ ] M7-7.4.2 drawing-tools: the open rules of ADR 0012 left by M7-7.4: Shift on a face (rule 2), amend the last element after commit, `WorkPlane` elements under rule 3 · verify: qa-release
+    - [x] M7-7.4.2 drawing-tools @agent-drawing-tools: the open rules of ADR 0012 left by M7-7.4: Shift on a face (rule 2), amend the last element after commit, `WorkPlane` elements under rule 3 · verify: qa-release · done 72842a0 (`m7/drawing-adr12-open-rules`)
   - [ ] M7-7.5 Free 3D methods: walls and wall-hosted ([catalog](../catalog/revit-elements.md#walls-and-wall-hosted))
     - [x] M7-7.5.1 Basic wall: free 3D methods 2–7 (free vertical, 3-point, 2 diagonal points, loops, pick edges, pick face) · wave A · ADR 0015 §5 @agent-free3d · branch `m7/w3-free3d`
       - audit 2026-12-02 (coordinator): on-screen close-out in M7-20.1 (49455d9) ✓ verified @agent-qa-release
