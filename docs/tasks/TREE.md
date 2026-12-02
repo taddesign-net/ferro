@@ -1128,7 +1128,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: drag at the click tolerance edge; drag released off the model; Esc during the drag undoes nothing committed
     Stable strings added: none
     ```
-  - [ ] M7-20.9 app-ui: Phases window columns Name / Start / End are cut to about 4 characters; columns size to their content with a minimum and the window resizes (found by qa-release in M7-20.5, screenshot `ui-out/verify_properties_windows/17.9-c-two-phases.png` in the qa-release worktree) (blocked: M7-20.7, same files `ui/manage_windows.rs`) · verify: qa-release
+  - [~] M7-20.9 app-ui: Phases window columns Name / Start / End are cut to about 4 characters; columns size to their content with a minimum and the window resizes (found by qa-release in M7-20.5, screenshot `ui-out/verify_properties_windows/17.9-c-two-phases.png` in the qa-release worktree) (blocked: M7-20.7, same files `ui/manage_windows.rs`) · verify: qa-release @agent-app-ui · branch `m7/app-phases-columns` (on `main` ahead of M7-20.7 by HQ order; widths are measured, so they follow M7-20.7's fonts)
     - accept: `cargo test -p ferro-app manage_windows`; `scripts/ui-run qa/ui/verify_properties_windows.json` shows full phase names ("Existing", "New Construction") and Start / End at 1024 and 1440 pt
     ```
     Task: M7-20.9 Phases window column widths   Team: app-ui   Owner: @agent-app-ui
