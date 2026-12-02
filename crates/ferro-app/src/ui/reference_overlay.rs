@@ -33,6 +33,27 @@ pub(crate) struct ReferenceShape {
     pub point: bool,
 }
 
+/// Screen length (points) under which a reference line is drawn as a
+/// cross: it runs along the view direction.
+const END_ON: f32 = 1.0;
+
+/// A cross of element `id` centred on `c`; `None` off the viewport `rect`.
+/// `clipped` keeps it out of selection windows (an infinite line).
+fn cross(id: ElementId, c: Pos2, rect: Rect, clipped: bool) -> Option<ReferenceShape> {
+    if !rect.expand(CROSS).contains(c) {
+        return None;
+    }
+    let (dx, dy) = (egui::vec2(CROSS, 0.0), egui::vec2(0.0, CROSS));
+    let segments = vec![[c - dx, c + dx], [c - dy, c + dy]];
+    let mut hit = OverlayHit::new(id, clipped);
+    hit.segments.extend(segments.iter().copied());
+    Some(ReferenceShape {
+        segments,
+        hit,
+        point: true,
+    })
+}
+
 /// Where reference element `id` of `doc` shows in the viewport of `fc`;
 /// `None` when it is not a reference line / point or nothing of it is on
 /// screen.
@@ -48,6 +69,10 @@ pub(crate) fn reference_shape(
             let b = l.origin + l.direction * REACH;
             let [a, b] = fc.clip_segment(a, b, MARGIN)?;
             let seg = [Pos2::new(a[0], a[1]), Pos2::new(b[0], b[1])];
+            // Seen end-on (along the view direction) the line is a point.
+            if seg[0].distance(seg[1]) < END_ON {
+                return cross(id, seg[0].lerp(seg[1], 0.5), rect, true);
+            }
             // An infinite line never fits in a selection window.
             let mut hit = OverlayHit::new(id, true);
             hit.segments.push(seg);
@@ -59,19 +84,7 @@ pub(crate) fn reference_shape(
         }
         ElementBody::ReferencePoint(p) => {
             let q = fc.project(p.point)?;
-            let c = Pos2::new(q[0], q[1]);
-            if !rect.expand(CROSS).contains(c) {
-                return None;
-            }
-            let (dx, dy) = (egui::vec2(CROSS, 0.0), egui::vec2(0.0, CROSS));
-            let segments = vec![[c - dx, c + dx], [c - dy, c + dy]];
-            let mut hit = OverlayHit::new(id, false);
-            hit.segments.extend(segments.iter().copied());
-            Some(ReferenceShape {
-                segments,
-                hit,
-                point: true,
-            })
+            cross(id, Pos2::new(q[0], q[1]), rect, false)
         }
         _ => None,
     }
@@ -142,7 +155,8 @@ impl FerroApp {
                 }
                 let c = s.segments[0][0].lerp(s.segments[0][1], 0.5);
                 let at = Rect::from_center_size(c, egui::Vec2::splat(6.0));
-                super::drawn::note(ui, &format!("datum:refpoint:{name}"), "", at);
+                let kind = if s.hit.clipped { "refline" } else { "refpoint" };
+                super::drawn::note(ui, &format!("datum:{kind}:{name}"), "", at);
             } else {
                 for seg in &s.segments {
                     painter.extend(Shape::dashed_line(seg, stroke, 8.0, 4.0));
@@ -244,8 +258,11 @@ mod tests {
 
     #[test]
     fn an_infinite_line_is_clipped_to_the_viewport_and_never_window_selected() {
-        let (doc, line, point) = refs(0.0, 30.0);
-        for parallel in [false, true] {
+        for (deg, parallel) in [0.0, 30.0, 45.0]
+            .into_iter()
+            .flat_map(|d| [(d, false), (d, true)])
+        {
+            let (doc, line, point) = refs(0.0, deg);
             let fc = camera(0.0, parallel);
             let h = hits(&doc, &fc, &HashSet::new());
             let l = h.iter().find(|x| x.element == line).expect("line");
@@ -259,6 +276,45 @@ mod tests {
             assert!(l.in_selection_rect(rect(), false));
             let p = h.iter().find(|x| x.element == point).expect("point");
             assert!(p.in_selection_rect(rect(), true));
+        }
+    }
+
+    #[test]
+    fn a_line_along_the_view_direction_draws_as_a_pickable_cross() {
+        for parallel in [false, true] {
+            let mut s = Session::new(Document::new("r"), Box::new(SequentialIds::new(1)));
+            // Vertical through the target, seen from straight above.
+            let line = run(
+                &mut s,
+                "create_reference_line",
+                json!({"origin": {"x": 1000.0, "y": 500.0, "z": 0.0},
+                       "direction": {"x": 0.0, "y": 0.0, "z": 1.0}}),
+            );
+            let doc = s.doc().clone();
+            let cam = OrbitCamera {
+                target: Point3::new(1000.0, 500.0, 0.0),
+                pitch: std::f64::consts::FRAC_PI_2,
+                distance: 20_000.0,
+                parallel,
+                ..Default::default()
+            };
+            let fc = FrameCamera::new(&cam, Point3::ORIGIN, RECT);
+            let shapes = reference_shapes(&fc, &doc, &HashSet::new(), rect());
+            let sh = shapes
+                .iter()
+                .find(|x| x.hit.element == line)
+                .expect("shown");
+            assert!(sh.point, "a cross, parallel = {parallel}");
+            assert_eq!(sh.segments.len(), 2);
+            let q = fc
+                .project(Point3::new(1000.0, 500.0, 0.0))
+                .expect("on screen");
+            let c = Pos2::new(q[0], q[1]);
+            let hits: Vec<OverlayHit> = shapes.iter().map(|x| x.hit.clone()).collect();
+            assert_eq!(overlay_pick(&hits, c + egui::vec2(2.0, 2.0)), Some(line));
+            // Still an infinite line: never inside a selection window.
+            assert!(!sh.hit.in_selection_rect(rect(), true));
+            assert!(sh.hit.in_selection_rect(rect(), false));
         }
     }
 

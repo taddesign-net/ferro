@@ -1056,15 +1056,22 @@ mod tests {
     /// A segment of two model points and its colour.
     type Colored = ([Point3; 2], [f32; 4]);
 
-    /// Grid and axis vertices of `frame` seen from 30 m above (mm, model).
+    /// Grid and axis vertices of `frame` seen from 30 m above a point near
+    /// its origin, rendered on a 10 m view origin (mm, model).
     fn grid_of(frame: &Plane) -> (Vec<[Point3; 2]>, Vec<Colored>) {
-        let o = Point3::new(10_000.0, 0.0, 0.0);
+        let f = frame.origin();
+        let center = Point3::new(f.x + 1200.0, f.y - 800.0, f.z);
+        let o = Point3::new(
+            (center.x / 10_000.0).round() * 10_000.0,
+            (center.y / 10_000.0).round() * 10_000.0,
+            0.0,
+        );
         let v = grid_lines(
             o,
             frame,
-            Point3::new(1200.0, -800.0, 0.0),
+            center,
             20_000.0,
-            Point3::new(0.0, 0.0, 30_000.0),
+            center + ferro_core::Vec3::new(0.0, 0.0, 30_000.0),
             ferro_core::Vec3::new(0.0, 0.0, -1.0),
             50.0,
         );
@@ -1179,5 +1186,36 @@ mod tests {
         )
         .expect("frame");
         check_frame(&tilted);
+    }
+
+    #[test]
+    fn grid_lines_follow_a_30_degree_face_plane_and_a_frame_5_km_out() {
+        // A face sloped 30° (a roof plane): X level, Y up the slope.
+        let a = 30f64.to_radians();
+        let face = Plane::from_frame(
+            Point3::new(2000.0, 1000.0, 3000.0),
+            ferro_core::Vec3::new(1.0, 0.0, 0.0),
+            ferro_core::Vec3::new(0.0, a.cos(), a.sin()),
+        )
+        .expect("face");
+        check_frame(&face);
+        // The same turned frame 5 km from the Internal Origin (D-05).
+        for deg in [0.0f64, 30.0, 45.0] {
+            let b = deg.to_radians();
+            let far = Plane::from_frame(
+                Point3::new(5_000_000.0, -3000.0, 0.0),
+                ferro_core::Vec3::new(b.cos(), b.sin(), 0.0),
+                ferro_core::Vec3::new(-b.sin(), b.cos(), 0.0),
+            )
+            .expect("frame");
+            check_frame(&far);
+        }
+        let far_face = Plane::from_frame(
+            Point3::new(5_000_000.0, 0.0, 3000.0),
+            ferro_core::Vec3::new(1.0, 0.0, 0.0),
+            ferro_core::Vec3::new(0.0, a.cos(), a.sin()),
+        )
+        .expect("face");
+        check_frame(&far_face);
     }
 }
