@@ -88,6 +88,8 @@ struct Drag {
     /// Where the button went down, screen points: until the pointer leaves
     /// [`CLICK_SLOP`] around it the grip stays where it was.
     from: Option<Pos2>,
+    /// What a shape handle drag snapped to this frame.
+    snapped: Option<ferro_snap::SnapKind>,
 }
 
 /// A grip press that moves less than this, points, is a click: it changes
@@ -222,6 +224,7 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             if let Some(dir) = (d.current - d.grip.at).normalize() {
                 d.current = d.grip.at + dir.as_vec() * len;
             }
+            d.snapped = None;
         }
         if down {
             paint_drag(app, &painter, &fc, pointer);
@@ -794,10 +797,12 @@ fn grip_tip(k: GripKind) -> &'static str {
 
 /// Begin dragging `g`.
 fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
-    let scene = match g.kind {
-        GripKind::ShapeFace(_) => None,
-        _ => Some(SnapScene::from_document(app.doc(), &[g.element])),
+    // A shape handle snaps to the element's own other corners too.
+    let skip: &[ElementId] = match g.kind {
+        GripKind::ShapeFace(_) => &[],
+        _ => &[g.element],
     };
+    let scene = Some(SnapScene::from_document(app.doc(), skip));
     app.handles.menu_for = None;
     app.handles.drag = Some(Drag {
         grip: g,
@@ -805,6 +810,7 @@ fn start_drag(app: &mut FerroApp, g: Grip, ends_add_point: bool) {
         scene,
         ends_add_point,
         from: None,
+        snapped: None,
     });
 }
 
@@ -854,20 +860,30 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
         return;
     };
     let z = d.grip.at.z;
+    let settings = SnapSettings {
+        ground_z: z,
+        frame,
+        ..Default::default()
+    };
     match d.grip.kind {
         GripKind::ShapeFace(_) => {
-            if let Some((n, t)) =
-                normal.and_then(|n| closest_on_line(&ray, d.grip.at, n).map(|t| (n, t)))
-            {
-                d.current = d.grip.at + n * t;
+            let Some(n) = normal.and_then(|n| n.normalize()) else {
+                return;
+            };
+            let s = d
+                .scene
+                .as_ref()
+                .and_then(|sc| snap(sc, &ray, [p.x, p.y], fc, None, &settings));
+            let t = crate::tools::distance_along(d.grip.at, n, s, &ray);
+            if let Some(t) = t {
+                d.current = d.grip.at + n.as_vec() * t;
+                let along = |q: Point3| (q - d.grip.at).dot(n.as_vec());
+                d.snapped = s
+                    .filter(|s| s.kind.is_point() && (along(s.point) - t).abs() < VERTEX_TOL)
+                    .map(|s| s.kind);
             }
         }
         _ => {
-            let settings = SnapSettings {
-                ground_z: z,
-                frame,
-                ..Default::default()
-            };
             let snapped = d
                 .scene
                 .as_ref()
@@ -1159,10 +1175,10 @@ fn paint_drag(
         GripKind::ShapeFace(_) => {
             let o = outward(doc, d).unwrap_or(0.0);
             let s = units::length(u, o.abs());
-            if o < 0.0 {
-                format!("−{s}")
-            } else {
-                format!("+{s}")
+            let sign = if o < 0.0 { "−" } else { "+" };
+            match d.snapped {
+                Some(k) => format!("{sign}{s} · {}", k.label()),
+                None => format!("{sign}{s}"),
             }
         }
         GripKind::FloorEdge(_) if (d.current - d.grip.at).length() <= VERTEX_TOL => {
@@ -1442,19 +1458,6 @@ fn ray_at_z(ray: &Ray, z: f64) -> Option<Point3> {
     (t >= 0.0).then(|| ray.origin + d * t)
 }
 
-/// Parameter on the line `origin + dir * t` (unit `dir`) of the point
-/// closest to `ray`; `None` when they are parallel.
-fn closest_on_line(ray: &Ray, origin: Point3, dir: Vec3) -> Option<f64> {
-    let r = ray.dir.as_vec();
-    let w = ray.origin - origin;
-    let (dr, rr, dw, rw) = (dir.dot(r), r.dot(r), dir.dot(w), r.dot(w));
-    let den = rr - dr * dr;
-    if den.abs() < 1e-9 {
-        return None;
-    }
-    Some((rr * dw - dr * rw) / den)
-}
-
 /// Closest point to `p` on segment `a`–`b`, with its parameter in 0..1;
 /// `None` for a zero-length segment.
 fn closest_on_segment2(p: Point2, a: Point2, b: Point2) -> Option<(Point2, f64)> {
@@ -1697,11 +1700,6 @@ mod tests {
             dir: ferro_core::UnitVec3::X,
         };
         assert!(ray_at_z(&flat, 10.0).is_none());
-        // Closest point on the vertical line through (100, 200) to the
-        // flat ray along X at y = 0 is at z = 0.
-        let t = closest_on_line(&flat, Point3::new(100.0, 200.0, 500.0), Vec3::Z).unwrap();
-        assert!(tol::eq_len(t, -500.0));
-        assert!(closest_on_line(&flat, Point3::ORIGIN, Vec3::X).is_none());
     }
 
     #[test]
@@ -1738,6 +1736,7 @@ mod tests {
             scene: None,
             ends_add_point: false,
             from: None,
+            snapped: None,
         };
         assert!(matches!(
             drag_command(s.doc(), &drag(Point3::new(5000.0, 0.0, g[1].at.z))),
@@ -1773,6 +1772,7 @@ mod tests {
             scene: None,
             ends_add_point: false,
             from: None,
+            snapped: None,
         };
         let points = |c: Option<AnyCommand>| match c {
             Some(AnyCommand::SetFloor(f)) => f.points.unwrap_or_default().len(),

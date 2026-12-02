@@ -1446,6 +1446,39 @@ fn ux_editing_a_wall_converts_on_drag() {
     assert!((depth(&h) - thick).abs() < 1e-3, "nothing pushed");
 }
 
+/// A shape handle drag snaps (ADR 0030 §4): the box top's handle released
+/// on another box's top corner moves the top to that height exactly, with
+/// one `move_geometry` and the same faces.
+#[test]
+#[ignore]
+fn ux_shape_handle_snaps_to_a_corner_of_another_element() {
+    let mut h = Harness::new("handlesnap");
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 5000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 3000}),
+    ));
+    let bx = one_box(&mut h);
+    h.app.set_tool(ToolKind::Select);
+    h.frames(2);
+    let faces = h.face_count(bx);
+    let (a, corner) = (
+        h.screen(Point3::new(1000.0, 1000.0, 2000.0)),
+        h.screen(Point3::new(5000.0, 0.0, 3000.0)),
+    );
+    h.press(a);
+    h.drag_to(a, corner, 10);
+    assert!(h.app.handles.dragging(), "the top handle is held");
+    h.release(corner);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("move_geometry"));
+    assert!(
+        (h.top_z(bx) - 3000.0).abs() < 1e-6,
+        "snapped: {}",
+        h.top_z(bx)
+    );
+    assert_eq!(h.face_count(bx), faces);
+}
+
 impl Harness {
     /// One frame with `mods` held and no events.
     fn hold_mods(&mut self, mods: Modifiers) {

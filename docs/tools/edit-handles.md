@@ -28,8 +28,11 @@ ghost shows it, the release applies it. Esc while held drops it (M7-24.5).
 Esc cancels a drag.
 
 ## Snaps / inference
-Grip points snap like a tool point. Shape handles do not snap yet: the pointer
-is projected on the face's normal line; a typed value is exact (gap).
+Grip points snap like a tool point. A shape handle snaps like Push/Pull
+(`tools::distance_along`): a point snap off the face's plane (a corner, edge or
+midpoint of this or another element) sets the distance, and the label names it
+("+1000 mm · Endpoint"); otherwise the pointer is projected on the normal line.
+A typed value is exact. M7-24.8.1.
 
 ## Commands emitted
 One command on release (above).
@@ -52,7 +55,9 @@ None yet.
 `floor_and_form_drags_run_one_command_each`,
 `polygon_centroid_of_square_l_shape_and_degenerate`; ui-run
 `qa/ui/shape_handle_30.json` with `shape_handle_30.py --check` (30° face
-dragged 200 mm: 6 faces, 19.2 m³).
+dragged 200 mm: 6 faces, 19.2 m³). `distance_along_takes_point_snaps_off_the_face_plane`,
+`ux_shape_handle_snaps_to_a_corner_of_another_element`, ui-run
+`qa/ui/shape_handle_snap.json` with `shape_handle_snap.py --check` (top at 3000 mm).
 
 ## Gaps vs free-3D principle
 Typed distance while dragging (VCB), Shift / arrow axis lock on grips,
