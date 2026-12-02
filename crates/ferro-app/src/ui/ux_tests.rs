@@ -1486,6 +1486,7 @@ fn ux_typed_value_while_held_commits_exactly_on_release() {
         editing: None,
         sub: &[],
         connector: None,
+        frame: None,
     };
     match h.app.tool.typed_preview(&h.app.vcb, &ctx) {
         Some(ferro_core::AnyCommand::PushPullFace(c)) => {
