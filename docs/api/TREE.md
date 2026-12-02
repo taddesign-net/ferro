@@ -239,7 +239,19 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `OrbitCamera::zoom_extents`
 - fn `OrbitCamera::set_view` — Turn to a yaw / pitch (degrees), upright (roll 0).
 - fn `OrbitCamera::far` — Far clip distance from the eye, mm; a parallel view also reaches
+- fn `OrbitCamera::zoom_window` — Zoom Window: the screen rectangle `a`–`b` (points) of viewport
+- fn `OrbitCamera::look_around` — Look Around: turn the view about the eye by a screen drag (points),
+- fn `OrbitCamera::walk` — Walk: move the eye `ahead` mm along the level view direction,
+- fn `OrbitCamera::position` — Position Camera: the eye at `eye`, looking at `look_at` when given,
+- fn `OrbitCamera::same_view` — The same view: yaw, pitch, roll, target, distance and projection.
 - fn `OrbitCamera::view_proj` — View-projection relative to `origin`, for a viewport aspect.
+- const `EYE_HEIGHT` — Eye height above the picked point for Position Camera, mm (ADR 0035 §5).
+- enum `CameraTool` — A SketchUp camera tool; while one runs it takes the viewport's primary
+- fn `CameraTool::prompt` — The prompt shown while the tool runs.
+- struct `CameraTools` — The running camera tool and the views Previous goes back to.
+- fn `CameraTools::observe` — Note the camera at time `now` (seconds): a view held for
+- fn `CameraTools::has_previous` — Is there a view to go back to?
+- fn `CameraTools::previous` — Previous view: put `cam` back in the view before the last change
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
 - fn `FrameCamera::ray` — Picking ray through a screen position (egui points), in `f64` from
