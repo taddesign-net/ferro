@@ -70,7 +70,8 @@ logo. All of it is app-only: no change to `ferro-core`, documents or MCP.
    (`set_wall`, `set_floor`, `move_elements`, `scale_elements`) on release
    with a live preview. All changes go through commands; nothing else
    mutates the document.
-8. **Type editing** (Revit Edit Type, made visual). Double-clicking an
+8. **Type editing** (Revit Edit Type, made visual; entry amended by ADR 0030 amendment 1:
+   double-click now enters Element editing, Type editing opens from *Edit Type*). Double-clicking an
    element edits it: a `Form` enters Form editing (drawing tools enabled);
    a typed element (walls, floors, openings) enters *type editing*: the
    *Type* panel lists every `FamilyType` of that category in the project

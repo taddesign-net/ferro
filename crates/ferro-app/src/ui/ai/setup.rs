@@ -135,8 +135,10 @@ pub enum Event {
     Register(AgentApp),
     /// The registration and its checks finished.
     Registered(Result<AgentApp, String>),
-    /// An external agent called Ferro Link.
-    AgentSeen,
+    /// An external agent called Ferro Link, with its MCP client name.
+    AgentSeen(String),
+    /// *Repair* on a broken registration in this app.
+    Repair(AgentApp),
     /// The local plan is ready.
     Probed(Plan),
     /// No local model fits.
@@ -226,9 +228,16 @@ pub fn next(step: Step, ev: Event) -> Step {
         | (Step::Sub(r, Sub::Found | Sub::Failed(_)), E::Register(_)) => {
             Step::Sub(r, Sub::Registering)
         }
+        (s, E::Repair(a)) if !s.busy() => Step::Sub(route_of(a), Sub::Registering),
         (Step::Sub(r, Sub::Registering), E::Registered(Ok(a))) => Step::Sub(r, Sub::Waiting(a)),
         (Step::Sub(r, Sub::Registering), E::Registered(Err(m))) => Step::Sub(r, Sub::Failed(m)),
-        (Step::Sub(r, Sub::Waiting(_) | Sub::Found | Sub::Missing), E::AgentSeen) => Step::Done(r),
+        // Success needs a real call from the app Ferro was added to.
+        (Step::Sub(r, Sub::Waiting(a)), E::AgentSeen(n)) if a.is_client(&n) => Step::Done(r),
+        (Step::Sub(r, Sub::Found | Sub::Missing), E::AgentSeen(n))
+            if APPS.iter().any(|a| route_of(*a) == r && a.is_client(&n)) =>
+        {
+            Step::Done(r)
+        }
 
         (Step::Local(Local::Probing | Local::Plan(_)), E::Probed(p)) => {
             if p.installed {
@@ -294,6 +303,21 @@ pub fn next(step: Step, ev: Event) -> Step {
         (Step::ApiKey(KeyForm::Testing), E::Tested(Err(m))) => Step::ApiKey(KeyForm::Failed(m)),
 
         (s, _) => s,
+    }
+}
+
+/// Every agent app Ferro can be added to.
+const APPS: [AgentApp; 3] = [
+    AgentApp::ClaudeCode,
+    AgentApp::ClaudeDesktop,
+    AgentApp::Codex,
+];
+
+/// The setup route an agent app belongs to.
+pub fn route_of(a: AgentApp) -> Route {
+    match a {
+        AgentApp::Codex => Route::Codex,
+        AgentApp::ClaudeCode | AgentApp::ClaudeDesktop => Route::Claude,
     }
 }
 
@@ -378,6 +402,49 @@ pub fn pill(step: &Step, s: &AiSettings, local_running: bool, agents: usize) -> 
         Step::Done(Route::ApiKey) => (model_label(s), true),
         _ if agents > 0 => ("Agents connected".into(), true),
         _ => ("Set up AI".into(), false),
+    }
+}
+
+/// The agent apps whose Ferro entry is broken, with why; an app being
+/// repaired right now is left out.
+pub fn needs_repair<'a>(
+    health: &'a [(AgentApp, connect::Health)],
+    step: &Step,
+) -> Vec<(AgentApp, &'a str)> {
+    health
+        .iter()
+        .filter_map(|(a, h)| match h {
+            connect::Health::NeedsRepair(m) => Some((*a, m.as_str())),
+            _ => None,
+        })
+        .filter(|(a, _)| {
+            !matches!(step, Step::Sub(r, Sub::Registering | Sub::Waiting(_)) if *r == route_of(*a))
+        })
+        .collect()
+}
+
+/// A card per broken registration: "<app> · needs repair", why, and
+/// *Repair* (re-register with a backup, check the link, then wait for the
+/// app's first call).
+pub(super) fn repair_cards(app: &FerroApp, ui: &mut egui::Ui, actions: &mut Vec<Request>) {
+    let t = theme::of(ui);
+    for (a, why) in needs_repair(&app.console.health, &app.console.setup) {
+        ferro_says(ui, |ui| {
+            ui.label(RichText::new(format!("{} · needs repair", a.label())).strong());
+            ui.label(format!(
+                "Ferro's connection in {} is broken: {why}.",
+                a.label()
+            ));
+            ui.label(
+                RichText::new("Repair adds this Ferro again (the old settings are kept as a .bak file) and checks that it works.")
+                    .small()
+                    .color(t.text_weak),
+            );
+            let busy = app.console.setup.busy();
+            if primary_button_as(ui, "Repair", &format!("Repair {}", a.label()), !busy) {
+                actions.push(Request::Setup(Event::Repair(a)));
+            }
+        });
     }
 }
 
@@ -966,7 +1033,13 @@ mod tests {
         assert_eq!(next(s.clone(), Back), s, "no going back mid-job");
         let w = next(s.clone(), Registered(Ok(cc)));
         assert_eq!(w, Step::Sub(Route::Claude, Sub::Waiting(cc)));
-        assert_eq!(next(w, AgentSeen), Step::Done(Route::Claude));
+        assert_eq!(
+            next(w.clone(), AgentSeen("claude-code".into())),
+            Step::Done(Route::Claude)
+        );
+        // Another agent's call does not count as this app's success.
+        assert_eq!(next(w.clone(), AgentSeen("claude-ai".into())), w);
+        assert_eq!(next(w.clone(), AgentSeen("codex-mcp-client".into())), w);
         let f = next(s, Registered(Err("no".into())));
         assert_eq!(f, Step::Sub(Route::Claude, Sub::Failed("no".into())));
         // A failure is not wiped by a later look-up; register again.
@@ -993,11 +1066,52 @@ mod tests {
             d,
             Step::Sub(Route::Claude, Sub::Waiting(AgentApp::ClaudeDesktop))
         );
-        // An agent that calls in before the click still completes the setup.
+        // Waiting for Claude Desktop: Claude Code calling in is not enough.
+        assert_eq!(next(d.clone(), AgentSeen("claude-code".into())), d);
         assert_eq!(
-            run(vec![Pick(Route::Claude), Detected(false), AgentSeen]),
+            next(d, AgentSeen("claude-ai".into())),
             Step::Done(Route::Claude)
         );
+        // An agent of this route that calls in before the click still
+        // completes the setup; one of another route does not.
+        assert_eq!(
+            run(vec![
+                Pick(Route::Claude),
+                Detected(false),
+                AgentSeen("claude-code".into())
+            ]),
+            Step::Done(Route::Claude)
+        );
+        assert_eq!(
+            run(vec![
+                Pick(Route::Codex),
+                Detected(true),
+                AgentSeen("claude-code".into())
+            ]),
+            Step::Sub(Route::Codex, Sub::Found)
+        );
+    }
+
+    #[test]
+    fn repair_registers_again_and_waits_for_that_app() {
+        use Event::*;
+        let desk = AgentApp::ClaudeDesktop;
+        // From a finished setup (the panel shows "needs repair").
+        let r = next(Step::Done(Route::Claude), Repair(desk));
+        assert_eq!(r, Step::Sub(Route::Claude, Sub::Registering));
+        let w = next(r, Registered(Ok(desk)));
+        assert_eq!(w, Step::Sub(Route::Claude, Sub::Waiting(desk)));
+        assert_eq!(
+            next(w, AgentSeen("claude-ai".into())),
+            Step::Done(Route::Claude)
+        );
+        // Codex repairs land on the Codex route; a busy step is left alone.
+        assert_eq!(
+            next(Step::Choose, Repair(AgentApp::Codex)),
+            Step::Sub(Route::Codex, Sub::Registering)
+        );
+        let busy = Step::Local(Local::Probing);
+        assert_eq!(next(busy.clone(), Repair(desk)), busy);
     }
 
     #[test]

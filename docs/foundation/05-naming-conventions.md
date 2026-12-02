@@ -70,6 +70,10 @@ for the same concept.
 | `SiteLocation` | The project's place on Earth: latitude, longitude, elevation, UTC offset, weather file | Location (that is an element's placement), Geo |
 | `GeometrySource` | Where an element's geometry comes from: `Parametric` (generated from parameters) or `Direct` | Mode, Kind, Origin (for this) |
 | `Profile` | Outer loop + holes | Shape, Outline, Polygon (for this) |
+| `CurveEdge` | A run of body edges that facet one exact curve (an `Arc` today), kept with that curve in `Body.curve_edges`; picked, snapped and dimensioned as one edge (ADR 0030 §5, amendment 2) | Welded edge, Polyline edge, Edge group, Smooth edge |
+| `FaceReference` / `EdgeReference` | A stored reference to one face / edge of one element's body: the element, the persistent id, a `FaceFingerprint` (edge: midpoint, length, direction and the unordered pair of adjacent face ids), a `piece` flag and a `ReferenceStatus`; resolved on regeneration by id, then lineage, then fingerprint (ADR 0027) | Face pointer, Topo ref, Sub-element (for this), Selector |
+| `FaceFingerprint` | A face's geometry when its reference was last resolved: centroid (mm), area (mm²), unit normal and surface kind in the element's frame; used only to match, never to rebuild (ADR 0027) | Signature, Hash, Geometric key |
+| `ReferenceStatus` | How a reference resolved: `exact`, `unverified` (matched by fingerprint, waiting for confirmation) or `lost` (last geometry kept); never silently re-attached (ADR 0027, M5-19) | Validity, State (for this), Broken flag |
 | `CurveLoop` | Closed connected curves | Polyline, Path, Ring |
 | `CurveChain` | Connected curves, open or closed, planar or not (Rhino polycurve, ADR 0014); a polyline is a chain of lines | Polycurve, Path (for this), Wire (for this) |
 | `NurbsCurve` | A NURBS curve: degree, control points, weights, clamped knots (Revit `NurbSpline`, ADR 0014) | BSpline, Spline (as a type), NurbSpline (as a name) |
@@ -121,6 +125,13 @@ for the same concept.
 | `Plugin` | A folder in `~/.ferro/plugins/` with a `PluginManifest` and Python code on the SDK; runs with the user's rights (ADR 0009). Its commands sit on the Ribbon's *Add-ins* tab (Revit's tab name, ADR 0022 amendment 2) | Add-in (except as that tab's name), Addon, Extension, Package (for this) |
 | `PluginManifest` | A plugin's `plugin.json`: id, name, version, author, description and its `PluginCommand`s | Descriptor, Plugin config, Package file |
 | `PluginCommand` | An entry a plugin adds to the palette, the Plugins menu, the left panel and the keymap; runs Python as one script run (it is not a `Command`: the tools the script calls are) | Plugin action, Button (as a type), Macro |
+| Services | The paid, closed services around the open core, reached only through the open contract (`docs/services/`, ADR 0036); `ServiceConfig` says where they are or that they are off (offline mode) | Cloud (alone), Backend, Platform (for this) |
+| `Entitlement` / `Entitlements` | An id of something owned (`plugin:<id>`, `cloud.sync`, ...) / the set the app owns: the union of the valid `LicenseToken`s' entitlements | Permission, Feature flag, Right (for this) |
+| `LicenseToken` | A signed statement of entitlements for an account: `base64url(payload).base64url(sig)`, Ed25519, checked offline against a `KeyRing` by `kid`, 14-day grace after `exp` | License key, Serial, Activation key (for this) |
+| `KeyRing` | The built-in public keys licence tokens are checked against, by `kid` (production keys plus the DEVELOPMENT key for local services) | Keystore, Key list, Trust store |
+| `Listing` | A plugin in the marketplace catalog: id, name, `Publisher`, summary, version, `Price`, entitlement, download URL and `sha256` | Product, Store item, Catalog entry |
+| `Price` | What a plugin costs, in đồng: free, one-time or subscription (month / year) | Cost (for this), Fee, Tariff |
+| `Publisher` | Who sells a plugin in the marketplace (id, name, verified) | Vendor, Seller, Merchant (for this) |
 | Proposal | Agent changes awaiting the user's accept / reject | Draft, Suggestion (for this) |
 | Pin / `pinned` | An element's flag that keeps it in place (Revit `Element.Pinned`, ADR 0008): a pinned element cannot be moved or deleted (`ferro.model.pinned`), every other edit stays allowed; verbs *pin* / *unpin*, command `set_pinned` | Lock (as a type, field or command), Freeze, Protect (for this) |
 | `Phase` | A construction stage (Revit `Phase`), an element of category `Phases`; ordered | Stage, Period (for this) |
@@ -128,6 +139,7 @@ for the same concept.
 | `RenovationStatus` | Simple-mode choice existing / demolish / new, mapped to the first and last phase (ArchiCAD renovation status) | Phase type, Status (alone) |
 | `PhaseQuantities` | Volumes and areas per category split by `PhaseStatus` in one phase | Phase schedule, Demolition list |
 | `Relationship` | A row of the document's relationship table: a `Uid`, a `RelationshipKind` and the linked elements in kind order (ADR 0004 §5) | Link, Association, Connection (alone), Constraint |
+| `GeometricConstraint` | A relation between sketch or family-editor geometry (coincident, parallel, tangent, distance, angle…), solved simultaneously by the `ConstraintSolver` (D-54, ADR 0026). Not a model-level `Relationship` | Constraint (alone), Relationship (for this), Rule |
 | `RelationshipKind` | `join`, `cut`, `host`, `attach`, `bounds`, `connect` (with connector indices between MEP elements, ADR 0019 §5), `aggregate`, `drive` (a `ModelCurve` drives an element's curve, ADR 0014 §6) | RelationType, LinkType |
 | `View` (`View3D`, `PlanView`, `SectionView`) | An element of category `Views` (Revit `View`, `OST_Views`, D-33): camera, cut, display style, hidden elements / tags / categories, phase and phase filter, combination, scale, detail level, crop (ADR 0021), workset visibility and worksharing display (ADR 0020); `ViewType` says which kind | Viewport, Camera (as an element), Scene (for this), Sheet |
 | `ViewCamera` | A view's eye, target, up direction, projection (perspective / parallel) and vertical field of view | Viewpoint, Eye (as a type) |
@@ -152,7 +164,7 @@ for the same concept.
 | Central | The shared copy of a workshared project: a central folder on a file share or a Ferro sync server, holding a base, change sets, ownership and editing requests (Revit central model, ADR 0020 §4) | Master, Server file, Hub (for this) |
 | Local copy | A user's `.fro` made from a central, with its sync base and local copy uid; works offline (Revit local model) | Checkout (for this), Clone, Working copy |
 | Change set | The `Change`s of one Synchronize with Central with seq, author, time and comment; written to a central or sent to a server, read for history and blame (ADR 0020 §5) | Commit (for this), Revision, Patch |
-| Ownership / borrow | Who may edit an element, a relationship row or a whole workset in worksharing; *borrow* = take ownership of a free, up-to-date element on edit (Revit borrowing, *Editable*); central state, never document data | Lock (as a type or field), Checkout, Reservation |
+| Ownership / borrow | Who may edit an element, a relationship row or a whole workset in worksharing; *borrow* = take ownership of a free, up-to-date element on edit (Revit borrowing, *Editable*); central state, never document data | Lock (as a type or field), Checkout (for this; a marketplace purchase is `Checkout`, ADR 0036), Reservation |
 | Synchronize with Central | Pull the central's change sets, rebase local changes (conflicts resolved per property), write one change set, relinquish (Revit SWC; tool `synchronize_central`) | Push, Commit, Save to central |
 | Relinquish | Give back ownership without writing changes (Revit Relinquish All Mine; `relinquish_elements`) | Release, Unlock, Check in |
 | Editing request | A request to an owner to give up elements, granted or denied (Revit editing request) | Lock request, Ownership request |
@@ -188,13 +200,21 @@ for the same concept.
 | Start screen | The page the app opens on: new from template, open, recent projects (Revit Home, SketchUp Welcome) | Splash, Launcher, Dashboard |
 | Project template | A named recipe of commands that seeds a new `Document` (levels, types, settings) | Preset, Starter, Template file (for this) |
 | Edit handle | A screen-space control drawn on a selected element: the handle button that opens the radial menu, or a drag grip that runs a command on release (ArchiCAD pet palette, Revit grips) | Gizmo, Widget, Manipulator, Control point (for this) |
-| Type editing | The app state entered by double-clicking a typed element: its `FamilyType` is edited, its instances highlighted, everything else ghosted (Revit Edit Type) | Type mode, Family mode, Isolate (for this) |
-| Element editing | The app state entered by double-clicking an element that is neither a Form nor typed: it stays selected with its grips, everything else ghosted, only it can be picked; Finish or Cancel leaves (Revit Edit Group) | Isolate mode, Focus mode |
+| Type editing | The app state entered by *Edit Type* on a typed element (Properties, radial menu, contextual tab, Element editing banner; not by double-click, ADR 0030 amendment 1): its `FamilyType` is edited, its instances highlighted, everything else ghosted (Revit Edit Type) | Type mode, Family mode, Isolate (for this) |
+| Element editing | The app state entered by double-clicking any element other than a Form: it stays selected with its grips, everything else ghosted, only it and its sub-elements can be picked; Finish or Cancel leaves (Revit Edit Group; ADR 0030 §2 and amendment 1) | Isolate mode, Focus mode |
 | Ghost preview | The translucent accent copy of a transform command's result (Move, Copy, Rotate, Scale, Mirror, Align) drawn while the original stays in place; it waits for a confirming click, Enter or Finish (ADR 0017 amendments 1 and 2) | Phantom, Shadow copy, Live move |
 | Finish | The keymap target (`FE`), Ribbon *Mode* button and Enter action that completes what is in progress: a waiting ghost, a chain, a command or edit mode, keeping the result; Esc is always Cancel (ADR 0012 amendment 2) | Done, Complete, Commit key |
 | AI Console | The dock panel for chatting with agents (chat UI: bubbles, tool steps, proposals, composer with attachments; ADR 0010 second amendment) | Chat window, Terminal (alone), Assistant panel |
 | Guided setup | The AI Console's step-by-step connection flow, shown as chat messages with big buttons: Claude, ChatGPT, Local AI or an API key, each tested before it counts (ADR 0010 third amendment) | Wizard, Onboarding, Login |
-| Local AI | A small open model Ferro downloads after install and runs on the user's computer with `llama-server`, pinned with its sha256 in the manifest (ADR 0010 third amendment) | Offline model, On-device AI, Embedded LLM |
+| Local AI | A small open model run on the user's computer with `llama-server` (bundled with the installer); its weights download automatically on first run from Hugging Face (mirror fallback), pinned with size and sha256 in the manifest (ADR 0010 third amendment, ADR 0031) | Offline model, On-device AI, Embedded LLM |
+| AI status | The status bar chip and its card in the AI Console showing Local AI state (downloading, starting, ready, error), the last automatic test message and each external agent's connection (connected, needs repair) (ADR 0031 §3) | AI health, Model indicator, AI badge |
+| Orthographic | The UI name of `Projection::Parallel` (Revit's word; SketchUp "Parallel Projection" is a search synonym); plan and section views are always orthographic (ADR 0028 §4) | Parallel (as a UI label), Iso mode, Flat view |
+| Orient to view / Orient to a plane | View Cube commands that turn a 3D view's camera to look along another view, or straight at a picked face, reference plane or level (Revit ViewCube, ADR 0028 §2) | Look at, Align view, Face camera |
+| Orbit style switch | The two-segment *Revit* \| *SketchUp* control under the View Cube that sets `OrbitStyle` (ADR 0028 §3) | Nav toggle, Mouse mode switch |
+| Properties palette | The Properties dock panel in Revit's layout: Type Selector, filter and *Edit Type*, then collapsible groups (`ParameterGroup`) of name / value rows (ADR 0029) | Inspector, Attribute panel, Property sheet |
+| Sub-element | A vertex, edge or face of the element being edited, picked in editing (Tab cycles face → edge → vertex) and moved, rotated or scaled with `move_geometry`, `rotate_geometry`, `scale_geometry` (ADR 0030 §2) | Component (for this), Subobject, Topology item |
+| Shape handle | The triangle edit handle at a planar face's centroid along its outward normal; dragging it moves the face, adjacent faces stretch (Revit massing shape handle; Push/Pull extrudes instead) (ADR 0030 §3) | Face grip, Arrow handle, Push handle |
+| Family freeform editing | Editing a loadable family's geometry freely from one of its instances, after a one-time warning that its geometry parameters are lost and every instance changes; the family link is kept (ADR 0030 §1) | Explode family, Convert to Form (for this), Bake |
 
 Adding a term requires adding it here first.
 
@@ -283,6 +303,18 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
 - Parameter keys: `ferro.<category>.<name>`, e.g. `ferro.wall.base_offset`.
 - Failure codes: `ferro.<area>.<problem>`, e.g. `ferro.geom.short_curve`.
 - Both are `snake_case`, stable forever once released.
+- `ferro.reference.*` (ADR 0027 §7), for `FaceReference` / `EdgeReference`:
+  `ferro.reference.unverified` (warning: matched by fingerprint only),
+  `ferro.reference.ambiguous` (warning: candidates tie, listed),
+  `ferro.reference.lost` (warning: no candidate, last geometry kept),
+  `ferro.reference.invalid` (error: a command named a face or edge that is
+  not in the element's current body). Named dimension anchors keep
+  `ferro.annotation.dimension_reference_lost`.
+- `ferro.solver.*` (ADR 0026 decision 5), for `GeometricConstraint` solves:
+  `ferro.solver.unavailable` (no solver injected),
+  `ferro.solver.conflicting` (unsatisfied constraints listed, including a
+  dropped priority level), `ferro.solver.diverged` (no convergence).
+  Under-constrained geometry is not a failure.
 
 ## 5.7 Files and modules
 

@@ -64,3 +64,12 @@ None at tool level; core covers `imprint_face`, `create_polygon`.
 4. Base of the Rhino-grade curve set: arc segments in the chain, Tab to
    switch line / arc / curve per segment (M5-9).
 5. Live preview through `preview()`.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Edge-to-edge line splits a face (Form, wall, floor) | works | `form2/f25b-line-piece-selected` |

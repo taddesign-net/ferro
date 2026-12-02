@@ -64,19 +64,18 @@ fn project() -> Session {
         "create_wall",
         json!({"start": p(6000.0, 0.0, 0.0), "end": p(6000.0, 4000.0, 0.0), "level": l1, "top_level": l2}),
     ));
-    let door = id(&exec(
+    let o = exec(
         s,
         "create_opening",
         json!({"wall": wall, "kind": "door", "position": 1500}),
-    ));
+    );
+    let door = id(&o);
+    let door_type: ElementId = serde_json::from_value(o["type"].clone()).expect("door type");
     let view = id(&exec(
         s,
         "create_view",
         json!({"name": "3D", "view_type": "view_3d"}),
     ));
-    let pkg = serde_json::to_value(ferro_core::model::family::basic_door()).expect("door");
-    let o = exec(s, "load_family", json!({ "family": pkg }));
-    let door_type = first(&o, "types");
     exec(
         s,
         "place_family_instance",
@@ -371,7 +370,6 @@ fn every_row_round_trips_through_its_command_as_one_undo_step() {
         failures.join("\n")
     );
     for k in [
-        "opening",
         "column",
         "beam",
         "foundation",
@@ -498,7 +496,7 @@ fn name_rows_replace_the_generic_name_row_only_where_the_command_renames() {
     ] {
         assert!(edits_name(&by_kind(k)), "{k}");
     }
-    for k in ["column", "opening", "room", "wall"] {
+    for k in ["column", "family_instance", "room", "wall"] {
         assert!(!edits_name(&by_kind(k)), "{k}");
     }
     // Walls keep their own Type row (no grid one); levels have no grid.
@@ -698,4 +696,23 @@ fn wall_and_floor_rows_edit_through_their_set_command() {
     edit(&mut s, f, "Height offset", json!(250.0));
     let body = body_json(s.doc().get(f).expect("floor"));
     assert!((body["offset"].as_f64().expect("offset") - 250.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_door_family_instance_edits_its_placement_and_size_through_set_opening() {
+    let s = project();
+    let door = s
+        .doc()
+        .elements()
+        .find(|e| {
+            ferro_core::model::opening::opening_kind(s.doc(), e)
+                == Some(ferro_core::model::bim::OpeningKind::Door)
+        })
+        .expect("door");
+    let labels: Vec<_> = rows(s.doc(), door)
+        .into_iter()
+        .filter(|r| r.command == "set_opening")
+        .map(|r| r.label)
+        .collect();
+    assert_eq!(labels, ["Position", "Width", "Height", "Sill"]);
 }

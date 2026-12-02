@@ -1,0 +1,2 @@
+[{"id":"l1","tool":"create_level","args":{"name":"Ground","elevation":0}},
+ {"tool":"create_wall","args":{"start":[0,0],"end":["5m",0],"level":{"$ref":"l1.result.element"},"height":"3m"}}]

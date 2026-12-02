@@ -4,6 +4,7 @@
 use crate::mm;
 use ferro_core::model::bim::{OpeningKind, WallTop};
 use ferro_core::model::generate;
+use ferro_core::model::opening::{opening_kind, opening_size};
 use ferro_core::model::{Document, ElementBody, ElementId};
 use ferro_core::ops::{AnyCommand, ExecContext};
 use ferro_core::{Point2, Session};
@@ -559,14 +560,15 @@ impl Importer<'_> {
             match self.by_uid(&o.ferro_uid) {
                 Some(id) => {
                     self.ids.insert(o.unique_id.clone(), id);
-                    let changed = match self.doc().get(id).map(|e| &e.body) {
-                        Some(ElementBody::Opening(cur)) => {
-                            differs(cur.position.mm(), position)
-                                || differs(cur.width.mm(), w)
-                                || differs(cur.height.mm(), h)
-                                || differs(cur.sill.mm(), sill)
+                    let doc = self.doc();
+                    let changed = match doc.get(id).and_then(|e| opening_size(doc, e)) {
+                        Some(cur) => {
+                            differs(cur.position, position)
+                                || differs(cur.width, w)
+                                || differs(cur.height, h)
+                                || differs(cur.sill, sill)
                         }
-                        _ => true,
+                        None => true,
                     };
                     if changed {
                         self.update(
@@ -680,11 +682,8 @@ impl Importer<'_> {
             .filter(|e| {
                 matches!(
                     e.body,
-                    ElementBody::Wall(_)
-                        | ElementBody::Floor(_)
-                        | ElementBody::Opening(_)
-                        | ElementBody::Level(_)
-                )
+                    ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Level(_)
+                ) || opening_kind(doc, e).is_some()
             })
             .filter(|e| {
                 // A pinned element stays (ADR 0008): unpin it in Ferro first.
@@ -857,15 +856,12 @@ mod tests {
             _ => panic!(),
         };
         assert!((h - 3048.0).abs() < 1e-6);
-        let door = doc
+        let o = doc
             .elements()
-            .find(|e| matches!(e.body, ElementBody::Opening(_)))
-            .unwrap();
-        let ElementBody::Opening(o) = &door.body else {
-            unreachable!()
-        };
-        assert!((o.position.mm() - 5.0 * 304.8).abs() < 1e-6);
-        assert!((o.width.mm() - 914.4).abs() < 1e-6);
+            .find_map(|e| opening_size(doc, e))
+            .expect("a door");
+        assert!((o.position - 5.0 * 304.8).abs() < 1e-6);
+        assert!((o.width - 914.4).abs() < 1e-6);
         let floor = doc
             .elements()
             .find(|e| matches!(e.body, ElementBody::Floor(_)))
@@ -922,15 +918,12 @@ mod tests {
             s.doc().elements().filter(|e| e.as_wall().is_some()).count(),
             1
         );
-        let door = s
+        let o = s
             .doc()
             .elements()
-            .find(|e| matches!(e.body, ElementBody::Opening(_)))
-            .unwrap();
-        let ElementBody::Opening(o) = &door.body else {
-            unreachable!()
-        };
-        assert!((o.position.mm() - 8.0 * 304.8).abs() < 1e-6);
+            .find_map(|e| opening_size(s.doc(), e))
+            .expect("a door");
+        assert!((o.position - 8.0 * 304.8).abs() < 1e-6);
     }
 
     /// ADR 0008 round trip: Revit's pins win on import (unpin first, so a
@@ -1122,10 +1115,8 @@ mod tests {
 
     fn door_volume(d: &Document) -> f64 {
         d.elements()
-            .filter_map(|e| match &e.body {
-                ElementBody::Opening(o) => Some(o.width.mm() * o.height.mm() * 230.0),
-                _ => None,
-            })
+            .filter_map(|e| opening_size(d, e))
+            .map(|o| o.width * o.height * 230.0)
             .sum::<f64>()
     }
 }

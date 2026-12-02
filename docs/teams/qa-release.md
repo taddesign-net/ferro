@@ -45,11 +45,20 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   every step and assert passed. **Read the PNGs**: a passing log is not a
   correct screen.
 - Under the hood: `FERRO_UI_SCRIPT=<script.json> FERRO_UI_OUT=<dir> ferro`, with a
-  scratch `FERRO_HOME`. `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
+  scratch `FERRO_HOME` and a scratch `HOME` (`APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`),
+  so no agent config is written; the log ends with the checksums of the real Claude Desktop,
+  Claude Code and Codex configs before and after. Never run the app for a test without
+  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
-  scroll or View Cube animation runs; `timeout_s` for downloads and local
-  models), `move at`, `click at [button] [mods]`, `double_click at`,
+  scroll or View Cube animation runs, a drag the script holds excepted;
+  `timeout_s` for downloads and local models), `move at [frames]`,
+  `press at [button] [modifiers]` / `release [at] [button]` (ADR 0023
+  amendment 2: the button stays held between them, `move` drags and `release
+  at` drags there first; `key` / `text` / `assert` / `screenshot` run while
+  held; a click, drag, hover or open fails; a script that ends held fails at
+  the `press` step; `button` `primary` / `secondary` / `middle` or `left` /
+  `right`; check that nothing commits while held with `undo_label`), `click at [button] [mods]`, `double_click at`,
   `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
   (`trackpad: true`: two-finger scrolling split over `frames` frames),
   `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
@@ -63,8 +72,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   [select] [shots]` (clicks every entry of `tab:<name>`, `tab:contextual`,
   `tool_strip` or `quick_access`: an enabled one must run, a disabled one is
   hovered for its reason and must not), `run_command command` (an
-  `AnyCommand` object), `open path` (relative to the script; a copy is
-  opened), `screenshot name`, `assert` with any of `selection_count`,
+  `AnyCommand` object), `open path` (relative to the script; each `open`
+  opens a fresh copy in the out dir: `name`, then `name-2`, `name-3`, ...), `screenshot name`, `assert` with any of `selection_count`,
   `element_count`, `undo_label`, `redo_label` (the name people read, "Move",
   as in the status bar), `tool_active`, `edit_state` (`none`, `form`, `type`,
   `element`), `invoked` (the registry entry the latest click ran),
@@ -88,7 +97,9 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   screen directions must be axis directions.
 - Examples: `qa/ui/smoke.json` (every Ribbon tab), `draw_wall_floor.json`
   (typed wall lengths, floor by points), `undo_redo.json` (Cmd+Z / Cmd+Shift+Z
-  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation).
+  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation). Held drags:
+  `hold_grip.json` (wall end grip in Top view: press, move, undo label unchanged
+  while held, release, one new *Set wall* step).
   View suite: `view_zoom_ghost.json` / `view_zoom_frames.json` (frames during
   wheel, trackpad, pinch, View Cube animation, Move ghost, after Esc, section
   box), `view_zoom_close.json` (no grid lines through a floor up close),
@@ -122,6 +133,11 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - M7-20.1 re-verify: (1) M7-20.3 made the first door or window also load its family and create its type (2 more elements), so the absolute `element_count` asserts in `draw_structure_roof_room.json` broke without any change to M7-20.1. When a placement command changes, grep `qa/ui/*.json` for `element_count` after that placement. (2) Every `--debug` ui-run exited 101 after `PASS`: the driver stopped adding its click clock to egui's time once the script was finished, so time went back and egui's debug assert panicked on the next frame. The offset now stays after the end. A non-zero exit after `PASS` means a panic after `quit`: read stderr. (3) A debug binary needs `FERRO_UI_TIMEOUT=1500` for the long draw scripts.
 - PR #13 (CI flake, ubuntu): `app::account::tests::tokens_never_reach_the_session_log_or_the_status_line` failed twice on a PR with no Rust change while `main` passed. `report.rs` keeps one 200-line session log for the whole process; `report::tests::log_keeps_the_last_lines_only` records 205 lines, and on the ubuntu runner the account test is slow enough (about 0.6 s) to overlap it, so its "account signed in" line is evicted. Locally: 4 failures in 300 full-suite runs, 0 in 600 with that test skipped. A test that asserts on process-global state is flaky under parallel tests, whatever the PR changes: reproduce by looping the test binary (`target/debug/deps/<crate>-<hash> -q`, full suite, default threads), then `--skip` suspects to find the culprit. Fix handed to app-ui (a per-test-thread log under `cfg(test)`).
 - PR #13 follow-up: the app-ui fix put a `#[cfg(test)] fn log()` mid-file, and `scripts/api_tree.py` treated every `#[cfg(test)]` as the start of the test module, dropping the ten public fns after it from `docs/api/TREE.md` (lint: "out of date"). Never regenerate the map to silence that lint before reading its diff: removed items mean the generator is wrong. `#[cfg(test)]` now skips only the next item (`scripts/test_api_tree.py`).
+- M7-25.3: a UI run with only a scratch `FERRO_HOME` still found agent configs through the real `HOME`, and `qa/ui/ai_connect_claude.json` (Add Ferro to Claude Code / Claude Desktop) can write the real `claude_desktop_config.json` and Claude Code user config; the owner's Claude Desktop config was rewritten on 2026-11-30. `scripts/ui-run` now gives the app a scratch `HOME`, `APPDATA`, `LOCALAPPDATA` and `XDG_CONFIG_HOME` and logs the real configs' checksums. Any test that starts the app or `ferro-mcp` registration isolates every directory the app derives from the environment, not only `FERRO_HOME`.
+- M7-24.22: the `open` step copied the fixture over `<out>/<name>`, the project the app still had open (its store keeps a SQLite connection for autosave), so in long scripts a reopen failed "database is locked" and the case silently ran on the previous case's state (3 of 19 reopens in the M7-24.2 audit's form script). Each `open` now gets its own copy (`copy_name`). Never write a file the app may hold open; read every `open: FAIL` in a log before trusting the steps after it.
+- M7-24.18: ADR 0023 amendment 2 was rewritten after the first build (`modifiers`, `release at`, no new asserts): re-read the leaf and the ADR on the coordinator branch right before marking a leaf done. Wall grips record no drawn id, so `hold_grip.json` presses window points at the default window size (it resizes to 1440 × 900 first). A value typed while a grip is held goes to type-to-search until the tool takes typed values (M7-24.5).
+- M7-24.23: every `--debug` ui-run exited 101 right after `PASS`: `raw_input` returned before adding the script's click clock once the script was finished, so egui's time jumped back ("Time shouldn't move backwards", a debug assert). The clock now applies after the end too, tested by `time_never_goes_back_after_the_last_step`. A non-zero exit after `PASS` means a panic after `quit`: read stderr. Release-only runs hide debug asserts, so run a `--debug` smoke after driver changes.
+- PR #38 (Windows CI): CRLF checkouts broke byte-for-byte tests one at a time (brand SVGs, then `ffa::tests::every_library_family_reads_and_writes_back_byte_identical` on `basic_door.ffa`), because only a few generated files had `eol=lf`. The root `.gitattributes` now sets `* text=auto eol=lf` and marks binaries (png, ttf, icns, fro, ...); `brand/.gitattributes` was folded into it. Fix line endings repo-wide, not per failing file. To check without Windows: `git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=<tmp>/`, then `grep -rlI $'\r' <tmp>` must find nothing. Python generators write with `newline="\n"`. Add new binary types to `.gitattributes`.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.

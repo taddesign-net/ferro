@@ -3,8 +3,8 @@
 
 use super::commands::{Command, CommandOutput};
 use super::{CommandError, Transaction};
-use crate::algo::{imprint_face, BooleanOp};
-use crate::geom::{polygon, Plane};
+use crate::algo::{imprint_curves, imprint_face, BooleanOp};
+use crate::geom::{polygon, CurveChain, Plane};
 use crate::math::{tol, Length, Point3, Transform, UnitVec3, Vec3};
 use crate::model::{Category, ElementBody, ElementId, Form};
 use crate::topo::{Body, EdgeId, FaceId, FaceSpec, VertexId};
@@ -44,27 +44,80 @@ pub fn circle_points(center: Point3, normal: UnitVec3, radius: f64, segments: u3
 
 // ------------------------------------------------------------------ imprint
 
-/// Draw on a face of a Form: the polyline `points` (closed or open) splits
-/// the face (SketchUp's sticky geometry). Returns the faces bounded by the
-/// new lines, ready to push / pull.
+/// Draw on a face of a Form: the polyline `points` (closed or open), or the
+/// connected lines and arcs `curves`, split the face (SketchUp's sticky
+/// geometry); each arc stays one curve edge. Returns the faces bounded by
+/// the new lines, ready to push / pull.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "ImprintFaceArgs")]
 pub struct ImprintFace {
     pub element: ElementId,
     pub face: FaceId,
+    /// Polyline points on the face (empty when `curves` is given).
     pub points: Vec<Point3>,
     #[serde(default)]
     pub closed: bool,
+    /// Lines and arcs on the face, instead of `points` (ADR 0030 amendment 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curves: Option<CurveChain>,
+    /// Facets per full turn for arcs in `curves`; default `Curve::tessellate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub segments: Option<u32>,
+}
+
+/// Wire form of [`ImprintFace`]: exactly one of `points` / `curves`.
+#[derive(Deserialize)]
+struct ImprintFaceArgs {
+    element: ElementId,
+    face: FaceId,
+    #[serde(default)]
+    points: Option<Vec<Point3>>,
+    #[serde(default)]
+    closed: bool,
+    #[serde(default)]
+    curves: Option<CurveChain>,
+    #[serde(default)]
+    segments: Option<u32>,
+}
+
+impl TryFrom<ImprintFaceArgs> for ImprintFace {
+    type Error = String;
+    fn try_from(a: ImprintFaceArgs) -> Result<ImprintFace, String> {
+        let points = match (a.points, &a.curves) {
+            (Some(p), None) => p,
+            (Some(p), Some(_)) if p.is_empty() => p,
+            (None, Some(_)) => Vec::new(),
+            (Some(_), Some(_)) => return Err("give points or curves, not both".into()),
+            (None, None) => return Err("missing field `points` (or `curves`)".into()),
+        };
+        Ok(ImprintFace {
+            element: a.element,
+            face: a.face,
+            points,
+            closed: a.closed,
+            curves: a.curves,
+            segments: a.segments,
+        })
+    }
 }
 
 impl Command for ImprintFace {
     const NAME: &'static str = "imprint_face";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
         let mut body = form_body(tx, self.element)?;
-        let (imp, lineage) = imprint_face(&mut body, self.face, &self.points, self.closed)
-            .map_err(|e| CommandError::from(e).on(self.element))?;
+        let done = match &self.curves {
+            Some(c) if self.points.is_empty() => {
+                imprint_curves(&mut body, self.face, c, self.segments)
+            }
+            Some(_) => Err(crate::algo::AlgoError::Unsupported(
+                "give points or curves, not both",
+            )),
+            None => imprint_face(&mut body, self.face, &self.points, self.closed),
+        };
+        let (imp, lineage) = done.map_err(|e| CommandError::from(e).on(self.element))?;
         store(tx, self.element, body)?;
         Ok(
-            json!({"element": self.element, "faces": imp.faces, "new_faces": imp.new_faces, "lineage": lineage}),
+            json!({"element": self.element, "faces": imp.faces, "new_faces": imp.new_faces, "curve_edges": imp.curve_edges, "lineage": lineage}),
         )
     }
 }
@@ -115,13 +168,21 @@ impl Command for CreateCircle {
         };
         let pts = circle_points(self.center, normal, r, segments);
         match (self.element, self.face) {
-            (Some(element), Some(face)) => ImprintFace {
-                element,
-                face,
-                points: pts,
-                closed: true,
+            (Some(element), Some(face)) => {
+                let plane = Plane::from_origin_normal(self.center, normal);
+                let circle = crate::geom::Arc::circle(plane, r).map_err(CommandError::from)?;
+                let curves = CurveChain::from_curves(vec![crate::geom::Curve::Arc(circle)])
+                    .map_err(CommandError::from)?;
+                ImprintFace {
+                    element,
+                    face,
+                    points: Vec::new(),
+                    closed: true,
+                    curves: Some(curves),
+                    segments: Some(segments),
+                }
+                .execute(tx)
             }
-            .execute(tx),
             _ => {
                 let idx: Vec<usize> = (0..pts.len()).collect();
                 let (body, faces) = Body::from_polygons(&pts, &[idx])?;
@@ -221,6 +282,8 @@ impl Command for OffsetFace {
             face: self.face,
             points: inset,
             closed: true,
+            curves: None,
+            segments: None,
         }
         .execute(tx)
     }
