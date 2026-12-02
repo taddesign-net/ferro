@@ -43,6 +43,8 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M7-24.6.1: an additive saved key (`Body.curve_edges`) still needs a `FORMAT_VERSION` bump: an older reader ignores the unknown key and drops it on save. Ask interop for the bump in the same merge (06-interop rule 4; interop doc).
 - M7-24.5.1 (kernel review): a new-start side lying in a neighbour's plane and running into it overlaps that face; left to `check_solid` it failed as `SelfIntersecting` / `NonManifold` naming scratch-rebuild face ids. Refuse such cases up front with one named error before any rebuild, and test every case the doc names.
 - b9c998b: land the failing test first as `#[ignore]`, and enable it in the fix commit. No ignored test may remain at merge.
+- M7-24.25.2: an edge-to-edge imprint also splits the two boundary edges it lands on, so "the first new edge" is often a boundary half; erasing it opens the solid. Find an imprinted chord by its two endpoints.
+- M7-24.25.2: volumes in mm³ 5 km from the origin carry rounding far above `VERTEX_TOL`; compare volume changes relative to the volume (1e-6), never with `tol::eq_len`.
 
 ## Interfaces
 - [kernel](kernel.md): the shape of `Body`, lineage, snap.

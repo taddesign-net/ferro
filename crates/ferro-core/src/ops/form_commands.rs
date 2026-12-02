@@ -6,6 +6,8 @@ use super::{CommandError, Transaction};
 use crate::algo::{imprint_curves, imprint_face, BooleanOp};
 use crate::geom::{polygon, CurveChain, Plane};
 use crate::math::{tol, Length, Point3, Transform, UnitVec3, Vec3};
+use crate::model::family::{FamilyDefinition, FamilyError};
+use crate::model::family_instance::{direct_family_of, FamilyInstance};
 use crate::model::{Category, ElementBody, ElementId, Form};
 use crate::topo::{Body, EdgeId, FaceId, FaceSpec, VertexId};
 use serde::{Deserialize, Serialize};
@@ -28,6 +30,105 @@ fn store(tx: &mut Transaction, id: ElementId, body: Body) -> Result<(), CommandE
         e.body = ElementBody::Form(Form::new(body));
         Ok(())
     })
+}
+
+/// The form a Form command edits: a Form element's own body, or the Direct
+/// form of a family through one of its instances (ADR 0030 amendment 3
+/// §11), whose picks and vectors are in the family frame.
+enum Target {
+    Form,
+    Family {
+        family: ElementId,
+        def: Box<FamilyDefinition>,
+        frame: Box<FamilyInstance>,
+    },
+}
+
+fn family_err(e: FamilyError) -> CommandError {
+    CommandError::new(e.code, e.message)
+}
+
+impl Target {
+    /// The form of `id` and what it belongs to. An element that is neither
+    /// a Form nor a family instance is `ferro.model.not_a_form`; an instance
+    /// of a family that is not Direct is `ferro.family.not_direct`.
+    fn open(tx: &Transaction, id: ElementId) -> Result<(Target, Body), CommandError> {
+        let e = tx.element(id)?;
+        if let Some(f) = e.as_form() {
+            return Ok((Target::Form, f.body.clone()));
+        }
+        let Some(frame) = e.as_family_instance() else {
+            return Err(err("ferro.model.not_a_form", format!("{id} is not a Form")).on(id));
+        };
+        let (family, fam) = direct_family_of(tx.doc(), e).map_err(|x| family_err(x).on(id))?;
+        let body = fam.family.direct_body().cloned().ok_or_else(|| {
+            err("ferro.family.not_direct", "the family has no Direct form").on(id)
+        })?;
+        let target = Target::Family {
+            family,
+            def: Box::new(fam.family.clone()),
+            frame: Box::new(frame.clone()),
+        };
+        Ok((target, body))
+    }
+
+    /// A model point in the form's frame.
+    fn point(&self, p: Point3) -> Point3 {
+        match self {
+            Target::Form => p,
+            Target::Family { frame, .. } => frame.to_family_point(p),
+        }
+    }
+
+    /// A model vector in the form's frame.
+    fn vector(&self, v: Vec3) -> Vec3 {
+        match self {
+            Target::Form => v,
+            Target::Family { frame, .. } => frame.to_family_vector(v),
+        }
+    }
+
+    /// Model → form frame.
+    fn to_form(&self) -> Result<Transform, CommandError> {
+        match self {
+            Target::Form => Ok(Transform::IDENTITY),
+            Target::Family { frame, .. } => frame
+                .family_to_model()
+                .inverse()
+                .ok_or_else(|| err("ferro.geom.degenerate", "the instance frame is singular")),
+        }
+    }
+
+    /// Store the edited `body`: on the Form, or on the family (every
+    /// instance regenerates at commit, one undo step with the command).
+    fn save(&self, tx: &mut Transaction, id: ElementId, body: Body) -> Result<(), CommandError> {
+        match self {
+            Target::Form => store(tx, id, body),
+            Target::Family { family, def, .. } => {
+                let (def, ()) = def
+                    .edit_direct(|b| {
+                        *b = body;
+                        Ok::<(), FamilyError>(())
+                    })
+                    .map_err(|x| family_err(x).on(id))?;
+                tx.modify(*family, |e| match &mut e.body {
+                    ElementBody::Family(f) => {
+                        f.family = def;
+                        Ok(())
+                    }
+                    _ => Err(err("ferro.family.not_a_family", "the family is gone")),
+                })
+            }
+        }
+    }
+
+    /// The family element edited, if any (for the command's output).
+    fn family(&self) -> Option<ElementId> {
+        match self {
+            Target::Form => None,
+            Target::Family { family, .. } => Some(*family),
+        }
+    }
 }
 
 /// Points of a regular polygon (a circle drawn with `segments` sides).
@@ -104,22 +205,52 @@ impl TryFrom<ImprintFaceArgs> for ImprintFace {
 impl Command for ImprintFace {
     const NAME: &'static str = "imprint_face";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let mut body = form_body(tx, self.element)?;
-        let done = match &self.curves {
-            Some(c) if self.points.is_empty() => {
-                imprint_curves(&mut body, self.face, c, self.segments)
-            }
-            Some(_) => Err(crate::algo::AlgoError::Unsupported(
-                "give points or curves, not both",
-            )),
-            None => imprint_face(&mut body, self.face, &self.points, self.closed),
+        let (target, body) = Target::open(tx, self.element)?;
+        let points: Vec<Point3> = self.points.iter().map(|p| target.point(*p)).collect();
+        let curves = match &self.curves {
+            Some(c) => Some(c.transformed(&target.to_form()?)?),
+            None => None,
         };
-        let (imp, lineage) = done.map_err(|e| CommandError::from(e).on(self.element))?;
-        store(tx, self.element, body)?;
-        Ok(
-            json!({"element": self.element, "faces": imp.faces, "new_faces": imp.new_faces, "curve_edges": imp.curve_edges, "lineage": lineage}),
+        imprint(
+            tx,
+            self.element,
+            &target,
+            body,
+            self.face,
+            &points,
+            self.closed,
+            curves.as_ref(),
+            self.segments,
         )
     }
+}
+
+/// Imprint on `face` of `body` (points and curves in the form's frame) and
+/// store it on `target`.
+#[allow(clippy::too_many_arguments)]
+fn imprint(
+    tx: &mut Transaction,
+    element: ElementId,
+    target: &Target,
+    mut body: Body,
+    face: FaceId,
+    points: &[Point3],
+    closed: bool,
+    curves: Option<&CurveChain>,
+    segments: Option<u32>,
+) -> Result<CommandOutput, CommandError> {
+    let done = match curves {
+        Some(c) if points.is_empty() => imprint_curves(&mut body, face, c, segments),
+        Some(_) => Err(crate::algo::AlgoError::Unsupported(
+            "give points or curves, not both",
+        )),
+        None => imprint_face(&mut body, face, points, closed),
+    };
+    let (imp, lineage) = done.map_err(|e| CommandError::from(e).on(element))?;
+    target.save(tx, element, body)?;
+    Ok(
+        json!({"element": element, "family": target.family(), "faces": imp.faces, "new_faces": imp.new_faces, "curve_edges": imp.curve_edges, "lineage": lineage}),
+    )
 }
 
 // ------------------------------------------------------------------ circle
@@ -263,7 +394,7 @@ impl Command for OffsetFace {
                 "offset distance must be at least 0.5 mm, inwards",
             ));
         }
-        let body = form_body(tx, self.element)?;
+        let (target, body) = Target::open(tx, self.element)?;
         let n = body
             .face_normal(self.face)
             .map_err(|x| CommandError::from(x).on(self.element))?;
@@ -277,15 +408,17 @@ impl Command for OffsetFace {
                 "the offset is larger than the face",
             )
         })?;
-        ImprintFace {
-            element: self.element,
-            face: self.face,
-            points: inset,
-            closed: true,
-            curves: None,
-            segments: None,
-        }
-        .execute(tx)
+        imprint(
+            tx,
+            self.element,
+            &target,
+            body,
+            self.face,
+            &inset,
+            true,
+            None,
+            None,
+        )
     }
 }
 
@@ -339,7 +472,8 @@ pub fn geometry_vertices(
 impl Command for MoveGeometry {
     const NAME: &'static str = "move_geometry";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let mut body = form_body(tx, self.element)?;
+        let (target, mut body) = Target::open(tx, self.element)?;
+        let vector = target.vector(self.vector);
         let set = geometry_vertices(&body, &self.vertices, &self.edges, &self.faces)
             .map_err(|e| e.on(self.element))?;
         if set.is_empty() {
@@ -356,7 +490,7 @@ impl Command for MoveGeometry {
                     *v,
                     body.point(*v)
                         .ok_or_else(|| err("ferro.topo.not_found", format!("vertex {v}")))?
-                        + self.vector,
+                        + vector,
                 ))
             })
             .collect::<Result<_, CommandError>>()?;
@@ -386,8 +520,8 @@ impl Command for MoveGeometry {
             )
             .on(self.element));
         }
-        store(tx, self.element, body)?;
-        Ok(json!({"element": self.element, "moved_vertices": set.len()}))
+        target.save(tx, self.element, body)?;
+        Ok(json!({"element": self.element, "family": target.family(), "moved_vertices": set.len()}))
     }
 }
 
@@ -456,10 +590,30 @@ pub struct EraseEdges {
     pub edges: Vec<EdgeId>,
 }
 
+/// Erasing every face: a Form is deleted; a family keeps its form, so the
+/// edit is refused (`ferro.family.invalid_definition`).
+fn erase_all(
+    tx: &mut Transaction,
+    element: ElementId,
+    target: &Target,
+) -> Result<CommandOutput, CommandError> {
+    match target {
+        Target::Form => {
+            tx.delete(element)?;
+            Ok(json!({"element": element, "deleted": true}))
+        }
+        Target::Family { .. } => Err(err(
+            "ferro.family.invalid_definition",
+            "this would erase every face of the family's form",
+        )
+        .on(element)),
+    }
+}
+
 impl Command for EraseEdges {
     const NAME: &'static str = "erase_edges";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let body = form_body(tx, self.element)?;
+        let (target, body) = Target::open(tx, self.element)?;
         let ends: Vec<(Point3, Point3)> = body
             .edges()
             .filter(|(e, _, _)| self.edges.contains(e))
@@ -520,11 +674,12 @@ impl Command for EraseEdges {
         out.rebuild(verts, specs)
             .map_err(|e| CommandError::from(e).on(self.element))?;
         if out.face_count() == 0 {
-            tx.delete(self.element)?;
-            return Ok(json!({"element": self.element, "deleted": true}));
+            return erase_all(tx, self.element, &target);
         }
-        store(tx, self.element, out)?;
-        Ok(json!({"element": self.element, "merged": merged, "removed_faces": removed}))
+        target.save(tx, self.element, out)?;
+        Ok(
+            json!({"element": self.element, "family": target.family(), "merged": merged, "removed_faces": removed}),
+        )
     }
 }
 
@@ -539,7 +694,7 @@ pub struct EraseFaces {
 impl Command for EraseFaces {
     const NAME: &'static str = "erase_faces";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let mut body = form_body(tx, self.element)?;
+        let (target, mut body) = Target::open(tx, self.element)?;
         for f in &self.faces {
             body.face(*f)
                 .map_err(|e| CommandError::from(e).on(self.element))?;
@@ -550,14 +705,13 @@ impl Command for EraseFaces {
             .filter(|s| s.id.is_none_or(|id| !self.faces.contains(&id)))
             .collect();
         if specs.is_empty() {
-            tx.delete(self.element)?;
-            return Ok(json!({"element": self.element, "deleted": true}));
+            return erase_all(tx, self.element, &target);
         }
         let verts = body.vertex_map();
         body.rebuild(verts, specs)
             .map_err(|e| CommandError::from(e).on(self.element))?;
-        store(tx, self.element, body)?;
-        Ok(json!({"element": self.element, "erased": self.faces.len()}))
+        target.save(tx, self.element, body)?;
+        Ok(json!({"element": self.element, "family": target.family(), "erased": self.faces.len()}))
     }
 }
 

@@ -367,3 +367,283 @@ fn circle_on_a_face_is_one_closed_curve_edge_down_to_short_curve_tol() {
     let f = run(&mut s, "create_circle", json!({"center": {"x":3500,"y":500,"z":1000}, "radius": 0.49, "segments": 6, "element": e, "face": top})).unwrap_err();
     assert_eq!(f[0].code, "ferro.geom.short_curve");
 }
+
+/// The Form commands on an instance of a Direct family (ADR 0030 amendment 3
+/// §11): picks and vectors in the instance's model frame edit the family's
+/// form, every instance changes, one undo restores both.
+mod family_direct {
+    use super::super::scenario_common_tests::{id, kernel_session, p, run, try_run};
+    use super::super::*;
+    use crate::math::{tol, Point3, Vec3};
+    use crate::model::family::{self, codes};
+    use crate::model::{ElementId, FamilyInstance};
+    use crate::topo::FaceId;
+    use serde_json::{json, Value};
+
+    struct Fx {
+        s: Session,
+        wall: ElementId,
+        family: ElementId,
+        /// Not flipped; made Direct through.
+        a: ElementId,
+        /// Flipped hand and facing; every command goes through it.
+        b: ElementId,
+    }
+
+    fn inst(s: &Session, e: ElementId) -> &FamilyInstance {
+        s.doc().get(e).and_then(|e| e.as_family_instance()).unwrap()
+    }
+
+    /// Two door instances on walls turned `deg`, 5 km from the origin.
+    fn fx(deg: f64, direct: bool) -> Fx {
+        let mut s = kernel_session();
+        let l1 = id(&run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        ));
+        let (o, r) = (5.0e6, 6000.0);
+        let (sn, cs) = deg.to_radians().sin_cos();
+        let mut walls = Vec::new();
+        for dx in [0.0, 20_000.0] {
+            walls.push(id(&run(
+                &mut s,
+                "create_wall",
+                json!({"start": p(o + dx, o, 0.0), "end": p(o + dx + r * cs, o + r * sn, 0.0),
+                       "level": l1, "height": 3000}),
+            )));
+        }
+        let pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+        let out = run(&mut s, "load_family", json!({ "family": pkg }));
+        let family: ElementId = serde_json::from_value(out.output["family"].clone()).unwrap();
+        let t: Vec<ElementId> = serde_json::from_value(out.output["types"].clone()).unwrap();
+        let mut place = |s: &mut Session, k: usize| {
+            let dx = 20_000.0 * k as f64;
+            id(&run(
+                s,
+                "place_family_instance",
+                json!({"type": t[0], "point": p(o + dx + 0.5 * r * cs, o + 0.5 * r * sn, 0.0),
+                       "host": {"element": walls[k]}}),
+            ))
+        };
+        let (a, b) = (place(&mut s, 0), place(&mut s, 1));
+        run(
+            &mut s,
+            "set_family_instance",
+            json!({"element": b, "flip_hand": true, "flip_facing": true}),
+        );
+        if direct {
+            run(
+                &mut s,
+                "set_geometry_source",
+                json!({"element": a, "source": "direct"}),
+            );
+        }
+        Fx {
+            s,
+            wall: walls[0],
+            family,
+            a,
+            b,
+        }
+    }
+
+    /// The face of `e` whose model normal is `e`'s model facing.
+    fn front(s: &Session, e: ElementId) -> FaceId {
+        let i = inst(s, e);
+        let facing = i.to_model_vector(Vec3::Y);
+        i.geometry
+            .face_ids()
+            .find(|f| {
+                i.geometry
+                    .face_normal(*f)
+                    .is_ok_and(|n| (n.as_vec() - facing).length() < 1e-6)
+            })
+            .expect("front face")
+    }
+
+    fn pt(q: Point3) -> Value {
+        p(q.x, q.y, q.z)
+    }
+
+    fn faces(s: &Session, e: ElementId) -> usize {
+        inst(s, e).geometry.face_count()
+    }
+
+    fn vol(s: &Session, e: ElementId) -> f64 {
+        inst(s, e).geometry.volume()
+    }
+
+    /// `tool` through `b` changes `a` and `b` alike; one undo restores the
+    /// document exactly.
+    fn both_change(f: &mut Fx, tool: &str, args: Value) -> Outcome {
+        let before = f.s.doc().clone();
+        let depth = f.s.undo_depth();
+        let (fa, fb, va, vb) = (
+            faces(&f.s, f.a),
+            faces(&f.s, f.b),
+            vol(&f.s, f.a),
+            vol(&f.s, f.b),
+        );
+        let o = run(&mut f.s, tool, args);
+        assert_eq!(o.output["family"], json!(f.family), "{tool}: {}", o.output);
+        assert_eq!(f.s.undo_depth(), depth + 1, "{tool}: one undo step");
+        let changed = |s: &Session, e, fc, v: f64| faces(s, e) != fc || (vol(s, e) - v).abs() > 1.0;
+        assert!(
+            changed(&f.s, f.a, fa, va) && changed(&f.s, f.b, fb, vb),
+            "{tool}: both change"
+        );
+        assert_eq!(faces(&f.s, f.a), faces(&f.s, f.b), "{tool}");
+        // Volumes 5 km out carry rounding of about 1e-9 of the volume.
+        let (da, db) = (vol(&f.s, f.a) - va, vol(&f.s, f.b) - vb);
+        assert!((da - db).abs() <= 1e-6 * va.abs(), "{tool}: {da} vs {db}");
+        f.s.undo().unwrap();
+        assert_eq!(f.s.doc(), &before, "{tool}: undo restores both");
+        f.s.redo().unwrap();
+        o
+    }
+
+    #[test]
+    fn form_commands_edit_a_direct_family_through_its_instance() {
+        for deg in [30.0, 45.0] {
+            let mut f = fx(deg, true);
+            let (a, b) = (f.a, f.b);
+            let face = front(&f.s, b);
+            // Ids are the family form's: the same face is a's front too.
+            assert_eq!(front(&f.s, a), face, "{deg}");
+            let facing = inst(&f.s, b).to_model_vector(Vec3::Y);
+
+            // move_geometry: a model vector along b's facing moves b's face by it.
+            let pts0 = inst(&f.s, b).geometry.face_points(face).unwrap();
+            let pull = facing * 50.0;
+            both_change(
+                &mut f,
+                "move_geometry",
+                json!({"element": b, "faces": [face], "vector": pt(Point3::ORIGIN + pull)}),
+            );
+            let pts1 = inst(&f.s, b).geometry.face_points(face).unwrap();
+            for (q0, q1) in pts0.iter().zip(&pts1) {
+                assert!(
+                    ((*q1 - *q0) - pull).length() < tol::VERTEX_TOL,
+                    "{deg}: moved by the model vector"
+                );
+            }
+
+            // offset_face on the pick of b.
+            let o = both_change(
+                &mut f,
+                "offset_face",
+                json!({"element": b, "face": face, "distance": 40}),
+            );
+            assert_eq!(o.output["new_faces"].as_array().unwrap().len(), 1, "{deg}");
+            f.s.undo().unwrap();
+
+            // imprint_face with model points on b's face: a line edge to edge.
+            let q = inst(&f.s, b).geometry.face_points(face).unwrap();
+            let mid = |u: Point3, v: Point3| u + (v - u) * 0.5;
+            let (m0, m1) = (mid(q[0], q[1]), mid(q[2], q[3]));
+            let o = both_change(
+                &mut f,
+                "imprint_face",
+                json!({"element": b, "face": face, "points": [pt(m0), pt(m1)]}),
+            );
+            assert_eq!(
+                o.output["new_faces"].as_array().unwrap().len(),
+                1,
+                "{deg}: {}",
+                o.output
+            );
+            // erase_edges: the new edge merges the face back.
+            let near = |u: Point3, v: Point3| u.distance_to(v) < tol::VERTEX_TOL;
+            let new_edge = inst(&f.s, b)
+                .geometry
+                .edges()
+                .find(|(_, u, v)| (near(*u, m0) && near(*v, m1)) || (near(*u, m1) && near(*v, m0)))
+                .expect("the imprinted edge")
+                .0;
+            let o = both_change(
+                &mut f,
+                "erase_edges",
+                json!({"element": b, "edges": [new_edge]}),
+            );
+            assert_eq!(o.output["merged"], json!(1), "{deg}: {}", o.output);
+            f.s.undo().unwrap();
+            f.s.undo().unwrap();
+
+            // imprint_face with curves: an arc edge to edge, given in b's model frame.
+            let bulge =
+                facing.cross(m1 - m0).normalize().unwrap().as_vec() * (0.1 * (m1 - m0).length());
+            let arc = crate::geom::Arc::from_three_points(m0, mid(m0, m1) + bulge, m1).unwrap();
+            let chain =
+                crate::geom::CurveChain::from_curves(vec![crate::geom::Curve::Arc(arc)]).unwrap();
+            let o = both_change(
+                &mut f,
+                "imprint_face",
+                json!({"element": b, "face": face, "curves": serde_json::to_value(&chain).unwrap()}),
+            );
+            assert_eq!(
+                o.output["curve_edges"].as_array().unwrap().len(),
+                1,
+                "{deg}: {}",
+                o.output
+            );
+            f.s.undo().unwrap();
+
+            // erase_faces: one half of an edge-to-edge split.
+            let o = run(
+                &mut f.s,
+                "imprint_face",
+                json!({"element": b, "face": face, "points": [pt(m0), pt(m1)]}),
+            );
+            let half: FaceId = serde_json::from_value(o.output["new_faces"][0].clone()).unwrap();
+            let r = try_run(
+                &mut f.s,
+                "erase_faces",
+                json!({"element": b, "faces": [half]}),
+            );
+            match r {
+                Ok(o) => {
+                    assert_eq!(o.output["family"], json!(f.family));
+                    assert!(
+                        inst(&f.s, a).geometry.face(half).is_err()
+                            && inst(&f.s, b).geometry.face(half).is_err()
+                    );
+                    f.s.undo().unwrap();
+                }
+                Err(e) => panic!("{deg}: erase_faces {e:?}"),
+            }
+            f.s.undo().unwrap();
+
+            // Erasing every face keeps the family and refuses the edit.
+            let all: Vec<FaceId> = inst(&f.s, a).geometry.face_ids().collect();
+            let before = f.s.doc().clone();
+            let e =
+                try_run(&mut f.s, "erase_faces", json!({"element": b, "faces": all})).unwrap_err();
+            assert_eq!(e[0].code, codes::INVALID_DEFINITION, "{deg}");
+            assert_eq!(f.s.doc(), &before);
+        }
+    }
+
+    #[test]
+    fn form_commands_refuse_a_parametric_family_and_other_elements() {
+        let mut f = fx(30.0, false);
+        let face = front(&f.s, f.b);
+        let before = f.s.doc().clone();
+        let e = try_run(
+            &mut f.s,
+            "move_geometry",
+            json!({"element": f.b, "faces": [face], "vector": p(0.0, 0.0, 50.0)}),
+        )
+        .unwrap_err();
+        assert_eq!(e[0].code, codes::NOT_DIRECT);
+        assert_eq!(e[0].elements, vec![f.b]);
+        let e = try_run(
+            &mut f.s,
+            "offset_face",
+            json!({"element": f.wall, "face": face, "distance": 40}),
+        )
+        .unwrap_err();
+        assert_eq!(e[0].code, "ferro.model.not_a_form");
+        assert_eq!(f.s.doc(), &before);
+    }
+}
