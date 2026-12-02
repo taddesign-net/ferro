@@ -94,6 +94,22 @@ mod tests {
         assert!(a.start().distance_to(p(-1000.0, 0.0)) < 1e-6);
         assert!(a.end().distance_to(p(1000.0, 0.0)) < 1e-6);
         assert!(a.point_at(0.5).distance_to(p(0.0, 1000.0)) < 1e-6);
+        let below =
+            two_point(Vec3::Z, p(-1000.0, 0.0), p(1000.0, 0.0), p(-300.0, -1000.0)).expect("arc");
+        assert!(
+            below.point_at(0.5).distance_to(p(0.0, -1000.0)) < 1e-6,
+            "a bulge below the chord bends below it"
+        );
+        let shallow = two_point(Vec3::Z, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.01)).expect("arc");
+        assert!(
+            (shallow.point_at(0.5).y - 0.01).abs() < 1e-6,
+            "a 0.01 mm bulge is still an arc: {:?}",
+            shallow.point_at(0.5)
+        );
+        assert!(
+            (shallow.radius() / 12.5e6 - 1.0).abs() < 1e-9,
+            "r = (500² + 0.01²) / 0.02"
+        );
         let major =
             two_point(Vec3::Z, p(-1000.0, 0.0), p(1000.0, 0.0), p(700.0, 3000.0)).expect("arc");
         assert!(
