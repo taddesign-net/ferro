@@ -16,7 +16,8 @@ the hint says Enter closes.
 Length along the cursor direction from the last point.
 
 ## Modifiers
-Shift / arrows lock from the last point.
+Shift / arrows lock from the last point. Before the first point, Shift held on a face
+freezes that face's plane until released (ADR 0012 §3 rule 2).
 
 ## Snaps / inference
 As Line.

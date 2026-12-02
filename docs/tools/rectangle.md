@@ -14,10 +14,13 @@ One method: 2 opposite corners. No Tab.
 
 ## Typed values (VCB)
 `w,d`, or one value for a square. Signs follow the cursor quadrant. Error
-"size too small".
+"size too small". Typed right after a commit, it amends that rectangle (undone
+and drawn again as one step, ADR 0012 §5); not after an undo or another step.
 
 ## Modifiers
-None. Anchor is None, so no axis inference and no locks.
+Shift held on a face freezes that face's plane (ADR 0012 §3 rule 2) until
+released: the rectangle can start off the face, in the air on its plane (a
+new shape, not an imprint). Anchor is None, so no axis inference and no locks.
 
 ## Snaps / inference
 Shared snap for both corners, projected onto the plane.

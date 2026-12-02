@@ -310,7 +310,9 @@ impl ToolState {
         let work_z = super::mep::work_z(self, level_z).unwrap_or(level_z);
         Some(draw_plane::infer(&PlaneInput {
             planar: self.run.planar,
-            shift_face: None,
+            shift_face: self
+                .shift_face()
+                .map(|f| Plane::from_origin_normal(f.origin, f.n)),
             rule: m.plane_at(pts.len()),
             work_plane: Plane::horizontal(work_z),
             face,

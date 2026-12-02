@@ -908,6 +908,7 @@ impl FerroApp {
     /// After a command finished one use: it ends, unless its Chain or
     /// Multiple option is ticked (Revit).
     pub(crate) fn command_finished(&mut self) {
+        self.tool.committed(self.session.undo_depth());
         if !self.tool.kind.repeats(&self.tool.opts) {
             self.set_tool(ToolKind::Select);
         }
@@ -1732,6 +1733,7 @@ impl FerroApp {
                 self.set_section(Some(p));
                 self.command_finished();
             }
+            Ok(ToolEvent::Amend(c)) => self.amend_last(*c),
             Ok(ToolEvent::Message(m)) => self.say(m, true),
             Ok(_) => {}
             Err(e) => self.say(e, true),

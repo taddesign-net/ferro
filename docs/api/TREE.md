@@ -536,6 +536,8 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::start_paste` — Start a Move-copy of `elements` from `base` (paste).
 - fn `ToolState::is_paste` — A Copy or Paste is running: Move's state, placing a copy.
 - fn `ToolState::hover_face` — Face to highlight under the cursor.
+- fn `ToolState::hold_shift` — Shift held (or not) this frame, with the snap under the cursor and
+- fn `ToolState::shift_face` — The face plane frozen by Shift, if any.
 - fn `ToolState::section_preview` — Section being placed: the clicked face's plane moved to the cursor
 - fn `ToolState::preview` — Command to preview this frame, if any.
 - fn `ToolState::measurement` — Live measurement shown in the value box.
@@ -546,6 +548,8 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::typed_preview` — While a drag is held with a value typed: the command that value
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
+- fn `ToolState::committed` — The last commit ran and left the undo stack `depth` deep.
+- fn `ToolState::amend_depth` — Undo depth the last amendable commit left, if any.
 - fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,

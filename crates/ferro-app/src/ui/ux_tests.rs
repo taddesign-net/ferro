@@ -2019,3 +2019,148 @@ fn ux_freehand_follows_the_cursor_and_closes_a_face() {
     );
     assert_eq!(h.app.tool.kind, ToolKind::Freehand, "stays active");
 }
+
+impl Harness {
+    /// One frame with `mods` held and `events`.
+    fn step_mods(&mut self, mods: Modifiers, events: Vec<Event>) {
+        self.time += 0.05;
+        let mut all = vec![Event::ModifiersChanged(mods)];
+        all.extend(events);
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+            time: Some(self.time),
+            events: all,
+            ..Default::default()
+        };
+        let (app, frame) = (&mut self.app, &mut self.frame);
+        let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+        out.textures_delta.clear();
+    }
+
+    /// A click at `p` with `mods` held.
+    fn click_mods(&mut self, mods: Modifiers, p: Pos2) {
+        self.step_mods(mods, vec![Event::PointerMoved(p)]);
+        self.step_mods(mods, vec![button(p, true)]);
+        self.step_mods(mods, vec![button(p, false)]);
+    }
+}
+
+/// ADR 0012 §3 rule 2: Shift held on a face freezes its plane. The
+/// Rectangle is then drawn off the face, in the air on that plane (a new
+/// shape, not an imprint); Shift released, the plane is forgotten.
+#[test]
+#[ignore]
+fn ux_shift_on_a_face_freezes_its_plane_for_rectangle() {
+    let mut h = Harness::new("shiftface");
+    let bx = one_box(&mut h);
+    h.app.selection.clear();
+    h.app.set_tool(ToolKind::Rectangle);
+    h.frames(2);
+    let face = h.screen(Point3::new(1000.0, 0.0, 1000.0));
+    h.step_mods(Modifiers::SHIFT, vec![Event::PointerMoved(face)]);
+    h.step_mods(Modifiers::SHIFT, vec![]);
+    let frozen = h
+        .app
+        .tool
+        .shift_face()
+        .copied()
+        .expect("the front face plane");
+    assert!(frozen.n.as_vec().dot(-ferro_core::Vec3::Y) > 0.999);
+    let (a, b) = (
+        h.screen(Point3::new(3500.0, 0.0, 500.0)),
+        h.screen(Point3::new(4500.0, 0.0, 1500.0)),
+    );
+    h.click_mods(Modifiers::SHIFT, a);
+    h.click_mods(Modifiers::SHIFT, b);
+    h.step_mods(Modifiers::NONE, vec![]);
+    assert!(h.app.tool.shift_face().is_none(), "released with Shift");
+    assert_eq!(h.app.session.undo_name(), Some("Rectangle"));
+    let rect = h
+        .app
+        .doc()
+        .elements()
+        .find(|e| e.id != bx && e.as_form().is_some())
+        .and_then(|e| e.bounding_box())
+        .expect("a new shape");
+    assert!(
+        rect.min.y.abs() < 1.0 && rect.max.y.abs() < 1.0,
+        "on the face plane: {rect:?}"
+    );
+    assert!((rect.max.x - rect.min.x - 1000.0).abs() < 50.0, "{rect:?}");
+    assert!((rect.max.z - rect.min.z - 1000.0).abs() < 50.0, "{rect:?}");
+}
+
+/// ADR 0012 §5: a value typed right after a commit amends it as one step
+/// (Push/Pull distance, Rectangle size); once another step follows, or
+/// after an undo, a typed value no longer amends.
+#[test]
+#[ignore]
+fn ux_value_typed_after_a_commit_amends_it() {
+    let mut h = Harness::new("amend");
+    let (bx, top) = push_pull_box(&mut h);
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 300.0));
+    h.click(a);
+    h.click(b);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    let depth = h.app.session.undo_depth();
+    assert!(!h.app.tool.is_active());
+    h.type_text("500", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert!(
+        (h.top_z(bx) - 2500.0).abs() < 1e-6,
+        "amended: {}",
+        h.top_z(bx)
+    );
+    assert_eq!(h.app.session.undo_depth(), depth, "one step");
+    // Again: the amend amends.
+    h.type_text("800", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert!((h.top_z(bx) - 2800.0).abs() < 1e-6, "{}", h.top_z(bx));
+    assert_eq!(h.app.session.undo_depth(), depth);
+    h.app.undo();
+    assert!((h.top_z(bx) - 2000.0).abs() < 1e-6, "one undo removes it");
+    // After an undo there is nothing to amend.
+    h.type_text("400", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert!((h.top_z(bx) - 2000.0).abs() < 1e-6);
+
+    // Rectangle: two clicks on the ground, then 3000,2000.
+    h.app.set_tool(ToolKind::Rectangle);
+    h.frames(1);
+    let g = |x: f64, y: f64| h.screen(Point3::new(x, y, 0.0));
+    let (p, q) = (g(4000.0, -3000.0), g(5000.0, -2000.0));
+    h.click(p);
+    h.click(q);
+    let depth = h.app.session.undo_depth();
+    let shape = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter(|e| e.id != bx && e.as_form().is_some())
+            .filter_map(|e| e.bounding_box())
+            .last()
+            .expect("the rectangle")
+    };
+    h.type_text("3000,2000", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    let r = shape(&h);
+    assert_eq!(h.app.session.undo_depth(), depth, "one step");
+    let (w, d) = (r.max.x - r.min.x, r.max.y - r.min.y);
+    assert!(
+        (w - 3000.0).abs() < 1e-6 && (d - 2000.0).abs() < 1e-6,
+        "{w} x {d}"
+    );
+    // Another step in between: no amend.
+    assert!(h.run("set_project_name", json!({"name": "Amend"})));
+    let depth = h.app.session.undo_depth();
+    h.type_text("1000,1000", 0.1);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_depth(), depth);
+    let r2 = shape(&h);
+    assert!((r2.max.x - r2.min.x - 3000.0).abs() < 1e-6, "unchanged");
+}

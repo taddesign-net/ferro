@@ -359,7 +359,13 @@ impl FerroApp {
             }
             // Inference locking: Shift keeps the axis currently inferred;
             // arrow keys force one.
-            if ctx.input(|i| i.modifiers.shift) && self.tool.anchor().is_some() {
+            let shift = ctx.input(|i| i.modifiers.shift);
+            let on_form = snap_res
+                .and_then(|s| s.element)
+                .is_some_and(|e| self.doc().get(e).is_some_and(|x| x.as_form().is_some()));
+            self.tool
+                .hold_shift(shift && self.shift_lock.is_none(), snap_res, on_form);
+            if shift && self.tool.anchor().is_some() && self.tool.shift_face().is_none() {
                 if self.shift_lock.is_none() {
                     if let (Some(s), Some(a)) = (snap_res, self.tool.anchor()) {
                         let lockable = matches!(
@@ -810,6 +816,7 @@ impl FerroApp {
                     self.command_finished();
                 }
             }
+            ToolEvent::Amend(c) => self.amend_last(*c),
             ToolEvent::CommitAll(cmds) => {
                 if self.run_all(cmds) {
                     self.command_finished();

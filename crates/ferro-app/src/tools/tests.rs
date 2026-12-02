@@ -724,3 +724,41 @@ fn ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it() {
     assert!(!m.new_start, "Ctrl on Move is copy, not this toggle");
     assert!(!m.prompt().contains("new starting face"));
 }
+
+#[test]
+fn shift_on_a_face_freezes_its_plane_until_released() {
+    let on = |p: Point3, n: UnitVec3| SnapResult {
+        face: Some(FaceId(3)),
+        normal: Some(n),
+        ..snap(p, SnapKind::OnFace, Some(ElementId(9)))
+    };
+    let mut t = ToolState::new(ToolKind::Rectangle);
+    let front = on(Point3::new(0.0, 0.0, 500.0), -UnitVec3::Y);
+    t.hold_shift(true, Some(front), true);
+    let f = *t.shift_face().expect("frozen");
+    assert!(f.n.as_vec().dot(-Vec3::Y) > 0.999);
+    assert_eq!(f.face, Some((ElementId(9), FaceId(3))));
+    // Another face under the cursor while held does not replace it.
+    t.hold_shift(
+        true,
+        Some(on(Point3::new(0.0, 0.0, 2000.0), UnitVec3::Z)),
+        true,
+    );
+    assert!(t.shift_face().unwrap().n.as_vec().dot(-Vec3::Y) > 0.999);
+    t.hold_shift(false, Some(front), true);
+    assert!(t.shift_face().is_none(), "released");
+    // Held off a face: nothing; not a Form: no host face to imprint on.
+    t.hold_shift(
+        true,
+        Some(snap(Point3::ORIGIN, SnapKind::Ground, None)),
+        false,
+    );
+    assert!(t.shift_face().is_none());
+    t.hold_shift(false, None, false);
+    t.hold_shift(true, Some(front), false);
+    assert_eq!(t.shift_face().unwrap().face, None);
+    // Line keeps Shift as the inference lock.
+    let mut line = ToolState::new(ToolKind::Line);
+    line.hold_shift(true, Some(front), true);
+    assert!(line.shift_face().is_none());
+}
