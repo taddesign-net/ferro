@@ -270,6 +270,7 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   intersection, `intersect_forms`). `join` stays the verb and
   `RelationshipKind` of joined elements, never a boolean union. New verbs
   need a glossary entry.
+- Verbs and names of the solid tools (ADR 0030 §8, amendment 3): `split` on Forms (three pieces: `split_forms`), `thicken` (move faces together along their normals: `thicken_faces`), `fillet` and `chamfer` on solid edges (`fillet_edges`, `chamfer_edges`); `intersect_faces` imprints intersection lines and is not a boolean (the boolean is `intersect_forms`). Whole names kept from SketchUp, not verbs to reuse: `outer_shell` (keep the outer shell of a union), `follow_me` (sweep a face along a path). No `trim_forms`: Trim is `subtract_forms` with `keep_cutter`.
 - Verb of alignment (ADR 0017): `align` (translate elements so a picked
   edge or face lies on a reference plane: `align_elements`).
 - Verbs of the change format and design options (ADR 0006): `accept`
