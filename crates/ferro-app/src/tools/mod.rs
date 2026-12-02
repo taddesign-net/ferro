@@ -16,6 +16,7 @@ use ferro_snap::{Ray, SnapKind, SnapResult};
 use std::collections::HashSet;
 
 mod arcs;
+mod axes;
 mod curves;
 mod draw_plane;
 mod elements;
@@ -26,6 +27,7 @@ mod shapes;
 mod solid;
 pub mod sub;
 
+pub use axes::ViewAxes;
 pub use curves::CurveOptions;
 use draw_plane::distance_to_boundary;
 pub use draw_plane::DrawPlane;
@@ -48,6 +50,25 @@ pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
 }
 
 impl crate::app::FerroApp {
+    /// The active view's axis frame (M7-24.10.2); `None` = the model axes.
+    pub(crate) fn axis_frame(&self) -> Option<ferro_core::geom::Plane> {
+        self.axes.get(self.active_view())
+    }
+
+    /// Set the active view's axis frame (the Axes tool).
+    pub(crate) fn set_axes(&mut self, frame: ferro_core::geom::Plane) {
+        let view = self.active_view();
+        self.axes.set(view, frame);
+    }
+
+    /// *Reset Axes*: the active view back to the model axes.
+    pub(crate) fn reset_axes(&mut self) {
+        let view = self.active_view();
+        if self.axes.reset(view) {
+            self.say("Axes reset to the model axes".to_string(), false);
+        }
+    }
+
     /// The element whose vertices, edges and faces are picked: a Form in
     /// Form editing or an element with geometry in Element editing (ADR
     /// 0030 §2).
@@ -125,6 +146,8 @@ pub enum ToolKind {
     Tape,
     /// Protractor (SketchUp): centre, reference, angle → a reference line.
     Protractor,
+    /// Axes (SketchUp): sets the active view's axis frame.
+    Axes,
     Section,
     Wall,
     Floor,
@@ -181,7 +204,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 59] = [
+    pub const ALL: [ToolKind; 60] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -200,6 +223,7 @@ impl ToolKind {
         ToolKind::Paint,
         ToolKind::Tape,
         ToolKind::Protractor,
+        ToolKind::Axes,
         ToolKind::Section,
         ToolKind::Wall,
         ToolKind::Floor,
@@ -257,6 +281,7 @@ impl ToolKind {
             ToolKind::Rectangle => &shapes::RECTANGLE_METHODS,
             ToolKind::Polygon => &shapes::POLYGON_METHODS,
             ToolKind::Arc => &arcs::ARC_METHODS,
+            ToolKind::Axes => &axes::AXES_METHODS,
             _ => &[],
         }
     }
@@ -303,6 +328,7 @@ impl ToolKind {
             ToolKind::Arc => "Arc",
             ToolKind::Tape => "Tape Measure",
             ToolKind::Protractor => "Protractor",
+            ToolKind::Axes => "Axes",
             ToolKind::Section => "Section Plane",
             ToolKind::Polygon => "Polygon",
             ToolKind::Freehand => "Freehand",
@@ -618,6 +644,8 @@ pub struct ToolCtx<'a> {
     /// The open MEP connector under the cursor (ADR 0019 §12), snapped by
     /// `ferro-snap` for the MEP tools.
     pub connector: Option<ferro_snap::connector::OpenConnector>,
+    /// The active view's axis frame (`None`: the model axes).
+    pub frame: Option<ferro_core::geom::Plane>,
 }
 
 /// Part of a Form picked while editing it (SketchUp group editing).
@@ -671,6 +699,8 @@ pub enum ToolEvent {
     Select(SelectOp),
     /// Paint's sampler (Ctrl / Cmd click): this material becomes current.
     SetMaterial(ElementId),
+    /// The Axes tool: this frame becomes the active view's axis frame.
+    Axes(ferro_core::geom::Plane),
 }
 
 /// A section plane: a point on it and the normal of the side cut away
@@ -1289,7 +1319,7 @@ impl ToolState {
             ToolKind::Freehand => None,
             k if k.is_chain() => self.poly.last().copied(),
             ToolKind::Move => self.move_base,
-            ToolKind::Rotate | ToolKind::Scale | ToolKind::Protractor => {
+            ToolKind::Rotate | ToolKind::Scale | ToolKind::Protractor | ToolKind::Axes => {
                 self.reference.or(self.pivot)
             }
             ToolKind::Mirror => self.pivot,
@@ -1358,8 +1388,40 @@ impl ToolState {
         }
     }
 
-    /// The draw plane the first click would pick.
+    /// A click of the Axes tool: *Align to face* sets the frame at once;
+    /// otherwise origin, red, then green.
+    fn axes_click(&mut self, ctx: &ToolCtx, s: &SnapResult) -> ToolEvent {
+        if self.variant == 1 {
+            return match axes::align_to_face(s, ctx.frame.as_ref()) {
+                Some(f) => ToolEvent::Axes(f),
+                None => ToolEvent::Message("Click a face to align the axes to it".into()),
+            };
+        }
+        match (self.pivot, self.reference) {
+            (None, _) => self.pivot = Some(s.point),
+            (Some(o), None) if s.point.distance_to(o) >= 1.0 => self.reference = Some(s.point),
+            (Some(o), Some(r)) => {
+                return match axes::from_picks(o, r, s.point) {
+                    Some(f) => {
+                        self.pivot = None;
+                        self.reference = None;
+                        ToolEvent::Axes(f)
+                    }
+                    None => ToolEvent::Message("The green point is on the red axis".into()),
+                };
+            }
+            _ => {}
+        }
+        ToolEvent::None
+    }
+
+    /// The draw plane the first click would pick, its u along the frame's
+    /// red where the frame's red lies in it.
     fn pick_plane(&self, ctx: &ToolCtx, s: &SnapResult) -> DrawPlane {
+        self.pick_plane_raw(ctx, s).aligned(ctx.frame.as_ref())
+    }
+
+    fn pick_plane_raw(&self, ctx: &ToolCtx, s: &SnapResult) -> DrawPlane {
         let level = ctx.level;
         if let (Some(e), Some(f), Some(n)) = (s.element, s.face, s.normal) {
             if is_form(ctx.doc, e) && !self.kind.is_bim() {
@@ -1574,11 +1636,13 @@ impl ToolState {
                 let (first, plane) = (self.rect_first?, self.plane?);
                 let p = on_plane(ctx, &plane)?;
                 let pts = self.rect_points(&plane, first, p)?;
-                Some(if plane.face.is_none() && plane.is_horizontal() {
-                    self.rect_cmd(&plane, first, p)
-                } else {
-                    self.shape_cmd(&plane, pts.to_vec())
-                })
+                Some(
+                    if plane.face.is_none() && plane.is_horizontal() && plane.is_model_aligned() {
+                        self.rect_cmd(&plane, first, p)
+                    } else {
+                        self.shape_cmd(&plane, pts.to_vec())
+                    },
+                )
             }
             ToolKind::Circle => {
                 let (c, plane) = (self.circle_center?, self.plane?);
@@ -1926,7 +1990,11 @@ impl ToolState {
             ToolKind::Tape => "Click the second point: a guide line (measured from an edge) or a guide point is placed there; Ctrl measures only. Or type the distance.",
             ToolKind::Protractor if self.pivot.is_none() => "Click the centre of the angle (on a face to measure in its plane).",
             ToolKind::Protractor if self.reference.is_none() => "Click the reference direction.",
-            ToolKind::Protractor => "Click to place an angle guide (snaps every 15°), or type the angle and press Enter.",
+            ToolKind::Protractor => "Click to place a reference line at that angle (snaps every 15°), or type the angle and press Enter.",
+            ToolKind::Axes if self.variant == 1 => "Click a face to align the axes to it (on an edge: red along the edge).",
+            ToolKind::Axes if self.pivot.is_none() => "Click the origin of the axes.",
+            ToolKind::Axes if self.reference.is_none() => "Click a point on the red axis.",
+            ToolKind::Axes => "Click a point toward the green axis.",
             ToolKind::Paint => "Click an element to paint it with the current material. Shift: every element with that material. Ctrl / Cmd: sample its material.",
             ToolKind::Subtract if self.solid_target.is_none() => "Click the Form to cut (the target).",
             ToolKind::Subtract => "Click the Form to cut away: it is subtracted and deleted.",
@@ -2111,6 +2179,7 @@ impl ToolState {
                     None => ToolEvent::None,
                 },
             },
+            ToolKind::Axes => self.axes_click(ctx, &s),
             ToolKind::Protractor => match (self.pivot, self.reference) {
                 (None, _) => {
                     let plane = self.pick_plane(ctx, &s);
@@ -2898,14 +2967,15 @@ impl ToolState {
                 let sa = if a1 < a0 { -1.0 } else { 1.0 };
                 let sb = if b1 < b0 { -1.0 } else { 1.0 };
                 let corner = plane.at(a0 + w * sa, b0 + d * sb);
-                let cmd = if plane.face.is_none() && plane.is_horizontal() {
-                    self.rect_cmd(&plane, first, corner)
-                } else {
-                    let pts = self
-                        .rect_points(&plane, first, corner)
-                        .ok_or("size too small")?;
-                    self.shape_cmd(&plane, pts.to_vec())
-                };
+                let cmd =
+                    if plane.face.is_none() && plane.is_horizontal() && plane.is_model_aligned() {
+                        self.rect_cmd(&plane, first, corner)
+                    } else {
+                        let pts = self
+                            .rect_points(&plane, first, corner)
+                            .ok_or("size too small")?;
+                        self.shape_cmd(&plane, pts.to_vec())
+                    };
                 self.rect_first = None;
                 self.plane = None;
                 Ok(ToolEvent::Commit(cmd))

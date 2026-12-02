@@ -109,6 +109,8 @@ pub enum AppCommand {
     /// Flip the selection along the red (0), green (1) or blue (2) axis
     /// about its centre (SketchUp *Flip Along*, `mirror_elements`).
     FlipAlong(u8),
+    /// *Reset Axes*: the active view's axis frame back to the model axes.
+    ResetAxes,
 }
 
 /// The selected MEP curves, in id order.
@@ -207,6 +209,7 @@ impl AppCommand {
             C::ProjectParameters => 46,
             C::Marketplace => 47,
             C::FlipAlong(_) => 48,
+            C::ResetAxes => 49,
         }
     }
 
@@ -258,6 +261,7 @@ impl AppCommand {
             C::LoadFamily,
             C::ProjectParameters,
             C::Marketplace,
+            C::ResetAxes,
         ];
         v.extend(
             [
@@ -298,6 +302,7 @@ impl AppCommand {
             C::Undo => ok_if(app.can_undo_now(), "Nothing to undo"),
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
+            C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
             C::ClearSection => ok_if(
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
@@ -688,13 +693,19 @@ impl FerroApp {
                 let label = ["Flip Along Red", "Flip Along Green", "Flip Along Blue"]
                     .get(usize::from(axis))
                     .copied();
-                match crate::tools::flip_along(self.doc(), &sel, usize::from(axis)) {
+                match crate::tools::flip_along(
+                    self.doc(),
+                    &sel,
+                    usize::from(axis),
+                    self.axis_frame().as_ref(),
+                ) {
                     Ok(cmd) => {
                         self.run_as(cmd, label);
                     }
                     Err(m) => self.say(m, true),
                 }
             }
+            C::ResetAxes => self.reset_axes(),
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -937,8 +948,20 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("tape", "Tape Measure", Icon::Tape, Target::Tape)
     },
     RegistryEntry {
-        tip: "Place an angle guide: centre, reference direction, then the angle (snaps every 15°)",
+        tip: "Place a reference line at an angle: centre, reference direction, then the angle (snaps every 15°)",
         ..tool("protractor", "Protractor", Icon::Protractor, Target::Protractor)
+    },
+    RegistryEntry {
+        tip: "Set this view's red, green and blue axes: origin, red, green; Tab: align to a face",
+        ..tool("axes", "Axes", Icon::Axes, Target::Axes)
+    },
+    RegistryEntry {
+        id: "reset_axes",
+        label: "Reset Axes",
+        icon: Icon::Axes,
+        tip: "This view's axes back to the model axes",
+        run: App(A::ResetAxes),
+        ..E
     },
     RegistryEntry {
         tip: "Place a section plane on a face",
@@ -2760,6 +2783,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Large("tape"),
                     Large("protractor"),
+                    Stack(&["axes", "reset_axes"]),
                     Large("paint"),
                     Large("section"),
                 ],
@@ -2973,6 +2997,7 @@ pub const TOOL_STRIP: &[Option<&str>] = &[
     Some("paint"),
     Some("tape"),
     Some("protractor"),
+    Some("axes"),
     None,
     Some("line"),
     Some("rectangle"),

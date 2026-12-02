@@ -375,6 +375,8 @@ pub struct FerroApp {
     pub(crate) sub_sel: Vec<SubPick>,
     /// Axis locked with the arrow keys (→ red X, ← green Y, ↑ blue Z).
     pub(crate) axis_lock: Option<ferro_snap::Axis>,
+    /// The axis frame of each view this session (the Axes tool; never saved).
+    pub(crate) axes: crate::tools::ViewAxes,
     /// Axis locked while Shift is held over an axis inference.
     pub(crate) shift_lock: Option<(SnapKind, ferro_core::Vec3)>,
     /// ↓ lock (ADR 0012 §4): parallel (`Parallel`) or perpendicular
@@ -535,6 +537,7 @@ impl FerroApp {
             editing: None,
             sub_sel: Vec::new(),
             axis_lock: None,
+            axes: Default::default(),
             shift_lock: None,
             edge_lock: None,
             keymap: Keymap::scheme(KeyScheme::Ferro),
@@ -1706,6 +1709,7 @@ impl FerroApp {
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
                 connector: None,
+                frame: self.axis_frame(),
             };
             self.tool.typed(&text, &ctx)
         };

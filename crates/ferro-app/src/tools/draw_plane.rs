@@ -52,6 +52,23 @@ impl DrawPlane {
         }
     }
 
+    /// The plane with u along `frame`'s red laid into it (v = n × u), when
+    /// that is not along the normal; unchanged without a frame.
+    pub(super) fn aligned(mut self, frame: Option<&ferro_core::geom::Plane>) -> Self {
+        let Some(f) = frame else { return self };
+        let (n, red) = (self.n.as_vec(), f.x_axis().as_vec());
+        if let Some(u) = (red - n * red.dot(n)).normalize() {
+            self.u = u.as_vec();
+            self.v = n.cross(self.u);
+        }
+        self
+    }
+
+    /// u is model X (a horizontal plane's rectangle is `create_rectangle`).
+    pub fn is_model_aligned(&self) -> bool {
+        self.u.dot(Vec3::X) > 1.0 - 1e-9
+    }
+
     pub fn is_horizontal(&self) -> bool {
         self.n.as_vec().z.abs() > 1.0 - 1e-9
     }

@@ -559,6 +559,18 @@ Arcs drawn as exact curves (ADR 0030 §5, amendment 2): the Arc tool's 2-Point (
 - fn `pie` — The pie from centre `c`: the arc of radius |`s` − `c`| from `s`
 - fn `chain` — One arc as a chain.
 
+### `ferro_app::tools::axes`
+
+The Axes tool (SketchUp *Axes*, M7-24.10.2): sets the active view's axis frame, which red / green / blue inference, the arrow locks and the shape tools follow. App state per view, never saved; *Reset Axes* goes back to the model axes.
+
+- const `AXES_METHODS` — Axes: origin, red, green; or *Align to face* (one click on a face or
+- struct `ViewAxes` — The axis frame of each view this session (`None` key: the in-memory
+- fn `ViewAxes::get` — The frame of `view`, if set.
+- fn `ViewAxes::set` — Set the frame of `view`.
+- fn `ViewAxes::reset` — Back to the model axes in `view`; `true` when a frame was set.
+- fn `align_to_face` — *Align to face* from a click: origin at the point, blue the face's
+- fn `from_picks` — The frame of the three picks (origin, red, green), as the tool's
+
 ### `ferro_app::tools::curves`
 
 Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawing methods in Tab order (line / polyline, arcs, circles, interpolated and control-point curves) and the pick-based curve edit tools (Trim, Split, Extend, Merge, Fillet, Chamfer, Blend, Offset Curve, Rebuild, Divide). Each runs on the shared method engine (ADR 0012), so the preview is the command run on a copy and the finish ends in one named command. Values come from the Options Bar ([`CurveOptions`]); a typed number sets the tool's main value (radius, distance, length).
@@ -575,6 +587,7 @@ Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawi
 The plane a drawing tool draws on, with an in-plane frame.
 
 - struct `DrawPlane` — A plane to draw on, with an in-plane frame.
+- fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
 - fn `DrawPlane::is_horizontal`
 
 ### `ferro_app::tools::elements`
@@ -662,7 +675,7 @@ Shape helpers of the SketchUp tool gaps (ADR 0030 §8): tool variants cycled by 
 - fn `freehand_sample` — Add the cursor point `p` to a Freehand stroke when it is at least
 - fn `simplify` — The stroke without the points that lie within `tol` mm of the line
 - fn `bounds_centre` — The centre of the bounding box of `elements`' geometry, mm.
-- fn `flip_along` — Flip Along the red (0, X), green (1, Y) or blue (2, Z) axis: mirror the
+- fn `flip_along` — Flip Along the red (0), green (1) or blue (2) axis of `frame` (the
 - fn `material_of` — The material assigned to `element`, if any.
 - fn `paint_replace_all` — Paint with Shift: `material` on every element that has the clicked
 - fn `rescale` — Tape rescale (SketchUp): a length typed after a measurement scales
@@ -4157,7 +4170,8 @@ Small text helpers for the services client: sanitising what the server sends bef
 Inference engine (D-60): finds the point the user means under the cursor.
 
 - enum `Axis`
-- fn `Axis::dir`
+- fn `Axis::dir` — The model axis (red X, green Y, blue Z).
+- fn `Axis::dir_in` — The axis of `frame` (its X, Y, normal), or the model axis without one.
 - enum `SnapKind`
 - fn `SnapKind::label` — Label shown next to the cursor (SketchUp style).
 - fn `SnapKind::is_point` — Whether a tool uses the snapped point as it is (every kind but
@@ -4169,6 +4183,7 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapPoint`
 - struct `SnapEdge`
 - struct `SnapTriangle`
+- struct `SnapLine` — An infinite `ReferenceLine` through `origin` along `dir`.
 - struct `SnapScene` — Snappable geometry extracted from a document.
 - fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
 - fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
@@ -4208,6 +4223,13 @@ The draw plane of a pick (ADR 0012 §3): worked out again for every cursor move 
 - fn `planar_plane` — The plane of Planar mode: through the first two picks and the first
 - fn `all_on` — `true` when every point lies on `plane` within `VERTEX_TOL`.
 - fn `ray_hit` — Where `ray` meets `plane` in front of its origin. `None` when the ray
+
+### `ferro_snap::frame`
+
+The axis frame of a view (M7-24.10.2): red, green and blue inference and the arrow locks run along its X, Y and normal instead of the model axes. The *Axes* tool builds it with [`from_picks`] or [`on_face`].
+
+- fn `from_picks` — The frame of the Axes tool's picks: the origin, a point on the red axis,
+- fn `on_face` — The frame of *Align to face*: origin at `point`, blue along the face
 
 ### `ferro_snap::level_infer`
 

@@ -1709,6 +1709,7 @@ fn ux_move_edge_along_its_own_axis() {
         editing: h.app.editing_form(),
         sub: &h.app.sub_sel,
         connector: None,
+        frame: None,
     };
     let Some(AnyCommand::MoveGeometry(m)) = h.app.tool.preview(&tctx) else {
         panic!("a move_geometry ghost")

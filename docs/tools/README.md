@@ -34,6 +34,7 @@ skeleton only, **planned** nothing yet.
 | Paint | [paint](paint.md) | drawing-tools | B, PT | partial |
 | Tape Measure | [tape](tape.md) | drawing-tools | T | partial |
 | Protractor | [protractor](protractor.md) | drawing-tools | Shift+T | ok |
+| Axes | [axes](axes.md) | drawing-tools | Shift+A | partial |
 | Section Plane | [section](section.md) | drawing-tools | J | partial |
 | Wall | [wall](wall.md) | drawing-tools | WA | partial |
 | Floor | [floor](floor.md) | drawing-tools | SB | partial |

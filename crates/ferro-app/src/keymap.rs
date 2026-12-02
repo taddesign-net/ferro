@@ -42,6 +42,7 @@ pub enum Target {
     Paint,
     Tape,
     Protractor,
+    Axes,
     Section,
     Wall,
     Floor,
@@ -126,7 +127,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 73] = [
+    pub const ALL: [Target; 74] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -145,6 +146,7 @@ impl Target {
         Target::Paint,
         Target::Tape,
         Target::Protractor,
+        Target::Axes,
         Target::Section,
         Target::Wall,
         Target::Floor,
@@ -223,6 +225,7 @@ impl Target {
             Target::Paint => ToolKind::Paint,
             Target::Tape => ToolKind::Tape,
             Target::Protractor => ToolKind::Protractor,
+            Target::Axes => ToolKind::Axes,
             Target::Section => ToolKind::Section,
             Target::Wall => ToolKind::Wall,
             Target::Floor => ToolKind::Floor,
@@ -356,6 +359,7 @@ const SKETCHUP: &[(&str, Target)] = &[
     ("SHIFT+H", Target::UnhideAll),
     ("SHIFT+F", Target::Freehand),
     ("SHIFT+T", Target::Protractor),
+    ("SHIFT+A", Target::Axes),
     ("DELETE", Target::Delete),
 ];
 

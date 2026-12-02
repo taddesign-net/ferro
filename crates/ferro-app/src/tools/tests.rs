@@ -100,6 +100,7 @@ fn ctx_at<'a>(
         editing: None,
         sub: &[],
         connector: None,
+        frame: None,
     }
 }
 

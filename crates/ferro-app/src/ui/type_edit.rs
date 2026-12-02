@@ -1792,7 +1792,12 @@ mod tests {
         let walls_a = instances_of(app.doc(), a);
         let wall_b = instances_of(app.doc(), b)[0];
         app.selection.clear();
+        // A double-click edits the wall itself (ADR 0030 amendment 1 §1);
+        // the banner's Edit Type (finish, then enter) edits its type.
         on_double_click(&mut app, walls_a[0]);
+        assert_eq!(app.editing, Some(EditState::Element(walls_a[0])));
+        finish(&mut app);
+        enter_type(&mut app, Category::Walls, a);
         assert_eq!(
             app.editing,
             Some(EditState::Type {

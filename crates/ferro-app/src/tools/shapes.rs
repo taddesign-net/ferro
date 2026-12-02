@@ -243,13 +243,15 @@ pub fn bounds_centre(doc: &Document, elements: &[ElementId]) -> Option<Point3> {
     })
 }
 
-/// Flip Along the red (0, X), green (1, Y) or blue (2, Z) axis: mirror the
-/// elements with geometry about the plane through their bounding-box centre
-/// across that axis (SketchUp *Flip Along*).
+/// Flip Along the red (0), green (1) or blue (2) axis of `frame` (the
+/// view's axis frame; `None`: model X, Y, Z): mirror the elements with
+/// geometry about the plane through their bounding-box centre across that
+/// axis (SketchUp *Flip Along*).
 pub fn flip_along(
     doc: &Document,
     elements: &[ElementId],
     axis: usize,
+    frame: Option<&ferro_core::geom::Plane>,
 ) -> Result<AnyCommand, String> {
     let mut els: Vec<ElementId> = elements
         .iter()
@@ -261,11 +263,13 @@ pub fn flip_along(
         return Err("Select the elements to flip first".into());
     }
     let normal = match axis {
-        0 => Vec3::X,
-        1 => Vec3::Y,
-        2 => Vec3::Z,
+        0 => ferro_snap::Axis::X,
+        1 => ferro_snap::Axis::Y,
+        2 => ferro_snap::Axis::Z,
         _ => return Err("flip along red, green or blue".into()),
-    };
+    }
+    .dir_in(frame)
+    .as_vec();
     let point = bounds_centre(doc, &els).ok_or("the selection has no geometry")?;
     Ok(MirrorElements {
         elements: els,

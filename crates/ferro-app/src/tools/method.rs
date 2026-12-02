@@ -287,7 +287,7 @@ impl ToolState {
         let horizontal = m.plane_at(self.run.picks.len()) == PlaneRule::Horizontal;
         ctx.snap.filter(|s| match s.kind {
             SnapKind::OnAxis(a) if horizontal && !self.run.picks.is_empty() => {
-                a.dir().as_vec().z.abs() < 1.0 - 1e-9
+                a.dir_in(ctx.frame.as_ref()).as_vec().z.abs() < 1.0 - 1e-9
             }
             _ => true,
         })
@@ -303,7 +303,7 @@ impl ToolState {
             _ => None,
         });
         let axis = snap.and_then(|s| match s.kind {
-            SnapKind::OnAxis(a) => Some(a.dir()),
+            SnapKind::OnAxis(a) => Some(a.dir_in(ctx.frame.as_ref())),
             _ => None,
         });
         let level_z = ctx.level.map(|l| l.1).unwrap_or(0.0);
@@ -334,7 +334,13 @@ impl ToolState {
         // An axis along the plane's normal projects onto the anchor itself
         // (a vertical axis on a level work plane): the cursor ray decides.
         let across = |s: &SnapResult| match s.kind {
-            SnapKind::OnAxis(a) => a.dir().as_vec().dot(plane.normal().as_vec()).abs() > 1.0 - 1e-9,
+            SnapKind::OnAxis(a) => {
+                a.dir_in(ctx.frame.as_ref())
+                    .as_vec()
+                    .dot(plane.normal().as_vec())
+                    .abs()
+                    > 1.0 - 1e-9
+            }
             _ => false,
         };
         let point = match s.filter(|s| is_point_snap(s.kind) && !(source.projects() && across(s))) {

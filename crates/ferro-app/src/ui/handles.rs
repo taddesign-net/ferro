@@ -843,6 +843,7 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
             }),
         _ => Some(d.grip.at),
     });
+    let frame = app.axis_frame();
     let Some(d) = app.handles.drag.as_mut() else {
         return;
     };
@@ -857,6 +858,7 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
         _ => {
             let settings = SnapSettings {
                 ground_z: z,
+                frame,
                 ..Default::default()
             };
             let snapped = d
