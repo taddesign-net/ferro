@@ -106,6 +106,8 @@ mod curve_tests;
 #[cfg(test)]
 mod envelope_tests;
 #[cfg(test)]
+mod family_push_pull_tests;
+#[cfg(test)]
 mod family_tests;
 #[cfg(test)]
 mod foundation_tests;
