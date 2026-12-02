@@ -66,7 +66,16 @@ enum GripKind {
     ShapeFace(FaceId),
     /// Point `i` of a model line ([`curve_grip_points`]; `set_model_curve`).
     CurvePoint(usize),
+    /// An end of a pipe, duct, cable tray or conduit (`set_<noun>`;
+    /// connected fittings follow, ADR 0019 §12.4).
+    MepEnd { at_start: bool },
+    /// The `+` of an open connector of an MEP curve: dragging it draws on
+    /// from there (`<tool>.from_connector`).
+    MepPlus(u32),
 }
+
+/// How far beyond an open end its `+` glyph sits on screen, points.
+const PLUS_OUT: f32 = 24.0;
 
 /// One grip of an element: what it changes and where it is (model mm).
 #[derive(Debug, Clone, Copy)]
@@ -261,8 +270,9 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             if !show_grips && !matches!(g.kind, GripKind::FloorVertex(_)) {
                 continue;
             }
-            let Some(q) = fc.project(g.at) else { continue };
-            let c = Pos2::new(q[0], q[1]);
+            let Some(c) = grip_screen(app.doc(), &fc, g) else {
+                continue;
+            };
             if !viewport_rect.shrink(2.0).contains(c) {
                 continue;
             }
@@ -278,13 +288,21 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
                 .interact(
                     rect,
                     ui.scope_id().with(("edit_grip", id, n)),
-                    Sense::drag(),
+                    if matches!(g.kind, GripKind::MepPlus(_)) {
+                        Sense::click_and_drag()
+                    } else {
+                        Sense::drag()
+                    },
                 )
                 .on_hover_cursor(CursorIcon::Grab)
                 .on_hover_text(grip_tip(g.kind));
             let hot = resp.hovered() || resp.dragged();
             paint_grip(&painter, &fc, app.doc(), g, c, hot);
             busy |= hot;
+            if let (true, GripKind::MepPlus(i)) = (resp.drag_started() || resp.clicked(), g.kind) {
+                draw_on_from(app, g.element, i);
+                return true;
+            }
             if resp.drag_started() && show_grips {
                 start_drag(app, *g, false);
                 if let Some(d) = app.handles.drag.as_mut() {
@@ -779,6 +797,21 @@ fn grips_of(doc: &Document, e: &Element) -> Vec<Grip> {
             .into_iter()
             .map(|(face, at, _)| grip(GripKind::ShapeFace(face), at))
             .collect(),
+        ElementBody::MepCurve(_) => {
+            let Some((a, b)) = crate::tools::mep::curve_ends(doc, e.id) else {
+                return Vec::new();
+            };
+            let mut v = vec![
+                grip(GripKind::MepEnd { at_start: true }, a),
+                grip(GripKind::MepEnd { at_start: false }, b),
+            ];
+            v.extend(
+                crate::tools::mep::open_ends(doc, e.id)
+                    .into_iter()
+                    .map(|(i, at, _)| grip(GripKind::MepPlus(i), at)),
+            );
+            v
+        }
         _ => Vec::new(),
     }
 }
@@ -792,7 +825,46 @@ fn grip_tip(k: GripKind) -> &'static str {
         GripKind::FloorEdge(_) => "Drag to add a corner on this edge",
         GripKind::ShapeFace(_) => "Drag to move the face (adjacent faces stretch)",
         GripKind::CurvePoint(_) => "Drag the model line's point (snaps)",
+        GripKind::MepEnd { .. } => "Drag the end (snaps; connected fittings follow)",
+        GripKind::MepPlus(_) => "Drag to draw on from this open end",
     }
+}
+
+/// Where grip `g` is drawn: its projection; an MEP `+` sits
+/// [`PLUS_OUT`] beyond the open end along the curve on screen.
+fn grip_screen(doc: &Document, fc: &dyn Projector, g: &Grip) -> Option<Pos2> {
+    let q = fc.project(g.at)?;
+    let c = Pos2::new(q[0], q[1]);
+    let GripKind::MepPlus(_) = g.kind else {
+        return Some(c);
+    };
+    let (a, b) = crate::tools::mep::curve_ends(doc, g.element)?;
+    let other = if a.distance_to(g.at) < b.distance_to(g.at) {
+        b
+    } else {
+        a
+    };
+    let o = fc.project(other)?;
+    let d = c - Pos2::new(o[0], o[1]);
+    Some(if d.length() > 0.5 {
+        c + d.normalized() * PLUS_OUT
+    } else {
+        c + Vec2::new(PLUS_OUT, 0.0)
+    })
+}
+
+/// Start the element's MEP tool on `<tool>.from_connector` with open
+/// connector `index` of `element` picked (the `+` glyph).
+fn draw_on_from(app: &mut FerroApp, element: ElementId, index: u32) {
+    let Some((kind, key, pick)) = crate::tools::mep::from_open_end(app.doc(), element, index)
+    else {
+        return;
+    };
+    app.selection.clear();
+    app.handles = HandleState::default();
+    app.set_tool(kind);
+    app.tool.set_method_key(&key);
+    app.tool.seed_pick(pick);
 }
 
 /// Begin dragging `g`.
@@ -848,6 +920,8 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
                 };
                 Point3::new(o.x, o.y, d.grip.at.z)
             }),
+        GripKind::MepEnd { at_start } => crate::tools::mep::curve_ends(app.doc(), d.grip.element)
+            .map(|(a, b)| if at_start { b } else { a }),
         _ => Some(d.grip.at),
     });
     let frame = app.axis_frame();
@@ -939,6 +1013,9 @@ fn drag_command(doc: &Document, d: &Drag) -> Option<AnyCommand> {
         (ElementBody::Floor(f), GripKind::FloorEdge(i)) => {
             let points = insert_vertex(&f.outer, i, flat2(d.current))?;
             Some(set_floor(e.id, points))
+        }
+        (ElementBody::MepCurve(_), GripKind::MepEnd { at_start }) if moved => {
+            crate::tools::mep::end_moved(doc, e.id, at_start, d.current)
         }
         (ElementBody::ModelCurve(m), GripKind::CurvePoint(i)) if moved => {
             curve_point_moved(e.id, m, i, d.current).map(|(c, _)| c.into())
@@ -1126,6 +1203,14 @@ fn preview_segments(doc: &Document, d: &Drag) -> Vec<(Point3, Point3)> {
                 .map(|(_, after)| after.polyline().windows(2).map(|w| (w[0], w[1])).collect())
                 .unwrap_or_default()
         }
+        (ElementBody::MepCurve(_), GripKind::MepEnd { at_start }) => {
+            crate::tools::mep::curve_ends(doc, e.id)
+                .map(|(a, b)| {
+                    let to = Point3::new(d.current.x, d.current.y, d.grip.at.z);
+                    vec![if at_start { (to, b) } else { (a, to) }]
+                })
+                .unwrap_or_default()
+        }
         (ElementBody::Form(f), GripKind::ShapeFace(face)) => {
             let (Some(n), Some(t)) = (shape_normal(doc, &d.grip), outward(doc, d)) else {
                 return Vec::new();
@@ -1207,10 +1292,21 @@ fn paint_grip(
     let outline = Stroke::new(1.5, Color32::WHITE);
     let grow = if hot { 1.5 } else { 0.0 };
     match g.kind {
-        GripKind::WallEnd { .. } | GripKind::FloorVertex(_) | GripKind::CurvePoint(_) => {
+        GripKind::WallEnd { .. }
+        | GripKind::FloorVertex(_)
+        | GripKind::CurvePoint(_)
+        | GripKind::MepEnd { .. } => {
             let r = Rect::from_center_size(c, Vec2::splat((GRIP + grow) * 2.0));
             painter.rect_filled(r, 1.0, fill);
             painter.rect_stroke(r, 1.0, outline, egui::StrokeKind::Outside);
+        }
+        GripKind::MepPlus(_) => {
+            let r = 7.0 + grow;
+            painter.circle_filled(c, r, fill);
+            painter.circle_stroke(c, r, outline);
+            let w = Stroke::new(2.0, Color32::WHITE);
+            painter.line_segment([c - Vec2::new(4.0, 0.0), c + Vec2::new(4.0, 0.0)], w);
+            painter.line_segment([c - Vec2::new(0.0, 4.0), c + Vec2::new(0.0, 4.0)], w);
         }
         GripKind::FloorEdge(_) => {
             let r = 3.5 + grow;

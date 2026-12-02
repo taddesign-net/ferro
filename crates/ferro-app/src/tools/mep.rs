@@ -64,6 +64,23 @@ impl MepTool {
         })
     }
 
+    /// The tool kind of this MEP tool.
+    pub fn kind(self) -> ToolKind {
+        match self {
+            MepTool::Pipe => ToolKind::Pipe,
+            MepTool::Duct => ToolKind::Duct,
+            MepTool::CableTray => ToolKind::CableTray,
+            MepTool::Conduit => ToolKind::Conduit,
+            MepTool::FlexPipe => ToolKind::FlexPipe,
+            MepTool::FlexDuct => ToolKind::FlexDuct,
+        }
+    }
+
+    /// The MEP tool that draws curves of `category`, if any.
+    pub fn of_category(category: Category) -> Option<MepTool> {
+        MepTool::ALL.into_iter().find(|t| t.category() == category)
+    }
+
     /// Position in [`MepTool::ALL`] and in `ToolOptions::mep`.
     pub fn index(self) -> usize {
         self as usize
@@ -1259,4 +1276,78 @@ pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Resu
         return Ok(Typed::Done(ev));
     }
     Ok(Typed::Rest(rest.join(" ")))
+}
+
+// ------------------------------------------------------------- edit grips
+
+/// The ends of a straight rigid MEP curve (start, end), for its end grips
+/// (ADR 0019 §12.4); `None` for other elements.
+pub fn curve_ends(doc: &Document, e: ElementId) -> Option<(Point3, Point3)> {
+    let el = doc.get(e)?;
+    let t = MepTool::of_category(el.category).filter(|t| !t.is_flex())?;
+    centre_line(doc, e, t.domain())
+}
+
+/// `set_<noun>` moving one end of the straight rigid curve `e` to `to`
+/// (its height kept); connected fittings follow (ADR 0019 §7.6). `None`
+/// when the curve would be shorter than the fittings allow.
+pub fn end_moved(doc: &Document, e: ElementId, at_start: bool, to: Point3) -> Option<AnyCommand> {
+    let el = doc.get(e)?;
+    let t = MepTool::of_category(el.category).filter(|t| !t.is_flex())?;
+    let (a, b) = centre_line(doc, e, t.domain())?;
+    let (fixed, old) = if at_start { (b, a) } else { (a, b) };
+    let to = Point3::new(to.x, to.y, old.z);
+    if to.distance_to(old) <= VERTEX_TOL || to.distance_to(fixed) < SHORT_CURVE_TOL {
+        return None;
+    }
+    let noun = match t {
+        MepTool::Pipe => "pipe",
+        MepTool::Duct => "duct",
+        MepTool::CableTray => "cable_tray",
+        _ => "conduit",
+    };
+    let key = if at_start { "start" } else { "end" };
+    AnyCommand::from_tool(
+        &format!("set_{noun}"),
+        &serde_json::json!({ "id": e, key: to }),
+    )
+    .ok()
+}
+
+/// The open connectors of `e` that start a run from a `+` glyph: (index,
+/// point, outward direction) of the curve ends no connection uses.
+pub fn open_ends(doc: &Document, e: ElementId) -> Vec<(u32, Point3, Vec3)> {
+    let Some(el) = doc.get(e) else {
+        return Vec::new();
+    };
+    let Some(t) = MepTool::of_category(el.category).filter(|t| !t.is_flex()) else {
+        return Vec::new();
+    };
+    connectors_of(doc, el)
+        .into_iter()
+        .filter(|c| c.domain == t.domain())
+        .filter(|c| resolve::connected_to(doc, e, c.index).is_empty())
+        .map(|c| (c.index, c.origin, c.direction.as_vec()))
+        .collect()
+}
+
+/// What draws on from open connector `index` of curve `e` (the `+` glyph
+/// of §12.4): the tool, its `<tool>.from_connector` key and the connector
+/// as the first pick.
+pub fn from_open_end(doc: &Document, e: ElementId, index: u32) -> Option<(ToolKind, String, Pick)> {
+    let el = doc.get(e)?;
+    let t = MepTool::of_category(el.category).filter(|t| !t.is_flex())?;
+    let c = connectors_of(doc, el)
+        .into_iter()
+        .find(|c| c.index == index)?;
+    let prefix = methods_of(t.kind()).first()?.key.split('.').next()?;
+    let pick = Pick {
+        point: c.origin,
+        kind: SnapKind::Endpoint,
+        element: Some(e),
+        face: None,
+        normal: None,
+        connector: Some(index),
+    };
+    Some((t.kind(), format!("{prefix}.from_connector"), pick))
 }

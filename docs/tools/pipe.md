@@ -40,6 +40,17 @@ Pipes*: a run, then its side).
   copies keep the run's type, size, system type, justification and roll,
   and connect to nothing.
 
+## Edit grips (selected pipe)
+A selected straight pipe shows a square grip at each end and a `+` 24 points
+beyond each open end (ADR 0019 §12.4; also ducts, cable trays, conduits).
+Dragging an end grip moves that end in plan at its height (snaps; one
+`set_pipe`, connected fittings follow); a drag that would leave the pipe
+shorter than the fittings allow changes nothing. Clicking or dragging a
+`+` starts Pipe on `pipe.from_connector` with that end picked: click on
+and finish as usual. Grips live in `ui/handles.rs` (`GripKind::MepEnd`,
+`MepPlus`); the commands come from `tools/mep.rs` (`end_moved`,
+`from_open_end`).
+
 ## Click sequence
 Click the points of the run; finish with Enter, the ✓, a double-click or
 FE (the Finish code, from the edit-UX wave); Esc cancels the run and ends
@@ -107,11 +118,13 @@ committed; `+` glyphs on open connectors.
 `cargo test -p ferro-app ux_pipe_tool_riser_finish_and_connector -- --ignored`;
 `cargo test -p ferro-app ux_parallel_pipes_and_connect_into -- --ignored`
 (`*3`, `300` → three copies in one step; Connect into → `start` and `end`);
-`qa/ui/mep_parallel_connect.json` (the same on screen, with screenshots).
+`qa/ui/mep_parallel_connect.json` (the same on screen, with screenshots);
+`cargo test -p ferro-app ux_pipe_end_grip_and_plus_glyph -- --ignored`;
+`qa/ui/mep_grips.json` (end grip drag, `+` click, run drawn on).
 
 ## Gaps vs free-3D principle
 Accessory snap-into-curve (§12.3, blocked on `place_family_instance`
-`connect`, M7-14.8); the ghost of `*n` parallel runs shows the first copy
-only (method previews show their first command; the commit makes all); end grips and `+` drags on selected
-curves (§12.4); a sloped run ending on a connector keeps its slope and may
+`connect`, M7-14.8); the `+` / `−` glyphs that turn an elbow into a tee and back
+(§12.4: needs a core command, none yet); the ghost of `*n` parallel runs shows the first copy
+only (method previews show their first command; the commit makes all); a sloped run ending on a connector keeps its slope and may
 be refused.

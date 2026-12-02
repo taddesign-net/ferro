@@ -21,7 +21,7 @@ mod curves;
 mod draw_plane;
 mod elements;
 mod geometry;
-mod mep;
+pub(crate) mod mep;
 mod method;
 mod shapes;
 mod solid;

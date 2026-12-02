@@ -462,6 +462,15 @@ impl ToolState {
 
     /// Add `pick`; a `Fixed` method commits at its count. A pick within
     /// `VERTEX_TOL` of the previous one is dropped.
+    /// Start the run with `pick` already made (a run drawn on from a `+`
+    /// glyph); nothing commits.
+    pub fn seed_pick(&mut self, pick: Pick) {
+        if self.method().is_some() && self.run.picks.is_empty() {
+            self.run.picks.push(pick);
+            self.refresh_planar();
+        }
+    }
+
     pub(super) fn add_pick(&mut self, ctx: &ToolCtx, pick: Pick) -> ToolEvent {
         let Some(m) = self.method() else {
             return ToolEvent::None;

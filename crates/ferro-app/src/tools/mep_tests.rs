@@ -1125,3 +1125,68 @@ fn parallel_refuses_no_spacing_and_too_many_and_keeps_a_duct_size() {
     h.on(&mut t, duct, Point3::new(2500.0, 200.0, 3000.0));
     assert!(t.refusal(&h.ctx(Some(side), None)).is_some(), "at most 100");
 }
+
+#[test]
+fn end_grips_move_one_end_and_plus_glyphs_draw_on_from_open_ends() {
+    use super::mep::{curve_ends, end_moved, from_open_end, open_ends};
+    let mut h = h();
+    let o = run(
+        &mut h.s,
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 50.0}, "level": h.l1}),
+    );
+    let c = ids(&o["curves"]);
+    let (first, second) = (c[0], c[1]);
+    // Each curve has one open end: the run's ends.
+    let open: Vec<u32> = open_ends(h.s.doc(), first).iter().map(|e| e.0).collect();
+    assert_eq!(open, [0], "the elbow uses the first pipe's end");
+    assert_eq!(open_ends(h.s.doc(), second).len(), 1);
+    // Dragging the open start (to another height: kept) is one set_pipe.
+    let cmd = end_moved(h.s.doc(), first, true, Point3::new(-1000.0, 0.0, 0.0)).expect("moved");
+    let v = serde_json::to_value(&cmd).expect("json");
+    assert_eq!(v["command"], "set_pipe");
+    assert!(near(
+        serde_json::from_value(v["start"].clone()).expect("start"),
+        Point3::new(-1000.0, 0.0, 2700.0)
+    ));
+    h.exec(ToolEvent::Commit(cmd));
+    let (a, _) = curve_ends(h.s.doc(), first).expect("ends");
+    assert!(near(a, Point3::new(-1000.0, 0.0, 2700.0)));
+    assert_eq!(h.fittings().len(), 1, "the elbow stays");
+    // Nothing moved, or too short: no command.
+    assert!(end_moved(h.s.doc(), first, true, a).is_none());
+    let (_, b) = curve_ends(h.s.doc(), first).expect("ends");
+    assert!(end_moved(
+        h.s.doc(),
+        first,
+        true,
+        b + Vec3::X * (SHORT_CURVE_TOL * -0.5)
+    )
+    .is_none());
+    // Not an MEP curve: nothing.
+    assert!(curve_ends(h.s.doc(), h.l1).is_none());
+    assert!(open_ends(h.s.doc(), h.l1).is_empty());
+    // The + of the open end: the Pipe tool on From connector, end picked.
+    let (kind, key, pick) =
+        from_open_end(h.s.doc(), second, open_ends(h.s.doc(), second)[0].0).expect("plus");
+    assert_eq!(kind, ToolKind::Pipe);
+    assert_eq!(key, "pipe.from_connector");
+    let mut t = ToolState::new(kind);
+    assert!(t.set_method_key(&key));
+    t.seed_pick(pick);
+    h.pt(&mut t, Point3::new(6000.0, 3000.0, 2700.0));
+    let v = cmd_json(&h.finish(&mut t));
+    assert_eq!(v["start"]["element"], json!(second));
+    // 5 km out: an end drag keeps its height and length exactly.
+    let far = Vec3::new(5_000_000.0, -5_000_000.0, 0.0);
+    let p = h.pipe(
+        Point3::new(0.0, 0.0, 2700.0) + far,
+        Point3::new(3000.0, 0.0, 2700.0) + far,
+        80.0,
+    );
+    let cmd = end_moved(h.s.doc(), p, false, Point3::new(3500.0, 0.0, 0.0) + far).expect("moved");
+    h.exec(ToolEvent::Commit(cmd));
+    let (_, b) = curve_ends(h.s.doc(), p).expect("ends");
+    assert!(near(b, Point3::new(3500.0, 0.0, 2700.0) + far), "{b:?}");
+}
