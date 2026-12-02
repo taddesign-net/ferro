@@ -240,7 +240,8 @@ depends on solidcore.
   (`FromA` / `FromB`, none for a new face); `lineage` says what happened to
   `a`'s faces (D-25).
 - **Outer shell (SketchUp Outer Shell, M7-24.11.1).** `outer_shell(a, b)` is
-  the union followed by `KernelResult::keep_outer_shells`: shells facing
+  the union of the operands' outer shells (so an operand with a void is
+  taken) followed by `KernelResult::keep_outer_shells`: shells facing
   inward (voids) and solids lying inside a void are dropped with their
   faces, which move to `lineage.deleted`. `algo::outer_shell_of(a)` does the
   same for one multi-shell body without a kernel. Planar only; `a`'s ids
