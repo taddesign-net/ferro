@@ -1804,6 +1804,34 @@ impl FamilyDefinition {
         !self.forms.is_empty() && self.forms.iter().all(|f| f.kind == FormKind::Fixed)
     }
 
+    /// Width (x) and height (z) of a Direct family's host cut, else of its
+    /// solids (mm): the size of a Direct door or window.
+    pub fn direct_opening_size(&self) -> Option<(f64, f64)> {
+        if !self.is_direct() {
+            return None;
+        }
+        if let Some(HostCut::Rectangle {
+            left,
+            right,
+            bottom,
+            top,
+        }) = &self.host_cut
+        {
+            let planes = place_planes(self, &BTreeMap::new()).ok()?;
+            let at = |n: &str| planes.get(n).map(|p| p.1);
+            let (l, r, b, t) = (at(left)?, at(right)?, at(bottom)?, at(top)?);
+            return Some(((r - l).abs(), (t - b).abs()));
+        }
+        let body = self
+            .forms
+            .iter()
+            .find(|f| f.name == DIRECT_CUT_FORM && f.void)
+            .and_then(|f| f.body.as_ref())
+            .or_else(|| self.direct_body())?;
+        let bb = body.bounding_box()?;
+        Some((bb.max.x - bb.min.x, bb.max.z - bb.min.z))
+    }
+
     /// The solids of a Direct family (family frame, mm).
     pub fn direct_body(&self) -> Option<&Body> {
         if !self.is_direct() {

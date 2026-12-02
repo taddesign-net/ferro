@@ -668,3 +668,49 @@ fn make_direct_drops_geometry_parameters_and_keeps_direct_families() {
         .unwrap_err();
     assert_eq!(e.code, codes::INVALID_DEFINITION);
 }
+
+#[test]
+fn doors_of_a_direct_family_are_placed_resized_and_checked_by_its_geometry() {
+    let (mut s, _, wall) = fixture();
+    let door = |s: &mut Session, at: f64, extra: Value| {
+        let mut args = json!({"wall": wall, "kind": "door", "position": at});
+        args.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        try_run(s, "create_opening", args)
+    };
+    let a = id(&door(&mut s, 1500.0, json!({})).unwrap());
+    run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let o = door(&mut s, 4000.0, json!({})).unwrap();
+    let b = id(&o);
+    let size =
+        |s: &Session, e| crate::model::opening::opening_size(s.doc(), s.doc().get(e).unwrap());
+    let sb = size(&s, b).unwrap();
+    assert!(tol::eq_len(sb.width, 900.0) && tol::eq_len(sb.height, 2100.0));
+    assert!(tol::eq_len(sb.position, 4000.0));
+    assert_eq!(size(&s, a).unwrap().width, sb.width);
+    assert!(instance(&s, b).geometry.volume() > 1.0);
+
+    let snap = snapshot(&s);
+    let e = door(&mut s, 2500.0, json!({"width": 1000})).unwrap_err();
+    assert_eq!(e[0].code, codes::PARAMETER_DROPPED);
+    let e = try_run(&mut s, "set_opening", json!({"opening": b, "height": 2000})).unwrap_err();
+    assert_eq!(e[0].code, codes::PARAMETER_DROPPED);
+    assert_eq!(snapshot(&s), snap);
+    run(
+        &mut s,
+        "set_opening",
+        json!({"opening": b, "position": 4200}),
+    );
+    assert!(tol::eq_len(size(&s, b).unwrap().position, 4200.0));
+    assert!(try_run(
+        &mut s,
+        "create_opening",
+        json!({"wall": wall, "kind": "door", "position": 4300})
+    )
+    .is_err());
+}

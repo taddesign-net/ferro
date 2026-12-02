@@ -2319,6 +2319,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - const `DIRECT_CUT_FORM` — Name of the fixed void form that holds a Direct family's `forms` host cut.
 - struct `DirectFamily` — A family whose geometry became Direct ([`make_direct`]).
 - fn `FamilyDefinition::is_direct` — `true` when the geometry is Direct: every form is a fixed body.
+- fn `FamilyDefinition::direct_opening_size` — Width (x) and height (z) of a Direct family's host cut, else of its
 - fn `FamilyDefinition::direct_body` — The solids of a Direct family (family frame, mm).
 - fn `FamilyDefinition::with_direct_body` — This Direct definition with its solids replaced by `body` (family
 - fn `make_direct` — Make a family's geometry Direct (ADR 0030 §1, family freeform editing):
