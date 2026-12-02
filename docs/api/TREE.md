@@ -490,6 +490,8 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
 - enum `ToolKind`
 - fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
+- fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
+- fn `ToolKind::tab_cycles` — Whether Tab cycles something in this tool (methods or variants).
 - fn `ToolKind::methods` — The tool's drawing methods in Tab order (ADR 0012 §2); index 0 is
 - fn `ToolKind::has_methods` — Whether the tool runs drawing methods.
 - fn `ToolKind::is_solid` — The solid tools: pick a target, then the other element.
@@ -500,7 +502,9 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolOption::label` — Label shown in the Options Bar.
 - struct `ToolOptions` — The values of the Options Bar, kept between commands (app state, never
 - fn `ToolKind::options` — What the Options Bar shows for this command (empty for the idle
-- fn `ToolKind::repeats` — Whether the command stays after one finished use (its Chain or
+- fn `ToolKind::stays_active` — Whether the command stays after one finished use (its Chain or
+- fn `ToolKind::drags` — Tools whose press, drag and release make the two clicks of
+- fn `ToolKind::repeats`
 - struct `ToolCtx` — What the tool sees each frame.
 - enum `SubPick` — Part of a Form picked while editing it (SketchUp group editing).
 - fn `pick_sub` — The vertex, edge or face of `element` under the snap.
@@ -510,6 +514,13 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
 - fn `align_edge_normal`
 - fn `ToolState::new`
+- fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
+- fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
+- fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
+- fn `ToolState::fresh` — A new state of the same tool that keeps what the user set: options,
+- fn `ToolState::variant` — The running Tab variant, for tools that have variants.
+- fn `ToolState::set_method_key` — Start on the method or variant with stable `key`; `false` if the
+- fn `ToolState::track` — Each frame with the cursor: Freehand samples its stroke.
 - fn `ToolState::is_active`
 - fn `ToolState::awaiting_confirm` — A transform, Mirror or Align result waits as a ghost for a click, Enter or FE (ADR 0017 amendments).
 - fn `ToolState::cancel_pending` — Esc on a waiting result: drop it, back one pick; `false` if none waited.
@@ -531,11 +542,36 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::value_label`
 - fn `ToolState::hint`
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
+- fn `ToolState::ctrl` — Ctrl held this frame, and whether a key was pressed with it: a new
+- fn `ToolState::typed_preview` — While a drag is held with a value typed: the command that value
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
 - fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
+
+### `ferro_app::tools::arcs`
+
+Arcs drawn as exact curves (ADR 0030 §5, amendment 2): the Arc tool's 2-Point (bulge), 3-Point and Pie variants build a `CurveChain` that `imprint_face` keeps as one `CurveEdge`.
+
+- const `ARC_METHODS` — Arc: start, end, bulge (SketchUp 2-Point Arc); through 3 points; Pie
+- fn `bulge_apex` — The apex of the 2-Point arc from `a` to `b` whose bulge is set by `m`:
+- fn `two_point` — The 2-Point arc from `a` to `b` with the bulge of `m`.
+- fn `three_point` — The arc from `a` through `m` to `b`.
+- fn `pie` — The pie from centre `c`: the arc of radius |`s` − `c`| from `s`
+- fn `chain` — One arc as a chain.
+
+### `ferro_app::tools::axes`
+
+The Axes tool (SketchUp *Axes*, M7-24.10.2): sets the active view's axis frame, which red / green / blue inference, the arrow locks and the shape tools follow. App state per view, never saved; *Reset Axes* goes back to the model axes.
+
+- const `AXES_METHODS` — Axes: origin, red, green; or *Align to face* (one click on a face or
+- struct `ViewAxes` — The axis frame of each view this session (`None` key: the in-memory
+- fn `ViewAxes::get` — The frame of `view`, if set.
+- fn `ViewAxes::set` — Set the frame of `view`.
+- fn `ViewAxes::reset` — Back to the model axes in `view`; `true` when a frame was set.
+- fn `align_to_face` — *Align to face* from a click: origin at the point, blue the face's
+- fn `from_picks` — The frame of the three picks (origin, red, green), as the tool's
 
 ### `ferro_app::tools::curves`
 
@@ -553,6 +589,7 @@ Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawi
 The plane a drawing tool draws on, with an in-plane frame.
 
 - struct `DrawPlane` — A plane to draw on, with an in-plane frame.
+- fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
 - fn `DrawPlane::is_horizontal`
 
 ### `ferro_app::tools::elements`
@@ -622,12 +659,57 @@ Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab
 - fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
 - fn `ToolState::take_typed_fields` — Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
 
+### `ferro_app::tools::shapes`
+
+Shape helpers of the SketchUp tool gaps (ADR 0030 §8): tool variants cycled by Tab, rotated rectangles, regular polygons, Freehand strokes, Flip Along, Paint replace-all and Tape rescale. Pure functions of their inputs; the tools in `mod.rs` turn them into one command.
+
+- struct `MethodName` — The key and label of a drawing method run by the tool's own state
+- const `RECTANGLE_METHODS` — Rectangle: two corners, or three points (rotated: an edge, then the depth).
+- const `POLYGON_METHODS` — Polygon: points, or regular with N sides inscribed in / circumscribed
+- const `DEFAULT_SIDES` — Sides of a regular polygon until `Ns` is typed (SketchUp's default).
+- const `FREEHAND_STEP` — Spacing of Freehand samples along the stroke, mm.
+- const `FREEHAND_TOL` — Freehand points closer than this to the simplified stroke are dropped, mm.
+- fn `parse_count` — `Ns` typed in the value box: a count of 3 to 360 (sides or segments).
+- fn `rotated_rectangle` — The rectangle with edge `a`→`b` and its depth through `c` (projected
+- fn `rotated_rectangle_depth` — The rectangle of [`rotated_rectangle`] with its depth set to `depth` mm
+- fn `regular_polygon` — The `sides` corners of a regular polygon centred on `c` in `plane`,
+- fn `regular_polygon_radius` — [`regular_polygon`] with the radius `r` mm and the first direction `dir`
+- fn `freehand_sample` — Add the cursor point `p` to a Freehand stroke when it is at least
+- fn `simplify` — The stroke without the points that lie within `tol` mm of the line
+- fn `bounds_centre` — The centre of the bounding box of `elements`' geometry, mm.
+- fn `flip_along` — Flip Along the red (0), green (1) or blue (2) axis of `frame` (the
+- fn `material_of` — The material assigned to `element`, if any.
+- fn `paint_replace_all` — Paint with Shift: `material` on every element that has the clicked
+- fn `rescale` — Tape rescale (SketchUp): a length typed after a measurement scales
+- fn `tape_guide` — Tape guide (SketchUp; ADR 0030 amendment 1 §8): measured from an edge
+- fn `tape_offset` — Where a Tape guide `length` mm away lands: across the edge (toward the
+- fn `protractor_angle` — Protractor: the signed angle from `reference` to `p` about `centre` in
+- fn `protractor_guide` — Protractor guide: the reference line through `centre` at `angle`
+
 ### `ferro_app::tools::solid`
 
 Commands of the solid and join tools (two picks).
 
 - fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
 - fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
+
+### `ferro_app::tools::sub`
+
+Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under the cursor (Tab cycles them), selection by click modifiers, box, Ctrl+A, double- and triple-click, and the marks that highlight them.
+
+- enum `SubOp` — How a click changes the sub-selection (ADR 0030 amendment 1 §3).
+- fn `SubOp::from_mods` — The operation for a click with `ctrl` (Cmd on macOS) and `shift` held.
+- fn `apply` — Apply `op` with `picks` to the sub-selection `sel`.
+- fn `face_edges` — The edges of face `f` (its outer loop and holes), by their end points.
+- fn `candidates` — The sub-element candidates under the snap, in Tab order (ADR 0030 §2):
+- fn `face_with_edges` — A face and its edges (double-click, SketchUp).
+- fn `all` — Every face and edge of the element (Ctrl+A, triple-click: one body is
+- fn `in_box` — The faces and edges in a selection box: `inside` tells whether a model
+- fn `expand` — The picks with every edge of a curve edge whose facet was picked: an
+- fn `marks` — What to highlight for sub-element `p`: every facet of its curve edge.
+- fn `mark` — What to highlight for sub-element `p`.
+- fn `name_in` — The name of a candidate for the status bar: "Arc" for a facet of a
+- fn `name` — The name of a candidate for the status bar.
 
 ### `ferro_app::ui`
 
@@ -1112,7 +1194,8 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `types_of` — Every type of `category` in `doc`, sorted by name (then id).
 - fn `instances_of` — The instances of type `type_id`: elements (not definitions) whose
 - fn `instance_counts` — Number of instances of every type that has at least one, in one pass.
-- fn `edit_target` — What double-clicking `element` edits: a Form → Form editing; a typed
+- fn `edit_target` — Double-click: Form editing for a Form, Element editing for any other
+- fn `type_target` — The Type editing that *Edit Type* opens for `element`, if it is typed.
 - fn `unique_type_name` — A type name of `category` not used yet: `base`, else `base 2`,
 - fn `set_type_cmd` — `set_wall_type` / `set_floor_type`: edit `type_id` in place (new name
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
@@ -1491,6 +1574,7 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 
 - struct `KernelFace` — One planar face of a kernel result, before merging.
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
+- fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
 
 ### `ferro_core::algo::merge`
 
@@ -1520,6 +1604,8 @@ Planar curve offsets (Rhino OffsetCrv; ADR 0014 §3): exact for lines and arcs, 
 
 - enum `PushPullMode` — How a push / pull was carried out (useful for UI hints and tests).
 - fn `push_pull_face` — Push / pull face `face` of `body` by `distance` mm along its normal
+- fn `push_pull_face_new_start` — Push / pull face `face` of `body` by `distance` mm from a new starting
+- const `NEW_START_INTO_NEIGHBOUR` — The refusal of a new starting face whose side would overlap a neighbour.
 
 ### `ferro_core::algo::rail_sweep`
 
@@ -1535,7 +1621,7 @@ Rebuilding and simplifying curves (Rhino Rebuild, SimplifyCrv; ADR 0014 §3). Le
 
 ### `ferro_core::algo::snap_body`
 
-Snap one operand to another at Ferro's tolerance before a kernel call (D-06): kernels keep a 0.001 mm gap or skin that Ferro treats as nothing, so a face of the tool within `VERTEX_TOL` of a plane of the target is moved onto that plane first.
+Snap one operand to another at Ferro's tolerance before a kernel call (D-06): kernels keep a 0.001 mm gap or skin that Ferro treats as nothing, so a face of the tool within `VERTEX_TOL` of a plane of the target is moved onto that plane first, and a vertex near an exact curve of the target (a `CurveEdge`, ADR 0030 amendment 2) onto that curve.
 
 - fn `snap_body_to_body` — `b` with its faces that lie within `VERTEX_TOL` (0.01 mm, D-06) of a
 
@@ -2644,6 +2730,17 @@ Railings (ADR 0015 §5, Revit `Railing`): a top rail and balusters along a rail.
 - fn `generate_railings` — Regenerate every railing of `doc` into `bodies`. A railing that lost
 - fn `railing_points` — Points that place a railing's own rail, for pin checks (empty for a
 
+### `ferro_core::model::reference_line`
+
+Reference lines and reference points (ADR 0003 §1, ADR 0030 amendment 1 §8): infinite alignment lines and alignment points, category `ReferencePlanes`. Saved and selectable, no body, not exported to IFC.
+
+- struct `ReferenceLine` — An infinite line through `origin` along the unit `direction` (mm).
+- struct `ReferencePoint` — A point used for alignment and snapping (mm).
+- fn `ReferenceLine::new` — The line through `origin` along `direction`; `None` when the
+- fn `ReferenceLine::closest_point` — Closest point of the line to `p`.
+- fn `reference_line_issues` — Problems of a reference line: `ferro.geom.degenerate` (no direction)
+- fn `reference_point_issues` — Problems of a reference point: `ferro.model.out_of_extent` (beyond 10 km).
+
 ### `ferro_core::model::reference_plane`
 
 Reference planes (ADR 0015 §5, D-16): named planes in 3D for alignment and as work planes. A datum: no body geometry, not exported to IFC.
@@ -3016,13 +3113,15 @@ Curve edit commands (ADR 0014 §7, M7-7.11.7) on model curves: split, trim, exte
 
 ### `ferro_core::ops::datum_commands`
 
-Grid and reference plane commands (ADR 0015 §5): `create_grid`, `set_grid`, `create_reference_plane`, `set_reference_plane`. Lengths in mm; each `NAME` is also the MCP tool name.
+Grid and reference commands (ADR 0015 §5, ADR 0003 §1): `create_grid`, `set_grid`, `create_reference_plane`, `set_reference_plane`, `create_reference_line`, `create_reference_point`. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - const `DEFAULT_REFERENCE_PLANE_HALF` — Half size of a reference plane given by origin and normal (mm).
 - struct `CreateGrid` — Create a grid (ADR 0015 §5): a line `start` → `end`, an arc through
 - struct `SetGrid` — Change a grid; omitted fields keep their value. New `start`/`end`
 - struct `CreateReferencePlane` — Create a reference plane (ADR 0015 §5): `origin`, `normal` and an
 - struct `SetReferencePlane` — Change a reference plane; omitted fields keep their value. A new
+- struct `CreateReferenceLine` — Create a reference line (ADR 0003 §1; SketchUp: a guide line): an
+- struct `CreateReferencePoint` — Create a reference point (ADR 0003 §1; SketchUp: a guide point) at
 
 ### `ferro_core::ops::design_option_commands`
 
@@ -4076,7 +4175,8 @@ Small text helpers for the services client: sanitising what the server sends bef
 Inference engine (D-60): finds the point the user means under the cursor.
 
 - enum `Axis`
-- fn `Axis::dir`
+- fn `Axis::dir` — The model axis (red X, green Y, blue Z).
+- fn `Axis::dir_in` — The axis of `frame` (its X, Y, normal), or the model axis without one.
 - enum `SnapKind`
 - fn `SnapKind::label` — Label shown next to the cursor (SketchUp style).
 - fn `SnapKind::is_point` — Whether a tool uses the snapped point as it is (every kind but
@@ -4088,6 +4188,7 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapPoint`
 - struct `SnapEdge`
 - struct `SnapTriangle`
+- struct `SnapLine` — An infinite `ReferenceLine` through `origin` along `dir`.
 - struct `SnapScene` — Snappable geometry extracted from a document.
 - fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
 - fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
@@ -4127,6 +4228,13 @@ The draw plane of a pick (ADR 0012 §3): worked out again for every cursor move 
 - fn `planar_plane` — The plane of Planar mode: through the first two picks and the first
 - fn `all_on` — `true` when every point lies on `plane` within `VERTEX_TOL`.
 - fn `ray_hit` — Where `ray` meets `plane` in front of its origin. `None` when the ray
+
+### `ferro_snap::frame`
+
+The axis frame of a view (M7-24.10.2): red, green and blue inference and the arrow locks run along its X, Y and normal instead of the model axes. The *Axes* tool builds it with [`from_picks`] or [`on_face`].
+
+- fn `from_picks` — The frame of the Axes tool's picks: the origin, a point on the red axis,
+- fn `on_face` — The frame of *Align to face*: origin at `point`, blue along the face
 
 ### `ferro_snap::level_infer`
 

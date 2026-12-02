@@ -1,33 +1,6 @@
 use super::*;
 
 #[test]
-fn arcs_pass_through_the_bulge_point() {
-    let pl = DrawPlane::horizontal(0.0, None);
-    let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
-    let near = |a: Point3, b: Point3| a.distance_to(b) < 1e-6;
-    // Half circle above the chord, and below it.
-    for m in [p(0.0, 1000.0), p(0.0, -1000.0)] {
-        let pts = arc_points(&pl, p(-1000.0, 0.0), p(1000.0, 0.0), m).unwrap();
-        assert!(near(pts[0], p(-1000.0, 0.0)) && near(*pts.last().unwrap(), p(1000.0, 0.0)));
-        assert!(pts.iter().any(|q| near(*q, m)));
-        assert!(pts
-            .iter()
-            .all(|q| (q.distance_to(p(0.0, 0.0)) - 1000.0).abs() < 1e-6));
-    }
-    // Major arc: the apex is 3000 from the chord wherever along it `m` is.
-    let pts = arc_points(&pl, p(-1000.0, 0.0), p(1000.0, 0.0), p(700.0, 3000.0)).unwrap();
-    assert!(pts.iter().any(|q| near(*q, p(0.0, 3000.0))));
-    // Wider than the chord (radius 1667), never below it.
-    assert!(pts.iter().any(|q| q.x > 1600.0) && pts.iter().all(|q| q.y > -1e-6));
-    // Shallow bulge still gives a few segments; a straight line gives none.
-    assert!(
-        arc_points(&pl, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.01)).is_some_and(|v| v.len() >= 3)
-    );
-    assert!(arc_points(&pl, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.0)).is_none());
-    assert!(arc_points(&pl, p(0.0, 0.0), p(0.0, 0.0), p(500.0, 50.0)).is_none());
-}
-
-#[test]
 fn solid_tools_pick_the_target_then_the_other() {
     use ferro_core::model::RelationshipKind;
     match solid_command(ToolKind::CutGeometry, ElementId(1), ElementId(2)) {
@@ -127,6 +100,7 @@ fn ctx_at<'a>(
         editing: None,
         sub: &[],
         connector: None,
+        frame: None,
     }
 }
 
@@ -460,13 +434,28 @@ fn commands_end_after_one_use_unless_chain_or_multiple() {
     assert!(ToolKind::Select.repeats(&o));
     assert!(!ToolKind::Wall.repeats(&o));
     assert!(!ToolKind::Move.repeats(&o));
-    assert!(!ToolKind::Rectangle.repeats(&o));
+    // Shape tools stay active (ADR 0030 amendment 1 §2).
+    for k in [
+        ToolKind::Line,
+        ToolKind::Arc,
+        ToolKind::Rectangle,
+        ToolKind::Circle,
+        ToolKind::Polygon,
+        ToolKind::PushPull,
+        ToolKind::Offset,
+        ToolKind::Freehand,
+        ToolKind::Tape,
+        ToolKind::Protractor,
+    ] {
+        assert!(k.repeats(&o), "{k:?} stays active");
+    }
+    assert!(!ToolKind::Rotate.repeats(&o) && !ToolKind::Scale.repeats(&o));
     o.chain = true;
     assert!(ToolKind::Wall.repeats(&o) && ToolKind::Line.repeats(&o));
     assert!(!ToolKind::Move.repeats(&o), "Chain is not Multiple");
     o.multiple = true;
     assert!(ToolKind::Move.repeats(&o) && ToolKind::Door.repeats(&o));
-    assert!(!ToolKind::Rectangle.repeats(&o), "no option, no repeat");
+    assert!(!ToolKind::Section.repeats(&o), "no option, no repeat");
     for k in ToolKind::ALL {
         if k != ToolKind::Select {
             assert!(ToolState::new(k).prompt().contains("Esc: cancel"));
@@ -705,4 +694,33 @@ fn rotate_and_scale_wait_as_a_ghost_until_confirmed() {
         }
         _ => panic!("the confirming click scales"),
     }
+}
+
+#[test]
+fn ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it() {
+    let mut t = ToolState::new(ToolKind::PushPull);
+    assert!(!t.new_start);
+    t.ctrl(true, false);
+    assert!(t.new_start);
+    t.ctrl(true, false);
+    assert!(t.new_start, "held, not pressed again");
+    t.cancel();
+    assert!(t.new_start, "Esc keeps the toggle for the tool");
+    t.ctrl(false, false);
+    t.ctrl(true, false);
+    assert!(!t.new_start);
+    // A shortcut (Ctrl+Z) undoes its press's toggle, in the same frame or later.
+    t.ctrl(false, false);
+    t.ctrl(true, true);
+    assert!(!t.new_start, "Ctrl+Z in one frame");
+    t.ctrl(false, false);
+    t.ctrl(true, false);
+    t.ctrl(true, true);
+    t.ctrl(true, true);
+    assert!(!t.new_start, "Z pressed a frame later, and again");
+    t.ctrl(false, false);
+    let mut m = ToolState::new(ToolKind::Move);
+    m.ctrl(true, false);
+    assert!(!m.new_start, "Ctrl on Move is copy, not this toggle");
+    assert!(!m.prompt().contains("new starting face"));
 }

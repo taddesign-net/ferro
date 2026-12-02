@@ -1,0 +1,575 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "pinch",
+   "factor": 2.6,
+   "at": [
+    686,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    685,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "assert",
+   "edit_state": "element"
+  },
+  {
+   "do": "move",
+   "at": [
+    955,
+    437
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "01-element-editing-hover-face"
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-tab-edge"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "03-tab-corner"
+  },
+  {
+   "do": "click",
+   "at": [
+    955,
+    437
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-corner-picked"
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "click",
+   "at": [
+    955,
+    437
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "ArrowUp"
+  },
+  {
+   "do": "move",
+   "at": [
+    972,
+    300
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "05-corner-up-ghost"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form",
+   "undo_label": "Set geometry source"
+  },
+  {
+   "do": "text",
+   "text": "500\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "06-corner-refused-until-fold"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set geometry source"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "pinch",
+   "factor": 2.6,
+   "at": [
+    686,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    685,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "assert",
+   "edit_state": "element"
+  },
+  {
+   "do": "move",
+   "at": [
+    713,
+    370
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "07-hover-top-edge"
+  },
+  {
+   "do": "click",
+   "at": [
+    713,
+    370
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "click",
+   "at": [
+    713,
+    370
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "ArrowUp"
+  },
+  {
+   "do": "move",
+   "at": [
+    713,
+    250
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "text",
+   "text": "500\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "08-top-edge-up-500"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "edit_state": "form"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "pinch",
+   "factor": 2.6,
+   "at": [
+    686,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    685,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "assert",
+   "edit_state": "element"
+  },
+  {
+   "do": "drag",
+   "from": [
+    400,
+    280
+   ],
+   "to": [
+    1010,
+    760
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "09-box-select-in-editing"
+  },
+  {
+   "do": "assert",
+   "edit_state": "element"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "pinch",
+   "factor": 2.6,
+   "at": [
+    686,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    685,
+    525
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "assert",
+   "edit_state": "element"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:type"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "10-edit-type"
+  },
+  {
+   "do": "assert",
+   "edit_state": "type"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

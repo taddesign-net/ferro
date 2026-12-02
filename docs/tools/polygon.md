@@ -57,3 +57,12 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 |---|---|---|
 | Polygon in a face | works (free polygon by points) | `form2/f32-polygon-top-face` |
 | N sides, inscribed / circumscribed | missing | `form2/f32a-polygon-tab` |
+
+## Regular polygons (M7-24.10)
+Tab cycles *Points* → *Regular, inscribed* → *Regular, circumscribed*.
+Regular: click the centre, then the radius and the direction of the first
+corner (inscribed) or of the first edge's middle (circumscribed), or type
+the radius. `Ns` (3 to 360) sets the sides (default 6) and stays for the
+next polygon; `Ns` in *Points* is refused. Tests:
+`shapes::tests::*hexagon*`, `*square*`, `gap_tests::regular_polygon_*`;
+script `qa/ui/tool_gaps.json` (04).

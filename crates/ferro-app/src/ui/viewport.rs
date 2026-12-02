@@ -10,7 +10,8 @@ use crate::app::{design_options, failure_text, phases, FerroApp};
 use crate::camera::FrameCamera;
 use crate::render::{FrameData, Renderer, Vertex};
 use crate::scene::{self, line_vertex};
-use crate::tools::{pick_sub, RefMark, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
+use crate::tools::sub::SubOp;
+use crate::tools::{RefMark, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind};
 use crate::units;
 use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
@@ -338,6 +339,7 @@ impl FerroApp {
                 .filter(|p| rect.contains(*p))
         });
         let level = self.level_info();
+        let axes = self.axis_frame();
         let mut snap_res = None;
         let mut ray = fc.ray([rect.center().x, rect.center().y]);
         let mut near_first = None;
@@ -346,6 +348,7 @@ impl FerroApp {
             let settings = SnapSettings {
                 ground_z: level.map(|l| l.1).unwrap_or(0.0),
                 reference: self.ref_dir,
+                frame: axes,
                 ..Default::default()
             };
             if let Some((_, _, sc)) = &self.snap_scene {
@@ -371,22 +374,18 @@ impl FerroApp {
             } else {
                 self.shift_lock = None;
             }
-            let arrow = self.axis_lock.map(|axis| {
-                let d = match axis {
-                    ferro_snap::Axis::X => ferro_core::Vec3::X,
-                    ferro_snap::Axis::Y => ferro_core::Vec3::Y,
-                    ferro_snap::Axis::Z => ferro_core::Vec3::Z,
-                };
-                (SnapKind::OnAxis(axis), d)
-            });
+            let arrow = self
+                .axis_lock
+                .map(|axis| (SnapKind::OnAxis(axis), axis.dir_in(axes.as_ref()).as_vec()));
             let edge = match (self.edge_lock, self.ref_dir) {
                 (Some(SnapKind::Parallel), Some(r)) => Some((SnapKind::Parallel, r.as_vec())),
                 (Some(SnapKind::Perpendicular), Some(r)) => {
-                    let p = ferro_core::Vec3::Z.cross(r.as_vec());
+                    let blue = ferro_snap::Axis::Z.dir_in(axes.as_ref()).as_vec();
+                    let p = blue.cross(r.as_vec());
                     let p = if p.length() > 1e-9 {
                         p
                     } else {
-                        ferro_core::Vec3::X
+                        ferro_snap::Axis::X.dir_in(axes.as_ref()).as_vec()
                     };
                     Some((SnapKind::Perpendicular, p))
                 }
@@ -484,7 +483,27 @@ impl FerroApp {
                 let r = Rect::from_two_pos(a, b);
                 let window = b.x >= a.x;
                 sel_rect = Some((r, window));
-                if resp.drag_stopped_by(PointerButton::Primary) {
+                if let (true, Some(e)) = (
+                    resp.drag_stopped_by(PointerButton::Primary),
+                    self.sub_editing(),
+                ) {
+                    // In editing the box picks faces and edges of the element.
+                    let inside = |p: ferro_core::Point3| {
+                        fc.project(p)
+                            .is_some_and(|q| r.contains(Pos2::new(q[0], q[1])))
+                    };
+                    let picks = crate::tools::sub::in_box(self.doc(), e, inside, window);
+                    let picks = crate::tools::sub::expand(self.doc(), e, &picks);
+                    let (ctrl, shift) =
+                        ctx.input(|i| (i.modifiers.ctrl || i.modifiers.mac_cmd, i.modifiers.shift));
+                    let op = match SubOp::from_mods(ctrl, shift) {
+                        SubOp::Set if picks.is_empty() => SubOp::Set,
+                        op => op,
+                    };
+                    crate::tools::sub::apply(&mut self.sub_sel, op, &picks);
+                    self.select_drag = None;
+                    sel_rect = None;
+                } else if resp.drag_stopped_by(PointerButton::Primary) {
                     let mut picked = Vec::new();
                     for e in self.doc().elements() {
                         if self.scene.hidden.contains(&e.id)
@@ -552,6 +571,19 @@ impl FerroApp {
         });
         let shift = ctx.input(|i| i.modifiers.shift);
         let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
+        // The raw events: app shortcuts (undo) consume theirs before this.
+        let shortcut = ctx.input(|i| {
+            i.raw.events.iter().any(|e| {
+                matches!(
+                    e,
+                    egui::Event::Key { pressed: true, .. }
+                        | egui::Event::Copy
+                        | egui::Event::Cut
+                        | egui::Event::Paste(_)
+                )
+            })
+        });
+        self.tool.ctrl(copy, shortcut);
         if primary_free
             && !double_click
             && resp.clicked_by(PointerButton::Primary)
@@ -566,6 +598,7 @@ impl FerroApp {
                 let settings = SnapSettings {
                     ground_z: level.map(|l| l.1).unwrap_or(0.0),
                     reference: self.ref_dir,
+                    frame: axes,
                     ..Default::default()
                 };
                 snap_res = snap(&sc, &ray, [p.x, p.y], &fc, self.tool.anchor(), &settings);
@@ -573,9 +606,62 @@ impl FerroApp {
                 self.last_snap = snap_res;
             }
         }
+        // Press, drag and release (ADR 0030 §4): the press is the first
+        // pick of an idle tool, taken where the button went down; the
+        // release is the next pick, or the typed value when one was typed
+        // while held. The document changes only at the release.
+        let (mut press_pick, mut release_pick) = (false, false);
+        if self.tool.kind.drags()
+            && primary_free
+            && !double_click
+            && !ctx.input(|i| i.modifiers.alt)
+        {
+            if resp.drag_started_by(PointerButton::Primary) {
+                if !self.tool.is_active() && !self.tool.awaiting_confirm() {
+                    if let (Some(o), Some((_, _, sc))) =
+                        (ctx.input(|i| i.pointer.press_origin()), &self.snap_scene)
+                    {
+                        ray = fc.ray([o.x, o.y]);
+                        let settings = SnapSettings {
+                            ground_z: level.map(|l| l.1).unwrap_or(0.0),
+                            reference: self.ref_dir,
+                            frame: axes,
+                            ..Default::default()
+                        };
+                        snap_res = snap(sc, &ray, [o.x, o.y], &fc, None, &settings);
+                        if let Some(s) = snap_res.as_mut() {
+                            if self.editing.is_some()
+                                && s.element
+                                    .is_some_and(|e| !super::type_edit::editable(self, e))
+                            {
+                                s.element = None;
+                                s.face = None;
+                                s.normal = None;
+                            }
+                        }
+                    }
+                    press_pick = true;
+                }
+                self.tool.set_held(true);
+            } else if resp.drag_stopped_by(PointerButton::Primary) && self.tool.held() {
+                self.tool.set_held(false);
+                release_pick = true;
+            }
+        }
+        let typed_at_release = release_pick && !self.vcb.trim().is_empty();
         let mut event = ToolEvent::None;
         let (mut double_clicked, mut exit_edit) = (None, false);
-        let (mut sub_set, mut sub_toggle) = (None, None);
+        let mut sub_op: Option<(SubOp, Vec<SubPick>)> = None;
+        let sub_edit = self.sub_editing();
+        let sub_hover = if self.tool.kind == ToolKind::Select && sub_edit.is_some() {
+            self.sub_under(snap_res)
+        } else {
+            None
+        };
+        self.tool.sub_hover = match (sub_edit, sub_hover) {
+            (Some(e), Some(p)) => Some(crate::tools::sub::name_in(self.doc(), e, p)),
+            _ => None,
+        };
         let (preview_cmd, hover_face, rubber, section_live, marks, arrow, refusal) = {
             let tctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
@@ -589,7 +675,9 @@ impl FerroApp {
                 editing: self.editing_form(),
                 sub: &self.sub_sel,
                 connector,
+                frame: axes,
             };
+            self.tool.track(&tctx);
             let under = under_raw;
             if double_click {
                 double_clicked = under;
@@ -599,16 +687,26 @@ impl FerroApp {
                 || (self.tool.kind.has_methods() && raw_double)
             {
                 event = self.tool.double_click(&tctx);
-            } else if let (ToolKind::Select, Some(e), true) = (
+            } else if let (ToolKind::Select, Some(_), true) = (
                 self.tool.kind,
-                self.editing_form(),
+                sub_edit,
                 resp.clicked_by(PointerButton::Primary),
             ) {
-                match snap_res.and_then(|s| pick_sub(self.doc(), e, &s)) {
-                    Some(p) if shift => sub_toggle = Some(p),
-                    Some(p) => sub_set = Some(p),
+                // Click picks, Ctrl adds, Shift toggles, Ctrl+Shift removes
+                // (ADR 0030 amendment 1 §3).
+                match sub_hover {
+                    Some(p) => sub_op = Some((SubOp::from_mods(copy, shift), vec![p])),
+                    None if copy || shift => {}
                     None => exit_edit = true,
                 }
+            } else if press_pick || (release_pick && !typed_at_release) {
+                event = self.tool.click(&tctx, shift);
+                if release_pick && matches!(event, ToolEvent::None) && self.tool.awaiting_confirm()
+                {
+                    event = self.tool.confirm(&tctx);
+                }
+            } else if release_pick {
+                // The typed value is applied below, after this frame's picks.
             } else if resp.clicked_by(PointerButton::Primary) && !ctx.input(|i| i.modifiers.alt) {
                 // Fields typed but not entered (`*3 s=1200`) apply to the click.
                 if self.tool.take_typed_fields(&self.vcb, &tctx) {
@@ -617,11 +715,25 @@ impl FerroApp {
                 event = self.tool.click(&tctx, shift);
             }
             (
-                self.tool.preview(&tctx),
+                self.tool
+                    .typed_preview(&self.vcb, &tctx)
+                    .or_else(|| self.tool.preview(&tctx)),
                 self.tool.hover_face(&tctx),
                 self.tool.rubber_band(&tctx),
                 self.tool.section_preview(&tctx),
-                self.tool.marks(&tctx),
+                {
+                    let mut m = self.tool.marks(&tctx);
+                    if let (Some(e), Some(p)) = (sub_edit, sub_hover) {
+                        if !self.sub_sel.contains(&p) {
+                            m.extend(
+                                crate::tools::sub::marks(self.doc(), e, p)
+                                    .into_iter()
+                                    .map(|k| (k, false)),
+                            );
+                        }
+                    }
+                    m
+                },
                 self.tool.align_arrow(&tctx),
                 self.tool.refusal(&tctx),
             )
@@ -647,6 +759,9 @@ impl FerroApp {
                 other => other,
             };
         }
+        if typed_at_release {
+            self.apply_vcb();
+        }
         if ctx.input(|i| i.key_pressed(Key::Enter)) && !ctx.egui_wants_keyboard_input() {
             if self.tool.is_active() || self.tool.kind.is_chain() || !self.vcb.is_empty() {
                 self.apply_vcb();
@@ -660,25 +775,35 @@ impl FerroApp {
             self.axis_lock = None;
             self.edge_lock = None;
         }
-        if let Some(e) = double_clicked {
-            super::type_edit::on_double_click(self, e);
+        match (double_clicked, sub_edit) {
+            // In editing, a double-click on a face picks it with its edges,
+            // a triple-click everything connected (SketchUp).
+            (Some(e), Some(edited)) if e == edited => {
+                let triple = ctx.input(|i| i.pointer.button_triple_clicked(PointerButton::Primary));
+                let picks = if triple {
+                    crate::tools::sub::all(self.doc(), e)
+                } else {
+                    match snap_res.and_then(|s| s.face) {
+                        Some(f) => crate::tools::sub::face_with_edges(self.doc(), e, f),
+                        None => Vec::new(),
+                    }
+                };
+                if !picks.is_empty() {
+                    sub_op = Some((SubOp::from_mods(copy, shift), picks));
+                }
+            }
+            (Some(e), _) => super::type_edit::on_double_click(self, e),
+            _ => {}
         }
         if exit_edit {
-            // A click off the Form clears its sub-selection; Esc or Finish
-            // leaves editing (Revit Edit Group).
+            // A click off the edited element clears its sub-selection; Esc
+            // or Finish leaves editing (Revit Edit Group).
             self.sub_sel.clear();
         }
-        if let Some(p) = sub_set {
-            self.sub_sel = vec![p];
+        if let (Some((op, picks)), Some(e)) = (sub_op, self.sub_editing()) {
+            let picks = crate::tools::sub::expand(self.doc(), e, &picks);
+            crate::tools::sub::apply(&mut self.sub_sel, op, &picks);
         }
-        if let Some(p) = sub_toggle {
-            if let Some(i) = self.sub_sel.iter().position(|x| *x == p) {
-                self.sub_sel.remove(i);
-            } else {
-                self.sub_sel.push(p);
-            }
-        }
-        let tape = self.tool.kind == ToolKind::Tape;
         match event {
             ToolEvent::Commit(c) => {
                 if self.run(c) {
@@ -699,14 +824,19 @@ impl FerroApp {
                 }
                 SelectOp::Clear => self.selection.clear(),
             },
-            ToolEvent::Message(m) => {
-                self.say(m, false);
-                if tape {
-                    self.command_finished();
-                }
+            ToolEvent::Message(m) => self.say(m, false),
+            ToolEvent::SetMaterial(m) => {
+                self.material = Some(m);
+                let name = self.doc().get(m).map(|e| e.label()).unwrap_or_default();
+                self.say(format!("Paint: sampled {name}"), false);
             }
             ToolEvent::Section(p) => {
                 self.set_section(Some(p));
+                self.command_finished();
+            }
+            ToolEvent::Axes(f) => {
+                self.set_axes(f);
+                self.say("Axes set for this view".to_string(), false);
                 self.command_finished();
             }
             ToolEvent::None => {}
@@ -849,7 +979,7 @@ impl FerroApp {
                 }
             }
         }
-        if let Some(e) = self.editing_form() {
+        if let Some(e) = self.sub_editing() {
             let sel = [0.18f32, 0.45, 0.95];
             if let Some(g) = display.get(e).and_then(|x| x.geometry()) {
                 for p in &self.sub_sel {
@@ -1051,6 +1181,9 @@ impl FerroApp {
                     SnapKind::OnFace => (Color32::from_rgb(40, 60, 200), false),
                     SnapKind::Ground => (Color32::GRAY, false),
                     SnapKind::Intersection => (Color32::from_rgb(20, 160, 60), true),
+                    SnapKind::ReferencePoint | SnapKind::OnReferenceLine => {
+                        (Color32::from_rgb(120, 120, 120), true)
+                    }
                     SnapKind::Center | SnapKind::Quadrant | SnapKind::Knot => {
                         (Color32::from_rgb(0, 170, 200), true)
                     }
@@ -1087,6 +1220,7 @@ impl FerroApp {
                     editing: self.editing_form(),
                     sub: &self.sub_sel,
                     connector,
+                    frame: axes,
                 };
                 self.tool.measurement(&tctx)
             };
@@ -1138,7 +1272,7 @@ impl FerroApp {
                 Color32::from_rgb(200, 40, 40),
             );
         }
-        if let Some(e) = self.editing_form() {
+        if let Some(e) = self.sub_editing() {
             if let Some(g) = self.doc().get(e).and_then(|x| x.geometry()) {
                 for p in &self.sub_sel {
                     if let SubPick::Vertex(v) = p {

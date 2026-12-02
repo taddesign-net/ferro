@@ -79,3 +79,10 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 | Check | Result | Screenshot |
 |---|---|---|
 | Flip Along red / green / blue | missing: axis edge or two points only | `gaps/g-flip` |
+
+## Flip Along (M7-24.10)
+*Flip Along Red / Green / Blue* (Massing › Edit; registry `flip_red`,
+`flip_green`, `flip_blue`) mirror the selection about the plane through its
+bounding-box centre across X, Y or Z in one `mirror_elements` step (walls
+refuse a Z flip as Mirror does). Test: `gap_tests::flip_along_mirrors_about_the_selection_centre`;
+script `qa/ui/tool_gaps.json` (06).

@@ -13,6 +13,13 @@ One method. No Tab.
 - Move: distance = closest point on the face-normal line to the **cursor
   ray**. Click commits if |d| ≥ 1 mm and stores `last_push`.
 - Double-click a face repeats `last_push` (SketchUp).
+- Or press, drag and release (ADR 0030 §4): the press is the first pick
+  (snapped where the button went down), the release the next one and it
+  commits at once; only a ghost shows while held. A value typed while held
+  is used at the release. Esc while held cancels this use and keeps the
+  tool. A drag under egui's click tolerance stays a click.
+- The tool stays active after a commit; Esc or Space goes back to Select
+  (ADR 0030 amendment 1 §2).
 
 ## Typed values (VCB)
 Distance (also sets `last_push`).
@@ -21,7 +28,9 @@ Distance (also sets `last_push`).
 None. Locks have no effect (ray-based).
 
 ## Snaps / inference
-None: the distance ignores snap points.
+A point snap off the face's plane (a corner, edge or point of another
+element) sets the distance: push up to it. Points in the face's own plane
+are ignored (they would give 0); then the cursor ray decides.
 
 ## Commands emitted
 `push_pull_face` on Forms. On walls / floors / doors / windows it edits
@@ -51,9 +60,9 @@ Core `stress_tests` (0°/30°/45°, 5 km, pocket back to flush, pocket deeper
 than the box), `fuzz_tests`. None at tool level.
 
 ## Gaps vs free-3D principle
-1. Distance from the **snap point** projected on the normal: push to a
-   vertex height, an edge, a face, a level.
-2. Ctrl keeps the start face (new face stacked); Tab: normal · along an
+1. ~~Distance from the snap point~~ (M7-24.5); still to come: a face or a
+   level as the target.
+2. ~~Ctrl keeps the start face~~ (M7-24.5, below); Tab: normal · along an
    axis lock · free direction (extrude along a picked edge).
 3. Arrow / Shift locks honoured.
 
@@ -70,3 +79,28 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 | Press, drag, release | missing: ignored | `form/f20-push-pull-drag-released` |
 | Ctrl new starting face | missing | `form/f24-push-pull-ctrl` |
 | Double-click repeats | missing in use: the tool returns to Modify after a commit | `form2/f23-double-click-repeat-tool-active` |
+
+## Ctrl: new starting face (M7-24.5)
+- Each Ctrl press (Cmd on macOS) while Push/Pull runs toggles *new starting
+  face*; the prompt shows `Ctrl: new starting face (on)` / `(off)`. It holds
+  for the tool session (Esc keeps it; choosing the tool again resets it), so
+  Ctrl pressed with the drag turns it on for that push and the next ones.
+- On, every commit (release, click, typed value, double-click repeat) sends
+  `push_pull_face` with `new_start_face: true`: the face's boundary stays as
+  a ring and four new sides are added, never a stretch (core M7-24.5.1). On a
+  parametric wall the command refuses (`ferro.model.wrong_type`); a side
+  running into a coplanar neighbour is refused by core.
+- A key pressed while Ctrl is held (a shortcut: Ctrl+Z, Cmd+Z, Cmd+C)
+  cancels that press's toggle; Ctrl held through a drag still toggles.
+- A value typed while the drag is held moves the ghost to that value
+  before the release commits it (ADR 0030 §4).
+- Tests: `tools::tests::ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it`,
+  `ux_ctrl_toggles_a_new_starting_face_for_push_pull` (ignored); script
+  `qa/ui/push_pull_new_start.json` (PASS, 57 steps: Ctrl+click on a 3 m
+  box top, prompt "(on)", typed 500 adds a ring; Ctrl+click again "(off)",
+  typed 300 stretches; `python3 qa/ui/push_pull_new_start.py --check
+  <out>/empty.fro` fails unless the saved model has 10 faces and its top at
+  2800 mm);
+  `qa/ui/push_pull_undo_and_typed_ghost.json` (PASS, 50 steps: drag, type
+  100, the ghost follows; Cmd+Z then a plain pull 300 keeps 6 faces, 3 × 3 ×
+  2.3 m in the saved model).

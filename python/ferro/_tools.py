@@ -229,6 +229,7 @@ def push_pull_face(
     face: int,
     distance: Length,
     in_design_option: Optional[Any] = None,
+    new_start_face: bool = False,
 ) -> Dict[str, Any]:
     """Push / pull a face along its normal (SketchUp Push/Pull). Negative distance
     pushes inward. On a Form it edits geometry; on a wall, floor, door or window it
@@ -243,11 +244,15 @@ def push_pull_face(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        new_start_face: Start from a new face: keep the face's boundary as a ring and
+            add new side faces (SketchUp Ctrl). Forms only; refused with
+            ferro.model.wrong_type on walls, floors and other parametric elements.
+            Default False.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
     """
-    args: Dict[str, Any] = {"element": element, "face": face, "distance": distance}
+    args: Dict[str, Any] = {"element": element, "face": face, "distance": distance, "new_start_face": new_start_face}
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     return _call("push_pull_face", args)
@@ -533,7 +538,7 @@ def set_parameter_definition(
     data_type: Any,
     binding: Optional[Literal["instance", "type"]] = None,
     description: Optional[str] = None,
-    group: Optional[Literal["constraints", "dimensions", "identity_data", "materials", "analysis", "structural", "data"]] = None,
+    group: Optional[Literal["constraints", "construction", "graphics", "text", "materials", "dimensions", "structural", "mep", "analysis", "identity_data", "phasing", "data"]] = None,
     ifc: Optional[Dict[str, Any]] = None,
     in_design_option: Optional[Any] = None,
     uid: Optional[str] = None,
@@ -553,8 +558,8 @@ def set_parameter_definition(
             flow, currency, carbon_mass, time, ratio, number.
         binding: One of: instance, type. Optional.
         description: Text. Optional.
-        group: One of: constraints, dimensions, identity_data, materials, analysis,
-            structural, data. Optional.
+        group: One of: constraints, construction, graphics, text, materials, dimensions,
+            structural, mep, analysis, identity_data, phasing, data. Optional.
         ifc: JSON object. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
@@ -620,13 +625,16 @@ def set_geometry_source(
     source: Literal["direct", "parametric"],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Switch where an element's geometry comes from. 'direct': freeze a parametric wall
-    / floor so it can be edited freely like a SketchUp group (keeps category, type,
-    parameters; hosted doors / windows freeze with it). 'parametric': turn a directly
-    edited wall (rectangular box) or floor (flat slab with vertical sides) back into a
-    parametric one, using a type of the same thickness; fails with
-    ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element,
-    changed}.
+    """Switch where an element's geometry comes from. 'direct': freeze a parametric
+    wall, floor, roof, ceiling, column, beam, foundation, stair or railing so it can be
+    edited freely like a SketchUp group (keeps category, type, level and parameters;
+    quantities then come from the solid). Elements shaped by their host freeze with it
+    in the same step: doors, windows, openings and wall foundations of a wall; railings
+    of a stair or floor. Family instances and MEP curves are refused. 'parametric': turn
+    a directly edited wall (rectangular box) or floor (flat slab with vertical sides)
+    back into a parametric one, using a type of the same thickness; other categories
+    have no parametric form yet. Fails with ferro.model.not_recognised or
+    ferro.model.no_matching_type. Returns {element, changed}.
 
     Args:
         element: Element id.
@@ -3525,6 +3533,93 @@ def create_reference_plane(
     if x_dir is not None:
         args["x_dir"] = x_dir
     return _call("create_reference_plane", args)
+
+
+def create_reference_line(
+    *,
+    direction: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    origin: Optional[Point] = None,
+    points: Optional[Sequence[Point]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a reference line (a guide line, like SketchUp's Tape Measure guide): an
+    infinite line through `origin` along `direction`, or through two `points`. Used for
+    alignment and snapping; category reference_planes, no body, not exported to IFC;
+    move and erase it like any element. Fails with ferro.geom.degenerate (zero
+    direction, coincident points), ferro.model.invalid_location (neither or both forms),
+    ferro.model.out_of_extent (beyond 10 km). Returns {element}.
+
+    Args:
+        direction: Direction (any length, not zero). Point [x, y] or [x, y, z] in
+            millimetres (or strings with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        origin: A point on the line. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+            maxItems=2. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if direction is not None:
+        args["direction"] = direction
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if origin is not None:
+        args["origin"] = origin
+    if points is not None:
+        args["points"] = points
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_reference_line", args)
+
+
+def create_reference_point(
+    *,
+    point: Point,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a reference point (a guide point) at `point`, for alignment and snapping.
+    Category reference_planes, no body, not exported to IFC; move and erase it like any
+    element. Fails with ferro.model.out_of_extent (beyond 10 km). Returns {element}.
+
+    Args:
+        point: Location. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"point": point}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_reference_point", args)
 
 
 def set_reference_plane(
@@ -9340,6 +9435,8 @@ TOOL_NAMES = (
     "create_grid",
     "set_grid",
     "create_reference_plane",
+    "create_reference_line",
+    "create_reference_point",
     "set_reference_plane",
     "create_pipe",
     "set_pipe",

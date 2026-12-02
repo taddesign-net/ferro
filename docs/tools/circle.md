@@ -59,3 +59,8 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 |---|---|---|
 | Circle in a face | works | `form/f31-circle-top-face` |
 | Segment count (`12s`) | missing: `segments: None` | `form/f31a-circle-tab` |
+
+## Segment count (M7-24.10)
+`Ns` (3 to 360) sets the segments of the next circles (`create_circle`
+`segments`); the default stays 24. Test: `gap_tests::circle_takes_typed_segments`;
+script `qa/ui/tool_gaps.json` (05).

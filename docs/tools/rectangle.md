@@ -61,3 +61,11 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 |---|---|---|
 | Rectangle in a face, Push/Pull the piece | works | `form/f30-push-pull-inner-piece` |
 | Rotated Rectangle | missing | `form/f29a-rect-tab` |
+
+## Rotated rectangle (M7-24.10)
+Tab switches to *Rotated, 3 points*: first corner, end of the first edge
+(any direction in the plane), then the depth (or type the edge length, then
+the depth, or `w,d` after the first corner). Emits `create_polygon` or
+`imprint_face` on a face; the undo step reads *Rectangle*. Tests:
+`shapes::tests::rotated_rectangle_*`, `gap_tests::rotated_rectangle_*`;
+script `qa/ui/tool_gaps.json` (03).

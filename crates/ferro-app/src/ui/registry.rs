@@ -106,6 +106,11 @@ pub enum AppCommand {
     ProjectParameters,
     /// The Marketplace window: search, install and buy plugins.
     Marketplace,
+    /// Flip the selection along the red (0), green (1) or blue (2) axis
+    /// about its centre (SketchUp *Flip Along*, `mirror_elements`).
+    FlipAlong(u8),
+    /// *Reset Axes*: the active view's axis frame back to the model axes.
+    ResetAxes,
 }
 
 /// The selected MEP curves, in id order.
@@ -203,6 +208,8 @@ impl AppCommand {
             C::LoadFamily => 45,
             C::ProjectParameters => 46,
             C::Marketplace => 47,
+            C::FlipAlong(_) => 48,
+            C::ResetAxes => 49,
         }
     }
 
@@ -254,6 +261,7 @@ impl AppCommand {
             C::LoadFamily,
             C::ProjectParameters,
             C::Marketplace,
+            C::ResetAxes,
         ];
         v.extend(
             [
@@ -277,6 +285,7 @@ impl AppCommand {
             ]
             .map(C::Renovate),
         );
+        v.extend([0, 1, 2].map(C::FlipAlong));
         v
     }
 
@@ -285,12 +294,15 @@ impl AppCommand {
         use AppCommand as C;
         let any = !app.selection.is_empty();
         match self {
-            C::Copy | C::CopyToClipboard | C::Renovate(_) => ok_if(any, SELECT_FIRST),
+            C::Copy | C::CopyToClipboard | C::Renovate(_) | C::FlipAlong(_) => {
+                ok_if(any, SELECT_FIRST)
+            }
             C::Paste => ok_if(!app.clipboard.is_empty(), "Copy elements first"),
             C::EditInPlace => ok_if(single_selected(app).is_some(), "Select one element"),
             C::Undo => ok_if(app.can_undo_now(), "Nothing to undo"),
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
+            C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
             C::ClearSection => ok_if(
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
@@ -676,6 +688,24 @@ impl FerroApp {
             C::TagAll => self.manage.open_tag_all(),
             C::LoadFamily => self.manage.load_family_open = true,
             C::ProjectParameters => self.manage.parameters_open = true,
+            C::FlipAlong(axis) => {
+                let sel: Vec<_> = self.selection.iter().copied().collect();
+                let label = ["Flip Along Red", "Flip Along Green", "Flip Along Blue"]
+                    .get(usize::from(axis))
+                    .copied();
+                match crate::tools::flip_along(
+                    self.doc(),
+                    &sel,
+                    usize::from(axis),
+                    self.axis_frame().as_ref(),
+                ) {
+                    Ok(cmd) => {
+                        self.run_as(cmd, label);
+                    }
+                    Err(m) => self.say(m, true),
+                }
+            }
+            C::ResetAxes => self.reset_axes(),
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -807,13 +837,13 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("line", "Line", Icon::Line, Target::Line)
     },
     RegistryEntry {
-        tip: "Draw a rectangular face",
+        tip: "Draw a rectangular face; Tab: rotated, by 3 points",
         aliases: &["REC"],
-        mcp: &["create_rectangle"],
+        mcp: &["create_rectangle", "create_polygon"],
         ..tool("rectangle", "Rectangle", Icon::Rectangle, Target::Rectangle)
     },
     RegistryEntry {
-        tip: "Draw a circular face",
+        tip: "Draw a circular face (type 24s for 24 segments)",
         aliases: &["C"],
         mcp: &["create_circle"],
         ..tool("circle", "Circle", Icon::Circle, Target::Circle)
@@ -824,10 +854,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("arc", "Arc", Icon::Arc, Target::Arc)
     },
     RegistryEntry {
-        tip: "Draw a regular polygon face",
+        tip: "Draw a polygon face by points; Tab: regular, inscribed or circumscribed (type 6s for 6 sides)",
         aliases: &["POL"],
         mcp: &["create_polygon"],
         ..tool("polygon", "Polygon", Icon::Polygon, Target::Polygon)
+    },
+    RegistryEntry {
+        tip: "Draw a freehand stroke: click, move, click; on a face it splits it",
+        aliases: &["FH"],
+        mcp: &["imprint_face", "create_polygon"],
+        ..tool("freehand", "Freehand", Icon::Freehand, Target::Freehand)
     },
     RegistryEntry {
         tip: "Push or pull a face along its normal",
@@ -867,6 +903,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("mirror", "Mirror", Icon::Mirror, Target::Mirror)
     },
     RegistryEntry {
+        id: "flip_red",
+        label: "Flip Along Red",
+        icon: Icon::FlipAlong,
+        tip: "Flip the selection along the red (X) axis about its centre",
+        run: App(A::FlipAlong(0)),
+        ..E
+    },
+    RegistryEntry {
+        id: "flip_green",
+        label: "Flip Along Green",
+        icon: Icon::FlipAlong,
+        tip: "Flip the selection along the green (Y) axis about its centre",
+        run: App(A::FlipAlong(1)),
+        ..E
+    },
+    RegistryEntry {
+        id: "flip_blue",
+        label: "Flip Along Blue",
+        icon: Icon::FlipAlong,
+        tip: "Flip the selection along the blue (Z) axis about its centre",
+        run: App(A::FlipAlong(2)),
+        ..E
+    },
+    RegistryEntry {
         tip: "Align: pick the reference edge or face, then the edge or face to move",
         aliases: &["AL"],
         mcp: &["align_elements"],
@@ -883,9 +943,27 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("paint", "Paint", Icon::Paint, Target::Paint)
     },
     RegistryEntry {
-        tip: "Measure distances and draw guides",
+        tip: "Measure distances; from an edge place a guide line, from a point a guide point (Ctrl measures only); type a length after measuring to rescale Forms",
         aliases: &["DI"],
+        mcp: &["create_reference_line", "create_reference_point"],
         ..tool("tape", "Tape Measure", Icon::Tape, Target::Tape)
+    },
+    RegistryEntry {
+        tip: "Place a reference line at an angle: centre, reference direction, then the angle (snaps every 15°)",
+        mcp: &["create_reference_line"],
+        ..tool("protractor", "Protractor", Icon::Protractor, Target::Protractor)
+    },
+    RegistryEntry {
+        tip: "Set this view's red, green and blue axes: origin, red, green; Tab: align to a face",
+        ..tool("axes", "Axes", Icon::Axes, Target::Axes)
+    },
+    RegistryEntry {
+        id: "reset_axes",
+        label: "Reset Axes",
+        icon: Icon::Axes,
+        tip: "This view's axes back to the model axes",
+        run: App(A::ResetAxes),
+        ..E
     },
     RegistryEntry {
         tip: "Place a section plane on a face",
@@ -2682,11 +2760,16 @@ pub const RIBBON: &[TabLayout] = &[
                     Large("line"),
                     Large("rectangle"),
                     Stack(&["circle", "arc", "polygon"]),
+                    Large("freehand"),
                 ],
             ),
             group(
                 "Edit",
-                &[Large("push_pull"), Stack(&["offset", "move", "eraser"])],
+                &[
+                    Large("push_pull"),
+                    Stack(&["offset", "move", "eraser"]),
+                    Stack(&["flip_red", "flip_green", "flip_blue"]),
+                ],
             ),
             group(
                 "Curves",
@@ -2697,7 +2780,16 @@ pub const RIBBON: &[TabLayout] = &[
                 ],
             ),
             group("Solid", &[Stack(&["subtract", "unite", "intersect"])]),
-            group("Tools", &[Large("tape"), Large("paint"), Large("section")]),
+            group(
+                "Tools",
+                &[
+                    Large("tape"),
+                    Large("protractor"),
+                    Stack(&["axes", "reset_axes"]),
+                    Large("paint"),
+                    Large("section"),
+                ],
+            ),
             group(
                 "Model by Face",
                 &[Stack(&["roof_by_face", "curtain_system", "wall_by_face"])],
@@ -2906,12 +2998,15 @@ pub const TOOL_STRIP: &[Option<&str>] = &[
     Some("eraser"),
     Some("paint"),
     Some("tape"),
+    Some("protractor"),
+    Some("axes"),
     None,
     Some("line"),
     Some("rectangle"),
     Some("circle"),
     Some("arc"),
     Some("polygon"),
+    Some("freehand"),
     Some("push_pull"),
     None,
 ];

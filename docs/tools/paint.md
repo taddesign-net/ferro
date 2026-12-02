@@ -53,3 +53,11 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 | Check | Result | Screenshot |
 |---|---|---|
 | Alt sample, Ctrl connected, Shift all | missing: element material only | — |
+
+## Modifiers (M7-24.10)
+- Shift+click: the current material on every element that has the clicked
+  element's material (one undo step); only the clicked one if it has none.
+- Ctrl / Cmd+click: sample the clicked element's material as the current one
+  (SketchUp's Alt sampler; Alt is taken by navigation here).
+- Ctrl+Shift (connected faces) waits for per-face paint (M6-3).
+Test: `gap_tests::paint_shift_replaces_a_material_everywhere_and_ctrl_samples_it`.

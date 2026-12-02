@@ -46,6 +46,10 @@ pub enum Icon {
     Circle,
     Arc,
     Polygon,
+    Freehand,
+    FlipAlong,
+    Protractor,
+    Axes,
     PushPull,
     Offset,
     Move,
@@ -226,6 +230,9 @@ impl Icon {
             ToolKind::Circle => Icon::Circle,
             ToolKind::Arc => Icon::Arc,
             ToolKind::Polygon => Icon::Polygon,
+            ToolKind::Freehand => Icon::Freehand,
+            ToolKind::Protractor => Icon::Protractor,
+            ToolKind::Axes => Icon::Axes,
             ToolKind::PushPull => Icon::PushPull,
             ToolKind::Offset => Icon::Offset,
             ToolKind::Move => Icon::Move,
@@ -571,6 +578,45 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.fill(&pts, top);
             pen.closed(&pts, 1.4, ln);
             pen.dot((12.0, 13.0), 2.0, new);
+        }
+        Icon::Freehand => {
+            let pts = [
+                (4.0, 18.0),
+                (6.5, 12.5),
+                (9.5, 15.5),
+                (12.5, 8.5),
+                (15.5, 12.5),
+                (19.5, 5.5),
+            ];
+            pen.line(&pts, 1.6, ln);
+            pen.dot(pts[0], 2.2, new);
+            pen.dot(pts[5], 2.2, new);
+        }
+        Icon::Protractor => {
+            let arc: Vec<P2> = (0..=12)
+                .map(|i| {
+                    let t = PI * i as f32 / 12.0;
+                    (12.0 - 9.0 * t.cos(), 17.0 - 9.0 * t.sin())
+                })
+                .collect();
+            pen.line(&arc, 1.5, ln);
+            pen.line(&[(3.0, 17.0), (21.0, 17.0)], 1.5, ln);
+            pen.line(&[(12.0, 17.0), (18.5, 7.0)], 1.4, new);
+            pen.dot((12.0, 17.0), 2.0, md);
+        }
+        Icon::Axes => {
+            let o = (8.0, 16.0);
+            pen.line(&[o, (21.0, 19.0)], 1.6, new);
+            pen.line(&[o, (18.0, 9.0)], 1.6, ln);
+            pen.line(&[o, (8.0, 3.0)], 1.6, md);
+            pen.dot(o, 2.2, md);
+        }
+        Icon::FlipAlong => {
+            pen.line(&[(12.0, 3.0), (12.0, 21.0)], 1.2, md);
+            let a = [(10.0, 7.0), (4.0, 12.0), (10.0, 17.0)];
+            pen.fill(&a, top);
+            pen.closed(&a, 1.4, ln);
+            pen.closed(&[(14.0, 7.0), (20.0, 12.0), (14.0, 17.0)], 1.4, new);
         }
         Icon::PushPull => {
             let o = Pen::fit((12.0, 17.0), 12.0, 12.0, 4.0);
@@ -2228,13 +2274,17 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 169] = [
+pub(crate) const ALL: [Icon; 173] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
     Icon::Circle,
     Icon::Arc,
     Icon::Polygon,
+    Icon::Freehand,
+    Icon::FlipAlong,
+    Icon::Protractor,
+    Icon::Axes,
     Icon::PushPull,
     Icon::Offset,
     Icon::Move,

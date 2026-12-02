@@ -10,11 +10,11 @@ Team: drawing-tools. Status: partial. Code: `ferro-snap` `curves.rs`
 
 | Rank | Kinds | Where |
 |---|---|---|
-| 0 | Endpoint, Origin, Intersection | chain ends and joints; where two edges or curves cross on screen |
+| 0 | Endpoint, Origin, Intersection, Reference Point | chain ends and joints; where two edges or curves cross on screen |
 | 1 | Midpoint, Center, Quadrant, Knot | length midpoint of each curve; arc centre; arc points along its plane's ±X / ±Y (only those on the arc); NURBS inner knots |
 | 2 | Tangent, Perpendicular (foot) | from the anchor (the last pick) on the curve under the cursor |
-| 3 | On Edge | the display-preset segments of the curve (within 0.5 mm of it) |
-| 4 | On Axis, Parallel, Perpendicular (to edge) | directions from the anchor |
+| 3 | On Edge, On Reference Line | the display-preset segments of the curve (within 0.5 mm of it); a `ReferenceLine`, infinite |
+| 4 | On Axis, Parallel, Perpendicular (to edge) | directions from the anchor, along the view's axis frame ([axes](axes.md)) |
 | 5–6 | On Face, On Ground | |
 
 Same rank: the nearer on screen wins; within 0.5 px the nearer the camera.

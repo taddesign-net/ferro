@@ -1,12 +1,14 @@
-//! Grid and reference plane commands (ADR 0015 §5): `create_grid`,
-//! `set_grid`, `create_reference_plane`, `set_reference_plane`. Lengths in
-//! mm; each `NAME` is also the MCP tool name.
+//! Grid and reference commands (ADR 0015 §5, ADR 0003 §1): `create_grid`,
+//! `set_grid`, `create_reference_plane`, `set_reference_plane`,
+//! `create_reference_line`, `create_reference_point`. Lengths in mm; each
+//! `NAME` is also the MCP tool name.
 
 use super::commands::{Command, CommandOutput};
 use super::{CommandError, Transaction};
 use crate::geom::{Arc, Curve, Line};
 use crate::math::{tol, Length, Point3, Transform};
 use crate::model::grid::{grid_name_taken, next_grid_name, Grid, GridExtent};
+use crate::model::reference_line::{ReferenceLine, ReferencePoint};
 use crate::model::reference_plane::{plane_frame, HalfSize, ReferencePlane};
 use crate::model::{Category, ElementBody, ElementId};
 use serde::{Deserialize, Serialize};
@@ -374,6 +376,85 @@ impl Command for SetReferencePlane {
     }
 }
 
+/// Create a reference line (ADR 0003 §1; SketchUp: a guide line): an
+/// infinite line through `origin` along `direction`, or through two
+/// `points`. Category `ReferencePlanes`; moved and erased with the usual
+/// commands. Fails with `ferro.geom.degenerate` (zero direction or
+/// coincident points), `ferro.model.invalid_location` (neither or both
+/// forms) and `ferro.model.out_of_extent`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreateReferenceLine {
+    #[serde(default)]
+    pub origin: Option<Point3>,
+    #[serde(default)]
+    pub direction: Option<crate::math::Vec3>,
+    #[serde(default)]
+    pub points: Option<Vec<Point3>>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+impl Command for CreateReferenceLine {
+    const NAME: &'static str = "create_reference_line";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let (origin, direction) = match (&self.points, self.origin, self.direction) {
+            (Some(p), None, None) => {
+                let [a, b] = p.as_slice() else {
+                    return Err(err("ferro.model.invalid_location", "give exactly 2 points"));
+                };
+                (*a, *b - *a)
+            }
+            (None, Some(o), Some(d)) => (o, d),
+            _ => {
+                return Err(err(
+                    "ferro.model.invalid_location",
+                    "give origin and direction, or 2 points",
+                ))
+            }
+        };
+        let line = ReferenceLine::new(origin, direction).ok_or_else(|| {
+            err(
+                "ferro.geom.degenerate",
+                "a reference line needs a direction (2 distinct points)",
+            )
+        })?;
+        let id = tx.create(
+            Category::ReferencePlanes,
+            self.name.clone(),
+            None,
+            ElementBody::ReferenceLine(line),
+        )?;
+        Ok(json!({ "element": id }))
+    }
+}
+
+/// Create a reference point (ADR 0003 §1; SketchUp: a guide point) at
+/// `point`. Category `ReferencePlanes`; moved and erased with the usual
+/// commands. Fails with `ferro.model.out_of_extent`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreateReferencePoint {
+    #[serde(default)]
+    pub point: Option<Point3>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+impl Command for CreateReferencePoint {
+    const NAME: &'static str = "create_reference_point";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let Some(point) = self.point else {
+            return Err(err("ferro.model.invalid_location", "give a point"));
+        };
+        let id = tx.create(
+            Category::ReferencePlanes,
+            self.name.clone(),
+            None,
+            ElementBody::ReferencePoint(ReferencePoint { point }),
+        )?;
+        Ok(json!({ "element": id }))
+    }
+}
+
 // --------------------------------------------------------------- transforms
 
 /// Move a grid rigidly: its curves follow `t` and its extent shifts by `dz`.
@@ -408,4 +489,10 @@ pub(super) fn rename_copied_grid(tx: &mut Transaction, id: ElementId) -> Result<
         e.name = Some(name);
         Ok(())
     })
+}
+
+/// Move a reference line rigidly.
+pub(super) fn transform_reference_line(r: &mut ReferenceLine, t: &Transform) {
+    r.origin = t.apply(r.origin);
+    r.direction = t.apply_vec(r.direction);
 }

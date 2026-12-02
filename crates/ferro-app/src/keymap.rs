@@ -29,6 +29,7 @@ pub enum Target {
     Circle,
     Arc,
     Polygon,
+    Freehand,
     PushPull,
     Offset,
     Move,
@@ -40,6 +41,8 @@ pub enum Target {
     Eraser,
     Paint,
     Tape,
+    Protractor,
+    Axes,
     Section,
     Wall,
     Floor,
@@ -124,13 +127,14 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 71] = [
+    pub const ALL: [Target; 74] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
         Target::Circle,
         Target::Arc,
         Target::Polygon,
+        Target::Freehand,
         Target::PushPull,
         Target::Offset,
         Target::Move,
@@ -141,6 +145,8 @@ impl Target {
         Target::Eraser,
         Target::Paint,
         Target::Tape,
+        Target::Protractor,
+        Target::Axes,
         Target::Section,
         Target::Wall,
         Target::Floor,
@@ -207,6 +213,7 @@ impl Target {
             Target::Circle => ToolKind::Circle,
             Target::Arc => ToolKind::Arc,
             Target::Polygon => ToolKind::Polygon,
+            Target::Freehand => ToolKind::Freehand,
             Target::PushPull => ToolKind::PushPull,
             Target::Offset => ToolKind::Offset,
             Target::Move => ToolKind::Move,
@@ -217,6 +224,8 @@ impl Target {
             Target::Eraser => ToolKind::Eraser,
             Target::Paint => ToolKind::Paint,
             Target::Tape => ToolKind::Tape,
+            Target::Protractor => ToolKind::Protractor,
+            Target::Axes => ToolKind::Axes,
             Target::Section => ToolKind::Section,
             Target::Wall => ToolKind::Wall,
             Target::Floor => ToolKind::Floor,
@@ -348,6 +357,9 @@ const SKETCHUP: &[(&str, Target)] = &[
     ("J", Target::Section),
     ("H", Target::Hide),
     ("SHIFT+H", Target::UnhideAll),
+    ("SHIFT+F", Target::Freehand),
+    ("SHIFT+T", Target::Protractor),
+    ("SHIFT+A", Target::Axes),
     ("DELETE", Target::Delete),
 ];
 

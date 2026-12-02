@@ -659,6 +659,11 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
         ),
         (
             "push_pull_face",
+            json!({"element": wall, "face": wall_top, "distance": 500, "new_start_face": true}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "push_pull_face",
             json!({"element": bx, "face": bx_top, "distance": 1e7}),
             "ferro.model.out_of_extent",
         ),
@@ -1903,6 +1908,10 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"element": f.bx, "face": bx_top, "distance": 500}),
         ),
         (
+            "push_pull_face",
+            json!({"element": f.bx, "face": bx_top, "distance": 300, "new_start_face": true}),
+        ),
+        (
             "move_elements",
             json!({"elements": [f.bx, f.wall, f.floor, f.door], "vector": p(100.0, 200.0, 0.0)}),
         ),
@@ -2197,6 +2206,14 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "set_reference_plane",
             json!({"reference_plane": f.rp, "name": "Axis", "half_size": {"u": 1000, "v": 2000}}),
+        ),
+        (
+            "create_reference_line",
+            json!({"origin": p(50_000.0, 1000.0, 0.0), "direction": {"x": 1, "y": 1, "z": 0}}),
+        ),
+        (
+            "create_reference_point",
+            json!({"point": p(50_000.0, 2000.0, 1500.0)}),
         ),
         // envelope (ADR 0015 §5)
         (
