@@ -433,7 +433,7 @@ impl Command for CreateReferenceLine {
 /// commands. Fails with `ferro.model.out_of_extent`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CreateReferencePoint {
-    #[serde(deserialize_with = "Option::deserialize")]
+    #[serde(default)]
     pub point: Option<Point3>,
     #[serde(default)]
     pub name: Option<String>,
