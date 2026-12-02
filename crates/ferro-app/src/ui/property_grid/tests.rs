@@ -428,6 +428,10 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "Size Basis",
         "ferro.annotation.invalid_text_height",
     ),
+    // A base moved above its own top constraint is refused.
+    ("wall", "Base Constraint", "ferro.wall.no_height"),
+    ("column", "Base Level", "ferro.column.no_height"),
+    ("stair", "Base Level", "ferro.stair.no_height"),
     // The default workset stays default until another is made default.
     ("workset", "Default", "ferro.model.invalid_workset"),
 ];
@@ -773,7 +777,10 @@ fn every_row_has_a_group_and_a_readable_label() {
         .iter()
         .find(|x| x.label == "Base Constraint")
         .expect("Base Constraint");
-    assert_eq!(base.item, Item::Info("L1".into()), "the level by name");
+    let Item::Grid(b) = base.item else {
+        panic!("Base Constraint is editable");
+    };
+    assert_eq!(grid[b].kind, RowValue::Level, "a level combo");
     let height = list
         .iter()
         .find(|x| x.label == "Unconnected Height")
@@ -783,4 +790,36 @@ fn every_row_has_a_group_and_a_readable_label() {
         panic!("Unconnected Height is editable");
     };
     assert_eq!(grid[i].value.as_f64(), Some(3000.0));
+}
+
+#[test]
+fn base_constraint_lists_the_levels_and_moves_the_wall_in_one_step() {
+    let mut s = project();
+    let wall = s
+        .doc()
+        .elements()
+        .find(|e| matches!(e.body, ElementBody::Wall(_)))
+        .expect("wall")
+        .clone();
+    let row = rows(s.doc(), &wall)
+        .into_iter()
+        .find(|r| r.label == "Base Constraint")
+        .expect("Base Constraint row");
+    assert_eq!(row.value, json!(wall.level_id));
+    let levels = choices(s.doc(), row.kind, wall.id);
+    let names: Vec<&str> = levels.iter().map(|(_, n)| n.as_str()).collect();
+    assert_eq!(names, ["L1", "L2", "L3"], "the levels by name");
+    let l2 = levels[1].0;
+    let undo_before = s.undo_name().map(str::to_string);
+    let cmd = row.command_for(json!(l2)).expect("set_wall with level");
+    s.execute(cmd, &ExecContext::user()).expect("moves");
+    assert_eq!(s.doc().get(wall.id).and_then(|e| e.level_id), Some(l2));
+    assert_eq!(s.undo_name(), Some("set_wall"));
+    s.undo().expect("undo");
+    assert_eq!(s.doc().get(wall.id).and_then(|e| e.level_id), wall.level_id);
+    assert_eq!(
+        s.undo_name().map(str::to_string),
+        undo_before,
+        "one undo step"
+    );
 }

@@ -92,7 +92,9 @@ pub fn entries(doc: &Document, u: &ProjectUnits, e: &Element, rows: &[Row]) -> V
     };
     let name_of = |id: Option<ElementId>| id.and_then(|i| doc.get(i)).map(|x| x.label());
 
-    if let Some(level) = name_of(e.level_id) {
+    // A level the grid edits is a grid row; otherwise it is shown.
+    let edited = rows.iter().any(|r| r.is_level());
+    if let (false, Some(level)) = (edited, name_of(e.level_id)) {
         info(G::Constraints, level_label(e), level);
     }
     match &e.body {
