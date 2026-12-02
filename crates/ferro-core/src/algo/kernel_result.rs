@@ -691,6 +691,34 @@ fn winding(body: &Body, shell: &[FaceId], p: Point3) -> f64 {
     sum / (4.0 * std::f64::consts::PI)
 }
 
+/// The shells of `body` with how they nest: for each shell (faces connected
+/// across edges, in order of their smallest face id) its faces, its signed
+/// volume in mm³ (negative for a void, whose faces face inward) and the
+/// index of the smallest shell around it (`None` at the top level).
+/// Deterministic.
+pub fn shell_nesting(body: &Body) -> Vec<(Vec<FaceId>, f64, Option<usize>)> {
+    let all = shells(body);
+    let volume: Vec<f64> = all.iter().map(|s| shell_volume(body, s)).collect();
+    // A point inside a face of the shell: on no other shell of a valid body.
+    let sample = |s: &[FaceId]| -> Option<Point3> {
+        let f = *s.first()?;
+        let t = body.face_triangles(f).ok()?.into_iter().next()?;
+        let [a, b, c] = t.map(|v| body.point(v));
+        Point3::centroid(&[a?, b?, c?])
+    };
+    all.iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let parent = sample(s).and_then(|p| {
+                (0..all.len())
+                    .filter(|j| *j != i && winding(body, &all[*j], p).abs() >= 0.5)
+                    .min_by(|x, y| volume[*x].abs().total_cmp(&volume[*y].abs()).then(x.cmp(y)))
+            });
+            (s.clone(), volume[i], parent)
+        })
+        .collect()
+}
+
 impl KernelResult {
     /// Keep only the outer shells of `body` (SketchUp Outer Shell): void
     /// shells (facing inward) and solids that sit inside a void are dropped,

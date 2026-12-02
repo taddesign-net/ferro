@@ -163,8 +163,8 @@ fn outer_shell_is_deterministic() {
 
 #[test]
 fn an_operand_with_a_void_is_taken() {
-    // The seam refuses a body with a void as a boolean operand; outer_shell
-    // drops the operands' voids first.
+    // outer_shell drops the operands' voids first, so a void of `a` is
+    // reported deleted.
     let k = SolidcoreKernel::new();
     for pl in places() {
         let what = format!("hollow {pl:?}");

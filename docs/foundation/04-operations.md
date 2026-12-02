@@ -233,7 +233,8 @@ depends on solidcore.
   `ferro-cli` attach `SolidcoreKernel`; core tests and minimal builds have
   none.
 - **Operations.** `boolean(op, a, b)` with `BooleanOp::{Union, Difference,
-  Intersection}` on closed solids with flat faces (mm). The result
+  Intersection}` on closed solids with flat faces (mm), inner voids
+  included (M7-24.11.8). The result
   (`KernelResult`) is a `Body` in `a`'s id space: a face of `a` that survives
   keeps its id (the largest piece when it is split), and so do surviving
   vertices and edges; `faces` maps every result face to its input faces
@@ -283,7 +284,7 @@ Kernel failure codes:
 |---|---|
 | `ferro.kernel.unavailable` | The session has no kernel |
 | `ferro.kernel.not_solid` | An operand is not a closed, valid solid |
-| `ferro.kernel.unsupported` | Geometry the seam does not carry yet: curved faces, bodies with inner voids as operands |
+| `ferro.kernel.unsupported` | Geometry the seam does not carry yet: curved faces |
 | `ferro.kernel.empty_result` | Nothing is left (an intersection of solids that are apart, a difference that removes everything) |
 | `ferro.kernel.non_manifold_result` | The solids touch only along an edge or at a vertex |
 | `ferro.kernel.invalid_result` | The result fails `Body::validate_solid` |

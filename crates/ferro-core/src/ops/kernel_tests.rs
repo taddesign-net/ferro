@@ -194,3 +194,75 @@ fn phase_two_defaults_are_unsupported() {
     ];
     assert!(codes.iter().all(|c| *c == Some(KernelError::UNSUPPORTED)));
 }
+
+/// A 1 m cube with a 600 mm void at its centre (0.784 m³) as a Form in a
+/// session with the stand-in kernel, with the void's face ids.
+fn hollow_form(s: &mut Session) -> (ElementId, Vec<crate::topo::FaceId>) {
+    use crate::math::Point3;
+    use crate::model::{ElementBody, Form};
+    let mut pts = Vec::new();
+    let mut faces = Vec::new();
+    for (lo, hi, void) in [(0.0, 1000.0, false), (200.0, 800.0, true)] {
+        let n = pts.len();
+        for z in [lo, hi] {
+            for (x, y) in [(lo, lo), (hi, lo), (hi, hi), (lo, hi)] {
+                pts.push(Point3::new(x, y, z));
+            }
+        }
+        for f in [
+            [0, 3, 2, 1],
+            [4, 5, 6, 7],
+            [0, 1, 5, 4],
+            [1, 2, 6, 5],
+            [2, 3, 7, 6],
+            [3, 0, 4, 7],
+        ] {
+            let mut l: Vec<usize> = f.iter().map(|i| n + i).collect();
+            if void {
+                l.reverse();
+            }
+            faces.push(l);
+        }
+    }
+    let (body, ids) = crate::topo::Body::from_polygons(&pts, &faces).expect("hollow cube");
+    let e = boxed(s, [0.0; 3], 10.0, 10.0, 10.0);
+    let mut doc = s.doc().clone();
+    let mut el = doc.get(e).cloned().expect("the box");
+    el.body = ElementBody::Form(Form::new(body));
+    doc.put(el);
+    *s = Session::new(doc, Box::new(SequentialIds::new(1_765_000_000_000)))
+        .with_kernel(std::sync::Arc::new(DisjointKernel));
+    (e, ids[6..].to_vec())
+}
+
+#[test]
+fn outer_shell_of_a_hollow_form_with_other_drops_the_void() {
+    let mut s = kernel_session();
+    let (a, void) = hollow_form(&mut s);
+    let b = boxed(&mut s, [5000.0, 0.0, 0.0], 500.0, 500.0, 500.0);
+    let before = snapshot(&s);
+    let o = run(&mut s, "outer_shell", json!({"target": a, "other": b}));
+    assert_eq!(o.output["other_deleted"], json!(true));
+    let g = geometry(&s, a);
+    g.validate_solid().expect("solid");
+    assert_eq!(g.face_count(), 12);
+    assert!((g.volume() - (1.0e9 + 1.25e8)).abs() < 1e-3);
+    let deleted: Vec<crate::topo::FaceId> =
+        serde_json::from_value(o.output["lineage"]["deleted"].clone()).expect("lineage");
+    assert_eq!(deleted, void);
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn unite_forms_of_a_hollow_form_keeps_the_void() {
+    let mut s = kernel_session();
+    let (a, void) = hollow_form(&mut s);
+    let b = boxed(&mut s, [5000.0, 0.0, 0.0], 500.0, 500.0, 500.0);
+    run(&mut s, "unite_forms", json!({"target": a, "other": b}));
+    let g = geometry(&s, a);
+    g.validate_solid().expect("solid");
+    assert_eq!(g.face_count(), 18);
+    assert!((g.volume() - (1.0e9 - 2.16e8 + 1.25e8)).abs() < 1e-3);
+    assert!(void.iter().all(|f| g.face(*f).is_ok()));
+}
