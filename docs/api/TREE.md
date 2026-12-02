@@ -536,6 +536,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::value_label`
 - fn `ToolState::hint`
 - fn `ToolState::prompt` — The prompt shown at the top of the viewport: what to do next, then
+- fn `ToolState::ctrl` — Ctrl held this frame: a new press toggles Push/Pull's new starting face.
 - fn `ToolState::double_click` — Double-click (Push/Pull repeats the last distance on the face).
 - fn `ToolState::click`
 - fn `ToolState::confirm` — Commit the waiting transform, Mirror or Align result; Align's Multiple or Ctrl keeps the reference.

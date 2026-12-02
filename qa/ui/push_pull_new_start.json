@@ -1,0 +1,251 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "New start"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "01-pp-prompt-off"
+  },
+  {
+   "do": "press",
+   "at": [
+    675,
+    470
+   ],
+   "modifiers": [
+    "ctrl"
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "500"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-ctrl-drag-held-ghost"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name"
+  },
+  {
+   "do": "release",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "03-new-start-ring-prompt-on"
+  },
+  {
+   "do": "key",
+   "name": "F12",
+   "mods": [
+    "ctrl"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    462
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-ctrl-again-prompt-off"
+  },
+  {
+   "do": "press",
+   "at": [
+    675,
+    462
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    400
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "300"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "release",
+   "at": [
+    675,
+    400
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Push/Pull",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "05-plain-pull-stretches"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

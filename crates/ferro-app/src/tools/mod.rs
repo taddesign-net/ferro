@@ -630,6 +630,11 @@ pub struct ToolState {
     reference: Option<Point3>,
     /// Last push / pull distance (double-click repeats it, as in SketchUp).
     pub last_push: Option<f64>,
+    /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
+    /// toggles it, as in SketchUp.
+    pub new_start: bool,
+    /// Ctrl was held last frame (to see a new press).
+    ctrl_down: bool,
     /// Move started by Paste: always copies.
     paste: bool,
     /// The chain started on an edge or corner of this Form: its plane is
@@ -878,6 +883,8 @@ impl ToolState {
             pivot: None,
             reference: None,
             last_push: None,
+            new_start: false,
+            ctrl_down: false,
             paste: false,
             pending_face_of: None,
             geom: None,
@@ -1022,11 +1029,13 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let last = self.last_push;
+        let (last, new_start, ctrl_down) = (self.last_push, self.new_start, self.ctrl_down);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
         *self = ToolState::new(self.kind);
         self.last_push = last;
+        self.new_start = new_start;
+        self.ctrl_down = ctrl_down;
         self.opts = opts;
         self.run.index = index;
         self.run.fields = fields;
@@ -1355,7 +1364,7 @@ impl ToolState {
                         element: d.element,
                         face: d.face,
                         distance: Length::from_mm(dist),
-                        new_start_face: false,
+                        new_start_face: self.new_start,
                     }
                     .into()
                 })
@@ -1664,8 +1673,23 @@ impl ToolState {
         if self.kind.is_chain() && !self.poly.is_empty() {
             keys.push("Backspace: undo point");
         }
+        if self.kind == ToolKind::PushPull {
+            keys.push(if self.new_start {
+                "Ctrl: new starting face (on)"
+            } else {
+                "Ctrl: new starting face (off)"
+            });
+        }
         keys.push("Esc: cancel");
         format!("{}  ·  {}", self.hint(), keys.join("  ·  "))
+    }
+
+    /// Ctrl held this frame: a new press toggles Push/Pull's new starting face.
+    pub fn ctrl(&mut self, down: bool) {
+        if down && !self.ctrl_down && self.kind == ToolKind::PushPull {
+            self.new_start = !self.new_start;
+        }
+        self.ctrl_down = down;
     }
 
     /// Double-click (Push/Pull repeats the last distance on the face).
@@ -1686,7 +1710,7 @@ impl ToolState {
                     element,
                     face,
                     distance: Length::from_mm(d),
-                    new_start_face: false,
+                    new_start_face: self.new_start,
                 }
                 .into(),
             ),
@@ -2385,7 +2409,7 @@ impl ToolState {
                         element: d.element,
                         face: d.face,
                         distance: Length::from_mm(vals[0]),
-                        new_start_face: false,
+                        new_start_face: self.new_start,
                     }
                     .into(),
                 ))

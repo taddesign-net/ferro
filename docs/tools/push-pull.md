@@ -62,7 +62,7 @@ than the box), `fuzz_tests`. None at tool level.
 ## Gaps vs free-3D principle
 1. ~~Distance from the snap point~~ (M7-24.5); still to come: a face or a
    level as the target.
-2. Ctrl keeps the start face (new face stacked); Tab: normal · along an
+2. ~~Ctrl keeps the start face~~ (M7-24.5, below); Tab: normal · along an
    axis lock · free direction (extrude along a picked edge).
 3. Arrow / Shift locks honoured.
 
@@ -79,3 +79,21 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 | Press, drag, release | missing: ignored | `form/f20-push-pull-drag-released` |
 | Ctrl new starting face | missing | `form/f24-push-pull-ctrl` |
 | Double-click repeats | missing in use: the tool returns to Modify after a commit | `form2/f23-double-click-repeat-tool-active` |
+
+## Ctrl: new starting face (M7-24.5)
+- Each Ctrl press (Cmd on macOS) while Push/Pull runs toggles *new starting
+  face*; the prompt shows `Ctrl: new starting face (on)` / `(off)`. It holds
+  for the tool session (Esc keeps it; choosing the tool again resets it), so
+  Ctrl pressed with the drag turns it on for that push and the next ones.
+- On, every commit (release, click, typed value, double-click repeat) sends
+  `push_pull_face` with `new_start_face: true`: the face's boundary stays as
+  a ring and four new sides are added, never a stretch (core M7-24.5.1). On a
+  parametric wall the command refuses (`ferro.model.wrong_type`); a side
+  running into a coplanar neighbour is refused by core.
+- Any Ctrl press counts, so a Ctrl shortcut (Ctrl+Z) while Push/Pull runs
+  also flips it; the prompt shows the state.
+- Tests: `tools::tests::ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it`,
+  `ux_ctrl_toggles_a_new_starting_face_for_push_pull` (ignored); script
+  `qa/ui/push_pull_new_start.json` (PASS, 49 steps: Ctrl+drag 500 on a 3 m
+  box gives 10 faces, then Ctrl again and a plain pull 300 stretches to
+  2800 mm; saved model checked with `ferro-cli`).

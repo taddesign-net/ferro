@@ -1370,6 +1370,74 @@ fn ux_push_pull_by_drag() {
     assert_eq!(h.app.session.undo_name().map(str::to_string), steps);
 }
 
+impl Harness {
+    /// One frame with `mods` held and no events.
+    fn hold_mods(&mut self, mods: Modifiers) {
+        self.time += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+            time: Some(self.time),
+            events: vec![Event::ModifiersChanged(mods)],
+            ..Default::default()
+        };
+        let (app, frame) = (&mut self.app, &mut self.frame);
+        let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+        out.textures_delta.clear();
+    }
+
+    /// A tap of Ctrl (press, release).
+    fn tap_ctrl(&mut self) {
+        self.hold_mods(Modifiers::CTRL);
+        self.hold_mods(Modifiers::NONE);
+    }
+
+    /// The number of faces of `e`'s body.
+    fn face_count(&self, e: ElementId) -> usize {
+        self.app
+            .doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .map_or(0, |b| b.face_ids().count())
+    }
+}
+
+#[test]
+#[ignore]
+fn ux_ctrl_toggles_a_new_starting_face_for_push_pull() {
+    let mut h = Harness::new("ppnewstart");
+    let (bx, top) = push_pull_box(&mut h);
+    let faces = h.face_count(bx);
+    assert!(h.app.tool.prompt().contains("new starting face (off)"));
+    h.tap_ctrl();
+    assert!(h.app.tool.new_start, "a Ctrl press turns it on");
+    assert!(h.app.tool.prompt().contains("new starting face (on)"));
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 500.0));
+    h.press(a);
+    h.drag_to(a, b, 8);
+    h.type_text("500", 0.05);
+    h.release(b);
+    assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
+    assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "{}", h.top_z(bx));
+    assert_eq!(h.face_count(bx), faces + 4, "a ring of four new sides");
+    assert!(h.app.tool.new_start, "stays on for the next push");
+    // Off again: a plain pull stretches the sides (no new faces).
+    h.tap_ctrl();
+    assert!(!h.app.tool.new_start);
+    let top = Point3::new(1000.0, 1000.0, 2500.0);
+    let (a, b) = (h.screen(top), h.screen(top + ferro_core::Vec3::Z * 300.0));
+    h.press(a);
+    h.drag_to(a, b, 6);
+    h.type_text("300", 0.05);
+    h.release(b);
+    assert!((h.top_z(bx) - 2800.0).abs() < 1e-6, "{}", h.top_z(bx));
+    assert_eq!(h.face_count(bx), faces + 4, "stretched, no new faces");
+    // Holding Ctrl is one press, not a toggle per frame.
+    h.hold_mods(Modifiers::CTRL);
+    h.hold_mods(Modifiers::CTRL);
+    h.hold_mods(Modifiers::NONE);
+    assert!(h.app.tool.new_start);
+}
+
 #[test]
 #[ignore]
 fn ux_typed_value_while_held_commits_exactly_on_release() {

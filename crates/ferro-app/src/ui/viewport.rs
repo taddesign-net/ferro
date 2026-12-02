@@ -552,6 +552,7 @@ impl FerroApp {
         });
         let shift = ctx.input(|i| i.modifiers.shift);
         let copy = ctx.input(|i| i.modifiers.ctrl || i.modifiers.mac_cmd);
+        self.tool.ctrl(copy);
         if primary_free
             && !double_click
             && resp.clicked_by(PointerButton::Primary)

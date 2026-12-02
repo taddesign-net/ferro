@@ -718,3 +718,22 @@ fn rotate_and_scale_wait_as_a_ghost_until_confirmed() {
         _ => panic!("the confirming click scales"),
     }
 }
+
+#[test]
+fn ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it() {
+    let mut t = ToolState::new(ToolKind::PushPull);
+    assert!(!t.new_start);
+    t.ctrl(true);
+    assert!(t.new_start);
+    t.ctrl(true);
+    assert!(t.new_start, "held, not pressed again");
+    t.cancel();
+    assert!(t.new_start, "Esc keeps the toggle for the tool");
+    t.ctrl(false);
+    t.ctrl(true);
+    assert!(!t.new_start);
+    let mut m = ToolState::new(ToolKind::Move);
+    m.ctrl(true);
+    assert!(!m.new_start, "Ctrl on Move is copy, not this toggle");
+    assert!(!m.prompt().contains("new starting face"));
+}
