@@ -87,6 +87,8 @@ mod scenario_common_tests;
 #[cfg(test)]
 mod scenario_tests;
 #[cfg(test)]
+mod set_level_tests;
+#[cfg(test)]
 mod stress_tests;
 #[cfg(test)]
 mod type_edit_tests;
