@@ -659,6 +659,11 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
         ),
         (
             "push_pull_face",
+            json!({"element": wall, "face": wall_top, "distance": 500, "new_start_face": true}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "push_pull_face",
             json!({"element": bx, "face": bx_top, "distance": 1e7}),
             "ferro.model.out_of_extent",
         ),
@@ -1901,6 +1906,10 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "push_pull_face",
             json!({"element": f.bx, "face": bx_top, "distance": 500}),
+        ),
+        (
+            "push_pull_face",
+            json!({"element": f.bx, "face": bx_top, "distance": 300, "new_start_face": true}),
         ),
         (
             "move_elements",

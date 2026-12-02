@@ -29,7 +29,7 @@ use super::structure_commands::*;
 use super::view_commands::*;
 use super::workset_commands::*;
 use super::{CommandError, Transaction};
-use crate::algo::{push_pull_face, PushPullMode};
+use crate::algo::{push_pull_face, push_pull_face_new_start, PushPullMode};
 use crate::geom::{polygon, Plane};
 use crate::math::{tol, Angle, Length, Point3, Transform, UnitVec3, Vec3};
 use crate::model::generate;
@@ -278,6 +278,7 @@ impl Command for CreateBox {
             element,
             face,
             distance: self.height,
+            new_start_face: false,
         }
         .execute(tx)?;
         Ok(json!({ "element": element }))
@@ -290,16 +291,32 @@ pub struct PushPullFace {
     pub element: ElementId,
     pub face: FaceId,
     pub distance: Length,
+    /// Start from a new face: keep the boundary as a ring and add new side
+    /// faces (ADR 0030 amendment 1 §10). Forms only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_start_face: bool,
 }
 
 impl Command for PushPullFace {
     const NAME: &'static str = "push_pull_face";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
         if tx.element(self.element)?.as_form().is_none() {
+            if self.new_start_face {
+                return Err(CommandError::new(
+                    "ferro.model.wrong_type",
+                    "a new starting face needs a Form; this element is edited through its parameters",
+                )
+                .on(self.element));
+            }
             return semantic_push_pull(tx, self.element, self.face, self.distance.mm());
         }
         let mut body = form_body(tx, self.element)?;
-        let (mode, lineage) = push_pull_face(&mut body, self.face, self.distance.mm())
+        let pull = if self.new_start_face {
+            push_pull_face_new_start
+        } else {
+            push_pull_face
+        };
+        let (mode, lineage) = pull(&mut body, self.face, self.distance.mm())
             .map_err(|e| CommandError::from(e).on(self.element))?;
         tx.modify(self.element, |e| {
             e.body = ElementBody::Form(Form::new(body));
