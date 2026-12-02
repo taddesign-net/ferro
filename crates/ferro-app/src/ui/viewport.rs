@@ -1260,6 +1260,20 @@ impl FerroApp {
                 }
                 return;
             }
+            if self.sub_editing().is_some() {
+                use crate::tools::sub::SubKind;
+                for (k, label) in [
+                    (SubKind::Face, "Select faces"),
+                    (SubKind::Edge, "Select edges"),
+                    (SubKind::Corner, "Select corners"),
+                ] {
+                    if ui.button(label).clicked() {
+                        self.select_sub_kind(k);
+                        ui.close();
+                    }
+                }
+                ui.separator();
+            }
             self.pin_menu(ui);
             self.join_menu(ui);
         });

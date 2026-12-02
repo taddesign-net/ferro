@@ -1731,6 +1731,48 @@ fn ux_ctrl_click_adds_sub_element() {
 
 #[test]
 #[ignore]
+fn ux_select_by_type_in_editing() {
+    use crate::tools::SubPick;
+    use crate::ui::registry::{invoke, ENTRIES};
+    let run = |h: &mut Harness, id: &str| {
+        let e = ENTRIES.iter().find(|e| e.id == id).expect("entry");
+        invoke(&mut h.app, e);
+        h.step_dt(1.0, vec![]);
+    };
+    let mut h = Harness::new("subkind");
+    let corners = |h: &Harness| {
+        h.app
+            .sub_sel
+            .iter()
+            .filter(|p| matches!(p, SubPick::Vertex(_)))
+            .count()
+    };
+    // Outside editing the entries are disabled and change nothing.
+    let e = ENTRIES
+        .iter()
+        .find(|e| e.id == "select_edges")
+        .expect("entry");
+    assert!(e.state(&h.app).enabled.is_err());
+    editing_box(&mut h);
+    assert!(e.state(&h.app).enabled.is_ok());
+    run(&mut h, "select_edges");
+    assert_eq!(h.app.sub_sel.len(), 12, "every edge of the box");
+    run(&mut h, "select_faces");
+    assert_eq!(h.app.sub_sel.len(), 6, "the faces touching them: all six");
+    // The top picked: its four corners.
+    let top = h.screen(Point3::new(1000.0, 1000.0, 2000.0));
+    h.click(top);
+    assert_eq!(h.app.sub_sel.len(), 1);
+    run(&mut h, "select_corners");
+    assert_eq!((h.app.sub_sel.len(), corners(&h)), (4, 4));
+    // Its double-click pick (face + edges): Faces keeps only the face.
+    h.double_click(top);
+    run(&mut h, "select_faces");
+    assert!(matches!(h.app.sub_sel[..], [SubPick::Face(_)]));
+}
+
+#[test]
+#[ignore]
 fn ux_arrow_locks_xyz() {
     use ferro_snap::{Axis, SnapKind};
     let mut h = Harness::new("subarrow");

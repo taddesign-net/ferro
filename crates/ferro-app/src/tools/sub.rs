@@ -234,6 +234,96 @@ pub fn all(doc: &Document, element: ElementId) -> Vec<SubPick> {
         .collect()
 }
 
+/// A sub-element kind for select by type in editing (ADR 0030 amendment 3 §10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubKind {
+    Face,
+    Edge,
+    Corner,
+}
+
+impl SubKind {
+    /// Whether `p` is of this kind.
+    pub fn has(self, p: SubPick) -> bool {
+        matches!(
+            (self, p),
+            (SubKind::Face, SubPick::Face(_))
+                | (SubKind::Edge, SubPick::Edge(_))
+                | (SubKind::Corner, SubPick::Vertex(_))
+        )
+    }
+    /// The plural for menus and messages ("faces").
+    pub fn plural(self) -> &'static str {
+        match self {
+            SubKind::Face => "faces",
+            SubKind::Edge => "edges",
+            SubKind::Corner => "corners",
+        }
+    }
+}
+
+/// The corners of edge `e` of `b`.
+fn edge_corners(b: &Body, e: EdgeId) -> Vec<VertexId> {
+    b.edge_vertices(e)
+        .map(|(a, z)| vec![a, z])
+        .unwrap_or_default()
+}
+
+/// Select by type in editing: with nothing sub-selected, every `kind` of the
+/// element; with some of `kind` sub-selected, only those; otherwise the
+/// `kind` touching the sub-selection (a face's edges and corners, an edge's
+/// corners and faces, the edges and faces at a corner).
+pub fn of_kind(doc: &Document, element: ElementId, sel: &[SubPick], kind: SubKind) -> Vec<SubPick> {
+    let Some(b) = body(doc, element) else {
+        return Vec::new();
+    };
+    let every: Vec<SubPick> = match kind {
+        SubKind::Face => b.face_ids().map(SubPick::Face).collect(),
+        SubKind::Edge => b.edges().map(|(e, _, _)| SubPick::Edge(e)).collect(),
+        SubKind::Corner => b.vertices().map(|(v, _)| SubPick::Vertex(v)).collect(),
+    };
+    if sel.is_empty() {
+        return every;
+    }
+    let kept: Vec<SubPick> = sel.iter().copied().filter(|p| kind.has(*p)).collect();
+    if !kept.is_empty() {
+        return kept;
+    }
+    let corners_of = |p: &SubPick| -> Vec<VertexId> {
+        match p {
+            SubPick::Face(f) => face_edges(b, *f)
+                .into_iter()
+                .flat_map(|e| edge_corners(b, e))
+                .collect(),
+            SubPick::Edge(e) => edge_corners(b, *e),
+            SubPick::Vertex(v) => vec![*v],
+        }
+    };
+    let edges_of = |p: &SubPick| -> Vec<EdgeId> {
+        match p {
+            SubPick::Face(f) => face_edges(b, *f),
+            SubPick::Edge(e) => vec![*e],
+            SubPick::Vertex(v) => b
+                .edges()
+                .map(|(e, _, _)| e)
+                .filter(|e| edge_corners(b, *e).contains(v))
+                .collect(),
+        }
+    };
+    let touching = |q: &SubPick| -> bool {
+        sel.iter().any(|p| match (p, q) {
+            (_, SubPick::Vertex(v)) => corners_of(p).contains(v),
+            (_, SubPick::Edge(e)) => edges_of(p).contains(e),
+            (SubPick::Face(f), SubPick::Face(g)) => f == g,
+            (_, SubPick::Face(g)) => {
+                let fe = face_edges(b, *g);
+                edges_of(p).iter().any(|e| fe.contains(e))
+            }
+        })
+    };
+    every.into_iter().filter(|q| touching(q)).collect()
+}
+
 /// The faces and edges in a selection box: `inside` tells whether a model
 /// point projects into it. A window (`window`) takes what lies wholly
 /// inside, a crossing what has any point inside.
@@ -526,5 +616,51 @@ mod tests {
         assert!(matches!(mark(doc, e, c[1]), Some(RefMark::Edge(_, _))));
         assert!(matches!(mark(doc, e, c[2]), Some(RefMark::Point(_))));
         assert_eq!(name(c[2]), "Corner");
+    }
+
+    #[test]
+    fn select_by_type_takes_all_keeps_or_touches() {
+        let (s, e) = boxed();
+        let doc = s.doc();
+        let count = |v: &[SubPick], k: SubKind| v.iter().filter(|p| k.has(**p)).count();
+        // Nothing sub-selected: every face, edge or corner of the box.
+        for (k, n) in [
+            (SubKind::Face, 6),
+            (SubKind::Edge, 12),
+            (SubKind::Corner, 8),
+        ] {
+            let v = of_kind(doc, e, &[], k);
+            assert_eq!((v.len(), count(&v, k)), (n, n), "{k:?}");
+        }
+        // The top with its edges: only its face, or only its 4 edges.
+        let f = top(doc, e);
+        let sel = face_with_edges(doc, e, f);
+        assert_eq!(of_kind(doc, e, &sel, SubKind::Face), vec![SubPick::Face(f)]);
+        assert_eq!(of_kind(doc, e, &sel, SubKind::Edge).len(), 4);
+        // The top alone: its 4 edges and its 4 corners, all at z = 1000.
+        let b = body(doc, e).unwrap();
+        let only = [SubPick::Face(f)];
+        assert_eq!(of_kind(doc, e, &only, SubKind::Edge).len(), 4);
+        let c = of_kind(doc, e, &only, SubKind::Corner);
+        assert_eq!(c.len(), 4);
+        for p in &c {
+            let SubPick::Vertex(v) = p else {
+                panic!("{p:?}")
+            };
+            assert!((b.point(*v).unwrap().z - 1000.0).abs() < 1e-9);
+        }
+        // One corner: its 3 edges and 3 faces.
+        let one = [c[0]];
+        assert_eq!(of_kind(doc, e, &one, SubKind::Edge).len(), 3);
+        assert_eq!(of_kind(doc, e, &one, SubKind::Face).len(), 3);
+        // One edge: its 2 faces and 2 corners.
+        let SubPick::Edge(edge) = of_kind(doc, e, &only, SubKind::Edge)[0] else {
+            panic!()
+        };
+        let one = [SubPick::Edge(edge)];
+        assert_eq!(of_kind(doc, e, &one, SubKind::Face).len(), 2);
+        assert_eq!(of_kind(doc, e, &one, SubKind::Corner).len(), 2);
+        // Degenerate: an element without a body gives nothing.
+        assert!(of_kind(doc, ElementId(999), &[], SubKind::Face).is_empty());
     }
 }
