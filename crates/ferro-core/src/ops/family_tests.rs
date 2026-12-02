@@ -8,7 +8,7 @@ use crate::model::family::{self, codes};
 use crate::model::{ElementBody, ElementId};
 use serde_json::{json, Value};
 
-fn table_json(version: u32, extra_param: bool) -> Value {
+pub(super) fn table_json(version: u32, extra_param: bool) -> Value {
     let mut params = vec![
         json!({"name": "Width", "key": "ferro.family.width", "scope": "type",
                "data_type": {"quantity": "length"}, "default": 1200, "min": 400}),
@@ -42,7 +42,7 @@ fn table_json(version: u32, extra_param: bool) -> Value {
     })
 }
 
-fn fixture() -> (Session, ElementId, ElementId) {
+pub(super) fn fixture() -> (Session, ElementId, ElementId) {
     let mut s = kernel_session();
     let l1 = id(&run(
         &mut s,
@@ -57,20 +57,20 @@ fn fixture() -> (Session, ElementId, ElementId) {
     (s, l1, wall)
 }
 
-fn load(s: &mut Session, v: Value) -> (ElementId, Vec<ElementId>) {
+pub(super) fn load(s: &mut Session, v: Value) -> (ElementId, Vec<ElementId>) {
     let o = run(s, "load_family", json!({ "family": v }));
     let f: ElementId = serde_json::from_value(o.output["family"].clone()).unwrap();
     let t: Vec<ElementId> = serde_json::from_value(o.output["types"].clone()).unwrap();
     (f, t)
 }
 
-fn door(s: &mut Session) -> (ElementId, ElementId) {
+pub(super) fn door(s: &mut Session) -> (ElementId, ElementId) {
     let pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
     let (f, t) = load(s, pkg);
     (f, t[0])
 }
 
-fn instance(s: &Session, e: ElementId) -> &crate::model::FamilyInstance {
+pub(super) fn instance(s: &Session, e: ElementId) -> &crate::model::FamilyInstance {
     s.doc().get(e).and_then(|e| e.as_family_instance()).unwrap()
 }
 

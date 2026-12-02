@@ -33,7 +33,8 @@ use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, push_pull_face_new_start, PushPullMode};
 use crate::geom::{polygon, Plane};
 use crate::math::{tol, Angle, Length, Point3, Transform, UnitVec3, Vec3};
-use crate::model::generate;
+use crate::model::family::{self, FamilyDefinition};
+use crate::model::{family_instance, generate, opening};
 use crate::model::{keys, Category, ElementBody, ElementId, Form, Level, ParamValue};
 use crate::topo::{Body, FaceId};
 use serde::de::DeserializeOwned;
@@ -287,6 +288,12 @@ impl Command for CreateBox {
 }
 
 /// Push / pull a face of a Form along its normal (negative = inward).
+///
+/// An instance of a Direct family edits the family's form (ADR 0030
+/// amendment 3 §11): face ids are the form's, every instance of the family
+/// changes, in one undo step. A parametric door or window is resized
+/// through its parameters; another family instance that is not Direct
+/// fails with `ferro.family.not_direct`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PushPullFace {
     pub element: ElementId,
@@ -301,6 +308,19 @@ pub struct PushPullFace {
 impl Command for PushPullFace {
     const NAME: &'static str = "push_pull_face";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let e = tx.element(self.element)?;
+        if e.as_family_instance().is_some() {
+            match family_instance::direct_family_of(tx.doc(), e) {
+                Ok((fid, fam)) => {
+                    let def = fam.family.clone();
+                    return self.push_pull_family(tx, fid, &def);
+                }
+                Err(x)
+                    if x.code == family::codes::NOT_DIRECT
+                        && opening::opening_size(tx.doc(), e).is_some() => {}
+                Err(x) => return Err(CommandError::new(x.code, x.message).on(self.element)),
+            }
+        }
         if tx.element(self.element)?.as_form().is_none() {
             if self.new_start_face {
                 return Err(CommandError::new(
@@ -323,13 +343,53 @@ impl Command for PushPullFace {
             e.body = ElementBody::Form(Form::new(body));
             Ok(())
         })?;
-        let mode = match mode {
-            PushPullMode::Extrude => "extrude",
-            PushPullMode::Stretch => "stretch",
-            PushPullMode::Prism => "prism",
-            PushPullMode::Through => "through",
+        Ok(json!({ "element": self.element, "mode": mode_name(mode), "lineage": lineage }))
+    }
+}
+
+impl PushPullFace {
+    /// Push / pull the Direct form of family `fid` through this instance;
+    /// lineage is in the form's id space.
+    fn push_pull_family(
+        &self,
+        tx: &mut Transaction,
+        fid: ElementId,
+        def: &FamilyDefinition,
+    ) -> Result<CommandOutput, CommandError> {
+        let pull = if self.new_start_face {
+            push_pull_face_new_start
+        } else {
+            push_pull_face
         };
-        Ok(json!({ "element": self.element, "mode": mode, "lineage": lineage }))
+        let face = def.direct_face(self.face).unwrap_or(self.face);
+        let (edited, (mode, lineage)) = def
+            .edit_direct(|body| {
+                pull(body, face, self.distance.mm())
+                    .map_err(|e| family::FamilyError::new(e.code(), e.to_string()))
+            })
+            .map_err(|x| CommandError::new(x.code, x.message).on(self.element))?;
+        tx.modify(fid, |e| match &mut e.body {
+            ElementBody::Family(f) => {
+                f.family = edited;
+                Ok(())
+            }
+            _ => Err(CommandError::new(family::codes::NOT_A_FAMILY, "not a family").on(fid)),
+        })?;
+        Ok(json!({
+            "element": self.element,
+            "family": fid,
+            "mode": mode_name(mode),
+            "lineage": lineage,
+        }))
+    }
+}
+
+fn mode_name(mode: PushPullMode) -> &'static str {
+    match mode {
+        PushPullMode::Extrude => "extrude",
+        PushPullMode::Stretch => "stretch",
+        PushPullMode::Prism => "prism",
+        PushPullMode::Through => "through",
     }
 }
 

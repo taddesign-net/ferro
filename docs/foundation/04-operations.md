@@ -36,6 +36,19 @@ Rules:
 4. Commands compose: a command may call other commands inside the same
    transaction.
 
+Form commands on a family instance (ADR 0030 amendment 3 §11, M7-24.25):
+`push_pull_face`, `offset_face`, `move_geometry`, `imprint_face`,
+`erase_edges` and `erase_faces` (and `rotate_geometry` /
+`scale_geometry` once M7-24.25.5 lands) take an instance of a Direct
+family as `element`. Face, edge and vertex
+ids are the family form's; points and vectors are mapped into the
+family's frame; the family's Direct form is edited and every instance of
+the family regenerates, in one undo step per command (so amend-after-commit,
+ADR 0012 §5, replaces it as one step). Lineage is in the form's id space,
+and the output adds `family`. A family that is not Direct fails with
+`ferro.family.not_direct`, except that `push_pull_face` still resizes a
+parametric door or window through its parameters (width, height, sill).
+
 ## 4.3 Transactions
 
 Revit's transaction model, simplified:
@@ -141,7 +154,7 @@ to the table of its area, as the ADR proposes them:
 | Area | Codes |
 |---|---|
 | Curves (ADR 0014) | `ferro.geom.invalid_nurbs`, `ferro.geom.fit_failed`, `ferro.geom.no_intersection`, `ferro.geom.fillet_too_large` |
-| Families (ADR 0013) | Regeneration (errors: a command that makes a type or instance fail rolls back): `ferro.family.formula_syntax`, `ferro.family.formula_units`, `ferro.family.formula_invalid`, `ferro.family.parameter_cycle`, `ferro.family.plane_cycle`, `ferro.family.unknown_reference`, `ferro.family.invalid_profile`, `ferro.family.empty_form`, `ferro.family.value_out_of_range`, `ferro.family.invalid_definition`. Commands: `ferro.family.category_not_loadable`, `ferro.family.name_conflict`, `ferro.family.duplicate_type_name`, `ferro.family.not_a_family`, `ferro.family.host_required`, `ferro.family.wrong_host`. Warnings: `ferro.family.host_lost` (face host gone: orphaned in place; work plane gone: back to its level), `ferro.family.parameter_dropped` (reload removed a parameter with values). Files (`.ffa`): `ferro.family.unsupported_version`, `ferro.family.invalid_definition`. Rectangle host cuts reuse `ferro.opening.outside_host`, `too_small`, `too_tall`, `overlap`, `curved_host`; `forms` host cuts and family voids without a kernel warn `ferro.kernel.unavailable` |
+| Families (ADR 0013) | Regeneration (errors: a command that makes a type or instance fail rolls back): `ferro.family.formula_syntax`, `ferro.family.formula_units`, `ferro.family.formula_invalid`, `ferro.family.parameter_cycle`, `ferro.family.plane_cycle`, `ferro.family.unknown_reference`, `ferro.family.invalid_profile`, `ferro.family.empty_form`, `ferro.family.value_out_of_range`, `ferro.family.invalid_definition`. Commands: `ferro.family.category_not_loadable`, `ferro.family.name_conflict`, `ferro.family.duplicate_type_name`, `ferro.family.not_a_family`, `ferro.family.host_required`, `ferro.family.wrong_host`. Warnings: `ferro.family.host_lost` (face host gone: orphaned in place; work plane gone: back to its level), `ferro.family.parameter_dropped`, `ferro.family.not_direct` (a Form command on an instance of a family that is not Direct, ADR 0030 amendment 3 §11) (reload removed a parameter with values). Files (`.ffa`): `ferro.family.unsupported_version`, `ferro.family.invalid_definition`. Rectangle host cuts reuse `ferro.opening.outside_host`, `too_small`, `too_tall`, `overlap`, `curved_host`; `forms` host cuts and family voids without a kernel warn `ferro.kernel.unavailable` |
 | Structure and datums (ADR 0015 §5) | `ferro.column.no_height`, `ferro.column.slant_too_flat`, `ferro.beam.too_short`, `ferro.beam.curve_unsupported`, `ferro.grid.too_short`, `ferro.grid.name_taken`, `ferro.reference_plane.degenerate`; profiles reuse `ferro.geom.degenerate` / `ferro.geom.invalid_profile` |
 | Foundations (ADR 0015 §5) | `ferro.foundation.zero_size` (a thickness, width or pad under 0.5 mm, a negative heel / toe), `ferro.foundation.no_host` (a wall foundation without a wall), `ferro.foundation.invalid_input` (no kind, inputs missing or belonging to another kind); slabs reuse `ferro.floor.thin` |
 | Envelope: floors, roofs, ceilings (ADR 0015 §5) | `ferro.floor.slope_edge` (the slope edge does not exist or is shorter than 0.5 mm; `Slope::through`: no horizontal outline edge), `ferro.roof.open_footprint` (under 3 points, no area, or edge settings not one per edge), `ferro.roof.self_intersecting`, `ferro.roof.concave_footprint` (until a straight skeleton lands), `ferro.roof.no_slope` (a slope-defining edge outside 0°–89°), `ferro.roof.profile_closed`, `ferro.roof.zero_depth`, `ferro.roof.thin`, `ferro.ceiling.open_outline`, `ferro.ceiling.slope_edge`, `ferro.ceiling.thin`, `ferro.model.not_a_roof`, `ferro.model.not_a_ceiling`, `ferro.wall.attach_outside` (warning: a wall attached to a roof is not under it everywhere and keeps its own top). Reused: `ferro.geom.degenerate` (slope steeper than 89°, negative overhang, `cut_off` not above the base, both or neither of `points` / `profile`), `ferro.geom.short_curve` (an edge under 0.5 mm, also where roof planes would meet in one), `ferro.geom.not_planar`, `ferro.geom.self_intersecting_profile`, `ferro.geom.offset_too_large` (thickness folds an extrusion profile) |
