@@ -125,7 +125,7 @@
   {
    "do": "assert",
    "undo_label": "Window",
-   "element_count": 9
+   "element_count": 11
   },
   {
    "do": "wait_frames",
@@ -178,7 +178,7 @@
   {
    "do": "assert",
    "undo_label": "Window",
-   "element_count": 9
+   "element_count": 11
   },
   {
    "do": "click_registry",
@@ -215,7 +215,7 @@
   {
    "do": "assert",
    "undo_label": "Level",
-   "element_count": 13
+   "element_count": 15
   },
   {
    "do": "click_registry",
@@ -315,7 +315,7 @@
   },
   {
    "do": "assert",
-   "element_count": 17
+   "element_count": 19
   },
   {
    "do": "click_registry",
@@ -360,7 +360,7 @@
   {
    "do": "assert",
    "undo_label": "Column",
-   "element_count": 22
+   "element_count": 24
   },
   {
    "do": "wait_frames",
@@ -392,7 +392,7 @@
   },
   {
    "do": "assert",
-   "element_count": 23
+   "element_count": 25
   },
   {
    "do": "run_command",
@@ -430,7 +430,7 @@
   },
   {
    "do": "assert",
-   "element_count": 27
+   "element_count": 29
   },
   {
    "do": "key",
@@ -520,7 +520,7 @@
   {
    "do": "assert",
    "undo_label": "Roof",
-   "element_count": 29
+   "element_count": 31
   },
   {
    "do": "click_registry",
@@ -553,7 +553,7 @@
   {
    "do": "assert",
    "undo_label": "Room separation lines",
-   "element_count": 30
+   "element_count": 32
   },
   {
    "do": "click_registry",
@@ -590,7 +590,7 @@
   {
    "do": "assert",
    "undo_label": "Room separation lines",
-   "element_count": 34
+   "element_count": 36
   },
   {
    "do": "click_registry",
