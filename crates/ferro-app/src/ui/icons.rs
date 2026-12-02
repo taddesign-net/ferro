@@ -49,6 +49,7 @@ pub enum Icon {
     Freehand,
     FlipAlong,
     Protractor,
+    Axes,
     PushPull,
     Offset,
     Move,
@@ -231,6 +232,7 @@ impl Icon {
             ToolKind::Polygon => Icon::Polygon,
             ToolKind::Freehand => Icon::Freehand,
             ToolKind::Protractor => Icon::Protractor,
+            ToolKind::Axes => Icon::Axes,
             ToolKind::PushPull => Icon::PushPull,
             ToolKind::Offset => Icon::Offset,
             ToolKind::Move => Icon::Move,
@@ -601,6 +603,13 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.line(&[(3.0, 17.0), (21.0, 17.0)], 1.5, ln);
             pen.line(&[(12.0, 17.0), (18.5, 7.0)], 1.4, new);
             pen.dot((12.0, 17.0), 2.0, md);
+        }
+        Icon::Axes => {
+            let o = (8.0, 16.0);
+            pen.line(&[o, (21.0, 19.0)], 1.6, new);
+            pen.line(&[o, (18.0, 9.0)], 1.6, ln);
+            pen.line(&[o, (8.0, 3.0)], 1.6, md);
+            pen.dot(o, 2.2, md);
         }
         Icon::FlipAlong => {
             pen.line(&[(12.0, 3.0), (12.0, 21.0)], 1.2, md);
@@ -2265,7 +2274,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 172] = [
+pub(crate) const ALL: [Icon; 173] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2275,6 +2284,7 @@ pub(crate) const ALL: [Icon; 172] = [
     Icon::Freehand,
     Icon::FlipAlong,
     Icon::Protractor,
+    Icon::Axes,
     Icon::PushPull,
     Icon::Offset,
     Icon::Move,

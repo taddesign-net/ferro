@@ -50,6 +50,7 @@ fn ctx<'a>(doc: &'a Document, sel: &'a HashSet<ElementId>, s: SnapResult) -> Too
         editing: None,
         sub: &[],
         connector: None,
+        frame: None,
     }
 }
 
@@ -394,9 +395,9 @@ fn flip_along_mirrors_about_the_selection_centre() {
     let mut s = session();
     let bx = boxed(&mut s, 1000.0);
     let doc = s.doc().clone();
-    assert!(flip_along(&doc, &[], 0).is_err());
-    assert!(flip_along(&doc, &[bx], 3).is_err());
-    let cmd = flip_along(&doc, &[bx], 0).expect("flip");
+    assert!(flip_along(&doc, &[], 0, None).is_err());
+    assert!(flip_along(&doc, &[bx], 3, None).is_err());
+    let cmd = flip_along(&doc, &[bx], 0, None).expect("flip");
     let AnyCommand::MirrorElements(m) = &cmd else {
         panic!("{cmd:?}")
     };
@@ -597,5 +598,147 @@ fn arc_variants_cycle_and_pie_and_three_point_draw() {
     t.click(&ctx(&doc, &none, ground_snap(p(3500.0, 400.0))), false);
     let cmd = commit(t.click(&ctx(&doc, &none, ground_snap(p(4000.0, 0.0))), false));
     assert!(matches!(cmd, AnyCommand::CreatePolygon(_)), "{cmd:?}");
+    execute(&mut s, cmd);
+}
+
+fn with_frame<'a>(c: ToolCtx<'a>, f: Option<ferro_core::geom::Plane>) -> ToolCtx<'a> {
+    ToolCtx { frame: f, ..c }
+}
+
+fn axes_event(ev: ToolEvent) -> ferro_core::geom::Plane {
+    match ev {
+        ToolEvent::Axes(f) => f,
+        ToolEvent::Message(m) => panic!("message: {m}"),
+        _ => panic!("no axes"),
+    }
+}
+
+#[test]
+fn ux_axes_rotated_then_rectangle_aligns() {
+    let mut s = session();
+    let none = HashSet::new();
+    let doc = s.doc().clone();
+    let (c30, s30) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+    let o = p(1000.0, 500.0);
+    // Axes: origin, a point on red at 30°, a point toward green.
+    let mut axes = ToolState::new(ToolKind::Axes);
+    assert!(axes.prompt().contains("Click the origin"));
+    for q in [o, o + Vec3::new(c30, s30, 0.0) * 2000.0] {
+        assert!(matches!(
+            axes.click(&ctx(&doc, &none, ground_snap(q)), false),
+            ToolEvent::None
+        ));
+    }
+    assert_eq!(axes.anchor(), Some(o + Vec3::new(c30, s30, 0.0) * 2000.0));
+    let green = o + Vec3::new(-s30, c30, 0.0) * 1500.0 + Vec3::new(c30, s30, 0.0) * 300.0;
+    let f = axes_event(axes.click(&ctx(&doc, &none, ground_snap(green)), false));
+    assert!(f
+        .x_axis()
+        .as_vec()
+        .is_almost_equal(Vec3::new(c30, s30, 0.0)));
+    assert!(
+        f.normal().as_vec().is_almost_equal(Vec3::Z),
+        "green squared to red"
+    );
+    assert!(!axes.is_active(), "ready for another frame");
+    // Rectangle in the turned frame: its sides run along red and green.
+    let mut r = ToolState::new(ToolKind::Rectangle);
+    let at = |q: Point3| with_frame(ctx(&doc, &none, ground_snap(q)), Some(f));
+    r.click(&at(o), false);
+    let corner = o + f.x_axis().as_vec() * 3000.0 + f.y_axis().as_vec() * 2000.0;
+    let cmd = commit(r.click(&at(corner), false));
+    let AnyCommand::CreatePolygon(cp) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    let sides: Vec<Vec3> = (0..4)
+        .map(|i| cp.points[(i + 1) % 4] - cp.points[i])
+        .collect();
+    for e in &sides {
+        let along = e.cross(f.x_axis().as_vec()).length() < 1e-6;
+        let across = e.cross(f.y_axis().as_vec()).length() < 1e-6;
+        assert!(along || across, "side {e:?} not on the frame");
+    }
+    let mut lens: Vec<f64> = sides.iter().map(|e| e.length()).collect();
+    lens.sort_by(f64::total_cmp);
+    assert!(
+        (lens[0] - 2000.0).abs() < 1e-6 && (lens[3] - 3000.0).abs() < 1e-6,
+        "{lens:?}"
+    );
+    execute(&mut s, cmd);
+    // Typed width,depth follows the frame too.
+    r.click(&at(o), false);
+    let cmd = commit(r.typed("4000,1000", &at(corner)).expect("typed"));
+    let AnyCommand::CreatePolygon(cp) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    let e = cp.points[1] - cp.points[0];
+    assert!(
+        e.cross(f.x_axis().as_vec()).length() < 1e-6
+            || e.cross(f.y_axis().as_vec()).length() < 1e-6
+    );
+    // Model axes again (Reset Axes): the plain rectangle command.
+    let mut r = ToolState::new(ToolKind::Rectangle);
+    r.click(&ctx(&doc, &none, ground_snap(o)), false);
+    let cmd = commit(r.click(
+        &ctx(&doc, &none, ground_snap(o + Vec3::new(3000.0, 2000.0, 0.0))),
+        false,
+    ));
+    assert!(matches!(cmd, AnyCommand::CreateRectangle(_)), "{cmd:?}");
+}
+
+#[test]
+fn axes_align_to_face_and_refusals() {
+    let mut s = session();
+    let bx = boxed(&mut s, 0.0);
+    let doc = s.doc().clone();
+    let none = HashSet::new();
+    let (top, on) = on_top_of(&doc, bx);
+    let mut axes = ToolState::new(ToolKind::Axes);
+    assert!(axes.set_method_key("axes.face"));
+    assert!(axes.prompt().contains("Click a face"));
+    // Off a face: a message, no frame.
+    assert!(matches!(
+        axes.click(&ctx(&doc, &none, ground_snap(p(-3000.0, 0.0))), false),
+        ToolEvent::Message(_)
+    ));
+    // On the top's edge along Y: red along that edge, blue up.
+    let mut e = on(0.0, 500.0, SnapKind::OnEdge);
+    e.edge_dir = Some(UnitVec3::Y);
+    let f = axes_event(axes.click(&ctx(&doc, &none, e), false));
+    assert!(f.x_axis().as_vec().is_almost_equal(Vec3::Y));
+    assert!(f.normal().as_vec().is_almost_equal(Vec3::Z));
+    assert!((f.origin().z - 1000.0).abs() < 1e-6);
+    let _ = top;
+    // Three picks with green on the red line: refused.
+    let mut axes = ToolState::new(ToolKind::Axes);
+    axes.click(&ctx(&doc, &none, ground_snap(p(0.0, 0.0))), false);
+    axes.click(&ctx(&doc, &none, ground_snap(p(1000.0, 0.0))), false);
+    assert!(matches!(
+        axes.click(&ctx(&doc, &none, ground_snap(p(3000.0, 0.0))), false),
+        ToolEvent::Message(_)
+    ));
+}
+
+#[test]
+fn flip_along_follows_the_axis_frame() {
+    let mut s = session();
+    let bx = boxed(&mut s, 0.0);
+    let doc = s.doc().clone();
+    let a = 30f64.to_radians();
+    let f = ferro_core::geom::Plane::from_frame(
+        Point3::ORIGIN,
+        Vec3::new(a.cos(), a.sin(), 0.0),
+        Vec3::new(-a.sin(), a.cos(), 0.0),
+    )
+    .unwrap();
+    let cmd = flip_along(&doc, &[bx], 0, Some(&f)).expect("flip");
+    let AnyCommand::MirrorElements(m) = &cmd else {
+        panic!("{cmd:?}")
+    };
+    assert!(m
+        .plane
+        .expect("plane")
+        .normal
+        .is_almost_equal(f.x_axis().as_vec()));
     execute(&mut s, cmd);
 }

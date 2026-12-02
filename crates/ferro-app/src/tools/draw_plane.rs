@@ -52,6 +52,28 @@ impl DrawPlane {
         }
     }
 
+    /// The plane with u along `frame`'s red laid into it (v = n × u), when
+    /// red is more than `ANGLE_TOL` off the normal; unchanged otherwise or
+    /// without a frame.
+    pub(super) fn aligned(mut self, frame: Option<&ferro_core::geom::Plane>) -> Self {
+        let Some(f) = frame else { return self };
+        let (n, red) = (self.n.as_vec(), f.x_axis().as_vec());
+        let laid = red - n * red.dot(n);
+        if laid.length() <= ferro_core::math::tol::ANGLE_TOL {
+            return self;
+        }
+        if let Some(u) = laid.normalize() {
+            self.u = u.as_vec();
+            self.v = n.cross(self.u);
+        }
+        self
+    }
+
+    /// u is model X (a horizontal plane's rectangle is `create_rectangle`).
+    pub fn is_model_aligned(&self) -> bool {
+        self.u.dot(Vec3::X) > 1.0 - 1e-9
+    }
+
     pub fn is_horizontal(&self) -> bool {
         self.n.as_vec().z.abs() > 1.0 - 1e-9
     }
@@ -86,4 +108,33 @@ pub(super) fn distance_to_boundary(plane: &DrawPlane, p: Point3, boundary: &[Poi
             (a + ab * t).distance_to(q)
         })
         .fold(f64::INFINITY, f64::min)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ferro_core::geom::Plane;
+
+    #[test]
+    fn aligned_follows_the_frame_red_unless_it_is_along_the_normal() {
+        let a = 30f64.to_radians();
+        let turned = Plane::from_frame(
+            Point3::ORIGIN,
+            Vec3::new(a.cos(), a.sin(), 0.0),
+            Vec3::new(-a.sin(), a.cos(), 0.0),
+        )
+        .unwrap();
+        let p = DrawPlane::horizontal(0.0, None).aligned(Some(&turned));
+        assert!(p.u.is_almost_equal(Vec3::new(a.cos(), a.sin(), 0.0)));
+        assert!(p.v.is_almost_equal(Vec3::new(-a.sin(), a.cos(), 0.0)));
+        assert!(!p.is_model_aligned());
+        // Red a hair (below ANGLE_TOL) off the plane's normal: u stays.
+        let e = ferro_core::math::tol::ANGLE_TOL * 0.5;
+        let steep = Plane::from_frame(Point3::ORIGIN, Vec3::new(e, 0.0, 1.0), Vec3::Y).unwrap();
+        let q = DrawPlane::horizontal(0.0, None).aligned(Some(&steep));
+        assert!(q.u.is_almost_equal(Vec3::X) && q.is_model_aligned());
+        assert!(DrawPlane::horizontal(0.0, None)
+            .aligned(None)
+            .is_model_aligned());
+    }
 }

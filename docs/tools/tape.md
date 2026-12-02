@@ -50,8 +50,8 @@ Live measurement in the value box.
 None.
 
 ## Gaps vs free-3D principle
-1. Tab methods: measure · `ReferenceLine` (parallel offset from an edge) ·
-   `ReferencePoint` (M6-1, ADR 0003), and snapping to them.
+1. ~~`ReferenceLine` / `ReferencePoint` and snapping to them~~ (M7-24.10,
+   M7-24.10.2: lines snap as infinite lines, with their crossings).
 2. Typed length after measuring rescales the model or a Form (SketchUp).
 3. `Dimension` placement is a separate tool (M6-2).
 

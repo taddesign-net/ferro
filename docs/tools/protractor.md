@@ -27,8 +27,8 @@ Rubber band centre → reference and centre → cursor; the value box shows the
 angle.
 
 ## Never / pitfalls
-- Guides are not drawn in the viewport yet, and nothing snaps to them
-  (snapping: M7-24.10.2; drawing: open, see the M7-24.10 report).
+- Reference lines are not drawn in the viewport yet (M7-24.10.3); they
+  snap as infinite lines since M7-24.10.2 ([axes](axes.md)).
 
 ## Tests / acceptance
 `shapes::tests::protractor_*`, `gap_tests::protractor_places_an_angle_guide…`;
