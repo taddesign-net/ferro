@@ -9,9 +9,10 @@
 
 use crate::render::Vertex;
 use ferro_core::algo::Mesh;
+use ferro_core::geom::Plane;
 use ferro_core::model::{Document, ElementId, PhaseStatus};
 use ferro_core::topo::FaceId;
-use ferro_core::{BoundingBox3, Point3, UnitVec3};
+use ferro_core::{BoundingBox3, Point2, Point3, UnitVec3};
 use ferro_scene::{DisplayScene, DrawRecord, SharedMesh};
 use std::collections::{HashMap, HashSet};
 
@@ -594,13 +595,16 @@ pub fn guide_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     }
 }
 
-/// Ground grid (major every 5 cells) and the red / green / blue axes.
+/// Grid (major every 5 cells) in the XY plane of `frame` (the active
+/// view's Axes frame, `Plane::XY` for the model axes) and the red / green /
+/// blue axes along its X, Y and normal from its origin.
 ///
 /// Lines are split per cell and any segment reaching behind the camera is
 /// dropped, so no primitive crosses the near plane (some drivers rasterise
 /// such lines badly).
 pub fn grid_lines(
     origin: Point3,
+    frame: &Plane,
     center: Point3,
     extent: f64,
     eye: Point3,
@@ -614,8 +618,10 @@ pub fn grid_lines(
         .find(|s| extent / s <= 60.0)
         .unwrap_or(100_000.0);
     let n = (extent / step).ceil() as i64;
-    let cx = (center.x / step).round() * step;
-    let cy = (center.y / step).round() * step;
+    let local = frame.to_local(center);
+    let cx = (local.x / step).round() * step;
+    let cy = (local.y / step).round() * step;
+    let at = |u: f64, v: f64| frame.to_world(Point2::new(u, v));
     let in_front = |p: Point3| (p - eye).dot(forward) > near;
     let seg = |a: Point3, b: Point3, c: [f32; 4], v: &mut Vec<Vertex>| {
         if in_front(a) && in_front(b) {
@@ -642,30 +648,20 @@ pub fn grid_lines(
         for k in -n..n {
             let t0 = k as f64 * step;
             let t1 = t0 + step;
-            seg(
-                Point3::new(x, cy + t0, 0.0),
-                Point3::new(x, cy + t1, 0.0),
-                c,
-                &mut v,
-            );
-            seg(
-                Point3::new(cx + t0, y, 0.0),
-                Point3::new(cx + t1, y, 0.0),
-                c,
-                &mut v,
-            );
+            seg(at(x, cy + t0), at(x, cy + t1), c, &mut v);
+            seg(at(cx + t0, y), at(cx + t1, y), c, &mut v);
         }
     }
     let l = extent * 1.2;
     let pieces = 48;
     for (d, c) in [
-        (ferro_core::Vec3::X, [0.85, 0.15, 0.15, 1.0]),
-        (ferro_core::Vec3::Y, [0.15, 0.65, 0.20, 1.0]),
-        (ferro_core::Vec3::Z, [0.15, 0.30, 0.90, 1.0]),
+        (frame.x_axis().as_vec(), [0.85, 0.15, 0.15, 1.0]),
+        (frame.y_axis().as_vec(), [0.15, 0.65, 0.20, 1.0]),
+        (frame.normal().as_vec(), [0.15, 0.30, 0.90, 1.0]),
     ] {
         for k in 0..pieces {
-            let a = Point3::ORIGIN + d * (l * k as f64 / pieces as f64);
-            let b = Point3::ORIGIN + d * (l * (k + 1) as f64 / pieces as f64);
+            let a = frame.origin() + d * (l * k as f64 / pieces as f64);
+            let b = frame.origin() + d * (l * (k + 1) as f64 / pieces as f64);
             seg(a, b, c, &mut v);
         }
     }
@@ -1055,5 +1051,133 @@ mod tests {
         assert!(clip_to_kept(Point3::new(0.0, 0.0, z), Point3::new(5.0, 0.0, z), &cut).is_none());
         // No cuts: unchanged.
         assert_eq!(clip_to_kept(a, q, &[]), Some((a, q)));
+    }
+
+    /// A segment of two model points and its colour.
+    type Colored = ([Point3; 2], [f32; 4]);
+
+    /// Grid and axis vertices of `frame` seen from 30 m above (mm, model).
+    fn grid_of(frame: &Plane) -> (Vec<[Point3; 2]>, Vec<Colored>) {
+        let o = Point3::new(10_000.0, 0.0, 0.0);
+        let v = grid_lines(
+            o,
+            frame,
+            Point3::new(1200.0, -800.0, 0.0),
+            20_000.0,
+            Point3::new(0.0, 0.0, 30_000.0),
+            ferro_core::Vec3::new(0.0, 0.0, -1.0),
+            50.0,
+        );
+        let p = |x: &Vertex| {
+            o + ferro_core::Vec3::new(x.pos[0] as f64, x.pos[1] as f64, x.pos[2] as f64)
+        };
+        let (mut grid, mut axes) = (Vec::new(), Vec::new());
+        for w in v.chunks(2) {
+            let s = [p(&w[0]), p(&w[1])];
+            if w[0].color[3] == 1.0 {
+                axes.push((s, w[0].color));
+            } else {
+                grid.push(s);
+            }
+        }
+        (grid, axes)
+    }
+
+    /// `true` when `x` is a whole number of `step` within 0.01 mm.
+    fn on_step(x: f64, step: f64) -> bool {
+        ((x / step).round() * step - x).abs() < 0.01
+    }
+
+    fn check_frame(frame: &Plane) {
+        let (grid, axes) = grid_of(frame);
+        assert!(grid.len() > 1000, "{}", grid.len());
+        let (x, y) = (frame.x_axis().as_vec(), frame.y_axis().as_vec());
+        for [a, b] in &grid {
+            for q in [a, b] {
+                assert!(
+                    frame.signed_distance_to(*q).abs() < 0.01,
+                    "{q:?} off the plane"
+                );
+                let l = frame.to_local(*q);
+                assert!(on_step(l.x, 1000.0) || on_step(l.y, 1000.0), "{l:?}");
+            }
+            let d = (*b - *a).normalize().expect("segment").as_vec();
+            assert!(
+                d.cross(x).length() < 1e-5 || d.cross(y).length() < 1e-5,
+                "{d:?} not along the frame"
+            );
+        }
+        let n = frame.normal().as_vec();
+        for (dir, red) in [(x, 0.85f32), (y, 0.15), (n, 0.15)] {
+            let along: Vec<_> = axes
+                .iter()
+                .filter(|(s, c)| {
+                    (c[0] - red).abs() < 1e-6
+                        && (s[1] - s[0])
+                            .normalize()
+                            .is_some_and(|d| d.as_vec().cross(dir).length() < 1e-5)
+                })
+                .collect();
+            assert_eq!(along.len(), 48, "{dir:?}");
+            let first = along
+                .iter()
+                .map(|(s, _)| s[0])
+                .fold(None::<Point3>, |m, p| {
+                    Some(match m {
+                        Some(m)
+                            if (m - frame.origin()).length() <= (p - frame.origin()).length() =>
+                        {
+                            m
+                        }
+                        _ => p,
+                    })
+                });
+            assert!(
+                first.is_some_and(|p| (p - frame.origin()).length() < 0.01),
+                "{dir:?} starts at the frame origin"
+            );
+        }
+    }
+
+    #[test]
+    fn grid_lines_of_the_model_frame_are_unchanged() {
+        check_frame(&Plane::XY);
+        let (grid, axes) = grid_of(&Plane::XY);
+        // On the ground, on whole metres, along world X / Y.
+        for [a, b] in &grid {
+            assert!(a.z.abs() < 1e-9 && b.z.abs() < 1e-9);
+            assert!(on_step(a.x, 1000.0) && on_step(a.y, 1000.0), "{a:?}");
+            assert!((a.x - b.x).abs() < 1e-9 || (a.y - b.y).abs() < 1e-9);
+        }
+        // Red along +X from the model origin.
+        let red: Vec<_> = axes.iter().filter(|(_, c)| c[0] > 0.5).collect();
+        assert!(red.iter().all(|(s, _)| s
+            .iter()
+            .all(|p| p.y.abs() < 1e-9 && p.z.abs() < 1e-9 && p.x >= -1e-9)));
+    }
+
+    #[test]
+    fn grid_lines_follow_a_30_and_45_degree_axes_frame() {
+        for deg in [30.0f64, 45.0] {
+            let a = deg.to_radians();
+            for origin in [Point3::ORIGIN, Point3::new(3000.0, 2000.0, 0.0)] {
+                let frame = Plane::from_frame(
+                    origin,
+                    ferro_core::Vec3::new(a.cos(), a.sin(), 0.0),
+                    ferro_core::Vec3::new(-a.sin(), a.cos(), 0.0),
+                )
+                .expect("frame");
+                check_frame(&frame);
+            }
+        }
+        // Degenerate-adjacent: a tilted frame (a sloped work plane) keeps
+        // its grid on that plane and its blue axis on the normal.
+        let tilted = Plane::from_frame(
+            Point3::new(0.0, 0.0, 1000.0),
+            ferro_core::Vec3::new(1.0, 0.0, 0.0),
+            ferro_core::Vec3::new(0.0, 0.9, 0.1),
+        )
+        .expect("frame");
+        check_frame(&tilted);
     }
 }

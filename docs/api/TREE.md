@@ -449,7 +449,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
 - fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
-- fn `grid_lines` — Ground grid (major every 5 cells) and the red / green / blue axes.
+- fn `grid_lines` — Grid (major every 5 cells) in the XY plane of `frame` (the active
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
 - fn `doc_bounds` — Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
 

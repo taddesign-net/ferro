@@ -931,6 +931,7 @@ impl FerroApp {
         let mut olines: Vec<Vertex> = self.scene.cut.clone();
         olines.extend(scene::grid_lines(
             origin,
+            &axes.unwrap_or(ferro_core::geom::Plane::XY),
             cam.target,
             (cam.distance * 1.2).clamp(10_000.0, 500_000.0),
             eye,
