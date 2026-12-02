@@ -96,9 +96,11 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
   before the release commits it (ADR 0030 §4).
 - Tests: `tools::tests::ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it`,
   `ux_ctrl_toggles_a_new_starting_face_for_push_pull` (ignored); script
-  `qa/ui/push_pull_new_start.json` (PASS, 49 steps: Ctrl+drag 500 on a 3 m
-  box gives 10 faces, then Ctrl again and a plain pull 300 stretches to
-  2800 mm; saved model checked with `ferro-cli`);
+  `qa/ui/push_pull_new_start.json` (PASS, 57 steps: Ctrl+click on a 3 m
+  box top, prompt "(on)", typed 500 adds a ring; Ctrl+click again "(off)",
+  typed 300 stretches; `python3 qa/ui/push_pull_new_start.py --check
+  <out>/empty.fro` fails unless the saved model has 10 faces and its top at
+  2800 mm);
   `qa/ui/push_pull_undo_and_typed_ghost.json` (PASS, 50 steps: drag, type
   100, the ghost follows; Cmd+Z then a plain pull 300 keeps 6 faces, 3 × 3 ×
   2.3 m in the saved model).

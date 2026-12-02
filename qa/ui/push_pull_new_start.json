@@ -82,6 +82,17 @@
    "name": "01-pp-prompt-off"
   },
   {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
    "do": "press",
    "at": [
     675,
@@ -90,6 +101,36 @@
    "modifiers": [
     "ctrl"
    ]
+  },
+  {
+   "do": "release",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    390
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-ctrl-click-prompt-on-ghost"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set project name"
   },
   {
    "do": "move",
@@ -111,19 +152,8 @@
    "n": 4
   },
   {
-   "do": "screenshot",
-   "name": "02-ctrl-drag-held-ghost"
-  },
-  {
-   "do": "assert",
-   "undo_label": "Set project name"
-  },
-  {
-   "do": "release",
-   "at": [
-    675,
-    390
-   ]
+   "do": "key",
+   "name": "Enter"
   },
   {
    "do": "wait_frames",
@@ -147,18 +177,7 @@
   },
   {
    "do": "screenshot",
-   "name": "03-new-start-ring-prompt-on"
-  },
-  {
-   "do": "key",
-   "name": "F12",
-   "mods": [
-    "ctrl"
-   ]
-  },
-  {
-   "do": "wait_frames",
-   "n": 4
+   "name": "03-new-start-ring"
   },
   {
    "do": "move",
@@ -172,15 +191,40 @@
    "n": 4
   },
   {
-   "do": "screenshot",
-   "name": "04-ctrl-again-prompt-off"
-  },
-  {
    "do": "press",
    "at": [
     675,
     462
+   ],
+   "modifiers": [
+    "ctrl"
    ]
+  },
+  {
+   "do": "release",
+   "at": [
+    675,
+    462
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    400
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-ctrl-click-again-prompt-off"
   },
   {
    "do": "move",
@@ -202,11 +246,8 @@
    "n": 4
   },
   {
-   "do": "release",
-   "at": [
-    675,
-    400
-   ]
+   "do": "key",
+   "name": "Enter"
   },
   {
    "do": "wait_frames",
