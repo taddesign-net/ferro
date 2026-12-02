@@ -104,6 +104,8 @@ pub enum AppCommand {
     LoadFamily,
     /// The Project Parameters window (`set_parameter_definition`).
     ProjectParameters,
+    /// The Marketplace window: search, install and buy plugins.
+    Marketplace,
     /// Flip the selection along the red (0), green (1) or blue (2) axis
     /// about its centre (SketchUp *Flip Along*, `mirror_elements`).
     FlipAlong(u8),
@@ -203,7 +205,8 @@ impl AppCommand {
             C::TagAll => 44,
             C::LoadFamily => 45,
             C::ProjectParameters => 46,
-            C::FlipAlong(_) => 47,
+            C::Marketplace => 47,
+            C::FlipAlong(_) => 48,
         }
     }
 
@@ -254,6 +257,7 @@ impl AppCommand {
             C::TagAll,
             C::LoadFamily,
             C::ProjectParameters,
+            C::Marketplace,
         ];
         v.extend(
             [
@@ -694,6 +698,7 @@ impl FerroApp {
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
+            C::Marketplace => self.open_marketplace(),
             C::ReloadPlugins => {
                 self.reload_plugins();
                 self.say("Plugins reloaded", false);
@@ -1669,6 +1674,15 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..E
     },
     RegistryEntry {
+        id: "account",
+        label: "Sign in…",
+        long: "Ferro account",
+        icon: Icon::About,
+        tip: "Sign in, your licences, Sign out",
+        run: Widget(super::ribbon::account_widget),
+        ..E
+    },
+    RegistryEntry {
         id: "about",
         label: "About Ferro",
         icon: Icon::About,
@@ -2081,6 +2095,14 @@ pub const ENTRIES: &[RegistryEntry] = &[
         icon: Icon::Plugin,
         tip: "Plugin commands, New / Install / Reload / Manage",
         run: Widget(super::ribbon::plugins_widget),
+        ..E
+    },
+    RegistryEntry {
+        id: "marketplace",
+        label: "Marketplace",
+        icon: Icon::Plugin,
+        tip: "Search, install and buy plugins",
+        run: App(A::Marketplace),
         ..E
     },
     RegistryEntry {
@@ -2844,6 +2866,7 @@ pub const RIBBON: &[TabLayout] = &[
                     Stack(&["manage_plugins", "reload_plugins", "new_plugin"]),
                 ],
             ),
+            group("Marketplace", &[Large("marketplace")]),
             group("Commands", &[Large("plugin_commands")]),
         ],
     },
@@ -2983,6 +3006,8 @@ pub const FILE_MENU: &[MenuItem] = &[
     MenuItem::Sub("export", &["export_obj", "export_gltf", "export_ifc"]),
     MenuItem::Separator,
     MenuItem::Entry("project_settings"),
+    MenuItem::Separator,
+    MenuItem::Entry("account"),
     MenuItem::Separator,
     MenuItem::Entry("report_problem"),
     MenuItem::Entry("about"),

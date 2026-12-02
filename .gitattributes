@@ -1,4 +1,33 @@
-# Generated files are compared byte for byte in tests and lints.
-python/ferro/tools.json text eol=lf
-python/ferro/_tools.py text eol=lf
-docs/api/TREE.md text eol=lf
+# Every text file is LF on every OS: tests, lints and fingerprints compare
+# library families, fixtures, generated code and brand files byte for byte.
+* text=auto eol=lf
+
+# Binary: never converted or diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.fro binary
+*.sqlite binary
+*.db binary
+*.glb binary
+*.wasm binary
+*.rfa binary
+*.rvt binary
+*.rte binary
+*.rft binary
+*.dwg binary
+*.zip binary
+*.gz binary
+*.dll binary
+*.exe binary
+*.dylib binary
+*.so binary

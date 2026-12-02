@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Hướng dẫn đóng góp / Contributing guide"
+    url: https://github.com/taddesign-net/ferro/blob/main/CONTRIBUTING.md
+    about: "Học viên BIM bắt đầu ở đây. / BIM students start here."

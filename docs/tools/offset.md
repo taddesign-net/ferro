@@ -53,3 +53,13 @@ Live command preview.
    curve, M5-9) · wall / floor outline (creates parallel walls, edits a
    floor boundary).
 3. Distance from snap points; VCB at any time.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Offset a face | works | `form/f33-offset-top-face` |
+| Offset edges | not run | — |

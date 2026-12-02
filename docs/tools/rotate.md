@@ -59,3 +59,12 @@ None at tool level.
    the axis (SketchUp). Needs a `rotate_elements` axis parameter (spec).
 2. Ctrl copy-rotate and `*n` polar array (see [array](array.md)).
 3. Tab: rotate · rotate-copy · 3D axis by 2 points.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Rotate a sub-selection | missing: element rotate runs | `form/f18-rotate-face-selected` |

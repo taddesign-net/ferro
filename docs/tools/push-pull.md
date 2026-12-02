@@ -65,3 +65,17 @@ than the box), `fuzz_tests`. None at tool level.
 2. Ctrl keeps the start face (new face stacked); Tab: normal · along an
    axis lock · free direction (extrude along a picked edge).
 3. Arrow / Shift locks honoured.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Click-move-click, typed distance | works | `form/f22-push-pull-typed-500` |
+| First click on a wall / floor converts to Direct (M7-19.4) | works | `wall/w03-push-pull-300` |
+| Column | missing: "not supported: element kind" | `column/c03-push-pull-300` |
+| Press, drag, release | missing: ignored | `form/f20-push-pull-drag-released` |
+| Ctrl new starting face | missing | `form/f24-push-pull-ctrl` |
+| Double-click repeats | missing in use: the tool returns to Modify after a commit | `form2/f23-double-click-repeat-tool-active` |
