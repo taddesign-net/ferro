@@ -546,14 +546,22 @@ pub fn free_target(app: &FerroApp) -> Option<ElementId> {
         }
     };
     let el = app.doc().get(e)?;
-    matches!(
-        el.body,
-        ElementBody::Wall(_)
-            | ElementBody::Floor(_)
-            | ElementBody::Roof(_)
-            | ElementBody::Ceiling(_)
-    )
-    .then_some(e)
+    (el.geometry_source() == Some(ferro_core::model::GeometrySource::Parametric)).then_some(e)
+}
+
+/// `Ok` when *Edit freely* can convert the element to Direct, otherwise
+/// the reason it cannot (the refusal `set_geometry_source` would give).
+pub fn edit_free_state(doc: &ferro_core::model::Document, e: ElementId) -> Result<(), String> {
+    ferro_core::ops::geometry_source::can_convert_to_direct(doc, e).map_err(|f| {
+        match (f.code.as_str(), doc.get(e)) {
+            // The core message names the element by its key ("pipe_curves #21").
+            ("ferro.model.no_geometry", Some(el)) => format!(
+                "{} can't be edited freely",
+                crate::ui::category_label(el.category)
+            ),
+            _ => f.message,
+        }
+    })
 }
 
 /// Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
@@ -588,7 +596,7 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
     if app.tool.kind == crate::tools::ToolKind::Move && app.sub_sel.is_empty() {
         return false;
     }
-    if snap.and_then(|s| s.element) != Some(e) {
+    if snap.and_then(|s| s.element) != Some(e) || edit_free_state(app.doc(), e).is_err() {
         return false;
     }
     let tool = app.tool.fresh();
@@ -788,16 +796,21 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         }
     }
     if let Some(e) = free {
+        let state = edit_free_state(app.doc(), e);
         let r = ui
-            .put(
-                f_rect,
-                egui::Button::new(RichText::new(free_label).color(theme.on_accent))
-                    .fill(theme.primary)
-                    .corner_radius(CornerRadius::same(11)),
-            )
+            .add_enabled_ui(state.is_ok(), |ui| {
+                ui.put(
+                    f_rect,
+                    egui::Button::new(RichText::new(free_label).color(theme.on_accent))
+                        .fill(theme.primary)
+                        .corner_radius(CornerRadius::same(11)),
+                )
+            })
+            .inner
             .on_hover_text(
                 "Freeze this element's shape and edit it like a Form: draw on its faces, push / pull, move faces and edges (category, type and data stay; Properties › Make parametric goes back)",
-            );
+            )
+            .on_disabled_hover_text(state.err().unwrap_or_default());
         let r = noted(ui, r, "edit:free", free_label);
         if r.clicked() {
             edit_freely(app, e);

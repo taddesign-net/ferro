@@ -1218,6 +1218,7 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
 - fn `emphasized` — The edited element(s) to emphasise: the Form or element, or the selected instances in Type editing.
 - fn `free_target` — The one edited parametric wall, floor, roof or ceiling that the banner's *Edit freely* would freeze.
+- fn `edit_free_state` — `Ok` when *Edit freely* can convert the element to Direct, otherwise
 - fn `edits_directly` — Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).
 - fn `auto_edit_freely` — Before the first click of a direct-edit tool on the edited parametric
 - fn `edit_freely` — Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
