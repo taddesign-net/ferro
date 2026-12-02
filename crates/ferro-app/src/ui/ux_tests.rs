@@ -2272,3 +2272,99 @@ fn ux_value_typed_after_a_commit_amends_it() {
     let r2 = shape(&h);
     assert!((r2.max.x - r2.min.x - 3000.0).abs() < 1e-6, "unchanged");
 }
+
+/// Parallel Pipes `*3` then a typed `300` gives three copies in one step;
+/// Connect Into from a run's open end into a riser's top gives one
+/// `create_pipe` with `start` and `end` (ADR 0019 §12 methods 4 and 6).
+#[test]
+#[ignore]
+fn ux_parallel_pipes_and_connect_into() {
+    use ferro_core::model::{Category, ElementBody};
+    let mut h = Harness::new("mepm");
+    let pipes = |app: &FerroApp| {
+        app.doc()
+            .elements()
+            .filter(|e| {
+                e.category == Category::PipeCurves && matches!(e.body, ElementBody::MepCurve(_))
+            })
+            .count()
+    };
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 100.0}}),
+    ));
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[-2000.0, -2000.0, 0.0], [-2000.0, -2000.0, 1000.0]], "size": {"diameter": 100.0}}),
+    ));
+    h.app.selection.clear();
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-3000.0, -3000.0, 0.0),
+        max: Point3::new(5000.0, 4000.0, 2700.0),
+    }));
+    h.frames(2);
+    assert_eq!(pipes(&h.app), 3);
+
+    h.app.set_tool(ToolKind::Pipe);
+    h.frames(1);
+    for _ in 0..6 {
+        h.key(Key::Tab);
+    }
+    assert_eq!(
+        h.app.tool.method().map(|m| m.key),
+        Some("pipe.parallel"),
+        "Tab order"
+    );
+    h.type_text("*3", 0.0);
+    h.key(Key::Enter);
+    let journal = h.app.session.journal().len();
+    h.click(h.screen(Point3::new(1500.0, 0.0, 2750.0)));
+    assert_eq!(h.app.tool.picks().len(), 1, "the run is picked");
+    h.hover(h.screen(Point3::new(1500.0, 1500.0, 2700.0)));
+    h.type_text("300", 0.0);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(pipes(&h.app), 3 + 3 * 2, "three L copies");
+    assert_eq!(h.app.session.journal().len(), journal + 1, "one undo step");
+
+    h.app.set_tool(ToolKind::Pipe);
+    h.frames(1);
+    // The tool keeps its last method; Tab cycles on to Connect into.
+    for _ in 0..7 {
+        if h.app.tool.method().map(|m| m.key) == Some("pipe.to_connector") {
+            break;
+        }
+        h.key(Key::Tab);
+    }
+    assert_eq!(
+        h.app.tool.method().map(|m| m.key),
+        Some("pipe.to_connector")
+    );
+    let journal = h.app.session.journal().len();
+    h.click(h.screen(Point3::new(0.0, 0.0, 2700.0)));
+    assert!(
+        h.app.tool.picks()[0].connector.is_some(),
+        "the run's open start"
+    );
+    h.click(h.screen(Point3::new(-2000.0, -2000.0, 1000.0)));
+    h.frames(1);
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_pipe"),
+        "{}",
+        h.app.status.as_ref().map_or("", |s| s.text.as_str())
+    );
+    assert_eq!(h.app.session.journal().len(), journal + 1);
+    let j = h
+        .app
+        .session
+        .journal()
+        .last()
+        .map(|e| serde_json::to_value(e).unwrap_or_default());
+    let text = j.map(|v| v.to_string()).unwrap_or_default();
+    assert!(
+        text.contains("\"start\"") && text.contains("\"end\""),
+        "{text}"
+    );
+}

@@ -9,7 +9,8 @@ Flex Duct (FD) shares this brief: one spline method `flex_duct.points`,
 command `create_flex_duct`.
 
 ## Input methods (Tab cycle)
-`duct.chain`, `duct.points_3d`, `duct.riser`, `duct.from_connector` (as
+`duct.chain`, `duct.points_3d`, `duct.riser`, `duct.from_connector`,
+`duct.to_connector`, `duct.pick_lines`, `duct.parallel` (as
 [Pipe](pipe.md#input-methods-tab-cycle)).
 
 ## Options Bar

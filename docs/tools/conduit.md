@@ -8,7 +8,9 @@ what differs. Rules: [ADR 0019 §12 and amendment 2](../decisions/0019-mep-conne
 
 ## Input methods (Tab cycle)
 `conduit.chain`, `conduit.points_3d`, `conduit.riser`,
-`conduit.from_connector`.
+`conduit.from_connector`, `conduit.to_connector`, `conduit.pick_lines`,
+`conduit.parallel` (*Parallel Conduits*; as
+[Pipe](pipe.md#connect-into-pick-lines-parallel-runs)).
 
 ## Options Bar
 Type, Size (type default or Ø), Middle elevation, Justification, Inherit
@@ -25,4 +27,4 @@ size, Inherit elevation. No system type and no slope.
 `connector_picks_ignore_other_domains_and_typed_points_are_plain`).
 
 ## Gaps vs free-3D principle
-As Pipe; Parallel Conduits (ADR 0019 §12 method 6) is not built.
+As Pipe.
