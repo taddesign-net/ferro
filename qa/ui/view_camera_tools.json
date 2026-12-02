@@ -1,0 +1,434 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 3000
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 6000
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 5000,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 4500
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 5000,
+     "y": 5000,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2500
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "text",
+   "text": "ZE"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_window"
+  },
+  {
+   "do": "assert",
+   "invoked": "zoom_window"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "press",
+   "at": {
+    "viewport": [
+     0.45,
+     0.35
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.55,
+     0.45
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.62,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "01-zoom-window-drag"
+  },
+  {
+   "do": "release",
+   "at": {
+    "viewport": [
+     0.62,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "selection_count": 0,
+   "tool_active": "modify"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-zoomed"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "previous_view"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "03-previous"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "position_camera"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.2,
+     0.92
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "04-position-camera-prompt"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.2,
+     0.92
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "05-eye-height-look-around"
+  },
+  {
+   "do": "press",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.65,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "release",
+   "at": {
+    "viewport": [
+     0.65,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "06-looked-right"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "walk"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "press",
+   "at": {
+    "viewport": [
+     0.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.45
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 15
+  },
+  {
+   "do": "screenshot",
+   "name": "07-walking"
+  },
+  {
+   "do": "release",
+   "at": {
+    "viewport": [
+     0.5,
+     0.45
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "08-walked"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "selection_count": 0
+  },
+  {
+   "do": "text",
+   "text": "ZE"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.95,
+     0.92
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.05,
+     0.1
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "09-esc-select-again"
+  },
+  {
+   "do": "assert",
+   "no_panic": true,
+   "element_count": 5
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

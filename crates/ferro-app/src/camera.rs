@@ -158,6 +158,106 @@ impl OrbitCamera {
         self.roll = 0.0;
     }
 
+    /// Far clip distance from the eye, mm; a parallel view also reaches
+    /// this far behind the eye.
+    pub fn far(&self) -> f64 {
+        self.distance * 200.0 + 2_000_000.0
+    }
+
+    /// Move the camera so the eye is at `eye`, view direction unchanged.
+    fn set_eye(&mut self, eye: Point3) {
+        self.target = eye - self.axes().2 * self.distance;
+    }
+
+    /// Zoom Window: the screen rectangle `a`–`b` (points) of viewport
+    /// `rect` (min x, min y, width, height) fills the view. `focus` is the
+    /// model point seen at the rectangle's centre (the surface there); it
+    /// becomes the target, and the rectangle is filled at its depth.
+    /// Without one, the point at the target's depth is used. `false` for
+    /// an empty rectangle or viewport.
+    pub fn zoom_window(
+        &mut self,
+        rect: [f32; 4],
+        a: [f32; 2],
+        b: [f32; 2],
+        focus: Option<Point3>,
+    ) -> bool {
+        let (w, h) = (f64::from(rect[2]), f64::from(rect[3]));
+        let (dx, dy) = (
+            f64::from((a[0] - b[0]).abs()),
+            f64::from((a[1] - b[1]).abs()),
+        );
+        if w < 1.0 || h < 1.0 || dx < 1.0 || dy < 1.0 {
+            return false;
+        }
+        let cx = f64::from((a[0] + b[0]) * 0.5 - rect[0]);
+        let cy = f64::from((a[1] + b[1]) * 0.5 - rect[1]);
+        let (nx, ny) = (cx / w * 2.0 - 1.0, 1.0 - cy / h * 2.0);
+        let half_h = self.distance * (self.fov_y * 0.5).tan();
+        let (r, u, back) = self.axes();
+        let f = -back;
+        let eye = self.eye();
+        let on_plane = self.target + r * (nx * half_h * w / h) + u * (ny * half_h);
+        let (p, depth) = match focus.map(|p| (p, (p - eye).dot(f))) {
+            Some((p, d)) if self.parallel || d > 1.0 => (p, d),
+            _ => (on_plane, self.distance),
+        };
+        let depth = if self.parallel { self.distance } else { depth };
+        self.target = p;
+        self.distance = (depth * (dx / w).max(dy / h)).clamp(50.0, 5_000_000.0);
+        true
+    }
+
+    /// Look Around: turn the view about the eye by a screen drag (points),
+    /// the eye staying where it is; dragging right looks right.
+    pub fn look_around(&mut self, dx: f64, dy: f64) {
+        let eye = self.eye();
+        self.yaw -= dx * LOOK_RAD_PER_POINT;
+        self.pitch = (self.pitch + dy * LOOK_RAD_PER_POINT).clamp(-1.55, 1.55);
+        self.set_eye(eye);
+    }
+
+    /// Walk: move the eye `ahead` mm along the level view direction,
+    /// `side` mm to the right and `rise` mm up, then turn `turn` radians
+    /// to the left (counter-clockwise seen from above) about the eye.
+    pub fn walk(&mut self, ahead: f64, side: f64, rise: f64, turn: f64) {
+        let fwd = Vec3::new(-self.yaw.cos(), -self.yaw.sin(), 0.0);
+        let right = Vec3::new(-self.yaw.sin(), self.yaw.cos(), 0.0);
+        let eye = self.eye() + fwd * ahead + right * side + Vec3::Z * rise;
+        self.yaw += turn;
+        self.set_eye(eye);
+    }
+
+    /// Position Camera: the eye at `eye`, looking at `look_at` when given,
+    /// else level along the current view direction; perspective, upright.
+    pub fn position(&mut self, eye: Point3, look_at: Option<Point3>) {
+        self.parallel = false;
+        self.roll = 0.0;
+        match look_at.map(|p| p - eye).filter(|d| d.length() > 1.0) {
+            Some(d) => {
+                let l = d.length();
+                self.yaw = (-d.y).atan2(-d.x);
+                self.pitch = (-d.z / l).asin().clamp(-1.55, 1.55);
+                self.distance = l.max(POSITION_DISTANCE_MIN);
+            }
+            None => {
+                self.pitch = 0.0;
+                self.distance = POSITION_DISTANCE;
+            }
+        }
+        self.set_eye(eye);
+    }
+
+    /// The same view: yaw, pitch, roll, target, distance and projection.
+    pub fn same_view(&self, other: &OrbitCamera) -> bool {
+        self.yaw == other.yaw
+            && self.pitch == other.pitch
+            && self.roll == other.roll
+            && self.target == other.target
+            && self.distance == other.distance
+            && self.parallel == other.parallel
+    }
+
     /// View-projection relative to `origin`, for a viewport aspect.
     pub fn view_proj(&self, origin: Point3, aspect: f32) -> Mat4 {
         let rel = |p: Point3| {
@@ -168,7 +268,7 @@ impl OrbitCamera {
         let up = G3::new(u.x as f32, u.y as f32, u.z as f32);
         let view = look_at_rh(rel(self.eye()), rel(self.target), up);
         let near = (self.distance * 0.002).max(5.0) as f32;
-        let far = (self.distance * 200.0 + 2_000_000.0) as f32;
+        let far = self.far() as f32;
         let proj = if self.parallel {
             // Same framing as the perspective view at the target distance.
             let h = (self.distance * (self.fov_y * 0.5).tan()) as f32;
@@ -177,6 +277,99 @@ impl OrbitCamera {
             perspective_rh(self.fov_y as f32, aspect.max(0.01), near, far)
         };
         proj * view
+    }
+}
+
+/// Eye height above the picked point for Position Camera, mm (ADR 0035 §5).
+pub const EYE_HEIGHT: f64 = 1600.0;
+/// Target distance after Position Camera without a look-at point, mm.
+const POSITION_DISTANCE: f64 = 5000.0;
+/// Shortest target distance after Position Camera, mm.
+const POSITION_DISTANCE_MIN: f64 = 500.0;
+/// Look Around turn per dragged point, radians.
+const LOOK_RAD_PER_POINT: f64 = 0.004;
+/// A view held this long (seconds) before it changes goes into Previous.
+const SETTLE_SECS: f64 = 0.4;
+/// Views Previous can step back through.
+const HISTORY_MAX: usize = 50;
+
+/// A SketchUp camera tool; while one runs it takes the viewport's primary
+/// button, Esc ends it (ADR 0030 §8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraTool {
+    /// Drag a rectangle to fill the view with it.
+    ZoomWindow,
+    /// Click where to stand, or drag from there to where to look.
+    PositionCamera,
+    /// Drag to walk: up / down goes ahead / back, left / right turns.
+    Walk,
+    /// Drag to turn the view about the eye.
+    LookAround,
+}
+
+impl CameraTool {
+    /// The prompt shown while the tool runs.
+    pub fn prompt(self) -> &'static str {
+        match self {
+            CameraTool::ZoomWindow => "Zoom Window: drag a rectangle to zoom to · Esc ends",
+            CameraTool::PositionCamera => {
+                "Position Camera: click where to stand, or drag from there to where to look · Esc ends"
+            }
+            CameraTool::Walk => {
+                "Walk: drag up / down to walk, left / right to turn · Shift: sidestep and rise · Ctrl: run · Esc ends"
+            }
+            CameraTool::LookAround => "Look Around: drag to look around · Esc ends",
+        }
+    }
+}
+
+/// The running camera tool and the views Previous goes back to.
+#[derive(Debug, Clone, Default)]
+pub struct CameraTools {
+    /// The running camera tool.
+    pub tool: Option<CameraTool>,
+    /// Earlier views, oldest first.
+    back: Vec<OrbitCamera>,
+    /// The latest view seen and since when (seconds).
+    still: Option<(OrbitCamera, f64)>,
+    /// Where the primary button went down for the running tool: screen
+    /// point and the model point under it.
+    pub press: Option<([f32; 2], Option<Point3>)>,
+}
+
+impl CameraTools {
+    /// Note the camera at time `now` (seconds): a view held for
+    /// [`SETTLE_SECS`] before it changed is remembered, so one orbit, zoom
+    /// or tool use is one step back.
+    pub fn observe(&mut self, cam: &OrbitCamera, now: f64) {
+        match &self.still {
+            Some((c, _)) if c.same_view(cam) => return,
+            Some((c, since)) if now - since >= SETTLE_SECS => {
+                if self.back.len() == HISTORY_MAX {
+                    self.back.remove(0);
+                }
+                self.back.push(c.clone());
+            }
+            _ => {}
+        }
+        self.still = Some((cam.clone(), now));
+    }
+
+    /// Is there a view to go back to?
+    pub fn has_previous(&self) -> bool {
+        !self.back.is_empty()
+    }
+
+    /// Previous view: put `cam` back in the view before the last change
+    /// (projection and field of view included). `false` when there is none.
+    pub fn previous(&mut self, cam: &mut OrbitCamera) -> bool {
+        let Some(p) = self.back.pop() else {
+            return false;
+        };
+        let since = self.still.as_ref().map_or(0.0, |s| s.1);
+        *cam = p.clone();
+        self.still = Some((p, since));
+        true
     }
 }
 
@@ -219,7 +412,6 @@ fn orthographic_rh(hw: f32, hh: f32, near: f32, far: f32) -> Mat4 {
 #[derive(Debug, Clone, Copy)]
 pub struct FrameCamera {
     pub view_proj: Mat4,
-    pub inv_view_proj: Mat4,
     pub origin: Point3,
     /// Viewport rect in egui points: min x, min y, width, height.
     pub rect: [f32; 4],
@@ -230,6 +422,12 @@ pub struct FrameCamera {
     tan_half_fov: f64,
     /// Half the view height (mm) in parallel projection.
     parallel_half_height: Option<f64>,
+    /// Unit screen right and up directions, model space.
+    right: Vec3,
+    up: Vec3,
+    /// How far behind the eye parallel rays start (mm): the far distance,
+    /// so a parallel view has no near clip in front of the model.
+    behind: f64,
 }
 
 impl FrameCamera {
@@ -237,9 +435,9 @@ impl FrameCamera {
         let vp = cam.view_proj(origin, rect[2] / rect[3].max(1.0));
         let eye = cam.eye();
         let tan_half_fov = (cam.fov_y * 0.5).tan();
+        let (right, up, _) = cam.axes();
         FrameCamera {
             view_proj: vp,
-            inv_view_proj: vp.inverse(),
             origin,
             rect,
             eye,
@@ -249,23 +447,37 @@ impl FrameCamera {
                 .unwrap_or(-Vec3::Z),
             tan_half_fov,
             parallel_half_height: cam.parallel.then_some(cam.distance * tan_half_fov),
+            right,
+            up,
+            behind: cam.far(),
         }
     }
 
-    /// Picking ray through a screen position (egui points).
+    /// Picking ray through a screen position (egui points), in `f64` from
+    /// the camera: from the eye in perspective; in parallel projection
+    /// along the view from the far distance behind the eye. The one ray
+    /// function of picking, snapping and the edit handles.
     pub fn ray(&self, pos: [f32; 2]) -> Ray {
-        let nx = (pos[0] - self.rect[0]) / self.rect[2] * 2.0 - 1.0;
-        let ny = 1.0 - (pos[1] - self.rect[1]) / self.rect[3] * 2.0;
-        let un = |z: f32| {
-            let p = self.inv_view_proj * Vec4::new(nx, ny, z, 1.0);
-            let p = p / p.w;
-            self.origin + Vec3::new(p.x as f64, p.y as f64, p.z as f64)
-        };
-        let a = un(0.0);
-        let b = un(1.0);
-        Ray {
-            origin: a,
-            dir: (b - a).normalize().unwrap_or(-UnitVec3::Z),
+        let (w, h) = (
+            f64::from(self.rect[2]).max(1.0),
+            f64::from(self.rect[3]).max(1.0),
+        );
+        let nx = f64::from(pos[0] - self.rect[0]) / w * 2.0 - 1.0;
+        let ny = 1.0 - f64::from(pos[1] - self.rect[1]) / h * 2.0;
+        let dir = |v: Vec3| v.normalize().unwrap_or(-UnitVec3::Z);
+        match self.parallel_half_height {
+            Some(hh) => Ray {
+                origin: self.eye + self.right * (nx * hh * w / h) + self.up * (ny * hh)
+                    - self.forward * self.behind,
+                dir: dir(self.forward),
+            },
+            None => {
+                let t = self.tan_half_fov;
+                Ray {
+                    origin: self.eye,
+                    dir: dir(self.forward + self.right * (nx * t * w / h) + self.up * (ny * t)),
+                }
+            }
         }
     }
 }
@@ -590,5 +802,328 @@ mod tests {
         // Off to the side: nothing.
         let far = cam.target + d.cross(Vec3::Z) * 10_000_000.0;
         assert!(fc.clip_segment(far, far + Vec3::Z * 100.0, 10.0).is_none());
+    }
+    #[test]
+    fn switching_projection_keeps_target_and_visible_height() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let persp = OrbitCamera::default();
+        let ortho = OrbitCamera {
+            parallel: true,
+            ..persp.clone()
+        };
+        let (r, u, _) = persp.axes();
+        let o = Point3::ORIGIN;
+        let (fp, fo) = (
+            FrameCamera::new(&persp, o, rect),
+            FrameCamera::new(&ortho, o, rect),
+        );
+        // On the target's depth plane, points land on the same pixels.
+        for p in [
+            persp.target,
+            persp.target + r * 3000.0,
+            persp.target + u * 2500.0 - r * 4000.0,
+        ] {
+            let (a, b) = (fp.project(p).expect("p"), fo.project(p).expect("o"));
+            assert!(
+                (a[0] - b[0]).abs() < 0.05 && (a[1] - b[1]).abs() < 0.05,
+                "{a:?} {b:?}"
+            );
+        }
+        // The same length per point at the target.
+        let (a, b) = (
+            fp.mm_per_point(persp.target).expect("p"),
+            fo.mm_per_point(persp.target).expect("o"),
+        );
+        assert!((a / b - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parallel_rays_pick_a_face_5_km_out_and_behind_the_eye() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let target = Point3::new(5_000_000.0, -5_000_000.0, 3000.0);
+        let mut cam = OrbitCamera {
+            parallel: true,
+            target,
+            distance: 8000.0,
+            ..Default::default()
+        };
+        let origin = Point3::new(5_000_000.0, -5_000_000.0, 0.0);
+        let tri = [
+            target + Vec3::new(-2000.0, -2000.0, 0.0),
+            target + Vec3::new(2000.0, -2000.0, 0.0),
+            target + Vec3::new(0.0, 2000.0, 0.0),
+        ];
+        for pitch in [30.0f64, 89.9] {
+            cam.pitch = pitch.to_radians();
+            let fc = FrameCamera::new(&cam, origin, rect);
+            let p = target + Vec3::new(300.0, -400.0, 0.0);
+            let s = fc.project(p).expect("on screen");
+            let ray = fc.ray(s);
+            let t = ferro_snap::ray_triangle(&ray, &tri).expect("the face is hit");
+            assert!(
+                ray.at(t).distance_to(p) < 1.0,
+                "{pitch}: {}",
+                ray.at(t).distance_to(p)
+            );
+            // Every ray is along the view.
+            let other = fc.ray([10.0, 590.0]);
+            assert!(other.dir.dot(ray.dir) > 1.0 - 1e-12);
+            // No near clip: a point behind the eye is still in front of the ray.
+            let behind = cam.eye() + (cam.eye() - cam.target) * 3.0;
+            let s = fc.project(behind).expect("behind the eye, still drawn");
+            let r = fc.ray(s);
+            assert!(r.param_of(behind) > 0.0);
+            assert!(r.at(r.param_of(behind)).distance_to(behind) < 1.0);
+        }
+        // Perspective: the ray starts at the eye and passes through p.
+        cam.parallel = false;
+        cam.pitch = 0.5;
+        let fc = FrameCamera::new(&cam, origin, rect);
+        let s = fc.project(tri[0]).expect("corner");
+        let r = fc.ray(s);
+        assert!(r.origin.distance_to(cam.eye()) < 1e-6);
+        assert!(r.at(r.param_of(tri[0])).distance_to(tri[0]) < 1.0);
+    }
+
+    #[test]
+    fn orthographic_zoom_keeps_the_point_under_the_cursor() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let mut cam = OrbitCamera {
+            parallel: true,
+            ..Default::default()
+        };
+        let focus = Point3::new(6000.0, -1000.0, 1500.0);
+        let before = FrameCamera::new(&cam, Point3::ORIGIN, rect)
+            .project(focus)
+            .expect("on screen");
+        for factor in [1.5, 0.5, 3.0] {
+            cam.zoom(factor, Some(focus));
+            let s = FrameCamera::new(&cam, Point3::ORIGIN, rect)
+                .project(focus)
+                .expect("on screen");
+            assert!(
+                (s[0] - before[0]).abs() < 0.05 && (s[1] - before[1]).abs() < 0.05,
+                "{s:?}"
+            );
+        }
+    }
+
+    /// Right, up and forward (eye to target) of `c`.
+    fn basis(c: &OrbitCamera) -> (Vec3, Vec3, Vec3) {
+        let (r, u, back) = c.axes();
+        (r, u, -back)
+    }
+
+    fn near_pt(a: Point3, b: Point3, tol: f64) -> bool {
+        a.distance_to(b) < tol
+    }
+
+    #[test]
+    fn zoom_window_frames_the_rectangle_in_both_projections() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        for parallel in [false, true] {
+            let mut cam = OrbitCamera {
+                parallel,
+                ..Default::default()
+            };
+            let fc = FrameCamera::new(&cam, Point3::ORIGIN, rect);
+            // A point on the target's depth plane, right of and above centre.
+            let (r, u, _) = basis(&cam);
+            let p = cam.target + r * 3000.0 + u * 1500.0;
+            let s = fc.project(p).expect("on screen");
+            let (a, b) = ([s[0] - 40.0, s[1] - 30.0], [s[0] + 40.0, s[1] + 30.0]);
+            let d0 = cam.distance;
+            // The window's top-right corner on the target's depth plane.
+            let ray = fc.ray([b[0], a[1]]);
+            let (_, _, f) = basis(&cam);
+            let t = (p - ray.origin).dot(f) / ray.dir.as_vec().dot(f);
+            let corner = ray.at(t);
+            assert!(cam.zoom_window(rect, a, b, None));
+            // Its centre is the new target; 80 × 60 of 800 × 600 is a tenth.
+            assert!(near_pt(cam.target, p, 1.0), "{parallel}: {:?}", cam.target);
+            assert!((cam.distance / (d0 * 0.1) - 1.0).abs() < 1e-4);
+            // The centre lands on the viewport's centre, the corner on its corner.
+            let fc = FrameCamera::new(&cam, Point3::ORIGIN, rect);
+            let q = fc.project(p).expect("centre");
+            assert!(
+                (q[0] - 400.0).abs() < 0.5 && (q[1] - 300.0).abs() < 0.5,
+                "{q:?}"
+            );
+            let q = fc.project(corner).expect("corner");
+            assert!(
+                (q[0] - 800.0).abs() < 1.0 && q[1].abs() < 1.0,
+                "{parallel}: {q:?}"
+            );
+        }
+        // Degenerate: a line or a point is not a window; the camera stays.
+        let mut cam = OrbitCamera::default();
+        let before = cam.clone();
+        assert!(!cam.zoom_window(rect, [10.0, 10.0], [200.0, 10.0], None));
+        assert!(!cam.zoom_window([0.0, 0.0, 0.0, 600.0], [1.0, 1.0], [9.0, 9.0], None));
+        assert!(cam.same_view(&before));
+        // Tolerance edge: a tiny window stops at the closest zoom.
+        assert!(cam.zoom_window(rect, [400.0, 300.0], [401.0, 301.0], None));
+        assert!((cam.distance - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn zoom_window_frames_the_surface_under_its_centre() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        for parallel in [false, true] {
+            let mut cam = OrbitCamera {
+                parallel,
+                ..Default::default()
+            };
+            let fc = FrameCamera::new(&cam, Point3::ORIGIN, rect);
+            // A surface point a third of the way from the eye to the target
+            // depth, seen at (500, 250); a point 1 m right of it.
+            let ray = fc.ray([500.0, 250.0]);
+            let (r, _, f) = basis(&cam);
+            let t = (cam.distance / 3.0) / ray.dir.as_vec().dot(f);
+            let p = ray.at(t);
+            let side = p + r * 1000.0;
+            let s = fc.project(side).expect("side");
+            // The window reaches exactly to `side` on the right.
+            let half = s[0] - 500.0;
+            let (a, b) = (
+                [500.0 - half, 250.0 - half * 0.75],
+                [500.0 + half, 250.0 + half * 0.75],
+            );
+            assert!(cam.zoom_window(rect, a, b, Some(p)));
+            assert!(near_pt(cam.target, p, 1e-6));
+            let fc = FrameCamera::new(&cam, Point3::ORIGIN, rect);
+            let q = fc.project(p).expect("centre");
+            assert!(
+                (q[0] - 400.0).abs() < 0.5 && (q[1] - 300.0).abs() < 0.5,
+                "{q:?}"
+            );
+            let q = fc.project(side).expect("side");
+            assert!((q[0] - 800.0).abs() < 2.0, "{parallel}: {q:?}");
+        }
+        // Degenerate: a focus behind the eye falls back to the target depth.
+        let mut cam = OrbitCamera::default();
+        let behind = cam.eye() + (cam.eye() - cam.target);
+        let d0 = cam.distance;
+        assert!(cam.zoom_window(rect, [300.0, 200.0], [500.0, 400.0], Some(behind)));
+        // 200 × 200 of 800 × 600: a third of the height.
+        assert!((cam.distance / (d0 / 3.0) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn look_around_turns_about_the_eye() {
+        let mut cam = OrbitCamera::default();
+        let eye = cam.eye();
+        let (r0, _, f0) = basis(&cam);
+        cam.look_around(50.0, 0.0);
+        assert!(near_pt(cam.eye(), eye, 1e-6));
+        // Dragging right looks right.
+        let (_, _, f) = basis(&cam);
+        assert!(f.dot(r0) > 0.0, "{f:?}");
+        // Dragging up looks up; the pitch stops short of straight up.
+        let up0 = f.z;
+        cam.look_around(0.0, -50.0);
+        assert!(basis(&cam).2.z > up0);
+        cam.look_around(0.0, -1.0e6);
+        assert!(near_pt(cam.eye(), eye, 1e-6));
+        assert!(cam.pitch >= -1.55 - 1e-12);
+        assert!(f0.dot(basis(&cam).2) < 1.0);
+    }
+
+    #[test]
+    fn walk_moves_the_eye_level_and_turns() {
+        let mut cam = OrbitCamera::default();
+        let eye = cam.eye();
+        let (_, _, f) = basis(&cam);
+        let level = Vec3::new(f.x, f.y, 0.0).normalize().unwrap().as_vec();
+        cam.walk(1000.0, 0.0, 0.0, 0.0);
+        let moved = cam.eye() - eye;
+        assert!((moved.dot(level) - 1000.0).abs() < 1e-6);
+        assert!(moved.z.abs() < 1e-9, "walking keeps the eye height");
+        // Sidestep right and rise.
+        let eye = cam.eye();
+        let (r, _, _) = basis(&cam);
+        cam.walk(0.0, 500.0, 200.0, 0.0);
+        let moved = cam.eye() - eye;
+        assert!((moved.dot(r) - 500.0).abs() < 1e-6 && (moved.z - 200.0).abs() < 1e-9);
+        // Turning left keeps the eye and turns counter-clockwise.
+        let eye = cam.eye();
+        let yaw = cam.yaw;
+        cam.walk(0.0, 0.0, 0.0, 0.1);
+        assert!(near_pt(cam.eye(), eye, 1e-6) && (cam.yaw - yaw - 0.1).abs() < 1e-12);
+        // Straight down (Top view) still walks level, along the screen's up.
+        let mut top = OrbitCamera::default();
+        top.set_view(-90.0, 89.9);
+        let e = top.eye();
+        top.walk(1000.0, 0.0, 0.0, 0.0);
+        let m = top.eye() - e;
+        assert!(m.z.abs() < 1e-9 && (m.length() - 1000.0).abs() < 1e-6);
+        assert!(m.dot(basis(&top).1) > 0.0);
+    }
+
+    #[test]
+    fn position_camera_stands_at_the_eye_and_looks() {
+        let mut cam = OrbitCamera {
+            parallel: true,
+            ..Default::default()
+        };
+        let stand = Point3::new(5_000_000.0, -3000.0, 0.0) + Vec3::Z * EYE_HEIGHT;
+        cam.position(stand, None);
+        assert!(!cam.parallel, "position camera is perspective");
+        assert!(near_pt(cam.eye(), stand, 1e-6));
+        assert!(cam.pitch.abs() < 1e-12, "looks level");
+        // Drag: looks at the second point, from the eye.
+        let look = Point3::new(5_004_000.0, 0.0, 0.0);
+        cam.position(stand, Some(look));
+        assert!(near_pt(cam.eye(), stand, 1e-6));
+        let want = (look - stand).normalize().unwrap().as_vec();
+        assert!(basis(&cam).2.dot(want) > 1.0 - 1e-9);
+        assert!(near_pt(cam.target, look, 1e-6));
+        // Degenerate: looking at the eye itself keeps the direction, level.
+        let yaw = cam.yaw;
+        cam.position(stand, Some(stand));
+        assert!((cam.yaw - yaw).abs() < 1e-12 && cam.pitch.abs() < 1e-12);
+        // Close look-at points keep a usable orbit distance.
+        cam.position(stand, Some(stand + Vec3::X * 10.0));
+        assert!(cam.distance >= 500.0 && near_pt(cam.eye(), stand, 1e-6));
+    }
+
+    #[test]
+    fn previous_steps_back_through_settled_views() {
+        let mut t = CameraTools::default();
+        let mut cam = OrbitCamera::default();
+        let a = cam.clone();
+        t.observe(&cam, 0.0);
+        assert!(!t.has_previous());
+        // One zoom gesture over many frames is one step.
+        for k in 1..10 {
+            cam.zoom(1.05, None);
+            t.observe(&cam, 1.0 + f64::from(k) * 0.016);
+        }
+        let b = cam.clone();
+        // Held, then orbited: b is remembered too.
+        cam.orbit(30.0, 0.0);
+        t.observe(&cam, 3.0);
+        cam.parallel = true;
+        t.observe(&cam, 3.01);
+        assert!(t.previous(&mut cam));
+        assert!(cam.same_view(&b), "back to b");
+        t.observe(&cam, 3.1);
+        assert!(t.previous(&mut cam));
+        assert!(cam.same_view(&a), "then a");
+        t.observe(&cam, 3.2);
+        assert!(!t.previous(&mut cam), "nothing before a");
+        assert!(cam.same_view(&a));
+        // The history is bounded.
+        let mut t = CameraTools::default();
+        let mut cam = OrbitCamera::default();
+        for k in 0..200 {
+            cam.orbit(1.0, 0.0);
+            t.observe(&cam, f64::from(k));
+        }
+        let mut n = 0;
+        while t.previous(&mut cam) {
+            n += 1;
+        }
+        assert_eq!(n, HISTORY_MAX);
     }
 }

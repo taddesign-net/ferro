@@ -15,6 +15,7 @@ use super::ribbon::RibbonTab;
 use super::tool_strip;
 use crate::app::FerroApp;
 use crate::app_settings::OrbitStyle;
+use crate::camera::CameraTool;
 use crate::keymap::{KeyScheme, Target};
 use eframe::egui;
 use ferro_core::model::DisplayStyle;
@@ -111,6 +112,10 @@ pub enum AppCommand {
     FlipAlong(u8),
     /// *Reset Axes*: the active view's axis frame back to the model axes.
     ResetAxes,
+    /// A SketchUp camera tool (ADR 0030 §8).
+    Camera(CameraTool),
+    /// *Previous*: the view before the last orbit, pan, zoom or camera tool.
+    PreviousView,
 }
 
 /// The selected MEP curves, in id order.
@@ -210,6 +215,8 @@ impl AppCommand {
             C::Marketplace => 47,
             C::FlipAlong(_) => 48,
             C::ResetAxes => 49,
+            C::Camera(_) => 50,
+            C::PreviousView => 51,
         }
     }
 
@@ -262,6 +269,7 @@ impl AppCommand {
             C::ProjectParameters,
             C::Marketplace,
             C::ResetAxes,
+            C::PreviousView,
         ];
         v.extend(
             [
@@ -286,6 +294,15 @@ impl AppCommand {
             .map(C::Renovate),
         );
         v.extend([0, 1, 2].map(C::FlipAlong));
+        v.extend(
+            [
+                CameraTool::ZoomWindow,
+                CameraTool::PositionCamera,
+                CameraTool::Walk,
+                CameraTool::LookAround,
+            ]
+            .map(C::Camera),
+        );
         v
     }
 
@@ -313,6 +330,8 @@ impl AppCommand {
             ),
             C::CloseInactiveViews => ok_if(app.view_tabs().len() > 1, "Only one view is open"),
             C::TagAll => ok_if(app.active_view().is_some(), "Open a view first"),
+            C::Parallel => app.projection_locked().map_or(Ok(()), Err),
+            C::PreviousView => ok_if(app.camera_tools.has_previous(), "No earlier view"),
             _ => Ok(()),
         }
     }
@@ -329,6 +348,7 @@ impl AppCommand {
             C::DisplayStyle(s) => app.display_style() == s,
             C::Orbit(s) => app.settings.orbit_style == s,
             C::KeyScheme(s) => app.keymap.scheme == s,
+            C::Camera(t) => app.camera_tools.tool == Some(t),
             _ => false,
         }
     }
@@ -666,7 +686,9 @@ impl FerroApp {
             C::New3dView => self.new_3d_view(),
             C::ResetLayout => super::dock::reset_layout(self),
             C::ShowVoids => self.show_voids = !self.show_voids,
-            C::Parallel => self.camera.parallel = !self.camera.parallel,
+            C::Parallel => {
+                self.set_projection(!self.camera.parallel);
+            }
             C::StandardView(v) => {
                 let (yaw, pitch) = v.yaw_pitch();
                 self.camera.set_view(yaw, pitch);
@@ -706,6 +728,10 @@ impl FerroApp {
                 }
             }
             C::ResetAxes => self.reset_axes(),
+            C::Camera(t) => self.camera_tools.tool = Some(t),
+            C::PreviousView => {
+                self.camera_tools.previous(&mut self.camera);
+            }
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -1731,6 +1757,50 @@ pub const ENTRIES: &[RegistryEntry] = &[
             Icon::ZoomExtents,
             Target::ZoomExtents,
         )
+    },
+    RegistryEntry {
+        id: "zoom_window",
+        label: "Zoom Window",
+        icon: Icon::ZoomWindow,
+        tip: "Drag a rectangle to zoom to it (Revit Zoom in Region)",
+        run: App(A::Camera(CameraTool::ZoomWindow)),
+        aliases: &["ZR", "ZW"],
+        ..E
+    },
+    RegistryEntry {
+        id: "previous_view",
+        label: "Previous",
+        long: "Previous view",
+        icon: Icon::PreviousView,
+        tip: "Back to the view before the last orbit, pan, zoom or camera tool",
+        run: App(A::PreviousView),
+        aliases: &["ZP"],
+        ..E
+    },
+    RegistryEntry {
+        id: "position_camera",
+        label: "Position Camera",
+        icon: Icon::PositionCamera,
+        tip: "Click where to stand (eye 1600 mm above it), or drag from there to where to look; then Look Around",
+        run: App(A::Camera(CameraTool::PositionCamera)),
+        ..E
+    },
+    RegistryEntry {
+        id: "walk",
+        label: "Walk",
+        long: "Camera Walk",
+        icon: Icon::Walk,
+        tip: "Drag up / down to walk, left / right to turn; Shift sidesteps and rises, Ctrl runs",
+        run: App(A::Camera(CameraTool::Walk)),
+        ..E
+    },
+    RegistryEntry {
+        id: "look_around",
+        label: "Look Around",
+        icon: Icon::LookAround,
+        tip: "Drag to turn the view about the eye",
+        run: App(A::Camera(CameraTool::LookAround)),
+        ..E
     },
     RegistryEntry {
         id: "view_iso",
@@ -2833,6 +2903,8 @@ pub const RIBBON: &[TabLayout] = &[
                 "Navigate",
                 &[
                     Large("zoom_extents"),
+                    Stack(&["zoom_window", "previous_view"]),
+                    Stack(&["position_camera", "walk", "look_around"]),
                     Icons(&[
                         &["view_iso", "view_top", "view_front"],
                         &["view_right", "view_back", "view_left"],
