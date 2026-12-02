@@ -1,0 +1,378 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Axes"
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_line",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "direction": {
+     "x": 0,
+     "y": 1,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "axes"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "tool_active": "axes"
+  },
+  {
+   "do": "move",
+   "at": [
+    592,
+    452
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    592,
+    452
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    850,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    850,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    380
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "01-axes-green-pick"
+  },
+  {
+   "do": "click",
+   "at": [
+    700,
+    380
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "Modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "rectangle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "tool_active": "rectangle"
+  },
+  {
+   "do": "move",
+   "at": [
+    640,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    640,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    820,
+    560
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-rectangle-on-turned-axes"
+  },
+  {
+   "do": "click",
+   "at": [
+    820,
+    560
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Rectangle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:massing"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": [
+    955,
+    85
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "03a-tools-reset-axes"
+  },
+  {
+   "do": "click_registry",
+   "id": "reset_axes"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "rectangle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    900,
+    600
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click",
+   "at": [
+    900,
+    600
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "move",
+   "at": [
+    1000,
+    650
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "03-rectangle-after-reset"
+  },
+  {
+   "do": "click",
+   "at": [
+    1000,
+    650
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Rectangle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "line"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "tool_active": "line"
+  },
+  {
+   "do": "move",
+   "at": [
+    762,
+    428
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "04-line-cursor-near-reference-line"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

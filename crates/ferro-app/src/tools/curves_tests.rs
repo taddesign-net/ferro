@@ -46,6 +46,7 @@ impl H {
             editing: None,
             sub: &[],
             connector: None,
+            frame: None,
         }
     }
     fn snap(p: Point3, kind: SnapKind, element: Option<ElementId>) -> SnapResult {
@@ -129,6 +130,7 @@ fn describe(ev: &ToolEvent) -> String {
         ToolEvent::Select(_) => "Select".into(),
         ToolEvent::Section(_) => "Section".into(),
         ToolEvent::SetMaterial(_) => "SetMaterial".into(),
+        ToolEvent::Axes(_) => "Axes".into(),
     }
 }
 

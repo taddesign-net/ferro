@@ -88,6 +88,7 @@ impl H {
             editing: None,
             sub: &[],
             connector,
+            frame: None,
         }
     }
     /// A click on empty ground at (x, y): the method's plane decides z.
