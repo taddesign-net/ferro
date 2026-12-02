@@ -1326,11 +1326,14 @@ The `exercise` step of a UI script (ADR 0023): click every registry entry of one
 
 ### `ferro_app::ui_script::hold`
 
-A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then `move` drags and `key` / `text` reach the tool while held, then `release`.
+A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then `move` drags and `key` / `text` reach the tool while held, then `release`. Modifier keys a script holds (`hold` ... `unhold`) stay down across steps the same way.
 
 - struct `Held` — The button held down, its modifiers and the `press` step's number.
-- struct `Hold` — The script's pointer: its last position and the held button, if any.
+- struct `Hold` — The script's pointer: its last position, the held button and the held
 - fn `Hold::held` — The held button, if any.
+- fn `Hold::hold_keys` — Step `step` holds modifiers `m` down until `unhold`.
+- fn `Hold::unhold_keys` — Let go of the held modifier keys (a held button keeps its own).
+- fn `Hold::with_keys` — `frames` with the held modifier keys added to every button, key and
 - fn `Hold::note` — Record where `frames` leave the pointer.
 - fn `Hold::press` — Step `step` presses `b` at `p` and keeps it held.
 - fn `Hold::move_to` — Move the pointer to `p` in `frames` equal steps (default: one, or
@@ -1338,6 +1341,7 @@ A mouse button a script holds across steps (ADR 0023 amendment 2): `press`, then
 - fn `Hold::blocks` — Why step kind `kind` cannot run while a button is held, if it cannot:
 - fn `Hold::keep_mods` — `frames` of a key step, with the held modifiers set again where the
 - fn `Hold::left_held` — The failure when the script ends with a button held.
+- fn `Hold::left_keys` — The failure when the script ends with modifier keys held, and the
 
 ### `ferro_app::ui_script::step`
 
