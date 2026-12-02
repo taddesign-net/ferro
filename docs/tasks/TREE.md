@@ -1187,6 +1187,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - lane → M7-7.3.13.1 drawing-tools: family placement tool (blocked: M7-7.3.12, M7-7.13.8; leaf under M7-7.3.13) · verify: families
   - [ ] M7-20.6 drawing-tools: foundation drawing methods (isolated: click and at grid intersections; wall: pick walls; slab: sketch / pick walls), their Ribbon rows become tools (app-ui reviews); tools snap to reference planes (M7-7.10.3) (blocked: M7-7.3.13.1) · verify: qa-release
     - accept: `cargo test -p ferro-app method_tests`; ui-run: a window over grids places one isolated foundation per intersection; picking 4 walls gives 4 wall foundations; a line snaps to a reference plane
+    - note (2026-12-03, coordinator, Brain confirmed): "(blocked: M7-7.3.13.1)" is lane order only (same `tools/**` files), not a code dependency; M7-20.6 may start before M7-7.3.13.1, which then rebases on it
 
 - [ ] **M7-21 Properties: "Flip hand" has no checkbox on doors and windows** (bug; "Flip facing" on the same instance shows one) · app-ui · verify: qa-release · not assigned yet
   - context: the `FAMILY_INSTANCE` rows in `crates/ferro-app/src/ui/property_grid.rs` declare both flips the same way (`RowValue::Bool`, edited through `set_family_instance`), see commit 7b11180 on branch `m7/app-ui-property-grid-tests` (door / window rows edited through `set_opening`); `FamilyInstance.flip_hand` skips serialising when false, like `flip_facing`
