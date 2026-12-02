@@ -310,6 +310,8 @@ pub fn list() -> Vec<Value> {
             json!({"target": id("Form to grow"), "other": id("Form to add"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
         tool("intersect_forms", "Intersect two Forms (solid boolean intersection): the target becomes what lies in both. Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Returns lineage and faces as unite_forms. Fails with ferro.kernel.empty_result when they do not overlap.",
             json!({"target": id("Form to trim"), "other": id("Form to intersect with"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
+        tool("outer_shell", "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
+            json!({"target": id("Form to keep the outer shell of"), "other": id("Optional Form to add first"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target"]),
         // Worksets (ADR 0020 §2).
         tool("create_workset", "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",
             json!({"name": {"type":"string"}, "visible_by_default": {"type":"boolean","description":"Shown in views that do not override it (default true)"}}), &["name"]),
@@ -1908,6 +1910,36 @@ mod tests {
         .expect("handled")
         .unwrap_err();
         assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
+    }
+
+    /// `outer_shell` on one Form needs no kernel: a plain box keeps its
+    /// faces; the same Form twice fails.
+    #[test]
+    fn outer_shell_cleans_one_form_without_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "2m", "depth": "2m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let r = ok(&mut s, "outer_shell", json!({"target": id}));
+        assert_eq!(r["result"]["element"], id, "{r}");
+        assert_eq!(r["result"]["other_deleted"], false, "{r}");
+        assert_eq!(
+            r["result"]["lineage"]["kept"].as_array().map(Vec::len),
+            Some(6),
+            "{r}"
+        );
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "outer_shell",
+            &json!({"target": id, "other": id}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(e["failures"][0]["code"], "ferro.ops.same_element", "{e}");
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block
