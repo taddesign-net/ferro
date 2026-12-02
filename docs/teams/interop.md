@@ -50,6 +50,7 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
   - Derived data of rewritten elements is filled after assembly (`migrate::after_load`) for those elements only. A full regeneration without a kernel would drop the `cut` rows of walls.
   - A value equal to 0 is not a value equal to the default. Basic Window's offset defaults to 900, so a window with sill 0 must store `ferro.family.offset` = 0. Omit a value only when it equals the family default (found by bim-model in M7-20.3).
   - Opening a `.fro` rewrites SQLite header bytes (WAL). A test that a failed load left the file alone compares the data, not the bytes.
+  - Doors and windows are no longer `ElementBody::Opening`. Every reader that matched on `Opening` silently lost them: the IFC writer kept `IfcDoor` / `IfcWindow` but dropped their `IfcOpeningElement`, `IfcRelVoidsElement` and `IfcRelFillsElement`. Read doors and windows only through `model::opening::{opening_kind, opening_size}`, and test the void and fill counts, not just the door count. Test fixtures must look up ids (`create_opening` now adds family and type elements, so later ids shift).
 - M5-6.1 (found on `m7/wave5`): after M7-20.4, `create_opening` makes a door `FamilyInstance`, but `ferro-revit` import still matched only `ElementBody::Opening`. Every re-import re-sent the doors as changed, and a door deleted in Revit stayed in Ferro. Read doors and windows through `model::opening::{opening_kind, opening_size}`, never by body. Run `cargo test -p ferro-revit` after any format migration.
 
 ## Interfaces

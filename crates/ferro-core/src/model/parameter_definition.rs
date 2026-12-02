@@ -58,32 +58,83 @@ impl ParameterDataType {
 }
 
 /// Where a parameter is shown in the properties panel (Revit: `GroupTypeId`).
+/// Variants are declared in the palette's display order (ADR 0029 §2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ParameterGroup {
     Constraints,
-    Dimensions,
-    IdentityData,
+    /// Build-up and construction data (Revit "Construction").
+    Construction,
+    /// Display settings (Revit "Graphics").
+    Graphics,
+    /// Text settings of annotation types (Revit "Text").
+    Text,
     Materials,
+    Dimensions,
+    Structural,
+    /// Mechanical, electrical and plumbing data (Revit "Mechanical").
+    Mep,
     /// Energy and building physics (U-value, conductivity…).
     Analysis,
-    Structural,
+    IdentityData,
+    /// Phase Created / Phase Demolished (Revit "Phasing").
+    Phasing,
     /// Anything else (Revit "Other" / Data).
     #[default]
     Data,
 }
 
 impl ParameterGroup {
+    /// Every group, in the palette's display order.
+    pub const ALL: [ParameterGroup; 12] = [
+        ParameterGroup::Constraints,
+        ParameterGroup::Construction,
+        ParameterGroup::Graphics,
+        ParameterGroup::Text,
+        ParameterGroup::Materials,
+        ParameterGroup::Dimensions,
+        ParameterGroup::Structural,
+        ParameterGroup::Mep,
+        ParameterGroup::Analysis,
+        ParameterGroup::IdentityData,
+        ParameterGroup::Phasing,
+        ParameterGroup::Data,
+    ];
+
+    /// Group title as Revit's Properties palette shows it (English UI text,
+    /// translated by the app), e.g. `"Identity Data"`, `"Other"` for `Data`.
+    pub fn label(self) -> &'static str {
+        match self {
+            ParameterGroup::Constraints => "Constraints",
+            ParameterGroup::Construction => "Construction",
+            ParameterGroup::Graphics => "Graphics",
+            ParameterGroup::Text => "Text",
+            ParameterGroup::Materials => "Materials and Finishes",
+            ParameterGroup::Dimensions => "Dimensions",
+            ParameterGroup::Structural => "Structural",
+            ParameterGroup::Mep => "Mechanical",
+            ParameterGroup::Analysis => "Energy Analysis",
+            ParameterGroup::IdentityData => "Identity Data",
+            ParameterGroup::Phasing => "Phasing",
+            ParameterGroup::Data => "Other",
+        }
+    }
+
     /// Name of the Revit `GroupTypeId` property, e.g. `"Geometry"` for
     /// dimensions (Revit shows it as "Dimensions").
     pub fn revit_group(self) -> &'static str {
         match self {
             ParameterGroup::Constraints => "Constraints",
-            ParameterGroup::Dimensions => "Geometry",
-            ParameterGroup::IdentityData => "IdentityData",
+            ParameterGroup::Construction => "Construction",
+            ParameterGroup::Graphics => "Graphics",
+            ParameterGroup::Text => "Text",
             ParameterGroup::Materials => "Materials",
-            ParameterGroup::Analysis => "EnergyAnalysis",
+            ParameterGroup::Dimensions => "Geometry",
             ParameterGroup::Structural => "Structural",
+            ParameterGroup::Mep => "Mechanical",
+            ParameterGroup::Analysis => "EnergyAnalysis",
+            ParameterGroup::IdentityData => "IdentityData",
+            ParameterGroup::Phasing => "Phasing",
             ParameterGroup::Data => "Data",
         }
     }
@@ -327,6 +378,73 @@ mod tests {
         }
         assert!(!builtin_definition(keys::COMMENTS).unwrap().read_only);
         assert!(builtin_definition("acme.x.y").is_none());
+    }
+
+    #[test]
+    fn parameter_groups_have_labels_tags_and_revit_names() {
+        let mut all = ParameterGroup::ALL.to_vec();
+        all.sort();
+        assert_eq!(all, ParameterGroup::ALL, "ALL is in declaration order");
+        all.dedup();
+        assert_eq!(all.len(), ParameterGroup::ALL.len());
+        for g in ParameterGroup::ALL {
+            let label = g.label();
+            assert!(!label.is_empty() && !label.contains(['.', '_']), "{g:?}");
+            assert!(!g.revit_group().is_empty(), "{g:?}");
+        }
+        assert_eq!(ParameterGroup::Data.label(), "Other");
+        assert_eq!(ParameterGroup::Materials.label(), "Materials and Finishes");
+        assert_eq!(ParameterGroup::Mep.revit_group(), "Mechanical");
+        let tags = [
+            (ParameterGroup::Construction, "construction"),
+            (ParameterGroup::Graphics, "graphics"),
+            (ParameterGroup::Phasing, "phasing"),
+            (ParameterGroup::Text, "text"),
+            (ParameterGroup::Mep, "mep"),
+            (ParameterGroup::IdentityData, "identity_data"),
+            (ParameterGroup::Data, "data"),
+        ];
+        for (g, tag) in tags {
+            let s = serde_json::to_string(&g).unwrap();
+            assert_eq!(s, format!("\"{tag}\""));
+            assert_eq!(serde_json::from_str::<ParameterGroup>(&s).unwrap(), g);
+        }
+    }
+
+    #[test]
+    fn old_parameter_definition_json_still_loads() {
+        // Shape written before ADR 0029 (only the first seven groups existed).
+        for (tag, g) in [
+            ("constraints", ParameterGroup::Constraints),
+            ("dimensions", ParameterGroup::Dimensions),
+            ("identity_data", ParameterGroup::IdentityData),
+            ("materials", ParameterGroup::Materials),
+            ("analysis", ParameterGroup::Analysis),
+            ("structural", ParameterGroup::Structural),
+            ("data", ParameterGroup::Data),
+        ] {
+            let json = format!(
+                r#"{{"uid":"{}","key":"acme.x.y","data_type":"text","group":"{tag}"}}"#,
+                ParameterDefinition::uid_for_key("acme.x.y")
+            );
+            let d: ParameterDefinition = serde_json::from_str(&json).unwrap();
+            assert_eq!(d.group, g, "{tag}");
+        }
+    }
+
+    #[test]
+    fn every_builtin_definition_has_a_named_group() {
+        for d in builtin_definitions() {
+            assert_ne!(d.group, ParameterGroup::Data, "{} falls into Other", d.key);
+        }
+        let group = |k| builtin_definition(k).unwrap().group;
+        assert_eq!(group(keys::MARK), ParameterGroup::IdentityData);
+        assert_eq!(group(keys::MATERIAL), ParameterGroup::Materials);
+        assert_eq!(group(keys::VOLUME), ParameterGroup::Dimensions);
+        assert_eq!(
+            group(super::super::room::ROOM_BOUNDING),
+            ParameterGroup::Constraints
+        );
     }
 
     #[test]

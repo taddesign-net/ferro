@@ -184,7 +184,7 @@ Popular extensions to cover (behaviour only, no code taken):
 New verbs proposed for the tools above (each gets an MCP tool, bim-model registers):
 `follow_me` (face + path → Form solid), `intersect_faces`, `outer_shell`, `trim_forms`,
 `split_forms`, `thicken_faces`, `fillet_edges`, `chamfer_edges`, `soften_edges`,
-`rotate_geometry`, `scale_geometry`, `create_guide`. Names become stable on acceptance.
+`rotate_geometry`, `scale_geometry` (`create_guide` withdrawn by amendment 1 §8). Names become stable on acceptance.
 
 ### Owner decisions (2026-11-30)
 
@@ -215,3 +215,98 @@ New verbs proposed for the tools above (each gets an MCP tool, bim-model registe
 - app-ui: Ribbon / Tool Strip split, registry test, Tool Strip layout.
 - ai-agents: schemas for every new verb; interop: no format change expected (Direct
   bodies already save); qa-release: UI scripts for each owner item.
+
+## Amendment 1 (2026-12-01, coordinator, from the M7-24.2 audit)
+
+The drawing-tools audit (`docs/tools/freeform-audit.md` on `m7/drawing-freeform-audit`,
+build `4f21179`) found conflicts and unstated details. Decisions:
+
+1. **Double-click enters Element editing for every element** (§2 wins over ADR 0010 §8
+   and its amendment (g), which sent a typed wall / floor to Type editing). A Form still
+   enters Form editing. **Type editing is entered by *Edit Type*** (Properties palette,
+   radial menu, the contextual Ribbon tab, and an *Edit Type* button on the Element editing
+   banner), never by double-click, as in Revit. In Element editing a parametric wall,
+   floor, roof or ceiling is picked by sub-element like a Form; the first sub-element
+   transform or face drawing converts it to Direct through the M7-19.4 path (its own undo
+   step, *Cancel* undoes both). Glossary *Type editing* and *Element editing* updated.
+2. **Shape tools stay active after a commit** (SketchUp): Push/Pull, Line, Arc,
+   Rectangle, Circle, Polygon, Offset stay in the tool for the next pick, so the Push/Pull
+   double-click repeat (§3) is reachable; Esc or Space returns to Select. Ribbon BIM tools
+   and Move / Rotate / Scale keep their current rule (ADR 0017).
+3. **Modifiers in editing** (§2 made exact, SketchUp): click replaces, **Ctrl+click adds**,
+   Shift+click toggles, Ctrl+Shift+click removes. macOS uses Option for Ctrl here only if
+   the platform keymap already maps it so (ADR 0022 keymap targets).
+4. **Arcs on faces** need the core-geometry half of M7-24.6: `imprint_face` takes arc
+   segments and keeps each as one curve edge; the tool stops sending `arc_points`
+   polylines.
+5. ***Edit free* on an element that cannot convert yet** is disabled with the reason
+   ("Columns can't be edited freely yet"), never a no-op message; it converts once
+   M7-24.3 adds the body.
+6. **Owner item 4 a–d** maps to §1 (4a), §2 (4b), §3 (4c), §4 (4d), as the audit read it.
+7. **Circle segment count** (`12s`) and **N-sided Polygon** (inscribed / circumscribed,
+   `6s`) join the M7-24.10 tool gaps.
+8. **No `create_guide`.** "Guide" is a listed non-synonym (glossary, ADR 0003): Tape guide
+   lines and points are `ReferenceLine` / `ReferencePoint` elements made by
+   `create_reference_line` / `create_reference_point` (ADR 0003 §1); a Protractor guide is
+   a `ReferenceLine` through a point at an angle. The UI may say "Guide" in the SketchUp
+   keymap only. The §8 verb list drops `create_guide`.
+9. **Axes** set a per-view axis frame (a `Plane`: origin, X, Y) that `ferro-snap`'s axis
+   inference and arrow locks use; it is app state, not saved, like `DrawPlane`. Saving it
+   with a view (SketchUp keeps axes in the model) needs a `View` field and is left for a
+   later ADR if users ask.
+
+10. **Push/Pull "new starting face"** (§3, §4; from drawing-tools M7-24.5). `push_pull_face`
+   gains an optional argument **`new_start_face: bool`** (stable string, default `false`;
+   omitted when false). When true, the pushed face is not stretched from where it is: its
+   boundary edges stay in place as a ring and a new segment of side faces is added from
+   there (SketchUp's Ctrl with Push/Pull), so the body gains faces even where the side faces
+   were coplanar with the push direction. Lineage: the pushed face keeps its id, the ring of
+   new side faces is *created*. It applies to Forms and Direct bodies; on a parametric
+   element (the semantic push / pull path) `new_start_face: true` is refused with the
+   existing `ferro.model.wrong_type`, because the tool converts the element first
+   (amendment 1 §1). The tool's Ctrl toggles it.
+
+## Amendment 2 (2026-12-01, coordinator, `CurveEdge`, from core-geometry for M7-24.6.1)
+
+`topo::Body` edges are straight segments and a body has no per-edge data, so "an arc stays
+one curve edge" (§5, amendment 1 §4) needs new body state. Accepted as proposed by
+core-geometry:
+
+1. **Term `CurveEdge`**: a run of body edges that facet one exact curve (an `Arc` today),
+   kept with that curve; picked, snapped and dimensioned as one edge. Non-synonyms: Welded
+   edge, Polyline edge, Edge group, Smooth edge (soft edges stay the separate flag of
+   M7-24.7).
+2. **Data.** `Body.curve_edges: BTreeMap<CurveEdgeId, CurveEdge { curve: Curve, edges:
+   Vec<EdgeId> }>`, file key **`curve_edges`** (stable string), `#[serde(default,
+   skip_serializing_if = "BTreeMap::is_empty")]`: additive, old files load unchanged.
+   `CurveEdgeId` comes from the body's single id counter (D-25) and is never reused.
+   **`FORMAT_VERSION` 10 → 11** (interop's format review, 2026-12-01; corrects the first
+   wording, which expected no bump): a format-10 reader ignores the unknown key, so opening
+   a new file in an older build and saving it would drop the arcs silently; with the bump
+   older builds refuse the file with `ferro.io.version` (the rule of format 7 `pinned` and
+   format 9 `mirrored`). Migration `v10_to_v11` is a no-op step, landing with
+   `curve_edges` in the same merge.
+3. **Rules** (core-geometry, `topo/body.rs`, `algo/imprint.rs`):
+   - facets follow `Curve::tessellate()` with the facet `TessellationSpec` (ADR 0014),
+     unless the tool gives a segment count (amendment 1 §7);
+   - `Body::rebuild` keeps a `CurveEdge` while all its edges survive, and drops it
+     otherwise (its edges become plain edges);
+   - an imprint that cuts a `CurveEdge` splits it in two with `Arc::sub_arc`, reported in
+     `Lineage` (`curve_edges_created` with the parent, `curve_edges_deleted`);
+   - `Body::validate` checks that the edges are contiguous and that their vertices lie on
+     the curve within `VERTEX_TOL` **plus the sagitta of the facet chord** they sit on: a
+     vertex made by cutting a facet lies on the chord, not on the curve (spec 02 §2.6 rule 4,
+     confirmed 2026-12-01 from the M7-24.6.1 implementation);
+   - a rigid move of all of a `CurveEdge`'s vertices moves its curve with them; any other
+     move of its vertices makes its edges plain edges;
+   - Push/Pull and face Move copy a `CurveEdge` on the moved face's boundary to the new
+     face as one `CurveEdge` with its curve translated by the pull vector, recorded in
+     `curve_edges_created` with the source as parent (M7-24.6.5).
+4. **API.** `algo::imprint_curves(body, face, &CurveChain)` (lines and arcs). The
+   `imprint_face` command gains an optional `curves: CurveChain` beside `points`, exactly
+   one of the two, and an optional **`segments`** (facet count for the curves, amendment 1
+   §7; omitted → the facet `TessellationSpec`) (both or neither of `points` / `curves` is refused by `AnyCommand::from_tool` as bad arguments,
+   the existing path; no new failure code); the MCP schema gains `curves` (ai-agents leaf).
+5. **References.** An `EdgeReference` (ADR 0027) to an edge of a `CurveEdge` resolves to
+   the `CurveEdge`. `snap_body` in the kernel snaps to the exact arc (later kernel leaf).
+

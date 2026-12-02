@@ -31,6 +31,7 @@
 use crate::IoError;
 use ferro_core::algo::{body_mesh, Kernel};
 use ferro_core::model::bim::{CompoundStructure, OpeningKind};
+use ferro_core::model::opening::{opening_kind, opening_size};
 use ferro_core::model::structure_quantities::StructureQuantities;
 use ferro_core::model::{generate, join};
 use ferro_core::model::{
@@ -804,9 +805,9 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         }
         ifc_of.insert(e.id, id);
         class_of.insert(e.id, entity_class.clone());
-        let host_container = match &e.body {
-            ElementBody::Opening(_) => e.host_id.and_then(|h| doc.get(h)).and_then(container),
-            _ => container(e),
+        let host_container = match opening_kind(doc, e) {
+            Some(_) => e.host_id.and_then(|h| doc.get(h)).and_then(container),
+            None => container(e),
         };
         contained.entry(host_container).or_default().push(id);
         if let Some(t) = e.type_id.filter(|t| type_of.contains_key(t)) {
@@ -963,11 +964,10 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
-        let ElementBody::Opening(o) = &e.body else {
+        let Some(o) = opening_size(doc, e) else {
             continue;
         };
-        let (Some(&fill), Some(host)) = (ifc_of.get(&e.id), e.host_id.and_then(|h| doc.get(h)))
-        else {
+        let (Some(&fill), Some(host)) = (ifc_of.get(&e.id), o.host.and_then(|h| doc.get(h))) else {
             continue;
         };
         let Some(&wall) = ifc_of.get(&host.id) else {
@@ -983,8 +983,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             continue;
         };
         // Box through the wall: origin at the opening's lower exterior-left corner.
-        let a = st + d * (o.position.mm() - o.width.mm() * 0.5) + n * (lay.ext + 1.0);
-        let p = w.point(a.x, a.y, lay.z0 + o.sill.mm());
+        let a = st + d * (o.position - o.width * 0.5) + n * (lay.ext + 1.0);
+        let p = w.point(a.x, a.y, lay.z0 + o.sill);
         let zdir = w.dir(0.0, 0.0, 1.0);
         let xdir = w.dir(d.x, d.y, 0.0);
         let ax = w.add(format!("IFCAXIS2PLACEMENT3D(#{p},#{zdir},#{xdir})"));
@@ -994,15 +994,15 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let depth = lay.thickness() + 2.0;
         let prof = w.add(format!(
             "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{ax2},{},{})",
-            f(o.width.mm()),
+            f(o.width),
             f(depth)
         ));
         // The rectangle is centred on its placement: shift by half sizes.
-        let centre = w.point(o.width.mm() * 0.5, -depth * 0.5, 0.0);
+        let centre = w.point(o.width * 0.5, -depth * 0.5, 0.0);
         let solid_ax = w.add(format!("IFCAXIS2PLACEMENT3D(#{centre},$,$)"));
         let solid = w.add(format!(
             "IFCEXTRUDEDAREASOLID(#{prof},#{solid_ax},#{zdir},{})",
-            f(o.height.mm())
+            f(o.height)
         ));
         let rep = w.add(format!(
             "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','SweptSolid',(#{solid}))"
@@ -1592,10 +1592,16 @@ pub(crate) mod tests {
         let plain = export_ifc(house().doc(), None).unwrap();
         assert!(!plain.contains("'Status'"), "no phases, no status");
         let mut s = house();
+        let form = s
+            .doc()
+            .elements()
+            .find(|e| e.as_form().is_some())
+            .unwrap()
+            .id;
         for (els, st) in [
             (json!([5]), "demolish"),
             (json!([6]), "new"),
-            (json!([12]), "existing"),
+            (json!([form]), "existing"),
         ] {
             s.execute(
                 AnyCommand::from_tool(
@@ -1617,6 +1623,14 @@ pub(crate) mod tests {
                 "{v}"
             );
         }
+        // The door on the demolished wall 5 still voids and fills it.
+        for class in [
+            "=IFCOPENINGELEMENT(",
+            "=IFCRELVOIDSELEMENT(",
+            "=IFCRELFILLSELEMENT(",
+        ] {
+            assert_eq!(ifc.matches(class).count(), 2, "{class}");
+        }
         assert!(ifc.contains("'Pset_WallCommon'"));
         assert!(ifc.contains("'Pset_BuildingElementProxyCommon'"));
         // In the Existing phase the new wall is not built yet: left out.
@@ -1629,6 +1643,105 @@ pub(crate) mod tests {
         assert_eq!(export_ifc_phase(doc, Some(phases[1]), None).unwrap(), ifc);
         // Deterministic.
         assert_eq!(export_ifc(doc, None).unwrap(), ifc);
+    }
+
+    /// `#n=...;` lines of an IFC text by entity number.
+    fn entities(ifc: &str) -> std::collections::HashMap<usize, &str> {
+        ifc.lines()
+            .filter_map(|l| {
+                let (n, rest) = l.strip_prefix('#')?.split_once('=')?;
+                Some((n.parse().ok()?, rest))
+            })
+            .collect()
+    }
+
+    /// The `#n` references in an entity's arguments, in order.
+    fn refs(entity: &str) -> Vec<usize> {
+        entity
+            .split('#')
+            .skip(1)
+            .filter_map(|t| {
+                let d: String = t.chars().take_while(char::is_ascii_digit).collect();
+                d.parse().ok()
+            })
+            .collect()
+    }
+
+    /// The origin of the `IfcOpeningElement` derived from `uid` (mm).
+    fn opening_origin(ifc: &str, uid: Uid) -> [f64; 3] {
+        let ent = entities(ifc);
+        let guid = derived(&format!("opening:{uid}"));
+        let opening = ent
+            .values()
+            .find(|e| e.starts_with("IFCOPENINGELEMENT(") && e.contains(&guid))
+            .unwrap_or_else(|| panic!("opening of {uid}"));
+        let lp = ent[&refs(opening)[0]];
+        let ax = ent[&refs(lp)[0]];
+        let p = ent[&refs(ax)[0]];
+        let inner = p
+            .trim_start_matches("IFCCARTESIANPOINT((")
+            .trim_end_matches(';')
+            .trim_end_matches("))");
+        let v: Vec<f64> = inner.split(',').map(|t| t.parse().unwrap()).collect();
+        [v[0], v[1], v[2]]
+    }
+
+    /// M7-20.11: a format 9 file (doors and windows were `Opening` bodies,
+    /// now family instances) on walls at 0°, 30°, 45° and 5 km gets one
+    /// void and one fill per door and window, at the wall base plus the sill
+    /// (doors at 0, windows at 900, the option's window at 0).
+    #[test]
+    fn format_9_doors_and_windows_void_and_fill_their_walls() {
+        use ferro_core::model::Combination;
+        let doc = crate::document_from_json(include_str!("../tests/fixtures/openings.v9.fro.json"))
+            .unwrap();
+        let ifc = export_ifc(&doc, None).unwrap();
+        let seen =
+            ferro_core::ops::design_option_commands::resolve(&doc, &Combination::primary(), None)
+                .unwrap();
+        let openings: Vec<_> = seen
+            .elements()
+            .filter_map(|e| opening_size(&seen, e).map(|o| (e, o)))
+            .collect();
+        assert_eq!(openings.len(), 10, "9 in the model, 1 from the option");
+        assert!(openings
+            .iter()
+            .all(|(e, _)| matches!(e.body, ElementBody::FamilyInstance(_))));
+        for class in [
+            "=IFCOPENINGELEMENT(",
+            "=IFCRELVOIDSELEMENT(",
+            "=IFCRELFILLSELEMENT(",
+        ] {
+            assert_eq!(ifc.matches(class).count(), openings.len(), "{class}");
+        }
+        let mut sills = Vec::new();
+        for (e, o) in &openings {
+            let host = seen.get(o.host.unwrap()).unwrap();
+            let lay = generate::wall_layout(&seen, host, host.as_wall().unwrap()).unwrap();
+            let (st, d, _) = lay.frame().unwrap();
+            let [x, y, z] = opening_origin(&ifc, e.uid);
+            assert!((z - (lay.z0 + o.sill)).abs() < 1e-6, "{} sill", e.uid);
+            // The origin is on the opening's left edge, offset across the wall.
+            let left = st + d * (o.position - o.width * 0.5);
+            let along = (x - left.x) * d.x + (y - left.y) * d.y;
+            assert!(along.abs() < 1e-6, "{} position", e.uid);
+            sills.push(o.sill);
+        }
+        assert!(
+            sills.iter().any(|s| s.abs() < 1e-9) && sills.iter().any(|s| (s - 900.0).abs() < 1e-9)
+        );
+        assert!(
+            openings.iter().any(|(_, o)| {
+                let h = seen.get(o.host.unwrap()).unwrap();
+                h.as_wall().is_some_and(|_| {
+                    generate::wall_layout(&seen, h, h.as_wall().unwrap())
+                        .ok()
+                        .and_then(|l| l.frame())
+                        .is_some_and(|(st, _, _)| st.x.hypot(st.y) > 4.0e6)
+                })
+            }),
+            "the 5 km wall has openings"
+        );
     }
 
     fn exec(s: &mut Session, name: &str, args: serde_json::Value) -> serde_json::Value {
@@ -1871,6 +1984,8 @@ pub(crate) mod tests {
         assert_eq!(ifc.matches("=IFCDOOR(").count(), 1);
         assert_eq!(ifc.matches("=IFCWINDOW(").count(), 1);
         assert_eq!(ifc.matches("=IFCOPENINGELEMENT(").count(), 2);
+        assert_eq!(ifc.matches("=IFCRELVOIDSELEMENT(").count(), 2);
+        assert_eq!(ifc.matches("=IFCRELFILLSELEMENT(").count(), 2);
         assert_eq!(ifc.matches("=IFCBUILDINGELEMENTPROXY(").count(), 1);
         assert!(ifc.contains("Qto_WallBaseQuantities"));
         assert!(ifc.contains("IFCMATERIAL('G\\X2\\1EA1\\X0\\ch'"));

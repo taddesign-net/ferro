@@ -248,6 +248,7 @@ pub(super) fn scrollback(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Ve
         if app.proposal.is_some() {
             proposal_card(app, ui, actions);
         }
+        super::setup::repair_cards(app, ui, actions);
         if setup_open {
             super::setup::frame(ui, |ui| super::setup::show(app, ui, actions));
         }

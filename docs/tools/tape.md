@@ -45,3 +45,12 @@ None.
    `ReferencePoint` (M6-1, ADR 0003), and snapping to them.
 2. Typed length after measuring rescales the model or a Form (SketchUp).
 3. `Dimension` placement is a separate tool (M6-2).
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Guide lines / points, rescale | missing: measures only | `gaps/g-guide` |

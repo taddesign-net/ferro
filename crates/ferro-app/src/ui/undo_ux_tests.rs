@@ -225,6 +225,35 @@ fn undo_ux_step_names_are_readable() {
     assert_eq!(h.app.redo_list(), vec!["Move".to_string()]);
 }
 
+/// A column drawn after the Structural Column button reads "Structural
+/// Column" in the undo list, not the Column tool's label; the Column
+/// button's own columns still read "Column".
+#[test]
+#[ignore]
+fn undo_ux_structural_column_step_is_named_for_its_function() {
+    let mut h = Harness::new("structural-column");
+    assert!(h.run("create_level", json!({"name": "L1", "elevation": 0})));
+    let level = h.app.doc().levels().first().map(|e| e.id).expect("level");
+    let column = |x: f64| {
+        json!({"location": {"x": x, "y": 0, "z": 0}, "level": level, "height": 3000,
+               "category": "structural_columns"})
+    };
+    let i = super::palette_create::index_of("structural_column").expect("entry");
+    h.app.run_create_entry(i);
+    assert_eq!(h.app.tool.kind, ToolKind::Column);
+    assert!(h.run("create_column", column(0.0)));
+    assert_eq!(h.app.undo_list()[0], "Structural Column");
+    h.app.undo();
+    assert_eq!(h.last_message(), "Undo Structural Column");
+    h.app.redo();
+    assert_eq!(h.app.undo_list()[0], "Structural Column");
+    h.app.set_tool(ToolKind::Column);
+    let point = h.app.tool.method().map(|m| m.key);
+    assert_ne!(point, Some("column.structural"));
+    assert!(h.run("create_column", column(2000.0)));
+    assert_eq!(h.app.undo_list()[0], "Column");
+}
+
 /// The Quick Access undo list undoes back to a chosen step in one go; the
 /// redo list brings them back.
 #[test]

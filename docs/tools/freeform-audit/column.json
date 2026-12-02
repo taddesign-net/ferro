@@ -1,0 +1,3 @@
+[{"id":"l1","tool":"create_level","args":{"name":"Ground","elevation":0}},
+ {"id":"ct","tool":"create_column_type","args":{"name":"C600","category":"columns","profile":{"shape":"rectangle","w":600,"d":600}}},
+ {"tool":"create_column","args":{"location":[0,0],"level":{"$ref":"l1.result.element"},"height":"3m","column_type":{"$ref":"ct.result.element"}}}]

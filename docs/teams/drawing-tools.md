@@ -47,6 +47,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 
 - M7-20.1: `scripts/ui-run` without `--bin` runs `$CARGO_TARGET_DIR/release/ferro`, which another worktree sharing the target can replace between the build and the run, so a Ribbon button ran an old binary's default placement. Build, copy the binary aside, run with `--bin`.
 - M7-20.1: Structural Column, Roof by Extrusion and Room Separator start the Column / Roof / Room tools on a method (`tools::entry_method`) without a new `ToolKind`; starting there does not change the method the tool's own button remembers. Test: `ribbon_entries_start_their_method`; script `qa/ui/draw_structure_roof_room.json`.
+- M7-24.2: in a UI script, `open` keeps the running tool, so a case that starts with a double-click can land in the previous case's Move. Start each case with Esc ×3 before `open`. Probe state with `assert` steps holding impossible values: the FAIL line logs the real value (`docs/tools/freeform-audit/summarize.py`).
 
 ## Interfaces
 - [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.
