@@ -239,6 +239,12 @@ depends on solidcore.
   vertices and edges; `faces` maps every result face to its input faces
   (`FromA` / `FromB`, none for a new face); `lineage` says what happened to
   `a`'s faces (D-25).
+- **Outer shell (SketchUp Outer Shell, M7-24.11.1).** `outer_shell(a, b)` is
+  the union followed by `KernelResult::keep_outer_shells`: shells facing
+  inward (voids) and solids lying inside a void are dropped with their
+  faces, which move to `lineage.deleted`. `algo::outer_shell_of(a)` does the
+  same for one multi-shell body without a kernel. Planar only; `a`'s ids
+  kept as for `boolean`.
 - **Phase 2 operations (ADR 0014 §5, M7-7.11.16).** `sweep_profile_rail(profile,
   rail)` (Sweep1, Roadlike frame: the profile's up axis stays in the
   vertical plane through the rail tangent; a vertical rail is

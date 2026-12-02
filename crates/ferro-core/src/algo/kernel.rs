@@ -149,6 +149,18 @@ pub trait Kernel: Send + Sync {
     /// itself refuses.
     fn boolean(&self, op: BooleanOp, a: &Body, b: &Body) -> Result<KernelResult, KernelError>;
 
+    /// The outer shells of `a` united with `b` (SketchUp Outer Shell): the
+    /// union, then [`KernelResult::keep_outer_shells`], so void shells and
+    /// solids inside a void are dropped. Keeps `a`'s ids like `boolean`.
+    ///
+    /// # Errors
+    /// As [`Kernel::boolean`] with `BooleanOp::Union`.
+    fn outer_shell(&self, a: &Body, b: &Body) -> Result<KernelResult, KernelError> {
+        let mut r = self.boolean(BooleanOp::Union, a, b)?;
+        r.keep_outer_shells()?;
+        Ok(r)
+    }
+
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014
     /// §5): the profile is swept where it lies, normally square to the rail
     /// at its start, and its up direction stays in the vertical plane
