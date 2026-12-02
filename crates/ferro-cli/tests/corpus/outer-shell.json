@@ -1,0 +1,14 @@
+[
+  {"id": "a", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "3m", "depth": "3m", "height": "3m", "name": "Hollow cleaned"}},
+  {"id": "b", "tool": "create_box", "args": {"origin": [500, 500, 500], "width": "2m", "depth": "2m", "height": "2m"}},
+  {"tool": "subtract_forms", "args": {"target": {"$ref": "a.result.element"}, "cutter": {"$ref": "b.result.element"}}},
+  {"tool": "outer_shell", "args": {"target": {"$ref": "a.result.element"}}},
+  {"id": "cup", "tool": "create_box", "args": {"origin": ["5m", 0, 0], "width": "3m", "depth": "3m", "height": "3m", "name": "Cup and lid"}},
+  {"id": "hole", "tool": "create_box", "args": {"origin": [5500, 500, 500], "width": "2m", "depth": "2m", "height": "3m"}},
+  {"tool": "subtract_forms", "args": {"target": {"$ref": "cup.result.element"}, "cutter": {"$ref": "hole.result.element"}}},
+  {"id": "lid", "tool": "create_box", "args": {"origin": [5000, 0, 3000], "width": "3m", "depth": "3m", "height": "500mm"}},
+  {"tool": "outer_shell", "args": {"target": {"$ref": "cup.result.element"}, "other": {"$ref": "lid.result.element"}}},
+  {"id": "f", "tool": "create_box", "args": {"origin": ["10m", 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Kept other"}},
+  {"id": "g", "tool": "create_box", "args": {"origin": [10500, 500, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Other"}},
+  {"tool": "outer_shell", "args": {"target": {"$ref": "f.result.element"}, "other": {"$ref": "g.result.element"}, "keep_other": true}}
+]

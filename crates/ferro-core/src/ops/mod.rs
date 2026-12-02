@@ -23,6 +23,7 @@ pub mod pin_commands;
 pub mod project_commands;
 pub mod relationship_commands;
 mod session;
+pub mod solid_commands;
 mod transaction;
 pub mod view_commands;
 pub mod workset_commands;
@@ -86,6 +87,8 @@ mod relationship_tests;
 mod scenario_common_tests;
 #[cfg(test)]
 mod scenario_tests;
+#[cfg(test)]
+mod solid_commands_tests;
 #[cfg(test)]
 mod stress_tests;
 #[cfg(test)]

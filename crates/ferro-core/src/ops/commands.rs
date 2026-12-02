@@ -24,6 +24,7 @@ use super::railing_commands::*;
 use super::relationship_commands::*;
 use super::roof_commands::*;
 use super::room_commands::*;
+use super::solid_commands::*;
 use super::stair_commands::*;
 use super::structure_commands::*;
 use super::view_commands::*;
@@ -913,6 +914,7 @@ any_command!(
     SubtractForms,
     UniteForms,
     IntersectForms,
+    OuterShell,
     SetGeometrySource,
     SetProjectUnits,
     SetSiteLocation,
