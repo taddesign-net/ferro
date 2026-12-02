@@ -236,7 +236,7 @@ pub fn list() -> Vec<Value> {
         tool("set_parameter_definition", "Define a project parameter key (like a Revit shared parameter): data type, group, instance / type binding, description and optional IFC property set mapping. Values set later must fit the type. Built-in ferro.* keys cannot be defined. Returns {key, uid}; pass `uid` (a Revit shared parameter GUID) to match an existing Revit parameter.",
             json!({"key": {"type":"string"},
                    "data_type": {"type":["string","object"], "description": format!("\"text\"|\"integer\"|\"bool\"|\"tags\"|\"element_ref\" or {{\"quantity\": \"<spec>\"}}, e.g. {{\"quantity\": \"u_value\"}}. Specs: {}", spec_ids())},
-                   "group": {"type":"string","enum":["constraints","dimensions","identity_data","materials","analysis","structural","data"]},
+                   "group": {"type":"string","enum": parameter_groups()},
                    "binding": {"type":"string","enum":["instance","type"]},
                    "description": {"type":"string"},
                    "uid": {"type":"string","description":"Optional UUID (8-4-4-4-12)"},
@@ -244,7 +244,7 @@ pub fn list() -> Vec<Value> {
             &["key", "data_type"]),
         tool("set_category", "Classify directly edited geometry (a Form, or a frozen wall / floor) as a BIM category: a free-form wall keeps its shape and becomes a Wall with type, materials and parameters, exported to Revit / IFC as a wall. A type that no longer fits is removed.",
             json!({"element": id("Element with direct geometry"), "category": {"type":"string","enum": Category::ALL.iter().filter(|c| c.classifiable_form()).map(|c| c.to_string()).collect::<Vec<_>>()}}), &["element", "category"]),
-        tool("set_geometry_source", "Switch where an element's geometry comes from. 'direct': freeze a parametric wall / floor so it can be edited freely like a SketchUp group (keeps category, type, parameters; hosted doors / windows freeze with it). 'parametric': turn a directly edited wall (rectangular box) or floor (flat slab with vertical sides) back into a parametric one, using a type of the same thickness; fails with ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element, changed}.",
+        tool("set_geometry_source", "Switch where an element's geometry comes from. 'direct': freeze a parametric wall, floor, roof, ceiling, column, beam, foundation, stair or railing so it can be edited freely like a SketchUp group (keeps category, type, level and parameters; quantities then come from the solid). Elements shaped by their host freeze with it in the same step: doors, windows, openings and wall foundations of a wall; railings of a stair or floor. Family instances and MEP curves are refused. 'parametric': turn a directly edited wall (rectangular box) or floor (flat slab with vertical sides) back into a parametric one, using a type of the same thickness; other categories have no parametric form yet. Fails with ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element, changed}.",
             json!({"element": id("Element id"), "source": {"type":"string","enum":["direct","parametric"]}}), &["element", "source"]),
         tool("set_project_units", "Choose how a quantity is shown and typed in this project, e.g. {spec: length, unit: m, decimals: 2}. unit null = back to the default (mm for length). Values are always stored in mm / SI; this changes display only.",
             json!({"spec": {"type":"string","enum": ferro_core::QuantitySpec::ALL.iter().map(|s| s.id()).collect::<Vec<_>>()}, "unit": {"type":["string","null"],"description":"A unit of that quantity, e.g. mm, m, ft, W/(m·K)"}, "decimals": {"type":["integer","null"],"minimum":0,"maximum":9}}), &["spec"]),
@@ -938,6 +938,10 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("elevation_mm".into(), json!(l.elevation.mm()));
                 }
                 ElementBody::Form(f) => {
+                    // A frozen wall, column… keeps its type (set_geometry_source).
+                    if e.type_id.is_some() {
+                        m.insert("type".into(), json!(e.type_id));
+                    }
                     m.insert("faces".into(), json!(f.body.face_count()));
                     m.insert("closed".into(), json!(f.body.is_closed()));
                     if let Some(ferro_core::ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
@@ -1084,8 +1088,9 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 | ElementBody::BeamType(_)
                 | ElementBody::Beam(_)
                 | ElementBody::Grid(_)
-                | ElementBody::ReferencePlane(_) => structure::summarize(doc, e, &mut m),
-                ElementBody::ReferenceLine(_) | ElementBody::ReferencePoint(_) => {}
+                | ElementBody::ReferencePlane(_)
+                | ElementBody::ReferenceLine(_)
+                | ElementBody::ReferencePoint(_) => structure::summarize(doc, e, &mut m),
                 ElementBody::RoofType(t) => {
                     m.insert("thickness_mm".into(), json!(t.structure.thickness()));
                     m.insert("layers".into(), json!(t.structure.layers));
@@ -1567,8 +1572,45 @@ pub fn file_tools() -> Vec<Value> {
     ]
 }
 
+/// Every parameter group's stable key (`identity_data`, `mep`…), in the
+/// palette's display order.
+fn parameter_groups() -> Vec<Value> {
+    ferro_core::model::ParameterGroup::ALL
+        .iter()
+        .filter_map(|g| serde_json::to_value(g).ok())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+    /// The set_parameter_definition schema lists every parameter group.
+    #[test]
+    fn parameter_definition_groups_match_the_model() {
+        let all = super::list();
+        let t = all
+            .iter()
+            .find(|t| t["name"] == "set_parameter_definition")
+            .unwrap();
+        let listed = t["inputSchema"]["properties"]["group"]["enum"].clone();
+        assert_eq!(
+            listed,
+            serde_json::json!([
+                "constraints",
+                "construction",
+                "graphics",
+                "text",
+                "materials",
+                "dimensions",
+                "structural",
+                "mep",
+                "analysis",
+                "identity_data",
+                "phasing",
+                "data"
+            ])
+        );
+    }
+
     use super::*;
     use ferro_core::ops::SequentialIds;
     use ferro_core::QuantitySpec;
@@ -1734,6 +1776,43 @@ mod tests {
         }
         let row = ok(&mut s, "get_element", json!({"element": main_curves[0]}));
         assert_eq!(row["size_label"], "Ø300");
+    }
+
+    /// A frozen wall (direct geometry) still shows the type it keeps; a
+    /// free Form has none.
+    #[test]
+    fn get_element_shows_the_type_of_direct_geometry() {
+        let mut s = session();
+        ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        ok(
+            &mut s,
+            "create_walls",
+            json!({"points": [[0, 0], ["4m", 0]]}),
+        );
+        ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, "9m", 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let all = ok(&mut s, "list_elements", json!({}));
+        let rows = all["elements"].as_array().unwrap();
+        let wall = rows.iter().find(|e| e["body"] == "wall").unwrap();
+        let free = rows.iter().find(|e| e["body"] == "form").unwrap();
+        let ty = wall["type"].clone();
+        assert!(ty.is_u64(), "{wall}");
+        ok(
+            &mut s,
+            "set_geometry_source",
+            json!({"element": wall["id"], "source": "direct"}),
+        );
+        let d = ok(&mut s, "get_element", json!({"element": wall["id"]}));
+        assert_eq!((&d["body"], &d["type"]), (&json!("form"), &ty), "{d}");
+        let d = ok(&mut s, "get_element", json!({"element": free["id"]}));
+        assert!(d.get("type").is_none(), "{d}");
     }
 
     #[test]

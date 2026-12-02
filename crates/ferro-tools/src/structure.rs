@@ -90,6 +90,10 @@ pub fn tools() -> Vec<Value> {
         tool("create_reference_plane", "Create a reference plane (datum, any orientation): `origin` + `normal` (+ in-plane `x_dir`), or three `points` (x along the first two, through the third). Names are unique. Not exported to IFC. Fails with ferro.reference_plane.degenerate (points on one line, zero normal). Returns {element}.",
             json!({"origin": point("A point on the plane"), "normal": point("Normal direction"), "x_dir": point("In-plane x direction"), "points": {"type": "array", "items": point("Point"), "minItems": 3, "maxItems": 3},
                 "half_size": half_size(), "name": {"type": "string"}}), &[]),
+        tool("create_reference_line", "Create a reference line (a guide line, like SketchUp's Tape Measure guide): an infinite line through `origin` along `direction`, or through two `points`. Used for alignment and snapping; category reference_planes, no body, not exported to IFC; move and erase it like any element. Fails with ferro.geom.degenerate (zero direction, coincident points), ferro.model.invalid_location (neither or both forms), ferro.model.out_of_extent (beyond 10 km). Returns {element}.",
+            json!({"origin": point("A point on the line"), "direction": point("Direction (any length, not zero)"), "points": {"type": "array", "items": point("Point"), "minItems": 2, "maxItems": 2}, "name": {"type": "string"}}), &[]),
+        tool("create_reference_point", "Create a reference point (a guide point) at `point`, for alignment and snapping. Category reference_planes, no body, not exported to IFC; move and erase it like any element. Fails with ferro.model.out_of_extent (beyond 10 km). Returns {element}.",
+            json!({"point": point("Location"), "name": {"type": "string"}}), &["point"]),
         tool("set_reference_plane", "Change a reference plane: name, origin, normal, x_dir, half_size. Moving or turning it is refused when pinned.",
             json!({"reference_plane": id("Reference plane id"), "name": {"type": "string"}, "origin": point("A point on the plane"), "normal": point("Normal direction"), "x_dir": point("In-plane x direction"), "half_size": half_size()}), &["reference_plane"]),
     ]
@@ -254,6 +258,19 @@ pub(crate) fn summarize(doc: &Document, e: &Element, m: &mut Map<String, Value>)
             m.insert("x_dir".into(), json!([r.x_dir.x, r.x_dir.y, r.x_dir.z]));
             m.insert("half_size".into(), json!(r.half_size));
         }
+        ElementBody::ReferenceLine(r) => {
+            m.insert(
+                "origin_mm".into(),
+                json!([r.origin.x, r.origin.y, r.origin.z]),
+            );
+            m.insert(
+                "direction".into(),
+                json!([r.direction.x, r.direction.y, r.direction.z]),
+            );
+        }
+        ElementBody::ReferencePoint(r) => {
+            m.insert("point_mm".into(), json!([r.point.x, r.point.y, r.point.z]));
+        }
         _ => {}
     }
 }
@@ -327,6 +344,53 @@ mod tests {
             "{list}"
         );
     }
+    /// Reference lines (both forms) and points take user units and list
+    /// their location; a zero direction has a failure code.
+    #[test]
+    fn reference_lines_and_points() {
+        let mut s = Session::new(Document::new("T"), Box::new(SequentialIds::new(1)));
+        let a = ok(
+            &mut s,
+            "create_reference_line",
+            json!({"origin": ["1m", 0, 0], "direction": [0, 2, 0], "name": "Guide A"}),
+        )["element"]
+            .clone();
+        let b = ok(
+            &mut s,
+            "create_reference_line",
+            json!({"points": [[0, 0, 0], ["3m", "4m", 0]]}),
+        )["element"]
+            .clone();
+        let p = ok(
+            &mut s,
+            "create_reference_point",
+            json!({"point": ["2m", "1m", "0.5m"]}),
+        )["element"]
+            .clone();
+        let row = |s: &Session, id: &Value| {
+            crate::detail(s.doc(), serde_json::from_value(id.clone()).unwrap()).unwrap()
+        };
+        let ra = row(&s, &a);
+        assert_eq!(ra["origin_mm"], json!([1000.0, 0.0, 0.0]), "{ra}");
+        assert_eq!(ra["direction"], json!([0.0, 1.0, 0.0]), "{ra}");
+        assert_eq!(ra["name"], "Guide A", "{ra}");
+        let rb = row(&s, &b);
+        assert_eq!(rb["direction"], json!([0.6, 0.8, 0.0]), "{rb}");
+        let rp = row(&s, &p);
+        assert_eq!(rp["point_mm"], json!([2000.0, 1000.0, 500.0]), "{rp}");
+        let r = crate::call(
+            &mut s,
+            &ExecContext::user(),
+            "create_reference_line",
+            &json!({"origin": [0, 0, 0], "direction": [0, 0, 0]}),
+        )
+        .unwrap();
+        assert!(
+            r.unwrap_err().to_string().contains("ferro.geom.degenerate"),
+            "zero direction"
+        );
+    }
+
     #[test]
     fn foundation_tools_take_user_units() {
         let mut s = Session::new(Document::new("T"), Box::new(SequentialIds::new(1)));

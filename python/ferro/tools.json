@@ -757,11 +757,16 @@
           "group": {
             "enum": [
               "constraints",
-              "dimensions",
-              "identity_data",
+              "construction",
+              "graphics",
+              "text",
               "materials",
-              "analysis",
+              "dimensions",
               "structural",
+              "mep",
+              "analysis",
+              "identity_data",
+              "phasing",
               "data"
             ],
             "type": "string"
@@ -863,7 +868,7 @@
       "name": "set_category"
     },
     {
-      "description": "Switch where an element's geometry comes from. 'direct': freeze a parametric wall / floor so it can be edited freely like a SketchUp group (keeps category, type, parameters; hosted doors / windows freeze with it). 'parametric': turn a directly edited wall (rectangular box) or floor (flat slab with vertical sides) back into a parametric one, using a type of the same thickness; fails with ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element, changed}.",
+      "description": "Switch where an element's geometry comes from. 'direct': freeze a parametric wall, floor, roof, ceiling, column, beam, foundation, stair or railing so it can be edited freely like a SketchUp group (keeps category, type, level and parameters; quantities then come from the solid). Elements shaped by their host freeze with it in the same step: doors, windows, openings and wall foundations of a wall; railings of a stair or floor. Family instances and MEP curves are refused. 'parametric': turn a directly edited wall (rectangular box) or floor (flat slab with vertical sides) back into a parametric one, using a type of the same thickness; other categories have no parametric form yet. Fails with ferro.model.not_recognised or ferro.model.no_matching_type. Returns {element, changed}.",
       "inputSchema": {
         "properties": {
           "element": {
@@ -5631,6 +5636,109 @@
         "type": "object"
       },
       "name": "create_reference_plane"
+    },
+    {
+      "description": "Create a reference line (a guide line, like SketchUp's Tape Measure guide): an infinite line through `origin` along `direction`, or through two `points`. Used for alignment and snapping; category reference_planes, no body, not exported to IFC; move and erase it like any element. Fails with ferro.geom.degenerate (zero direction, coincident points), ferro.model.invalid_location (neither or both forms), ferro.model.out_of_extent (beyond 10 km). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "direction": {
+            "description": "Direction (any length, not zero) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "description": "A point on the line [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "description": "Point [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "create_reference_line"
+    },
+    {
+      "description": "Create a reference point (a guide point) at `point`, for alignment and snapping. Category reference_planes, no body, not exported to IFC; move and erase it like any element. Fails with ferro.model.out_of_extent (beyond 10 km). Returns {element}.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "point": {
+            "description": "Location [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "point"
+        ],
+        "type": "object"
+      },
+      "name": "create_reference_point"
     },
     {
       "description": "Change a reference plane: name, origin, normal, x_dir, half_size. Moving or turning it is refused when pinned.",
