@@ -724,3 +724,39 @@ fn ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it() {
     assert!(!m.new_start, "Ctrl on Move is copy, not this toggle");
     assert!(!m.prompt().contains("new starting face"));
 }
+
+#[test]
+fn distance_along_takes_point_snaps_off_the_face_plane() {
+    let start = Point3::new(0.0, 0.0, 1000.0);
+    // A ray along X at z = 1300 passes the normal line (Z through start)
+    // 300 mm above the face.
+    let ray = Ray {
+        origin: Point3::new(-5000.0, 0.0, 1300.0),
+        dir: UnitVec3::X,
+    };
+    let free = distance_along(start, UnitVec3::Z, None, &ray).unwrap();
+    assert!((free - 300.0).abs() < 1e-9);
+    // Another element's corner at z = 1500 sets 500 mm.
+    let corner = snap(Point3::new(4000.0, 0.0, 1500.0), SnapKind::Endpoint, None);
+    let t = distance_along(start, UnitVec3::Z, Some(corner), &ray).unwrap();
+    assert!((t - 500.0).abs() < 1e-9);
+    // A face or ground snap, and a corner in the face's own plane (or within
+    // 1 mm of it), leave the cursor ray in charge.
+    for s in [
+        snap(Point3::new(4000.0, 0.0, 1500.0), SnapKind::OnFace, None),
+        snap(Point3::new(4000.0, 0.0, 1000.0), SnapKind::Endpoint, None),
+        snap(Point3::new(4000.0, 0.0, 1000.9), SnapKind::Endpoint, None),
+    ] {
+        let t = distance_along(start, UnitVec3::Z, Some(s), &ray).unwrap();
+        assert!((t - 300.0).abs() < 1e-9, "{:?}", s.kind);
+    }
+    let just_off = snap(Point3::new(4000.0, 0.0, 1001.0), SnapKind::Endpoint, None);
+    let t = distance_along(start, UnitVec3::Z, Some(just_off), &ray).unwrap();
+    assert!((t - 1.0).abs() < 1e-9);
+    // A ray parallel to the normal line gives nothing without a snap.
+    let up = Ray {
+        origin: Point3::new(500.0, 0.0, 0.0),
+        dir: UnitVec3::Z,
+    };
+    assert!(distance_along(start, UnitVec3::Z, None, &up).is_none());
+}

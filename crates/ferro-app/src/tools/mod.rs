@@ -805,6 +805,24 @@ fn is_point_snap(k: SnapKind) -> bool {
     k.is_point()
 }
 
+/// Signed distance along `normal` from `start` that a face drag sets (mm),
+/// for Push/Pull and shape handles.
+pub(crate) fn distance_along(
+    start: Point3,
+    normal: UnitVec3,
+    snap: Option<SnapResult>,
+    ray: &Ray,
+) -> Option<f64> {
+    // A point snap off the face's plane (a corner or edge of another
+    // element) sets the height it lies at; a point in the face's own plane
+    // (its corners) would give no distance, so the cursor ray decides.
+    let along = |p: Point3| (p - start).dot(normal.as_vec());
+    if let Some(s) = snap.filter(|s| is_point_snap(s.kind) && along(s.point).abs() >= 1.0) {
+        return Some(along(s.point));
+    }
+    line_param(start, normal, ray)
+}
+
 /// Point on `plane` under the cursor: a point snap projected onto the plane,
 /// else where the cursor ray meets it.
 fn on_plane(ctx: &ToolCtx, plane: &DrawPlane) -> Option<Point3> {
@@ -1502,18 +1520,7 @@ impl ToolState {
 
     fn pp_distance(&self, ctx: &ToolCtx) -> Option<f64> {
         let d = self.drag.as_ref()?;
-        // A point snap off the face's plane (a corner or edge of another
-        // element) sets the height it lies at; otherwise the closest point
-        // on the normal line through `start` to the cursor ray. A point in
-        // the face's own plane (its corners) would give no distance.
-        let along = |p: Point3| (p - d.start).dot(d.normal.as_vec());
-        if let Some(s) = ctx
-            .snap
-            .filter(|s| is_point_snap(s.kind) && along(s.point).abs() >= 1.0)
-        {
-            return Some(along(s.point));
-        }
-        line_param(d.start, d.normal, &ctx.ray)
+        distance_along(d.start, d.normal, ctx.snap, &ctx.ray)
     }
 
     /// Section being placed: the clicked face's plane moved to the cursor

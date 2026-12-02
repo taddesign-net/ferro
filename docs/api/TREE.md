@@ -511,6 +511,7 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - enum `SelectOp`
 - enum `ToolEvent`
 - struct `ToolState`
+- fn `distance_along` — Signed distance along `normal` from `start` that a face drag sets (mm),
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
 - fn `align_edge_normal`
 - fn `ToolState::new`
