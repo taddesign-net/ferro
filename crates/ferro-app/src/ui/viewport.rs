@@ -279,6 +279,7 @@ impl FerroApp {
         let cam = self.camera.clone();
         let origin = fc.origin;
         let mut overlay_hits = self.datum_overlay(ui, rect);
+        overlay_hits.extend(self.reference_overlay(ui, rect));
         overlay_hits.extend(self.annotation_overlay(ui, rect));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and

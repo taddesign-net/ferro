@@ -41,6 +41,8 @@ Scene, renderer, camera, view cube.
 - M7-20.2 (tooling): worktrees sharing one `CARGO_TARGET_DIR` share the fingerprints of workspace crates (paths are workspace-relative), so a build from another worktree looks fresh and tests run stale code. Touch your changed sources right before each cargo command, and check that the test names you expect appear in the output.
 - M7-22.2/.3 (View Cube parity, ADR 0028): the cube was drawn with the camera's rotation only (orthographic), so it read as a hexagon. It now has its own fixed perspective, and the hit test inverts that same projection (eye ray to face plane), so the 26 sampled regions always hit what is drawn. Camera axes live in one place, `OrbitCamera::axes` (with `roll`): render, pan, the cube and `camera_to_view` use it; a second copy of the up rule drifts. UI scripts can only click cube regions that are visible (N is behind the cube from Home). Proof: `qa/ui/view_cube_parity.json`.
 
+- M7-24.10.3 (reference lines and points on screen): a reference line is infinite, so the overlay clips a ±100 km piece of it. `FrameCamera::clip_segment` cut it at 1 mm in front of the eye, then clipped on screen in `f32`: the cut point projected to huge screen coordinates and the visible piece came out several points off (picks missed). It now clips in homogeneous clip space in `f64` (near plane and the grown viewport as five planes), so the endpoints never leave the viewport before the divide. Reference lines / points hide with `reference_planes` (their category), take the accent on hover and selection, and an infinite line never fits a selection window. Proof: `qa/ui/view_reference_overlay.json`.
+
 ## Interfaces
 - [app-ui](app-ui.md): the dock viewport, the theme.
 - [drawing-tools](drawing-tools.md): picking.

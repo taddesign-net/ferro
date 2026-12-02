@@ -3,7 +3,7 @@
 
 use ferro_core::{BoundingBox3, Point3, UnitVec3, Vec3};
 use ferro_snap::{Projector, Ray};
-use glam::{Mat4, Vec3 as G3, Vec4};
+use glam::{DVec4, Mat4, Vec3 as G3, Vec4};
 
 /// Pitch of Top / Bottom views, degrees (as the Ribbon's Top view).
 pub const TOP_PITCH_DEG: f64 = 89.9;
@@ -313,62 +313,48 @@ impl FrameCamera {
     /// cut where it passes behind the eye, then to the viewport grown by
     /// `margin` points. `None` when nothing of it shows.
     pub fn clip_segment(&self, a: Point3, b: Point3, margin: f32) -> Option<[[f32; 2]; 2]> {
+        // Clipped in homogeneous clip space and f64, so a far or infinite
+        // line never goes through huge screen coordinates.
+        let m = self.view_proj.as_dmat4();
         let clip = |p: Point3| {
             let v = p - self.origin;
-            self.view_proj * Vec4::new(v.x as f32, v.y as f32, v.z as f32, 1.0)
+            m * DVec4::new(v.x, v.y, v.z, 1.0)
         };
-        let (mut ca, mut cb) = (clip(a), clip(b));
+        let (ca, cb) = (clip(a), clip(b));
+        let gx = 1.0 + 2.0 * margin as f64 / (self.rect[2] as f64).max(1.0);
+        let gy = 1.0 + 2.0 * margin as f64 / (self.rect[3] as f64).max(1.0);
         // Perspective `w` is the depth in mm; keep a millimetre in front.
-        const NEAR_W: f32 = 1.0;
-        if ca.w < NEAR_W && cb.w < NEAR_W {
+        const NEAR_W: f64 = 1.0 - 1e-9;
+        let planes: [fn(DVec4, f64, f64) -> f64; 5] = [
+            |c, _, _| c.w - NEAR_W,
+            |c, gx, _| c.x + c.w * gx,
+            |c, gx, _| c.w * gx - c.x,
+            |c, _, gy| c.y + c.w * gy,
+            |c, _, gy| c.w * gy - c.y,
+        ];
+        let (mut t0, mut t1) = (0.0f64, 1.0f64);
+        for f in planes {
+            let (fa, fb) = (f(ca, gx, gy), f(cb, gx, gy));
+            if fa < 0.0 && fb < 0.0 {
+                return None;
+            }
+            if fa < 0.0 {
+                t0 = t0.max(fa / (fa - fb));
+            } else if fb < 0.0 {
+                t1 = t1.min(fa / (fa - fb));
+            }
+        }
+        if t0 > t1 {
             return None;
         }
-        if ca.w < NEAR_W || cb.w < NEAR_W {
-            let t = (NEAR_W - ca.w) / (cb.w - ca.w);
-            let cut = ca + (cb - ca) * t;
-            if ca.w < NEAR_W {
-                ca = cut;
-            } else {
-                cb = cut;
-            }
-        }
-        let screen = |c: Vec4| {
+        let screen = |t: f64| {
+            let c = ca + (cb - ca) * t;
             [
-                self.rect[0] + (c.x / c.w + 1.0) * 0.5 * self.rect[2],
-                self.rect[1] + (1.0 - c.y / c.w) * 0.5 * self.rect[3],
+                self.rect[0] + ((c.x / c.w + 1.0) * 0.5 * self.rect[2] as f64) as f32,
+                self.rect[1] + ((1.0 - c.y / c.w) * 0.5 * self.rect[3] as f64) as f32,
             ]
         };
-        let (p, q) = (screen(ca), screen(cb));
-        let lo = [self.rect[0] - margin, self.rect[1] - margin];
-        let hi = [
-            self.rect[0] + self.rect[2] + margin,
-            self.rect[1] + self.rect[3] + margin,
-        ];
-        // Liang–Barsky against the grown viewport.
-        let d = [q[0] - p[0], q[1] - p[1]];
-        let (mut t0, mut t1) = (0.0f32, 1.0f32);
-        for k in 0..2 {
-            for (num, den) in [(p[k] - lo[k], -d[k]), (hi[k] - p[k], d[k])] {
-                if den.abs() < 1e-12 {
-                    if num < 0.0 {
-                        return None;
-                    }
-                } else {
-                    let t = num / den;
-                    if den < 0.0 {
-                        t0 = t0.max(t);
-                    } else {
-                        t1 = t1.min(t);
-                    }
-                }
-            }
-        }
-        (t0 <= t1).then(|| {
-            [
-                [p[0] + d[0] * t0, p[1] + d[1] * t0],
-                [p[0] + d[0] * t1, p[1] + d[1] * t1],
-            ]
-        })
+        Some([screen(t0), screen(t1)])
     }
 }
 

@@ -1050,6 +1050,14 @@ The property grid (ADR 0022 amendment 3): Properties rows generated from a schem
 - fn `unique_copy_name` — A name for a copy of type `t` not used by its siblings: `"<name> 2"`,
 - fn `duplicate` — The `create_<noun>_type` command copying type `t` under `name`
 
+### `ferro_app::ui::reference_overlay`
+
+Reference overlay: reference lines and reference points (Tape and Protractor results, ADR 0003 §1) have no body, so the viewport draws them with the egui painter after the 3D pass, like the datum overlay. A reference line is infinite: a thin dashed line clipped to the viewport. A reference point is a small cross. Hovered and selected ones take the accent colour; their screen shapes feed picking and window selection.
+
+- struct `ReferenceShape` — One reference element on screen.
+- fn `reference_shape` — Where reference element `id` of `doc` shows in the viewport of `fc`;
+- fn `reference_shapes` — The reference lines and points of `doc` on screen, skipping `hidden`.
+
 ### `ferro_app::ui::registry`
 
 The command registry (ADR 0022): every user-facing function of the app is one [`RegistryEntry`] in [`ENTRIES`], with its stable id, label, icon, tooltip, keymap target, AutoCAD aliases, enabled rule and what it runs. The Ribbon ([`RIBBON`]), the Tool Strip ([`TOOL_STRIP`]), the Quick Access Toolbar ([`QUICK_ACCESS`]), the File menu ([`FILE_MENU`]), the command palette and type-to-search are all drawn from this one table.
