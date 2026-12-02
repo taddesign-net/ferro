@@ -202,14 +202,14 @@ mod tests {
         let s = snap_at(&sc, 3040.0, 1030.0, None, None);
         assert_eq!(s.kind, SnapKind::Intersection, "{s:?}");
         assert!(
-            s.point.distance_to(Point3::new(3000.0, 1000.0, 0.0)) < 1e-3,
+            s.point.distance_to(Point3::new(3000.0, 1000.0, 0.0)) < 1e-6,
             "{:?}",
             s.point
         );
         // A reference line crosses an edge at (−5000, 1000).
         let s = snap_at(&sc, -4970.0, 1040.0, None, None);
         assert_eq!(s.kind, SnapKind::Intersection);
-        assert!(s.point.distance_to(Point3::new(-5000.0, 1000.0, 0.0)) < 1e-3);
+        assert!(s.point.distance_to(Point3::new(-5000.0, 1000.0, 0.0)) < 1e-6);
         // A reference point.
         let s = snap_at(&sc, -2960.0, -3030.0, None, None);
         assert_eq!(s.kind, SnapKind::ReferencePoint);
