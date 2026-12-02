@@ -1520,6 +1520,22 @@ mod tests {
         })
     }
 
+    /// Cancel as `caller` once the running script has created `marker`.
+    fn cancel_when_marked(
+        control: &RunControl,
+        caller: Actor,
+        marker: std::path::PathBuf,
+    ) -> std::thread::JoinHandle<Result<Value, Value>> {
+        let control = control.clone();
+        std::thread::spawn(move || {
+            let until = Instant::now() + Duration::from_secs(20);
+            while !marker.exists() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            control.cancel(&caller)
+        })
+    }
+
     /// Whether process `pid` still runs (Linux; gone or zombie = not running).
     #[cfg(target_os = "linux")]
     fn process_runs(pid: u32) -> bool {
@@ -1534,18 +1550,18 @@ mod tests {
     #[test]
     fn cancel_stops_a_busy_script_rolls_back_and_frees_the_session() {
         let Some(mut s) = server() else { return };
-        let canceller = cancel_later(
-            &s.runs,
-            Actor::agent("test-agent", "2"),
-            Duration::from_millis(400),
-        );
+        let marker = std::env::temp_dir().join(format!("ferro-cancel-{}", new_token()));
+        let canceller =
+            cancel_when_marked(&s.runs, Actor::agent("test-agent", "2"), marker.clone());
         let started = Instant::now();
+        let code = format!(
+            "{BOX}print('working', flush=True)\nopen({:?}, 'w').close()\nwhile True:\n    pass\n",
+            marker.display().to_string()
+        );
         let r = s
-            .call(
-                TOOL,
-                &json!({"code": format!("{BOX}print('working', flush=True)\nwhile True:\n    pass\n"), "timeout_s": 60}),
-            )
+            .call(TOOL, &json!({"code": code, "timeout_s": 60}))
             .unwrap_err();
+        let _ = std::fs::remove_file(&marker);
         assert!(started.elapsed() < Duration::from_secs(10), "stopped early");
         assert_eq!(r["failures"][0]["code"], CANCELLED, "{r}");
         assert!(r["error"].as_str().unwrap().contains("test-agent"), "{r}");
