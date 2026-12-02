@@ -158,6 +158,12 @@ impl OrbitCamera {
         self.roll = 0.0;
     }
 
+    /// Far clip distance from the eye, mm; a parallel view also reaches
+    /// this far behind the eye.
+    pub fn far(&self) -> f64 {
+        self.distance * 200.0 + 2_000_000.0
+    }
+
     /// View-projection relative to `origin`, for a viewport aspect.
     pub fn view_proj(&self, origin: Point3, aspect: f32) -> Mat4 {
         let rel = |p: Point3| {
@@ -168,7 +174,7 @@ impl OrbitCamera {
         let up = G3::new(u.x as f32, u.y as f32, u.z as f32);
         let view = look_at_rh(rel(self.eye()), rel(self.target), up);
         let near = (self.distance * 0.002).max(5.0) as f32;
-        let far = (self.distance * 200.0 + 2_000_000.0) as f32;
+        let far = self.far() as f32;
         let proj = if self.parallel {
             // Same framing as the perspective view at the target distance.
             let h = (self.distance * (self.fov_y * 0.5).tan()) as f32;
@@ -219,7 +225,6 @@ fn orthographic_rh(hw: f32, hh: f32, near: f32, far: f32) -> Mat4 {
 #[derive(Debug, Clone, Copy)]
 pub struct FrameCamera {
     pub view_proj: Mat4,
-    pub inv_view_proj: Mat4,
     pub origin: Point3,
     /// Viewport rect in egui points: min x, min y, width, height.
     pub rect: [f32; 4],
@@ -230,6 +235,12 @@ pub struct FrameCamera {
     tan_half_fov: f64,
     /// Half the view height (mm) in parallel projection.
     parallel_half_height: Option<f64>,
+    /// Unit screen right and up directions, model space.
+    right: Vec3,
+    up: Vec3,
+    /// How far behind the eye parallel rays start (mm): the far distance,
+    /// so a parallel view has no near clip in front of the model.
+    behind: f64,
 }
 
 impl FrameCamera {
@@ -237,9 +248,9 @@ impl FrameCamera {
         let vp = cam.view_proj(origin, rect[2] / rect[3].max(1.0));
         let eye = cam.eye();
         let tan_half_fov = (cam.fov_y * 0.5).tan();
+        let (right, up, _) = cam.axes();
         FrameCamera {
             view_proj: vp,
-            inv_view_proj: vp.inverse(),
             origin,
             rect,
             eye,
@@ -249,23 +260,37 @@ impl FrameCamera {
                 .unwrap_or(-Vec3::Z),
             tan_half_fov,
             parallel_half_height: cam.parallel.then_some(cam.distance * tan_half_fov),
+            right,
+            up,
+            behind: cam.far(),
         }
     }
 
-    /// Picking ray through a screen position (egui points).
+    /// Picking ray through a screen position (egui points), in `f64` from
+    /// the camera: from the eye in perspective; in parallel projection
+    /// along the view from the far distance behind the eye. The one ray
+    /// function of picking, snapping and the edit handles.
     pub fn ray(&self, pos: [f32; 2]) -> Ray {
-        let nx = (pos[0] - self.rect[0]) / self.rect[2] * 2.0 - 1.0;
-        let ny = 1.0 - (pos[1] - self.rect[1]) / self.rect[3] * 2.0;
-        let un = |z: f32| {
-            let p = self.inv_view_proj * Vec4::new(nx, ny, z, 1.0);
-            let p = p / p.w;
-            self.origin + Vec3::new(p.x as f64, p.y as f64, p.z as f64)
-        };
-        let a = un(0.0);
-        let b = un(1.0);
-        Ray {
-            origin: a,
-            dir: (b - a).normalize().unwrap_or(-UnitVec3::Z),
+        let (w, h) = (
+            f64::from(self.rect[2]).max(1.0),
+            f64::from(self.rect[3]).max(1.0),
+        );
+        let nx = f64::from(pos[0] - self.rect[0]) / w * 2.0 - 1.0;
+        let ny = 1.0 - f64::from(pos[1] - self.rect[1]) / h * 2.0;
+        let dir = |v: Vec3| v.normalize().unwrap_or(-UnitVec3::Z);
+        match self.parallel_half_height {
+            Some(hh) => Ray {
+                origin: self.eye + self.right * (nx * hh * w / h) + self.up * (ny * hh)
+                    - self.forward * self.behind,
+                dir: dir(self.forward),
+            },
+            None => {
+                let t = self.tan_half_fov;
+                Ray {
+                    origin: self.eye,
+                    dir: dir(self.forward + self.right * (nx * t * w / h) + self.up * (ny * t)),
+                }
+            }
         }
     }
 }
@@ -590,5 +615,109 @@ mod tests {
         // Off to the side: nothing.
         let far = cam.target + d.cross(Vec3::Z) * 10_000_000.0;
         assert!(fc.clip_segment(far, far + Vec3::Z * 100.0, 10.0).is_none());
+    }
+    #[test]
+    fn switching_projection_keeps_target_and_visible_height() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let persp = OrbitCamera::default();
+        let ortho = OrbitCamera {
+            parallel: true,
+            ..persp.clone()
+        };
+        let (r, u, _) = persp.axes();
+        let o = Point3::ORIGIN;
+        let (fp, fo) = (
+            FrameCamera::new(&persp, o, rect),
+            FrameCamera::new(&ortho, o, rect),
+        );
+        // On the target's depth plane, points land on the same pixels.
+        for p in [
+            persp.target,
+            persp.target + r * 3000.0,
+            persp.target + u * 2500.0 - r * 4000.0,
+        ] {
+            let (a, b) = (fp.project(p).expect("p"), fo.project(p).expect("o"));
+            assert!(
+                (a[0] - b[0]).abs() < 0.05 && (a[1] - b[1]).abs() < 0.05,
+                "{a:?} {b:?}"
+            );
+        }
+        // The same length per point at the target.
+        let (a, b) = (
+            fp.mm_per_point(persp.target).expect("p"),
+            fo.mm_per_point(persp.target).expect("o"),
+        );
+        assert!((a / b - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parallel_rays_pick_a_face_5_km_out_and_behind_the_eye() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let target = Point3::new(5_000_000.0, -5_000_000.0, 3000.0);
+        let mut cam = OrbitCamera {
+            parallel: true,
+            target,
+            distance: 8000.0,
+            ..Default::default()
+        };
+        let origin = Point3::new(5_000_000.0, -5_000_000.0, 0.0);
+        let tri = [
+            target + Vec3::new(-2000.0, -2000.0, 0.0),
+            target + Vec3::new(2000.0, -2000.0, 0.0),
+            target + Vec3::new(0.0, 2000.0, 0.0),
+        ];
+        for pitch in [30.0f64, 89.9] {
+            cam.pitch = pitch.to_radians();
+            let fc = FrameCamera::new(&cam, origin, rect);
+            let p = target + Vec3::new(300.0, -400.0, 0.0);
+            let s = fc.project(p).expect("on screen");
+            let ray = fc.ray(s);
+            let t = ferro_snap::ray_triangle(&ray, &tri).expect("the face is hit");
+            assert!(
+                ray.at(t).distance_to(p) < 1.0,
+                "{pitch}: {}",
+                ray.at(t).distance_to(p)
+            );
+            // Every ray is along the view.
+            let other = fc.ray([10.0, 590.0]);
+            assert!(other.dir.dot(ray.dir) > 1.0 - 1e-12);
+            // No near clip: a point behind the eye is still in front of the ray.
+            let behind = cam.eye() + (cam.eye() - cam.target) * 3.0;
+            let s = fc.project(behind).expect("behind the eye, still drawn");
+            let r = fc.ray(s);
+            assert!(r.param_of(behind) > 0.0);
+            assert!(r.at(r.param_of(behind)).distance_to(behind) < 1.0);
+        }
+        // Perspective: the ray starts at the eye and passes through p.
+        cam.parallel = false;
+        cam.pitch = 0.5;
+        let fc = FrameCamera::new(&cam, origin, rect);
+        let s = fc.project(tri[0]).expect("corner");
+        let r = fc.ray(s);
+        assert!(r.origin.distance_to(cam.eye()) < 1e-6);
+        assert!(r.at(r.param_of(tri[0])).distance_to(tri[0]) < 1.0);
+    }
+
+    #[test]
+    fn orthographic_zoom_keeps_the_point_under_the_cursor() {
+        let rect = [0.0, 0.0, 800.0, 600.0];
+        let mut cam = OrbitCamera {
+            parallel: true,
+            ..Default::default()
+        };
+        let focus = Point3::new(6000.0, -1000.0, 1500.0);
+        let before = FrameCamera::new(&cam, Point3::ORIGIN, rect)
+            .project(focus)
+            .expect("on screen");
+        for factor in [1.5, 0.5, 3.0] {
+            cam.zoom(factor, Some(focus));
+            let s = FrameCamera::new(&cam, Point3::ORIGIN, rect)
+                .project(focus)
+                .expect("on screen");
+            assert!(
+                (s[0] - before[0]).abs() < 0.05 && (s[1] - before[1]).abs() < 0.05,
+                "{s:?}"
+            );
+        }
     }
 }

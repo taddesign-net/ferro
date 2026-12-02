@@ -313,6 +313,7 @@ impl AppCommand {
             ),
             C::CloseInactiveViews => ok_if(app.view_tabs().len() > 1, "Only one view is open"),
             C::TagAll => ok_if(app.active_view().is_some(), "Open a view first"),
+            C::Parallel => app.projection_locked().map_or(Ok(()), Err),
             _ => Ok(()),
         }
     }
@@ -666,7 +667,9 @@ impl FerroApp {
             C::New3dView => self.new_3d_view(),
             C::ResetLayout => super::dock::reset_layout(self),
             C::ShowVoids => self.show_voids = !self.show_voids,
-            C::Parallel => self.camera.parallel = !self.camera.parallel,
+            C::Parallel => {
+                self.set_projection(!self.camera.parallel);
+            }
             C::StandardView(v) => {
                 let (yaw, pitch) = v.yaw_pitch();
                 self.camera.set_view(yaw, pitch);

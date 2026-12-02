@@ -683,19 +683,9 @@ pub(crate) fn roll_view(app: &mut FerroApp, ctx: &egui::Context, clockwise: bool
     look_cube(app, ctx, rolled(&b, clockwise));
 }
 
-/// *Perspective* / *Orthographic*: the active camera's projection.
+/// *Perspective* / *Orthographic*: the active view's projection.
 pub(crate) fn set_orthographic(app: &mut FerroApp, orthographic: bool) {
-    app.camera.parallel = orthographic;
-}
-
-/// Why the projection cannot change in the active view, if it cannot.
-fn projection_locked(app: &FerroApp) -> Option<&'static str> {
-    let v = app.active_view()?;
-    let view = app.doc().get(v)?.as_view()?;
-    match view.view_type {
-        ViewType::View3D { .. } => None,
-        _ => Some("Plan and section views are orthographic"),
-    }
+    app.set_projection(orthographic);
 }
 
 /// *Set Current View as Home*.
@@ -1280,7 +1270,7 @@ fn context_menu(app: &mut FerroApp, ui: &mut egui::Ui) {
         toggle_lock_to_selection(&ctx);
     }
     ui.separator();
-    let reason = projection_locked(app);
+    let reason = app.projection_locked();
     for (ortho, label) in [(false, "Perspective"), (true, "Orthographic")] {
         let r = ui.add_enabled(
             reason.is_none(),

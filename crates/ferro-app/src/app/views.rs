@@ -78,6 +78,9 @@ pub struct ViewTab {
     pub kind: &'static str,
 }
 
+/// Why plan and section views have no perspective (ADR 0028 §4).
+pub const ORTHOGRAPHIC_ONLY: &str = "Plan and section views are orthographic";
+
 /// The app's orbit camera as a view camera (eye / target / up, mm).
 pub fn camera_to_view(c: &OrbitCamera) -> ViewCamera {
     // Straight down / up: the up direction follows the yaw, as in
@@ -237,8 +240,10 @@ impl FerroApp {
         }
         let Some(id) = active else {
             if self.views.loaded.take().is_some() {
-                // The last view went away (deleted, or its creation undone).
+                // The last view went away (deleted, or its creation undone):
+                // back to the in-memory default, which is perspective.
                 self.apply_default_view_state();
+                self.camera.parallel = false;
             }
             return;
         };
@@ -270,6 +275,9 @@ impl FerroApp {
         self.phasing.filter = v.phase_filter;
         if camera_changed {
             self.camera = camera_from_view(&v.camera);
+            if !matches!(v.view_type, ViewType::View3D { .. }) {
+                self.camera.parallel = true;
+            }
             // A saved camera (or an agent, undo) wins over the remembered one.
             if self.views.loaded.is_some() {
                 self.views.cameras.remove(&id);
@@ -590,6 +598,38 @@ impl FerroApp {
         }
     }
 
+    /// Why the active view's projection cannot change, if it cannot.
+    pub(crate) fn projection_locked(&self) -> Option<&'static str> {
+        match self.active_view_type() {
+            None | Some(ViewType::View3D { .. }) => None,
+            Some(_) => Some(ORTHOGRAPHIC_ONLY),
+        }
+    }
+
+    /// *Perspective* / *Orthographic*: the active view's `camera.projection`
+    /// in one `set_view` (one undo step). The target and the visible
+    /// height at it stay, so the model does not jump. `false` when refused.
+    pub(crate) fn set_projection(&mut self, orthographic: bool) -> bool {
+        if orthographic == self.camera.parallel {
+            return true;
+        }
+        if let Some(why) = self.projection_locked() {
+            self.say(why, true);
+            return false;
+        }
+        let mut cam = self.camera.clone();
+        cam.parallel = orthographic;
+        let vc = camera_to_view(&cam);
+        if !self.edit_view(|c| c.camera = Some(Box::new(vc))) {
+            return false;
+        }
+        self.camera = cam;
+        if let Some(v) = self.views.active {
+            self.views.cameras.remove(&v);
+        }
+        true
+    }
+
     /// Write the camera into the active view (Save camera). One undo step.
     pub(crate) fn save_view_camera(&mut self) {
         let cam = camera_to_view(&self.camera);
@@ -693,11 +733,15 @@ impl FerroApp {
         self.views.open.retain(|v| *v != id);
     }
 
-    /// Create a 3D view from the screen (`create_view`) and show it in a new View tab.
+    /// Create a 3D view from the screen (`create_view`), orthographic
+    /// (Revit's default 3D view), and show it in a new View tab.
     pub(crate) fn new_3d_view(&mut self) {
         let name = unique_view_name(self.session.doc(), "3D View");
-        if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
-            self.switch_view(v);
+        let was = self.camera.parallel;
+        self.camera.parallel = true;
+        match self.create_view_from_screen(ViewTypeName::View3D, name) {
+            Some(v) => self.switch_view(v),
+            None => self.camera.parallel = was,
         }
     }
 
