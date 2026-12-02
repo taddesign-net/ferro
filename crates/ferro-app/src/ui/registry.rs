@@ -934,10 +934,12 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Measure distances; from an edge place a guide line, from a point a guide point (Ctrl measures only); type a length after measuring to rescale Forms",
         aliases: &["DI"],
+        mcp: &["create_reference_line", "create_reference_point"],
         ..tool("tape", "Tape Measure", Icon::Tape, Target::Tape)
     },
     RegistryEntry {
         tip: "Place an angle guide: centre, reference direction, then the angle (snaps every 15°)",
+        mcp: &["create_reference_line"],
         ..tool("protractor", "Protractor", Icon::Protractor, Target::Protractor)
     },
     RegistryEntry {
@@ -3047,9 +3049,6 @@ const TYPE: Elsewhere = Elsewhere::Panel("Type");
 const PHASES: Elsewhere = Elsewhere::Panel("Phases window");
 
 #[cfg_attr(not(test), allow(dead_code))]
-const GUIDES_GAP: Elsewhere =
-    Elsewhere::Gap("M7-24.10 Tape guides and Protractor create reference lines and points");
-#[cfg_attr(not(test), allow(dead_code))]
 const MEP_TOOLS_GAP: Elsewhere =
     Elsewhere::Gap("M7-14.14 MEP drawing tools: Connect Into, method 4 (ADR 0019 §12)");
 
@@ -3167,8 +3166,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
-    ("create_reference_line", GUIDES_GAP),
-    ("create_reference_point", GUIDES_GAP),
     (
         "create_mep_system",
         Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),
