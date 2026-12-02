@@ -1100,12 +1100,6 @@ fn type_named(doc: &Document, cat: Category, name: &str) -> Option<ElementId> {
         .map(|e| e.id)
 }
 
-/// Read the MEP fields of the value box into the Options Bar values:
-/// `d=` diameter, `w=` / `h=` (or a pair `w,h` on rectangular tools) size,
-/// `o=` middle elevation (mid-run: a riser at the last pick), `s=` slope
-/// (`0` turns it off), `t=` type by name. Returns the text left for the
-/// method engine, or the event when nothing is left; fails with the
-/// message the cursor shows.
 /// A length typed after the run of Parallel runs is picked: the spacing
 /// across the picked leg (a riser: in plan), on the cursor's side.
 fn parallel_spacing(
@@ -1143,6 +1137,12 @@ fn parallel_spacing(
     Ok(Some(state.add_pick(ctx, Pick::at(first.point + dir * l))))
 }
 
+/// Read the MEP fields of the value box into the Options Bar values:
+/// `d=` diameter, `w=` / `h=` (or a pair `w,h` on rectangular tools) size,
+/// `o=` middle elevation (mid-run: a riser at the last pick), `s=` slope
+/// (`0` turns it off), `t=` type by name. Returns the text left for the
+/// method engine, or the event when nothing is left; fails with the
+/// message the cursor shows.
 pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Result<Typed, String> {
     let Some(t) = MepTool::of(state.kind) else {
         return Ok(Typed::Rest(text.to_string()));
