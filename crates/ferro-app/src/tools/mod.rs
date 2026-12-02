@@ -50,6 +50,14 @@ pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
 }
 
 impl crate::app::FerroApp {
+    /// Back to the idle selection for a newly opened or created document:
+    /// ends the running tool, grip drags and edit mode, keeping nothing.
+    pub(crate) fn end_tools_for_new_document(&mut self) {
+        self.set_tool(ToolKind::Select);
+        self.handles = Default::default();
+        crate::ui::type_edit::leave(self);
+    }
+
     /// The active view's axis frame (M7-24.10.2); `None` = the model axes.
     pub(crate) fn axis_frame(&self) -> Option<ferro_core::geom::Plane> {
         self.axes.get(self.active_view())

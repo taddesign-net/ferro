@@ -1132,8 +1132,7 @@ impl FerroApp {
         self.active_level = None;
         self.camera = OrbitCamera::default();
         self.reset_views();
-        self.set_tool(ToolKind::Select);
-        crate::ui::type_edit::leave(self);
+        self.end_tools_for_new_document();
         self.show_start = false;
     }
 
@@ -1184,7 +1183,7 @@ impl FerroApp {
                 // A file with views opens in its first view.
                 self.reset_views();
                 self.suggest_level_name();
-                self.editing = None;
+                self.end_tools_for_new_document();
                 self.show_start = false;
                 if !is_json {
                     self.note_recent(&p);
