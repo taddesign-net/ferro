@@ -17,6 +17,7 @@
 //! | 8 | M7 | wave 1 (ADRs 0013–0016, one shared bump): categories `structural_columns`, `structural_framing`, `room_separation_lines`, `model_lines`, `text_notes`, `dimensions`, `annotation_tags`, and the bodies, curves and relationship kinds of the wave 1 elements |
 //! | 9 | M7 | wave 3 (one shared bump): bodies `foundation` / `foundation_type` (ADR 0015 §5); `mirrored` on columns and beams (ADR 0017 §1.6; omitted when false); MEP (ADR 0019): the 17 MEP categories, bodies `mep_curve`, `mep_curve_type`, `mep_system`, `mep_system_type`, `connectors` on `connect` rows, the `mep` block of family definitions; views and worksets (ADR 0021 §3, ADR 0020 §2): `View` fields `scale`, `detail_level`, `crop_region`, `crop_view`, `show_crop_region`, `section_box_active`, `hidden_categories`, `workset_visibility` (workset uids), `worksharing_display` (each omitted at its default), category `worksets` with `{"kind":"workset"}` bodies, `"workset"` (a uid) on elements of a workshared project |
 //! | 10 | M7 | wave 5 (ADR 0013 §8): no `opening` bodies; doors and windows are `family_instance`s of the built-in Basic Door / Basic Window, with the family and one type per size (`W × H`) in the file |
+//! | 11 | M7 | curve edges (ADR 0030 amendment 2): `curve_edges` on Form bodies (omitted when empty), runs of facet edges kept with their exact curve |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -36,13 +37,16 @@
 //! Version 10 rewrites data: each `opening` becomes a family instance on
 //! the same wall (same uid), so a format 9 reader would see doors where
 //! it expects openings; the bump keeps the rewrite one-way and tested.
+//! Version 11 is additive like 7: a format 10 reader ignores the unknown
+//! `curve_edges` key and would silently turn imprinted arcs back into plain
+//! segments on its next save; the bump makes it refuse.
 
 use crate::IoError;
 use ferro_core::model::Document;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 10;
+pub const FORMAT_VERSION: u32 = 11;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
@@ -51,6 +55,7 @@ type Step = fn(&mut Value, &mut Vec<Value>) -> Result<(), IoError>;
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
 const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v10_to_v11,
 ];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
@@ -111,6 +116,12 @@ fn v9_to_v10(_project: &mut Value, elements: &mut Vec<Value>) -> Result<(), IoEr
     crate::migrate_openings::openings_to_family_instances(elements)
 }
 
+/// 10 → 11: additive (`curve_edges` on bodies, ADR 0030 amendment 2); a
+/// format 10 body has none. Nothing to rewrite.
+fn v10_to_v11(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
+    Ok(())
+}
+
 /// Check a file's version and bring its data up to [`FORMAT_VERSION`].
 ///
 /// Fails with `ferro.io.version` when the version is missing, 0, or newer
@@ -169,6 +180,7 @@ mod tests {
         migrate(7, &mut p, &mut e).unwrap();
         migrate(8, &mut p, &mut e).unwrap();
         migrate(9, &mut p, &mut e).unwrap();
+        migrate(10, &mut p, &mut e).unwrap();
         assert_eq!(p, json!({"name": "x"}));
     }
 
@@ -227,6 +239,57 @@ mod file_tests {
             .unwrap();
         assert_eq!(v, super::FORMAT_VERSION.to_string());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format 11: a Form with an imprinted circle keeps its curve edge
+    /// through a save and load; a format 10 file (no `curve_edges`) opens
+    /// and saves as the current version.
+    #[test]
+    fn curve_edges_round_trip_and_format_10_opens() {
+        use ferro_core::model::Document;
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let mut s = Session::new(Document::new("c"), Box::new(SequentialIds::new(1)));
+        let user = ExecContext::user();
+        let run = |s: &mut Session, name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output
+        };
+        let o = run(
+            &mut s,
+            "create_box",
+            serde_json::json!({"origin": {"x":0,"y":0,"z":0}, "width": 4000, "depth": 3000, "height": 1000}),
+        );
+        let e: ferro_core::ElementId = serde_json::from_value(o["element"].clone()).unwrap();
+        let body = |s: &Session| s.doc().get(e).unwrap().as_form().unwrap().body.clone();
+        let b = body(&s);
+        let top = b
+            .face_ids()
+            .find(|f| b.face_normal(*f).unwrap().as_vec().z > 0.5)
+            .unwrap();
+        run(
+            &mut s,
+            "create_circle",
+            serde_json::json!({"center": {"x":2000,"y":1500,"z":1000}, "radius": 600, "segments": 24, "element": e, "face": top}),
+        );
+        assert_eq!(body(&s).curve_edges().count(), 1);
+        let text = document_to_json(s.doc()).unwrap();
+        assert!(text.contains("\"curve_edges\""));
+        let back = document_from_json(&text).unwrap();
+        assert_eq!(back.get(e), s.doc().get(e), "curve edge round trip");
+        assert_eq!(document_to_json(&back).unwrap(), text);
+        // Format 10: the M4 house as wave 5 wrote it (no curve edges).
+        let doc = document_from_json(M4_HOUSE).unwrap();
+        let v10 = document_to_json(&doc).unwrap().replace(
+            &format!("\"format_version\": {}", super::FORMAT_VERSION),
+            "\"format_version\": 10",
+        );
+        assert!(v10.contains("\"format_version\": 10"));
+        let old = document_from_json(&v10).expect("format 10 opens");
+        assert_eq!(old, doc);
+        assert!(document_to_json(&old)
+            .unwrap()
+            .contains(&format!("\"format_version\": {}", super::FORMAT_VERSION)));
     }
 
     /// Format 8: a wave 1 category round-trips, and a format 7 file still

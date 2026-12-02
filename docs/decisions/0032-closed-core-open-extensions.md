@@ -4,10 +4,9 @@
   freemium). **Execution is gated:** nothing changes on GitHub (no visibility change, no new
   repository, no push of the cut) until the owner approves the execution step separately
 - **Date:** 2026-11-30, amended and accepted 2026-12-01
-- **Supersedes:** §1 and the first alternative of "0010. Open core, paid
-  services and the plugin marketplace" on `main` (accepted 2026-11-24: "keep the core
-  open"). That file shares number 0010 with this branch's `0010-workspace-ui.md`; the
-  merge renumbers it (TREE M8-1.7).
+- **Supersedes:** §1 and the first alternative of [ADR 0036](0036-open-core-and-marketplace.md)
+  "Open core, paid services and the plugin marketplace" (D-105; accepted 2026-11-24 as ADR
+  0010 / D-81 on `main`, renumbered at the 2026-12-01 merge: "keep the core open").
 - **Affects:** D-101 (this ADR); `docs/legal/FREE-TIER.md` (new); `LICENSE`, `Cargo.toml` `license`, README §License,
   CONTRIBUTING, `docs/legal/CLA.md`, AGENTS.md ("open-source"), every team doc's owned
   paths; ADR 0005 (Python SDK), ADR 0009 (plugins), ADR 0007 (kernel), ADR 0026 (solver);
@@ -88,7 +87,7 @@ Option D (source-available core) is under *Alternatives considered*.
 - **Closed:** new algorithms only, as closed crates loaded by the app: site / geodata, sun,
   wind (LBM), point cloud, auto-fold and advanced kernel ops (ADR 0030 §8), later
   extensions.
-- **Open:** everything that exists today, unchanged (main's ADR 0010).
+- **Open:** everything that exists today, unchanged (ADR 0036).
 - Trade-offs: least disruption, no history question; but the core architecture and existing
   algorithms stay open, which is the opposite of the owner's request, and closed crates
   still need a boundary inside the app.
@@ -104,7 +103,7 @@ Option D (source-available core) is under *Alternatives considered*.
 2. **Licences.** The open part stays **MPL-2.0** (per-file copyleft: changes to open files
    stay open, larger works may be closed, which is how an SDK should behave). The closed
    part ships under a **Ferro EULA** (`docs/legal/EULA.md`, in the private repo; free tier
-   and paid tiers decided with main's ADR 0010 services). `Cargo.toml` of closed crates gets
+   and paid tiers decided with ADR 0036's services). `Cargo.toml` of closed crates gets
    `license = "LicenseRef-Ferro-EULA"`, `publish = false`.
 3. **Stable extension surface.** The open surface is versioned with semver and a compatibility
    promise: Ferro Link protocol version, MCP tool names and schemas (already stable strings),
@@ -149,7 +148,7 @@ lost the desktop app they relied on. Ferro writes its promise into the EULA and 
      Python SDK and installing plugins from anywhere (ADR 0009);
    - analysis that runs on the user's machine (sun, wind, point cloud) when it ships;
    - commercial use (unlike SketchUp's free versions, which were non-commercial).
-2. **Paid** (main's ADR 0010 §2): what costs Ferro money to run or support: account-based
+2. **Paid** (ADR 0036 §2): what costs Ferro money to run or support: account-based
    cloud sync and collaboration, hosted AI agents and credits, heavy cloud compute (render,
    energy, large point clouds), enterprise features (SSO, admin, audit), priority support,
    and the marketplace commission on paid plugins.

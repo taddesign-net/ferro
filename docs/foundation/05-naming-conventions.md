@@ -70,6 +70,7 @@ for the same concept.
 | `SiteLocation` | The project's place on Earth: latitude, longitude, elevation, UTC offset, weather file | Location (that is an element's placement), Geo |
 | `GeometrySource` | Where an element's geometry comes from: `Parametric` (generated from parameters) or `Direct` | Mode, Kind, Origin (for this) |
 | `Profile` | Outer loop + holes | Shape, Outline, Polygon (for this) |
+| `CurveEdge` | A run of body edges that facet one exact curve (an `Arc` today), kept with that curve in `Body.curve_edges`; picked, snapped and dimensioned as one edge (ADR 0030 §5, amendment 2) | Welded edge, Polyline edge, Edge group, Smooth edge |
 | `FaceReference` / `EdgeReference` | A stored reference to one face / edge of one element's body: the element, the persistent id, a `FaceFingerprint` (edge: midpoint, length, direction and the unordered pair of adjacent face ids), a `piece` flag and a `ReferenceStatus`; resolved on regeneration by id, then lineage, then fingerprint (ADR 0027) | Face pointer, Topo ref, Sub-element (for this), Selector |
 | `FaceFingerprint` | A face's geometry when its reference was last resolved: centroid (mm), area (mm²), unit normal and surface kind in the element's frame; used only to match, never to rebuild (ADR 0027) | Signature, Hash, Geometric key |
 | `ReferenceStatus` | How a reference resolved: `exact`, `unverified` (matched by fingerprint, waiting for confirmation) or `lost` (last geometry kept); never silently re-attached (ADR 0027, M5-19) | Validity, State (for this), Broken flag |
@@ -124,6 +125,13 @@ for the same concept.
 | `Plugin` | A folder in `~/.ferro/plugins/` with a `PluginManifest` and Python code on the SDK; runs with the user's rights (ADR 0009). Its commands sit on the Ribbon's *Add-ins* tab (Revit's tab name, ADR 0022 amendment 2) | Add-in (except as that tab's name), Addon, Extension, Package (for this) |
 | `PluginManifest` | A plugin's `plugin.json`: id, name, version, author, description and its `PluginCommand`s | Descriptor, Plugin config, Package file |
 | `PluginCommand` | An entry a plugin adds to the palette, the Plugins menu, the left panel and the keymap; runs Python as one script run (it is not a `Command`: the tools the script calls are) | Plugin action, Button (as a type), Macro |
+| Services | The paid, closed services around the open core, reached only through the open contract (`docs/services/`, ADR 0036); `ServiceConfig` says where they are or that they are off (offline mode) | Cloud (alone), Backend, Platform (for this) |
+| `Entitlement` / `Entitlements` | An id of something owned (`plugin:<id>`, `cloud.sync`, ...) / the set the app owns: the union of the valid `LicenseToken`s' entitlements | Permission, Feature flag, Right (for this) |
+| `LicenseToken` | A signed statement of entitlements for an account: `base64url(payload).base64url(sig)`, Ed25519, checked offline against a `KeyRing` by `kid`, 14-day grace after `exp` | License key, Serial, Activation key (for this) |
+| `KeyRing` | The built-in public keys licence tokens are checked against, by `kid` (production keys plus the DEVELOPMENT key for local services) | Keystore, Key list, Trust store |
+| `Listing` | A plugin in the marketplace catalog: id, name, `Publisher`, summary, version, `Price`, entitlement, download URL and `sha256` | Product, Store item, Catalog entry |
+| `Price` | What a plugin costs, in đồng: free, one-time or subscription (month / year) | Cost (for this), Fee, Tariff |
+| `Publisher` | Who sells a plugin in the marketplace (id, name, verified) | Vendor, Seller, Merchant (for this) |
 | Proposal | Agent changes awaiting the user's accept / reject | Draft, Suggestion (for this) |
 | Pin / `pinned` | An element's flag that keeps it in place (Revit `Element.Pinned`, ADR 0008): a pinned element cannot be moved or deleted (`ferro.model.pinned`), every other edit stays allowed; verbs *pin* / *unpin*, command `set_pinned` | Lock (as a type, field or command), Freeze, Protect (for this) |
 | `Phase` | A construction stage (Revit `Phase`), an element of category `Phases`; ordered | Stage, Period (for this) |
@@ -156,7 +164,7 @@ for the same concept.
 | Central | The shared copy of a workshared project: a central folder on a file share or a Ferro sync server, holding a base, change sets, ownership and editing requests (Revit central model, ADR 0020 §4) | Master, Server file, Hub (for this) |
 | Local copy | A user's `.fro` made from a central, with its sync base and local copy uid; works offline (Revit local model) | Checkout (for this), Clone, Working copy |
 | Change set | The `Change`s of one Synchronize with Central with seq, author, time and comment; written to a central or sent to a server, read for history and blame (ADR 0020 §5) | Commit (for this), Revision, Patch |
-| Ownership / borrow | Who may edit an element, a relationship row or a whole workset in worksharing; *borrow* = take ownership of a free, up-to-date element on edit (Revit borrowing, *Editable*); central state, never document data | Lock (as a type or field), Checkout, Reservation |
+| Ownership / borrow | Who may edit an element, a relationship row or a whole workset in worksharing; *borrow* = take ownership of a free, up-to-date element on edit (Revit borrowing, *Editable*); central state, never document data | Lock (as a type or field), Checkout (for this; a marketplace purchase is `Checkout`, ADR 0036), Reservation |
 | Synchronize with Central | Pull the central's change sets, rebase local changes (conflicts resolved per property), write one change set, relinquish (Revit SWC; tool `synchronize_central`) | Push, Commit, Save to central |
 | Relinquish | Give back ownership without writing changes (Revit Relinquish All Mine; `relinquish_elements`) | Release, Unlock, Check in |
 | Editing request | A request to an owner to give up elements, granted or denied (Revit editing request) | Lock request, Ownership request |

@@ -49,7 +49,9 @@ impl At {
 #[serde(rename_all = "snake_case")]
 pub enum Button {
     #[default]
+    #[serde(alias = "primary")]
     Left,
+    #[serde(alias = "secondary")]
     Right,
     Middle,
 }
@@ -151,8 +153,29 @@ pub enum Step {
         #[serde(default)]
         timeout_s: Option<u64>,
     },
-    /// Move the pointer.
-    Move { at: At },
+    /// Move the pointer, in `frames` equal steps (default 1; while a
+    /// button is held it drags, by default over as many frames as `drag`).
+    Move {
+        at: At,
+        #[serde(default)]
+        frames: Option<u32>,
+    },
+    /// Move to `at` and press `button`; it stays held until `release`.
+    Press {
+        at: At,
+        #[serde(default)]
+        button: Button,
+        #[serde(default, alias = "modifiers")]
+        mods: Vec<String>,
+    },
+    /// Drag to `at` (default: where the pointer is) and release the held
+    /// `button` there.
+    Release {
+        #[serde(default)]
+        at: Option<At>,
+        #[serde(default)]
+        button: Button,
+    },
     /// Press and release a mouse button.
     Click {
         at: At,
@@ -275,6 +298,8 @@ impl Step {
             Step::WaitFrames { .. } => "wait_frames",
             Step::WaitIdle { .. } => "wait_idle",
             Step::Move { .. } => "move",
+            Step::Press { .. } => "press",
+            Step::Release { .. } => "release",
             Step::Click { .. } => "click",
             Step::DoubleClick { .. } => "double_click",
             Step::Drag { .. } => "drag",

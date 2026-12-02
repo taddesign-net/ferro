@@ -261,6 +261,7 @@ pub(crate) fn solid_of(f: &Facets) -> Result<KernelResult, KernelError> {
         kept: Vec::new(),
         created: ids.iter().map(|id| (*id, None)).collect(),
         deleted: Vec::new(),
+        ..Default::default()
     };
     Ok(KernelResult {
         body,

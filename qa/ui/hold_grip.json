@@ -1,0 +1,151 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": [
+     -4000,
+     0,
+     0
+    ],
+    "end": [
+     4000,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "select",
+   "category": "walls"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-selected"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Wall"
+  },
+  {
+   "do": "press",
+   "at": [
+    943,
+    536
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    1003,
+    536
+   ],
+   "frames": 8
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Wall"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-held"
+  },
+  {
+   "do": "move",
+   "at": [
+    1033,
+    536
+   ]
+  },
+  {
+   "do": "assert",
+   "undo_label": "Wall"
+  },
+  {
+   "do": "release",
+   "at": [
+    1063,
+    536
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set wall"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-released"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "undo_label": "Wall",
+   "redo_label": "Set wall"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
