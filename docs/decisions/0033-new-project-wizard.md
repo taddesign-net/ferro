@@ -1,6 +1,6 @@
 # 0033. New Project wizard: levels, project information, site
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-02, director: yes to every owner question, see §Acceptance)
 - **Date:** 2026-11-30
 - **Affects:** D-102 (this ADR, amends ADR 0010 §Start screen and M5-24 `ProjectInfo`);
   05-naming (*New Project wizard*, *Project information*); spec 03 (`ProjectInfo`);
@@ -61,3 +61,11 @@ address, author, status or issue date.
 - bim-model: fields, `set_project_info`, tests; interop: format and IFC / Revit mapping;
   ai-agents: `set_project_info` schema; app-ui: wizard and Project Information window;
   qa-release: UI script.
+
+## Acceptance (2026-12-02)
+
+The director accepted this ADR in full and said yes to each owner question:
+
+- The four pages in this order (template and units, levels, project information, site), every one skippable, with *Create now* on each.
+- Defaults: 3 levels at 3300 mm floor to floor.
+- Revit's Project Information field list exactly; no custom project fields for now.
