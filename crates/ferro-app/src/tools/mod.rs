@@ -1355,6 +1355,7 @@ impl ToolState {
                         element: d.element,
                         face: d.face,
                         distance: Length::from_mm(dist),
+                        new_start_face: false,
                     }
                     .into()
                 })
@@ -1685,6 +1686,7 @@ impl ToolState {
                     element,
                     face,
                     distance: Length::from_mm(d),
+                    new_start_face: false,
                 }
                 .into(),
             ),
@@ -2383,6 +2385,7 @@ impl ToolState {
                         element: d.element,
                         face: d.face,
                         distance: Length::from_mm(vals[0]),
+                        new_start_face: false,
                     }
                     .into(),
                 ))
