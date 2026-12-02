@@ -1,0 +1,50 @@
+name: "Lỗi / Bug report"
+description: "Ferro làm sai hoặc bị treo. Kèm ảnh chụp màn hình. / Ferro does something wrong or crashes. Attach a screenshot."
+labels: ["bug", "needs-verify"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn! Mỗi ô có thể viết tiếng Việt hoặc tiếng Anh.
+        Thanks! Write each field in Vietnamese or English.
+  - type: textarea
+    id: what
+    attributes:
+      label: "Chuyện gì xảy ra? / What happened?"
+      description: "Bạn thấy gì, và bạn mong đợi điều gì. / What you saw, and what you expected."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Các bước để lặp lại lỗi / Steps to reproduce"
+      placeholder: |
+        1. Architecture → Wall
+        2. Click 2 điểm / click 2 points
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: "Ảnh chụp màn hình / Screenshot"
+      description: "Kéo thả ảnh hoặc video vào đây (macOS: Cmd+Shift+4, Windows: Win+Shift+S). / Drag an image or video here."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Phiên bản Ferro / Ferro version"
+      description: "Help → About, hoặc commit nếu bạn tự build. / Help → About, or the commit if you built it."
+  - type: dropdown
+    id: os
+    attributes:
+      label: "Hệ điều hành / Operating system"
+      options: ["macOS", "Windows", "Linux"]
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: "File mô hình (.fro) hoặc log / Model file (.fro) or log"
+      description: "Không bắt buộc. Đừng đính kèm dự án bí mật. / Optional. Do not attach confidential projects."

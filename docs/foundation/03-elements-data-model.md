@@ -180,6 +180,15 @@ The designer-first workflow happens inside **`Form`** elements:
   `Rooms` …) plus parameters turns sketch geometry into BIM data. Converting a
   Form into a true system family (a real `Wall` with a location curve) is a
   separate, explicit command.
+- **Converted to Direct** (`set_geometry_source direct`, ADR 0004 §1, ADR 0030
+  §1): walls, floors, roofs, ceilings, columns, beams, foundations, stairs and
+  railings keep their current solid as a Form body; category, type, level and
+  parameters stay, and computed quantities (volume, height, a floor's area) come
+  from the solid. Elements generated from the host are converted with it, in the
+  same undo step: openings and wall foundations of a wall, railings of a stair or
+  floor. Family instances (ADR 0030 §1, family freeform editing) and MEP curves
+  are refused (`ferro.model.no_geometry`). Only plain walls and floors are
+  recognised back as parametric.
 
 This is the bridge between "design freely" and "Revit-grade data".
 
@@ -195,6 +204,30 @@ All data on elements is held in **typed parameters**, never free-form strings.
 | Scope | **Instance** or **Type** | instance / type parameter |
 | Origin | **Built-in** (defined by Ferro), **Shared** (defined in a shared parameter file, has a GUID), **Project** (user, this document only) | same |
 | Read-only | `true` when computed (e.g. `area`) | `IsReadOnly` |
+| Group | `ParameterGroup` (below) | `GroupTypeId` |
+
+**Parameter groups** (ADR 0029 §2–§3). Listed in the Properties palette's order;
+`label()` is the palette title (UI text, translated), `revit_group()` the Revit
+`GroupTypeId` used by interop. Serde tags are stable.
+
+| `ParameterGroup` | Tag | Palette label | Revit `GroupTypeId` |
+|---|---|---|---|
+| `Constraints` | `constraints` | Constraints | `Constraints` |
+| `Construction` | `construction` | Construction | `Construction` |
+| `Graphics` | `graphics` | Graphics | `Graphics` |
+| `Text` | `text` | Text | `Text` |
+| `Materials` | `materials` | Materials and Finishes | `Materials` |
+| `Dimensions` | `dimensions` | Dimensions | `Geometry` |
+| `Structural` | `structural` | Structural | `Structural` |
+| `Mep` | `mep` | Mechanical | `Mechanical` |
+| `Analysis` | `analysis` | Energy Analysis | `EnergyAnalysis` |
+| `IdentityData` | `identity_data` | Identity Data | `IdentityData` |
+| `Phasing` | `phasing` | Phasing | `Phasing` |
+| `Data` (default) | `data` | Other | `Data` |
+
+Every built-in definition has a group other than `Data`. *Phase Created* and
+*Phase Demolished* are element fields (§3.10), not parameter keys; the palette
+shows them under `Phasing`.
 
 Rules:
 

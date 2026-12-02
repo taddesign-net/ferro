@@ -48,6 +48,16 @@ None at tool level.
    (VCB `6s` sides).
 3. ✓ / double-click finish, auto close.
 
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Polygon in a face | works (free polygon by points) | `form2/f32-polygon-top-face` |
+| N sides, inscribed / circumscribed | missing | `form2/f32a-polygon-tab` |
+
 ## Regular polygons (M7-24.10)
 Tab cycles *Points* → *Regular, inscribed* → *Regular, circumscribed*.
 Regular: click the centre, then the radius and the direction of the first

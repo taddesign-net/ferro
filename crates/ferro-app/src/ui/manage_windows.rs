@@ -245,28 +245,6 @@ fn data_types() -> Vec<ParameterDataType> {
     v
 }
 
-const GROUPS: [ParameterGroup; 7] = [
-    ParameterGroup::Constraints,
-    ParameterGroup::Dimensions,
-    ParameterGroup::IdentityData,
-    ParameterGroup::Materials,
-    ParameterGroup::Analysis,
-    ParameterGroup::Structural,
-    ParameterGroup::Data,
-];
-
-fn group_name(g: ParameterGroup) -> &'static str {
-    match g {
-        ParameterGroup::Constraints => "Constraints",
-        ParameterGroup::Dimensions => "Dimensions",
-        ParameterGroup::IdentityData => "Identity Data",
-        ParameterGroup::Materials => "Materials and Finishes",
-        ParameterGroup::Analysis => "Analysis",
-        ParameterGroup::Structural => "Structural",
-        ParameterGroup::Data => "Data",
-    }
-}
-
 /// The `set_parameter_definition` command for `d` (an upsert by key; the
 /// definition keeps its uid).
 pub fn definition_command(d: &ParameterDefinition) -> Option<AnyCommand> {
@@ -763,10 +741,10 @@ fn data_type_combo(ui: &mut egui::Ui, salt: &str, v: &mut ParameterDataType) {
 
 fn group_combo(ui: &mut egui::Ui, salt: &str, v: &mut ParameterGroup) {
     egui::ComboBox::from_id_salt(format!("ferro_pg_{salt}"))
-        .selected_text(group_name(*v))
+        .selected_text(v.label())
         .show_ui(ui, |ui| {
-            for g in GROUPS {
-                ui.selectable_value(v, g, group_name(g));
+            for g in ParameterGroup::ALL {
+                ui.selectable_value(v, g, g.label());
             }
         });
 }

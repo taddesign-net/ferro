@@ -2,23 +2,23 @@
 //! 2-Point (bulge), 3-Point and Pie variants build a `CurveChain` that
 //! `imprint_face` keeps as one `CurveEdge`.
 
-use super::shapes::Variant;
+use super::shapes::MethodName;
 use ferro_core::geom::{Arc, Curve, CurveChain, Line, Plane};
 use ferro_core::{Angle, Point3, Vec3};
 use std::f64::consts::TAU;
 
 /// Arc: start, end, bulge (SketchUp 2-Point Arc); through 3 points; Pie
 /// (centre, start, end: arc and two radii).
-pub const ARC_VARIANTS: [Variant; 3] = [
-    Variant {
+pub const ARC_METHODS: [MethodName; 3] = [
+    MethodName {
         key: "arc.two_point",
         label: "2-Point (bulge)",
     },
-    Variant {
+    MethodName {
         key: "arc.three_point",
         label: "3-Point",
     },
-    Variant {
+    MethodName {
         key: "arc.pie",
         label: "Pie",
     },
@@ -94,6 +94,13 @@ mod tests {
         assert!(a.start().distance_to(p(-1000.0, 0.0)) < 1e-6);
         assert!(a.end().distance_to(p(1000.0, 0.0)) < 1e-6);
         assert!(a.point_at(0.5).distance_to(p(0.0, 1000.0)) < 1e-6);
+        let major =
+            two_point(Vec3::Z, p(-1000.0, 0.0), p(1000.0, 0.0), p(700.0, 3000.0)).expect("arc");
+        assert!(
+            major.point_at(0.5).distance_to(p(0.0, 3000.0)) < 1e-6,
+            "apex 3000 from the chord wherever along it the bulge point is"
+        );
+        assert!((major.radius() - 5000.0 / 3.0).abs() < 1e-6);
         assert!(
             two_point(Vec3::Z, p(0.0, 0.0), p(1000.0, 0.0), p(500.0, 0.0)).is_none(),
             "no bulge"

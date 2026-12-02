@@ -1030,7 +1030,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Mirror"
+   "undo_label": "Flip Along Red"
   },
   {
    "do": "key",
@@ -1170,7 +1170,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Create reference line"
+   "undo_label": "Tape Measure"
   },
   {
    "do": "key",
@@ -1344,7 +1344,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Create reference line"
+   "undo_label": "Protractor"
   },
   {
    "do": "key",

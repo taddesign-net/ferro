@@ -45,6 +45,15 @@ None at tool level.
    all.
 2. Texture rendering (M5-4.5).
 
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Alt sample, Ctrl connected, Shift all | missing: element material only | — |
+
 ## Modifiers (M7-24.10)
 - Shift+click: the current material on every element that has the clicked
   element's material (one undo step); only the clicked one if it has none.

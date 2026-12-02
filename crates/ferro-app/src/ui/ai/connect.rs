@@ -52,6 +52,16 @@ impl AgentApp {
         }
     }
 
+    /// Whether an MCP client called `name` (its `clientInfo.name`) is this app.
+    pub fn is_client(self, name: &str) -> bool {
+        let n = name.to_ascii_lowercase();
+        match self {
+            AgentApp::ClaudeCode => n.starts_with("claude-code"),
+            AgentApp::ClaudeDesktop => n.starts_with("claude") && !n.starts_with("claude-code"),
+            AgentApp::Codex => n.contains("codex"),
+        }
+    }
+
     /// The official page that explains how to install it.
     pub fn install_page(self) -> &'static str {
         match self {
@@ -601,8 +611,17 @@ pub struct Registered {
 
 /// Add Ferro to `app` and check it end to end (blocking, up to about a
 /// minute; call off the UI thread): an old entry is replaced, the agent app
-/// must start the server, and the server must reach this window.
+/// must start the server, and the server must reach this window. A test or
+/// development run is refused unless `HOME` is a scratch home.
 pub fn register(app: AgentApp, det: &Detected, mcp: &Path) -> Result<Registered, String> {
+    if let Some(m) = registration_refusal(&run_facts()) {
+        return Err(m);
+    }
+    add_and_check(app, det, mcp)
+}
+
+/// [`register`] without the test-run guard.
+fn add_and_check(app: AgentApp, det: &Detected, mcp: &Path) -> Result<Registered, String> {
     if !mcp.is_file() {
         return Err(format!(
             "ferro-mcp is missing next to Ferro ({}). Reinstall Ferro, then try again.",
@@ -700,6 +719,300 @@ pub fn restart_desktop(app: &Path) -> Result<(), String> {
     } else {
         Err("restart Claude Desktop yourself on this system".into())
     }
+}
+
+/// What decides whether this Ferro run may write an agent app's config.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RunFacts {
+    /// A UI script drives this run (`FERRO_UI_SCRIPT`).
+    pub ui_script: bool,
+    /// `FERRO_HOME`, when set.
+    pub ferro_home: Option<PathBuf>,
+    /// The running executable.
+    pub exe: Option<PathBuf>,
+    /// The executable sits in a Cargo build folder.
+    pub exe_in_cargo_target: bool,
+    /// `HOME` (or `USERPROFILE`).
+    pub home: Option<PathBuf>,
+    /// The account's own home folder, from the user database.
+    pub account_home: Option<PathBuf>,
+    /// The system temporary folders.
+    pub temp_roots: Vec<PathBuf>,
+}
+
+/// Whether `p` lies inside one of `roots` (also after resolving links).
+pub fn under_any(p: &Path, roots: &[PathBuf]) -> bool {
+    let real = p.canonicalize().ok();
+    roots
+        .iter()
+        .any(|r| p.starts_with(r) || real.as_deref().is_some_and(|q| q.starts_with(r)))
+}
+
+/// Whether `p` looks like a development build (inside a `target` folder or
+/// a temporary folder).
+pub fn is_dev_build(p: &Path, temp_roots: &[PathBuf]) -> bool {
+    p.components().any(|c| c.as_os_str() == "target") || under_any(p, temp_roots)
+}
+
+/// Why this run is not the user's own Ferro (a UI script, a temporary
+/// `FERRO_HOME`, a development build), or `None`.
+pub fn test_run_reason(f: &RunFacts) -> Option<&'static str> {
+    if f.ui_script {
+        return Some("a UI script is running");
+    }
+    if f.ferro_home
+        .as_deref()
+        .is_some_and(|h| under_any(h, &f.temp_roots))
+    {
+        return Some("Ferro runs with a temporary FERRO_HOME");
+    }
+    if f.exe_in_cargo_target
+        || f.exe
+            .as_deref()
+            .is_some_and(|e| is_dev_build(e, &f.temp_roots))
+    {
+        return Some("this is a development build");
+    }
+    None
+}
+
+/// Why this run must not write agent configs, or `None`: a test or
+/// development run may only write into a scratch `HOME` (a temporary
+/// folder, or not the account's own home).
+pub fn registration_refusal(f: &RunFacts) -> Option<String> {
+    let why = test_run_reason(f)?;
+    let scratch = f.home.as_deref().is_some_and(|h| {
+        under_any(h, &f.temp_roots) || f.account_home.as_deref().is_some_and(|a| a != h)
+    });
+    (!scratch).then(|| {
+        format!(
+            "Test build: registration disabled ({why}). Your Claude and Codex settings were not changed; to connect this build, run the commands under Advanced yourself."
+        )
+    })
+}
+
+/// The system temporary folders (with and without resolved links).
+pub fn temp_roots() -> Vec<PathBuf> {
+    let mut v = vec![std::env::temp_dir()];
+    if cfg!(unix) {
+        v.push(PathBuf::from("/tmp"));
+        v.push(PathBuf::from("/private/tmp"));
+        v.push(PathBuf::from("/private/var/folders"));
+        v.push(PathBuf::from("/var/folders"));
+    }
+    let real: Vec<PathBuf> = v.iter().filter_map(|p| p.canonicalize().ok()).collect();
+    v.extend(real);
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// The account's home folder from the user database (Unix), whatever
+/// `HOME` says.
+fn account_home() -> Option<PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::ffi::CStr;
+        use std::os::unix::ffi::OsStrExt;
+        let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
+        let mut buf = vec![0 as libc::c_char; 4096];
+        let mut out: *mut libc::passwd = std::ptr::null_mut();
+        // SAFETY: getpwuid_r writes into `pwd` and `buf`, which outlive the call.
+        let rc = unsafe {
+            libc::getpwuid_r(
+                libc::getuid(),
+                &mut pwd,
+                buf.as_mut_ptr(),
+                buf.len(),
+                &mut out,
+            )
+        };
+        if rc != 0 || out.is_null() || pwd.pw_dir.is_null() {
+            return None;
+        }
+        // SAFETY: pw_dir points into `buf`, a NUL-terminated string.
+        let dir = unsafe { CStr::from_ptr(pwd.pw_dir) };
+        Some(PathBuf::from(std::ffi::OsStr::from_bytes(dir.to_bytes())))
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
+/// The facts of this run, read from the environment.
+pub fn run_facts() -> RunFacts {
+    let exe = std::env::current_exe().ok();
+    let exe_in_cargo_target = exe
+        .as_deref()
+        .and_then(Path::parent)
+        .is_some_and(|d| d.join(".fingerprint").is_dir() || d.ends_with("deps"));
+    RunFacts {
+        ui_script: std::env::var_os("FERRO_UI_SCRIPT").is_some_and(|v| !v.is_empty()),
+        ferro_home: std::env::var_os("FERRO_HOME")
+            .filter(|h| !h.is_empty())
+            .map(PathBuf::from),
+        exe,
+        exe_in_cargo_target,
+        home: home_dir(),
+        account_home: account_home(),
+        temp_roots: temp_roots(),
+    }
+}
+
+/// Ferro's server entry as an agent app has it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    /// The command it starts.
+    pub command: PathBuf,
+    /// Its `FERRO_HOME`, when set.
+    pub ferro_home: Option<PathBuf>,
+}
+
+/// The state of Ferro's entry in one agent app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Health {
+    /// There is no `ferro` entry.
+    NotAdded,
+    /// The entry starts this Ferro's server and finds its window.
+    Ok,
+    /// The entry is broken; the text says why.
+    NeedsRepair(String),
+}
+
+/// Ferro's entry in Claude Desktop's config text, if any.
+pub fn desktop_entry(text: &str) -> Option<Entry> {
+    let v: Value = serde_json::from_str(text).ok()?;
+    let e = &v["mcpServers"][SERVER_NAME];
+    Some(Entry {
+        command: PathBuf::from(e["command"].as_str()?),
+        ferro_home: e["env"]["FERRO_HOME"].as_str().map(PathBuf::from),
+    })
+}
+
+/// Ferro's entry in the output of `claude mcp get ferro` (or `codex mcp
+/// get ferro`), if it names a command.
+pub fn get_output_entry(text: &str) -> Option<Entry> {
+    let value = |key: &str| {
+        text.lines().find_map(|l| {
+            let l = l.trim();
+            let (k, v) = l.split_once([':', '='])?;
+            k.trim()
+                .eq_ignore_ascii_case(key)
+                .then(|| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        })
+    };
+    Some(Entry {
+        command: PathBuf::from(value("command")?),
+        ferro_home: value("FERRO_HOME").map(PathBuf::from),
+    })
+}
+
+/// Check `entry` against this Ferro: its server exists, its `FERRO_HOME`
+/// exists and is not temporary, and (when `own` is this app's own
+/// `ferro-mcp`, `None` in a test run) it starts that server with the
+/// folder this window writes `link.json` to (`link_dir`).
+pub fn entry_health(
+    entry: Option<&Entry>,
+    own: Option<&Path>,
+    link_dir: Option<&Path>,
+    temp_roots: &[PathBuf],
+) -> Health {
+    let Some(e) = entry else {
+        return Health::NotAdded;
+    };
+    let bad = |m: String| Health::NeedsRepair(m);
+    let same = |a: &Path, b: &Path| {
+        a == b
+            || a.canonicalize()
+                .ok()
+                .is_some_and(|x| b.canonicalize().ok() == Some(x))
+    };
+    if !e.command.is_file() {
+        return bad(format!(
+            "its ferro-mcp is missing ({})",
+            e.command.display()
+        ));
+    }
+    if let Some(h) = &e.ferro_home {
+        if !h.is_dir() {
+            return bad(format!(
+                "its Ferro folder no longer exists ({})",
+                h.display()
+            ));
+        }
+        // This window's own folder is fine even when temporary (a test run).
+        let ours = link_dir.is_some_and(|d| same(h, d));
+        if !ours && under_any(h, temp_roots) {
+            return bad(format!(
+                "it uses a temporary Ferro folder ({})",
+                h.display()
+            ));
+        }
+    }
+    let Some(own) = own else {
+        return Health::Ok;
+    };
+    if !same(&e.command, own) {
+        return bad(if is_dev_build(&e.command, temp_roots) {
+            format!("it starts a development build ({})", e.command.display())
+        } else {
+            format!("it starts another Ferro ({})", e.command.display())
+        });
+    }
+    if let (Some(h), Some(d)) = (&e.ferro_home, link_dir) {
+        if !same(h, d) {
+            return bad(format!("it uses another Ferro folder ({})", h.display()));
+        }
+    }
+    Health::Ok
+}
+
+/// Read Ferro's entry in every agent app found in `det` and check it
+/// (blocking: `claude mcp get` starts the server; call off the UI thread).
+pub fn check_health(det: &Detected) -> Vec<(AgentApp, Health)> {
+    let facts = run_facts();
+    let own_mcp = mcp_server_path();
+    let own = test_run_reason(&facts)
+        .is_none()
+        .then_some(own_mcp.as_path());
+    let link_dir = ferro_tools::link::ferro_dir();
+    let health = |e: Option<&Entry>| entry_health(e, own, link_dir.as_deref(), &facts.temp_roots);
+    let mut out = Vec::new();
+    for (app, cli, get) in [
+        (
+            AgentApp::ClaudeCode,
+            det.claude_cli.as_deref(),
+            claude_code_get as fn(&Path) -> ProcessCall,
+        ),
+        (AgentApp::Codex, det.codex_cli.as_deref(), codex_get),
+    ] {
+        let Some(cli) = cli else { continue };
+        let h = match run_raw(&get(cli), Duration::from_secs(60)) {
+            Ok((ok, text)) if ok && !text.to_lowercase().contains("no mcp server") => {
+                match (
+                    health(get_output_entry(&text).as_ref()),
+                    check_get_output(ok, &text),
+                ) {
+                    (Health::NotAdded, Err(m)) => Health::NeedsRepair(m),
+                    (Health::NotAdded, Ok(())) => Health::Ok,
+                    (Health::Ok, Err(m)) => Health::NeedsRepair(m),
+                    (h, _) => h,
+                }
+            }
+            Ok(_) => Health::NotAdded,
+            Err(m) => Health::NeedsRepair(m),
+        };
+        out.push((app, h));
+    }
+    if let Some(path) = &det.desktop_config {
+        let entry = std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| desktop_entry(&t));
+        out.push((AgentApp::ClaudeDesktop, health(entry.as_ref())));
+    }
+    out
 }
 
 /// Write `text` to `path`, keeping the old file as `<name>.bak`.
@@ -906,7 +1219,7 @@ mod tests {
 
     #[test]
     fn register_refuses_a_missing_server_binary() {
-        let e = register(
+        let e = add_and_check(
             AgentApp::ClaudeCode,
             &Detected::default(),
             Path::new("/surely/not/ferro-mcp"),
@@ -936,7 +1249,7 @@ mod tests {
             desktop_config: Some(cfg.clone()),
             ..Detected::default()
         };
-        let r = register(AgentApp::ClaudeDesktop, &det, &mcp).unwrap();
+        let r = add_and_check(AgentApp::ClaudeDesktop, &det, &mcp).unwrap();
         assert!(r.note.contains("Ferro Link answers (House)"), "{}", r.note);
         let text = std::fs::read_to_string(&cfg).unwrap();
         assert!(desktop_config_has_ferro(&text, &mcp));
@@ -950,8 +1263,266 @@ mod tests {
             "#!/bin/sh\nread a; read b; read c\necho '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"linked\\\":false}\"}]}}'\n",
         )
         .unwrap();
-        let e = register(AgentApp::ClaudeDesktop, &det, &mcp).unwrap_err();
+        let e = add_and_check(AgentApp::ClaudeDesktop, &det, &mcp).unwrap_err();
         assert!(e.contains("Ferro Link"), "{e}");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn scratch(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ferro-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn registration_refused_in_test_runs() {
+        let temp = vec![PathBuf::from("/tmp"), PathBuf::from("/var/folders")];
+        let user = RunFacts {
+            exe: Some("/Applications/Ferro.app/Contents/MacOS/ferro".into()),
+            home: Some("/Users/u".into()),
+            account_home: Some("/Users/u".into()),
+            temp_roots: temp.clone(),
+            ..RunFacts::default()
+        };
+        assert_eq!(test_run_reason(&user), None);
+        assert_eq!(registration_refusal(&user), None);
+        // scripts/ui-run: a UI script, a temporary FERRO_HOME, the real HOME.
+        let ui_run = RunFacts {
+            ui_script: true,
+            ferro_home: Some("/var/folders/qh/x/T//ferro-ui-home.1vupX8".into()),
+            exe: Some("/Users/u/ferro/target/release/ferro".into()),
+            ..user.clone()
+        };
+        let m = registration_refusal(&ui_run).unwrap();
+        assert!(m.starts_with("Test build: registration disabled"), "{m}");
+        for f in [
+            RunFacts {
+                ferro_home: Some("/var/folders/qh/x/T/ferro-ui-home.a".into()),
+                ..user.clone()
+            },
+            RunFacts {
+                exe: Some("/Users/u/ferro/target/debug/ferro".into()),
+                ..user.clone()
+            },
+            RunFacts {
+                exe: Some("/tmp/qa/bin/ferro".into()),
+                ..user.clone()
+            },
+            RunFacts {
+                exe_in_cargo_target: true,
+                ..user.clone()
+            },
+        ] {
+            assert!(registration_refusal(&f).is_some(), "{f:?}");
+        }
+        // A test run with a scratch HOME may register there.
+        for home in ["/tmp/e2e-home", "/Users/other"] {
+            let f = RunFacts {
+                home: Some(home.into()),
+                ..ui_run.clone()
+            };
+            assert_eq!(registration_refusal(&f), None, "{home}");
+        }
+        // This test binary runs from Cargo's target folder with the real
+        // HOME: register() refuses and leaves the config untouched.
+        let real_home = run_facts().home;
+        if real_home.is_some() && real_home == account_home() {
+            let dir = scratch("refuse");
+            let cfg = dir.join("claude_desktop_config.json");
+            std::fs::write(&cfg, r#"{"mcpServers":{}}"#).unwrap();
+            let mcp = dir.join("ferro-mcp");
+            std::fs::write(&mcp, "").unwrap();
+            let det = Detected {
+                desktop_config: Some(cfg.clone()),
+                ..Detected::default()
+            };
+            let e = register(AgentApp::ClaudeDesktop, &det, &mcp).unwrap_err();
+            assert!(e.starts_with("Test build"), "{e}");
+            assert_eq!(
+                std::fs::read_to_string(&cfg).unwrap(),
+                r#"{"mcpServers":{}}"#
+            );
+            assert!(!dir.join("claude_desktop_config.json.bak").exists());
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn stale_desktop_entry_is_detected() {
+        let dir = scratch("stale");
+        let own = dir.join("Ferro.app/Contents/MacOS/ferro-mcp");
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, "").unwrap();
+        let dev = dir.join("ferro/target/release/ferro-mcp");
+        std::fs::create_dir_all(dev.parent().unwrap()).unwrap();
+        std::fs::write(&dev, "").unwrap();
+        let link_dir = dir.join(".ferro");
+        std::fs::create_dir_all(&link_dir).unwrap();
+        let temp = vec![dir.join("T")];
+        std::fs::create_dir_all(dir.join("T/ferro-ui-home.live")).unwrap();
+        let health = |text: &str| {
+            entry_health(
+                desktop_entry(text).as_ref(),
+                Some(&own),
+                Some(&link_dir),
+                &temp,
+            )
+        };
+        let entry = |cmd: &Path, home: Option<&Path>| {
+            let env = home.map(|h| vec![("FERRO_HOME".to_string(), h.display().to_string())]);
+            desktop_config_with_ferro(
+                Some(r#"{"mcpServers":{"fs":{"command":"npx"}}}"#),
+                cmd,
+                &env.unwrap_or_default(),
+            )
+            .unwrap()
+        };
+        assert_eq!(health(&entry(&own, None)), Health::Ok);
+        assert_eq!(health(&entry(&own, Some(&link_dir))), Health::Ok);
+        assert_eq!(
+            health(r#"{"mcpServers":{"fs":{"command":"npx"}}}"#),
+            Health::NotAdded
+        );
+        assert_eq!(health("{oops"), Health::NotAdded);
+        let needs = |text: String, says: &str| match health(&text) {
+            Health::NeedsRepair(m) => assert!(m.contains(says), "{m}"),
+            h => panic!("{h:?} for {text}"),
+        };
+        // The owner's case: a dev build with a deleted ui-run home.
+        needs(
+            entry(&dev, Some(&dir.join("T/ferro-ui-home.1vupX8"))),
+            "no longer exists",
+        );
+        // Entry with a missing binary.
+        needs(
+            entry(&dir.join("gone/ferro-mcp"), None),
+            "ferro-mcp is missing",
+        );
+        // A temporary home that still exists.
+        needs(
+            entry(&own, Some(&dir.join("T/ferro-ui-home.live"))),
+            "temporary Ferro folder",
+        );
+        // ...unless it is this window's own folder (a test run's scratch home).
+        let live = dir.join("T/ferro-ui-home.live");
+        assert_eq!(
+            entry_health(
+                desktop_entry(&entry(&own, Some(&live))).as_ref(),
+                None,
+                Some(&live),
+                &temp
+            ),
+            Health::Ok
+        );
+        needs(entry(&dev, None), "development build");
+        needs(entry(&own, Some(&dir)), "another Ferro folder");
+        // In a test run (no own server) only the entry itself is checked.
+        assert_eq!(
+            entry_health(
+                desktop_entry(&entry(&dev, None)).as_ref(),
+                None,
+                None,
+                &temp
+            ),
+            Health::Ok
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn claude_code_entry_is_read_from_mcp_get() {
+        // Claude Code 2.x output for a broken entry, as seen on a real machine.
+        let text = "ferro:\n  Scope: User config (available in all your projects)\n  Status: ✘ Failed to connect\n  Issue: ENOENT: no such file or directory, posix_spawn '/nope/ferro-mcp'\n  Type: stdio\n  Command: /nope/ferro-mcp\n  Args:\n  Environment:\n    FERRO_HOME=/nope/fh\n\nTo remove this server, run: claude mcp remove ferro -s user\n";
+        assert_eq!(
+            get_output_entry(text),
+            Some(Entry {
+                command: "/nope/ferro-mcp".into(),
+                ferro_home: Some("/nope/fh".into()),
+            })
+        );
+        let ok = "ferro:\n  Status: ✔ Connected\n  Command: /Applications/Ferro.app/Contents/MacOS/ferro-mcp\n  Args:\n  Environment:\n";
+        let e = get_output_entry(ok).unwrap();
+        assert_eq!(e.ferro_home, None);
+        assert_eq!(get_output_entry("No MCP server named \"ferro\""), None);
+    }
+
+    #[test]
+    fn health_without_the_claude_code_cli() {
+        let dir = scratch("nocli");
+        let cfg = dir.join("claude_desktop_config.json");
+        std::fs::write(
+            &cfg,
+            r#"{"mcpServers":{"ferro":{"command":"/surely/not/ferro-mcp"}}}"#,
+        )
+        .unwrap();
+        let det = Detected {
+            desktop_config: Some(cfg),
+            ..Detected::default()
+        };
+        let h = check_health(&det);
+        assert_eq!(h.len(), 1, "{h:?}");
+        assert_eq!(h[0].0, AgentApp::ClaudeDesktop);
+        assert!(matches!(&h[0].1, Health::NeedsRepair(m) if m.contains("missing")));
+        assert!(check_health(&Detected::default()).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn repair_rewrites_and_keeps_bak() {
+        let dir = scratch("repair");
+        let mcp = dir.join("ferro-mcp");
+        std::fs::write(
+            &mcp,
+            "#!/bin/sh\nread a; read b; read c\necho '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"linked\\\":true,\\\"project\\\":\\\"House\\\"}\"}]}}'\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&mcp, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let cfg = dir.join("claude_desktop_config.json");
+        let stale = r#"{"mcpServers":{"fs":{"command":"npx"},"ferro":{"command":"/x/target/release/ferro-mcp","env":{"FERRO_HOME":"/var/folders/T/ferro-ui-home.gone"}}},"preferences":{"sidebarMode":"chat"}}"#;
+        std::fs::write(&cfg, stale).unwrap();
+        let det = Detected {
+            desktop_config: Some(cfg.clone()),
+            ..Detected::default()
+        };
+        let temp = vec![PathBuf::from("/var/folders")];
+        let before = desktop_entry(stale);
+        assert!(matches!(
+            entry_health(before.as_ref(), Some(&mcp), None, &temp),
+            Health::NeedsRepair(_)
+        ));
+        add_and_check(AgentApp::ClaudeDesktop, &det, &mcp).unwrap();
+        let text = std::fs::read_to_string(&cfg).unwrap();
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["mcpServers"]["fs"]["command"], "npx");
+        assert_eq!(v["preferences"]["sidebarMode"], "chat");
+        // Other tests set FERRO_HOME for this process, so check the command
+        // here; the folder rules have their own test.
+        let fixed = Entry {
+            ferro_home: None,
+            ..desktop_entry(&text).unwrap()
+        };
+        assert_eq!(fixed.command, mcp);
+        assert_eq!(
+            entry_health(Some(&fixed), Some(&mcp), None, &temp),
+            Health::Ok
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("claude_desktop_config.json.bak")).unwrap(),
+            stale
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn clients_are_told_apart() {
+        assert!(AgentApp::ClaudeCode.is_client("claude-code"));
+        assert!(!AgentApp::ClaudeDesktop.is_client("claude-code"));
+        assert!(AgentApp::ClaudeDesktop.is_client("claude-ai"));
+        assert!(!AgentApp::ClaudeCode.is_client("claude-ai"));
+        assert!(AgentApp::Codex.is_client("codex-mcp-client"));
+        assert!(!AgentApp::Codex.is_client("claude-code"));
     }
 }

@@ -52,3 +52,13 @@ None yet.
 ## Gaps vs free-3D principle
 Typed distance while dragging (VCB), Shift / arrow axis lock on grips,
 grips for every element kind (wall top / base, opening size).
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Shape handle on every planar face | missing: six FormFace box grips only | `form/f34-form-selected-handles` |
+| Handle drag moves the face | missing: the top grip scales the Form (commits on release) | `form2/f35-handle-drag-top` |

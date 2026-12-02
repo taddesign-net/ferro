@@ -112,15 +112,20 @@ pub fn step_label(name: &str) -> String {
     }
 }
 
-/// The step name for command `name` run by drawing tool `tool`, when the
-/// command alone does not say what was drawn: the tool's label when its
-/// Ribbon function runs that command (Door and Window both run
-/// `create_opening`), or a sketch tool drawing on a face (`imprint_face`
-/// from Rectangle reads "Rectangle"). `None` for every other case, which
-/// [`step_label`] names.
-pub fn tool_step_label(name: &str, tool: ToolKind) -> Option<&'static str> {
+/// The step name for command `name` run by drawing tool `tool` on drawing
+/// method `method`, when the command alone does not say what was drawn: the
+/// label of the Ribbon function that starts the tool on that method
+/// ("Structural Column" for `column.structural` and its variants), else the
+/// tool's label when its Ribbon function runs that command (Door and Window
+/// both run `create_opening`), or a sketch tool drawing on a face
+/// (`imprint_face` from Rectangle reads "Rectangle"). `None` for every other
+/// case, which [`step_label`] names.
+pub fn tool_step_label(name: &str, tool: ToolKind, method: Option<&str>) -> Option<&'static str> {
     if tool == ToolKind::Select {
         return None;
+    }
+    if let Some(label) = method.and_then(|m| method_entry_label(name, tool, m)) {
+        return Some(label);
     }
     let label = tool.label();
     let sketch = matches!(
@@ -135,6 +140,11 @@ pub fn tool_step_label(name: &str, tool: ToolKind) -> Option<&'static str> {
     if name == "imprint_face" && sketch {
         return Some(label);
     }
+    // Guides: the step is named for the tool that placed them.
+    let guide = matches!(tool, ToolKind::Tape | ToolKind::Protractor);
+    if guide && matches!(name, "create_reference_line" | "create_reference_point") {
+        return Some(label);
+    }
     let runs_it = registry::ENTRIES.iter().any(|e| {
         e.label == label && e.mcp.contains(&name) && !matches!(e.run, registry::Run::Pending(_))
     });
@@ -144,6 +154,27 @@ pub fn tool_step_label(name: &str, tool: ToolKind) -> Option<&'static str> {
         .count()
         > 1;
     (runs_it && several).then_some(label)
+}
+
+/// Label of the Ribbon function that starts `tool` on `method`, when that
+/// function or the tool's own one runs `name`. A function owns its method
+/// key and the keys that extend it (`column.structural` and
+/// `column.structural_at_grids`).
+fn method_entry_label(name: &str, tool: ToolKind, method: &str) -> Option<&'static str> {
+    let tool_runs = registry::ENTRIES.iter().any(|e| {
+        e.label == tool.label()
+            && e.mcp.contains(&name)
+            && !matches!(e.run, registry::Run::Pending(_))
+    });
+    registry::ENTRIES.iter().find_map(|e| {
+        let (k, key) = crate::tools::entry_method(e.id)?;
+        let owns = method == key
+            || method
+                .strip_prefix(key)
+                .is_some_and(|rest| rest.starts_with('_'));
+        let runs = tool_runs || e.mcp.contains(&name);
+        (k == tool && owns && runs).then_some(e.label)
+    })
 }
 
 /// Undo and redo depths when editing started: undo stops there.
@@ -582,28 +613,72 @@ mod tests {
     #[test]
     fn tool_step_labels_name_what_the_tool_drew() {
         assert_eq!(
-            tool_step_label("create_opening", ToolKind::Door),
+            tool_step_label("create_opening", ToolKind::Door, None),
             Some("Door")
         );
         assert_eq!(
-            tool_step_label("create_opening", ToolKind::Window),
+            tool_step_label("create_opening", ToolKind::Window, None),
             Some("Window")
         );
         assert_eq!(
-            tool_step_label("imprint_face", ToolKind::Rectangle),
+            tool_step_label("imprint_face", ToolKind::Rectangle, None),
             Some("Rectangle")
         );
         assert_eq!(
-            tool_step_label("imprint_face", ToolKind::Line),
+            tool_step_label("imprint_face", ToolKind::Line, None),
             Some("Line")
         );
+        assert_eq!(
+            tool_step_label("create_reference_line", ToolKind::Tape, None),
+            Some("Tape Measure")
+        );
+        assert_eq!(
+            tool_step_label("create_reference_point", ToolKind::Tape, None),
+            Some("Tape Measure")
+        );
+        assert_eq!(
+            tool_step_label("create_reference_line", ToolKind::Protractor, None),
+            Some("Protractor")
+        );
         // One function runs it: step_label already names it.
-        assert_eq!(tool_step_label("create_walls", ToolKind::Wall), None);
+        assert_eq!(tool_step_label("create_walls", ToolKind::Wall, None), None);
         // Not the tool's own command (a system type from the Options Bar).
         assert_eq!(
-            tool_step_label("create_mep_system_type", ToolKind::Duct),
+            tool_step_label("create_mep_system_type", ToolKind::Duct, None),
             None
         );
-        assert_eq!(tool_step_label("create_opening", ToolKind::Select), None);
+        assert_eq!(
+            tool_step_label("create_opening", ToolKind::Select, None),
+            None
+        );
+    }
+
+    #[test]
+    fn a_tool_started_by_a_function_on_its_method_names_the_step_for_it() {
+        let col = |m| tool_step_label("create_column", ToolKind::Column, m);
+        assert_eq!(col(Some("column.structural")), Some("Structural Column"));
+        assert_eq!(
+            col(Some("column.structural_at_grids")),
+            Some("Structural Column")
+        );
+        // The architectural Column's own methods keep the tool's label.
+        let plain = ToolKind::Column.methods().first().map(|m| m.key);
+        assert_eq!(col(plain), Some("Column"));
+        assert_eq!(col(None), Some("Column"));
+        // A key that only shares the prefix text is not the function's.
+        assert_eq!(col(Some("column.structuralx")), Some("Column"));
+        assert_eq!(
+            tool_step_label(
+                "create_roof",
+                ToolKind::Roof,
+                Some("roof.extrusion_profile")
+            ),
+            Some("Roof by Extrusion")
+        );
+        // Not the command of that function: no name from the method.
+        assert_eq!(
+            tool_step_label("create_level", ToolKind::Column, Some("column.structural")),
+            None
+        );
     }
 }

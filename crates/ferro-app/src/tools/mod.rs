@@ -33,7 +33,7 @@ pub use geometry::{constrained, offset_polyline};
 use geometry::{line_param, plan_len};
 pub use mep::{MepOptions, MepTool, SlopeMode};
 pub use method::{DrawingMethod, MethodRun};
-pub use shapes::{flip_along, Variant};
+pub use shapes::{flip_along, MethodName};
 pub use solid::{join_command, solid_command};
 
 /// The tool and drawing method that a Ribbon create entry starts, by the
@@ -252,11 +252,11 @@ impl ToolKind {
     }
     /// The Tab variants of a tool without drawing methods (SketchUp
     /// sub-tools); empty for the others.
-    pub fn variants(self) -> &'static [Variant] {
+    pub fn variants(self) -> &'static [MethodName] {
         match self {
-            ToolKind::Rectangle => &shapes::RECTANGLE_VARIANTS,
-            ToolKind::Polygon => &shapes::POLYGON_VARIANTS,
-            ToolKind::Arc => &arcs::ARC_VARIANTS,
+            ToolKind::Rectangle => &shapes::RECTANGLE_METHODS,
+            ToolKind::Polygon => &shapes::POLYGON_METHODS,
+            ToolKind::Arc => &arcs::ARC_METHODS,
             _ => &[],
         }
     }
@@ -1038,7 +1038,7 @@ impl ToolState {
     }
 
     /// The running Tab variant, for tools that have variants.
-    pub fn variant(&self) -> Option<Variant> {
+    pub fn variant(&self) -> Option<MethodName> {
         self.kind.variants().get(self.variant).copied()
     }
 

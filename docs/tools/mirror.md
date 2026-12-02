@@ -71,6 +71,15 @@ normals and ids, copy, pins, 0.005 / 0.01 / 0.02 mm axis, 30°, 5 km); app
 No 3-point (any 3D plane) method in the app yet (the command takes `plane`);
 no Tab cycle between methods; no datum (`Grid`, `ReferencePlane`) pick.
 
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Flip Along red / green / blue | missing: axis edge or two points only | `gaps/g-flip` |
+
 ## Flip Along (M7-24.10)
 *Flip Along Red / Green / Blue* (Massing › Edit; registry `flip_red`,
 `flip_green`, `flip_blue`) mirror the selection about the plane through its
