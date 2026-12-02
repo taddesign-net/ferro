@@ -873,6 +873,7 @@ impl FerroApp {
     /// the idle selection. Picks in progress are dropped.
     pub(crate) fn end_command(&mut self) {
         if self.command_active() {
+            self.drop_drawn_selection();
             self.set_tool(ToolKind::Select);
         } else {
             self.tool.cancel();

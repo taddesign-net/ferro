@@ -155,12 +155,8 @@
    "n": 4
   },
   {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_frames",
-   "n": 4
+   "do": "assert",
+   "tool_active": "modify"
   },
   {
    "do": "click_registry",

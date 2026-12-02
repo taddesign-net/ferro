@@ -590,6 +590,7 @@ pub fn invoke(app: &mut FerroApp, e: &RegistryEntry) {
     if let Run::Target(t) = e.run {
         if let Some(k) = t.tool() {
             if app.tool.kind == k && t != Target::Select {
+                app.restart_tool();
                 return;
             }
         }

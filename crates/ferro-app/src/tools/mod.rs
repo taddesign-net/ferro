@@ -101,6 +101,22 @@ impl crate::app::FerroApp {
         }
     }
 
+    /// A click on the running tool's own button: start it again at its
+    /// first pick (options, method and the amendable last step kept).
+    pub(crate) fn restart_tool(&mut self) {
+        self.tool = self.tool.fresh();
+        self.vcb.clear();
+    }
+
+    /// Ending a Tool Strip drawing tool outside editing drops the selection
+    /// its commits made, so the drawing buttons are enabled again at once
+    /// (they start only with nothing selected).
+    pub(crate) fn drop_drawn_selection(&mut self) {
+        if crate::ui::tool_strip::is_drawing_tool(self.tool.kind) && self.editing.is_none() {
+            self.selection.clear();
+        }
+    }
+
     /// The element whose vertices, edges and faces are picked: a Form in
     /// Form editing or an element with geometry in Element editing (ADR
     /// 0030 §2).

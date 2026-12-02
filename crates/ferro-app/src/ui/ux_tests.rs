@@ -2272,3 +2272,51 @@ fn ux_value_typed_after_a_commit_amends_it() {
     let r2 = shape(&h);
     assert!((r2.max.x - r2.min.x - 3000.0).abs() < 1e-6, "unchanged");
 }
+
+#[test]
+#[ignore]
+fn ux_one_esc_after_a_commit_ends_the_tool_and_its_button_restarts_it() {
+    use super::registry::{invoke, ENTRIES};
+    let mut h = Harness::new("esc-ends-tool");
+    let entry = |id: &str| ENTRIES.iter().find(|e| e.id == id).expect("entry");
+    let r = h.app.viewport_rect.expect("viewport");
+    for (i, (id, kind)) in [
+        ("rectangle", ToolKind::Rectangle),
+        ("circle", ToolKind::Circle),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dx = -300.0 + 300.0 * i as f32;
+        let (a, b) = (
+            r.center() + Vec2::new(dx, 100.0),
+            r.center() + Vec2::new(dx + 40.0, 130.0),
+        );
+        invoke(&mut h.app, entry(id));
+        assert_eq!(h.app.tool.kind, kind, "{id}: the button starts it");
+        let n = h.app.doc().elements().count();
+        h.click(a);
+        h.step(vec![Event::PointerMoved(b)]);
+        h.click(b);
+        h.frames(2);
+        assert_eq!(h.app.doc().elements().count(), n + 1, "{id}: committed");
+        assert_eq!(h.app.tool.kind, kind, "{id}: stays active");
+
+        // A click on its own button while it runs restarts it, never ends it.
+        h.click(a);
+        assert!(h.app.tool.is_active(), "{id}: first pick down");
+        invoke(&mut h.app, entry(id));
+        assert_eq!(h.app.tool.kind, kind, "{id}: not toggled off");
+        assert!(!h.app.tool.is_active(), "{id}: back at the first pick");
+
+        // One Esc returns to Select with nothing selected, so the button
+        // starts the tool again at once.
+        h.key(Key::Escape);
+        assert_eq!(h.app.tool.kind, ToolKind::Select, "{id}: one Esc ends it");
+        assert!(h.app.selection.is_empty(), "{id}");
+        assert!(entry(id).state(&h.app).enabled.is_ok(), "{id}: enabled");
+        invoke(&mut h.app, entry(id));
+        assert_eq!(h.app.tool.kind, kind, "{id}: starts after one Esc");
+        h.key(Key::Escape);
+    }
+}
