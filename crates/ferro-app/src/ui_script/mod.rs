@@ -323,6 +323,7 @@ impl ScriptRun {
         if press {
             self.clock += CLICK_GAP;
         }
+        let frames = self.hold.with_keys(frames);
         self.hold.note(&frames);
         self.input.extend(frames);
         self.settle = settle;
@@ -421,6 +422,8 @@ impl ScriptRun {
             Step::Key { name, mods: m } => {
                 step::key(name).and_then(|k| Ok(self.hold.keep_mods(step::key_press(k, mods(m)?))))
             }
+            Step::Hold { mods: m } => mods(m).and_then(|m| self.hold.hold_keys(i, m)),
+            Step::Unhold {} => self.hold.unhold_keys(),
             Step::Text { text } => Ok(step::text(text)),
             Step::ClickRegistry { id } => {
                 self.invoked = None;
@@ -702,6 +705,9 @@ impl ScriptRun {
             let i = self.hold.held().map_or(0, |h| h.step);
             self.result(i, "press", Err(m));
         }
+        if let Some((m, i)) = self.hold.left_keys() {
+            self.result(i, "hold", Err(m));
+        }
         self.finished = true;
         self.input.clear();
         let total = self.steps.len();
@@ -737,6 +743,7 @@ fn describe(s: &Step) -> String {
     match s {
         Step::Key { name, mods } if !mods.is_empty() => format!("{}+{name}", mods.join("+")),
         Step::Key { name, .. } => name.clone(),
+        Step::Hold { mods } => mods.join("+"),
         Step::Text { text } => format!("{text:?}"),
         Step::ClickRegistry { id } | Step::Hover { id } => id.clone(),
         Step::ClickLabel { label } => label.clone(),
