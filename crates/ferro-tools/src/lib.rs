@@ -1951,14 +1951,19 @@ mod tests {
             .find(|f| f["normal"][2].as_f64() == Some(1.0))
             .unwrap()["face"]
             .clone();
-        let arc = json!([{"start": ["1m", 0, "1m"], "mid": ["2m", "1m", "1m"], "end": ["3m", 0, "1m"]}]);
+        let arc =
+            json!([{"start": ["1m", 0, "1m"], "mid": ["2m", "1m", "1m"], "end": ["3m", 0, "1m"]}]);
         let r = ok(
             &mut s,
             "imprint_face",
             json!({"element": id, "face": top, "curves": arc}),
         );
         assert_eq!(r["result"]["new_faces"].as_array().unwrap().len(), 1, "{r}");
-        assert_eq!(r["result"]["curve_edges"].as_array().unwrap().len(), 1, "{r}");
+        assert_eq!(
+            r["result"]["curve_edges"].as_array().unwrap().len(),
+            1,
+            "{r}"
+        );
 
         let fail = |s: &mut Session, args: Value| {
             call(s, &ExecContext::user(), "imprint_face", &args)
@@ -1968,9 +1973,18 @@ mod tests {
         let gap = json!([{"start": ["1m", 0, "1m"], "end": ["2m", "1m", "1m"]},
                          {"start": ["2m", "1.1m", "1m"], "end": ["3m", 0, "1m"]}]);
         let e = fail(&mut s, json!({"element": id, "face": top, "curves": gap}));
-        assert_eq!(e["failures"][0]["code"], "ferro.geom.loop_not_connected", "{e}");
-        let e = fail(&mut s, json!({"element": id, "face": top, "curves": [{"start": [0, 0, 0]}]}));
-        assert_eq!(e["failures"][0]["code"], "ferro.model.invalid_curve_input", "{e}");
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.geom.loop_not_connected",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "face": top, "curves": [{"start": [0, 0, 0]}]}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_curve_input",
+            "{e}"
+        );
         let both = json!({"element": id, "face": top, "curves": arc, "points": [[0, 0, "1m"], ["1m", "1m", "1m"]]});
         assert!(fail(&mut s, both)["error"].as_str().is_some());
     }
