@@ -1502,25 +1502,26 @@ mod tests {
         assert_eq!(decide(&plugin, false), Ok(RunMode::Commit));
     }
 
-    /// Wait until `control` runs a script, then cancel it as `caller` after
-    /// `delay`, on another thread (as a second MCP client would).
-    fn cancel_later(
-        control: &RunControl,
-        caller: Actor,
-        delay: Duration,
-    ) -> std::thread::JoinHandle<Result<Value, Value>> {
-        let control = control.clone();
-        std::thread::spawn(move || {
-            let until = Instant::now() + Duration::from_secs(20);
-            while !control.is_running() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            std::thread::sleep(delay);
-            control.cancel(&caller)
-        })
+    /// A fresh path for a file a test script creates to say how far it got.
+    fn marker() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("ferro-test-{}", new_token()))
     }
 
-    /// Cancel as `caller` once the running script has created `marker`.
+    /// The Python line that creates `path`.
+    fn touch(path: &std::path::Path) -> String {
+        format!("open({:?}, 'w').close()\n", path.display().to_string())
+    }
+
+    /// Wait (at most a minute) until `path` exists.
+    fn wait_for(path: &std::path::Path) {
+        let until = Instant::now() + Duration::from_secs(60);
+        while !path.exists() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Cancel as `caller` once the running script has created `marker`, on
+    /// another thread (as a second MCP client would).
     fn cancel_when_marked(
         control: &RunControl,
         caller: Actor,
@@ -1528,11 +1529,10 @@ mod tests {
     ) -> std::thread::JoinHandle<Result<Value, Value>> {
         let control = control.clone();
         std::thread::spawn(move || {
-            let until = Instant::now() + Duration::from_secs(20);
-            while !marker.exists() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            control.cancel(&caller)
+            wait_for(&marker);
+            let r = control.cancel(&caller);
+            let _ = std::fs::remove_file(&marker);
+            r
         })
     }
 
@@ -1550,20 +1550,19 @@ mod tests {
     #[test]
     fn cancel_stops_a_busy_script_rolls_back_and_frees_the_session() {
         let Some(mut s) = server() else { return };
-        let marker = std::env::temp_dir().join(format!("ferro-cancel-{}", new_token()));
-        let canceller =
-            cancel_when_marked(&s.runs, Actor::agent("test-agent", "2"), marker.clone());
-        let started = Instant::now();
+        let m = marker();
+        let canceller = cancel_when_marked(&s.runs, Actor::agent("test-agent", "2"), m.clone());
         let code = format!(
-            "{BOX}print('working', flush=True)\nopen({:?}, 'w').close()\nwhile True:\n    pass\n",
-            marker.display().to_string()
+            "{BOX}print('working', flush=True)\n{}while True:\n    pass\n",
+            touch(&m)
         );
         let r = s
-            .call(TOOL, &json!({"code": code, "timeout_s": 60}))
+            .call(TOOL, &json!({"code": code, "timeout_s": 300}))
             .unwrap_err();
-        let _ = std::fs::remove_file(&marker);
-        assert!(started.elapsed() < Duration::from_secs(10), "stopped early");
-        assert_eq!(r["failures"][0]["code"], CANCELLED, "{r}");
+        assert_eq!(
+            r["failures"][0]["code"], CANCELLED,
+            "stopped by the cancel, not the time limit: {r}"
+        );
         assert!(r["error"].as_str().unwrap().contains("test-agent"), "{r}");
         assert_eq!(r["stdout"], "working\n", "the output so far is kept");
         assert_eq!(r["changed"], json!([]));
@@ -1589,25 +1588,37 @@ mod tests {
     #[test]
     fn only_the_user_or_the_starter_may_cancel() {
         let Some(mut s) = server() else { return };
-        let other = cancel_later(
-            &s.runs,
-            Actor::agent("other-agent", "1"),
-            Duration::from_millis(200),
+        // The script holds until the refused cancel is done.
+        let (started, go) = (marker(), marker());
+        let other = {
+            let (control, started, go) = (s.runs.clone(), started.clone(), go.clone());
+            std::thread::spawn(move || {
+                wait_for(&started);
+                let r = control.cancel(&Actor::agent("other-agent", "1"));
+                let _ = std::fs::File::create(&go);
+                r
+            })
+        };
+        let code = format!(
+            "{BOX}import os, time\n{}while not os.path.exists({:?}):\n    time.sleep(0.01)\n",
+            touch(&started),
+            go.display().to_string()
         );
         let r = s
-            .call(
-                TOOL,
-                &json!({"code": format!("{BOX}import time\ntime.sleep(1.0)\n"), "timeout_s": 30}),
-            )
+            .call(TOOL, &json!({"code": code, "timeout_s": 300}))
             .unwrap_or_else(|e| panic!("{e}"));
+        let _ = std::fs::remove_file(&started);
+        let _ = std::fs::remove_file(&go);
         assert_eq!(r["ok"], true, "the script ran to the end");
         let refused = other.join().unwrap().unwrap_err();
         assert_eq!(refused["failures"][0]["code"], NOT_ALLOWED, "{refused}");
         assert_eq!(s.session.doc().len(), 1);
         // The user may always.
-        let user = cancel_later(&s.runs, Actor::user("me"), Duration::from_millis(200));
+        let m = marker();
+        let user = cancel_when_marked(&s.runs, Actor::user("me"), m.clone());
+        let code = format!("{}while True:\n    pass\n", touch(&m));
         let r = s
-            .call(TOOL, &json!({"code": "while True:\n    pass\n"}))
+            .call(TOOL, &json!({"code": code, "timeout_s": 300}))
             .unwrap_err();
         assert_eq!(r["failures"][0]["code"], CANCELLED);
         assert!(r["error"].as_str().unwrap().contains("the user"), "{r}");
@@ -1633,20 +1644,24 @@ mod tests {
     #[test]
     fn cancel_kills_a_script_that_ignores_sigterm_and_its_children() {
         let Some(mut s) = server() else { return };
-        let canceller = cancel_later(&s.runs, Actor::user("me"), Duration::from_millis(600));
-        let code = "import signal, subprocess, sys\n\
+        let m = marker();
+        let canceller = cancel_when_marked(&s.runs, Actor::user("me"), m.clone());
+        let code = String::from("import signal, subprocess, sys\n\
 try:\n    signal.signal(signal.SIGTERM, signal.SIG_IGN)\nexcept (AttributeError, ValueError):\n    pass\n\
 p = subprocess.Popen([sys.executable, '-c', 'import signal, time\\ntry:\\n    signal.signal(signal.SIGTERM, signal.SIG_IGN)\\nexcept Exception:\\n    pass\\ntime.sleep(60)'])\n\
-print(p.pid, flush=True)\nimport time\nwhile True:\n    time.sleep(0.05)\n";
+print(p.pid, flush=True)\n") + &touch(&m) + "import time\nwhile True:\n    time.sleep(0.05)\n";
         let r = s
-            .call(TOOL, &json!({"code": code, "timeout_s": 60}))
+            .call(TOOL, &json!({"code": code, "timeout_s": 300}))
             .unwrap_err();
         assert_eq!(r["failures"][0]["code"], CANCELLED, "{r}");
         canceller.join().unwrap().unwrap();
         #[cfg(target_os = "linux")]
         {
             let pid: u32 = r["stdout"].as_str().unwrap().trim().parse().unwrap();
-            std::thread::sleep(Duration::from_millis(200));
+            let until = Instant::now() + Duration::from_secs(60);
+            while process_runs(pid) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(10));
+            }
             assert!(!process_runs(pid), "child {pid} still running");
         }
     }
