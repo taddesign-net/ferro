@@ -106,6 +106,18 @@ pub struct InstanceLocation {
     pub transform: Transform,
 }
 
+/// The instances of every type of `family`, in id order (the count shown
+/// by the family freeform editing warning, ADR 0030 §1).
+pub fn instances_of(doc: &Document, family: ElementId) -> Vec<ElementId> {
+    doc.elements()
+        .filter(|e| {
+            e.as_family_instance().is_some()
+                && super::family_type::family_of(doc, e) == Some(family)
+        })
+        .map(|e| e.id)
+        .collect()
+}
+
 /// `ferro.family.offset` of an instance (mm): its own value, else the
 /// family default, else 0.
 pub fn offset_of(def: Option<&FamilyDefinition>, e: &Element) -> f64 {

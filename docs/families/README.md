@@ -51,6 +51,17 @@ against the cited standard before release. Each family ships its types as a type
 - **Host and category:** chosen from the template; the opening cut for hosted families is a void `Form`.
 - **Save:** `.ffa`; reload into the project updates all instances in one `Transaction`.
 
+## Family freeform editing (ADR 0030 §1, M7-24.15)
+
+The core half of owner decision D1. The UI (warning dialog, editing, Finish) is M7-24.16.
+
+- **Convert:** `set_geometry_source {element: <instance>, source: "direct"}` makes the instance's family **Direct** in one undo step. `family::make_direct` regenerates the family for that instance's values at fine detail. Its solids become one fixed form, `Direct`, and a `forms` host cut becomes one fixed void, `Direct cut`. Reference planes keep their positions as constants, so a rectangle host cut still cuts. `version` goes up by one.
+- **Dropped:** parameters read by forms or planes, and the parameters their formulas read. They leave the definition, the catalog and every type and instance (`ferro.family.parameter_dropped`).
+- **Kept:** the `uid`, name, category, host, mappings, data parameters, `ferro.family.offset` and `ferro.family.material`, and parameters that MEP connectors read. Every instance stays a `FamilyInstance` of the same family and type. A family with voids needs the kernel, so its voids are never lost silently.
+- **Already Direct:** `is_direct()` is true when every form is fixed. Converting again changes nothing.
+- **Finish:** `def.with_direct_body(body)` puts in the edited solids (family frame, mm) and raises `version`. Then `load_family {family, types: []}` reloads the family, and every instance regenerates in one undo step. `direct_body()` gives the solids to edit.
+- **Warning count:** `family_instance::instances_of(doc, family)` lists the instances of every type of the family.
+
 ## Library loading (M7-7.3.12)
 
 `ferro-io` (`library.rs`) scans the library; `ferro-core` never does IO.

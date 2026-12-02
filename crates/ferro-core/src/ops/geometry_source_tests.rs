@@ -272,7 +272,7 @@ fn l_shaped_slab_becomes_a_parametric_floor() {
 }
 
 #[test]
-fn reclassifying_drops_a_type_that_no_longer_fits_and_openings_cannot_freeze_alone() {
+fn reclassifying_drops_a_type_that_no_longer_fits_and_a_door_edits_its_family() {
     let mut s = session();
     let w = wall(&mut s);
     let door = id(&run(
@@ -280,12 +280,17 @@ fn reclassifying_drops_a_type_that_no_longer_fits_and_openings_cannot_freeze_alo
         "create_opening",
         json!({"wall": w, "kind": "door", "position": 1500}),
     ));
-    let c = code(try_run(
+    // A door family instance edits its family freely (ADR 0030 §1): the
+    // family becomes Direct, the door stays its instance.
+    run(
         &mut s,
         "set_geometry_source",
         json!({"element": door, "source": "direct"}),
-    ));
-    assert_eq!(c, "ferro.model.hosted_opening");
+    );
+    let e = s.doc().get(door).unwrap();
+    assert!(e.as_family_instance().is_some());
+    let def = crate::model::family_type::definition_of(s.doc(), e).unwrap();
+    assert!(def.is_direct());
     run(
         &mut s,
         "set_geometry_source",

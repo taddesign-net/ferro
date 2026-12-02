@@ -31,6 +31,8 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 - ADR 0002 §6: doors and windows currently use the first loaded family of their category in Revit. Families must replace this.
 - M7-7.3.12: `library` ids were looked up bundled-first, so a user file at the same path never won over the bundled one. Id lookup and listing now share one precedence (user over bundled, compiled-in last); keep `library_roots` and `scan_library` in step.
 
+- M7-24.15: when a family becomes Direct, "drives geometry" cannot mean "a form or plane reads it". Basic Door's `panel_bottom` reads `[Offset]`, yet `ferro.family.offset` places the instance, so `make_direct` always keeps the placement offset and the material. MEP connector parameters are kept for the same reason.
+
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
 - [interop](interop.md): `.ffa`, the Revit family operation, IFC type objects.
