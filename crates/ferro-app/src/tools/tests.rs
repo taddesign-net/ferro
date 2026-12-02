@@ -35,7 +35,7 @@ fn solid_tools_pick_the_target_then_the_other() {
             ..
         })
     ));
-    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 7);
+    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 8);
     let t = ToolState::new(ToolKind::Unite);
     assert!(!t.is_active());
     assert!(t.hint().contains("keep"));
@@ -834,4 +834,67 @@ fn shift_on_a_face_freezes_its_plane_until_released() {
     let mut line = ToolState::new(ToolKind::Line);
     line.hold_shift(true, Some(front), true);
     assert!(line.shift_face().is_none());
+}
+
+#[test]
+fn outer_shell_cleans_one_form_or_unites_two() {
+    use ferro_core::ops::solid_commands::OuterShell;
+    let (s, a) = box_session();
+    let b = ElementId(a.0 + 100);
+    let sel = HashSet::new();
+    let doc = s.doc();
+    let at = |e| {
+        ctx_at(
+            doc,
+            &sel,
+            snap(Point3::ORIGIN, SnapKind::OnFace, Some(e)),
+            false,
+        )
+    };
+    let shell = |ev: ToolEvent| match ev {
+        ToolEvent::Commit(AnyCommand::OuterShell(c)) => c,
+        _ => panic!("not an outer_shell commit"),
+    };
+    let mut t = ToolState::new(ToolKind::OuterShell);
+    assert!(t.hint().contains("target"));
+    // Target, then another Form: one outer shell, the other deleted.
+    assert!(matches!(t.click(&at(a), false), ToolEvent::None));
+    assert!(t.is_active() && t.hint().contains("Enter"));
+    let c = shell(t.click(&at(b), false));
+    assert_eq!(
+        c,
+        OuterShell {
+            target: a,
+            other: Some(b),
+            keep_other: false
+        }
+    );
+    assert!(!t.is_active());
+    // The target clicked again cleans it alone.
+    t.click(&at(a), false);
+    assert_eq!(shell(t.click(&at(a), false)).other, None);
+    // Enter after the target does the same.
+    t.click(&at(a), false);
+    let c = shell(t.typed("", &at(a)).expect("enter"));
+    assert_eq!((c.target, c.other), (a, None));
+    // A click on nothing picks nothing; Enter with no target does nothing.
+    let empty = ctx_at(
+        doc,
+        &sel,
+        snap(Point3::ORIGIN, SnapKind::Ground, None),
+        false,
+    );
+    assert!(matches!(t.click(&empty, false), ToolEvent::None));
+    assert!(!matches!(t.typed("", &empty), Ok(ToolEvent::Commit(_))));
+    // Esc drops the target.
+    t.click(&at(a), false);
+    t.cancel();
+    assert!(!t.is_active());
+    // The command runs: a plain box is its own outer shell.
+    let mut s = s;
+    let cmd = outer_shell_command(a, None);
+    let o = s
+        .execute(cmd, &ferro_core::ops::ExecContext::user())
+        .expect("runs");
+    assert_eq!(o.output["element"], serde_json::json!(a));
 }

@@ -36,7 +36,7 @@ use geometry::{line_param, plan_len};
 pub use mep::{MepOptions, MepTool, SlopeMode};
 pub use method::{DrawingMethod, MethodRun};
 pub use shapes::{flip_along, MethodName};
-pub use solid::{join_command, solid_command};
+pub use solid::{join_command, outer_shell_command, solid_command};
 
 /// The tool and drawing method that a Ribbon create entry starts, by the
 /// entry's stable id (Structural Column, Roof by Extrusion, Room Separator).
@@ -190,6 +190,8 @@ pub enum ToolKind {
     Subtract,
     Unite,
     Intersect,
+    /// Outer Shell (ADR 0030): the outer skin of a Form, or of two Forms united.
+    OuterShell,
     /// Cut (keep cutter): a `cut` relationship row; the cutter stays.
     CutGeometry,
     /// Join Geometry (M5-5.2): a `join` row; the first pick wins.
@@ -237,7 +239,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 61] = [
+    pub const ALL: [ToolKind; 62] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -265,6 +267,7 @@ impl ToolKind {
         ToolKind::Subtract,
         ToolKind::Unite,
         ToolKind::Intersect,
+        ToolKind::OuterShell,
         ToolKind::CutGeometry,
         ToolKind::JoinGeometry,
         ToolKind::UnjoinGeometry,
@@ -340,6 +343,7 @@ impl ToolKind {
             ToolKind::Subtract
                 | ToolKind::Unite
                 | ToolKind::Intersect
+                | ToolKind::OuterShell
                 | ToolKind::CutGeometry
                 | ToolKind::JoinGeometry
                 | ToolKind::UnjoinGeometry
@@ -382,6 +386,7 @@ impl ToolKind {
             ToolKind::Subtract => "Subtract",
             ToolKind::Unite => "Unite",
             ToolKind::Intersect => "Intersect",
+            ToolKind::OuterShell => "Outer Shell",
             ToolKind::CutGeometry => "Cut (keep cutter)",
             ToolKind::JoinGeometry => "Join Geometry",
             ToolKind::UnjoinGeometry => "Unjoin Geometry",
@@ -2138,6 +2143,8 @@ impl ToolState {
             ToolKind::Unite => "Click the Form to add: it is united with the target and deleted.",
             ToolKind::Intersect if self.solid_target.is_none() => "Click the Form to keep (the target).",
             ToolKind::Intersect => "Click the other Form: the target keeps what both share; the other is deleted.",
+            ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
+            ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
             ToolKind::CutGeometry => "Click the cutter: it stays (a Form becomes a hidden void) and the cut follows it when it moves.",
             ToolKind::JoinGeometry if self.solid_target.is_none() => "Click the element that wins where they overlap (a wall, floor or Form).",
@@ -2322,6 +2329,19 @@ impl ToolState {
                 Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
                 None => ToolEvent::None,
             },
+            ToolKind::OuterShell => {
+                let Some(e) = s.element else {
+                    return ToolEvent::None;
+                };
+                match self.solid_target.take() {
+                    None => {
+                        self.solid_target = Some(e);
+                        ToolEvent::None
+                    }
+                    Some(t) if t == e => ToolEvent::Commit(outer_shell_command(t, None)),
+                    Some(t) => ToolEvent::Commit(outer_shell_command(t, Some(e))),
+                }
+            }
             k @ (ToolKind::Subtract
             | ToolKind::Unite
             | ToolKind::Intersect
@@ -3004,6 +3024,11 @@ impl ToolState {
     fn typed_value(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
+        }
+        if self.kind == ToolKind::OuterShell && text.trim().is_empty() {
+            if let Some(t) = self.solid_target.take() {
+                return Ok(ToolEvent::Commit(outer_shell_command(t, None)));
+            }
         }
         if !text.trim().is_empty() {
             self.transform_set = None;

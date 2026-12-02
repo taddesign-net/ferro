@@ -1361,6 +1361,12 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("intersect", "Intersect", Icon::Intersect, Target::Intersect)
     },
     RegistryEntry {
+        long: "Outer Shell",
+        tip: "Keep only the outer skin of overlapping Forms",
+        mcp: &["outer_shell"],
+        ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
+    },
+    RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
         mcp: &["create_relationship"],
         ..tool("cut_geometry", "Cut (keep cutter)", Icon::Cut, Target::CutGeometry)
@@ -2542,6 +2548,7 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["paint", "renovate_demolish"]),
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
+        Stack(&["outer_shell"]),
     ],
 );
 
@@ -2783,7 +2790,13 @@ pub const RIBBON: &[TabLayout] = &[
                     Stack(&["curve_fillet", "curve_offset", "model_line"]),
                 ],
             ),
-            group("Solid", &[Stack(&["subtract", "unite", "intersect"])]),
+            group(
+                "Solid",
+                &[
+                    Stack(&["subtract", "unite", "intersect"]),
+                    Stack(&["outer_shell"]),
+                ],
+            ),
             group(
                 "Tools",
                 &[
@@ -3195,10 +3208,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
-    (
-        "outer_shell",
-        Elsewhere::Gap("M7-24.11.1.2 Outer Shell tool (drawing-tools)"),
-    ),
     (
         "create_mep_system",
         Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),

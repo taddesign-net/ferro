@@ -2272,3 +2272,41 @@ fn ux_value_typed_after_a_commit_amends_it() {
     let r2 = shape(&h);
     assert!((r2.max.x - r2.min.x - 3000.0).abs() < 1e-6, "unchanged");
 }
+
+#[test]
+#[ignore]
+fn ux_outer_shell_unites_two_forms_by_clicks() {
+    let mut h = Harness::new("outer-shell");
+    let mut forms = Vec::new();
+    for x in [0, 1500] {
+        assert!(h.run(
+            "create_box",
+            json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
+        ));
+        forms.push(*h.app.selection.iter().next().expect("the box"));
+    }
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let n = h.app.doc().elements().count();
+    let depth = h.app.session.undo_depth();
+
+    h.app.set_tool(ToolKind::OuterShell);
+    h.frames(1);
+    h.click(h.screen(Point3::new(300.0, 1000.0, 1000.0)));
+    assert!(h.app.tool.is_active(), "the target is picked");
+    h.click(h.screen(Point3::new(3200.0, 1000.0, 1000.0)));
+    h.frames(1);
+    let doc = h.app.doc();
+    assert_eq!(doc.elements().count(), n - 1, "the other Form is deleted");
+    assert!(doc.get(forms[1]).is_none());
+    let g = doc
+        .get(forms[0])
+        .and_then(|e| e.geometry())
+        .expect("the shell");
+    let v = g.volume();
+    assert!((v - 3500.0 * 2000.0 * 1000.0).abs() < 1.0, "{v}");
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one undo step");
+    assert_eq!(h.app.session.undo_name(), Some("outer_shell"));
+}

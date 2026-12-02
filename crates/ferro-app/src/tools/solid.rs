@@ -72,3 +72,14 @@ pub fn solid_command(kind: ToolKind, target: ElementId, other: ElementId) -> Any
         .into(),
     }
 }
+
+/// The Outer Shell tool's command: `target` alone, or united with `other`
+/// (deleted).
+pub fn outer_shell_command(target: ElementId, other: Option<ElementId>) -> AnyCommand {
+    ferro_core::ops::solid_commands::OuterShell {
+        target,
+        other,
+        keep_other: false,
+    }
+    .into()
+}

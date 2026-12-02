@@ -251,6 +251,7 @@ impl Icon {
             ToolKind::Subtract => Icon::Subtract,
             ToolKind::Unite => Icon::Unite,
             ToolKind::Intersect => Icon::Intersect,
+            ToolKind::OuterShell => Icon::Unite,
             ToolKind::CutGeometry => Icon::Cut,
             ToolKind::JoinGeometry => Icon::Join,
             ToolKind::UnjoinGeometry => Icon::Unjoin,

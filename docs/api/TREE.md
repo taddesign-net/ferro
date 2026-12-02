@@ -702,6 +702,7 @@ Commands of the solid and join tools (two picks).
 
 - fn `join_command` — The command of a join tool (M5-5.2) on two picks: Join Geometry makes a
 - fn `solid_command` — The command of a solid tool: `target` picked first, then `other`.
+- fn `outer_shell_command` — The Outer Shell tool's command: `target` alone, or united with `other`
 
 ### `ferro_app::tools::sub`
 
