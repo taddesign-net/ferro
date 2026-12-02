@@ -13,6 +13,9 @@
 //! * Material property sets (`Pset_MaterialCommon`, `Pset_MaterialThermal`,
 //!   `Pset_MaterialMechanical`, `Pset_FerroMaterial`) and type
 //!   `ThermalTransmittance` when materials carry data, with SI units.
+//! * Project parameter values in property sets: the definition's IFC mapping,
+//!   else a set named after its group as Revit exports it (`Phasing`,
+//!   `Construction`, `Graphics`, `Text`, `Mechanical`…).
 //!
 //! * Phases (ADR 0006): with phases, the file shows the export phase (the
 //!   last by default): elements not built yet or already demolished are left
@@ -43,6 +46,7 @@ use std::sync::Arc;
 
 mod envelope;
 mod mep;
+mod params;
 
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
@@ -457,7 +461,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         }
         _ => false,
     });
-    if has_material_data {
+    if has_material_data || params::has_project_parameters(doc) {
         unit_ids.extend(property_units(&mut w));
     }
     let units = w.add(format!("IFCUNITASSIGNMENT(({}))", ids(&unit_ids)));
@@ -601,7 +605,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         // Pset_WallCommon / Pset_SlabCommon.ThermalTransmittance when every
         // layer has a conductivity (ISO 6946, see StructureQuantities).
         let u_value = StructureQuantities::from_type(doc, e.id).and_then(|q| q.u_value_w_m2k);
-        let psets = match u_value {
+        let u_pset = match u_value {
             Some(u) if has_material_data => {
                 let pset_name = match class {
                     "IFCWALLTYPE" => "Pset_WallCommon",
@@ -618,9 +622,20 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     s(&derived(&format!("typepset:{}", e.uid))),
                     s(pset_name)
                 ));
-                format!("(#{ps})")
+                Some(ps)
             }
-            _ => "$".into(),
+            _ => None,
+        };
+        let mut sets: Vec<usize> = u_pset.into_iter().collect();
+        sets.extend(
+            params::property_sets(&mut w, doc, e)
+                .into_iter()
+                .map(|(_, ps)| ps),
+        );
+        let psets = if sets.is_empty() {
+            "$".to_string()
+        } else {
+            format!("({})", ids(&sets))
         };
         let t = w.add(format!(
             "{class}({},$,{},$,$,{psets},$,$,$,{predefined})",
@@ -830,6 +845,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         if let Some(st) = status {
             status_pset(&mut w, e, id, &entity_class, st);
         }
+        params::relate(&mut w, doc, e, id);
         let lenp = |k: &str| match e.param(k) {
             Some(ParamValue::Length(l)) => Some(l.mm()),
             _ => None,
@@ -2145,5 +2161,133 @@ pub(crate) mod tests {
             json!({"origin": {"x": 90000, "y": 0, "z": 0}, "width": 500, "depth": 500, "height": 500}),
         );
         assert_eq!(ports(&export_ifc(s.doc(), None).unwrap()), before);
+    }
+
+    #[test]
+    fn project_parameters_go_to_their_group_property_sets() {
+        let plain = export_ifc(house().doc(), None).unwrap();
+        let mut s = house();
+        for (key, data_type, group, binding) in [
+            ("acme.phase.stage", json!("text"), "phasing", "instance"),
+            (
+                "acme.build.crew",
+                json!("integer"),
+                "construction",
+                "instance",
+            ),
+            ("acme.look.hidden", json!("bool"), "graphics", "instance"),
+            ("acme.note.font", json!("text"), "text", "instance"),
+            (
+                "acme.mep.airflow",
+                json!({"quantity": "flow"}),
+                "mep",
+                "instance",
+            ),
+            (
+                "acme.cost.area",
+                json!({"quantity": "area"}),
+                "data",
+                "type",
+            ),
+        ] {
+            exec(
+                &mut s,
+                "set_parameter_definition",
+                json!({"key": key, "data_type": data_type, "group": group, "binding": binding}),
+            );
+        }
+        exec(
+            &mut s,
+            "set_parameter_definition",
+            json!({"key": "acme.fire.rating", "data_type": "text", "group": "identity_data",
+                   "ifc": {"property_set": "Pset_WallCommon", "property": "FireRating"}}),
+        );
+        for (element, key, value) in [
+            (
+                5,
+                "acme.phase.stage",
+                json!({"type": "text", "value": "Stage 2"}),
+            ),
+            (5, "acme.build.crew", json!({"type": "integer", "value": 4})),
+            (
+                5,
+                "acme.look.hidden",
+                json!({"type": "bool", "value": true}),
+            ),
+            (
+                5,
+                "acme.note.font",
+                json!({"type": "text", "value": "Arial"}),
+            ),
+            (
+                5,
+                "acme.mep.airflow",
+                json!({"type": "quantity", "value": {"spec": "flow", "value": 0.25}}),
+            ),
+            (
+                5,
+                "acme.fire.rating",
+                json!({"type": "text", "value": "REI 60"}),
+            ),
+            (
+                4,
+                "acme.cost.area",
+                json!({"type": "quantity", "value": {"spec": "area", "value": 2.5e6}}),
+            ),
+            // A key without a definition is not exported.
+            (
+                5,
+                "acme.misc.free",
+                json!({"type": "text", "value": "free"}),
+            ),
+        ] {
+            exec(
+                &mut s,
+                "set_parameter",
+                json!({"element": element, "key": key, "value": value}),
+            );
+        }
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert_eq!(ifc, export_ifc(s.doc(), None).unwrap(), "deterministic");
+        let wall = s.doc().get(ElementId(5)).unwrap().uid;
+        let set_guid = |name: &str| s_guid(&format!("parampset:{wall}:{name}"));
+        for (set, prop) in [
+            ("Phasing", "'acme.phase.stage',$,IFCTEXT('Stage 2'),$"),
+            ("Construction", "'acme.build.crew',$,IFCINTEGER(4),$"),
+            ("Graphics", "'acme.look.hidden',$,IFCBOOLEAN(.T.),$"),
+            ("Text", "'acme.note.font',$,IFCTEXT('Arial'),$"),
+            (
+                "Mechanical",
+                "'acme.mep.airflow',$,IFCVOLUMETRICFLOWRATEMEASURE(0.25),$",
+            ),
+            ("Pset_WallCommon", "'FireRating',$,IFCTEXT('REI 60'),$"),
+        ] {
+            assert!(ifc.contains(prop), "{prop}");
+            assert!(
+                ifc.contains(&format!("IFCPROPERTYSET({},$,'{set}',", set_guid(set))),
+                "{set}"
+            );
+        }
+        // Type values go on the type (m² in the file), others nowhere.
+        assert!(ifc.contains("'acme.cost.area',$,IFCAREAMEASURE(2.5),$"));
+        let ents = entities(&ifc);
+        let other = ents
+            .iter()
+            .find(|(_, e)| e.starts_with("IFCPROPERTYSET(") && e.contains(",$,'Other',$,"))
+            .map(|(id, _)| *id)
+            .unwrap();
+        let wall_type = ents
+            .values()
+            .find(|e| e.starts_with("IFCWALLTYPE("))
+            .unwrap();
+        assert!(refs(wall_type).contains(&other), "{wall_type}");
+        assert!(!ifc.contains("acme.misc.free"));
+        // SI units come with the parameters; without them the file is as before.
+        assert!(ifc.contains("IFCDERIVEDUNIT("));
+        assert!(!plain.contains("IFCDERIVEDUNIT(") && !plain.contains("'Phasing'"));
+    }
+
+    fn s_guid(name: &str) -> String {
+        s(&derived(name))
     }
 }
