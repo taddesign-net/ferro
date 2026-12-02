@@ -209,7 +209,8 @@ pub fn list() -> Vec<Value> {
         tool("create_box", "Create a box (rectangle pulled up). Fastest way to block out a volume. Returns {element}.",
             json!({"origin": point("Bottom corner"), "width": length(), "depth": length(), "height": length(), "level": id("Optional level id"), "name": {"type":"string"}}), &["origin", "width", "depth", "height"]),
         tool("push_pull_face", "Push / pull a face along its normal (SketchUp Push/Pull). Negative distance pushes inward. On a Form it edits geometry; on a wall, floor, door or window it edits parameters instead (top face → height, end face → length, side face → moves the wall, opening edges → size). Get face ids from get_element.",
-            json!({"element": id("Form element id"), "face": id("Face id within the Form"), "distance": length()}), &["element", "face", "distance"]),
+            json!({"element": id("Form element id"), "face": id("Face id within the Form"), "distance": length(),
+                   "new_start_face": {"type":"boolean","default":false,"description":"Start from a new face: keep the face's boundary as a ring and add new side faces (SketchUp Ctrl). Forms only; refused with ferro.model.wrong_type on walls, floors and other parametric elements."}}), &["element", "face", "distance"]),
         tool("move_elements", "Move elements by a vector.",
             json!({"elements": ids("Element ids"), "vector": point("Displacement")}), &["elements", "vector"]),
         tool("rotate_elements", "Rotate elements about a vertical axis through `center`. Angle in degrees, counter-clockwise positive.",
@@ -1776,6 +1777,57 @@ mod tests {
         .expect("handled")
         .unwrap_err();
         assert_eq!(r["failures"][0]["code"], "ferro.model.not_found");
+    }
+
+    /// `push_pull_face` `new_start_face`: a Form gains a segment, a wall refuses.
+    #[test]
+    fn push_pull_new_start_face_on_forms_only() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let faces = |s: &mut Session, id: &Value| {
+            ok(s, "get_element", json!({"element": id}))["faces"]
+                .as_array()
+                .unwrap()
+                .clone()
+        };
+        let top = faces(&mut s, &id)
+            .iter()
+            .find(|f| f["normal"][2].as_f64() == Some(1.0))
+            .unwrap()["face"]
+            .clone();
+        ok(
+            &mut s,
+            "push_pull_face",
+            json!({"element": id, "face": top, "distance": "50cm", "new_start_face": true}),
+        );
+        assert_eq!(faces(&mut s, &id).len(), 10, "four new side faces");
+
+        ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        );
+        let w = ok(
+            &mut s,
+            "create_walls",
+            json!({"points": [[0, "5m"], ["4m", "5m"]]}),
+        );
+        let wall = w["result"]["elements"][0].clone();
+        let face = faces(&mut s, &wall)[0]["face"].clone();
+        let r = call(
+            &mut s,
+            &ExecContext::user(),
+            "push_pull_face",
+            &json!({"element": wall, "face": face, "distance": 100, "new_start_face": true}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block
