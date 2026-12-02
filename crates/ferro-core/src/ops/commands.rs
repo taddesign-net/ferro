@@ -915,6 +915,7 @@ any_command!(
     UniteForms,
     IntersectForms,
     OuterShell,
+    SplitForms,
     SetGeometrySource,
     SetProjectUnits,
     SetSiteLocation,

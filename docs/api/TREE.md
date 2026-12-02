@@ -3383,6 +3383,7 @@ Room commands (ADR 0015 §5): `create_room`, `set_room`, `create_room_separation
 Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is one transaction through the geometry kernel. Lengths in mm; each `NAME` is also the MCP tool name.
 
 - struct `OuterShell` — Keep only the outer shell of a Form (SketchUp Outer Shell, ADR 0030).
+- struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
 
 ### `ferro_core::ops::stair_commands`
 

@@ -1,0 +1,11 @@
+[
+  {"id": "a", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "2m", "depth": "1m", "height": "1m", "name": "Left"}},
+  {"id": "b", "tool": "create_box", "args": {"origin": [1500, 0, 0], "width": "2m", "depth": "1m", "height": "1m", "name": "Right"}},
+  {"tool": "split_forms", "args": {"target": {"$ref": "a.result.element"}, "other": {"$ref": "b.result.element"}}},
+  {"id": "c", "tool": "create_box", "args": {"origin": ["5m", 0, 0], "width": "2m", "depth": "2m", "height": "1m", "name": "Corner"}},
+  {"id": "d", "tool": "create_box", "args": {"origin": [6000, 1000, 500], "width": "2m", "depth": "2m", "height": "1m", "name": "Offset"}},
+  {"tool": "split_forms", "args": {"target": {"$ref": "c.result.element"}, "other": {"$ref": "d.result.element"}}},
+  {"id": "e", "tool": "create_box", "args": {"origin": ["10m", 0, 0], "width": "3m", "depth": "1m", "height": "1m", "name": "Long"}},
+  {"id": "f", "tool": "create_box", "args": {"origin": [12000, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Swallowed"}},
+  {"tool": "split_forms", "args": {"target": {"$ref": "e.result.element"}, "other": {"$ref": "f.result.element"}}}
+]
