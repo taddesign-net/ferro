@@ -417,7 +417,7 @@ mod family_direct {
         let out = run(&mut s, "load_family", json!({ "family": pkg }));
         let family: ElementId = serde_json::from_value(out.output["family"].clone()).unwrap();
         let t: Vec<ElementId> = serde_json::from_value(out.output["types"].clone()).unwrap();
-        let mut place = |s: &mut Session, k: usize| {
+        let place = |s: &mut Session, k: usize| {
             let dx = 20_000.0 * k as f64;
             id(&run(
                 s,
