@@ -1,0 +1,242 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_project_name",
+    "name": "Shift face"
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "rectangle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "rectangle"
+  },
+  {
+   "do": "hold",
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "01-shift-on-the-top-face"
+  },
+  {
+   "do": "move",
+   "at": [
+    430,
+    640
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-off-the-face-plane-stays"
+  },
+  {
+   "do": "click",
+   "at": [
+    430,
+    640
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    500,
+    690
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    500,
+    690
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "unhold"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Rectangle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-rectangle-in-the-top-plane"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "rectangle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "rectangle"
+  },
+  {
+   "do": "move",
+   "at": [
+    900,
+    700
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    900,
+    700
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    960,
+    740
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    960,
+    740
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Rectangle",
+   "element_count": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "04-released-rectangle-on-the-ground"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -45,7 +45,7 @@ Live command preview.
 - Missing anchor silently disables locks; give every 2-click tool an anchor.
 
 ## Tests / acceptance
-None at tool level. Needed: typed `w,d`, square, quadrant sign, face imprint.
+`ux_shift_on_a_face_freezes_its_plane_for_rectangle`, `ux_value_typed_after_a_commit_amends_it`. On screen: `qa/ui/shift_face_plane.json` (Shift held on a box top: the rectangle clicked over the ground lies at the top's height; `--check` with its `.py`), `qa/ui/amend_after_commit.json`. Needed: typed `w,d`, square, quadrant sign, face imprint.
 
 ## Gaps vs free-3D principle
 1. Plane by axis lock: an arrow key picks the plane before or during the
