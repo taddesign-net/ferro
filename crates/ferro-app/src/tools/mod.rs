@@ -708,6 +708,14 @@ pub struct ToolState {
     reference: Option<Point3>,
     /// Last push / pull distance (double-click repeats it, as in SketchUp).
     pub last_push: Option<f64>,
+    /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
+    /// toggles it, as in SketchUp.
+    pub new_start: bool,
+    /// Ctrl was held last frame (to see a new press).
+    ctrl_down: bool,
+    /// The Ctrl press now held flipped `new_start` (a key pressed with it,
+    /// a shortcut such as Ctrl+Z, flips it back).
+    ctrl_toggled: bool,
     /// Move started by Paste: always copies.
     paste: bool,
     /// The chain started on an edge or corner of this Form: its plane is
@@ -983,6 +991,9 @@ impl ToolState {
             pivot: None,
             reference: None,
             last_push: None,
+            new_start: false,
+            ctrl_down: false,
+            ctrl_toggled: false,
             paste: false,
             pending_face_of: None,
             geom: None,
@@ -1244,12 +1255,16 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let last = self.last_push;
+        let (last, new_start) = (self.last_push, self.new_start);
+        let (ctrl_down, ctrl_toggled) = (self.ctrl_down, self.ctrl_toggled);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
         let (variant, segments, sides) = (self.variant, self.segments, self.sides);
         *self = ToolState::new(self.kind);
         self.last_push = last;
+        self.new_start = new_start;
+        self.ctrl_down = ctrl_down;
+        self.ctrl_toggled = ctrl_toggled;
         self.opts = opts;
         self.run.index = index;
         self.run.fields = fields;
@@ -1600,7 +1615,7 @@ impl ToolState {
                         element: d.element,
                         face: d.face,
                         distance: Length::from_mm(dist),
-                        new_start_face: false,
+                        new_start_face: self.new_start,
                     }
                     .into()
                 })
@@ -1975,6 +1990,13 @@ impl ToolState {
         if self.kind.is_chain() && !self.poly.is_empty() {
             keys.push("Backspace: undo point");
         }
+        if self.kind == ToolKind::PushPull {
+            keys.push(if self.new_start {
+                "Ctrl: new starting face (on)"
+            } else {
+                "Ctrl: new starting face (off)"
+            });
+        }
         keys.push("Esc: cancel");
         match self.variant() {
             Some(v) => format!(
@@ -1986,6 +2008,38 @@ impl ToolState {
                 keys.join("  ·  ")
             ),
             None => format!("{}  ·  {}", self.hint(), keys.join("  ·  ")),
+        }
+    }
+
+    /// Ctrl held this frame, and whether a key was pressed with it: a new
+    /// press toggles Push/Pull's new starting face; a key pressed while it
+    /// is held (a shortcut: Ctrl+Z, Cmd+C) undoes that press's toggle.
+    pub fn ctrl(&mut self, down: bool, key: bool) {
+        if self.kind == ToolKind::PushPull {
+            if down && !self.ctrl_down {
+                self.new_start = !self.new_start;
+                self.ctrl_toggled = true;
+            }
+            if down && key && self.ctrl_toggled {
+                self.new_start = !self.new_start;
+                self.ctrl_toggled = false;
+            }
+        }
+        if !down {
+            self.ctrl_toggled = false;
+        }
+        self.ctrl_down = down;
+    }
+
+    /// While a drag is held with a value typed: the command that value
+    /// would commit, for the ghost (ADR 0030 §4: the ghost shows it).
+    pub fn typed_preview(&self, text: &str, ctx: &ToolCtx) -> Option<AnyCommand> {
+        if !self.held || text.trim().is_empty() {
+            return None;
+        }
+        match self.clone().typed(text, ctx) {
+            Ok(ToolEvent::Commit(c)) => Some(c),
+            _ => None,
         }
     }
 
@@ -2010,7 +2064,7 @@ impl ToolState {
                     element,
                     face,
                     distance: Length::from_mm(d),
-                    new_start_face: false,
+                    new_start_face: self.new_start,
                 }
                 .into(),
             ),
@@ -2944,7 +2998,7 @@ impl ToolState {
                         element: d.element,
                         face: d.face,
                         distance: Length::from_mm(vals[0]),
-                        new_start_face: false,
+                        new_start_face: self.new_start,
                     }
                     .into(),
                 ))
