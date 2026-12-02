@@ -65,6 +65,7 @@ skeleton only, **planned** nothing yet.
 | Curve edits (Trim … Divide) | [curve-edit](curve-edit.md) | drawing-tools | TR, SL, EX, MG, FI, CH, BL, OC, RB, DV | partial |
 | Curve snaps | [curve-snaps](curve-snaps.md) | drawing-tools | — | partial |
 | View Cube | [view-cube](view-cube.md) | viewport-render | — | stub |
+| Zoom Window, Previous, Position Camera, Walk, Look Around | [camera-tools](camera-tools.md) | viewport-render | ZR, ZP | partial |
 | Edit handles | [edit-handles](edit-handles.md) | drawing-tools | — | stub |
 | Type editing | [type-editing](type-editing.md) | app-ui | double-click | stub |
 
