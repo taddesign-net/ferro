@@ -3239,6 +3239,34 @@
       "name": "outer_shell"
     },
     {
+      "description": "Split two overlapping Forms into three (SketchUp Split): the target becomes target minus other, the other becomes other minus target, and a new Form holds the common part (with the target's category, level, phase, workset, design option and material). A side piece that comes out empty deletes its element. Closed solids with flat faces only. Returns element (target), other, common (the new Form), deleted (ids of empty pieces removed) and lineage {element, common, other} (target and common in the target's face ids, other in its own; null for a deleted piece). Fails with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "other": {
+            "description": "Form it overlaps",
+            "type": "integer"
+          },
+          "target": {
+            "description": "Form to split",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "other"
+        ],
+        "type": "object"
+      },
+      "name": "split_forms"
+    },
+    {
       "description": "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",
       "inputSchema": {
         "properties": {
