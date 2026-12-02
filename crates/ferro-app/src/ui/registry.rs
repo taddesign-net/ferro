@@ -1361,6 +1361,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("intersect", "Intersect", Icon::Intersect, Target::Intersect)
     },
     RegistryEntry {
+        id: "split_forms",
+        label: "Split",
+        long: "Split Forms",
+        icon: Icon::Split,
+        tip: "Split two Forms into their difference, overlap and remainder",
+        mcp: &["split_forms"],
+        run: Pending("The Split tool is coming; AI agents can already split Forms (split_forms)"),
+        ..E
+    },
+    RegistryEntry {
         long: "Outer Shell",
         tip: "Keep only the outer skin of overlapping Forms",
         mcp: &["outer_shell"],
@@ -2548,7 +2558,7 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["paint", "renovate_demolish"]),
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
-        Stack(&["outer_shell"]),
+        Stack(&["split_forms", "outer_shell"]),
     ],
 );
 
@@ -2794,7 +2804,7 @@ pub const RIBBON: &[TabLayout] = &[
                 "Solid",
                 &[
                     Stack(&["subtract", "unite", "intersect"]),
-                    Stack(&["outer_shell"]),
+                    Stack(&["split_forms", "outer_shell"]),
                 ],
             ),
             group(
