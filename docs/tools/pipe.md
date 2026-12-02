@@ -31,10 +31,12 @@ Pipes*: a run, then its side).
   ("draw along an arc with Flex").
 - Parallel runs: the first pick takes the run through the picked pipe (the
   pipes joined end to end through elbows or couplings; a tee stops it).
-  The second pick sets the side and the spacing (its horizontal distance
-  from the first), or type the spacing with the cursor on the side; `*n`
-  typed first makes n copies (at most 100), one `create_pipe` each in one
-  undo step. Corners are mitred; a riser moves with the leg beside it. The
+  The second pick sets the side and the spacing (its distance across the
+  picked leg; in plan for a riser), or type the spacing (across the leg,
+  on the cursor's side); `*n` typed first makes n copies (at most 100), one
+  `create_pipe` each in one undo step. Corners are mitred; both ends of a
+  riser take the mitre of the horizontal legs before and after it, so it
+  stays plumb (a riser at a run's end moves with the leg next to it). The
   copies keep the run's type, size, system type, justification and roll,
   and connect to nothing.
 
