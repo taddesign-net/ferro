@@ -116,7 +116,18 @@ impl FerroApp {
                             ),
                         };
                         ui.label(label);
-                        if ui.small_button(button).on_hover_text(tip).clicked() {
+                        let state = match src {
+                            GeometrySource::Parametric => {
+                                crate::ui::type_edit::edit_free_state(self.doc(), id)
+                            }
+                            GeometrySource::Direct => Ok(()),
+                        };
+                        let r = ui
+                            .add_enabled(state.is_ok(), egui::Button::new(button).small())
+                            .on_hover_text(tip)
+                            .on_disabled_hover_text(state.err().unwrap_or_default());
+                        crate::ui::drawn::note(ui, "prop:geometry_source", button, r.rect);
+                        if r.clicked() {
                             self.run(
                                 ferro_core::ops::geometry_source::SetGeometrySource {
                                     element: id,

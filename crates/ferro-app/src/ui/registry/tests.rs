@@ -522,3 +522,39 @@ fn the_tab_row_has_only_the_ai_button() {
     assert_eq!(TAB_ROW, ["ai_console"]);
     assert!(!RibbonTab::FIXED.iter().any(|t| t.label() == "AI"));
 }
+
+#[test]
+fn edit_free_is_enabled_on_a_column_and_disabled_with_a_reason_on_a_pipe() {
+    use crate::ui::type_edit::edit_free_state;
+    use ferro_core::model::Document;
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    use ferro_core::{AnyCommand, ElementId, Session};
+    use serde_json::{json, Value};
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let mut run = |tool: &str, args: Value| -> Value {
+        let c = AnyCommand::from_tool(tool, &args).expect(tool);
+        s.execute(c, &ExecContext::user()).expect(tool).output
+    };
+    let id = |v: &Value| -> ElementId { serde_json::from_value(v.clone()).expect("id") };
+    let l1 = id(&run("create_level", json!({"name": "L1", "elevation": 0}))["element"]);
+    let l2 = id(&run("create_level", json!({"name": "L2", "elevation": 3000}))["element"]);
+    let column = id(&run(
+        "create_column",
+        json!({"location": {"x": 0, "y": 0, "z": 0}, "level": l1, "top_level": l2}),
+    )["element"]);
+    let pipe = id(&run(
+        "create_pipe",
+        json!({"level": l1, "points": [{"x": 0, "y": 0, "z": 2500}, {"x": 4000, "y": 0, "z": 2500}]}),
+    )["curves"][0]);
+    assert_eq!(edit_free_state(s.doc(), column), Ok(()));
+    let reason = edit_free_state(s.doc(), pipe).expect_err("a pipe cannot convert");
+    assert!(reason.contains("cannot be edited freely"), "{reason}");
+    let entry = ENTRIES
+        .iter()
+        .find(|e| e.mcp.contains(&"set_geometry_source"));
+    let place = ELSEWHERE.iter().find(|(t, _)| *t == "set_geometry_source");
+    assert!(
+        entry.is_some() || place.is_some(),
+        "Edit free has its registry place"
+    );
+}
