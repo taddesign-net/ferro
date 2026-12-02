@@ -1333,7 +1333,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       ✓ verified @core-geometry (91f89e4 on `m7/verify-24-11-2`, at a52f51c); stays `[~]` only while its children M7-24.11.2.2 and .2.3 are open (TREE rule 4, as M7-24.11.1)
       - note (2026-12-03, kernel): `Kernel::split(a, b) -> [a−b, a∩b, b−a]` as `Option<KernelResult>` (`None` = empty piece), a default trait method over three booleans; no new type or term
       - [x] M7-24.11.2.1 bim-model @bim-model: command `split_forms` on Forms (no `trim_forms`, amendment 3 §1) (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.2) · verify: kernel · done 12fc7ed (`m7/bim-split-forms`, on kernel a52f51c)
-      - [ ] M7-24.11.2.2 drawing-tools: the Trim tool (`subtract_forms` with `keep_cutter`) and the Split tool (blocked: M7-24.11.2.1, M7-24.4) · verify: qa-release
+      - [x] M7-24.11.2.2 drawing-tools: the Trim tool (`subtract_forms` with `keep_cutter`) and the Split tool (blocked: M7-24.11.2.1, M7-24.4) · verify: qa-release @agent-drawing-tools · branch `m7/drawing-trim-split` (on app-ui `m7/app-split-entry` b7fcff3) · done a39f165
       - [~] M7-24.11.2.3 ai-agents: `split_forms` schema and `gen_python` (blocked: M7-24.11.2.1) · verify: bim-model @ai-agents · branch `m7/ai-split-forms`
     - [ ] M7-24.11.3 kernel: intersect_faces: imprint the face-face intersection lines of `a` and `b` on both bodies, no volume change; results in each body's id space; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km · verify: core-geometry
       - [ ] M7-24.11.3.1 bim-model: command `intersect_faces` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.3) · verify: kernel
