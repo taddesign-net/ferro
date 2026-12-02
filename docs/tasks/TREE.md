@@ -1190,7 +1190,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app property_grid` (new `every_row_has_a_group_and_a_readable_label`, M7-17.4 round trip still green); ui-run: select a wall: Constraints first, "Base Constraint = Level 1", "Unconnected Height = 3000", groups collapse and stay collapsed
   - [ ] M7-23.4 app-ui: Material panel and material editor in Material Browser tabs (Identity · Graphics · Appearance · Physical · Thermal · Cost · Environmental), each a grouped grid (ADR 0029 §5) (blocked: M7-23.3) · verify: bim-model
     - scope: `material_editor.rs`, `ui/materials.rs` · accept: `cargo test -p ferro-app material`; ui-run: open a material, every tab shows named rows; editing λ still changes the wall type U-value
-  - [ ] M7-23.5 interop: Revit add-in and IFC map the new groups (`Phasing`, `Construction`, `Graphics`, `Text`, `Mechanical`) (blocked: M7-23.2) · verify: bim-model
+  - [~] M7-23.5 interop: Revit add-in and IFC map the new groups (`Phasing`, `Construction`, `Graphics`, `Text`, `Mechanical`) @interop · branch `m7/interop-param-groups` · verify: bim-model
     - accept: `cargo test -p ferro-revit`, `cargo test -p ferro-io ifc`; C# builds in CI
   - [ ] M7-23.6 qa-release: `qa/ui/verify_properties_revit.json` on a wall, floor, door, column, room and a mixed selection, screenshots side by side with the Revit reference list in ADR 0029 §4 (blocked: M7-23.3–.5)
 - [ ] **M7-24 Freeform editing on every element** ([ADR 0030](../decisions/0030-freeform-editing-on-every-element.md), owner request 2026-11-30 item 4) · order: .1 → (.2 ∥ .3) → (.4 ∥ .5 ∥ .6) → .7 → .8 → .9; tool gaps .10–.13 in the same wave (owner D4); family editing .15 → (.16 ∥ .17)
