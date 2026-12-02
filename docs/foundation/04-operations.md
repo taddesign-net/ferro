@@ -38,8 +38,9 @@ Rules:
 
 Form commands on a family instance (ADR 0030 amendment 3 §11, M7-24.25):
 `push_pull_face`, `offset_face`, `move_geometry`, `imprint_face`,
-`erase_edges`, `erase_faces`, `rotate_geometry` and `scale_geometry`
-take an instance of a Direct family as `element`. Face, edge and vertex
+`erase_edges` and `erase_faces` (and `rotate_geometry` /
+`scale_geometry` once M7-24.25.5 lands) take an instance of a Direct
+family as `element`. Face, edge and vertex
 ids are the family form's; points and vectors are mapped into the
 family's frame; the family's Direct form is edited and every instance of
 the family regenerates, in one undo step per command (so amend-after-commit,
