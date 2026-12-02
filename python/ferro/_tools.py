@@ -229,6 +229,7 @@ def push_pull_face(
     face: int,
     distance: Length,
     in_design_option: Optional[Any] = None,
+    new_start_face: bool = False,
 ) -> Dict[str, Any]:
     """Push / pull a face along its normal (SketchUp Push/Pull). Negative distance
     pushes inward. On a Form it edits geometry; on a wall, floor, door or window it
@@ -243,11 +244,15 @@ def push_pull_face(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        new_start_face: Start from a new face: keep the face's boundary as a ring and
+            add new side faces (SketchUp Ctrl). Forms only; refused with
+            ferro.model.wrong_type on walls, floors and other parametric elements.
+            Default False.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
     """
-    args: Dict[str, Any] = {"element": element, "face": face, "distance": distance}
+    args: Dict[str, Any] = {"element": element, "face": face, "distance": distance, "new_start_face": new_start_face}
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     return _call("push_pull_face", args)

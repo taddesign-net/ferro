@@ -267,6 +267,11 @@
               "integer",
               "string"
             ]
+          },
+          "new_start_face": {
+            "default": false,
+            "description": "Start from a new face: keep the face's boundary as a ring and add new side faces (SketchUp Ctrl). Forms only; refused with ferro.model.wrong_type on walls, floors and other parametric elements.",
+            "type": "boolean"
           }
         },
         "required": [
