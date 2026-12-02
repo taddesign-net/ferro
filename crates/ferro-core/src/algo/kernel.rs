@@ -149,15 +149,26 @@ pub trait Kernel: Send + Sync {
     /// itself refuses.
     fn boolean(&self, op: BooleanOp, a: &Body, b: &Body) -> Result<KernelResult, KernelError>;
 
-    /// The outer shells of `a` united with `b` (SketchUp Outer Shell): the
-    /// union, then [`KernelResult::keep_outer_shells`], so void shells and
-    /// solids inside a void are dropped. Keeps `a`'s ids like `boolean`.
+    /// The outer shells of `a` united with `b` (SketchUp Outer Shell): each
+    /// operand's outer shells ([`super::outer_shell_of`], so an operand with
+    /// a void is taken), their union, then
+    /// [`KernelResult::keep_outer_shells`]. Keeps `a`'s ids like `boolean`;
+    /// `a`'s void faces are in `lineage.deleted`.
     ///
     /// # Errors
     /// As [`Kernel::boolean`] with `BooleanOp::Union`.
     fn outer_shell(&self, a: &Body, b: &Body) -> Result<KernelResult, KernelError> {
-        let mut r = self.boolean(BooleanOp::Union, a, b)?;
+        let oa = super::outer_shell_of(a)?;
+        let ob = super::outer_shell_of(b)?;
+        let mut r = self.boolean(BooleanOp::Union, &oa.body, &ob.body)?;
         r.keep_outer_shells()?;
+        let l = &mut r.lineage;
+        l.deleted.extend(oa.lineage.deleted);
+        l.deleted.sort();
+        l.deleted.dedup();
+        l.curve_edges_deleted.extend(oa.lineage.curve_edges_deleted);
+        l.curve_edges_deleted.sort();
+        l.curve_edges_deleted.dedup();
         Ok(r)
     }
 

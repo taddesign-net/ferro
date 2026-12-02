@@ -160,3 +160,33 @@ fn outer_shell_is_deterministic() {
     let lid = cuboid([0.0, 0.0, 1000.0], [1000.0, 1000.0, 1100.0], pl);
     assert_eq!(ok(&a, &lid, "1"), ok(&a, &lid, "2"));
 }
+
+#[test]
+fn an_operand_with_a_void_is_taken() {
+    // The seam refuses a body with a void as a boolean operand; outer_shell
+    // drops the operands' voids first.
+    let k = SolidcoreKernel::new();
+    for pl in places() {
+        let what = format!("hollow {pl:?}");
+        let cube = cuboid([0.0; 3], [1000.0; 3], pl);
+        let inner = cuboid([400.0; 3], [600.0; 3], pl);
+        let hollow = k
+            .boolean(BooleanOp::Difference, &cube, &inner)
+            .expect("hollow")
+            .body;
+        let void: Vec<FaceId> = hollow
+            .face_ids()
+            .filter(|f| !cube.face_ids().any(|g| g == *f))
+            .collect();
+        assert_eq!(void.len(), 6, "{what}");
+        let b = cuboid([500.0, 0.0, 0.0], [1500.0, 1000.0, 1000.0], pl);
+        let r = ok(&hollow, &b, &what);
+        check(&r, 1.5e9, 6, &what);
+        for f in &void {
+            assert!(r.lineage.deleted.contains(f), "{what}: void {f:?} deleted");
+        }
+        // And as the other operand.
+        let r = ok(&b, &hollow, &what);
+        check(&r, 1.5e9, 6, &what);
+    }
+}

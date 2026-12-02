@@ -34,6 +34,7 @@ The solidcore seam: booleans, cuts, curved geometry.
 - M5-19 (SolidCraft): lineage comes from the kernel's history. A lost reference is reported, never silently re-attached.
 - M7-24.6.4: `Body::move_vertices` leaves a `CurveEdge`'s curve in place when its vertices move by `VERTEX_TOL` or less, so a tool snapped 0.004 mm kept its arc 0.004 mm off. `keep_tool_curve_edges` moves the curve by the common snap shift itself. Skip a zero shift: translating an arc by zero changes its plane axes by one ulp.
 - M7-24.6.4: with a shared `CARGO_TARGET_DIR`, `cargo test -p ferro-core` once ran another worktree's build (764 tests instead of 770, no error). Touch your changed sources in the same command and check the test count or names.
+- M7-24.11.1, 6acff3c: the seam refuses a boolean operand with an inner void (`record.rs`), so `outer_shell` on a hollowed Form failed. A verb whose result ignores voids drops them (`outer_shell_of`) before it calls the kernel; test every verb with a hollow operand.
 
 ## Interfaces
 - [core-geometry](core-geometry.md): the `Body` and `Surface` types.
