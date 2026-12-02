@@ -1,0 +1,182 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "c2b14895-f4e8-8618-b7f2-f5cef6017959",
+    "name": "Ferro Cable Tray Transition",
+    "category": "cable_tray_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.mep.width",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.mep.height",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 100.0
+      },
+      {
+        "name": "Width 2",
+        "key": "family.width_2",
+        "uid": "e75e1920-1f2b-8567-8d32-51491e162c0e",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 300.0
+      },
+      {
+        "name": "Height 2",
+        "key": "family.height_2",
+        "uid": "81c13f78-5a52-85ab-8606-e06305dcefe7",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 100.0
+      },
+      {
+        "name": "Length",
+        "key": "family.length",
+        "uid": "b6940a97-5ad5-8093-accd-77d6da2c827d",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max(max(abs([Width] - [Width 2]), abs([Height] - [Height 2])) * 1.5, 25mm)"
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "blend",
+        "normal": "x",
+        "profile": [
+          [
+            "-[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5 - 2mm",
+            "[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5 - 2mm",
+            "-[Height] * 0.5 + 2mm"
+          ],
+          [
+            "-[Width] * 0.5 + 2mm",
+            "-[Height] * 0.5 + 2mm"
+          ],
+          [
+            "-[Width] * 0.5 + 2mm",
+            "[Height] * 0.5"
+          ],
+          [
+            "-[Width] * 0.5",
+            "[Height] * 0.5"
+          ]
+        ],
+        "top_profile": [
+          [
+            "-[Width 2] * 0.5",
+            "-[Height 2] * 0.5"
+          ],
+          [
+            "[Width 2] * 0.5",
+            "-[Height 2] * 0.5"
+          ],
+          [
+            "[Width 2] * 0.5",
+            "[Height 2] * 0.5"
+          ],
+          [
+            "[Width 2] * 0.5 - 2mm",
+            "[Height 2] * 0.5"
+          ],
+          [
+            "[Width 2] * 0.5 - 2mm",
+            "-[Height 2] * 0.5 + 2mm"
+          ],
+          [
+            "-[Width 2] * 0.5 + 2mm",
+            "-[Height 2] * 0.5 + 2mm"
+          ],
+          [
+            "-[Width 2] * 0.5 + 2mm",
+            "[Height 2] * 0.5"
+          ],
+          [
+            "-[Width 2] * 0.5",
+            "[Height 2] * 0.5"
+          ]
+        ],
+        "start": "-Length / 2",
+        "end": "Length / 2"
+      }
+    ],
+    "mep": {
+      "part_type": "transition",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "cable_tray",
+          "shape": "rectangular",
+          "origin": [
+            "-Length / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "cable_tray",
+          "shape": "rectangular",
+          "origin": [
+            "Length / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "width": "Width 2",
+            "height": "Height 2"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

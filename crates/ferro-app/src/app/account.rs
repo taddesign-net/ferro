@@ -397,7 +397,7 @@ impl FerroApp {
     }
 
     /// File menu entries: Sign in… / the account name, Sign out.
-    pub(super) fn account_menu(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn account_menu(&mut self, ui: &mut egui::Ui) {
         match self.account.account_name().map(str::to_string) {
             Some(name) => {
                 if ui.button(format!("Account: {name}…")).clicked() {
@@ -422,16 +422,23 @@ impl FerroApp {
         }
     }
 
+    /// Close the account window, as its close button does: a sign-in in
+    /// progress is cancelled.
+    pub(crate) fn close_account_window(&mut self) {
+        self.account.show_window = false;
+        self.account.cancel_sign_in();
+    }
+
     /// The account window: sign-in code while signing in; else the
     /// account, its licences, an activation code field and Sign out.
-    pub(super) fn account_window(&mut self, ctx: &egui::Context) {
+    pub(crate) fn account_window(&mut self, ctx: &egui::Context) {
         if !self.account.show_window {
             return;
         }
         let mut open = true;
         let mut act: Option<&'static str> = None;
         let a = &mut self.account;
-        egui::Window::new("Ferro account")
+        crate::ui::windows::centred(egui::Window::new("Ferro account"), ctx)
             .open(&mut open)
             .resizable(false)
             .default_width(380.0)

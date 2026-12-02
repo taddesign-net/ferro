@@ -10,13 +10,18 @@ use ferro_core::ops::{AnyCommand, ExecContext, Failure};
 use ferro_core::{Angle, Document, ElementId, Length, Session};
 use serde_json::{json, Map, Value};
 
+mod annotation;
 mod design_option;
+mod envelope;
 pub mod link;
+mod mep;
+mod model_curve;
 mod parameter;
+mod structure;
 
 pub use parameter::param_value;
 
-const LENGTH_FIELDS: [&str; 12] = [
+const LENGTH_FIELDS: &[&str] = &[
     "radius",
     "width",
     "depth",
@@ -29,9 +34,34 @@ const LENGTH_FIELDS: [&str; 12] = [
     "top_offset",
     "base_offset",
     "thickness",
+    "overhang",
+    "extrusion_start",
+    "extrusion_end",
+    "max_riser",
+    "min_tread",
+    "tread_depth",
+    "run_thickness",
+    "landing_thickness",
+    "stringer_width",
+    "stringer_depth",
+    "run_width",
+    "top_rail_diameter",
+    "baluster_width",
+    "baluster_spacing",
 ];
-const POINT_FIELDS: [&str; 7] = [
-    "origin", "center", "vector", "start", "end", "mid", "normal",
+const POINT_FIELDS: &[&str] = &[
+    "origin",
+    "center",
+    "vector",
+    "start",
+    "end",
+    "mid",
+    "normal",
+    "point",
+    "point",
+    "head",
+    "elbow",
+    "direction",
 ];
 
 fn length() -> Value {
@@ -135,12 +165,22 @@ fn view_props(mut base: Value) -> Value {
     let common = json!({
         "camera": {"type":"object","description":"Camera; points in mm","properties":{"eye": point("Camera position"), "target": point("Point looked at"), "up": point("Up direction"), "projection": {"type":"string","enum":["perspective","parallel"]}, "fov_y": {"type":["number","string"],"description":"Vertical field of view, degrees (default 45)"}},"required":["eye","target","up"]},
         "section_plane": plane,
-        "section_box": {"type":["object","null"],"description":"3D views: only what is inside is drawn (stored; not drawn by the app yet)","properties":{"min": point("Lowest corner"), "max": point("Highest corner")},"required":["min","max"]},
+        "section_box": {"type":["object","null"],"description":"3D views: only what is inside is drawn while section_box_active","properties":{"min": point("Lowest corner"), "max": point("Highest corner")},"required":["min","max"]},
         "view_range": {"type":"object","description":"Plan views (Revit View Range), offsets from the level; view_depth ≤ bottom ≤ cut_height ≤ top","properties":{"top": length(), "cut_height": length(), "bottom": length(), "view_depth": length()},"required":["top","cut_height","bottom","view_depth"]},
         "depth": length(),
         "display_style": {"type":"string","enum":["shaded","x_ray","wireframe","hidden_line"]},
         "phase": {"type":["integer","null"],"description":"Phase shown by the view (null = the last phase)"},
         "phase_filter": {"type":"string","enum":["show_all","show_complete","show_new","show_previous_and_demo","show_previous_and_new","show_demo_and_new","no_overrides"],"description":"Revit phase filter: which statuses are shown and with status graphics (default show_all)"},
+        "scale": {"type":"integer","minimum":1,"maximum":100000,"description":"The n of the view scale 1:n (default 100)"},
+        "detail_level": {"type":"string","enum":["coarse","medium","fine"],"description":"Revit detail level (default medium)"},
+        "crop_region": {"type":["object","null"],"description":"Plan and section views: crop rectangle in the view plane, mm (plan: model x / y)","properties":{"min": {"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}, "max": {"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}},"required":["min","max"]},
+        "crop_view": {"type":"boolean","description":"Plan and section views: clip to the crop region (needs crop_region)"},
+        "show_crop_region": {"type":"boolean","description":"Plan and section views: draw the crop region frame (needs crop_region)"},
+        "section_box_active": {"type":"boolean","description":"3D views: whether the stored section_box limits the view; false keeps the box (Revit Section Box check box)"},
+        "hide_categories": {"type":"array","items":{"type":"string"},"description":"Categories to hide in the view (e.g. walls, furniture); not views, phases, materials, design_options, worksets"},
+        "unhide_categories": {"type":"array","items":{"type":"string"},"description":"Categories to show again"},
+        "workset_visibility": {"type":"array","description":"Replaces the view's workset overrides: [{workset, shown}]; a workset left out uses its visible_by_default","items":{"type":"object","properties":{"workset": id("Workset id"), "shown": {"type":"boolean"}},"required":["workset","shown"]}},
+        "worksharing_display": {"type":"string","enum":["off","worksets","checkout_status","owners","model_updates"],"description":"Colour elements by worksharing data (worksets in phase 1)"},
     });
     if let (Some(b), Some(c)) = (base.as_object_mut(), common.as_object()) {
         for (k, v) in c {
@@ -174,6 +214,17 @@ pub fn list() -> Vec<Value> {
             json!({"elements": ids("Element ids"), "vector": point("Displacement")}), &["elements", "vector"]),
         tool("rotate_elements", "Rotate elements about a vertical axis through `center`. Angle in degrees, counter-clockwise positive.",
             json!({"elements": ids("Element ids"), "center": point("Axis point"), "angle": {"type":"number","description":"Degrees"}}), &["elements", "center", "angle"]),
+        tool("mirror_elements", "Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or `plane` (any plane: point + normal). Mirrored walls keep their exterior on the mirrored side (the wall is reversed, its doors / windows follow, join states swap), floors keep their outline winding, Forms keep outward faces and face ids; columns and beams become mirrored instances (L / C sections reflected), stairs keep climbing and their railings change side; grids, rooms, ceilings, roofs, family instances, annotations and model curves are reflected. Only Forms, model curves, reference planes and annotations take a plane that is not vertical (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns {elements} (the new ids with copy).",
+            json!({"elements": ids("Element ids"),
+                   "axis": {"type":"object","description":"Mirror axis in plan","properties":{"start": point("Axis start"), "end": point("Axis end")},"required":["start","end"]},
+                   "plane": {"type":"object","description":"Mirror plane","properties":{"point": point("A point on the plane"), "normal": point("Plane normal (any length)")},"required":["point","normal"]},
+                   "copy": {"type":"boolean","description":"Keep the originals and mirror copies (default false)"}}), &["elements"]),
+        tool("align_elements", "Align elements to a reference (Revit Align): translate them along the reference plane's normal so the target edge / face / point lies on it, plus `offset`. A reference is {point, normal} (a face or datum plane) or {point, direction} (an edge: the vertical plane through it). target_reference is {point, normal} (must be parallel to the reference plane), {point, direction} (must lie parallel to it) or {point}. Fails with ferro.ops.not_parallel, ferro.ops.invalid_reference, ferro.ops.lock_not_supported (lock must be false: Ferro has no constraints yet), ferro.model.pinned. Returns {elements, vector, distance} in mm.",
+            json!({"elements": ids("Element ids to move"),
+                   "reference": {"type":"object","description":"What stays: a face / plane (normal) or an edge (direction)","properties":{"point": point("A point on the reference"), "normal": point("Face normal"), "direction": point("Edge direction")},"required":["point"]},
+                   "target_reference": {"type":"object","description":"The edge, face or point of the elements that moves onto the reference","properties":{"point": point("A point on the target"), "normal": point("Face normal"), "direction": point("Edge direction")},"required":["point"]},
+                   "offset": length(),
+                   "lock": {"type":"boolean","description":"Must be false (no constraints yet)"}}), &["elements", "reference", "target_reference"]),
         tool("copy_elements", "Copy elements offset by a vector; count > 1 makes a linear array. Returns new ids.",
             json!({"elements": ids("Element ids"), "vector": point("Offset per copy"), "count": {"type":"integer","minimum":1,"maximum":1000}}), &["elements", "vector"]),
         tool("delete_elements", "Delete elements. References from other elements are cleared with a warning.",
@@ -213,6 +264,10 @@ pub fn list() -> Vec<Value> {
             json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
         tool("create_floor_type", "Create a floor type (layers from top to bottom), like create_wall_type.",
             json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
+        tool("set_wall_type", "Edit a wall type in place (Revit Edit Type): it keeps its id and uid, and every wall of this type regenerates (one undo step). Omitted fields keep their value. Give either `layers` (the full new list, exterior face to interior face) or `thickness` (+ optional material id) for one layer, not both. Fails with ferro.model.wrong_type, ferro.model.invalid_structure (no layers, both given, negative layer, total under 0.5 mm), ferro.model.not_a_material, ferro.model.invalid_name, ferro.model.duplicate_name. Returns {element, instances}.",
+            json!({"wall_type": id("Wall type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["wall_type"]),
+        tool("set_floor_type", "Edit a floor type in place (layers from top to bottom), like set_wall_type: same id and uid, every floor of this type regenerates. Returns {element, instances}.",
+            json!({"floor_type": id("Floor type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["floor_type"]),
         tool("create_wall", "Create a straight wall from start to end (z ignored; the base is the level elevation + base_offset). The exterior face is on the LEFT of the direction of travel, so draw outer walls clockwise seen from above (as in Revit). Height: top_level (+ top_offset), else height (default 3 m). Default type \"Generic - 200mm\". Returns {element}.",
             wall_props(json!({"start": point("Start"), "end": point("End")})), &["start", "end"]),
         tool("create_walls", "Create a chain of walls through points (closed adds the closing wall). Corners are mitred automatically. Returns {elements}.",
@@ -221,8 +276,8 @@ pub fn list() -> Vec<Value> {
             wall_props(json!({"start": point("Start"), "mid": point("A point on the arc"), "end": point("End")})), &["start", "mid", "end"]),
         tool("set_wall_height", "Give a wall a fixed (unconnected) height.",
             json!({"wall": id("Wall id"), "height": length()}), &["wall", "height"]),
-        tool("set_element_type", "Change the type of a wall (wall type) or floor (floor type).",
-            json!({"element": id("Wall or floor id"), "element_type": id("Type id")}), &["element", "element_type"]),
+        tool("set_element_type", "Change the type of a wall (wall type), floor (floor type), column (column type of the same category) or beam (beam type).",
+            json!({"element": id("Wall, floor, column or beam id"), "element_type": id("Type id")}), &["element", "element_type"]),
         tool("create_floor", "Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its top sits at level elevation + offset; it extends down by the type thickness. Returns {element}.",
             json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Optional level id"), "offset": length(), "floor_type": id("Optional floor type id"), "name": {"type":"string"}}), &["points"]),
         tool("create_opening", "Place a door or window in a straight wall. position = distance from the wall start to the opening centre. Defaults: door 900 × 2100; window 1200 × 1200 with 900 sill. Fails if it does not fit. Returns {element}.",
@@ -231,8 +286,8 @@ pub fn list() -> Vec<Value> {
             json!({"opening": id("Door or window id"), "position": length(), "width": length(), "height": length(), "sill": length()}), &["opening"]),
         tool("set_wall", "Change a wall: start + end (+ mid for a curved wall), base_offset, height (fixed top) or top_level (+ top_offset), location_line, join_start / join_end. Walls whose ends meet join automatically (L mitre, T); join_start / join_end = \"disallow\" keeps that end square and unjoined (Revit Disallow Join), \"auto\" allows it again. Omitted fields keep their value.",
             json!({"wall": id("Wall id"), "start": point("Start"), "end": point("End"), "mid": point("Point on the arc (curved walls)"), "base_offset": length(), "height": length(), "top_level": id("Level the top attaches to"), "top_offset": length(), "location_line": {"type":"string","enum":["wall_centerline","core_centerline","finish_exterior","finish_interior"]}, "join_start": {"type":"string","enum":["auto","disallow"],"description":"Join state at the start"}, "join_end": {"type":"string","enum":["auto","disallow"],"description":"Join state at the end"}}), &["wall"]),
-        tool("set_floor", "Change a floor's outline (points [x, y]), holes or offset. Omitted fields keep their value.",
-            json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length()}), &["floor"]),
+        tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
+            json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
         tool("imprint_face", "Draw on a face of a Form (lines or a closed shape, points on the face plane): the face splits, like drawing on a face in SketchUp. Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).",
             json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean"}}), &["element", "face", "points"]),
@@ -254,6 +309,17 @@ pub fn list() -> Vec<Value> {
             json!({"target": id("Form to grow"), "other": id("Form to add"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
         tool("intersect_forms", "Intersect two Forms (solid boolean intersection): the target becomes what lies in both. Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Returns lineage and faces as unite_forms. Fails with ferro.kernel.empty_result when they do not overlap.",
             json!({"target": id("Form to trim"), "other": id("Form to intersect with"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
+        // Worksets (ADR 0020 §2).
+        tool("create_workset", "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",
+            json!({"name": {"type":"string"}, "visible_by_default": {"type":"boolean","description":"Shown in views that do not override it (default true)"}}), &["name"]),
+        tool("set_workset", "Rename a workset, change visible_by_default, or make it the default (is_default: true; exactly one workset is the default).",
+            json!({"workset": id("Workset id"), "name": {"type":"string"}, "visible_by_default": {"type":"boolean"}, "is_default": {"type":"boolean"}}), &["workset"]),
+        tool("delete_workset", "Delete a workset. Its elements move to `move_to` first (required when it has elements). The default workset cannot be deleted until another is made default. Fails with ferro.model.workset_in_use.",
+            json!({"workset": id("Workset id"), "move_to": id("Workset that takes its elements")}), &["workset"]),
+        tool("set_element_workset", "Move elements to a user workset (Revit Workset parameter). Views, view annotation, families, types, materials and phases belong to derived worksets and are refused (ferro.model.workset_not_user). Hosted elements do not follow their host.",
+            json!({"elements": ids("Element ids"), "workset": id("Workset id")}), &["elements", "workset"]),
+        tool("list_worksets", "User worksets in order: [{workset, name, default, visible_by_default, kind, elements}] (elements = how many belong to it); empty when the project is not workshared.",
+            json!({}), &[]),
         // Phases (ADR 0006).
         tool("create_phase", "Create a construction phase (Revit Phase), appended at the end or inserted before `before`. Phases are ordered; elements are created / demolished in phases. Dates are YYYY-MM-DD. Returns {element, phases}.",
             json!({"name": {"type":"string"}, "before": id("Optional phase to insert before"), "start_date": {"type":"string","description":"YYYY-MM-DD"}, "end_date": {"type":"string","description":"YYYY-MM-DD"}}), &["name"]),
@@ -268,8 +334,8 @@ pub fn list() -> Vec<Value> {
         tool("get_phase_quantities", "Quantities in the view of a phase, per category split by status (existing / new / demolished / temporary): count, volume (m³) and area (m²; floors plan area, walls gross length × height). The basis for demolition and new-build costs. A cut relationship made in a phase (an opening in an existing wall) counts the removed part as demolished volume in that phase; before it the element is uncut. `phase` defaults to the last phase.",
             json!({"phase": id("Phase id (default: last phase)")}), &[]),
         // Relationships (ADR 0004 §5).
-        tool("create_relationship", "Link elements with a relationship row (stored as data, saved, undoable). Order of `elements` by kind: join [first, second] (Revit Join Geometry between walls, floors and Forms: first wins where they overlap, second shows its body minus first's, regenerated through the kernel; between two walls whose ends meet it makes a butt corner where first runs through), cut [cutter, cut] (non-destructive void: the cut element, a wall, floor or Form, shows its body minus the cutter's, regenerated when either changes; a Form used only as a cutter becomes a hidden void), host [host, hosted], attach [attached, target], bounds [space, boundary], connect [a, b], aggregate [whole, part, ...]. Only elements with geometry. `phase`: the phase it is made in. Returns {relationship: uid}. Fails with ferro.model.invalid_relationship, missing_element or duplicate_relationship.",
-            json!({"kind": {"type":"string","enum":["join","cut","host","attach","bounds","connect","aggregate"]}, "elements": ids("Element ids, ordered as the kind says"), "phase": id("Optional phase id")}), &["kind", "elements"]),
+        tool("create_relationship", "Link elements with a relationship row (stored as data, saved, undoable). Order of `elements` by kind: join [first, second] (Revit Join Geometry between walls, floors and Forms: first wins where they overlap, second shows its body minus first's, regenerated through the kernel; between two walls whose ends meet it makes a butt corner where first runs through), cut [cutter, cut] (non-destructive void: the cut element, a wall, floor or Form, shows its body minus the cutter's, regenerated when either changes; a Form used only as a cutter becomes a hidden void), host [host, hosted], attach [attached, target], bounds [space, boundary], connect [a, b], aggregate [whole, part, ...], drive [model curve, wall] (the wall's location curve follows the model curve, which must be one horizontal line or arc; editing the wall's curve directly removes the row with the warning ferro.model.drive_removed). Only elements with geometry. `phase`: the phase it is made in. Returns {relationship: uid}. Fails with ferro.model.invalid_relationship, missing_element or duplicate_relationship.",
+            json!({"kind": {"type":"string","enum":["join","cut","host","attach","bounds","connect","aggregate","drive"]}, "elements": ids("Element ids, ordered as the kind says"), "phase": id("Optional phase id")}), &["kind", "elements"]),
         tool("delete_relationship", "Remove a relationship row by uid; the elements stay. Deleting an element removes its rows automatically.",
             json!({"relationship": {"type":"string","description":"Relationship uid (from create_relationship or list_relationships)"}}), &["relationship"]),
         tool("set_relationship", "Change a relationship row in place (its uid stays): `elements` replaces the linked elements, or `reverse: true` swaps a two-element row; for a join that is Revit's Switch Join Order (the other element wins). Returns {relationship, elements}. Fails with ferro.model.invalid_uid, missing_relationship, invalid_relationship, missing_element or duplicate_relationship.",
@@ -278,6 +344,8 @@ pub fn list() -> Vec<Value> {
     ]
     .into_iter()
     .chain(design_option::tools())
+    .chain(structure::tools())
+    .chain(mep::tools())
     .chain(vec![
         tool("list_relationships", "Relationship rows, all or those linking `element`: [{relationship, kind, elements, phase}].",
             json!({"element": id("Optional element id")}), &[]),
@@ -288,6 +356,78 @@ pub fn list() -> Vec<Value> {
             view_props(json!({"view": id("View id"), "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
         tool("delete_view", "Delete a view (deleting a level also deletes its plan views).",
             json!({"view": id("View id")}), &["view"]),
+        tool("load_family", "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
+            json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
+        tool("create_family_type", "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
+            json!({"family": id("Family id"), "name": {"type":"string"}, "values": family_values_schema(), "from_type": id("Type to copy")}), &["family", "name"]),
+        tool("set_family_type", "Edit a family type in place (Revit Edit Type): rename it and / or set type parameter values by name (null resets to the default). Every instance regenerates in the same step; a value that makes any instance fail rolls back (e.g. ferro.family.value_out_of_range). Returns {element, instances}.",
+            json!({"type": id("Family type id"), "name": {"type":"string"}, "values": family_values_schema()}), &["type"]),
+        tool("place_family_instance", "Place one instance of a family type at `point`. Give `type`, or `family` + `type_name` (a catalog type not loaded yet is created). Hosts follow the family: level-based (z = level + offset; offset defaults to point z above the level), work_plane / face (`host` {element, face}), wall (`host` {element}: position along the wall from point, offset above the wall base, e.g. a window sill; a door or window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in degrees about Z; flip_hand / flip_facing mirror the family. Fails with ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall / overlap / curved_host. Returns {element, type}.",
+            json!({"type": id("Family type id"), "family": id("Family id (with type_name)"), "type_name": {"type":"string"}, "point": point("Insertion point"), "rotation": {"type":["number","string"],"description":"Degrees about Z"}, "host": {"type":"object","description":"{element, face?}"}, "level": id("Level id"), "offset": length(), "values": family_values_schema(), "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "name": {"type":"string"}}), &["point"]),
+        tool("set_family_instance", "Change a family instance: re-host it where it is (`host` {element, face?}), flip it (flip_hand, flip_facing) or set instance values by parameter name (null resets). Move it with move_elements; change its type with set_element_type. Returns {element}.",
+            json!({"element": id("Family instance id"), "host": {"type":"object","description":"{element, face?}"}, "flip_facing": {"type":"boolean"}, "flip_hand": {"type":"boolean"}, "values": family_values_schema()}), &["element"]),
+        tool("get_family", "A loaded family as .ffa JSON: {format, format_version, family, types} with the project's type values (loaded types first, then catalog types not loaded). Edit it and pass it back to load_family.",
+            json!({"family": id("Family, family type or family instance id")}), &["family"]),
+        tool("list_library_families", "The family library (read-only): the families shipped with Ferro and the user library ~/.ferro/families, one entry per family uid (a user family overrides the bundled one). Filters: `query` words that must all appear in the name, id or category (any case), `category` (e.g. doors, windows, furniture), `host`. Each family: id (pass it to load_family as `library`), uid, name, category, host, version, source (bundled | user), pack, types [{name, width, height in mm}], preview (PNG data URL), project_version (the loaded version, if any) and update_available (the library version is higher; nothing is reloaded until you call load_family). Files that cannot be read are listed in `failures` {path, code, message} and skipped. Returns {families, failures}.",
+            json!({"query": {"type":"string","description":"Search words, e.g. \"door 900\""}, "category": {"type":"string","description":"Category name, e.g. doors"}, "host": {"type":"string","enum":["level","work_plane","face","wall","floor","ceiling","roof"]}}), &[]),
+        tool("create_roof_type", "Create a roof type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom, each {function, thickness, material?}. Returns {element}.",
+            json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
+        tool("set_roof_type", "Edit a roof type in place (layers from top to bottom), like set_floor_type: same id and uid, every roof of this type regenerates. Returns {element, instances}.",
+            json!({"roof_type": id("Roof type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["roof_type"]),
+        tool("create_roof", "Create a roof (Revit roof by footprint / by extrusion). By footprint: `points` [x, y] give a convex plan outline (e.g. the outer faces of the walls); every edge defines a slope (hip roof) unless `edges` sets defines_slope false for some (two opposite gable edges = gable roof, one sloped edge = shed, none = flat). The underside of each sloped plane passes through its edge at the roof base (level elevation + base_offset); the type thickness sits on top. overhang reaches past the edges; cut_off cuts the roof flat at that height above the base. By extrusion: `profile` points [x, y, z] (z above the roof base) in one vertical plane give the top of the roof as an open chain, swept from extrusion_start to extrusion_end along the horizontal normal on the right of the chain (first to last point). Defaults: slope 30 degrees, overhang 0, type \"Generic - 300mm\". Fails with ferro.roof.open_footprint, ferro.roof.self_intersecting, ferro.roof.concave_footprint (split into convex roofs), ferro.roof.no_slope, ferro.roof.profile_closed, ferro.roof.zero_depth, ferro.geom.not_planar, ferro.geom.short_curve. Returns {element}.",
+            json!({"points": {"type":"array","items": point("Footprint vertex (z ignored)"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": length(),
+                   "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(),
+                   "level": id("Base level id"), "base_offset": length(), "roof_type": id("Optional roof type id"), "name": {"type":"string"}}), &[]),
+        tool("set_roof", "Change a roof; omitted fields keep their value. points replaces the footprint (edge settings kept when the count matches, else every edge slopes); edges replaces the edge settings (e.g. [{}, {\"defines_slope\": false}, {}, {\"defines_slope\": false}] turns a hip into a gable); slope sets every slope-defining edge; overhang sets every edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit a roof by extrusion. Returns {element}.",
+            json!({"roof": id("Roof id"), "points": {"type":"array","items": point("Footprint vertex"), "minItems": 3}, "edges": envelope::roof_edges(), "slope": envelope::slope(), "overhang": length(), "cut_off": {"type":["number","string","null"],"description":"Length, or null to remove"},
+                   "profile": {"type":"array","items": point("Profile point [x, y, z]"), "minItems": 2}, "extrusion_start": length(), "extrusion_end": length(), "base_offset": length()}), &["roof"]),
+        tool("create_ceiling_type", "Create a ceiling type: one layer of `thickness` (+ optional material id) or `layers` listed from top to bottom. Returns {element}.",
+            json!({"name": {"type":"string"}, "thickness": length(), "material": id("Optional material id"), "layers": layers()}), &["name"]),
+        tool("set_ceiling_type", "Edit a ceiling type in place (layers from top to bottom), like set_floor_type: same id and uid, every ceiling of this type regenerates. Returns {element, instances}.",
+            json!({"ceiling_type": id("Ceiling type id"), "name": {"type":"string"}, "thickness": length(), "material": id("Optional material id (with thickness)"), "layers": layers()}), &["ceiling_type"]),
+        tool("create_ceiling", "Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall faces), optional holes. Its underside sits at level elevation + offset (default 2700 mm) and it extends up by the type thickness (default type \"Generic - 25mm\"); slope tilts it from one outline edge. Fails with ferro.ceiling.open_outline, ferro.ceiling.slope_edge. Returns {element}.",
+            json!({"points": {"type":"array","items": point("Vertex (z ignored)"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "level": id("Level id"), "offset": length(), "slope": envelope::edge_slope(), "ceiling_type": id("Optional ceiling type id"), "name": {"type":"string"}}), &["points"]),
+        tool("set_ceiling", "Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value. Returns {element}.",
+            json!({"ceiling": id("Ceiling id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["ceiling"]),
+        // Circulation and rooms (ADR 0015 §5).
+        tool("create_stair_type", "Create a stair type (Revit stair type): code limits max_riser (default 180 mm) and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm), landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth together). Returns {element}.",
+            json!({"name": {"type":"string"}, "max_riser": length(), "min_tread": length(), "tread_depth": length(), "run_thickness": length(), "landing_thickness": length(), "stringer_width": length(), "stringer_depth": length(), "material": id("Material id")}), &["name"]),
+        tool("set_stair_type", "Edit a stair type in place (ADR 0018): same id and uid, every stair of this type regenerates (and warns ferro.stair.too_steep against the new limits). Omitted fields keep their value. stringer_width / stringer_depth change the stringers (give both on a type without stringers); monolithic true removes them. Fails with ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value, not_a_material. Returns {element, instances}.",
+            json!({"stair_type": id("Stair type id"), "name": {"type":"string"}, "max_riser": length(), "min_tread": length(), "tread_depth": length(), "run_thickness": length(), "landing_thickness": length(), "stringer_width": length(), "stringer_depth": length(), "monolithic": {"type":"boolean"}, "material": id("Material id")}), &["stair_type"]),
+        tool("create_stair", "Create a stair by component (Revit Stairs with runs and landings). Each run goes from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc) run. Runs climb in order from the level + base_offset to top_level + top_offset, or height (default 3 m). Risers: riser_count, or omitted / 0 = height / the type's max riser, rounded up; they are spread over the runs by length. Landings between runs are automatic, or landings[i] = {type: outline, outline: [[x,y],...]}. Warns ferro.stair.too_steep when a riser is above the type's max or a tread under its min. Returns {element, risers, riser_height_mm, runs: [{risers, tread_mm}]}. Fails with ferro.stair.invalid_run, no_height, too_few_risers, run_overlap.",
+            json!({"runs": {"type":"array","minItems":1,"items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
+                   "landings": {"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["auto","outline"]},"outline":{"type":"array","items": point("Landing corner")}},"required":["type"]}},
+                   "level": id("Base level id"), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}, "stair_type": id("Stair type id"), "name": {"type":"string"}}), &["runs"]),
+        tool("set_stair", "Change a stair; omitted fields keep their value. runs replaces every run (landings every landing); run + run_width changes the width of one run (0 = first). riser_count 0 derives the count again. height makes the top unconnected; top_level attaches it. Railings on the stair follow it. Returns as create_stair.",
+            json!({"stair": id("Stair id"), "runs": {"type":"array","items":{"type":"object","properties":{"start": point("Run start"), "end": point("Run end"), "mid": point("A point on a spiral run"), "width": length(), "location_line": {"type":"string","enum":["center","left","right"]}},"required":["start","end"]}},
+                   "landings": {"type":"array","items":{"type":"object"}}, "run": {"type":"integer","minimum":0}, "run_width": length(), "base_offset": length(), "height": length(), "top_level": id("Top level id"), "top_offset": length(), "riser_count": {"type":"integer","minimum":0}}), &["stair"]),
+        tool("create_railing_type", "Create a railing type: height of the top rail's top above the rail line it follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm) and baluster_spacing between centres (120 mm). Returns {element}.",
+            json!({"name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["name"]),
+        tool("set_railing_type", "Edit a railing type in place (ADR 0018): same id and uid, every railing of this type regenerates. Omitted fields keep their value: height, top_rail_diameter, baluster_width, baluster_spacing (not below the baluster width), material. Fails with ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value, not_a_material. Returns {element, instances}.",
+            json!({"railing_type": id("Railing type id"), "name": {"type":"string"}, "height": length(), "top_rail_diameter": length(), "baluster_width": length(), "baluster_spacing": length(), "material": id("Material id")}), &["railing_type"]),
+        tool("create_railing", "Create a railing (top rail and balusters): along points (z relative to the level; closed closes the loop), or on a host: a stair (along its runs and landings) or a floor (around its edge), on side left / right (looking up the stair), offset in from the host's edge (default 50 mm). A hosted railing follows its host and is deleted with it. Returns {element}. Fails with ferro.railing.too_short or ferro.railing.no_host.",
+            json!({"points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length(), "level": id("Level id"), "railing_type": id("Railing type id"), "name": {"type":"string"}}), &[]),
+        tool("set_railing", "Change a railing; omitted fields keep their value. points gives it its own rail (detached from any host); host puts it on a stair or floor. side and offset place a hosted railing.",
+            json!({"railing": id("Railing id"), "points": {"type":"array","items": point("Rail point")}, "closed": {"type":"boolean"}, "host": id("Stair or floor id"), "side": {"type":"string","enum":["left","right"]}, "offset": length()}), &["railing"]),
+        tool("create_room", "Place a room at a point (z ignored) on a level (Revit Room): its boundary comes from the room-bounding walls, columns and room separation lines around the point (parameter ferro.element.room_bounding turns an element off) and follows them; area and volume are computed. Upper limit: top_level + top_offset, else height (default 3 m). A point in no closed region still makes the room, with the warning ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant. Returns {element, enclosed, area_mm2, bounded_by}.",
+            json!({"point": point("Placement point"), "level": id("Level id"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "name": {"type":"string","description":"Default Room"}, "number": {"type":"string","description":"Default: next number"}}), &["point"]),
+        tool("set_room", "Change a room; omitted fields keep their value: point (may put it in another region), base_offset, upper limit (height or top_level + top_offset), number. Rename with set_name.",
+            json!({"room": id("Room id"), "point": point("Placement point"), "base_offset": length(), "height": length(), "top_level": id("Upper limit level id"), "top_offset": length(), "number": {"type":"string"}}), &["room"]),
+        tool("create_room_separation_lines", "Draw room separation lines through points on a level (Revit Room Separator): one element per segment; closed adds the closing line. They split and close rooms like walls. Returns {elements}.",
+            json!({"points": {"type":"array","items": point("Point"), "minItems": 2}, "closed": {"type":"boolean"}, "level": id("Level id")}), &["points"]),
+        annotation::create_text_note(),
+        annotation::set_text_note(),
+        annotation::create_text_note_type(),
+        annotation::set_text_note_type(),
+        annotation::create_dimension(),
+        annotation::set_dimension(),
+        annotation::create_dimension_type(),
+        annotation::set_dimension_type(),
+        annotation::create_annotation_tag(),
+        annotation::create_annotation_tags(),
+        annotation::set_annotation_tag(),
+        annotation::create_annotation_tag_type(),
+        annotation::set_annotation_tag_type(),
         // App-only (needs the Ferro app open, through Ferro Link).
         tool("get_selection", "Elements the user has selected in the Ferro app, with their summaries. Use it for requests like \"make the selected wall taller\".", json!({}), &[]),
         tool("select_elements", "Select elements in the Ferro app so the user sees what you mean.", json!({"elements": ids("Element ids (empty clears)")}), &["elements"]),
@@ -306,8 +446,79 @@ pub fn list() -> Vec<Value> {
         tool("redo", "Redo the last undone change.", json!({}), &[]),
         tool("get_journal", "Recent history: who changed what, with which commands.", json!({"limit":{"type":"integer"}}), &[]),
     ])
+    .chain(model_curve_tail())
     .map(with_option_argument)
+    .map(with_workset_argument)
     .collect()
+}
+
+/// The model curve tools, listed after the others.
+fn model_curve_tail() -> Vec<Value> {
+    model_curve::tools()
+}
+
+/// Command tools that create elements take an optional `workset`: the new
+/// elements go to that user workset (ADR 0020 §2.5).
+fn with_workset_argument(mut t: Value) -> Value {
+    if t["name"].as_str().is_some_and(creates_elements) {
+        if let Some(p) = t["inputSchema"]["properties"].as_object_mut() {
+            p.insert(
+                "workset".into(),
+                json!({"type": "integer", "description": WORKSET_DOC}),
+            );
+        }
+    }
+    t
+}
+
+/// Schema text of the `workset` argument of creating commands.
+pub const WORKSET_DOC: &str = "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared";
+
+/// Whether the command tool `name` creates elements and so takes
+/// `workset` (`create_*`, `place_*`, `copy_*`, `load_*` commands except
+/// those that create worksets, views, phases or option sets).
+pub fn creates_elements(name: &str) -> bool {
+    AnyCommand::NAMES.contains(&name)
+        && ["create_", "place_", "copy_", "mirror_"]
+            .iter()
+            .any(|p| name.starts_with(p))
+        && !matches!(
+            name,
+            "create_workset"
+                | "create_view"
+                | "create_phase"
+                | "create_option_set"
+                | "create_design_option"
+                | "create_relationship"
+        )
+}
+
+/// Apply the user's active workset (ADR 0020 §2.5): when `name` creates
+/// elements and `args` names no `workset`, the returned arguments name
+/// `active` (`None` leaves them unchanged: the default workset).
+pub fn with_default_workset(name: &str, args: &Value, active: Option<ElementId>) -> Value {
+    let mut args = args.clone();
+    if let (true, Some(w), Some(m)) = (creates_elements(name), active, args.as_object_mut()) {
+        if m.get("workset").is_none_or(Value::is_null) {
+            m.insert("workset".into(), json!(w.0));
+        }
+    }
+    args
+}
+
+/// `list_worksets`: the user worksets in order with their element counts.
+fn list_worksets(doc: &Document) -> Value {
+    let default = doc.default_workset();
+    let rows: Vec<Value> = doc
+        .worksets()
+        .iter()
+        .map(|e| {
+            let n = doc.elements().filter(|x| x.workset == Some(e.id)).count();
+            let vis = e.as_workset().is_none_or(|w| w.visible_by_default);
+            json!({"workset": e.id, "name": e.name, "default": default == Some(e.id), "visible_by_default": vis, "kind": "user", "elements": n})
+        })
+        .collect();
+    json!({"worksets": rows})
 }
 
 /// Every command tool takes an optional `in_design_option`: run it inside
@@ -400,13 +611,18 @@ const DESIGN_OPTION_COMMANDS: [&str; 8] = [
 /// Convert agent-friendly arguments to kernel units.
 pub fn normalize(args: &Value) -> Result<Value, String> {
     let mut obj = args.as_object().cloned().unwrap_or_default();
-    for f in LENGTH_FIELDS {
+    for &f in LENGTH_FIELDS {
         if let Some(v) = obj.get(f).cloned() {
             obj.insert(f.into(), json!(parse_length(&v, f)?));
         }
     }
-    for f in POINT_FIELDS {
+    for &f in POINT_FIELDS {
         if let Some(v) = obj.get(f).cloned() {
+            // An MEP connector reference ({element, connector}) is not a
+            // point (ADR 0019 §9).
+            if v.get("element").is_some() {
+                continue;
+            }
             obj.insert(f.into(), parse_point(&v, f)?);
         }
     }
@@ -445,11 +661,19 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         }
         obj.insert("layers".into(), Value::Array(conv));
     }
-    // Views (M5-22): points, lengths and the field of view inside the
-    // nested camera / cut objects.
+    // Views (M5-22), mirror and align (ADR 0017): points, lengths and the
+    // field of view inside nested objects.
     for (key, lengths, points) in [
         ("camera", &[][..], &["eye", "target", "up"][..]),
         ("section_plane", &[][..], &["point", "normal"][..]),
+        ("plane", &[][..], &["point", "normal"][..]),
+        ("axis", &[][..], &["start", "end"][..]),
+        ("reference", &[][..], &["point", "normal", "direction"][..]),
+        (
+            "target_reference",
+            &[][..],
+            &["point", "normal", "direction"][..],
+        ),
         ("section_box", &[][..], &["min", "max"][..]),
         (
             "view_range",
@@ -475,8 +699,48 @@ pub fn normalize(args: &Value) -> Result<Value, String> {
         }
         obj.insert(key.into(), Value::Object(inner));
     }
+    envelope::normalize(&mut obj)?;
+    // Stair runs and landing outlines (ADR 0015 §5).
+    if let Some(Value::Array(runs)) = obj.get("runs").cloned() {
+        let mut conv = Vec::new();
+        for r in runs {
+            let mut r = r.as_object().cloned().ok_or("each run must be an object")?;
+            for f in ["start", "end", "mid"] {
+                if let Some(v) = r.get(f).cloned() {
+                    r.insert(f.into(), parse_point(&v, f)?);
+                }
+            }
+            if let Some(v) = r.get("width").cloned() {
+                r.insert("width".into(), json!(parse_length(&v, "width")?));
+            }
+            conv.push(Value::Object(r));
+        }
+        obj.insert("runs".into(), Value::Array(conv));
+    }
+    if let Some(Value::Array(landings)) = obj.get("landings").cloned() {
+        let mut conv = Vec::new();
+        for l in landings {
+            let mut l = l
+                .as_object()
+                .cloned()
+                .ok_or("each landing must be an object")?;
+            if let Some(Value::Array(pts)) = l.get("outline").cloned() {
+                let pts = pts
+                    .iter()
+                    .map(|p| parse_point(p, "outline"))
+                    .collect::<Result<Vec<_>, _>>()?;
+                l.insert("outline".into(), Value::Array(pts));
+            }
+            conv.push(Value::Object(l));
+        }
+        obj.insert("landings".into(), Value::Array(conv));
+    }
+    annotation::normalize(&mut obj)?;
+    model_curve::normalize(&mut obj)?;
+    structure::normalize(&mut obj)?;
+    mep::normalize(&mut obj)?;
     // Angles are degrees at this edge, radians inside (D-02).
-    for f in ["angle", "latitude", "longitude"] {
+    for f in ["angle", "latitude", "longitude", "rotation"] {
         if let Some(v) = obj.get(f).cloned() {
             let deg = match &v {
                 Value::Number(n) => n.as_f64().ok_or(format!("{f} must be a number"))?,
@@ -530,6 +794,109 @@ fn parse_point(v: &Value, field: &str) -> Result<Value, String> {
         })),
         _ => Err(format!("{field} must be [x, y, z]")),
     }
+}
+
+fn family_values_schema() -> Value {
+    json!({"type": "object", "description": "Values by parameter name: lengths as numbers (mm) or strings with units (\"0.9m\"), angles in degrees, yes / no as booleans, text as strings; null resets one."})
+}
+
+/// The family definition behind a family command's arguments.
+fn family_of_command<'a>(
+    doc: &'a Document,
+    name: &str,
+    args: &Value,
+) -> Option<&'a ferro_core::model::FamilyDefinition> {
+    use ferro_core::model::family_type::definition_of;
+    let get = |k: &str| {
+        args.get(k)
+            .and_then(Value::as_u64)
+            .and_then(|i| doc.get(ElementId(i)))
+    };
+    let e = match name {
+        "create_family_type" => get("family"),
+        "set_family_type" => get("type"),
+        "place_family_instance" => get("type").or_else(|| get("family")),
+        "set_family_instance" => get("element"),
+        _ => None,
+    }?;
+    definition_of(doc, e)
+}
+
+/// Angle values of family commands: degrees at this edge, radians inside
+/// (D-02). Other values pass through (lengths in mm or with units are read
+/// by the command).
+fn family_values_to_core(doc: &Document, name: &str, args: &mut Value) -> Result<(), String> {
+    use ferro_core::model::ParameterDataType;
+    let Some(def) = family_of_command(doc, name, args) else {
+        return Ok(());
+    };
+    let Some(values) = args.get_mut("values").and_then(Value::as_object_mut) else {
+        return Ok(());
+    };
+    for (k, v) in values.iter_mut() {
+        let is_angle = def.parameter(k).is_some_and(|p| {
+            p.data_type == ParameterDataType::Quantity(ferro_core::math::QuantitySpec::Angle)
+        });
+        if is_angle && v.is_number() {
+            *v = json!(degrees(v, k)?);
+        }
+    }
+    Ok(())
+}
+
+/// `list_library_families`: the library under `roots` (plus the compiled-in
+/// families) filtered by `args`, marked against `doc`.
+pub fn list_library_families(
+    doc: &Document,
+    args: &Value,
+    roots: &[ferro_io::LibraryRoot],
+) -> Result<Value, String> {
+    let mut q = args.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.retain(|k, v| matches!(k.as_str(), "query" | "category" | "host") && !v.is_null());
+    }
+    let q: ferro_io::LibraryQuery =
+        serde_json::from_value(q).map_err(|e| format!("invalid filter: {e}"))?;
+    let index = ferro_io::scan_library(roots);
+    Ok(json!({
+        "families": ferro_io::list_library_families(&index, doc, &q),
+        "failures": index.failures,
+    }))
+}
+
+/// `get_family`: a loaded family as `.ffa` JSON with the project's types.
+pub fn get_family(doc: &Document, id: ElementId) -> Result<Value, String> {
+    use ferro_core::model::family::{value_from_param, CatalogType};
+    use ferro_core::model::family_type::{family_of, types_of};
+    let e = doc.get(id).ok_or(format!("element {id} not found"))?;
+    let fid = family_of(doc, e).ok_or(format!(
+        "{id} is not a family, family type or family instance (ferro.family.not_a_family)"
+    ))?;
+    let fam = doc
+        .get(fid)
+        .and_then(|f| f.as_family())
+        .ok_or(format!("{fid} is not a family (ferro.family.not_a_family)"))?;
+    let def = &fam.family;
+    let mut types: Vec<CatalogType> = types_of(doc, fid)
+        .iter()
+        .map(|t| CatalogType {
+            name: t.name.clone().unwrap_or_default(),
+            values: def
+                .parameters
+                .iter()
+                .filter_map(|p| {
+                    let v = value_from_param(p, t.params.get(&p.key)?)?;
+                    Some((p.name.clone(), v.to_family_value()))
+                })
+                .collect(),
+        })
+        .collect();
+    for c in &fam.catalog {
+        if !types.iter().any(|t| t.name == c.name) {
+            types.push(c.clone());
+        }
+    }
+    Ok(json!({"format": "ferro-family", "format_version": 1, "family": def, "types": types}))
 }
 
 /// Failures as JSON for tool results.
@@ -634,6 +1001,11 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("removed".into(), json!(c.removed));
                     m.insert("overridden".into(), json!(c.overridden));
                 }
+                ElementBody::Workset(w) => {
+                    m.insert("order".into(), json!(w.order));
+                    m.insert("visible_by_default".into(), json!(w.visible_by_default));
+                    m.insert("default".into(), json!(w.is_default));
+                }
                 ElementBody::Phase(p) => {
                     m.insert("order".into(), json!(doc.phase_index(e.id)));
                     m.insert("start_date".into(), json!(p.start_date));
@@ -648,6 +1020,18 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("hidden_tags".into(), json!(v.hidden_tags));
                     m.insert("phase".into(), json!(v.phase));
                     m.insert("phase_filter".into(), json!(v.phase_filter));
+                    m.insert("scale".into(), json!(v.scale));
+                    m.insert("detail_level".into(), json!(v.detail_level));
+                    m.insert("hidden_categories".into(), json!(v.hidden_categories));
+                    m.insert("worksharing_display".into(), json!(v.worksharing_display));
+                    m.insert("workset_visibility".into(), json!(v.workset_visibility));
+                    if v.has_crop() {
+                        m.insert("crop_region".into(), json!(v.crop_region));
+                        m.insert("crop_view".into(), json!(v.crop_view));
+                        m.insert("show_crop_region".into(), json!(v.show_crop_region));
+                    } else {
+                        m.insert("section_box_active".into(), json!(v.section_box_active));
+                    }
                 }
                 ElementBody::Opening(o) => {
                     m.insert("host".into(), json!(e.host_id));
@@ -657,11 +1041,156 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("height_mm".into(), json!(o.height.mm()));
                     m.insert("sill_mm".into(), json!(o.sill.mm()));
                 }
+                ElementBody::Family(f) => {
+                    m.insert("host".into(), json!(f.family.host));
+                    m.insert("version".into(), json!(f.family.version));
+                    m.insert("family_uid".into(), json!(f.family.uid.to_string()));
+                    let types: Vec<ElementId> =
+                        ferro_core::model::family_type::types_of(doc, e.id)
+                            .iter()
+                            .map(|t| t.id)
+                            .collect();
+                    m.insert("types".into(), json!(types));
+                    m.insert(
+                        "catalog".into(),
+                        json!(f.catalog.iter().map(|c| &c.name).collect::<Vec<_>>()),
+                    );
+                }
+                ElementBody::FamilyType(t) => {
+                    m.insert("family".into(), json!(t.family));
+                    m.insert("values".into(), family_values(doc, e));
+                }
+                ElementBody::FamilyInstance(i) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("host".into(), json!(i.host.as_ref().map(|h| h.element)));
+                    m.insert(
+                        "point_mm".into(),
+                        json!([round(i.point.x), round(i.point.y), round(i.point.z)]),
+                    );
+                    m.insert("rotation_deg".into(), json!(round(i.rotation.deg())));
+                    if i.flip_hand {
+                        m.insert("flip_hand".into(), json!(true));
+                    }
+                    if i.flip_facing {
+                        m.insert("flip_facing".into(), json!(true));
+                    }
+                    m.insert("values".into(), family_values(doc, e));
+                    mep::summarize(doc, e, &mut m);
+                }
+                ElementBody::ColumnType(_)
+                | ElementBody::Column(_)
+                | ElementBody::FoundationType(_)
+                | ElementBody::Foundation(_)
+                | ElementBody::BeamType(_)
+                | ElementBody::Beam(_)
+                | ElementBody::Grid(_)
+                | ElementBody::ReferencePlane(_) => structure::summarize(doc, e, &mut m),
+                ElementBody::RoofType(t) => {
+                    m.insert("thickness_mm".into(), json!(t.structure.thickness()));
+                    m.insert("layers".into(), json!(t.structure.layers));
+                }
+                ElementBody::CeilingType(t) => {
+                    m.insert("thickness_mm".into(), json!(t.structure.thickness()));
+                    m.insert("layers".into(), json!(t.structure.layers));
+                }
+                ElementBody::Roof(r) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("shape".into(), json!(r.shape));
+                    m.insert("base_offset_mm".into(), json!(r.base_offset.mm()));
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::Ceiling(c) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("outline_mm".into(), json!(c.outer));
+                    m.insert("offset_mm".into(), json!(c.offset.mm()));
+                    m.insert("slope".into(), json!(c.slope));
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::Stair(st) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("top".into(), json!(st.top));
+                    m.insert("base_offset_mm".into(), json!(st.base_offset.mm()));
+                    m.insert("runs".into(), json!(st.runs.len()));
+                    if let Ok(l) = ferro_core::model::stair::stair_layout(doc, e, st) {
+                        m.insert("risers".into(), json!(l.riser_count));
+                        m.insert("riser_height_mm".into(), json!(round(l.riser_height)));
+                        m.insert(
+                            "treads_mm".into(),
+                            json!(l.runs.iter().map(|r| round(r.tread)).collect::<Vec<_>>()),
+                        );
+                    }
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::StairType(t) => {
+                    m.insert("max_riser_mm".into(), json!(t.max_riser.mm()));
+                    m.insert("min_tread_mm".into(), json!(t.min_tread.mm()));
+                    m.insert("tread_depth_mm".into(), json!(t.tread_depth.mm()));
+                }
+                ElementBody::Railing(r) => {
+                    m.insert("type".into(), json!(e.type_id));
+                    m.insert("host".into(), json!(e.host_id));
+                    m.insert("side".into(), json!(r.side));
+                    m.insert("offset_mm".into(), json!(r.offset.mm()));
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::RailingType(t) => {
+                    m.insert("height_mm".into(), json!(t.height.mm()));
+                    m.insert("baluster_spacing_mm".into(), json!(t.baluster_spacing.mm()));
+                }
+                ElementBody::Room(r) => {
+                    m.insert("number".into(), json!(r.number));
+                    m.insert("point_mm".into(), json!([r.point.x, r.point.y]));
+                    m.insert("upper_limit".into(), json!(r.upper_limit));
+                    m.insert(
+                        "bounded_by".into(),
+                        json!(ferro_core::model::room::room_bounds(doc, e.id)),
+                    );
+                    bim_dims(e, &mut m);
+                }
+                ElementBody::RoomSeparationLine(l) => {
+                    m.insert("curve".into(), json!(l.curve));
+                }
+                ElementBody::TextNote(_)
+                | ElementBody::TextNoteType(_)
+                | ElementBody::Dimension(_)
+                | ElementBody::DimensionType(_)
+                | ElementBody::AnnotationTag(_)
+                | ElementBody::AnnotationTagType(_) => annotation::summary(doc, e, &mut m),
+                ElementBody::ModelCurve(c) => model_curve::summary(c, &mut m),
+                ElementBody::MepCurve(_)
+                | ElementBody::MepCurveType(_)
+                | ElementBody::MepSystem(_)
+                | ElementBody::MepSystemType(_) => mep::summarize(doc, e, &mut m),
             }
             Value::Object(m)
         })
         .collect();
     json!({"project": doc.project().name, "elements": items})
+}
+
+/// Evaluated family values of a type or an instance by parameter name:
+/// lengths in mm, angles in degrees.
+fn family_values(doc: &Document, e: &ferro_core::Element) -> Value {
+    use ferro_core::model::family::Evaluated;
+    let Some(vals) = ferro_core::model::family_type::evaluated(doc, e) else {
+        return Value::Null;
+    };
+    let mut m = Map::new();
+    for (k, v) in vals {
+        let j = match v {
+            Evaluated::Number {
+                value,
+                spec: ferro_core::math::QuantitySpec::Angle,
+            } => json!(round(value.to_degrees())),
+            Evaluated::Number { value, .. } => json!(round(value)),
+            Evaluated::Integer(i) => json!(i),
+            Evaluated::Bool(b) => json!(b),
+            Evaluated::Text(t) => json!(t),
+            Evaluated::Ref(r) => json!(r),
+        };
+        m.insert(k, j);
+    }
+    Value::Object(m)
 }
 
 /// Computed, read-only quantities of a wall / floor type from its layer
@@ -736,6 +1265,10 @@ pub fn detail(doc: &Document, id: ElementId) -> Result<Value, String> {
         }
     }
     v["parameters"] = json!(e.params);
+    if doc.is_workshared() {
+        v["workset"] = json!(e.workset);
+        v["workset_ref"] = json!(ferro_core::model::workset::workset_of(e));
+    }
     // Quantities in display units, e.g. "0.8 W/(m·K)" (key order, deterministic).
     let shown: Map<String, Value> = e
         .params
@@ -832,6 +1365,28 @@ pub fn call(
         let given = args
             .as_object_mut()
             .and_then(|o| o.remove("in_design_option"));
+        // The workset commands name their own `workset` argument.
+        let own = matches!(
+            name,
+            "set_workset" | "delete_workset" | "set_element_workset"
+        );
+        let generic = if own {
+            None
+        } else {
+            args.as_object_mut().and_then(|o| o.remove("workset"))
+        };
+        let workset = match generic {
+            None | Some(Value::Null) => None,
+            Some(v) => match v.as_u64() {
+                Some(n) if creates_elements(name) => Some(ElementId(n)),
+                Some(_) => {
+                    return Some(err(format!(
+                        "{name} creates no elements; workset does not apply"
+                    )))
+                }
+                None => return Some(err(format!("workset must be a workset id, not {v}"))),
+            },
+        };
         // Not given or "shared": the shared model (hosts apply their own
         // default before calling, see `with_default_design_option`).
         let in_option = match design_option_argument(given.as_ref()) {
@@ -852,6 +1407,9 @@ pub fn call(
                 norm["position"] = p.clone();
             }
         }
+        if let Err(m) = family_values_to_core(session.doc(), name, &mut norm) {
+            return Some(err(m));
+        }
         if name == "set_parameter" {
             let key = norm
                 .get("key")
@@ -869,11 +1427,14 @@ pub fn call(
             Ok(c) => c,
             Err(m) => return Some(err(m)),
         };
-        let result = match in_option {
-            Some(o) => {
+        let result = match (in_option, workset) {
+            (Some(o), _) => {
                 session.execute_in_option(o, &ferro_core::model::Combination::primary(), cmd, ctx)
             }
-            None => session.execute(cmd, ctx),
+            (None, Some(w)) if session.doc().is_workshared() => {
+                session.execute_in_workset(w, cmd, ctx)
+            }
+            (None, _) => session.execute(cmd, ctx),
         };
         return Some(match result {
             Ok(o) => Ok(
@@ -912,6 +1473,14 @@ pub fn call(
         )
         .or_else(err),
         "list_relationships" => Ok(relationships(session.doc(), args)),
+        "list_worksets" => Ok(list_worksets(session.doc())),
+        "get_family" => match args.get("family").and_then(Value::as_u64) {
+            Some(id) => get_family(session.doc(), ElementId(id)).or_else(err),
+            None => err("missing family".into()),
+        },
+        "list_library_families" => {
+            list_library_families(session.doc(), args, &ferro_io::library_sources()).or_else(err)
+        }
         "undo" => match session.undo() {
             Some(c) => Ok(json!({"changed": c})),
             None => err("nothing to undo".into()),
@@ -1011,6 +1580,159 @@ mod tests {
         call(s, &ExecContext::user(), name, &args)
             .expect("handled")
             .unwrap_or_else(|e| panic!("{name}: {e}"))
+    }
+
+    /// M7-7.3.12: an agent lists the library, sees a user override and
+    /// *Update available* against the loaded family, and loads by `id`.
+    #[test]
+    fn agent_lists_library_families_with_user_override_and_update_available() {
+        let user = tempfile::tempdir().unwrap();
+        let mut door: Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
+        door["family"]["version"] = json!(4);
+        door["family"]["name"] = json!("My Door");
+        std::fs::create_dir_all(user.path().join("doors")).unwrap();
+        std::fs::write(user.path().join("doors/my_door.ffa"), door.to_string()).unwrap();
+        std::fs::write(user.path().join("broken.ffa"), "{ nope").unwrap();
+        let roots = [ferro_io::LibraryRoot {
+            path: user.path().into(),
+            source: ferro_io::LibrarySource::User,
+        }];
+        let mut s = session();
+        let r = list_library_families(s.doc(), &json!({"category": "doors"}), &roots).unwrap();
+        let fams = r["families"].as_array().unwrap();
+        assert_eq!(fams.len(), 1, "{r}");
+        let d = &fams[0];
+        assert_eq!(
+            (&d["name"], &d["source"], &d["id"], &d["update_available"]),
+            (
+                &json!("My Door"),
+                &json!("user"),
+                &json!("doors/my_door"),
+                &json!(false)
+            )
+        );
+        assert!(d.get("project_version").is_none());
+        assert_eq!(r["failures"][0]["code"], "ferro.family.invalid_definition");
+
+        let builtin: Value =
+            serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
+        ok(&mut s, "load_family", json!({"family": builtin}));
+        let version = s.doc().version();
+        let r = list_library_families(s.doc(), &json!({"query": "MY door", "host": null}), &roots)
+            .unwrap();
+        let d = &r["families"][0];
+        assert_eq!(
+            (&d["version"], &d["project_version"]),
+            (&json!(4), &json!(1))
+        );
+        assert_eq!(d["update_available"], true);
+        assert_eq!(s.doc().version(), version, "listing never reloads");
+
+        let r = list_library_families(s.doc(), &json!({"host": "roof"}), &[]).unwrap();
+        assert_eq!(r["families"], json!([]));
+        let e = list_library_families(s.doc(), &json!({"category": "nope"}), &[]).unwrap_err();
+        assert!(e.starts_with("invalid filter"), "{e}");
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "list_library_families",
+            &json!({"host": 3}),
+        )
+        .expect("handled");
+        assert!(e.is_err());
+    }
+
+    fn duct_family(name: &str, uid: &str, category: &str, dir: &str, flow: &str) -> Value {
+        json!({"family": {
+            "uid": uid, "name": name, "category": category, "host": "level", "version": 1,
+            "parameters": [{"name": "Duct size", "key": "ferro.mep.diameter", "scope": "type",
+                "data_type": {"quantity": "length"}, "default": 300}],
+            "forms": [{"name": "box", "kind": "extrusion", "normal": "z",
+                "profile": [[-400, -400], [400, -400], [400, 400], [-400, 400]], "start": 2400, "end": 2600}],
+            "mep": {"connectors": [{"name": "c1", "domain": "duct", "shape": "round",
+                "origin": [0, 0, 2800], "direction": dir, "size": {"diameter": "Duct size"}, "flow": flow}]}
+        }, "types": [{"name": "Standard"}]})
+    }
+
+    /// ADR 0019 §9 (M7-14.10): an agent routes a duct from an AHU connector
+    /// to two air terminals with create_duct and connect_mep; sizes in
+    /// units, the tee and the elbow come by themselves.
+    #[test]
+    fn agent_routes_a_duct_from_an_ahu_to_two_terminals() {
+        let mut s = session();
+        let l = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        )["result"]["element"]
+            .clone();
+        ok(
+            &mut s,
+            "load_family",
+            json!({"family": duct_family("AHU", "01934d2c-0000-7000-8000-0000000a4001", "generic_models", "+x", "out")}),
+        );
+        ok(
+            &mut s,
+            "load_family",
+            json!({"family": duct_family("Diffuser", "01934d2c-0000-7000-8000-0000000a4002", "air_terminals", "-x", "in")}),
+        );
+        let type_of = |s: &Session, family: &str| {
+            s.doc()
+                .elements()
+                .find(|e| {
+                    e.as_family_type().is_some()
+                        && ferro_core::model::family_type::definition_of(s.doc(), e)
+                            .is_some_and(|d| d.name == family)
+                })
+                .map(|e| e.id)
+                .expect("type")
+        };
+        let (ahu_t, diff_t) = (type_of(&s, "AHU"), type_of(&s, "Diffuser"));
+        let place = |s: &mut Session, t, x: &str, y: &str| {
+            ok(
+                s,
+                "place_family_instance",
+                json!({"type": t, "point": [x, y, 0], "level": l}),
+            )["result"]["element"]
+                .clone()
+        };
+        let ahu = place(&mut s, ahu_t, "0", "0");
+        let t1 = place(&mut s, diff_t, "6m", "0");
+        let t2 = place(&mut s, diff_t, "6m", "3m");
+        let main = ok(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [[0, 0, "2.8m"], ["3m", 0, "2.8m"], ["6m", 0, "2.8m"]], "size": {"diameter": "300mm"},
+                   "start": {"element": ahu}, "end": {"element": t1}}),
+        );
+        let main_curves = main["result"]["curves"].clone();
+        let branch = ok(
+            &mut s,
+            "create_duct",
+            json!({"level": l, "points": [["3m", 0, "2.8m"], ["3m", "3m", "2.8m"], ["6m", "3m", "2.8m"]], "size": {"diameter": 300},
+                   "start": {"element": main_curves[0]}}),
+        );
+        let last = branch["result"]["curves"][1].clone();
+        ok(
+            &mut s,
+            "connect_mep",
+            json!({"a": {"element": last, "connector": 1}, "b": {"element": t2}}),
+        );
+        let parts: Vec<String> = s
+            .doc()
+            .elements()
+            .filter_map(|e| ferro_core::model::mep::fitting::part_type_of(s.doc(), e))
+            .map(|p| p.name().to_string())
+            .collect();
+        assert_eq!(parts, ["elbow", "tee"], "{parts:?}");
+        for t in [&ahu, &t1, &t2] {
+            let row = ok(&mut s, "get_element", json!({"element": t}));
+            let to = &row["connectors"][0]["connected_to"];
+            assert_eq!(to.as_array().map(Vec::len), Some(1), "{row}");
+        }
+        let row = ok(&mut s, "get_element", json!({"element": main_curves[0]}));
+        assert_eq!(row["size_label"], "Ø300");
     }
 
     #[test]
@@ -1115,6 +1837,34 @@ mod tests {
         assert_eq!(t["inputSchema"]["required"], json!(["elements", "pinned"]));
     }
 
+    /// ADR 0017 through the tool surface: nested points take user units.
+    #[test]
+    fn mirror_and_align_take_metres_in_nested_points() {
+        let mut s = session();
+        let o = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let bx = o["result"]["element"].clone();
+        let r = ok(
+            &mut s,
+            "mirror_elements",
+            json!({"elements": [bx], "axis": {"start": ["2m", 0], "end": ["2m", "1m"]}}),
+        );
+        assert_eq!(r["result"]["elements"], json!([bx]));
+        let r = ok(
+            &mut s,
+            "align_elements",
+            json!({"elements": [bx], "reference": {"point": ["5m", 0, 0], "normal": [1, 0, 0]},
+                   "target_reference": {"point": ["4m", 0, 0], "normal": [-1, 0, 0]}, "offset": "10cm"}),
+        );
+        assert!((r["result"]["distance"].as_f64().expect("distance") - 1100.0).abs() < 1e-9);
+        for name in ["mirror_elements", "align_elements"] {
+            assert!(list().iter().any(|t| t["name"] == name), "{name}");
+        }
+    }
+
     #[test]
     fn relationship_tools_round_trip_through_mcp() {
         let tools = list();
@@ -1131,7 +1881,8 @@ mod tests {
                 "attach",
                 "bounds",
                 "connect",
-                "aggregate"
+                "aggregate",
+                "drive"
             ])
         );
         let mut s = session();
@@ -1236,6 +1987,76 @@ mod tests {
         assert_eq!(q["total"]["demolished"]["count"], 1);
         let d = detail(s.doc(), ElementId(b)).unwrap();
         assert!(d["phase_demolished"].is_u64(), "{d}");
+    }
+
+    #[test]
+    fn workset_argument_lands_new_elements_and_list_worksets_counts() {
+        let tools = list();
+        let wall = tools.iter().find(|t| t["name"] == "create_wall").unwrap();
+        assert!(wall["inputSchema"]["properties"]["workset"].is_object());
+        let mv = tools.iter().find(|t| t["name"] == "move_elements").unwrap();
+        assert!(mv["inputSchema"]["properties"]["workset"].is_null());
+        assert!(tools.iter().any(|t| t["name"] == "list_worksets"));
+        let mut s = session();
+        assert_eq!(
+            ok(&mut s, "list_worksets", json!({}))["worksets"],
+            json!([])
+        );
+        let w1 = ok(&mut s, "create_workset", json!({"name": "Workset1"}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let w2 = ok(&mut s, "create_workset", json!({"name": "Facade"}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let bx = json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"});
+        let a = ok(&mut s, "create_box", bx.clone())["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let args = with_default_workset("create_box", &bx, Some(ElementId(w2)));
+        assert_eq!(args["workset"], json!(w2));
+        let b = ok(&mut s, "create_box", args)["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let mut given = bx.clone();
+        given["workset"] = json!(w1);
+        let kept = with_default_workset("create_box", &given, Some(ElementId(w2)));
+        assert_eq!(kept["workset"], json!(w1), "an explicit workset is kept");
+        let ws = |id: u64| s.doc().get(ElementId(id)).unwrap().workset;
+        assert_eq!(ws(a), Some(ElementId(w1)), "default workset");
+        assert_eq!(ws(b), Some(ElementId(w2)), "active workset");
+        let l = ok(&mut s, "list_worksets", json!({}));
+        assert_eq!(l["worksets"][0]["default"], true);
+        assert_eq!(l["worksets"][1]["elements"], 1);
+        let d = ok(&mut s, "get_element", json!({"element": b}));
+        assert_eq!(d["workset"], json!(w2));
+        assert_eq!(d["workset_ref"]["kind"], "user");
+        let r = call(
+            &mut s,
+            &ExecContext::user(),
+            "move_elements",
+            &json!({"elements": [a], "vector": [1, 0, 0], "workset": w1}),
+        )
+        .expect("handled");
+        assert!(r.is_err(), "workset only on creating commands");
+        // The workset commands keep their own `workset` argument.
+        ok(
+            &mut s,
+            "set_element_workset",
+            json!({"elements": [a], "workset": w2}),
+        );
+        let ws_of = |s: &Session, id: u64| s.doc().get(ElementId(id)).and_then(|e| e.workset);
+        assert_eq!(ws_of(&s, a), Some(ElementId(w2)));
+        ok(
+            &mut s,
+            "set_workset",
+            json!({"workset": w2, "name": "Envelope"}),
+        );
+        ok(
+            &mut s,
+            "delete_workset",
+            json!({"workset": w2, "move_to": w1}),
+        );
+        assert_eq!(ws_of(&s, a), Some(ElementId(w1)));
     }
 
     #[test]

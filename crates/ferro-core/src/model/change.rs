@@ -24,13 +24,14 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Fields of an element that hold another element's id.
-pub const REF_FIELDS: [&str; 6] = [
+pub const REF_FIELDS: [&str; 7] = [
     "level_id",
     "type_id",
     "host_id",
     "design_option",
     "phase_created",
     "phase_demolished",
+    "workset",
 ];
 
 /// A failed diff or apply, with a stable code (`ferro.change.*`).
@@ -73,7 +74,9 @@ impl Change {
 
 /// Call `f` on every place in an element's JSON that holds an element
 /// reference: the [`REF_FIELDS`], a wall's top level, the materials of a
-/// type's layers, a view's phase, hidden elements and design options, and
+/// type's layers, a column or beam type's material, a view's phase,
+/// hidden elements and design options, an annotation's owner view, tagged
+/// element and dimension references, and
 /// `element_ref` parameters. Null slots are skipped.
 /// The flag passed to `f` is `true` for `element_ref` parameters: those may
 /// point at an element that was deleted since, and are kept as they are
@@ -106,17 +109,112 @@ pub fn visit_element_refs<E>(
                 }
             }
         }
-        // Views (M5-22): the view phase, hidden elements and the reserved
-        // design-option combination.
+        // Families (ADR 0013): a type's family, an instance's host.
+        match body.get("kind").and_then(Value::as_str) {
+            Some("family_type") => {
+                if let Some(v) = body.get_mut("family").filter(|v| !v.is_null()) {
+                    f(v, false)?;
+                }
+            }
+            Some("family_instance") => {
+                if let Some(v) = body
+                    .get_mut("host")
+                    .and_then(|h| h.get_mut("element"))
+                    .filter(|v| !v.is_null())
+                {
+                    f(v, false)?;
+                }
+            }
+            _ => {}
+        }
+        // MEP (ADR 0019): a curve's system type, a type's routing fitting
+        // types, a system's seeds and base equipment.
+        if let Some(v) = body.get_mut("system_type").filter(|v| !v.is_null()) {
+            f(v, false)?;
+        }
+        if let Some(v) = body.get_mut("base_equipment").filter(|v| !v.is_null()) {
+            f(v, false)?;
+        }
+        if let Some(items) = body.get_mut("seeds").and_then(Value::as_array_mut) {
+            for v in items.iter_mut().filter(|v| !v.is_null()) {
+                f(v, false)?;
+            }
+        }
+        if let Some(routing) = body.get_mut("routing").and_then(Value::as_object_mut) {
+            for rules in routing.values_mut().filter_map(Value::as_array_mut) {
+                for r in rules {
+                    if let Some(v) = r.get_mut("family_type").filter(|v| !v.is_null()) {
+                        f(v, false)?;
+                    }
+                }
+            }
+        }
+        for cover in ["insulation", "lining"] {
+            if let Some(v) = body
+                .get_mut(cover)
+                .and_then(|c| c.get_mut("material"))
+                .filter(|v| !v.is_null())
+            {
+                f(v, false)?;
+            }
+        }
+        // Profile types (ADR 0015 §5) and MEP types: the type material.
+        if matches!(
+            body.get("kind").and_then(Value::as_str),
+            Some(
+                "column_type"
+                    | "beam_type"
+                    | "foundation_type"
+                    | "mep_curve_type"
+                    | "mep_system_type"
+            )
+        ) {
+            if let Some(m) = body.get_mut("material").filter(|m| !m.is_null()) {
+                f(m, false)?;
+            }
+        }
+        // Views (M5-22): the view phase, hidden elements, the reserved
+        // design-option combination and the workset overrides.
         if body.get("kind").and_then(Value::as_str) == Some("view") {
             if let Some(v) = body.get_mut("phase").filter(|v| !v.is_null()) {
                 f(v, false)?;
+            }
+            if let Some(items) = body
+                .get_mut("workset_visibility")
+                .and_then(Value::as_array_mut)
+            {
+                for o in items {
+                    if let Some(v) = o.get_mut("workset").filter(|v| !v.is_null()) {
+                        f(v, false)?;
+                    }
+                }
             }
             for list in ["hidden_elements", "design_options"] {
                 if let Some(items) = body.get_mut(list).and_then(Value::as_array_mut) {
                     for v in items.iter_mut().filter(|v| !v.is_null()) {
                         f(v, false)?;
                     }
+                }
+            }
+        }
+        // Annotation (ADR 0016): the owner view of a view scope, a tag's
+        // tagged element, a dimension's element references.
+        if let Some(v) = body
+            .get_mut("scope")
+            .and_then(|s| s.get_mut("view"))
+            .filter(|v| !v.is_null())
+        {
+            f(v, false)?;
+        }
+        if body.get("kind").and_then(Value::as_str) == Some("annotation_tag") {
+            if let Some(v) = body.get_mut("tagged").filter(|v| !v.is_null()) {
+                f(v, false)?;
+            }
+        }
+        if let Some(refs) = body.get_mut("references").and_then(Value::as_array_mut) {
+            for r in refs {
+                if let Some(v) = r.get_mut("element").filter(|v| !v.is_null()) {
+                    f(v, false)?;
                 }
             }
         }
@@ -198,6 +296,9 @@ pub fn relationship_value(
     if let Some(p) = r.phase {
         m.insert("phase".into(), to_uid(p)?);
     }
+    if let Some(c) = r.connectors {
+        m.insert("connectors".into(), serde_json::json!(c));
+    }
     Ok(Value::Object(m))
 }
 
@@ -234,11 +335,19 @@ pub fn relationship_from_value(
         None | Some(Value::Null) => None,
         Some(p) => Some(to_id(p)?),
     };
+    let connectors = match v.get("connectors") {
+        None | Some(Value::Null) => None,
+        Some(c) => Some(
+            serde_json::from_value(c.clone())
+                .map_err(|e| invalid(format!("relationship {uid} connectors: {e}")))?,
+        ),
+    };
     Ok(Relationship {
         uid,
         kind,
         elements,
         phase,
+        connectors,
     })
 }
 

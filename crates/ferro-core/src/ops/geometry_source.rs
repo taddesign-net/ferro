@@ -1,6 +1,6 @@
-//! Switching an element's geometry source (ADR 0004 §1): freeze a
-//! parametric wall / floor into directly edited geometry, or recognise a
-//! directly edited wall / floor shape as parametric again. Lengths in mm;
+//! Switching an element's geometry source (ADR 0004 §1, ADR 0030 §1):
+//! freeze a parametric element into directly edited geometry, or recognise
+//! a directly edited wall / floor shape as parametric again. Lengths in mm;
 //! each `NAME` is also the MCP tool name.
 
 use super::commands::{Command, CommandOutput};
@@ -9,6 +9,7 @@ use crate::geom::{Curve, Line};
 use crate::math::{tol, Length, Point2, Point3};
 use crate::model::bim::{Floor, LocationLine, Wall, WallTop};
 use crate::model::generate::level_elevation;
+use crate::model::opening::opening_kind;
 use crate::model::{
     Category, Document, Element, ElementBody, ElementId, Form, GeometrySource, RelationshipKind,
 };
@@ -22,9 +23,12 @@ fn err(code: &'static str, msg: impl Into<String>) -> CommandError {
 
 /// Change where an element's geometry comes from.
 ///
-/// * `direct`: a parametric wall or floor keeps its current shape as directly
-///   editable geometry (its category, type and parameters stay). Openings
-///   hosted by a frozen wall are frozen with it. Always possible.
+/// * `direct`: a parametric wall, floor, roof, ceiling, column, beam,
+///   foundation, stair or railing keeps its current shape as directly
+///   editable geometry (its category, type and parameters stay; quantities
+///   then come from the solid). Elements whose shape is generated from the
+///   host (openings and wall foundations of a wall, railings of a stair or
+///   floor) are frozen with it. Family instances and MEP curves are refused.
 /// * `parametric`: a directly edited wall or floor whose shape is a plain
 ///   wall (rectangular, vertical sides) or floor (horizontal prism) becomes
 ///   parametric again, using its type or a type of the same thickness.
@@ -65,18 +69,19 @@ impl Command for SetGeometrySource {
 /// openings it hosts).
 fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, CommandError> {
     let e = tx.element(id)?;
-    match &e.body {
-        ElementBody::Opening(_) => {
-            return Err(err(
-                "ferro.model.hosted_opening",
-                "an opening is frozen with its host wall; freeze the wall",
-            )
-            .on(id))
-        }
-        ElementBody::Wall(_) | ElementBody::Floor(_) => {}
-        _ => {
-            return Err(err("ferro.model.no_geometry", "nothing to freeze").on(id));
-        }
+    if opening_kind(tx.doc(), e).is_some() {
+        return Err(err(
+            "ferro.model.hosted_opening",
+            "an opening is frozen with its host wall; freeze the wall",
+        )
+        .on(id));
+    }
+    if !freezable(&e.body) {
+        return Err(err(
+            "ferro.model.no_geometry",
+            format!("{} cannot be edited freely", e.label()),
+        )
+        .on(id));
     }
     if e.geometry().is_none_or(|b| b.face_ids().next().is_none()) {
         return Err(err(
@@ -86,16 +91,14 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
         .on(id));
     }
     let mut ids = vec![id];
-    if matches!(e.body, ElementBody::Wall(_)) {
-        let mut hosted: Vec<ElementId> = tx
-            .doc()
-            .elements()
-            .filter(|o| o.host_id == Some(id) && matches!(o.body, ElementBody::Opening(_)))
-            .map(|o| o.id)
-            .collect();
-        hosted.sort();
-        ids.extend(hosted);
-    }
+    let mut hosted: Vec<ElementId> = tx
+        .doc()
+        .elements()
+        .filter(|o| o.host_id == Some(id) && shaped_by_host(tx.doc(), o))
+        .map(|o| o.id)
+        .collect();
+    hosted.sort();
+    ids.extend(hosted);
     // Inferred wall joins become explicit (M5-5.2): a `join` row with the
     // frozen wall first, so its neighbours keep their end shape against
     // the Form (`model::join`). Rows that exist stay as they are.
@@ -121,11 +124,38 @@ fn freeze(tx: &mut Transaction, id: ElementId) -> Result<Vec<ElementId>, Command
         };
         tx.modify(x, |e| {
             let body = uncut.or_else(|| e.geometry().cloned()).unwrap_or_default();
+            // A frozen door or window family instance keeps no type.
+            if matches!(e.body, ElementBody::FamilyInstance(_)) {
+                e.type_id = None;
+            }
             e.body = ElementBody::Form(Form::new(body));
             Ok(())
         })?;
     }
     Ok(ids)
+}
+
+/// Bodies that `set_geometry_source` can turn into directly edited geometry.
+fn freezable(body: &ElementBody) -> bool {
+    matches!(
+        body,
+        ElementBody::Wall(_)
+            | ElementBody::Floor(_)
+            | ElementBody::Roof(_)
+            | ElementBody::Ceiling(_)
+            | ElementBody::Column(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Foundation(_)
+            | ElementBody::Stair(_)
+            | ElementBody::Railing(_)
+    )
+}
+
+/// `true` for a hosted element whose shape is generated from its host's
+/// parametric body, so it is frozen with the host.
+fn shaped_by_host(doc: &Document, e: &Element) -> bool {
+    opening_kind(doc, e).is_some()
+        || matches!(e.body, ElementBody::Foundation(_) | ElementBody::Railing(_))
 }
 
 /// Direct → parametric, when the shape is recognised.
@@ -165,6 +195,7 @@ fn unfreeze(tx: &mut Transaction, id: ElementId) -> Result<(), CommandError> {
                     outer: f.outer,
                     holes: f.holes,
                     offset: Length::from_mm(f.top - level_elevation(doc, e.level_id)),
+                    slope: None,
                     geometry: Body::default(),
                 }),
                 ty,

@@ -383,3 +383,111 @@ fn benchmark_two_thousand_boxes() {
 
     println!("ferro-scene 2,000 boxes: full build {full:?}, one element changed {one:?}, selection change {sel:?}, 2,000 copies full build {copies:?} (1 shared mesh)");
 }
+
+fn pt(x: f64, y: f64, z: f64) -> Value {
+    json!({"x": x, "y": y, "z": z})
+}
+
+#[test]
+fn a_model_curve_is_drawn_as_edges_at_the_display_preset() {
+    let mut s = session();
+    // A quarter arc of 50 m radius and an interpolated curve.
+    let r = 50_000.0;
+    let h = r * std::f64::consts::FRAC_1_SQRT_2;
+    let arc = id(&run(
+        &mut s,
+        "create_model_curve",
+        json!({"curves": [{"start": pt(r, 0.0, 0.0), "mid": pt(h, h, 0.0), "end": pt(0.0, r, 0.0)}]}),
+    ));
+    let spline = id(&run(
+        &mut s,
+        "create_model_curve",
+        json!({"through_points": [pt(0.0, 0.0, 0.0), pt(20_000.0, 30_000.0, 5_000.0), pt(60_000.0, 10_000.0, 0.0)], "degree": 3}),
+    ));
+    let sc = DisplayScene::from_document(s.doc());
+    assert_eq!(sc.len(), 2);
+    let (rec, m) = sc.local_mesh(arc).unwrap();
+    assert_eq!(rec.category, Category::ModelLines);
+    assert!(m.mesh.indices.is_empty(), "a curve has no triangles");
+    assert!(m.edges.len() > 100, "a 50 m arc is finely divided");
+    // Every segment is within the display chord (0.5 mm) of the arc.
+    for [a, b] in &m.edges {
+        let mid = Point3::midpoint(*a, *b) + rec.offset;
+        let dev = r - (mid - Point3::ORIGIN).length();
+        assert!((-1e-6..=0.5 + 1e-6).contains(&dev), "chord deviation {dev}");
+    }
+    // Consecutive edges join: one polyline from end to end.
+    assert!(m.edges.windows(2).all(|w| w[0][1] == w[1][0]));
+    let ferro_core::ElementBody::ModelCurve(mc) = &s.doc().get(spline).unwrap().body else {
+        panic!("not a model curve");
+    };
+    let c = &mc.curves()[0];
+    let (rec, m) = sc.local_mesh(spline).unwrap();
+    for [a, b] in &m.edges {
+        let mid = Point3::midpoint(*a, *b) + rec.offset;
+        let on = c.point_at(c.closest_param(mid));
+        assert!(on.distance_to(mid) <= 0.5 + 1e-3, "{}", on.distance_to(mid));
+    }
+    // World positions hold the points (window selection reads them).
+    let w = sc.world_mesh(arc).unwrap();
+    assert!(w
+        .positions
+        .iter()
+        .any(|p| p.distance_to(Point3::new(r, 0.0, 0.0)) < 1e-6));
+    assert!(sc.bounds().is_some());
+}
+
+#[test]
+fn deleting_or_editing_a_model_curve_updates_its_record() {
+    let mut s = session();
+    let c = id(&run(
+        &mut s,
+        "create_model_curve",
+        json!({"curves": [{"start": pt(0.0, 0.0, 0.0), "end": pt(1000.0, 0.0, 0.0)}]}),
+    ));
+    let mut sc = DisplayScene::from_document(s.doc());
+    assert_eq!(sc.local_mesh(c).unwrap().1.edges.len(), 1);
+    run(
+        &mut s,
+        "set_model_curve",
+        json!({"model_curve": c, "curves": [
+            {"start": pt(0.0, 0.0, 0.0), "end": pt(1000.0, 0.0, 0.0)},
+            {"start": pt(1000.0, 0.0, 0.0), "end": pt(1000.0, 1000.0, 0.0)}]}),
+    );
+    let st = sc.sync(s.doc());
+    assert_eq!(st.meshed, 1);
+    assert_eq!(sc.local_mesh(c).unwrap().1.edges.len(), 2);
+    run(&mut s, "delete_elements", json!({"elements": [c]}));
+    let st = sc.sync(s.doc());
+    assert_eq!(st.removed, 1);
+    assert!(sc.is_empty());
+}
+
+/// D-62 budget for model curves. Run with
+/// `cargo test -p ferro-scene --release -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn benchmark_one_thousand_model_curves() {
+    let mut s = session();
+    for i in 0..1000 {
+        let (x, y) = ((i % 40) as f64 * 3000.0, (i / 40) as f64 * 3000.0);
+        run(
+            &mut s,
+            "create_model_curve",
+            json!({"through_points": [pt(x, y, 0.0), pt(x + 1000.0, y + 800.0 + i as f64, 300.0), pt(x + 2000.0, y, 0.0)], "degree": 3}),
+        );
+    }
+    let t = Instant::now();
+    let sc = DisplayScene::from_document(s.doc());
+    let full = t.elapsed();
+    assert_eq!(sc.len(), 1000);
+    let edges: usize = sc.shared_meshes().map(|(_, m)| m.edges.len()).sum();
+    let t = Instant::now();
+    for e in s.doc().elements() {
+        if let ferro_core::ElementBody::ModelCurve(m) = &e.body {
+            std::hint::black_box(curve_mesh(m));
+        }
+    }
+    let tess = t.elapsed();
+    println!("ferro-scene 1,000 model curves: full build {full:?} (tessellation {tess:?}), {edges} edges");
+}

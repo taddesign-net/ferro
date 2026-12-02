@@ -31,14 +31,18 @@
 use crate::IoError;
 use ferro_core::algo::{body_mesh, Kernel};
 use ferro_core::model::bim::{CompoundStructure, OpeningKind};
+use ferro_core::model::opening::{opening_kind, opening_size};
 use ferro_core::model::structure_quantities::StructureQuantities;
 use ferro_core::model::{generate, join};
 use ferro_core::model::{
-    keys, Category, Document, Element, ElementBody, ElementId, ParamValue, Uid,
+    keys, Category, Document, Element, ElementBody, ElementId, FoundationKind, ParamValue, Uid,
 };
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
+
+mod envelope;
+mod mep;
 
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
@@ -589,6 +593,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let (class, predefined, st) = match &e.body {
             ElementBody::WallType(t) => ("IFCWALLTYPE", ".STANDARD.", &t.structure),
             ElementBody::FloorType(t) => ("IFCSLABTYPE", ".FLOOR.", &t.structure),
+            ElementBody::RoofType(t) => ("IFCROOFTYPE", ".NOTDEFINED.", &t.structure),
+            ElementBody::CeilingType(t) => ("IFCCOVERINGTYPE", ".CEILING.", &t.structure),
             _ => continue,
         };
         let ls = layer_set(&mut w, &e.label(), st);
@@ -597,10 +603,11 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let u_value = StructureQuantities::from_type(doc, e.id).and_then(|q| q.u_value_w_m2k);
         let psets = match u_value {
             Some(u) if has_material_data => {
-                let pset_name = if class == "IFCWALLTYPE" {
-                    "Pset_WallCommon"
-                } else {
-                    "Pset_SlabCommon"
+                let pset_name = match class {
+                    "IFCWALLTYPE" => "Pset_WallCommon",
+                    "IFCROOFTYPE" => "Pset_RoofCommon",
+                    "IFCCOVERINGTYPE" => "Pset_CoveringCommon",
+                    _ => "Pset_SlabCommon",
                 };
                 let p = w.add(format!(
                     "IFCPROPERTYSINGLEVALUE('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)",
@@ -635,6 +642,9 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
     let mut class_of: HashMap<ElementId, String> = HashMap::new();
     for e in doc.elements() {
         let Some(g) = e.geometry() else { continue };
+        if !e.category.ifc_product_by_default() {
+            continue;
+        }
         // A void (a Form that only cuts, M5-5.3) is not a product: its
         // cuts are in the cut elements (and their openings, below).
         if ferro_core::model::cut::is_void(doc, e) {
@@ -716,6 +726,64 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     f(o.width.mm())
                 ),
             },
+            ElementBody::FamilyInstance(_)
+                if matches!(e.category, Category::Doors | Category::Windows) =>
+            {
+                use ferro_core::model::family::keys as fk;
+                use ferro_core::model::family_type::length_by_key;
+                let height = length_by_key(doc, e, fk::HEIGHT).unwrap_or(0.0);
+                let width = length_by_key(doc, e, fk::WIDTH).unwrap_or(0.0);
+                let (class, kind) = if e.category == Category::Doors {
+                    ("IFCDOOR", ".DOOR.")
+                } else {
+                    ("IFCWINDOW", ".WINDOW.")
+                };
+                format!(
+                    "{class}({guid},$,{name},$,$,#{pl},#{shape},$,{},{},{kind},$,$)",
+                    f(height),
+                    f(width)
+                )
+            }
+            ElementBody::Column(_) => {
+                format!("IFCCOLUMN({guid},$,{name},$,$,#{pl},#{shape},$,.COLUMN.)")
+            }
+            // `BeamUsage::Beam`; a brace (wave C) refines to IfcMember (ADR 0015 §3).
+            ElementBody::Beam(_) => {
+                format!("IFCBEAM({guid},$,{name},$,$,#{pl},#{shape},$,.BEAM.)")
+            }
+            // Foundations (ADR 0015 §3): footings refine to their
+            // PredefinedType, a foundation slab is a base slab.
+            ElementBody::Foundation(fd) => match fd.kind {
+                FoundationKind::Isolated => {
+                    format!("IFCFOOTING({guid},$,{name},$,$,#{pl},#{shape},$,.PAD_FOOTING.)")
+                }
+                FoundationKind::Wall => {
+                    format!("IFCFOOTING({guid},$,{name},$,$,#{pl},#{shape},$,.STRIP_FOOTING.)")
+                }
+                FoundationKind::Slab => {
+                    format!("IFCSLAB({guid},$,{name},$,$,#{pl},#{shape},$,.BASESLAB.)")
+                }
+            },
+            ElementBody::Roof(r) => envelope::roof_entity(&guid, &name, pl, r),
+            ElementBody::Ceiling(_) => {
+                format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)")
+            }
+            ElementBody::Stair(st) => {
+                // The flights, landings and stringers carry the geometry
+                // (aggregated below, ADR 0015 §3).
+                let kind = stair_predefined_type(st);
+                format!("IFCSTAIR({guid},$,{name},$,$,#{pl},$,$,{kind})")
+            }
+            ElementBody::Railing(_) => {
+                format!("IFCRAILING({guid},$,{name},$,$,#{pl},#{shape},$,.GUARDRAIL.)")
+            }
+            ElementBody::Room(rm) => format!(
+                "IFCSPACE({guid},$,{},$,$,#{pl},#{shape},{name},.ELEMENT.,.SPACE.,$)",
+                s(&rm.number)
+            ),
+            _ if mep::entity(doc, e, &guid, &name, pl, shape).is_some() => {
+                mep::entity(doc, e, &guid, &name, pl, shape).unwrap_or_default()
+            }
             _ => {
                 let class = e.category.ifc_class().to_uppercase();
                 match class.as_str() {
@@ -723,6 +791,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                     "IFCSLAB" => format!("IFCSLAB({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCROOF" => format!("IFCROOF({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCCOLUMN" => format!("IFCCOLUMN({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
+                    "IFCBEAM" => format!("IFCBEAM({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCFURNITURE" => format!("IFCFURNITURE({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
                     "IFCCOVERING" => format!("IFCCOVERING({guid},$,{name},$,$,#{pl},#{shape},$,.CEILING.)"),
                     _ => format!("IFCBUILDINGELEMENTPROXY({guid},$,{name},$,$,#{pl},#{shape},$,.NOTDEFINED.)"),
@@ -731,11 +800,14 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         };
         let entity_class = entity.split('(').next().unwrap_or_default().to_string();
         let id = w.add(entity);
+        if matches!(e.body, ElementBody::Roof(_)) {
+            envelope::roof_parts(&mut w, doc, e, id, body_ctx, Some(style))?;
+        }
         ifc_of.insert(e.id, id);
         class_of.insert(e.id, entity_class.clone());
-        let host_container = match &e.body {
-            ElementBody::Opening(_) => e.host_id.and_then(|h| doc.get(h)).and_then(container),
-            _ => container(e),
+        let host_container = match opening_kind(doc, e) {
+            Some(_) => e.host_id.and_then(|h| doc.get(h)).and_then(container),
+            None => container(e),
         };
         contained.entry(host_container).or_default().push(id);
         if let Some(t) = e.type_id.filter(|t| type_of.contains_key(t)) {
@@ -780,7 +852,57 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 "Qto_SlabBaseQuantities",
                 vec![("Depth", lenp(keys::THICKNESS))],
             ),
+            ElementBody::Roof(_) => ("Qto_RoofBaseQuantities", vec![]),
+            ElementBody::Ceiling(_) => (
+                "Qto_CoveringBaseQuantities",
+                vec![("Width", lenp(keys::THICKNESS))],
+            ),
+            // Profile elements (ADR 0015 §5): axis length.
+            ElementBody::Column(c) => (
+                "Qto_ColumnBaseQuantities",
+                vec![(
+                    "Length",
+                    ferro_core::model::column::column_axis(doc, e, c)
+                        .ok()
+                        .map(|(a, b)| a.distance_to(b)),
+                )],
+            ),
+            ElementBody::Beam(b) => (
+                "Qto_BeamBaseQuantities",
+                vec![("Length", Some(b.curve.length()))],
+            ),
+            ElementBody::Foundation(fd) => {
+                let depth = g.bounding_box().map(|bb| bb.max.z - bb.min.z);
+                if fd.kind == FoundationKind::Slab {
+                    ("Qto_SlabBaseQuantities", vec![("Depth", depth)])
+                } else {
+                    ("Qto_FootingBaseQuantities", vec![("Height", depth)])
+                }
+            }
+            // MEP curves (ADR 0019 §10): length between the effective ends.
+            ElementBody::MepCurve(c) => (
+                mep::qto_name(e.category),
+                vec![(
+                    "Length",
+                    Some({
+                        let (ends, _) = ferro_core::model::mep::curve::effective_ends(doc, e, c);
+                        ends[0].distance_to(ends[1])
+                    }),
+                )],
+            ),
             _ => ("", vec![]),
+        };
+        // Profile elements carry no volume parameter: the body gives it.
+        let volume = match &e.body {
+            ElementBody::Column(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Foundation(_)
+            | ElementBody::MepCurve(_)
+                if g.is_closed() =>
+            {
+                Some(g.volume() / 1e9)
+            }
+            _ => volume,
         };
         if !qto.is_empty() {
             for (n, v) in measures {
@@ -807,8 +929,13 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 ));
             }
         }
-        // Layer usage on the wall / slab instance.
-        if let Some((_, ls)) = e.type_id.and_then(|t| type_of.get(&t)) {
+        // Layer usage on the wall / slab instance (a roof's layers are on its
+        // type: its geometry is in the aggregated slabs).
+        if let Some((_, ls)) = e
+            .type_id
+            .and_then(|t| type_of.get(&t))
+            .filter(|_| !matches!(e.body, ElementBody::Roof(_)))
+        {
             let (dir, offset) = match &e.body {
                 ElementBody::Wall(wl) => {
                     let off = generate::wall_layout(doc, e, wl)
@@ -829,13 +956,18 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         }
     }
 
+    // Grids (ADR 0015 §5): one `IfcGrid` holding every grid as an
+    // `IfcGridAxis`; axes running more along Y are U axes, the rest V axes.
+    grids(&mut w, doc, body_ctx, &mut contained);
+    // MEP ports, port connections and systems (ADR 0019 §10).
+    mep::write(&mut w, doc, &ifc_of, building);
+
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
-        let ElementBody::Opening(o) = &e.body else {
+        let Some(o) = opening_size(doc, e) else {
             continue;
         };
-        let (Some(&fill), Some(host)) = (ifc_of.get(&e.id), e.host_id.and_then(|h| doc.get(h)))
-        else {
+        let (Some(&fill), Some(host)) = (ifc_of.get(&e.id), o.host.and_then(|h| doc.get(h))) else {
             continue;
         };
         let Some(&wall) = ifc_of.get(&host.id) else {
@@ -851,8 +983,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             continue;
         };
         // Box through the wall: origin at the opening's lower exterior-left corner.
-        let a = st + d * (o.position.mm() - o.width.mm() * 0.5) + n * (lay.ext + 1.0);
-        let p = w.point(a.x, a.y, lay.z0 + o.sill.mm());
+        let a = st + d * (o.position - o.width * 0.5) + n * (lay.ext + 1.0);
+        let p = w.point(a.x, a.y, lay.z0 + o.sill);
         let zdir = w.dir(0.0, 0.0, 1.0);
         let xdir = w.dir(d.x, d.y, 0.0);
         let ax = w.add(format!("IFCAXIS2PLACEMENT3D(#{p},#{zdir},#{xdir})"));
@@ -862,15 +994,15 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         let depth = lay.thickness() + 2.0;
         let prof = w.add(format!(
             "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{ax2},{},{})",
-            f(o.width.mm()),
+            f(o.width),
             f(depth)
         ));
         // The rectangle is centred on its placement: shift by half sizes.
-        let centre = w.point(o.width.mm() * 0.5, -depth * 0.5, 0.0);
+        let centre = w.point(o.width * 0.5, -depth * 0.5, 0.0);
         let solid_ax = w.add(format!("IFCAXIS2PLACEMENT3D(#{centre},$,$)"));
         let solid = w.add(format!(
             "IFCEXTRUDEDAREASOLID(#{prof},#{solid_ax},#{zdir},{})",
-            f(o.height.mm())
+            f(o.height)
         ));
         let rep = w.add(format!(
             "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','SweptSolid',(#{solid}))"
@@ -988,6 +1120,82 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         ));
     }
 
+    // Stairs (ADR 0015 §3): each flight, landing and stringer is a product
+    // with its own body, aggregated by the IfcStair. Rooms: one
+    // IfcRelSpaceBoundary per exported bounding element (derived).
+    for e in doc.elements() {
+        let Some(&whole) = ifc_of.get(&e.id) else {
+            continue;
+        };
+        match &e.body {
+            ElementBody::Stair(st) => {
+                let Ok(lay) = ferro_core::model::stair::stair_layout(doc, e, st) else {
+                    continue;
+                };
+                let mut parts = Vec::new();
+                for (k, (part, body)) in ferro_core::model::stair::stair_parts(doc, e, &lay)
+                    .into_iter()
+                    .enumerate()
+                {
+                    let Some(shape) = tessellated_shape(&mut w, body_ctx, &body)? else {
+                        continue;
+                    };
+                    let pl = w.placement(None, 0.0);
+                    let guid = s(&derived(&format!("stairpart:{}:{k}", e.uid)));
+                    use ferro_core::model::stair::StairPart;
+                    parts.push(w.add(match part {
+                        StairPart::Run(i) => {
+                            let r = &lay.runs[i];
+                            format!(
+                                "IFCSTAIRFLIGHT({guid},$,{},$,$,#{pl},#{shape},$,{},{},{},{},{})",
+                                s(&format!("Run {}", i + 1)),
+                                r.risers,
+                                r.risers.saturating_sub(1),
+                                f(lay.riser_height),
+                                f(r.tread),
+                                if r.centre.len() == 2 {
+                                    ".STRAIGHT."
+                                } else {
+                                    ".CURVED."
+                                }
+                            )
+                        }
+                        StairPart::Landing(i) => format!(
+                            "IFCSLAB({guid},$,{},$,$,#{pl},#{shape},$,.LANDING.)",
+                            s(&format!("Landing {}", i + 1))
+                        ),
+                        StairPart::Stringer(i, right) => format!(
+                            "IFCMEMBER({guid},$,{},$,$,#{pl},#{shape},$,.STRINGER.)",
+                            s(&format!(
+                                "Stringer {} {}",
+                                i + 1,
+                                if right { "right" } else { "left" }
+                            ))
+                        ),
+                    }));
+                }
+                if !parts.is_empty() {
+                    w.add(format!(
+                        "IFCRELAGGREGATES({},$,$,$,#{whole},({}))",
+                        s(&derived(&format!("stairparts:{}", e.uid))),
+                        ids(&parts)
+                    ));
+                }
+            }
+            ElementBody::Room(_) => {
+                for b in ferro_core::model::room::room_bounds(doc, e.id) {
+                    let Some(&el) = ifc_of.get(&b) else { continue };
+                    let uid = doc.get(b).map(|x| x.uid).unwrap_or(Uid(0));
+                    w.add(format!(
+                        "IFCRELSPACEBOUNDARY({},$,$,$,#{whole},#{el},$,.PHYSICAL.,.NOTDEFINED.)",
+                        s(&derived(&format!("bounds:{}:{uid}", e.uid)))
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+
     for (t, elems) in &by_type {
         let (it, _) = type_of[t];
         let uid = doc.get(*t).map(|e| e.uid).unwrap_or(Uid(0));
@@ -1032,6 +1240,75 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
 /// `Pset_<Class>Common.Status` (IFC4 `PEnum_ElementStatus`) of an element
 /// in the export phase. Classes whose common property set has no `Status`
 /// (furniture) get none.
+/// Write the document's grids as one `IfcGrid` (ADR 0015 §5), contained in
+/// the building. Each grid is an `IfcGridAxis` tagged with its name, its
+/// curve a polyline in plan (arcs tessellated). Axes running more along Y
+/// are U axes, the others V axes; an empty side is written as `$`.
+fn grids(
+    w: &mut Writer,
+    doc: &Document,
+    ctx: usize,
+    contained: &mut HashMap<Option<ElementId>, Vec<usize>>,
+) {
+    let mut u_axes = Vec::new();
+    let mut v_axes = Vec::new();
+    let mut curves = Vec::new();
+    for e in doc.elements() {
+        let ElementBody::Grid(g) = &e.body else {
+            continue;
+        };
+        let mut pts: Vec<ferro_core::Point3> = Vec::new();
+        for c in &g.curves {
+            for p in c.tessellate() {
+                if pts.last().is_none_or(|q| !q.is_almost_equal(p)) {
+                    pts.push(p);
+                }
+            }
+        }
+        let (Some(a), Some(b)) = (pts.first().copied(), pts.last().copied()) else {
+            continue;
+        };
+        if pts.len() < 2 {
+            continue;
+        }
+        let pids: Vec<usize> = pts
+            .iter()
+            .map(|p| w.add(format!("IFCCARTESIANPOINT(({},{}))", f(p.x), f(p.y))))
+            .collect();
+        let line = w.add(format!("IFCPOLYLINE(({}))", ids(&pids)));
+        curves.push(line);
+        let axis = w.add(format!("IFCGRIDAXIS({},#{line},.T.)", s(&e.label())));
+        if (b.y - a.y).abs() > (b.x - a.x).abs() {
+            u_axes.push(axis);
+        } else {
+            v_axes.push(axis);
+        }
+    }
+    if curves.is_empty() {
+        return;
+    }
+    let set = |v: &[usize]| {
+        if v.is_empty() {
+            "$".to_string()
+        } else {
+            format!("({})", ids(v))
+        }
+    };
+    let cs = w.add(format!("IFCGEOMETRICCURVESET(({}))", ids(&curves)));
+    let rep = w.add(format!(
+        "IFCSHAPEREPRESENTATION(#{ctx},'FootPrint','GeometricCurveSet',(#{cs}))"
+    ));
+    let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
+    let pl = w.placement(None, 0.0);
+    let grid = w.add(format!(
+        "IFCGRID({},$,'Grids',$,$,#{pl},#{shape},{},{},$,.RECTANGULAR.)",
+        s(&derived("grids")),
+        set(&u_axes),
+        set(&v_axes)
+    ));
+    contained.entry(None).or_default().push(grid);
+}
+
 fn status_pset(
     w: &mut Writer,
     e: &Element,
@@ -1046,6 +1323,7 @@ fn status_pset(
         "IFCWINDOW" => "Pset_WindowCommon",
         "IFCROOF" => "Pset_RoofCommon",
         "IFCCOLUMN" => "Pset_ColumnCommon",
+        "IFCBEAM" => "Pset_BeamCommon",
         "IFCCOVERING" => "Pset_CoveringCommon",
         "IFCBUILDINGELEMENTPROXY" => "Pset_BuildingElementProxyCommon",
         _ => return,
@@ -1068,8 +1346,58 @@ fn status_pset(
     ));
 }
 
+/// IFC4 `IfcStairTypeEnum` of a stair from its runs.
+fn stair_predefined_type(st: &ferro_core::model::Stair) -> &'static str {
+    let curved = st.runs.iter().any(|r| {
+        r.path
+            .iter()
+            .any(|c| !matches!(c, ferro_core::geom::Curve::Line(_)))
+    });
+    match (st.runs.len(), curved) {
+        (1, true) => ".SPIRAL_STAIR.",
+        (1, false) => ".STRAIGHT_RUN_STAIR.",
+        (2, false) => ".TWO_STRAIGHT_RUN_STAIR.",
+        _ => ".NOTDEFINED.",
+    }
+}
+
+/// A body as an `IfcProductDefinitionShape` with one triangulated face
+/// set; `None` for an empty body.
+fn tessellated_shape(
+    w: &mut Writer,
+    body_ctx: usize,
+    body: &ferro_core::topo::Body,
+) -> Result<Option<usize>, IoError> {
+    let mesh = body_mesh(body).map_err(|err| IoError::new("ferro.io.mesh", err.to_string()))?;
+    if mesh.indices.is_empty() {
+        return Ok(None);
+    }
+    let pts: Vec<String> = mesh
+        .positions
+        .iter()
+        .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
+        .collect();
+    let tris: Vec<String> = mesh
+        .indices
+        .iter()
+        .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
+        .collect();
+    let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+    let closed = if body.is_closed() { ".T." } else { ".F." };
+    let faces = w.add(format!(
+        "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
+        tris.join(",")
+    ));
+    let rep = w.add(format!(
+        "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','Tessellation',(#{faces}))"
+    ));
+    Ok(Some(
+        w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))")),
+    ))
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
     use ferro_core::Session;
@@ -1123,6 +1451,125 @@ mod tests {
     }
 
     #[test]
+    fn structural_categories_export_their_classes() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let out = s
+            .execute(
+                AnyCommand::from_tool(
+                    "create_box",
+                    &json!({"origin": {"x": 50000.0, "y": 0.0, "z": 0.0}, "width": 4000.0, "depth": 300.0, "height": 500.0, "name": "B1"}),
+                )
+                .unwrap(),
+                &user,
+            )
+            .unwrap();
+        let beam = out.output["element"].clone();
+        s.execute(
+            AnyCommand::from_tool(
+                "set_category",
+                &json!({"element": beam, "category": "structural_framing"}),
+            )
+            .unwrap(),
+            &user,
+        )
+        .unwrap();
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(text.contains("IFCBEAM("), "beam class");
+        assert!(text.contains("'B1'"));
+    }
+
+    /// ADR 0015 §3 / §5: footings export as `IfcFooting` with their
+    /// PredefinedType and a foundation slab as an `IfcSlab` `BASESLAB`, with
+    /// quantities.
+    #[test]
+    fn foundations_export_as_footings_and_base_slabs() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let wall = s
+            .doc()
+            .elements()
+            .find(|e| e.as_wall().is_some())
+            .map(|e| e.id)
+            .expect("a wall");
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        };
+        run(
+            "create_foundation",
+            json!({"kind": "isolated", "location": {"x": 50000, "y": 0, "z": 0}, "name": "F1"}),
+        );
+        run("create_foundation", json!({"kind": "wall", "wall": wall}));
+        run(
+            "create_foundation",
+            json!({"kind": "slab", "outline": [{"x": 60000, "y": 0, "z": 0}, {"x": 64000, "y": 0, "z": 0}, {"x": 64000, "y": 3000, "z": 0}]}),
+        );
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(text.contains(".PAD_FOOTING.)"), "pad footing");
+        assert!(text.contains(".STRIP_FOOTING.)"), "strip footing");
+        assert!(text.contains(".BASESLAB.)"), "base slab");
+        assert!(text.contains("'Qto_FootingBaseQuantities'"));
+        assert!(text.contains("'F1'"));
+    }
+
+    /// ADR 0015 §5 (WP4): columns, beams with their quantities, grids as
+    /// one `IfcGrid`; reference planes are not exported.
+    #[test]
+    fn columns_beams_and_grids_export() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        };
+        run(
+            "create_column",
+            json!({"location": {"x": 50000, "y": 0, "z": 0}, "height": 3000, "category": "structural_columns", "name": "C1"}),
+        );
+        run(
+            "create_beam",
+            json!({"start": {"x": 50000, "y": 0, "z": 3000}, "end": {"x": 56000, "y": 0, "z": 3000}, "name": "B1"}),
+        );
+        for (a, b) in [
+            ((0, 0), (0, 9000)),
+            ((6000, 0), (6000, 9000)),
+            ((0, 0), (9000, 0)),
+        ] {
+            run(
+                "create_grid",
+                json!({"start": {"x": a.0, "y": a.1, "z": 0}, "end": {"x": b.0, "y": b.1, "z": 0}}),
+            );
+        }
+        run(
+            "create_reference_plane",
+            json!({"origin": {"x": 0, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}, "name": "RP-X"}),
+        );
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(
+            text.contains("IFCCOLUMN(") && text.contains(".COLUMN.)"),
+            "column"
+        );
+        assert!(text.contains("'C1'"));
+        assert!(
+            text.contains("IFCBEAM(") && text.contains(".BEAM.)"),
+            "beam"
+        );
+        assert!(
+            text.contains("'Qto_ColumnBaseQuantities'")
+                && text.contains("'Qto_BeamBaseQuantities'")
+        );
+        assert!(
+            text.contains("IFCQUANTITYLENGTH('Length',$,$,6000.,$)"),
+            "beam length"
+        );
+        assert_eq!(text.matches("IFCGRIDAXIS(").count(), 3);
+        assert_eq!(text.matches("IFCGRID(").count(), 1);
+        assert!(text.contains("IFCGRIDAXIS('1',") && text.contains("IFCGRIDAXIS('3',"));
+        assert!(!text.contains("RP-X"), "reference planes are not exported");
+    }
+
+    #[test]
     fn views_are_not_exported() {
         let plain = export_ifc(house().doc(), None).unwrap();
         let mut s = house();
@@ -1145,10 +1592,16 @@ mod tests {
         let plain = export_ifc(house().doc(), None).unwrap();
         assert!(!plain.contains("'Status'"), "no phases, no status");
         let mut s = house();
+        let form = s
+            .doc()
+            .elements()
+            .find(|e| e.as_form().is_some())
+            .unwrap()
+            .id;
         for (els, st) in [
             (json!([5]), "demolish"),
             (json!([6]), "new"),
-            (json!([12]), "existing"),
+            (json!([form]), "existing"),
         ] {
             s.execute(
                 AnyCommand::from_tool(
@@ -1170,6 +1623,14 @@ mod tests {
                 "{v}"
             );
         }
+        // The door on the demolished wall 5 still voids and fills it.
+        for class in [
+            "=IFCOPENINGELEMENT(",
+            "=IFCRELVOIDSELEMENT(",
+            "=IFCRELFILLSELEMENT(",
+        ] {
+            assert_eq!(ifc.matches(class).count(), 2, "{class}");
+        }
         assert!(ifc.contains("'Pset_WallCommon'"));
         assert!(ifc.contains("'Pset_BuildingElementProxyCommon'"));
         // In the Existing phase the new wall is not built yet: left out.
@@ -1182,6 +1643,168 @@ mod tests {
         assert_eq!(export_ifc_phase(doc, Some(phases[1]), None).unwrap(), ifc);
         // Deterministic.
         assert_eq!(export_ifc(doc, None).unwrap(), ifc);
+    }
+
+    /// `#n=...;` lines of an IFC text by entity number.
+    fn entities(ifc: &str) -> std::collections::HashMap<usize, &str> {
+        ifc.lines()
+            .filter_map(|l| {
+                let (n, rest) = l.strip_prefix('#')?.split_once('=')?;
+                Some((n.parse().ok()?, rest))
+            })
+            .collect()
+    }
+
+    /// The `#n` references in an entity's arguments, in order.
+    fn refs(entity: &str) -> Vec<usize> {
+        entity
+            .split('#')
+            .skip(1)
+            .filter_map(|t| {
+                let d: String = t.chars().take_while(char::is_ascii_digit).collect();
+                d.parse().ok()
+            })
+            .collect()
+    }
+
+    /// The origin of the `IfcOpeningElement` derived from `uid` (mm).
+    fn opening_origin(ifc: &str, uid: Uid) -> [f64; 3] {
+        let ent = entities(ifc);
+        let guid = derived(&format!("opening:{uid}"));
+        let opening = ent
+            .values()
+            .find(|e| e.starts_with("IFCOPENINGELEMENT(") && e.contains(&guid))
+            .unwrap_or_else(|| panic!("opening of {uid}"));
+        let lp = ent[&refs(opening)[0]];
+        let ax = ent[&refs(lp)[0]];
+        let p = ent[&refs(ax)[0]];
+        let inner = p
+            .trim_start_matches("IFCCARTESIANPOINT((")
+            .trim_end_matches(';')
+            .trim_end_matches("))");
+        let v: Vec<f64> = inner.split(',').map(|t| t.parse().unwrap()).collect();
+        [v[0], v[1], v[2]]
+    }
+
+    /// M7-20.11: a format 9 file (doors and windows were `Opening` bodies,
+    /// now family instances) on walls at 0°, 30°, 45° and 5 km gets one
+    /// void and one fill per door and window, at the wall base plus the sill
+    /// (doors at 0, windows at 900, the option's window at 0).
+    #[test]
+    fn format_9_doors_and_windows_void_and_fill_their_walls() {
+        use ferro_core::model::Combination;
+        let doc = crate::document_from_json(include_str!("../tests/fixtures/openings.v9.fro.json"))
+            .unwrap();
+        let ifc = export_ifc(&doc, None).unwrap();
+        let seen =
+            ferro_core::ops::design_option_commands::resolve(&doc, &Combination::primary(), None)
+                .unwrap();
+        let openings: Vec<_> = seen
+            .elements()
+            .filter_map(|e| opening_size(&seen, e).map(|o| (e, o)))
+            .collect();
+        assert_eq!(openings.len(), 10, "9 in the model, 1 from the option");
+        assert!(openings
+            .iter()
+            .all(|(e, _)| matches!(e.body, ElementBody::FamilyInstance(_))));
+        for class in [
+            "=IFCOPENINGELEMENT(",
+            "=IFCRELVOIDSELEMENT(",
+            "=IFCRELFILLSELEMENT(",
+        ] {
+            assert_eq!(ifc.matches(class).count(), openings.len(), "{class}");
+        }
+        let mut sills = Vec::new();
+        for (e, o) in &openings {
+            let host = seen.get(o.host.unwrap()).unwrap();
+            let lay = generate::wall_layout(&seen, host, host.as_wall().unwrap()).unwrap();
+            let (st, d, _) = lay.frame().unwrap();
+            let [x, y, z] = opening_origin(&ifc, e.uid);
+            assert!((z - (lay.z0 + o.sill)).abs() < 1e-6, "{} sill", e.uid);
+            // The origin is on the opening's left edge, offset across the wall.
+            let left = st + d * (o.position - o.width * 0.5);
+            let along = (x - left.x) * d.x + (y - left.y) * d.y;
+            assert!(along.abs() < 1e-6, "{} position", e.uid);
+            sills.push(o.sill);
+        }
+        assert!(
+            sills.iter().any(|s| s.abs() < 1e-9) && sills.iter().any(|s| (s - 900.0).abs() < 1e-9)
+        );
+        assert!(
+            openings.iter().any(|(_, o)| {
+                let h = seen.get(o.host.unwrap()).unwrap();
+                h.as_wall().is_some_and(|_| {
+                    generate::wall_layout(&seen, h, h.as_wall().unwrap())
+                        .ok()
+                        .and_then(|l| l.frame())
+                        .is_some_and(|(st, _, _)| st.x.hypot(st.y) > 4.0e6)
+                })
+            }),
+            "the 5 km wall has openings"
+        );
+    }
+
+    fn exec(s: &mut Session, name: &str, args: serde_json::Value) -> serde_json::Value {
+        s.execute(
+            AnyCommand::from_tool(name, &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+        .output["element"]
+            .clone()
+    }
+
+    #[test]
+    fn stairs_railings_and_rooms_export_their_classes() {
+        let mut s = house();
+        let st = exec(
+            &mut s,
+            "create_stair",
+            json!({"runs": [
+                {"start": {"x": 20000.0, "y": 0.0, "z": 0.0}, "end": {"x": 22000.0, "y": 0.0, "z": 0.0}},
+                {"start": {"x": 22600.0, "y": 600.0, "z": 0.0}, "end": {"x": 22600.0, "y": 2600.0, "z": 0.0}}],
+                "height": 3000}),
+        );
+        exec(&mut s, "create_railing", json!({"host": st}));
+        exec(
+            &mut s,
+            "create_room_separation_lines",
+            json!({"points": [{"x": 30000.0, "y": 0.0, "z": 0.0}, {"x": 34000.0, "y": 0.0, "z": 0.0}, {"x": 34000.0, "y": 3000.0, "z": 0.0}, {"x": 30000.0, "y": 3000.0, "z": 0.0}], "closed": true}),
+        );
+        exec(
+            &mut s,
+            "create_room",
+            json!({"point": {"x": 32000.0, "y": 1500.0, "z": 0.0}, "number": "007", "name": "Lab"}),
+        );
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert!(ifc.contains(".TWO_STRAIGHT_RUN_STAIR."));
+        assert_eq!(ifc.matches("IFCSTAIRFLIGHT(").count(), 2);
+        assert!(ifc.contains(".LANDING.)"));
+        assert!(ifc.contains("IFCRAILING("));
+        assert!(ifc.contains("IFCSPACE(") && ifc.contains("'007'") && ifc.contains("'Lab'"));
+        // Separation lines are not products: no boundary rows.
+        assert!(!ifc.contains("IFCRELSPACEBOUNDARY("));
+        let stair = ifc
+            .lines()
+            .find(|x| x.contains("IFCSTAIR("))
+            .and_then(|x| x.split('=').next())
+            .unwrap()
+            .to_string();
+        assert!(ifc
+            .lines()
+            .any(|x| x.contains("IFCRELAGGREGATES(") && x.contains(&format!("{stair},("))));
+    }
+
+    #[test]
+    fn rooms_bounded_by_walls_get_space_boundaries() {
+        let mut s = house();
+        exec(
+            &mut s,
+            "create_room",
+            json!({"point": {"x": 1000.0, "y": 1000.0, "z": 0.0}, "level": 1}),
+        );
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert_eq!(ifc.matches("IFCRELSPACEBOUNDARY(").count(), 4);
     }
 
     #[test]
@@ -1361,6 +1984,8 @@ mod tests {
         assert_eq!(ifc.matches("=IFCDOOR(").count(), 1);
         assert_eq!(ifc.matches("=IFCWINDOW(").count(), 1);
         assert_eq!(ifc.matches("=IFCOPENINGELEMENT(").count(), 2);
+        assert_eq!(ifc.matches("=IFCRELVOIDSELEMENT(").count(), 2);
+        assert_eq!(ifc.matches("=IFCRELFILLSELEMENT(").count(), 2);
         assert_eq!(ifc.matches("=IFCBUILDINGELEMENTPROXY(").count(), 1);
         assert!(ifc.contains("Qto_WallBaseQuantities"));
         assert!(ifc.contains("IFCMATERIAL('G\\X2\\1EA1\\X0\\ch'"));
@@ -1466,5 +2091,59 @@ mod tests {
         assert!((v - 1.0 / (0.13 + 0.2 / 0.77 + 0.04)).abs() < 1e-9);
         assert!(ifc.contains("'Pset_WallCommon'"));
         assert!(ifc.contains(".THERMALTRANSMITTANCEUNIT."));
+    }
+
+    /// ADR 0019 §10: segments and fittings by class, ports nested in their
+    /// elements and connected by rows, a system grouping its members; the
+    /// export is repeatable and port GlobalIds survive unrelated edits.
+    #[test]
+    fn ifc_mep_segments_fittings_ports_and_systems() {
+        let mut s = house();
+        let st = exec(
+            &mut s,
+            "create_mep_system_type",
+            json!({"name": "Cold water", "classification": "domestic_cold_water"}),
+        );
+        let run = s
+            .execute(
+                AnyCommand::from_tool(
+                    "create_pipe",
+                    &json!({"points": [{"x": 0, "y": 20000, "z": 2500}, {"x": 3000, "y": 20000, "z": 2500}, {"x": 3000, "y": 23000, "z": 2500}],
+                        "system_type": st}),
+                )
+                .unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap();
+        let pipe = run.output["curves"][0].clone();
+        exec(
+            &mut s,
+            "create_mep_system",
+            json!({"system_type": st, "elements": [pipe]}),
+        );
+        let text = export_ifc(s.doc(), None).unwrap();
+        assert!(text.contains("IFCPIPESEGMENT(") && text.contains(".RIGIDSEGMENT."));
+        assert!(text.contains("IFCPIPEFITTING(") && text.contains(".BEND."));
+        assert_eq!(text.matches("IFCDISTRIBUTIONPORT(").count(), 6);
+        assert_eq!(text.matches("IFCRELCONNECTSPORTS(").count(), 2);
+        assert!(text.contains("IFCDISTRIBUTIONSYSTEM(") && text.contains(".DOMESTICCOLDWATER."));
+        assert!(
+            text.contains("IFCRELASSIGNSTOGROUP(") && text.contains("IFCRELSERVICESBUILDINGS(")
+        );
+        assert!(text.contains("'Qto_PipeSegmentBaseQuantities'"));
+        assert_eq!(export_ifc(s.doc(), None).unwrap(), text, "repeatable");
+        let ports = |t: &str| -> Vec<String> {
+            t.lines()
+                .filter(|l| l.contains("IFCDISTRIBUTIONPORT("))
+                .map(|l| l.split('\'').nth(1).unwrap_or_default().to_string())
+                .collect()
+        };
+        let before = ports(&text);
+        exec(
+            &mut s,
+            "create_box",
+            json!({"origin": {"x": 90000, "y": 0, "z": 0}, "width": 500, "depth": 500, "height": 500}),
+        );
+        assert_eq!(ports(&export_ifc(s.doc(), None).unwrap()), before);
     }
 }

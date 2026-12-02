@@ -1,0 +1,73 @@
+# interop
+
+Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
+
+## Owns
+- `crates/ferro-io/**`
+- `crates/ferro-revit/**`
+- `crates/ferro-ffi/**`
+- `revit-addin/**`
+- Since ADR 0019: IFC distribution ports (`IfcDistributionPort`, `IfcRelConnectsPorts`), systems (`IfcDistributionSystem` / `IfcDistributionCircuit`) and the Revit MEP mapping (`Pipe` / `Duct` / `CableTray` / `Conduit` / flex, fittings, `Connector.ConnectTo`, system types).
+- `crates/ferro-worksharing/**` (central folder, change sets, ownership, sync, history; ADR 0020 §7, from M7-15.2)
+
+## Read first
+- Foundation 06 §6.1, §6.3 and §6.4.
+- D-13, D-21, D-56…D-58, D-75.
+- ADR 0002, ADR 0004 §1.5 and §1.6, ADR 0006 (exports of combinations), ADR 0020 (worksharing: §4 central, §5 change set, §10 mapping).
+- [`revit-addin/README.md`](../../revit-addin/README.md).
+
+## Rules
+- Unit conversion happens only here. Feet and Revit names live in `ferro-revit`.
+- The C# add-in holds no geometry or mapping logic. The planner decides, and FNV-1a signatures keep the add-in stateless.
+- The IFC GlobalId is the element `Uid`.
+- A central is a folder written by temp file + atomic rename and exclusive create; never open a `.fro` from several machines (ADR 0020 §4.1).
+- The change format is a wire format from M7-15.2 on: its paths are stable strings.
+- Exports are deterministic: exporting twice gives the same output, and `ferro-cli check` tests this.
+- When a new saved field would be dropped or refused by an older reader:
+  - bump `FORMAT_VERSION`;
+  - add a migration step, tested on saved fixtures.
+
+  A newer file than the reader knows is refused with `ferro.io.version`.
+- File keys are never renamed.
+- An element that cannot be sent gets an explicit warning code (`ferro.revit.cut_not_sent`, `ferro.revit.join_not_sent`). Never drop it silently.
+- Generated and snapshot files use LF.
+
+## Never
+- Put a local `ElementId` or local id in any exported identifier.
+- Export voids or views to IFC.
+- Delete types on the Revit side.
+
+## Lessons
+- M5-27.4, M5-22.3: bump the format even when nothing breaks. Format 6 readers would silently drop `pinned`, so format 7 is a no-op bump. Format 5 was the same.
+- M5-15.9 (open): an unnamed element exports the IFC `Name` `"walls #<local id>"`, which changes when ids are renumbered on load. Use the uid.
+- 2d8081c, 7251a65: Windows CRLF broke snapshots and generated files. Pin LF and compare without CR.
+- M3: the add-in is compiled in CI but has never run inside Revit. Floors are recreated, not sketch-edited. Revit 2024 and older need a .NET 4.8 target.
+- M5-24.3: IFC site angles use compound degrees: −33.87° is `(-33,-52,-12,0)`. Test negative values.
+- M5-5.6: IFC and Revit exports of a design-option combination must pass the session's kernel, or the cuts vanish.
+- M7-20.4 (format 10, openings → Basic Door / Basic Window instances):
+  - A step that rewrites elements must also rewrite design option layers: they hold whole elements (`/elements/<uid>`) and field edits (`/elements/<uid>/body/width`) in the change format.
+  - Elements a step adds get `Uid::from_name` uids, so the same file always migrates to the same bytes.
+  - Derived data of rewritten elements is filled after assembly (`migrate::after_load`) for those elements only. A full regeneration without a kernel would drop the `cut` rows of walls.
+  - A value equal to 0 is not a value equal to the default. Basic Window's offset defaults to 900, so a window with sill 0 must store `ferro.family.offset` = 0. Omit a value only when it equals the family default (found by bim-model in M7-20.3).
+  - Opening a `.fro` rewrites SQLite header bytes (WAL). A test that a failed load left the file alone compares the data, not the bytes.
+  - Doors and windows are no longer `ElementBody::Opening`. Every reader that matched on `Opening` silently lost them: the IFC writer kept `IfcDoor` / `IfcWindow` but dropped their `IfcOpeningElement`, `IfcRelVoidsElement` and `IfcRelFillsElement`. Read doors and windows only through `model::opening::{opening_kind, opening_size}`, and test the void and fill counts, not just the door count. Test fixtures must look up ids (`create_opening` now adds family and type elements, so later ids shift).
+- M5-6.1 (found on `m7/wave5`): after M7-20.4, `create_opening` makes a door `FamilyInstance`, but `ferro-revit` import still matched only `ElementBody::Opening`. Every re-import re-sent the doors as changed, and a door deleted in Revit stayed in Ferro. Read doors and windows through `model::opening::{opening_kind, opening_size}`, never by body. Run `cargo test -p ferro-revit` after any format migration.
+
+## Interfaces
+- [bim-model](bim-model.md): every new field or element.
+- [families](families.md): `.ffa`, family instances.
+- [ai-agents](ai-agents.md): the Ferro Link tools `revit_plan` and `revit_import`.
+- [qa-release](qa-release.md): the CI revit-addin job.
+
+## Done
+- [ ] Round-trip test, plus a migration fixture if the format changed.
+- [ ] Two exports are byte-identical.
+- [ ] IfcOpenShell validation for IFC changes.
+- [ ] The add-in builds.
+
+## Verify
+```
+cargo test -p ferro-io --test roundtrip
+cargo test -p ferro-revit
+dotnet build revit-addin/FerroRevit.csproj -c Release
+```

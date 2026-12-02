@@ -46,6 +46,68 @@ struct Fx {
     cut: ElementId,
     /// 500 mm cube inside `bx` (an intersection operand).
     inner: ElementId,
+    /// A loaded table family (furniture, level-based), its type "1200" and
+    /// an instance on L1 at (40 m, 0); a Basic Door instance in `wall2`.
+    fam: ElementId,
+    fam_type: ElementId,
+    fam_inst: ElementId,
+    door_inst: ElementId,
+    /// Structural column type "HEB 300" and a column of it at (40 m, 0) on
+    /// L1 up to L2.
+    ct: ElementId,
+    col: ElementId,
+    /// Beam type "IPE 300" and a beam (40 m, 0) → (46 m, 0) on L2.
+    bt: ElementId,
+    beam: ElementId,
+    /// Grid "1" along x = 40 m and reference plane "RP" (normal +X).
+    grid: ElementId,
+    rp: ElementId,
+    /// Roof type "Roof 250" and a hip roof on L2 over the walls (300 mm
+    /// overhang).
+    rt: ElementId,
+    roof: ElementId,
+    /// A gable roof by extrusion at (40 m, 0, 0) on L1.
+    xroof: ElementId,
+    /// Ceiling type "Board 20" and a ceiling 2700 above L1 over the walls.
+    ceil_t: ElementId,
+    ceiling: ElementId,
+    /// Straight stair at (40 m, 5 m) from L1 to L2.
+    stair: ElementId,
+    /// Railing on the left of `stair`.
+    railing: ElementId,
+    /// Room in the corner of `wall` / `wall2`, closed by `sep_lines`.
+    room: ElementId,
+    sep_lines: Vec<ElementId>,
+    /// Worksets "Workset1" (default, holds the model) and "Shell" (empty).
+    ws: ElementId,
+    ws2: ElementId,
+    /// Text note "Note" in `view` (default "2.5 mm" type).
+    text: ElementId,
+    /// Model dimension from `wall`'s location start to its end.
+    dim: ElementId,
+    /// Tag on `door` in `view` (default "Doors Tag" type).
+    tag: ElementId,
+    /// Model curve along `wall2`'s location line (ADR 0014 §4.1).
+    mc: ElementId,
+    /// Model curve crossing `mc` at (6000, 2000) (curve edit cutters).
+    mc2: ElementId,
+    /// Model curve from `mc`'s end, (6000, 4000) to (7000, 4000).
+    mc3: ElementId,
+    /// Isolated footing on `l1` (default type).
+    pad: ElementId,
+    /// MEP (ADR 0019), apart at y = 60 m: an L pipe run `pipe` → `pipe2`
+    /// with its elbow, a sanitary system type and a system seeded by
+    /// `pipe`; a duct, a cable tray, a conduit, a flex pipe starting at
+    /// `pipe2`'s open end (not connected) and a flex duct.
+    pipe: ElementId,
+    pipe2: ElementId,
+    sys_type: ElementId,
+    system: ElementId,
+    duct: ElementId,
+    tray: ElementId,
+    conduit: ElementId,
+    flex_pipe: ElementId,
+    flex_duct: ElementId,
 }
 
 impl Fx {
@@ -158,6 +220,198 @@ impl Fx {
         );
         let cut = boxed(&mut s, [30_000.0, 0.0, 0.0], 500.0, 500.0, 500.0);
         let inner = boxed(&mut s, [10_500.0, 500.0, 500.0], 500.0, 500.0, 500.0);
+        let o = run(&mut s, "load_family", json!({"family": table_family(1)}));
+        let fam: ElementId = serde_json::from_value(o.output["family"].clone()).expect("family");
+        let fam_type: ElementId =
+            serde_json::from_value(o.output["types"][0].clone()).expect("type");
+        let fam_inst = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": fam_type, "point": p(40_000.0, 0.0, 0.0), "level": l1}),
+        ));
+        // `create_opening` above loaded the built-in Basic Door.
+        let pkg = serde_json::to_value(crate::model::family::basic_door()).expect("door");
+        let o = run(&mut s, "load_family", json!({ "family": pkg }));
+        let door_family: ElementId =
+            serde_json::from_value(o.output["family"].clone()).expect("family");
+        let door_inst = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"family": door_family, "type_name": "900 × 2100",
+                   "point": p(6000.0, 2000.0, 0.0), "host": {"element": wall2}}),
+        ));
+        let ct = id(&run(
+            &mut s,
+            "create_column_type",
+            json!({"name": "HEB 300", "category": "structural_columns",
+                   "profile": {"shape": "i", "h": 300, "b": 300, "tw": 11, "tf": 19}, "material": mat}),
+        ));
+        let col = id(&run(
+            &mut s,
+            "create_column",
+            json!({"location": p(40_000.0, 0.0, 0.0), "level": l1, "top_level": l2,
+                   "category": "structural_columns", "column_type": ct}),
+        ));
+        let bt = id(&run(
+            &mut s,
+            "create_beam_type",
+            json!({"name": "IPE 300", "profile": {"shape": "i", "h": 300, "b": 150, "tw": 7.1, "tf": 10.7}}),
+        ));
+        let beam = id(&run(
+            &mut s,
+            "create_beam",
+            json!({"start": p(40_000.0, 0.0, 0.0), "end": p(46_000.0, 0.0, 0.0), "level": l2, "beam_type": bt}),
+        ));
+        let grid = id(&run(
+            &mut s,
+            "create_grid",
+            json!({"start": p(40_000.0, -5000.0, 0.0), "end": p(40_000.0, 5000.0, 0.0)}),
+        ));
+        let rp = id(&run(
+            &mut s,
+            "create_reference_plane",
+            json!({"origin": p(50_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0), "name": "RP"}),
+        ));
+        let rt = id(&run(
+            &mut s,
+            "create_roof_type",
+            json!({"name": "Roof 250", "thickness": 250, "material": mat}),
+        ));
+        let roof = id(&run(
+            &mut s,
+            "create_roof",
+            json!({"points": [{"x":0,"y":0},{"x":6000,"y":0},{"x":6000,"y":4000},{"x":0,"y":4000}],
+                   "level": l2, "overhang": 300, "slope": 0.5, "roof_type": rt, "name": "Hip"}),
+        ));
+        let xroof = id(&run(
+            &mut s,
+            "create_roof",
+            json!({"profile": [p(40_000.0, 0.0, 0.0), p(43_000.0, 0.0, 1500.0), p(46_000.0, 0.0, 0.0)],
+                   "extrusion_start": 0, "extrusion_end": 5000, "level": l1}),
+        ));
+        let ceil_t = id(&run(
+            &mut s,
+            "create_ceiling_type",
+            json!({"name": "Board 20", "thickness": 20}),
+        ));
+        let ceiling = id(&run(
+            &mut s,
+            "create_ceiling",
+            json!({"points": [{"x":0,"y":0},{"x":6000,"y":0},{"x":6000,"y":4000},{"x":0,"y":4000}],
+                   "level": l1, "offset": 2700, "ceiling_type": ceil_t}),
+        ));
+        let stair = id(&run(
+            &mut s,
+            "create_stair",
+            json!({"runs": [{"start": p(40_000.0, 5000.0, 0.0), "end": p(44_480.0, 5000.0, 0.0), "width": 1200}], "level": l1, "top_level": l2}),
+        ));
+        let railing = id(&run(
+            &mut s,
+            "create_railing",
+            json!({"host": stair, "side": "left"}),
+        ));
+        let sep_lines: Vec<ElementId> = serde_json::from_value(
+            run(
+                &mut s,
+                "create_room_separation_lines",
+                json!({"points": [p(6000.0, 4000.0, 0.0), p(0.0, 4000.0, 0.0), p(0.0, 0.0, 0.0)], "level": l1}),
+            )
+            .output["elements"]
+                .clone(),
+        )
+        .expect("separation lines");
+        let room = id(&run(
+            &mut s,
+            "create_room",
+            json!({"point": p(3000.0, 2500.0, 0.0), "level": l1, "name": "Office", "number": "101"}),
+        ));
+        let text = id(&run(
+            &mut s,
+            "create_text_note",
+            json!({"content": "Note", "scope": {"view": view}, "origin": p(3000.0, -1500.0, 0.0)}),
+        ));
+        let dim = id(&run(
+            &mut s,
+            "create_dimension",
+            json!({"references": [
+                {"kind": "element", "element": wall, "anchor": "location_start"},
+                {"kind": "element", "element": wall, "anchor": "location_end"}], "offset": -1000}),
+        ));
+        let tag = id(&run(
+            &mut s,
+            "create_annotation_tag",
+            json!({"tagged": door, "scope": {"view": view}}),
+        ));
+        let mc = id(&run(
+            &mut s,
+            "create_model_curve",
+            json!({"curves": [{"start": p(6000.0, 0.0, 0.0), "end": p(6000.0, 4000.0, 0.0)}]}),
+        ));
+        let mc2 = id(&run(
+            &mut s,
+            "create_model_curve",
+            json!({"curves": [{"start": p(5000.0, 2000.0, 0.0), "end": p(7000.0, 2000.0, 0.0)}]}),
+        ));
+        let mc3 = id(&run(
+            &mut s,
+            "create_model_curve",
+            json!({"curves": [{"start": p(6000.0, 4000.0, 0.0), "end": p(7000.0, 4000.0, 0.0)}]}),
+        ));
+        let pad = id(&run(
+            &mut s,
+            "create_foundation",
+            json!({"kind": "isolated", "location": p(-3000.0, -3000.0, 0.0), "level": l1}),
+        ));
+        let sys_type = id(&run(
+            &mut s,
+            "create_mep_system_type",
+            json!({"name": "Sanitary", "classification": "sanitary"}),
+        ));
+        let run_out = run(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [p(0.0, 60_000.0, 3000.0), p(4000.0, 60_000.0, 3000.0), p(4000.0, 64_000.0, 3000.0)],
+                   "size": {"diameter": 50}, "system_type": sys_type}),
+        );
+        let curves: Vec<ElementId> =
+            serde_json::from_value(run_out.output["curves"].clone()).expect("curves");
+        let (pipe, pipe2) = (curves[0], curves[1]);
+        let system = id(&run(
+            &mut s,
+            "create_mep_system",
+            json!({"system_type": sys_type, "elements": [pipe]}),
+        ));
+        let first = |o: Outcome| -> ElementId {
+            serde_json::from_value(o.output["curves"][0].clone()).expect("curve")
+        };
+        let duct = first(run(
+            &mut s,
+            "create_duct",
+            json!({"level": l1, "points": [p(0.0, 66_000.0, 3000.0), p(4000.0, 66_000.0, 3000.0)], "size": {"width": 400, "height": 200}}),
+        ));
+        let tray = first(run(
+            &mut s,
+            "create_cable_tray",
+            json!({"level": l1, "points": [p(0.0, 68_000.0, 3000.0), p(4000.0, 68_000.0, 3000.0)]}),
+        ));
+        let conduit = first(run(
+            &mut s,
+            "create_conduit",
+            json!({"level": l1, "points": [p(0.0, 70_000.0, 3000.0), p(4000.0, 70_000.0, 3000.0)]}),
+        ));
+        let flex_pipe = id(&run(
+            &mut s,
+            "create_flex_pipe",
+            json!({"level": l1, "points": [p(4000.0, 64_000.0, 3000.0), p(4000.0, 65_000.0, 3000.0), p(4500.0, 65_500.0, 3000.0)],
+                   "start_tangent": {"x": 0, "y": 1, "z": 0}, "end_tangent": {"x": 1, "y": 0, "z": 0}}),
+        ));
+        let flex_duct = id(&run(
+            &mut s,
+            "create_flex_duct",
+            json!({"level": l1, "points": [p(0.0, 72_000.0, 3000.0), p(1000.0, 72_500.0, 3000.0), p(2000.0, 72_000.0, 3000.0)], "size": {"diameter": 200}}),
+        ));
+        let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+        let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -184,6 +438,43 @@ impl Fx {
             opt_b,
             cut,
             inner,
+            fam,
+            fam_type,
+            fam_inst,
+            door_inst,
+            ct,
+            col,
+            bt,
+            beam,
+            grid,
+            rp,
+            rt,
+            roof,
+            xroof,
+            ceil_t,
+            ceiling,
+            stair,
+            railing,
+            room,
+            sep_lines,
+            text,
+            dim,
+            tag,
+            mc,
+            mc2,
+            mc3,
+            pad,
+            pipe,
+            pipe2,
+            sys_type,
+            system,
+            duct,
+            tray,
+            conduit,
+            flex_pipe,
+            flex_duct,
+            ws,
+            ws2,
         }
     }
 
@@ -633,6 +924,36 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "create_floor_type",
             json!({"name": "F0", "thickness": 0}),
             "ferro.model.invalid_structure",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": ft, "thickness": 100}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": 9999, "thickness": 100}),
+            "ferro.model.not_found",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": wt, "layers": []}),
+            "ferro.model.invalid_structure",
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": wt, "thickness": 0.49}),
+            "ferro.model.invalid_structure",
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": wt, "thickness": 100}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": ft, "name": "  "}),
+            "ferro.model.invalid_name",
         ),
         // walls
         (
@@ -1142,6 +1463,78 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             json!({"target": bx, "other": 9999}),
             "ferro.model.not_found",
         ),
+        // MEP (ADR 0019)
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0)]}),
+            "ferro.mep.invalid_curve",
+        ),
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(0.3, 80_000.0, 0.0)]}),
+            "ferro.mep.curve_too_short",
+        ),
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(1000.0, 80_000.0, 0.0)], "size": {"diameter": 5000}}),
+            "ferro.mep.size_out_of_range",
+        ),
+        (
+            "create_pipe",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(1000.0, 80_000.0, 0.0)], "type": wt}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "create_duct",
+            json!({"points": [p(0.0, 80_000.0, 0.0), p(1000.0, 80_000.0, 0.0)], "system_type": f.sys_type}),
+            "ferro.mep.domain_mismatch",
+        ),
+        (
+            "set_pipe",
+            json!({"id": f.duct, "size": {"diameter": 50}}),
+            "ferro.model.wrong_type",
+        ),
+        ("set_pipe", json!({"id": 9999}), "ferro.model.not_found"),
+        (
+            "create_pipe_type",
+            json!({"name": "Bad", "routing": {"elbow": [{"family_type": wt}]}}),
+            "ferro.mep.routing_invalid",
+        ),
+        (
+            "create_duct_type",
+            json!({"name": "Bad", "shape": "ladder"}),
+            "ferro.mep.invalid_curve",
+        ),
+        (
+            "connect_mep",
+            json!({"a": {"element": f.pipe, "connector": 0}, "b": {"element": f.duct, "connector": 0}}),
+            "ferro.mep.cannot_connect",
+        ),
+        (
+            "connect_mep",
+            json!({"a": {"element": f.pipe, "connector": 5}, "b": {"element": f.pipe2}}),
+            "ferro.mep.not_a_connector",
+        ),
+        (
+            "create_mep_system",
+            json!({"system_type": f.sys_type, "elements": [bx]}),
+            "ferro.mep.not_a_connector",
+        ),
+        (
+            "create_mep_system",
+            json!({"system_type": wt, "elements": [f.pipe]}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "create_mep_system_type",
+            json!({"name": "", "classification": "vent"}),
+            "ferro.model.invalid_name",
+        ),
+        (
+            "regenerate_mep_fittings",
+            json!({"elements": [bx]}),
+            "ferro.model.wrong_type",
+        ),
     ];
     let mut failures = Vec::new();
     for (tool, args, code) in cases {
@@ -1195,6 +1588,10 @@ fn tolerance_edges_accept_just_above_the_limit() {
         (
             "create_floor_type",
             json!({"name": "Thin", "thickness": 0.51}),
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": f.ft, "thickness": 0.51}),
         ),
         (
             "offset_face",
@@ -1479,6 +1876,7 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
     let bx_top = f.top(f.bx);
     let wall_top = f.top(f.wall);
     let bx_edge = geometry(&f.s, f.bx).edges().next().expect("edge").0;
+    let (stair_t, railing_t) = (type_of(f, f.stair), type_of(f, f.railing));
     vec![
         (
             "create_level",
@@ -1538,6 +1936,17 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "create_floor_type",
             json!({"name": "Deck", "layers": [{"function": "finish", "thickness": 20}, {"function": "structure", "thickness": 180}]}),
+        ),
+        (
+            "set_wall_type",
+            json!({"wall_type": f.wt, "name": "Ext 340", "layers": [
+                {"function": "finish", "thickness": 20, "material": f.mat},
+                {"function": "structure", "thickness": 300, "material": f.mat},
+                {"function": "finish", "thickness": 20}]}),
+        ),
+        (
+            "set_floor_type",
+            json!({"floor_type": f.ft, "thickness": 300, "material": f.mat}),
         ),
         (
             "create_wall",
@@ -1706,6 +2115,416 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"elements": [f.bx, f.wall, f.l1], "pinned": true}),
         ),
         ("set_project_name", json!({"auto_pin_datums": true})),
+        // mirror and align (ADR 0017)
+        (
+            "mirror_elements",
+            json!({"elements": [f.bx, f.wall, f.door, f.floor, f.arc], "axis": {"start": p(-1000.0, 0.0, 0.0), "end": p(-1000.0, 10.0, 0.0)}}),
+        ),
+        (
+            "mirror_elements",
+            json!({"elements": [f.bx, f.wall, f.floor], "plane": {"point": p(-1000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)}, "copy": true}),
+        ),
+        (
+            "align_elements",
+            json!({"elements": [f.bx], "reference": {"point": p(13_000.0, 0.0, 0.0), "normal": p(1.0, 0.0, 0.0)},
+                   "target_reference": {"point": p(12_000.0, 500.0, 500.0), "normal": p(1.0, 0.0, 0.0)}}),
+        ),
+        ("load_family", json!({"family": table_family(2)})),
+        (
+            "create_family_type",
+            json!({"family": f.fam, "name": "1600", "values": {"Width": "1.6m"}}),
+        ),
+        (
+            "set_family_type",
+            json!({"type": f.fam_type, "values": {"Height": 800}}),
+        ),
+        (
+            "place_family_instance",
+            json!({"type": f.fam_type, "point": p(42_000.0, 0.0, 0.0), "level": f.l1, "rotation": 0.5}),
+        ),
+        (
+            "set_family_instance",
+            json!({"element": f.door_inst, "flip_facing": true, "values": {"Offset": 0}}),
+        ),
+        (
+            "set_family_instance",
+            json!({"element": f.fam_inst, "flip_hand": true}),
+        ),
+        (
+            "create_column_type",
+            json!({"name": "Round 500", "profile": {"shape": "circle", "d": 500}, "material": f.mat}),
+        ),
+        (
+            "set_column_type",
+            json!({"column_type": f.ct, "name": "HEB 320", "profile": {"shape": "i", "h": 320, "b": 300, "tw": 11.5, "tf": 20.5}}),
+        ),
+        (
+            "create_column",
+            json!({"location": p(42_000.0, 3000.0, 0.0), "level": f.l1, "height": 2800, "rotation": 0.3,
+                   "category": "structural_columns", "slant_top": p(42_500.0, 3000.0, 0.0)}),
+        ),
+        (
+            "set_column",
+            json!({"column": f.col, "rotation": 0.5, "base_offset": 100, "top_offset": -50}),
+        ),
+        (
+            "create_beam_type",
+            json!({"name": "Box 200", "profile": {"shape": "box", "h": 200, "b": 100, "t": 6}}),
+        ),
+        (
+            "set_beam_type",
+            json!({"beam_type": f.bt, "profile": {"shape": "c", "h": 300, "b": 100, "t": 10}}),
+        ),
+        (
+            "create_beam",
+            json!({"start": p(40_000.0, 0.0, 0.0), "mid": p(43_000.0, 2000.0, 500.0), "end": p(46_000.0, 0.0, 1000.0),
+                   "level": f.l2, "z_justification": "center", "y_justification": "right", "rotation": 0.1}),
+        ),
+        (
+            "set_beam",
+            json!({"beam": f.beam, "z_justification": "bottom", "rotation": 0.2}),
+        ),
+        (
+            "create_grid",
+            json!({"points": [p(38_000.0, 0.0, 0.0), p(44_000.0, 0.0, 0.0), p(48_000.0, 4000.0, 0.0)],
+                   "extent": {"bottom": -500, "top": 9000}}),
+        ),
+        ("set_grid", json!({"grid": f.grid, "name": "A1"})),
+        (
+            "create_reference_plane",
+            json!({"points": [p(50_000.0, 0.0, 0.0), p(54_000.0, 0.0, 0.0), p(50_000.0, 0.0, 3000.0)]}),
+        ),
+        (
+            "set_reference_plane",
+            json!({"reference_plane": f.rp, "name": "Axis", "half_size": {"u": 1000, "v": 2000}}),
+        ),
+        // envelope (ADR 0015 §5)
+        (
+            "create_roof_type",
+            json!({"name": "Roof 300", "layers": [
+                {"function": "finish", "thickness": 20},
+                {"function": "structure", "thickness": 280, "material": f.mat}]}),
+        ),
+        (
+            "set_roof_type",
+            json!({"roof_type": f.rt, "thickness": 300}),
+        ),
+        (
+            "create_roof",
+            json!({"points": [{"x":0,"y":-20_000},{"x":8000,"y":-20_000},{"x":8000,"y":-14_000},{"x":0,"y":-14_000}],
+                   "edges": [{"defines_slope": true}, {"defines_slope": false}, {"defines_slope": true}, {"defines_slope": false, "overhang": 0}],
+                   "slope": 0.6, "overhang": 500, "level": f.l1, "base_offset": 3000, "name": "Gable"}),
+        ),
+        (
+            "set_roof",
+            json!({"roof": f.roof, "edges": [{"defines_slope": true}, {"defines_slope": false}, {"defines_slope": true}, {"defines_slope": false}], "overhang": 600, "cut_off": 1000}),
+        ),
+        (
+            "set_roof",
+            json!({"roof": f.xroof, "extrusion_end": 6000, "base_offset": 200}),
+        ),
+        (
+            "create_ceiling_type",
+            json!({"name": "Board 15", "thickness": 15}),
+        ),
+        (
+            "set_ceiling_type",
+            json!({"ceiling_type": f.ceil_t, "thickness": 30}),
+        ),
+        (
+            "create_ceiling",
+            json!({"points": [{"x":0,"y":-30_000},{"x":4000,"y":-30_000},{"x":4000,"y":-27_000},{"x":0,"y":-27_000}],
+                   "level": f.l1, "slope": {"edge": 0, "angle": 0.2}}),
+        ),
+        (
+            "set_ceiling",
+            json!({"ceiling": f.ceiling, "offset": 2600, "slope": {"edge": 1, "angle": -0.1}}),
+        ),
+        (
+            "set_floor",
+            json!({"floor": f.floor, "slope": {"edge": 0, "angle": 0.05}}),
+        ),
+        (
+            "create_stair_type",
+            json!({"name": "Concrete stair", "max_riser": 175, "min_tread": 260, "stringer_width": 50, "stringer_depth": 250}),
+        ),
+        (
+            "create_stair",
+            json!({"runs": [{"start": p(40_000.0, 9000.0, 0.0), "end": p(42_000.0, 9000.0, 0.0)}, {"start": p(42_600.0, 9600.0, 0.0), "end": p(42_600.0, 11_600.0, 0.0)}],
+                   "level": f.l1, "top_level": f.l2, "riser_count": 18}),
+        ),
+        (
+            "set_stair",
+            json!({"stair": f.stair, "riser_count": 18, "run": 0, "run_width": 1000}),
+        ),
+        (
+            "set_stair_type",
+            json!({"stair_type": stair_t, "max_riser": 185, "stringer_width": 60, "stringer_depth": 240}),
+        ),
+        (
+            "set_railing_type",
+            json!({"railing_type": railing_t, "name": "Rail 1100", "height": 1100}),
+        ),
+        (
+            "create_railing_type",
+            json!({"name": "Glass 1100", "height": 1100, "baluster_spacing": 110}),
+        ),
+        (
+            "create_railing",
+            json!({"host": f.stair, "side": "right", "offset": 80}),
+        ),
+        (
+            "set_railing",
+            json!({"railing": f.railing, "offset": 100, "side": "right"}),
+        ),
+        (
+            "create_room",
+            json!({"point": p(20_000.0, 20_000.0, 0.0), "level": f.l1, "name": "Yard"}),
+        ),
+        (
+            "set_room",
+            json!({"room": f.room, "number": "A-01", "height": 2700}),
+        ),
+        (
+            "create_room_separation_lines",
+            json!({"points": [p(0.0, 6000.0, 0.0), p(6000.0, 6000.0, 0.0)], "level": f.l1}),
+        ),
+        (
+            "create_text_note",
+            json!({"content": "Ghi chú\nline 2", "scope": {"view": f.view}, "origin": p(1000.0, -2000.0, 0.0),
+                   "leaders": [{"end": p(0.0, 0.0, 0.0)}], "format": {"bold": true}}),
+        ),
+        (
+            "set_text_note",
+            json!({"text_note": f.text, "content": "Changed", "format": {"italic": true, "bold": null}, "height": 3.5}),
+        ),
+        (
+            "create_text_note_type",
+            json!({"name": "7 mm", "height": 7}),
+        ),
+        (
+            "set_text_note_type",
+            json!({"text_note_type": type_of(f, f.text), "height": 3.0, "format": {"bold": true}}),
+        ),
+        (
+            "create_dimension",
+            json!({"start": p(0.0, -1000.0, 0.0), "end": p(6000.0, -1000.0, 0.0), "offset": 500}),
+        ),
+        (
+            "set_dimension",
+            json!({"dimension": f.dim, "offset": 800, "prefix": "~ "}),
+        ),
+        (
+            "create_dimension_type",
+            json!({"name": "Arch 3.5", "height": 3.5, "tick_mark": "arrow"}),
+        ),
+        (
+            "set_dimension_type",
+            json!({"dimension_type": type_of(f, f.dim), "witness_gap": 3}),
+        ),
+        (
+            "create_annotation_tag",
+            json!({"tagged": f.window, "scope": {"view": f.view}}),
+        ),
+        (
+            "create_annotation_tags",
+            json!({"view": f.view, "categories": ["doors", "windows"]}),
+        ),
+        (
+            "set_annotation_tag",
+            json!({"annotation_tag": f.tag, "leader": true, "format": {"case": "upper"}}),
+        ),
+        (
+            "create_annotation_tag_type",
+            json!({"name": "Wall tag", "tagged_category": "walls"}),
+        ),
+        (
+            "set_annotation_tag_type",
+            json!({"annotation_tag_type": type_of(f, f.tag), "frame": "box"}),
+        ),
+        // model curves (ADR 0014 §7)
+        (
+            "create_model_curve",
+            json!({"curves": [{"start": p(0.0, -3000.0, 0.0), "end": p(3000.0, -3000.0, 0.0)},
+                              {"start": p(3000.0, -3000.0, 0.0), "mid": p(4000.0, -2000.0, 500.0), "end": p(3000.0, -1000.0, 1000.0)}]}),
+        ),
+        (
+            "set_model_curve",
+            json!({"model_curve": f.mc, "control_points": [p(6000.0, 0.0, 0.0), p(6000.0, 2000.0, 0.0), p(5000.0, 4000.0, 0.0)], "degree": 1}),
+        ),
+        (
+            "create_relationship",
+            json!({"kind": "drive", "elements": [f.mc, f.wall2]}),
+        ),
+        // curve edits (ADR 0014 §7)
+        ("split_curves", json!({"curves": [f.mc], "params": [0.25]})),
+        // foundations (ADR 0015 §5)
+        (
+            "create_foundation_type",
+            json!({"name": "Pad 1200", "kind": "isolated", "profile": {"shape": "rectangle", "w": 1200, "d": 1200}, "thickness": 400}),
+        ),
+        (
+            "set_foundation_type",
+            json!({"foundation_type": type_of(f, f.pad), "thickness": 700}),
+        ),
+        ("create_foundation", json!({"kind": "wall", "wall": f.wall})),
+        (
+            "set_foundation",
+            json!({"foundation": f.pad, "offset": -300}),
+        ),
+        (
+            "trim_curves",
+            json!({"picks": [{"curve": f.mc, "point": p(6000.0, 3000.0, 0.0)}], "cutters": [f.mc2]}),
+        ),
+        (
+            "extend_curves",
+            json!({"curves": [f.mc], "curve_end": "end", "length": 500}),
+        ),
+        ("merge_curves", json!({"curves": [f.mc, f.mc3]})),
+        (
+            "fillet_curves",
+            json!({"curves": [f.mc, f.mc2], "radius": 300, "picks": [p(6000.0, 500.0, 0.0), p(5500.0, 2000.0, 0.0)]}),
+        ),
+        (
+            "chamfer_curves",
+            json!({"curves": [f.mc, f.mc2], "distance": 300, "picks": [p(6000.0, 500.0, 0.0), p(5500.0, 2000.0, 0.0)]}),
+        ),
+        (
+            "blend_curves",
+            json!({"first": {"curve": f.mc, "end": "end"}, "second": {"curve": f.mc2, "end": "end"}}),
+        ),
+        ("offset_curves", json!({"curves": [f.mc], "distance": 300})),
+        (
+            "rebuild_curves",
+            json!({"curves": [f.mc], "point_count": 5}),
+        ),
+        (
+            "divide_curves",
+            json!({"curves": [f.mc], "count": 4, "split": true}),
+        ),
+        // MEP (ADR 0019 §9)
+        (
+            "create_pipe",
+            json!({"level": f.l1, "points": [p(10_000.0, 60_000.0, 3000.0), p(14_000.0, 60_000.0, 3000.0), p(14_000.0, 63_000.0, 4000.0)],
+                   "size": {"diameter": 32}, "system_type": f.sys_type, "vertical_justification": "bottom"}),
+        ),
+        ("set_pipe", json!({"id": f.pipe2, "size": {"diameter": 40}})),
+        (
+            "create_pipe_type",
+            json!({"name": "Copper", "from_type": type_of(f, f.pipe)}),
+        ),
+        (
+            "set_pipe_type",
+            json!({"curve_type": type_of(f, f.pipe), "name": "Steel DN"}),
+        ),
+        (
+            "create_duct",
+            json!({"level": f.l1, "points": [p(10_000.0, 66_000.0, 3000.0), p(14_000.0, 66_000.0, 3000.0), p(14_000.0, 69_000.0, 3000.0)],
+                   "size": {"width": 500, "height": 250}}),
+        ),
+        (
+            "set_duct",
+            json!({"id": f.duct, "size": {"width": 500, "height": 250}}),
+        ),
+        (
+            "create_duct_type",
+            json!({"name": "Spiral", "shape": "round"}),
+        ),
+        (
+            "set_duct_type",
+            json!({"curve_type": type_of(f, f.duct), "default_size": {"width": 600, "height": 300}}),
+        ),
+        (
+            "create_cable_tray",
+            json!({"level": f.l1, "points": [p(10_000.0, 68_000.0, 3000.0), p(14_000.0, 68_000.0, 3000.0)], "size": {"width": 450, "height": 100}}),
+        ),
+        ("set_cable_tray", json!({"id": f.tray, "roll": 0.1})),
+        (
+            "create_cable_tray_type",
+            json!({"name": "Channel", "shape": "channel", "thickness": 3}),
+        ),
+        (
+            "set_cable_tray_type",
+            json!({"curve_type": type_of(f, f.tray), "thickness": 2.5}),
+        ),
+        (
+            "create_conduit",
+            json!({"level": f.l1, "points": [p(10_000.0, 70_000.0, 3000.0), p(14_000.0, 70_000.0, 3000.0), p(14_000.0, 70_000.0, 5000.0)]}),
+        ),
+        (
+            "set_conduit",
+            json!({"id": f.conduit, "end": p(5000.0, 70_000.0, 3000.0)}),
+        ),
+        (
+            "create_conduit_type",
+            json!({"name": "EMT", "standard": "EMT"}),
+        ),
+        (
+            "set_conduit_type",
+            json!({"curve_type": type_of(f, f.conduit), "standard": "IMC"}),
+        ),
+        (
+            "create_flex_pipe",
+            json!({"level": f.l1, "points": [p(20_000.0, 60_000.0, 3000.0), p(21_000.0, 61_000.0, 3000.0), p(22_000.0, 60_000.0, 3000.0)]}),
+        ),
+        (
+            "set_flex_pipe",
+            json!({"id": f.flex_pipe, "size": {"diameter": 40}}),
+        ),
+        ("create_flex_pipe_type", json!({"name": "Braided"})),
+        (
+            "set_flex_pipe_type",
+            json!({"curve_type": type_of(f, f.flex_pipe), "name": "Flex 2"}),
+        ),
+        (
+            "create_flex_duct",
+            json!({"level": f.l1, "points": [p(20_000.0, 72_000.0, 3000.0), p(21_000.0, 72_000.0, 3500.0)], "size": {"diameter": 250}}),
+        ),
+        (
+            "set_flex_duct",
+            json!({"id": f.flex_duct, "points": [p(0.0, 72_000.0, 3000.0), p(2000.0, 72_000.0, 3000.0)]}),
+        ),
+        (
+            "create_flex_duct_type",
+            json!({"name": "Flex Rect", "shape": "rectangular"}),
+        ),
+        (
+            "set_flex_duct_type",
+            json!({"curve_type": type_of(f, f.flex_duct), "name": "Flex R"}),
+        ),
+        (
+            "connect_mep",
+            json!({"a": {"element": f.flex_pipe, "connector": 0}, "b": {"element": f.pipe2, "connector": 1}}),
+        ),
+        ("create_mep_caps", json!({"elements": [f.pipe]})),
+        ("regenerate_mep_fittings", json!({"elements": [f.pipe]})),
+        (
+            "create_mep_system_type",
+            json!({"name": "Supply air", "classification": "supply_air", "abbreviation": "SA"}),
+        ),
+        (
+            "set_mep_system_type",
+            json!({"mep_system_type": f.sys_type, "abbreviation": "SN"}),
+        ),
+        (
+            "create_mep_system",
+            json!({"system_type": f.sys_type, "elements": [f.pipe2], "name": "SAN 2"}),
+        ),
+        (
+            "set_mep_system",
+            json!({"id": f.system, "name": "SAN 9", "add": [f.pipe2]}),
+        ),
+        // worksets (ADR 0020 §2)
+        ("create_workset", json!({"name": "Site"})),
+        (
+            "set_workset",
+            json!({"workset": f.ws2, "name": "Envelope", "visible_by_default": false, "is_default": true}),
+        ),
+        ("delete_workset", json!({"workset": f.ws2, "move_to": f.ws})),
+        (
+            "set_element_workset",
+            json!({"elements": [f.bx, f.wall], "workset": f.ws2}),
+        ),
     ]
 }
 
@@ -1783,15 +2602,21 @@ fn pinned_fixture_refuses_moves_and_deletes_only() {
 /// `valid_calls` (parameters, types, phases, shape edits, copies, option
 /// layers that do not move or delete) passes.
 /// (`erase_faces` erases the sheet's only face, which deletes it;
-/// `subtract_forms` deletes its cutter; this `set_wall` drags an end.)
+/// `subtract_forms` deletes its cutter; this `set_wall` drags an end;
+/// `regenerate_mep_fittings` replaces the pinned elbow.)
 const PINNED_REFUSED: &[&str] = &[
+    "align_elements",
     "delete_design_option",
     "delete_elements",
     "delete_option_set",
     "delete_phase",
     "delete_view",
+    "delete_workset",
     "erase_faces",
+    "merge_curves",
+    "mirror_elements",
     "move_elements",
+    "regenerate_mep_fittings",
     "rotate_elements",
     "set_level_elevation",
     "set_wall",
@@ -1825,38 +2650,69 @@ fn every_id_argument_accepts_any_element_kind_without_panicking() {
         "copy_from",
         "target",
         "cutter",
+        "column",
+        "column_type",
+        "beam",
+        "beam_type",
+        "grid",
+        "reference_plane",
+        "foundation",
+        "foundation_type",
+        "workset",
+        "move_to",
     ];
     let base = Fx::new();
     let all = base.all_ids();
-    let calls = valid_calls(&base);
-    let mut tried = 0;
-    for (tool, args) in &calls {
+    let pristine = base.s.doc().clone();
+    // Every (tool, arguments) variant, then split over threads: each runs
+    // its share in its own session on the fixture document.
+    let mut cases: Vec<(&str, String, Value)> = Vec::new();
+    for (tool, args) in valid_calls(&base) {
         let obj = args.as_object().expect("object");
         for field in id_fields.iter().filter(|k| obj.contains_key(**k)) {
             for v in &all {
                 let mut a = obj.clone();
                 a.insert((*field).into(), json!(v));
-                let mut f = Fx::new();
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = checked(&mut f.s, tool, Value::Object(a.clone()));
-                }));
-                assert!(r.is_ok(), "{tool} with {field} = {v} panicked");
-                tried += 1;
+                cases.push((tool, format!("{field} = {v}"), Value::Object(a)));
             }
         }
         if let Some(Value::Array(_)) = obj.get("elements") {
             for v in &all {
                 let mut a = obj.clone();
                 a.insert("elements".into(), json!([v]));
-                let mut f = Fx::new();
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = checked(&mut f.s, tool, Value::Object(a.clone()));
-                }));
-                assert!(r.is_ok(), "{tool} with elements = [{v}] panicked");
-                tried += 1;
+                cases.push((tool, format!("elements = [{v}]"), Value::Object(a)));
             }
         }
     }
+    let tried = cases.len();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    // Threads take the next case as they go: case costs vary per tool.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            let (pristine, cases, next) = (&pristine, &cases, &next);
+            scope.spawn(move || {
+                let mut s = kernel_session();
+                s.replace_document(pristine.clone());
+                while let Some((tool, what, args)) =
+                    cases.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        checked(&mut s, tool, args.clone()).is_ok()
+                    }));
+                    assert!(r.is_ok(), "{tool} with {what} panicked");
+                    // Back to the fixture: undo restores the exact previous
+                    // document (even after a commit that changed nothing)
+                    // and keeps the session's cut cache (keyed by content,
+                    // so results are the same as a fresh session).
+                    if r.unwrap_or(false) && s.undo().is_none() {
+                        s.replace_document(pristine.clone());
+                    }
+                    assert!(same_document(s.doc(), pristine), "{tool}: fixture restored");
+                }
+            });
+        }
+    });
     assert!(tried > 300, "{tried}");
 }
 
@@ -2210,4 +3066,54 @@ fn imprinting_a_bow_tie_is_refused() {
             p(3000.0, 72_000.0, 1000.0), p(1000.0, 72_000.0, 1000.0),
             p(1000.0, 71_000.0, 1000.0)]}),
     );
+}
+
+/// A level-based table family; `version` 2 adds a type.
+fn table_family(version: u32) -> Value {
+    let mut types = vec![json!({"name": "1200", "values": {"Width": 1200}})];
+    if version > 1 {
+        types.push(json!({"name": "1800", "values": {"Width": 1800}}));
+    }
+    json!({
+        "family": {
+            "uid": "01934d2c-0000-7000-8000-0000000000f1",
+            "name": "Table", "category": "furniture", "version": version,
+            "parameters": [
+                {"name": "Width", "key": "ferro.family.width", "scope": "type",
+                 "data_type": {"quantity": "length"}, "default": 1200, "min": 400},
+                {"name": "Height", "key": "ferro.family.height", "scope": "type",
+                 "data_type": {"quantity": "length"}, "default": 750}
+            ],
+            "reference_planes": [
+                {"name": "left", "normal": "x", "from": "center_lr", "value": "-Width / 2"},
+                {"name": "right", "normal": "x", "from": "center_lr", "value": "Width / 2"},
+                {"name": "top", "normal": "z", "from": "ref_level", "value": "Height"}
+            ],
+            "forms": [{"name": "block", "kind": "extrusion", "normal": "y",
+                       "profile": [["left", "ref_level"], ["right", "ref_level"], ["right", "top"], ["left", "top"]],
+                       "start": -400, "end": 400}]
+        },
+        "types": types
+    })
+}
+
+/// The fixture's room is enclosed by two walls and two separation lines,
+/// and the railing follows the stair.
+#[test]
+fn fixture_room_and_railing_regenerate() {
+    let f = Fx::new();
+    let b = crate::model::room::room_boundary_of(f.s.doc(), f.room).expect("enclosed");
+    assert!(b.bounding.contains(&f.wall) && b.bounding.contains(&f.wall2));
+    assert!(f.sep_lines.iter().all(|l| b.bounding.contains(l)));
+    assert!(geometry(&f.s, f.railing).face_count() > 0);
+    assert!(geometry(&f.s, f.stair).face_count() > 0);
+}
+
+/// The type of a fixture element (annotation types are created on first
+/// use, so their ids come from the instances).
+fn type_of(f: &Fx, e: ElementId) -> ElementId {
+    f.s.doc()
+        .get(e)
+        .and_then(|e| e.type_id)
+        .expect("element has a type")
 }

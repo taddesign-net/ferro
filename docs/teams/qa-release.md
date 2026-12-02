@@ -1,0 +1,156 @@
+# qa-release
+
+Check, corpus, CI, toolchain, packaging, the API map.
+
+## Owns
+- `crates/ferro-cli/**`, including `tests/corpus/*.json` and the fingerprints
+- `scripts/{ferro-check,lint.py,api_tree.py,ui-run}`
+- `qa/ui/**` (UI scripts and their fixtures) and `crates/ferro-app/src/ui_script/**` (ADR 0023)
+- `.github/**`
+- `packaging/**`, except the icns
+- `rust-toolchain.toml`, the workspace `Cargo.toml`, `Cargo.lock`
+- `docs/api/TREE.md` (generated)
+
+## Read first
+- ADR 0003 §5; D-35, D-62; ADR 0020 Consequences (multi-client worksharing tests).
+- The TREE rules 1–5 in [`docs/tasks/TREE.md`](../tasks/TREE.md).
+- [`crates/ferro-cli/README.md`](../../crates/ferro-cli/README.md), [`docs/plugins/PROMOTE.md`](../plugins/PROMOTE.md) §3.
+
+## Rules
+- `scripts/ferro-check` is the single gate. It runs:
+  - lint: glossary, layers, core deps, task tree, API map, Python freshness;
+  - the Python tests;
+  - fmt, and clippy with `-D warnings`;
+  - the workspace tests;
+  - the headless house plus `check`.
+- CI runs on 3 OSes, plus the wasm32 core build and the add-in build.
+- Agents never merge. A maintainer approves.
+- Corpus fingerprints are re-blessed (`FERRO_BLESS=1`) only when the PR states why the change is intended.
+- Verification is done by a non-author.
+- `ferro-cli` errors exit with status 2 and a code. Never a panic.
+- The comment rule (AGENTS.md Hard rules) is enforced in review. A future comment lint (`TODO`, `M\d-`) may only warn.
+
+## Verifying UI (ADR 0023)
+Agents drive the real windowed app with a *UI script*: no Accessibility or
+Screen Recording permission is needed, because the input is injected inside
+the app and screenshots come from the GPU frame.
+
+```
+scripts/ui-run qa/ui/smoke.json          # builds release, runs, prints the out dir
+scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
+```
+
+- The out dir (default `ui-out/<script>/`) holds `log.txt` (one line per step,
+  then `PASS` or `FAIL`) and one PNG per `screenshot` step. Exit status 0 means
+  every step and assert passed. **Read the PNGs**: a passing log is not a
+  correct screen.
+- Under the hood: `FERRO_UI_SCRIPT=<script.json> FERRO_UI_OUT=<dir> ferro`, with a
+  scratch `FERRO_HOME` and a scratch `HOME` (`APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`),
+  so no agent config is written; the log ends with the checksums of the real Claude Desktop,
+  Claude Code and Codex configs before and after. Never run the app for a test without
+  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
+- A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
+  `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
+  scroll or View Cube animation runs, a drag the script holds excepted;
+  `timeout_s` for downloads and local models), `move at [frames]`,
+  `press at [button] [modifiers]` / `release [at] [button]` (ADR 0023
+  amendment 2: the button stays held between them, `move` drags and `release
+  at` drags there first; `key` / `text` / `assert` / `screenshot` run while
+  held; a click, drag, hover or open fails; a script that ends held fails at
+  the `press` step; `button` `primary` / `secondary` / `middle` or `left` /
+  `right`; check that nothing commits while held with `undo_label`), `click at [button] [mods]`, `double_click at`,
+  `drag from to [button] [mods]`, `scroll dy [dx] at [settle] [trackpad] [frames]`
+  (`trackpad: true`: two-finger scrolling split over `frames` frames),
+  `pinch factor at [frames] [settle]` (trackpad pinch, > 1 zooms in), `key name [mods]`,
+  `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
+  `wall`, a place-prefixed copy `ribbon:wall` / `tool_strip:move` /
+  `quick_access:undo`, a split head `walls` or its arrow `walls:arrow`, a
+  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; fails when
+  a window covers it), `click_label label`, `hover id` (rests for the tooltip
+  delay in real time), `select category` (every placed element of a stable
+  category name, `""` clears), `resize size [w, h]`, `exercise place [skip]
+  [select] [shots]` (clicks every entry of `tab:<name>`, `tab:contextual`,
+  `tool_strip` or `quick_access`: an enabled one must run, a disabled one is
+  hovered for its reason and must not), `run_command command` (an
+  `AnyCommand` object), `open path` (relative to the script; each `open`
+  opens a fresh copy in the out dir: `name`, then `name-2`, `name-3`, ...), `screenshot name`, `assert` with any of `selection_count`,
+  `element_count`, `undo_label`, `redo_label` (the name people read, "Move",
+  as in the status bar), `tool_active`, `edit_state` (`none`, `form`, `type`,
+  `element`), `invoked` (the registry entry the latest click ran),
+  `no_panic: true`, `perf_start`, `perf_report label [max_ms]` (frame times
+  since `perf_start`, also in `<out>/perf.txt`; fails when p95 build ms is
+  above `max_ms`), and `quit`. AI Console widgets are recorded by label
+  (`Use Claude`, `Advanced`, `Download local AI`, `AI input`, `Accept`,
+  `New chat`, ...) for `click_label`.
+- Performance regression suite: `qa/ui/perf_house.json` and
+  `qa/ui/perf_stress.json` (orbit, wheel zoom, pinch, pan, select, search,
+  wall preview, delete + undo; p95 build budget 50 ms, on the stress model
+  80 ms for the wall preview and 100 ms for delete + undo). The stress
+  fixture (2000 walls, 500 pipe segments, 48 MB) is not committed: build it
+  with the commands in `qa/ui/fixtures/gen_stress.py` first.
+- Positions are window points `[x, y]`, `{"viewport": [fx, fy]}` (fractions of
+  the viewport) or `{"drawn": id, "offset": [dx, dy]}` (the centre of a drawn
+  widget such as `section:box_grip:z_max`, moved by `offset` points). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
+  `shift`, `alt`.
+- Prefer `click_registry` and viewport fractions over window points: they
+  survive layout changes. Draw in the Top view (`tab:view`, `view_top`) when
+  screen directions must be axis directions.
+- Examples: `qa/ui/smoke.json` (every Ribbon tab), `draw_wall_floor.json`
+  (typed wall lengths, floor by points), `undo_redo.json` (Cmd+Z / Cmd+Shift+Z
+  labels after a move), `zoom.json` (wheel zoom, settled and mid-animation). Held drags:
+  `hold_grip.json` (wall end grip in Top view: press, move, undo label unchanged
+  while held, release, one new *Set wall* step).
+  View suite: `view_zoom_ghost.json` / `view_zoom_frames.json` (frames during
+  wheel, trackpad, pinch, View Cube animation, Move ghost, after Esc, section
+  box), `view_zoom_close.json` (no grid lines through a floor up close),
+  `view_section.json` (box grips, chip, plane tool and grip),
+  `view_control_bar.json` (`vcb:<id>`, menu lines `vcb:item:<slug>`),
+  `view_cube.json` (`view_cube:<cell>`, `view_cube:home`, `view_cube:menu`,
+  `view_cube:item:<label>`; orbit styles, projection), `view_tabs.json`
+  (`view_tab:<label>`, `view_tab:new`; temporary isolate stays per view),
+  `ribbon_*.json` (every tab at 1440 and 1024, every entry clicked, the
+  contextual tabs, the Mode group).
+  Non-author verify sweeps: `verify_ghost_finish.json` (M7-19: ghost Move,
+  Esc / FE / Enter, Ctrl or Cmd + Z, Converted to Direct),
+  `verify_properties_windows.json` (property grid, Type properties and
+  Duplicate, Phases, Project Parameters, Load Family, Tag All).
+  Fixtures live in `qa/ui/fixtures/`.
+
+## Never
+- Weaken a lint to make it pass.
+- Bless a fingerprint to hide a regression.
+- Leave an `#[ignore]` test without a TREE id.
+- Bump the toolchain casually.
+
+## Lessons
+- The toolchain is pinned to 1.97.0 because a newer clippy broke CI.
+- 2d8081c: Windows CRLF broke snapshots.
+- M5-17 (SolidCraft "naming corpus"): the corpus catches kernel regressions that unit tests miss.
+- eab2de2: the scenario list went stale after a rebase. Re-run it after every rebase.
+- M7 QA (modify): egui popups (type-to-search, the undo list) fade in over egui's animation time, and a script's frames are a few ms each, so a screenshot 5 or 30 frames after opening one shows it almost transparent. Wait about 200 frames before a popup screenshot. `undo_label` / `redo_label` compare the name people read ("Move"), not the command id.
+- M7-20.5 (verify sweep): Push/Pull picks the face under the last hover, so `move` to the face and wait a few frames before the `click`, or the click lands on whatever was hovered before (a wall edge). Its sequence is click, move, click (or a typed value): a `drag` does nothing. The Manage windows (Phases, Project Parameters, Load Family, Tag All) record no drawn ids, so scripts click them by window points at the default window size; keep the script at that size. Create commands read as short names in `undo_label` (`create_grid` → "Grid").
+- M7-20.12: M7-20.3 (bim-model) listed a qa-release hand-off in its leaf note (`ferro-cli/tests/cli.rs` element count 10 → 14). It sat unclaimed, and the 3 failing `ferro-cli` tests showed up in other teams' `ferro-check` runs (app-ui first blamed a stale shared target). Claim a hand-off to qa-release as soon as it appears in another team's leaf, and before blaming a stale target, rebuild clean on the base branch (`cargo clean -p ferro-cli && cargo test -p ferro-cli`).
+- M7-25.3: a UI run with only a scratch `FERRO_HOME` still found agent configs through the real `HOME`, and `qa/ui/ai_connect_claude.json` (Add Ferro to Claude Code / Claude Desktop) can write the real `claude_desktop_config.json` and Claude Code user config; the owner's Claude Desktop config was rewritten on 2026-11-30. `scripts/ui-run` now gives the app a scratch `HOME`, `APPDATA`, `LOCALAPPDATA` and `XDG_CONFIG_HOME` and logs the real configs' checksums. Any test that starts the app or `ferro-mcp` registration isolates every directory the app derives from the environment, not only `FERRO_HOME`.
+- M7-24.22: the `open` step copied the fixture over `<out>/<name>`, the project the app still had open (its store keeps a SQLite connection for autosave), so in long scripts a reopen failed "database is locked" and the case silently ran on the previous case's state (3 of 19 reopens in the M7-24.2 audit's form script). Each `open` now gets its own copy (`copy_name`). Never write a file the app may hold open; read every `open: FAIL` in a log before trusting the steps after it.
+- M7-24.18: ADR 0023 amendment 2 was rewritten after the first build (`modifiers`, `release at`, no new asserts): re-read the leaf and the ADR on the coordinator branch right before marking a leaf done. Wall grips record no drawn id, so `hold_grip.json` presses window points at the default window size (it resizes to 1440 × 900 first). A value typed while a grip is held goes to type-to-search until the tool takes typed values (M7-24.5).
+- M7-24.23: every `--debug` ui-run exited 101 right after `PASS`: `raw_input` returned before adding the script's click clock once the script was finished, so egui's time jumped back ("Time shouldn't move backwards", a debug assert). The clock now applies after the end too, tested by `time_never_goes_back_after_the_last_step`. A non-zero exit after `PASS` means a panic after `quit`: read stderr. Release-only runs hide debug asserts, so run a `--debug` smoke after driver changes.
+- PR #38 (Windows CI): CRLF checkouts broke byte-for-byte tests one at a time (brand SVGs, then `ffa::tests::every_library_family_reads_and_writes_back_byte_identical` on `basic_door.ffa`), because only a few generated files had `eol=lf`. The root `.gitattributes` now sets `* text=auto eol=lf` and marks binaries (png, ttf, icns, fro, ...); `brand/.gitattributes` was folded into it. Fix line endings repo-wide, not per failing file. To check without Windows: `git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=<tmp>/`, then `grep -rlI $'\r' <tmp>` must find nothing. Python generators write with `newline="\n"`. Add new binary types to `.gitattributes`.
+
+## Interfaces
+- Every team: the gate, the corpus scripts, CI.
+- [ai-agents](ai-agents.md): `tools::Server`, Python freshness.
+- [kernel](kernel.md): the corpus fingerprints.
+
+## Done
+- [ ] `scripts/ferro-check` is green on all 3 OSes.
+- [ ] The corpus script for the feature passes `ferro-cli check`.
+- [ ] The API map is fresh.
+
+## Verify
+```
+scripts/ferro-check            # or --quick
+cargo test -p ferro-cli --test corpus --test cli
+cargo test -p ferro-app ui_script
+scripts/ui-run qa/ui/smoke.json
+python3 scripts/api_tree.py --check
+```

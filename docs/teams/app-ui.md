@@ -1,0 +1,83 @@
+# app-ui
+
+Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
+
+## Owns
+- `crates/ferro-app/src/{app.rs,app/{design_options,joins,phases,pins,views}.rs,ui/**}`, except the files owned by [drawing-tools](drawing-tools.md), [viewport-render](viewport-render.md) and [ai-agents](ai-agents.md)
+- `crates/ferro-app/src/{theme/**,logo.rs,material_editor.rs,settings_window.rs,app_settings.rs,units.rs,keymap.rs,report.rs,main.rs}`
+- `brand/**`, `packaging/Ferro.icns`
+
+## Read first
+- D-26, D-27, D-68, D-74.
+- ADR 0003 §3 and §4 (`tr!`, problem reports).
+- [ADR 0020](../decisions/0020-worksharing.md) §2.5–§2.8, §4, §7 (Worksets dialog, active workset, Synchronize with Central, editing requests).
+- [ADR 0010](../decisions/0010-workspace-ui.md), [ADR 0011](../decisions/0011-brand-and-theme.md), [`brand/README.md`](../../brand/README.md).
+- [ADR 0022](../decisions/0022-command-registry.md) (command registry: one entry per user function, generated Ribbon, enforcement tests).
+- [ADR 0021](../decisions/0021-view-control-bar.md) (View Control Bar: `ui/view_control_bar.rs`, temporary hide / isolate and reveal hidden state, keymap defaults).
+
+## Rules
+- Function and UI never separate (ADR 0022). Every user-facing function is one entry in `ui/registry.rs` with an icon and a Ribbon placement; the Ribbon, Tool Strip, Quick Access, File menu, palette and type-to-search are drawn from it. To add a function:
+  1. add the `RegistryEntry` (id, label, icon, tip, run, aliases, MCP tools);
+  2. add its id to a group of `RIBBON` (and `TOOL_STRIP` / `QUICK_ACCESS` if it belongs there);
+  3. draw a new icon in `ui/icons.rs` when no existing one fits, and add it to `icons::ALL`;
+  4. run `cargo test -p ferro-app registry`.
+  A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
+- Properties rows of an element body are a schema in `ui/property_grid.rs` (value pointer, kind, `set_<noun>` argument), never hand-written widgets; its type gets *Type properties* and *Duplicate* there too (ADR 0022 amendment 3). A new body or `set_<noun>` argument adds its schema row, and `every_row_round_trips_through_its_command_as_one_undo_step` must cover it.
+- Registry renderers record each drawn control's rect with `ui::drawn::note` (ADR 0023), so UI scripts can click it by id: every Ribbon control kind (large, small, icon, menu head, split main and `<head>:arrow`, combo, check box, collapsed group `group:<caption>`), the Mode group, Tool Strip, Quick Access, tab row and the Options Bar toggles and Angle field (`opt:<label>`).
+- Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
+- Ribbon controls are Revit's kinds (ADR 0022 amendment 2): `Large`, `Stack` (1–3 small), `Split` (head + variants, top runs the first), `Menu`, `Rows` (small button, small split, small menu, combo box, check box), `Icons` (rows of icon-only buttons) and `Separator`; a group may name a dialog launcher. Place a new function where Revit has it; a Revit function Ferro lacks is a `pending` entry with its reason, on its tab.
+- The UI talks to the core only through commands, queries and events. Each edit is one undo step.
+- Colour changes go in this order:
+  1. `brand/tokens.json`;
+  2. `theme/mod.rs`, where a test checks they match and that contrast is at least 4.5;
+  3. run `brand/make_icons.sh`.
+- Light mode is the default. The primary and accent roles are set in ADR 0011 §4.
+- `egui_dock` is a dependency of the app only.
+- An unavailable feature is shown disabled with its reason, e.g. "Needs a model-text ADR".
+- Stable strings (command names, codes, keys) are never translated.
+- Displayed values use project units (M5-24.2).
+- Settings live in `~/.ferro/settings.json` and honour `FERRO_HOME`.
+- Labels use glossary wording.
+- View state goes through `set_view`; app state of a View tab (temporary hide / isolate, reveal hidden elements, temporary view properties, active workset) never writes the document (ADR 0021 §2); the worksharing display is view state (ADR 0020 §2.8).
+
+## Never
+- Write a colour inline.
+- Use `expect` or `unwrap` in a panel; use let-else.
+- Use a glyph that the UI font may lack.
+- Grow `app.rs` back into a monolith. The `ui/` split exists since M7-1.
+- Put model logic in a panel.
+
+## Lessons
+- Wave 4 (owner): "tool layout exactly like Revit, from big icons to stacked icons". The Ribbon is laid out panel by panel in Revit's order with Ferro's own names and icons (no Autodesk assets); narrow windows collapse groups instead of scrolling.
+- M7-17: roof, column, stair, grid, text, dimension, tag and more were built but had no Ribbon button (only the palette), and the Ribbon still said "arrives in milestone 3". Six hand-written lists drifted apart; the command registry (ADR 0022) replaced them and its test fails the build on a function without UI.
+- 4643a7a, af2249d: the UI font lacks some glyphs, which render as boxes. Use a word such as "Edit".
+- a63024a: three `expect()` calls in Properties were found in review and replaced with let-else.
+- a63024a: labels use glossary terms ("AI Console", not "in-app AI chat").
+- a63024a: dead scripts go with their feature. `packaging/make-icns.sh` was left calling a test of the old logo.
+- M5-27.5, M5-24.2: overlapping pin labels and mm shown instead of project units were caught only on screen. Every UI task needs an on-screen check by a non-author.
+- M5-12.4 (open): `tr!` and the `.ftl` files are not built, so UI strings are still literals.
+- M7 wave 4 (undo audit): shortcuts that run before the UI must read the key event's own modifiers and skip a focused text box (`ctx.text_edit_focused()`), and must accept Ctrl on macOS too; a view switch must never write the document (it made camera undo steps). Count edit-mode steps on the undo stack, never per `run` (a `run_all` group is one step).
+- M7 QA (modify): the command prompt at the top of the viewport was laid out on the viewport width and ran under the View Cube and its Home button with long hints (Align's). It now wraps to stay clear of `view_cube::cube_box` while it is beside the cube. The "Pinned (locked): …" note sat at the top right under the cube too; it is now above the bottom-right view label. Scripts: `qa/ui/modify_align.json`, `modify_delete_pin.json`.
+- M7 QA (integration): Door and Window both run `create_opening`, and a sketch tool drawing on a face runs `imprint_face`, so their undo steps and "Done:" messages read the running tool ("Door", "Window", "Rectangle"; `history::tool_step_label`). A widget entry (Wall joins) no longer names `set_wall` steps. The Project Browser's no-level radio reads "No level (0 mm)" once the model has levels; "Ground (0 mm)" beside a level called Ground read as a second level.
+- m7/wave5 (HQ report, property grid tests): b688227 made `create_opening` place a Basic Door / Basic Window family instance (it loads the built-in family itself), so a later `load_family` of the same family returned `"types": []` and a new door's Properties lost Position / Width / Height / Sill (only Flip rows were left). The grid now adds those rows for any family instance that `model::opening::opening_size` reads, edited through `set_opening`. When a core command changes which body it creates, check the grid schema (`property_grid::schema`) and the test project in `property_grid/tests.rs` in the same wave; read ids from the creating command's own output, not from a second load.
+- M7-20.1 (open item, undo name): Structural Column starts the Column tool on `column.structural` (`tools::entry_method`), so its undo step and "Done:" message read the tool's label "Column". A step name that comes from the running tool must also read its drawing method: `history::tool_step_label` now takes the method key, and the function that starts the tool on that method (or on a key that extends it, `column.structural_at_grids`) names the step ("Structural Column", "Roof by Extrusion"). When a Ribbon entry starts an existing tool on a method instead of its own tool, check its undo name. Tests: `a_tool_started_by_a_function_on_its_method_names_the_step_for_it`, `undo_ux_structural_column_step_is_named_for_its_function -- --ignored`.
+- PR #13 (CI flake, found by qa-release): `report::log()` was one process-global 200-line buffer, so `log_keeps_the_last_lines_only` (205 lines) evicted another test's line when they ran in parallel and `app::account::tests::tokens_never_reach_the_session_log_or_the_status_line` failed about 1 in 75 runs. Under `cfg(test)` the session log is now per test thread (9ceb763 on `m7/qa-student-onboarding`). Process-global state that tests read back must be per test thread, or the test must not depend on what other tests write.
+- m7/integrate-1201 (merge of `origin/main` M6-20): the merge kept wave 5's registry-drawn shell, and the hand-written File-menu call `account_menu` and the `account_window` / `marketplace_window` calls of main's `app.rs` were lost with no conflict; only clippy's dead-code errors showed it. Account is now the `account` File-menu widget entry, Marketplace an `AppCommand::Marketplace` entry on Add-ins, both windows are drawn in `ui/windows.rs` and close with Esc. When merging a branch that adds UI outside the registry, grep its `app.rs` calls and give each one a registry entry. Script: `qa/ui/account_marketplace.json` (File menu entries now record their drawn rects; the File button is `file`).
+- PR #38 (Windows CI only): `logo::tests::brand_files_are_current` failed with "ferro-light.svg is stale" because git's `core.autocrlf` on the Windows runner checked `brand/logo/*.svg` out with CRLF while `logo::svg` writes LF. `brand/.gitattributes` now pins `*.svg`, `*.json` and `*.sh` to `eol=lf`. Any file a test compares byte for byte with generated text needs `text eol=lf` in a `.gitattributes`; if a test passes on macOS/Linux and fails only on Windows, check line endings first.
+
+## Interfaces
+- All teams. This team integrates `app.rs`.
+- [drawing-tools](drawing-tools.md): the tool strip.
+- [viewport-render](viewport-render.md): the viewport.
+
+## Done
+- [ ] No inline colours, and the theme test passes.
+- [ ] Disabled states carry a reason.
+- [ ] On-screen acceptance line in TREE, checked by a non-author.
+
+## Verify
+```
+cargo test -p ferro-app theme logo units settings_window
+cargo test -p ferro-app registry
+cargo test -p ferro-app ui_smoke -- --ignored
+```

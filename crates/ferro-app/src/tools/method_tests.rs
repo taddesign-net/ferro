@@ -1,0 +1,1269 @@
+//! State-machine tests of the drawing methods (ADR 0012 §12): a headless
+//! `ToolCtx` on a document with Level 1 at 0 and Level 2 at 3000 mm, a
+//! script of clicks, typed text, Tab, Backspace, Esc and finish gestures,
+//! and the committed command checked as serde JSON.
+
+use super::method::PickRule;
+use super::*;
+use ferro_core::math::tol::VERTEX_TOL;
+use ferro_core::ops::{ExecContext, SequentialIds};
+use ferro_core::Session;
+use serde_json::{json, Value};
+
+struct H {
+    s: Session,
+    l1: ElementId,
+    l2: ElementId,
+    sel: HashSet<ElementId>,
+}
+
+fn run(s: &mut Session, name: &str, args: Value) -> Value {
+    let cmd = AnyCommand::from_tool(name, &args).expect("args");
+    s.execute(cmd, &ExecContext::user()).expect("runs").output
+}
+
+fn id(v: &Value) -> ElementId {
+    serde_json::from_value(v["element"].clone()).expect("element id")
+}
+
+fn h() -> H {
+    let mut s = Session::new(Document::new("T"), Box::new(SequentialIds::new(1)));
+    let l1 = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "Level 1", "elevation": 0}),
+    ));
+    let l2 = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "Level 2", "elevation": 3000}),
+    ));
+    H {
+        s,
+        l1,
+        l2,
+        sel: HashSet::new(),
+    }
+}
+
+fn snap_at(p: Point3, kind: SnapKind) -> SnapResult {
+    SnapResult {
+        point: p,
+        kind,
+        element: None,
+        face: None,
+        normal: None,
+        edge_dir: None,
+    }
+}
+
+impl H {
+    fn ctx(&self, snap: Option<SnapResult>) -> ToolCtx<'_> {
+        let at = snap.map(|s| s.point).unwrap_or(Point3::ORIGIN);
+        ToolCtx {
+            doc: self.s.doc(),
+            snap,
+            ray: Ray {
+                origin: Point3::new(at.x, at.y, at.z + 50_000.0),
+                dir: -UnitVec3::Z,
+            },
+            selection: &self.sel,
+            level: Some((self.l1, 0.0)),
+            copy: false,
+            near_first_px: None,
+            material: None,
+            editing: None,
+            sub: &[],
+            connector: None,
+        }
+    }
+    /// A click on a snapped point (used as it is).
+    fn pt(&self, t: &mut ToolState, x: f64, y: f64, z: f64) -> ToolEvent {
+        t.click(
+            &self.ctx(Some(snap_at(Point3::new(x, y, z), SnapKind::Endpoint))),
+            false,
+        )
+    }
+    /// A click on empty ground under the cursor at (x, y).
+    fn ground(&self, t: &mut ToolState, x: f64, y: f64) -> ToolEvent {
+        t.click(
+            &self.ctx(Some(snap_at(Point3::new(x, y, 0.0), SnapKind::Ground))),
+            false,
+        )
+    }
+    fn typed(&self, t: &mut ToolState, text: &str) -> Result<ToolEvent, String> {
+        t.typed(text, &self.ctx(None))
+    }
+    fn typed_at(
+        &self,
+        t: &mut ToolState,
+        text: &str,
+        x: f64,
+        y: f64,
+        z: f64,
+    ) -> Result<ToolEvent, String> {
+        t.typed(
+            text,
+            &self.ctx(Some(snap_at(Point3::new(x, y, z), SnapKind::Endpoint))),
+        )
+    }
+    fn finish(&self, t: &mut ToolState) -> ToolEvent {
+        t.finish(&self.ctx(None))
+    }
+    fn exec(&mut self, c: AnyCommand) -> Value {
+        self.s
+            .execute(c, &ExecContext::user())
+            .expect("commits")
+            .output
+    }
+    fn box_at(&mut self, origin: [f64; 3], size: [f64; 3]) -> ElementId {
+        id(&run(
+            &mut self.s,
+            "create_box",
+            json!({"origin": origin, "width": size[0], "depth": size[1], "height": size[2]}),
+        ))
+    }
+}
+
+fn tool(kind: ToolKind, key: &str) -> ToolState {
+    let mut t = ToolState::new(kind);
+    let i = kind
+        .methods()
+        .iter()
+        .position(|m| m.key == key)
+        .expect("method key");
+    t.set_method(i);
+    t
+}
+
+fn one(ev: ToolEvent) -> Value {
+    match ev {
+        ToolEvent::Commit(c) => serde_json::to_value(&c).expect("json"),
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        ToolEvent::CommitAll(v) => panic!("{} commands", v.len()),
+        _ => panic!("nothing committed"),
+    }
+}
+
+fn all(ev: ToolEvent) -> Vec<Value> {
+    match ev {
+        ToolEvent::CommitAll(v) => v
+            .iter()
+            .map(|c| serde_json::to_value(c).expect("json"))
+            .collect(),
+        ToolEvent::Commit(c) => vec![serde_json::to_value(&c).expect("json")],
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    }
+}
+
+fn refused(ev: ToolEvent) -> String {
+    match ev {
+        ToolEvent::Message(m) => m,
+        ToolEvent::None => String::new(),
+        _ => panic!("expected a refusal"),
+    }
+}
+
+fn eid(v: &Value) -> Option<ElementId> {
+    serde_json::from_value(v.clone()).ok()
+}
+
+fn mm(v: &Value) -> f64 {
+    v.as_f64().expect("a number")
+}
+
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6
+}
+
+// ------------------------------------------------------------ the table
+
+#[test]
+fn method_keys_are_unique_stable_and_prefixed_by_their_tool() {
+    let mut keys = Vec::new();
+    for k in ToolKind::ALL {
+        for m in k.methods() {
+            let prefix = m.key.split('.').next().unwrap_or("");
+            assert!(m.key.contains('.') && !m.label.is_empty(), "{}", m.key);
+            assert!(!m.prompts.is_empty() && !m.plane.is_empty(), "{}", m.key);
+            keys.push((prefix.to_string(), m.key));
+        }
+    }
+    let n = keys.len();
+    let mut only: Vec<&str> = keys.iter().map(|k| k.1).collect();
+    only.sort();
+    only.dedup();
+    assert_eq!(only.len(), n, "duplicate method key");
+    assert_eq!(ToolKind::Wall.methods().len(), 9);
+    assert_eq!(ToolKind::Floor.methods().len(), 6);
+    assert_eq!(ToolKind::Floor.methods()[0].key, "floor.points");
+    assert_eq!(ToolKind::Wall.methods()[0].key, "wall.chain");
+    for k in [
+        ToolKind::Level,
+        ToolKind::Column,
+        ToolKind::Beam,
+        ToolKind::Grid,
+        ToolKind::ReferencePlane,
+        ToolKind::Roof,
+        ToolKind::Ceiling,
+        ToolKind::Stair,
+        ToolKind::Railing,
+        ToolKind::Room,
+        ToolKind::TextNote,
+        ToolKind::Dimension,
+    ] {
+        assert!(k.has_methods() && k.is_bim(), "{k:?}");
+    }
+    assert!(!ToolKind::Line.has_methods() && ToolKind::Line.is_chain());
+}
+
+// ------------------------------------------------------------ shared keys
+
+#[test]
+fn tab_keeps_the_longest_prefix_and_the_typed_fields() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.length_height");
+    h.typed(&mut t, "h=2500").expect("field");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 4000.0, 0.0);
+    assert_eq!(t.picks().len(), 2);
+    assert_eq!(t.cycle_method(false), Some("wall.height_length"));
+    assert_eq!(t.picks().len(), 2, "Fixed(3) keeps two picks");
+    assert_eq!(t.cycle_method(false), Some("wall.diagonal"));
+    assert_eq!(t.picks().len(), 1, "Fixed(2) keeps the first pick only");
+    assert_eq!(t.cycle_method(false), Some("wall.vertical_sketch"));
+    assert_eq!(t.picks().len(), 1, "a chain keeps every pick");
+    assert_eq!(t.cycle_method(false), Some("wall.chain"));
+    assert_eq!(t.cycle_method(false), Some("wall.rectangle"));
+    assert_eq!(t.cycle_method(false), Some("wall.pick_lines"));
+    assert!(t.picks().is_empty(), "element picks drop points");
+    assert_eq!(t.cycle_method(true), Some("wall.rectangle"));
+    assert_eq!(t.run.fields.length("h"), Some(2500.0), "fields survive Tab");
+    assert!(t.prompt().contains("Tab: next method"));
+}
+
+#[test]
+fn backspace_leaves_planar_mode_and_esc_clears_the_picks() {
+    let h = h();
+    let mut t = tool(ToolKind::Floor, "floor.points");
+    let t30 = 30f64.to_radians();
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    assert!(t.planar().is_none());
+    h.pt(&mut t, 4000.0, 3000.0 * t30.cos(), 3000.0 * t30.sin());
+    assert!(
+        t.planar().is_some(),
+        "three points off a line fix the plane"
+    );
+    assert!(t.prompt().contains("Planar"));
+    t.backspace();
+    assert!(t.planar().is_none());
+    h.typed(&mut t, "o=10").expect("field");
+    t.cancel();
+    assert!(t.picks().is_empty() && !t.is_active());
+    assert_eq!(t.method().map(|m| m.key), Some("floor.points"));
+    assert_eq!(t.run.fields.length("o"), Some(10.0));
+}
+
+#[test]
+fn a_double_click_on_the_same_point_is_dropped() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 3000.0, 0.0);
+    h.ground(&mut t, 3000.0 + VERTEX_TOL * 0.5, 0.0);
+    assert_eq!(t.picks().len(), 2);
+    let c = one(t.double_click(&h.ctx(None)));
+    assert_eq!(c["command"], "create_walls");
+    assert_eq!(c["points"].as_array().map(Vec::len), Some(2));
+    assert_eq!(c["closed"], false);
+}
+
+#[test]
+fn typed_points_at_any_step() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.two_points");
+    assert!(
+        h.typed(&mut t, "3000").is_err(),
+        "a length needs a first pick"
+    );
+    assert!(h.typed(&mut t, "<1,2,3>").is_err(), "relative needs a pick");
+    assert!(matches!(
+        h.typed(&mut t, "[1000,2000,3000]"),
+        Ok(ToolEvent::None)
+    ));
+    assert_eq!(t.picks()[0].point, Point3::new(1000.0, 2000.0, 3000.0));
+    let c = one(h.typed(&mut t, "<4000,0,0>").expect("relative"));
+    assert_eq!(c["command"], "create_wall");
+    assert_eq!(eid(&c["level"]), Some(h.l2));
+    assert!(near(mm(&c["base_offset"]), 0.0));
+    assert!(near(mm(&c["end"]["x"]), 5000.0));
+    // A length along the cursor direction, and an angle in the plane.
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    h.typed_at(&mut t, "2000", 10.0, 0.0, 0.0).expect("length");
+    assert!(
+        t.picks()[1]
+            .point
+            .distance_to(Point3::new(2000.0, 0.0, 0.0))
+            < 1e-9
+    );
+    h.typed(&mut t, "1000<30").expect("angle");
+    let p = t.picks()[2].point;
+    let a = 30f64.to_radians();
+    assert!(
+        p.distance_to(Point3::new(
+            2000.0 + 1000.0 * a.cos(),
+            1000.0 * a.sin(),
+            0.0
+        )) < 1e-6
+    );
+    assert!(h.typed(&mut t, "<1,2>").is_err());
+    assert!(h.typed(&mut t, "/3").is_err());
+    let c = one(h.typed(&mut t, "").expect("empty Enter finishes"));
+    assert_eq!(c["points"].as_array().map(Vec::len), Some(3));
+}
+
+// ------------------------------------------------------------ walls
+
+#[test]
+fn wall_chain_closes_on_the_first_point_and_keeps_options() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    t.opts.wall_height = Some(2700.0);
+    for (x, y) in [(0.0, 0.0), (0.0, 4000.0), (5000.0, 4000.0)] {
+        h.ground(&mut t, x, y);
+    }
+    assert!(t.can_finish());
+    let mut c = h.ctx(Some(snap_at(
+        Point3::new(0.0, 0.0, 0.0),
+        SnapKind::Endpoint,
+    )));
+    c.near_first_px = Some(3.0);
+    let v = one(t.click(&c, false));
+    assert_eq!(v["closed"], true);
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3));
+    assert!(near(mm(&v["height"]), 2700.0));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(!t.is_active(), "back to idle in the same method");
+    assert_eq!(t.method().map(|m| m.key), Some("wall.chain"));
+}
+
+#[test]
+fn wall_chain_ignores_a_blue_axis_inference_and_follows_the_ray() {
+    // In a perspective Top view every cursor on the line through the view
+    // centre infers the Blue axis from the last pick; the chain must keep
+    // the ray's point on the horizontal, not collapse onto the last pick.
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 6000.0, 0.0);
+    let axis = |snap_z: f64, ray_x: f64, ray_y: f64| {
+        let mut c = h.ctx(Some(snap_at(
+            Point3::new(6000.0, 0.0, snap_z),
+            SnapKind::OnAxis(ferro_snap::Axis::Z),
+        )));
+        c.ray = Ray {
+            origin: Point3::new(ray_x, ray_y, 50_000.0),
+            dir: -UnitVec3::Z,
+        };
+        c
+    };
+    let c = axis(-1_000_000.0, 6000.0, 4000.0);
+    let p = t.cursor_pick(&c).expect("a cursor pick").point;
+    assert!(
+        near(p.x, 6000.0) && near(p.y, 4000.0) && near(p.z, 0.0),
+        "{p:?}"
+    );
+    t.click(&c, false);
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3), "{v}");
+    assert!(near(mm(&v["points"][2]["y"]), 4000.0), "{v}");
+    // Degenerate: the ray straight down the axis still gives no wall.
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    let c = axis(-1_000_000.0, 0.0, 0.0);
+    assert!(matches!(
+        t.click(&c, false),
+        ToolEvent::None | ToolEvent::Message(_)
+    ));
+    assert_eq!(t.picks().len(), 1, "a zero-length pick is dropped");
+}
+
+#[test]
+fn wall_base_level_at_the_tolerance_edge() {
+    let h = h();
+    for (z, level, off) in [
+        (3000.0 - VERTEX_TOL * 0.5, h.l2, 0.0),
+        (3000.0 - VERTEX_TOL * 2.0, h.l1, 3000.0 - VERTEX_TOL * 2.0),
+        (3200.0, h.l2, 200.0),
+        (-400.0, h.l1, -400.0),
+    ] {
+        let mut t = tool(ToolKind::Wall, "wall.two_points");
+        h.pt(&mut t, 0.0, 0.0, z);
+        let v = one(h.pt(&mut t, 4000.0, 0.0, z));
+        assert_eq!(eid(&v["level"]), Some(level), "z = {z}");
+        assert!(near(mm(&v["base_offset"]), off), "z = {z}: {v}");
+    }
+}
+
+#[test]
+fn wall_rectangle_two_corners_or_typed_size() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.rectangle");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.ground(&mut t, 4000.0, 3000.0));
+    assert_eq!(v["command"], "create_walls");
+    assert_eq!(v["closed"], true);
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(4));
+    // Degenerate: a zero-width rectangle is refused and not committed.
+    let mut t = tool(ToolKind::Wall, "wall.rectangle");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(refused(h.ground(&mut t, 4000.0, 0.0)).contains("thin"));
+    assert_eq!(t.picks().len(), 1, "the refused pick is dropped");
+    let v = one(h
+        .typed_at(&mut t, "5000,2000", 10.0, 10.0, 0.0)
+        .expect("pair"));
+    let pts = v["points"].as_array().cloned().unwrap_or_default();
+    let xs: Vec<f64> = pts.iter().map(|p| mm(&p["x"])).collect();
+    assert!(xs.iter().any(|x| near(*x, 5000.0)));
+}
+
+#[test]
+fn wall_two_points_refuses_a_sloped_base() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.two_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 4000.0, 0.0, 500.0)).contains("one height"));
+    h.pt(&mut t, 0.0, 0.0, VERTEX_TOL * 0.5);
+    assert_eq!(
+        t.picks().len(),
+        1,
+        "within the tolerance: dropped as a repeat"
+    );
+    let v = one(h.pt(&mut t, 4000.0, 0.0, VERTEX_TOL * 0.5));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(near(mm(&v["base_offset"]), 0.0));
+}
+
+#[test]
+fn wall_three_points_length_then_height_snaps_the_top_to_a_level() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.length_height");
+    let a = 30f64.to_radians();
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 4000.0 * a.cos(), 4000.0 * a.sin());
+    let v = one(h.pt(&mut t, 4000.0 * a.cos(), 4000.0 * a.sin(), 3000.0));
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    assert!(near(mm(&v["top_offset"]), 0.0));
+    assert!(v["height"].is_null());
+    let mut t = tool(ToolKind::Wall, "wall.length_height");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 4000.0, 0.0);
+    let v = one(h.pt(&mut t, 4000.0, 0.0, 2400.0));
+    assert!(near(mm(&v["height"]), 2400.0) && v["top_level"].is_null());
+    // Zero height is refused.
+    let mut t = tool(ToolKind::Wall, "wall.length_height");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 4000.0, 0.0);
+    assert!(refused(h.pt(&mut t, 4000.0, 500.0, VERTEX_TOL * 0.5)).contains("height"));
+    // Typed length,height in one go.
+    let mut t = tool(ToolKind::Wall, "wall.length_height");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h
+        .typed_at(&mut t, "5000,3000", 100.0, 0.0, 0.0)
+        .expect("pair"));
+    assert!(near(mm(&v["end"]["x"]), 5000.0));
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+}
+
+#[test]
+fn wall_three_points_height_then_length() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.height_length");
+    h.ground(&mut t, 0.0, 0.0);
+    h.pt(&mut t, 0.0, 0.0, 3500.0);
+    let v = one(h.pt(&mut t, 6000.0, 0.0, 3500.0));
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    assert!(near(mm(&v["top_offset"]), 500.0));
+    assert!(near(mm(&v["end"]["x"]), 6000.0));
+}
+
+#[test]
+fn wall_two_diagonal_points() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.diagonal");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    let v = one(h.pt(&mut t, 4000.0, 0.0, 0.0));
+    assert_eq!(eid(&v["level"]), Some(h.l1), "the lower corner is the base");
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Wall, "wall.diagonal");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 4000.0, 0.0, 0.0)).contains("height"));
+    let mut t = tool(ToolKind::Wall, "wall.diagonal");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 0.0, 0.0, 3000.0)).contains("short"));
+    // 5 km from the origin.
+    let mut t = tool(ToolKind::Wall, "wall.diagonal");
+    h.pt(&mut t, 5.0e6, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 5.0e6 + 4000.0, 0.0, 2000.0));
+    assert!(near(mm(&v["start"]["x"]), 5.0e6) && near(mm(&v["height"]), 2000.0));
+}
+
+#[test]
+fn wall_vertical_sketch_is_listed_and_refused() {
+    let h = h();
+    let mut t = tool(ToolKind::Wall, "wall.vertical_sketch");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 3000.0);
+    assert!(t
+        .refusal(&h.ctx(None))
+        .is_some_and(|r| r.contains("wall profile")));
+    assert!(refused(h.finish(&mut t)).contains("wall profile"));
+}
+
+#[test]
+fn wall_pick_lines_and_faces_on_a_box() {
+    let mut h = h();
+    let bx = h.box_at([0.0, 0.0, 0.0], [4000.0, 3000.0, 2500.0]);
+    let mut t = tool(ToolKind::Wall, "wall.pick_lines");
+    let mut edge = snap_at(Point3::new(2000.0, 0.0, 0.0), SnapKind::OnEdge);
+    edge.element = Some(bx);
+    t.click(&h.ctx(Some(edge)), false);
+    let mut edge2 = snap_at(Point3::new(4000.0, 1500.0, 0.0), SnapKind::OnEdge);
+    edge2.element = Some(bx);
+    t.click(&h.ctx(Some(edge2)), false);
+    t.click(&h.ctx(Some(edge2)), false);
+    assert_eq!(t.picks().len(), 1, "a second click drops the edge");
+    t.click(&h.ctx(Some(edge2)), false);
+    let v = all(h.finish(&mut t));
+    assert_eq!(v.len(), 2);
+    assert!(v.iter().all(|c| c["command"] == "create_wall"));
+    let mut vertical = snap_at(Point3::new(0.0, 0.0, 1000.0), SnapKind::OnEdge);
+    vertical.element = Some(bx);
+    let mut t = tool(ToolKind::Wall, "wall.pick_lines");
+    t.click(&h.ctx(Some(vertical)), false);
+    assert!(refused(h.finish(&mut t)).contains("horizontal"));
+    // Pick faces: the -y side face, 4000 long and 2500 high.
+    let body =
+        h.s.doc()
+            .get(bx)
+            .and_then(|e| e.geometry())
+            .cloned()
+            .expect("body");
+    let side = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().y < -0.9))
+        .expect("side face");
+    let mut fs = snap_at(Point3::new(2000.0, 0.0, 1000.0), SnapKind::OnFace);
+    fs.element = Some(bx);
+    fs.face = Some(side);
+    fs.normal = Some(-UnitVec3::Y);
+    let mut t = tool(ToolKind::Wall, "wall.pick_faces");
+    t.click(&h.ctx(Some(fs)), false);
+    let v = one(h.finish(&mut t));
+    assert!(near(mm(&v["height"]), 2500.0));
+    let (sx, ex) = (mm(&v["start"]["x"]), mm(&v["end"]["x"]));
+    assert!(near((ex - sx).abs(), 4000.0));
+    assert!(sx > ex, "the face's outside is on the left of the wall");
+}
+
+// ------------------------------------------------------------ floors
+
+#[test]
+fn floor_points_on_a_box_top_take_its_height_and_level() {
+    let h = h();
+    let mut t = tool(ToolKind::Floor, "floor.points");
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0), (0.0, 3000.0)] {
+        h.pt(&mut t, x, y, 3000.0);
+    }
+    assert!(t.can_finish());
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["command"], "create_floor");
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["offset"]), 0.0));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(4), "auto-closed");
+    assert!(v.get("slope").is_none_or(Value::is_null));
+}
+
+#[test]
+fn floor_points_tilted_with_a_horizontal_edge_gets_a_slope() {
+    let h = h();
+    let a = 30f64.to_radians();
+    let mut t = tool(ToolKind::Floor, "floor.points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 2000.0 * a.cos(), 2000.0 * a.sin());
+    h.pt(&mut t, 0.0, 2000.0 * a.cos(), 2000.0 * a.sin());
+    let v = one(h.finish(&mut t));
+    assert!(v["slope"].is_object(), "{v}");
+    assert!(
+        (mm(&v["slope"]["angle"]) - a).abs() < 1e-6,
+        "30° slope: {v}"
+    );
+    // No horizontal edge: refused with the slope code, nothing committed.
+    let mut t = tool(ToolKind::Floor, "floor.points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 400.0);
+    h.pt(&mut t, 0.0, 3000.0, 700.0);
+    assert!(refused(h.finish(&mut t)).contains("ferro.floor.slope_edge"));
+    assert_eq!(t.picks().len(), 3);
+    // Collinear points have no area.
+    let mut t = tool(ToolKind::Floor, "floor.points");
+    for x in [0.0, 1000.0, 2000.0] {
+        h.pt(&mut t, x, 0.0, 0.0);
+    }
+    assert!(refused(h.finish(&mut t)).contains("area"));
+}
+
+#[test]
+fn floor_sketch_and_rectangle_on_the_level() {
+    let h = h();
+    let mut t = tool(ToolKind::Floor, "floor.sketch");
+    t.opts.floor_offset = 100.0;
+    h.pt(&mut t, 0.0, 0.0, 2500.0);
+    h.pt(&mut t, 4000.0, 0.0, 2500.0);
+    h.pt(&mut t, 4000.0, 3000.0, 2500.0);
+    let v = one(h.typed(&mut t, "").expect("finish"));
+    assert_eq!(
+        eid(&v["level"]),
+        Some(h.l1),
+        "Revit sketch stays on the level"
+    );
+    assert!(near(mm(&v["offset"]), 100.0));
+    // No active level ("Ground", z = 0): the level at z = 0, never none.
+    let mut t = tool(ToolKind::Floor, "floor.sketch");
+    let mut c = h.ctx(None);
+    c.level = None;
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0)] {
+        c.snap = Some(snap_at(Point3::new(x, y, 0.0), SnapKind::Endpoint));
+        t.click(&c, false);
+    }
+    c.snap = None;
+    let v = one(t.typed("", &c).expect("finish"));
+    assert_eq!(eid(&v["level"]), Some(h.l1), "{v}");
+    assert!(near(mm(&v["offset"]), 0.0), "{v}");
+    let mut t = tool(ToolKind::Floor, "floor.rectangle");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    let v = one(h.pt(&mut t, 5000.0, 4000.0, 3000.0));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(4));
+}
+
+#[test]
+fn floor_pick_walls_takes_the_inner_faces() {
+    let mut h = h();
+    let walls = AnyCommand::from_tool(
+        "create_walls",
+        &json!({"points": [[0,0,0],[0,4000,0],[5000,4000,0],[5000,0,0]], "closed": true}),
+    )
+    .expect("args");
+    h.exec(walls);
+    let mut t = tool(ToolKind::Floor, "floor.pick_walls");
+    let v = one(h.ground(&mut t, 2500.0, 2000.0));
+    let pts = v["points"].as_array().cloned().unwrap_or_default();
+    assert_eq!(pts.len(), 4, "{v}");
+    let xs: Vec<f64> = pts.iter().map(|p| mm(&p["x"])).collect();
+    let min = xs.iter().copied().fold(f64::INFINITY, f64::min);
+    assert!(
+        min > 0.0 && min < 500.0,
+        "inside the walls' inner face: {xs:?}"
+    );
+    let mut t = tool(ToolKind::Floor, "floor.pick_walls");
+    assert!(refused(h.ground(&mut t, 20_000.0, 0.0)).contains("not inside"));
+}
+
+#[test]
+fn floor_pick_face_and_edges_on_a_box_top() {
+    let mut h = h();
+    let bx = h.box_at([0.0, 0.0, 0.0], [4000.0, 3000.0, 3000.0]);
+    let body =
+        h.s.doc()
+            .get(bx)
+            .and_then(|e| e.geometry())
+            .cloned()
+            .expect("body");
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top face");
+    let mut fs = snap_at(Point3::new(2000.0, 1500.0, 3000.0), SnapKind::OnFace);
+    fs.element = Some(bx);
+    fs.face = Some(top);
+    fs.normal = Some(UnitVec3::Z);
+    let mut t = tool(ToolKind::Floor, "floor.pick_face");
+    t.click(&h.ctx(Some(fs)), false);
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Floor, "floor.pick_edges");
+    for p in [
+        Point3::new(2000.0, 0.0, 3000.0),
+        Point3::new(4000.0, 1500.0, 3000.0),
+        Point3::new(2000.0, 3000.0, 3000.0),
+    ] {
+        let mut e = snap_at(p, SnapKind::OnEdge);
+        e.element = Some(bx);
+        t.click(&h.ctx(Some(e)), false);
+    }
+    assert!(refused(h.finish(&mut t)).contains("loop"));
+    // Picked edges are no path: no lines between the clicked points.
+    assert!(t.rubber_band(&h.ctx(None)).is_empty());
+    let mut e = snap_at(Point3::new(0.0, 1500.0, 3000.0), SnapKind::OnEdge);
+    e.element = Some(bx);
+    t.click(&h.ctx(Some(e)), false);
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(4));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+}
+
+// ------------------------------------------------------------ levels
+
+#[test]
+fn level_by_click_typed_offset_array_and_face() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Level, "level.point");
+    let v = one(h.pt(&mut t, 0.0, 0.0, 6500.0));
+    assert_eq!(v["command"], "create_level");
+    assert!(near(mm(&v["elevation"]), 6500.0));
+    assert_eq!(v["name"], "Level 3");
+    let mut t = tool(ToolKind::Level, "level.point");
+    assert!(refused(h.pt(&mut t, 0.0, 0.0, 3000.0 + VERTEX_TOL * 0.5)).contains("already"));
+    let v = all(h.typed(&mut t, "+3000 *4").expect("array"));
+    assert_eq!(v.len(), 4);
+    let zs: Vec<f64> = v.iter().map(|c| mm(&c["elevation"])).collect();
+    assert_eq!(zs, [6000.0, 9000.0, 12000.0, 15000.0]);
+    assert!(h.typed(&mut t, "0").is_err());
+    let bx = h.box_at([0.0, 0.0, 0.0], [1000.0, 1000.0, 4500.0]);
+    let body =
+        h.s.doc()
+            .get(bx)
+            .and_then(|e| e.geometry())
+            .cloned()
+            .expect("body");
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top face");
+    let mut fs = snap_at(Point3::new(500.0, 500.0, 4500.0), SnapKind::OnFace);
+    fs.element = Some(bx);
+    fs.face = Some(top);
+    fs.normal = Some(UnitVec3::Z);
+    let mut t = tool(ToolKind::Level, "level.pick_face");
+    t.click(&h.ctx(Some(fs)), false);
+    let v = one(h.finish(&mut t));
+    assert!(near(mm(&v["elevation"]), 4500.0));
+}
+
+// ------------------------------------------------------------ structure
+
+#[test]
+fn column_point_spans_to_the_next_level_and_slanted_takes_two_points() {
+    let h = h();
+    let mut t = tool(ToolKind::Column, "column.point");
+    let v = one(h.ground(&mut t, 1000.0, 1000.0));
+    assert_eq!(v["command"], "create_column");
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Column, "column.point");
+    h.typed(&mut t, "h=2000").expect("field");
+    let v = one(h.ground(&mut t, 0.0, 0.0));
+    assert!(near(mm(&v["height"]), 2000.0));
+    let mut t = tool(ToolKind::Column, "column.slanted");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 1000.0, 0.0, 3000.0));
+    assert_eq!(v["category"], "structural_columns");
+    assert!(near(mm(&v["slant_top"]["x"]), 1000.0));
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Column, "column.slanted");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    assert!(refused(h.pt(&mut t, 1000.0, 0.0, 0.0)).contains("above"));
+}
+
+#[test]
+fn columns_at_grid_intersections_inside_a_window() {
+    let mut h = h();
+    for (a, b) in [
+        ([0, 0, 0], [0, 10000, 0]),
+        ([6000, 0, 0], [6000, 10000, 0]),
+        ([-1000, 2000, 0], [8000, 2000, 0]),
+    ] {
+        let c = AnyCommand::from_tool("create_grid", &json!({"start": a, "end": b})).expect("args");
+        h.exec(c);
+    }
+    let mut t = tool(ToolKind::Column, "column.at_grids");
+    h.ground(&mut t, -500.0, -500.0);
+    let v = all(h.ground(&mut t, 7000.0, 3000.0));
+    assert_eq!(v.len(), 2);
+    assert!(v.iter().all(|c| c["command"] == "create_column"));
+    let mut t = tool(ToolKind::Column, "column.at_grids");
+    h.ground(&mut t, 100.0, 100.0);
+    assert!(refused(h.ground(&mut t, 900.0, 900.0)).contains("No grid"));
+}
+
+#[test]
+fn beams_on_the_level_in_3d_and_chained() {
+    let h = h();
+    let mut t = tool(ToolKind::Beam, "beam.points_3d");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    let v = one(h.pt(&mut t, 6000.0, 0.0, 3500.0));
+    assert_eq!(v["command"], "create_beam");
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["start"]["z"]), 0.0) && near(mm(&v["end"]["z"]), 500.0));
+    let mut t = tool(ToolKind::Beam, "beam.points_3d");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 0.0, 0.0, 3000.0)).contains("vertical"));
+    let mut t = tool(ToolKind::Beam, "beam.level");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.ground(&mut t, 5000.0, 0.0));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    let mut t = tool(ToolKind::Beam, "beam.chain");
+    for x in [0.0, 4000.0, 8000.0] {
+        h.pt(&mut t, x, 0.0, 3000.0);
+    }
+    assert_eq!(all(h.finish(&mut t)).len(), 2);
+}
+
+// ------------------------------------------------------------ datums
+
+#[test]
+fn grids_and_reference_planes() {
+    let h = h();
+    let mut t = tool(ToolKind::Grid, "grid.line");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.ground(&mut t, 0.0, 9000.0));
+    assert_eq!(v["command"], "create_grid");
+    let mut t = tool(ToolKind::Grid, "grid.line");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(refused(h.ground(&mut t, 0.1, 0.0)).contains("short"));
+    let mut t = tool(ToolKind::Grid, "grid.multi");
+    for (x, y) in [(0.0, 0.0), (5000.0, 0.0), (8000.0, 3000.0)] {
+        h.ground(&mut t, x, y);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3));
+    let mut t = tool(ToolKind::ReferencePlane, "reference_plane.two_points");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.ground(&mut t, 0.0, 4000.0));
+    assert_eq!(v["command"], "create_reference_plane");
+    assert!(mm(&v["normal"]["x"]).abs() > 0.0 && near(mm(&v["normal"]["z"]), 0.0));
+    let mut t = tool(ToolKind::ReferencePlane, "reference_plane.three_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 1000.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 2000.0, 0.0, 0.0)).contains("one line"));
+    let v = one(h.pt(&mut t, 0.0, 0.0, 1000.0));
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3));
+}
+
+// ------------------------------------------------------------ envelope
+
+#[test]
+fn roof_and_ceiling_from_walls_or_sketch() {
+    let mut h = h();
+    let walls = AnyCommand::from_tool(
+        "create_walls",
+        &json!({"points": [[0,0,0],[0,4000,0],[5000,4000,0],[5000,0,0]], "closed": true, "height": 3000}),
+    )
+    .expect("args");
+    h.exec(walls);
+    let mut t = tool(ToolKind::Roof, "roof.pick_walls");
+    h.typed(&mut t, "o=600 s=30°").expect("fields");
+    let v = one(h.ground(&mut t, 2500.0, 2000.0));
+    assert_eq!(v["command"], "create_roof");
+    assert!(near(mm(&v["overhang"]), 600.0));
+    assert!((mm(&v["slope"]) - 30f64.to_radians()).abs() < 1e-9);
+    assert_eq!(eid(&v["level"]), Some(h.l2), "on the wall tops");
+    let mut t = tool(ToolKind::Ceiling, "ceiling.room");
+    h.typed(&mut t, "h=2400").expect("field");
+    let v = one(h.ground(&mut t, 2500.0, 2000.0));
+    assert_eq!(v["command"], "create_ceiling");
+    assert!(near(mm(&v["offset"]), 2400.0));
+    let mut t = tool(ToolKind::Ceiling, "ceiling.sketch");
+    for (x, y) in [(0.0, 0.0), (3000.0, 0.0), (3000.0, 3000.0)] {
+        h.pt(&mut t, x, y, 2600.0);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(near(mm(&v["offset"]), 2600.0));
+    let mut t = tool(ToolKind::Roof, "roof.sketch");
+    for (x, y) in [(0.0, 0.0), (3000.0, 0.0), (3000.0, 3000.0)] {
+        h.pt(&mut t, x, y, 3000.0);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+}
+
+// ------------------------------------------------------------ circulation
+
+#[test]
+fn stairs_railings_and_rooms() {
+    let h = h();
+    let mut t = tool(ToolKind::Stair, "stair.run_3d");
+    h.typed(&mut t, "n=18").expect("field");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 0.0, 5000.0, 3000.0));
+    assert_eq!(v["command"], "create_stair");
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    assert_eq!(v["riser_count"], 18);
+    let mut t = tool(ToolKind::Stair, "stair.run");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(refused(h.ground(&mut t, 0.0, 0.2)).contains("short"));
+    let v = one(h.ground(&mut t, 0.0, 4000.0));
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Railing, "railing.points_3d");
+    h.pt(&mut t, 0.0, 0.0, 3100.0);
+    h.pt(&mut t, 4000.0, 0.0, 3100.0);
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["points"][0]["z"]), 100.0));
+    let mut t = tool(ToolKind::Railing, "railing.path");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 0.0, 3000.0);
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    let mut t = tool(ToolKind::Room, "room.click");
+    let v = one(h.ground(&mut t, 1000.0, 1000.0));
+    assert_eq!(v["command"], "create_room");
+    let mut t = tool(ToolKind::Room, "room.point_3d");
+    let v = one(h.pt(&mut t, 1000.0, 1000.0, 3000.0));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+}
+
+// ------------------------------------------------------------ annotation
+
+#[test]
+fn text_notes_take_the_typed_text_and_dimensions_two_references() {
+    let h = h();
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    assert!(matches!(h.ground(&mut t, 100.0, 200.0), ToolEvent::None));
+    assert!(t.is_active(), "waits for the text");
+    let v = one(h.typed(&mut t, "Kitchen 12 m²").expect("text"));
+    assert_eq!(v["command"], "create_text_note");
+    assert_eq!(v["content"], "Kitchen 12 m²");
+    let mut t = tool(ToolKind::Dimension, "dimension.two_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 0.0, 0.0, 0.1)).contains("same place"));
+    let v = one(h.pt(&mut t, 4000.0, 0.0, 0.0));
+    assert_eq!(v["command"], "create_dimension");
+    let mut t = tool(ToolKind::Dimension, "dimension.three_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 2000.0, 800.0, 0.0));
+    assert!(near(mm(&v["offset"]), 800.0));
+    // The third click on the right of a → b puts the line there: the
+    // offset was unsigned and always drew it on the left.
+    let mut t = tool(ToolKind::Dimension, "dimension.three_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 2000.0, -800.0, 0.0));
+    assert!(near(mm(&v["offset"]), -800.0), "{v}");
+    // Tolerance edge: a third click on the measured line, offset 0.
+    let mut t = tool(ToolKind::Dimension, "dimension.three_points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    let v = one(h.pt(&mut t, 6000.0, 0.0, 0.0));
+    assert!(near(mm(&v["offset"]), 0.0), "{v}");
+}
+
+#[test]
+fn every_method_commit_runs_on_the_document() {
+    // The commands the methods build are valid for the core: a wall chain,
+    // a sloped floor and a level array all execute.
+    let mut h = h();
+    let mut t = tool(ToolKind::Wall, "wall.chain");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 4000.0, 0.0);
+    let ToolEvent::Commit(c) = h.finish(&mut t) else {
+        panic!("a wall chain");
+    };
+    h.exec(c);
+    let a = 30f64.to_radians();
+    let mut t = tool(ToolKind::Floor, "floor.points");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 0.0, 0.0);
+    h.pt(&mut t, 4000.0, 2000.0 * a.cos(), 2000.0 * a.sin());
+    let ToolEvent::Commit(c) = h.finish(&mut t) else {
+        panic!("a floor");
+    };
+    h.exec(c);
+    let mut t = tool(ToolKind::Level, "level.point");
+    let ToolEvent::CommitAll(v) = h.typed(&mut t, "3000 *2").expect("levels") else {
+        panic!("levels");
+    };
+    for c in v {
+        h.exec(c);
+    }
+    assert_eq!(h.s.doc().levels().len(), 4);
+    assert!(matches!(
+        ToolKind::Floor.methods()[2].picks,
+        PickRule::Fixed(1)
+    ));
+}
+
+// ------------------------------------------------------------ openings
+
+/// A 6 m wall along +x on Level 1, and a snap on its face at (x, z).
+fn wall_h() -> (H, ElementId) {
+    let mut h = h();
+    let w = AnyCommand::from_tool(
+        "create_wall",
+        &json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000}),
+    )
+    .expect("args");
+    let out = h.exec(w);
+    let id = id(&out);
+    (h, id)
+}
+
+fn on_wall(h: &H, t: &mut ToolState, wall: ElementId, x: f64, z: f64) -> ToolEvent {
+    let mut s = snap_at(Point3::new(x, -100.0, z), SnapKind::OnFace);
+    s.element = Some(wall);
+    s.normal = Some(-UnitVec3::Y);
+    t.click(&h.ctx(Some(s)), false)
+}
+
+#[test]
+fn doors_by_click_two_points_and_centre() {
+    let (h, wall) = wall_h();
+    let mut t = tool(ToolKind::Door, "door.click");
+    let v = one(on_wall(&h, &mut t, wall, 1500.0, 1000.0));
+    assert_eq!(v["command"], "create_opening");
+    assert_eq!(v["kind"], "door");
+    assert!(near(mm(&v["position"]), 1500.0));
+    let mut t = tool(ToolKind::Door, "door.two_points");
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = one(on_wall(&h, &mut t, wall, 2000.0, 2100.0));
+    assert!(near(mm(&v["width"]), 1000.0) && near(mm(&v["height"]), 2100.0));
+    assert!(near(mm(&v["position"]), 1500.0));
+    let mut t = tool(ToolKind::Door, "door.two_points");
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    assert!(refused(on_wall(&h, &mut t, wall, 1000.2, 2100.0)).contains("width"));
+    let mut t = tool(ToolKind::Door, "door.centred");
+    on_wall(&h, &mut t, wall, 3000.0, 500.0);
+    let v = one(on_wall(&h, &mut t, wall, 3450.0, 500.0));
+    assert!(near(mm(&v["width"]), 900.0) && near(mm(&v["position"]), 3000.0));
+    // Off a wall: refused, nothing committed.
+    let mut t = tool(ToolKind::Door, "door.click");
+    assert!(refused(h.ground(&mut t, 100.0, 5000.0)).contains("wall"));
+}
+
+#[test]
+fn windows_by_two_points_set_the_sill_and_star_n_makes_an_array() {
+    let (h, wall) = wall_h();
+    let mut t = tool(ToolKind::Window, "window.two_points");
+    on_wall(&h, &mut t, wall, 1000.0, 900.0);
+    let v = one(on_wall(&h, &mut t, wall, 2200.0, 2100.0));
+    assert!(near(mm(&v["sill"]), 900.0) && near(mm(&v["height"]), 1200.0));
+    let mut t = tool(ToolKind::Window, "window.click");
+    h.typed(&mut t, "*3 s=1800").expect("array");
+    let v = all(on_wall(&h, &mut t, wall, 1000.0, 1200.0));
+    assert_eq!(v.len(), 3, "*3 makes 3 windows in one use");
+    let xs: Vec<f64> = v.iter().map(|c| mm(&c["position"])).collect();
+    assert_eq!(xs, [1000.0, 2800.0, 4600.0]);
+    // Typed but not entered: the click takes the fields along.
+    let mut t = tool(ToolKind::Window, "window.click");
+    assert!(t.take_typed_fields("*2 s=1500", &h.ctx(None)));
+    let v = all(on_wall(&h, &mut t, wall, 1000.0, 1200.0));
+    let xs: Vec<f64> = v.iter().map(|c| mm(&c["position"])).collect();
+    assert_eq!(xs, [1000.0, 2500.0]);
+    // A point or a length is not a field: left in the box for Enter.
+    let mut t = tool(ToolKind::Window, "window.click");
+    assert!(!t.take_typed_fields("[0,0,0]", &h.ctx(None)));
+    assert!(!t.take_typed_fields("1200", &h.ctx(None)));
+    assert!(!t.take_typed_fields("  ", &h.ctx(None)));
+    assert!(!t.take_typed_fields("*", &h.ctx(None)));
+}
+
+// ------------------------------------------------------------ M7-20.1
+
+#[test]
+fn structural_columns_by_point_and_at_grids() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Column, "column.structural");
+    let v = one(h.ground(&mut t, 1000.0, 1000.0));
+    assert_eq!(v["command"], "create_column");
+    assert_eq!(v["category"], "structural_columns");
+    assert_eq!(eid(&v["top_level"]), Some(h.l2));
+    h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    // The architectural point method keeps the default category.
+    let mut t = tool(ToolKind::Column, "column.point");
+    assert!(one(h.ground(&mut t, 0.0, 0.0))["category"].is_null());
+    // A base on Level 2 (3D inference): top above, no next level → no top.
+    let mut t = tool(ToolKind::Column, "column.structural");
+    h.typed(&mut t, "h=2500").expect("field");
+    let v = one(h.pt(&mut t, 0.0, 0.0, 3000.0));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["height"]), 2500.0));
+    for (a, b) in [
+        ([0, 0, 0], [0, 9000, 0]),
+        ([6000, 0, 0], [6000, 9000, 0]),
+        ([-1000, 2000, 0], [8000, 2000, 0]),
+        ([-1000, 7000, 0], [8000, 7000, 0]),
+    ] {
+        let c = AnyCommand::from_tool("create_grid", &json!({"start": a, "end": b})).expect("args");
+        h.exec(c);
+    }
+    let mut t = tool(ToolKind::Column, "column.structural_at_grids");
+    h.ground(&mut t, -500.0, -500.0);
+    let v = all(h.ground(&mut t, 7000.0, 8000.0));
+    assert_eq!(
+        v.len(),
+        4,
+        "a window over two crossing grid pairs: 4 columns"
+    );
+    assert!(v.iter().all(|c| c["category"] == "structural_columns"));
+    let mut t = tool(ToolKind::Column, "column.structural_at_grids");
+    h.ground(&mut t, 100.0, 100.0);
+    assert!(refused(h.ground(&mut t, 900.0, 900.0)).contains("No grid"));
+}
+
+/// The gable picks at `angle` (radians) in plan: eaves 6 m apart, a 2 m
+/// rise, swept 4 m to the right of the eave direction.
+fn gable(h: &H, t: &mut ToolState, o: [f64; 2], angle: f64, z: f64) -> ToolEvent {
+    let (c, s) = (angle.cos(), angle.sin());
+    let at = |u: f64, w: f64| (o[0] + u * c + w * s, o[1] + u * s - w * c);
+    let (ax, ay) = at(0.0, 0.0);
+    let (bx, by) = at(6000.0, 0.0);
+    let (rx, ry) = at(3000.0, 0.0);
+    let (dx, dy) = at(3000.0, 4000.0);
+    h.pt(t, ax, ay, z);
+    h.pt(t, bx, by, z);
+    h.pt(t, rx, ry, z + 2000.0);
+    h.pt(t, dx, dy, z + 2000.0)
+}
+
+#[test]
+fn roof_by_extrusion_gable_at_0_30_45_degrees_and_far_away() {
+    let mut h = h();
+    for (deg, o) in [
+        (0.0, [0.0, 0.0]),
+        (30.0, [0.0, 20_000.0]),
+        (45.0, [20_000.0, 0.0]),
+        (0.0, [5.0e6, 5.0e6]),
+    ] {
+        let mut t = tool(ToolKind::Roof, "roof.extrusion");
+        let v = one(gable(&h, &mut t, o, f64::to_radians(deg), 3000.0));
+        assert_eq!(v["command"], "create_roof", "{deg}°");
+        assert_eq!(eid(&v["level"]), Some(h.l2));
+        assert!(near(mm(&v["base_offset"]), 0.0));
+        let p = v["profile"].as_array().expect("profile");
+        assert_eq!(p.len(), 3);
+        assert!((mm(&p[1]["z"]) - 2000.0).abs() < 1e-6);
+        let depth = mm(&v["extrusion_end"]) - mm(&v["extrusion_start"]);
+        assert!((depth - 4000.0).abs() < 1e-3, "{deg}° depth {depth}");
+        h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    }
+    // The other side of the profile sweeps the other way.
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    h.pt(&mut t, 3000.0, 0.0, 2000.0);
+    let v = one(h.pt(&mut t, 3000.0, 3000.0, 2000.0));
+    assert!(near(mm(&v["extrusion_start"]), -3000.0) && near(mm(&v["extrusion_end"]), 0.0));
+    // d= types the depth.
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.typed(&mut t, "d=5000").expect("field");
+    let v = one(gable(&h, &mut t, [0.0, 0.0], 0.0, 0.0));
+    assert!(near(mm(&v["extrusion_end"]), 5000.0));
+}
+
+#[test]
+fn roof_by_extrusion_refuses_a_flat_ridge_no_depth_and_a_bent_profile() {
+    let h = h();
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    // A ridge at the eaves' height: the preview says why, the depth click
+    // is refused and nothing is committed.
+    let ridge = snap_at(Point3::new(3000.0, 0.0, 0.0), SnapKind::Endpoint);
+    let why = t.method_preview(&h.ctx(Some(ridge))).expect_err("refused");
+    assert!(why.contains("above"), "{why}");
+    h.pt(&mut t, 3000.0, 0.0, 0.0);
+    assert!(refused(h.pt(&mut t, 3000.0, 4000.0, 0.0)).contains("above"));
+    let mut t = tool(ToolKind::Roof, "roof.extrusion");
+    h.pt(&mut t, 0.0, 0.0, 0.0);
+    h.pt(&mut t, 6000.0, 0.0, 0.0);
+    h.pt(&mut t, 3000.0, 0.0, 2000.0);
+    // Tolerance edge: the depth pick on the profile's plane.
+    assert!(refused(h.pt(&mut t, 1000.0, 0.0005, 2000.0)).contains("depth"));
+    // A profile sketch that leaves its vertical plane.
+    let mut t = tool(ToolKind::Roof, "roof.extrusion_profile");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    h.pt(&mut t, 3000.0, 0.0, 5000.0);
+    h.pt(&mut t, 6000.0, 500.0, 3000.0);
+    assert!(refused(h.finish(&mut t)).contains("vertical plane"));
+}
+
+#[test]
+fn roof_by_extrusion_profile_sketch_defaults_its_depth_to_its_width() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Roof, "roof.extrusion_profile");
+    for (x, z) in [
+        (0.0, 3000.0),
+        (2000.0, 4000.0),
+        (4000.0, 4000.0),
+        (6000.0, 3000.0),
+    ] {
+        h.pt(&mut t, x, 1000.0, z);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["profile"].as_array().map(Vec::len), Some(4));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    assert!(near(mm(&v["extrusion_end"]), 6000.0));
+    h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+}
+
+#[test]
+fn room_separators_by_chain_rectangle_and_3d() {
+    let mut h = h();
+    let mut t = tool(ToolKind::Room, "room.separator");
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0)] {
+        h.ground(&mut t, x, y);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["command"], "create_room_separation_lines");
+    assert_eq!(v["closed"], false);
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    // Clicking the first point closes the loop.
+    let mut t = tool(ToolKind::Room, "room.separator");
+    for (x, y) in [(0.0, 0.0), (4000.0, 0.0), (4000.0, 3000.0), (0.0, 0.0)] {
+        h.ground(&mut t, x, y);
+    }
+    let v = one(h.finish(&mut t));
+    assert_eq!(v["closed"], true);
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(3));
+    let mut t = tool(ToolKind::Room, "room.separator_rectangle");
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.ground(&mut t, 5000.0, 4000.0));
+    assert_eq!(v["closed"], true);
+    assert_eq!(v["points"].as_array().map(Vec::len), Some(4));
+    let out = h.exec(serde_json::from_value::<AnyCommand>(v.clone()).expect("command"));
+    assert_eq!(out["elements"].as_array().map(Vec::len), Some(4));
+    let mut t = tool(ToolKind::Room, "room.separator_rectangle");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(refused(h.ground(&mut t, 5000.0, 0.1)).contains("thin"));
+    let mut t = tool(ToolKind::Room, "room.separator_3d");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    h.pt(&mut t, 4000.0, 0.0, 3000.0);
+    let v = one(h.finish(&mut t));
+    assert_eq!(eid(&v["level"]), Some(h.l2));
+    let mut t = tool(ToolKind::Room, "room.separator_3d");
+    h.pt(&mut t, 0.0, 0.0, 3000.0);
+    h.pt(&mut t, 4000.0, 0.0, 3500.0);
+    assert!(refused(h.finish(&mut t)).contains("one height"));
+}
+
+#[test]
+fn ribbon_entries_start_their_method() {
+    for (id, kind, key) in [
+        ("structural_column", ToolKind::Column, "column.structural"),
+        ("roof_extrusion", ToolKind::Roof, "roof.extrusion"),
+        ("room_separation", ToolKind::Room, "room.separator"),
+    ] {
+        assert_eq!(entry_method(id), Some((kind, key)));
+        assert!(kind.methods().iter().any(|m| m.key == key), "{key}");
+    }
+    assert_eq!(entry_method("foundation_slab"), None);
+}

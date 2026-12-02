@@ -1,0 +1,306 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:display_style"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-style-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:wireframe"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-style-wireframe"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:display_style"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:hidden_line"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-style-hidden_line"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:display_style"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:x_ray"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-style-x_ray"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:display_style"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:shaded"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-style-shaded"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:detail_level"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "03-detail-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:fine"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:hide_isolate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "04-hide-isolate-menu"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:isolate_element"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "05-isolated"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:hide_isolate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:reset_temporary_hide_isolate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "06-reset"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:hide_isolate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:hide_element"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "07-hidden-temporary"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:hide_isolate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:item:reset_temporary_hide_isolate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "text",
+   "text": "eh"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "08-hidden-in-view"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:reveal_hidden"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "09-reveal-hidden"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:reveal_hidden"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "10-reveal-off"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "11-section-box-on"
+  },
+  {
+   "do": "click_registry",
+   "id": "vcb:section_box"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "12-section-box-off"
+  },
+  {
+   "do": "move",
+   "at": [
+    300,
+    860
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 900
+  },
+  {
+   "do": "screenshot",
+   "name": "13-scale-disabled-tip"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

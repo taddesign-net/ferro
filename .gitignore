@@ -11,3 +11,5 @@ revit-addin/obj/
 __pycache__/
 *.egg-info/
 target-*/
+/ui-out/
+/qa/ui/fixtures/stress.fro

@@ -81,7 +81,7 @@ fn house_script_writes_fro_and_ifc_and_passes_check() {
     assert_eq!(l[0]["tool"], "create_level");
     assert_eq!(l[3]["step"], 3);
     assert_eq!(l[9]["summary"]["ok"], true);
-    assert_eq!(l[9]["summary"]["elements"], 10);
+    assert_eq!(l[9]["summary"]["elements"], 14);
     let ifc_text = std::fs::read_to_string(&ifc).unwrap();
     for class in [
         "IFCWALL",
@@ -171,7 +171,7 @@ fn atomic_leaves_nothing_behind_on_failure() {
     let l = lines(&o);
     let summary = &l[l.len() - 1]["summary"];
     assert_eq!(summary["rolled_back"], true);
-    assert_eq!(summary["elements"], 10);
+    assert_eq!(summary["elements"], 14);
     assert_eq!(json(&cli(&["info", s(&after)])), before);
 
     // Without --atomic the successful calls stay.
@@ -183,12 +183,12 @@ fn atomic_leaves_nothing_behind_on_failure() {
         "--keep-going",
     ]);
     let l = lines(&o);
-    assert_eq!(l[l.len() - 1]["summary"]["elements"], 10 + 4 + 1);
+    assert_eq!(l[l.len() - 1]["summary"]["elements"], 14 + 4 + 1);
 
     // A clean atomic run commits.
     let o = cli(&["run", s(&script("house.json")), "--atomic"]);
     assert_eq!(code(&o), 0);
-    assert_eq!(lines(&o)[5]["summary"]["elements"], 10);
+    assert_eq!(lines(&o)[5]["summary"]["elements"], 14);
 }
 
 #[test]

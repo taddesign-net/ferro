@@ -19,7 +19,8 @@ ferro-scene = { path = "../ferro-scene" }
 ferro-tools = { path = "../ferro-tools" }
 ferro-mcp = { path = "../ferro-mcp" }
 ferro-services = { path = "../ferro-services" }
-eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland", "clipboard", "system_fonts"] }
+egui_dock = { version = "0.22", features = ["serde"] }
 rfd = "0.18"
 glam = "0.34"
 bytemuck = { version = "1", features = ["derive"] }
@@ -27,3 +28,11 @@ serde_json.workspace = true
 serde.workspace = true
 uuid = { version = "1", features = ["v4"] }
 ureq = { version = "3", features = ["json"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+base64 = "0.23"
+# sha256 of local AI downloads; already in the build through ureq (rustls).
+ring = "0.17"
+
+[target.'cfg(unix)'.dependencies]
+# Memory and free disk space probes for local AI.
+libc = "0.2"

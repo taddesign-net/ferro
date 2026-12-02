@@ -3,16 +3,31 @@
 //! (D-17, `verb_noun`). Arguments use kernel units: lengths in mm, angles in
 //! radians; the MCP edge converts user units (`"3m"`, degrees).
 
+use super::annotation_commands::*;
 use super::bim_commands::*;
+use super::ceiling_commands::*;
+use super::curve_commands::*;
+use super::curve_edit_commands::*;
+use super::datum_commands::*;
 use super::design_option_commands::*;
+use super::family_commands::*;
 use super::form_commands::*;
+use super::foundation_commands::*;
 use super::geometry_source::*;
+use super::mep_commands::*;
+use super::mirror_align_commands::*;
 use super::parameter_commands::*;
 use super::phase_commands::*;
 use super::pin_commands::*;
 use super::project_commands::*;
+use super::railing_commands::*;
 use super::relationship_commands::*;
+use super::roof_commands::*;
+use super::room_commands::*;
+use super::stair_commands::*;
+use super::structure_commands::*;
 use super::view_commands::*;
+use super::workset_commands::*;
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, PushPullMode};
 use crate::geom::{polygon, Plane};
@@ -302,15 +317,25 @@ impl Command for PushPullFace {
 
 // ------------------------------------------------------------------ edits
 
-fn transform_elements(
+/// Apply a rigid transform to elements (move / rotate / align path).
+pub(super) fn transform_elements(
     tx: &mut Transaction,
     ids: &[ElementId],
     t: &Transform,
 ) -> Result<(), CommandError> {
     let set: BTreeSet<ElementId> = ids.iter().copied().collect();
+    let before = tx.doc().clone();
     let dz = t.apply(Point3::ORIGIN).z;
     for id in ids {
         let e = tx.element(*id)?.clone();
+        if let ElementBody::FamilyInstance(fi) = &e.body {
+            let host = fi.host.as_ref().map(|h| h.element).or(e.host_id);
+            if host.is_some_and(|h| set.contains(&h)) {
+                continue;
+            }
+            transform_instance(tx, *id, t)?;
+            continue;
+        }
         // Hosted openings follow their host; alone they slide along it.
         let mut host_frame = None;
         if let ElementBody::Opening(_) = e.body {
@@ -343,9 +368,143 @@ fn transform_elements(
             | ElementBody::Phase(_)
             | ElementBody::View(_)
             | ElementBody::OptionSet(_)
-            | ElementBody::DesignOption(_) => Err(CommandError::new(
+            | ElementBody::DesignOption(_)
+            | ElementBody::Workset(_) => Err(CommandError::new(
                 "ferro.model.not_movable",
-                "types, materials, phases, views and design options have no location",
+                "types, materials, phases, views, design options and worksets have no location",
+            )
+            .on(e.id)),
+            ElementBody::Family(_) | ElementBody::FamilyType(_) => Err(CommandError::new(
+                "ferro.model.not_movable",
+                "families and family types have no location",
+            )
+            .on(e.id)),
+            ElementBody::FamilyInstance(_) => Ok(()),
+            ElementBody::ColumnType(_) | ElementBody::BeamType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::Column(c) => {
+                transform_column(c, t, dz);
+                Ok(())
+            }
+            ElementBody::Beam(b) => transform_beam(b, t),
+            ElementBody::FoundationType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            // A wall foundation follows its wall.
+            ElementBody::Foundation(_) if e.host_id.is_some() => Ok(()),
+            ElementBody::Foundation(f) => {
+                super::foundation_commands::transform_foundation(f, t, dz);
+                Ok(())
+            }
+            ElementBody::Grid(g) => transform_grid(g, t, dz),
+            ElementBody::ReferencePlane(r) => {
+                transform_reference_plane(r, t);
+                Ok(())
+            }
+            ElementBody::RoofType(_) | ElementBody::CeilingType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::Roof(r) => {
+                let plan = |p: &mut crate::math::Point2| {
+                    let q = t.apply(Point3::new(p.x, p.y, 0.0));
+                    *p = crate::math::Point2::new(q.x, q.y);
+                };
+                match &mut r.shape {
+                    crate::model::RoofShape::Footprint { points, .. } => {
+                        points.iter_mut().for_each(plan)
+                    }
+                    crate::model::RoofShape::Extrusion { profile, .. } => {
+                        for p in profile.iter_mut() {
+                            let q = t.apply(Point3::new(p.x, p.y, 0.0));
+                            *p = Point3::new(q.x, q.y, p.z);
+                        }
+                    }
+                }
+                r.base_offset = Length::from_mm(r.base_offset.mm() + dz);
+                Ok(())
+            }
+            ElementBody::Ceiling(c) => {
+                let m = |p: &mut crate::math::Point2| {
+                    let q = t.apply(Point3::new(p.x, p.y, 0.0));
+                    *p = crate::math::Point2::new(q.x, q.y);
+                };
+                c.outer.iter_mut().for_each(m);
+                c.holes.iter_mut().flatten().for_each(m);
+                c.offset = Length::from_mm(c.offset.mm() + dz);
+                Ok(())
+            }
+            ElementBody::StairType(_) | ElementBody::RailingType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::Stair(s) => {
+                for r in &mut s.runs {
+                    r.path = super::stair_commands::transform_path(&r.path, t, true)?;
+                }
+                for l in &mut s.landings {
+                    if let crate::model::StairLanding::Outline { outline } = l {
+                        super::stair_commands::transform_plan(outline, t);
+                    }
+                }
+                s.base_offset = Length::from_mm(s.base_offset.mm() + dz);
+                if let crate::model::bim::WallTop::Level { offset, .. } = &mut s.top {
+                    *offset = Length::from_mm(offset.mm() + dz);
+                }
+                Ok(())
+            }
+            // A hosted railing follows its host.
+            ElementBody::Railing(_) if e.host_id.is_some() => Ok(()),
+            ElementBody::Railing(r) => {
+                r.rail = super::stair_commands::transform_path(&r.rail, t, false)?;
+                Ok(())
+            }
+            ElementBody::Room(r) => {
+                let q = t.apply(Point3::new(r.point.x, r.point.y, 0.0));
+                r.point = crate::math::Point2::new(q.x, q.y);
+                r.base_offset = Length::from_mm(r.base_offset.mm() + dz);
+                if let crate::model::bim::WallTop::Level { offset, .. } = &mut r.upper_limit {
+                    *offset = Length::from_mm(offset.mm() + dz);
+                }
+                Ok(())
+            }
+            ElementBody::RoomSeparationLine(l) => {
+                let c =
+                    super::stair_commands::transform_path(std::slice::from_ref(&l.curve), t, true)?;
+                if let Some(c) = c.into_iter().next() {
+                    l.curve = c;
+                }
+                Ok(())
+            }
+            ElementBody::TextNote(n) => {
+                n.transform(t);
+                Ok(())
+            }
+            ElementBody::Dimension(d) => {
+                d.transform(t);
+                Ok(())
+            }
+            ElementBody::AnnotationTag(g) => {
+                g.transform(t);
+                Ok(())
+            }
+            ElementBody::TextNoteType(_)
+            | ElementBody::DimensionType(_)
+            | ElementBody::AnnotationTagType(_) => {
+                Err(CommandError::new("ferro.model.not_movable", "types have no location").on(e.id))
+            }
+            ElementBody::ModelCurve(m) => {
+                *m = m.transformed(t)?;
+                Ok(())
+            }
+            ElementBody::MepCurve(c) => {
+                c.curve = c.curve.transformed(t)?;
+                Ok(())
+            }
+            ElementBody::MepCurveType(_)
+            | ElementBody::MepSystem(_)
+            | ElementBody::MepSystemType(_) => Err(CommandError::new(
+                "ferro.model.not_movable",
+                "MEP types and systems have no location",
             )
             .on(e.id)),
             ElementBody::Wall(w) => {
@@ -391,7 +550,8 @@ fn transform_elements(
             }
         })?;
     }
-    Ok(())
+    // Connected MEP elements follow (ADR 0019 §7.6).
+    super::mep_commands::follow(tx, ids, &before)
 }
 
 /// Move elements by a vector (mm).
@@ -464,11 +624,17 @@ impl Command for CopyElements {
                     .collect();
                 let new = tx.duplicate(*id)?;
                 transform_elements(tx, &[new], &Transform::translation(self.vector * i as f64))?;
+                rename_copied_grid(tx, new)?;
                 created.push(new);
                 for h in hosted {
                     let c = tx.duplicate(h)?;
                     tx.modify(c, |e| {
                         e.host_id = Some(new);
+                        if let ElementBody::FamilyInstance(i) = &mut e.body {
+                            if let Some(r) = &mut i.host {
+                                r.element = new;
+                            }
+                        }
                         Ok(())
                     })?;
                     created.push(c);
@@ -700,6 +866,8 @@ any_command!(
     CreateMaterial,
     CreateWallType,
     CreateFloorType,
+    SetWallType,
+    SetFloorType,
     CreateWall,
     CreateWalls,
     CreateArcWall,
@@ -746,6 +914,108 @@ any_command!(
     AcceptDesignOption,
     ApplyChanges,
     SetPinned,
+    MirrorElements,
+    AlignElements,
+    LoadFamily,
+    CreateFamilyType,
+    SetFamilyType,
+    PlaceFamilyInstance,
+    SetFamilyInstance,
+    CreateColumnType,
+    SetColumnType,
+    CreateColumn,
+    SetColumn,
+    CreateBeamType,
+    SetBeamType,
+    CreateBeam,
+    SetBeam,
+    CreateGrid,
+    SetGrid,
+    CreateReferencePlane,
+    SetReferencePlane,
+    CreateRoofType,
+    SetRoofType,
+    CreateRoof,
+    SetRoof,
+    CreateCeilingType,
+    SetCeilingType,
+    CreateCeiling,
+    SetCeiling,
+    CreateStairType,
+    SetStairType,
+    CreateStair,
+    SetStair,
+    CreateRailingType,
+    SetRailingType,
+    CreateRailing,
+    SetRailing,
+    CreateRoom,
+    SetRoom,
+    CreateRoomSeparationLines,
+    CreateTextNote,
+    SetTextNote,
+    CreateTextNoteType,
+    SetTextNoteType,
+    CreateDimension,
+    SetDimension,
+    CreateDimensionType,
+    SetDimensionType,
+    CreateAnnotationTag,
+    CreateAnnotationTags,
+    SetAnnotationTag,
+    CreateAnnotationTagType,
+    SetAnnotationTagType,
+    CreateModelCurve,
+    SetModelCurve,
+    SplitCurves,
+    TrimCurves,
+    ExtendCurves,
+    MergeCurves,
+    FilletCurves,
+    ChamferCurves,
+    BlendCurves,
+    OffsetCurves,
+    RebuildCurves,
+    DivideCurves,
+    CreateFoundationType,
+    SetFoundationType,
+    CreateFoundation,
+    SetFoundation,
+    CreatePipe,
+    SetPipe,
+    CreatePipeType,
+    SetPipeType,
+    CreateDuct,
+    SetDuct,
+    CreateDuctType,
+    SetDuctType,
+    CreateCableTray,
+    SetCableTray,
+    CreateCableTrayType,
+    SetCableTrayType,
+    CreateConduit,
+    SetConduit,
+    CreateConduitType,
+    SetConduitType,
+    CreateFlexPipe,
+    SetFlexPipe,
+    CreateFlexPipeType,
+    SetFlexPipeType,
+    CreateFlexDuct,
+    SetFlexDuct,
+    CreateFlexDuctType,
+    SetFlexDuctType,
+    ConnectMep,
+    CreateMepCaps,
+    RegenerateMepFittings,
+    CreateMepSystemType,
+    SetMepSystemType,
+    CreateMepSystem,
+    SetMepSystem,
+    CreateWorkset,
+    SetWorkset,
+    DeleteWorkset,
+    SetElementWorkset,
 );
 
 impl AnyCommand {

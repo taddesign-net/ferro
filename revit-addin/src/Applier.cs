@@ -57,9 +57,13 @@ namespace Ferro.Revit
                         case "floor": Floor(op); break;
                         case "opening": Opening(op); break;
                         case "direct_shape": DirectShape(op); break;
+                        case "grid": GridOp(op); break;
+                        case "reference_plane": ReferencePlaneOp(op); break;
                         case "site_location": SiteLocationOf(op); break;
                         case "phase": PhaseOp(op); break;
                         case "join_geometry": JoinGeometry(op); break;
+                        case "room": RoomOp(op); break;
+                        case "room_separation_line": RoomSeparationLineOp(op); break;
                         case "warning": _report.Problems.Add(Str(op, "message")); break;
                         default: _report.Problems.Add($"unknown operation {kind}"); break;
                     }
@@ -372,6 +376,51 @@ namespace Ferro.Revit
         /// <summary>A Ferro `join` row between two native elements: join their
         /// geometry and make `first` the cutting element. Idempotent (the op
         /// is re-sent on every sync, nothing is tagged).</summary>
+        /// <summary>A room at its point (`NewRoom(level, UV)`); Revit finds
+        /// the boundary. Upper limit: the upper level (else its own level)
+        /// plus the limit offset.</summary>
+        private void RoomOp(JsonObject op)
+        {
+            var level = Need<Level>(Str(op, "level_uid"), "level");
+            var p = Xyz(op["point"]);
+            var room = Existing(op) as Autodesk.Revit.DB.Architecture.Room;
+            var created = room == null;
+            Unpin(room);
+            if (room == null)
+                room = _doc.Create.NewRoom(level, new UV(p.X, p.Y));
+            else if (room.Location is LocationPoint lp)
+                lp.Point = new XYZ(p.X, p.Y, lp.Point.Z);
+            var upper = OptStr(op, "upper_level_uid") is { } up ? Need<Level>(up, "level").Id : level.Id;
+            SetParam(room, BuiltInParameter.ROOM_UPPER_LEVEL, upper);
+            SetParam(room, BuiltInParameter.ROOM_UPPER_OFFSET, Num(op, "limit_offset"));
+            SetParam(room, BuiltInParameter.ROOM_LOWER_OFFSET, Num(op, "base_offset"));
+            room.Name = Str(op, "name");
+            room.Number = Str(op, "number");
+            Tag(room, op, created);
+        }
+
+        /// <summary>A room separation line (`NewRoomBoundaryLines`) drawn in
+        /// a plan view of its level; a changed line is drawn again.</summary>
+        private void RoomSeparationLineOp(JsonObject op)
+        {
+            var level = Need<Level>(Str(op, "level_uid"), "level");
+            var curve = MakeCurve(op["curve"]!);
+            var old = Existing(op);
+            if (old != null)
+            {
+                Unpin(old);
+                _doc.Delete(old.Id);
+            }
+            var view = new FilteredElementCollector(_doc).OfClass(typeof(ViewPlan)).Cast<ViewPlan>()
+                .FirstOrDefault(v => !v.IsTemplate && v.GenLevel != null && v.GenLevel.Id == level.Id)
+                ?? throw new InvalidOperationException($"no plan view of level {level.Name} to draw room separation lines in");
+            var plane = SketchPlane.Create(_doc, Plane.CreateByNormalAndOrigin(XYZ.BasisZ, new XYZ(0, 0, level.Elevation)));
+            var curves = new CurveArray();
+            curves.Append(curve);
+            var line = _doc.Create.NewRoomBoundaryLines(plane, curves, view).get_Item(0);
+            Tag(line, op, old == null);
+        }
+
         private void JoinGeometry(JsonObject op)
         {
             var first = Need<Element>(Str(op, "first_uid"), "element");
@@ -456,6 +505,49 @@ namespace Ferro.Revit
             SetParam(fi, BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM, Num(op, "sill"));
             if (OptStr(op, "name") is { } n) fi.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)?.Set(n);
             Tag(fi, op, created);
+        }
+
+        // ------------------------------------------------------------ datums
+
+        /// <summary>A grid (ADR 0015 §5). A grid's curve cannot be replaced in
+        /// place, so a changed grid is recreated: one curve with
+        /// <c>Grid.Create</c>, a chain with <c>MultiSegmentGrid.Create</c>.</summary>
+        private void GridOp(JsonObject op)
+        {
+            var old = Existing(op);
+            Unpin(old);
+            if (old != null) _doc.Delete(old.Id);
+            var curves = op["curves"]!.AsArray().Select(c => MakeCurve(c!)).ToList();
+            Element g;
+            if (curves.Count == 1)
+                g = curves[0] is Arc a ? Grid.Create(_doc, a) : Grid.Create(_doc, (Line)curves[0]);
+            else
+            {
+                var loop = new CurveLoop();
+                foreach (var c in curves) loop.Append(c);
+                var sketch = SketchPlane.Create(_doc, Plane.CreateByNormalAndOrigin(XYZ.BasisZ, XYZ.Zero));
+                var typeId = _doc.GetDefaultElementTypeId(ElementTypeGroup.GridType);
+                g = _doc.GetElement(MultiSegmentGrid.Create(_doc, typeId, loop, sketch.Id));
+            }
+            if (g is Grid grid && op["bottom"] is JsonValue && op["top"] is JsonValue)
+                grid.SetVerticalExtents(Num(op, "bottom"), Num(op, "top"));
+            var name = Str(op, "name");
+            if (g.Name != name) g.Name = UniqueName<Grid>(name, g);
+            Tag(g, op, old == null);
+        }
+
+        /// <summary>A reference plane (ADR 0015 §5), recreated when it changes:
+        /// <c>NewReferencePlane(bubble, free, cut, view)</c>.</summary>
+        private void ReferencePlaneOp(JsonObject op)
+        {
+            var old = Existing(op);
+            Unpin(old);
+            if (old != null) _doc.Delete(old.Id);
+            var rp = _doc.Create.NewReferencePlane(
+                Xyz(op["bubble_end"]), Xyz(op["free_end"]), Xyz(op["cut_vector"]), _doc.ActiveView);
+            var name = OptStr(op, "name");
+            if (!string.IsNullOrEmpty(name)) rp.Name = name;
+            Tag(rp, op, old == null);
         }
 
         private void DirectShape(JsonObject op)

@@ -2,10 +2,12 @@
 //!
 //! Three schemes: **SketchUp** (one key per modelling tool), **Revit**
 //! (two-letter codes typed in sequence, Autodesk's defaults) and **Ferro**
-//! (both). In Ferro a single key acts at once; if a second letter follows
-//! within [`SEQUENCE_WINDOW_S`] and the two letters form a Revit code, the
-//! code wins. Switching tools has no side effect, so typing `S` `B`
-//! briefly picks Scale and then Floor, as a Revit user expects.
+//! (both). Letters typed in the app open type-to-search
+//! (`ui::command_search`), which lists a key's target first: Enter or Space
+//! runs it, and a Revit code typed within [`SEQUENCE_WINDOW_S`] runs at
+//! once when no other command's name starts with its letters. Space,
+//! Delete and Shift+letter bindings act at once. [`KeyResolver::letter`]
+//! keeps the sequence rule for tests and future single-key schemes.
 //!
 //! Users can override any binding in `~/.ferro/keymap.json`
 //! (`{"scheme": "ferro", "bindings": {"WA": "wall", "K": "tape"}}`).
@@ -32,6 +34,9 @@ pub enum Target {
     Move,
     Rotate,
     Scale,
+    /// Mirror and Align (ADR 0017): Revit's `MM` and `AL`.
+    Mirror,
+    Align,
     Eraser,
     Paint,
     Tape,
@@ -44,6 +49,17 @@ pub enum Target {
     Hide,
     /// Show everything hidden.
     UnhideAll,
+    /// Temporary hide / isolate of the View tab (ADR 0021 §4, app state):
+    /// Revit `HH`, `HI`, `HC`, `IC`, `HR`.
+    TemporaryHide,
+    TemporaryIsolate,
+    TemporaryHideCategory,
+    TemporaryIsolateCategory,
+    ResetTemporaryHide,
+    /// Reveal hidden elements (ADR 0021 §5; Revit `RH`).
+    RevealHidden,
+    /// Hide the selection's categories in the view (view state; Revit `VH`).
+    HideCategory,
     ZoomExtents,
     Delete,
     /// Pin the selection (ADR 0008; Revit `PN`).
@@ -60,15 +76,55 @@ pub enum Target {
     JoinGeometry,
     UnjoinGeometry,
     SwitchJoinOrder,
+    /// Element tools with drawing methods (ADR 0012 §11).
+    Level,
+    Column,
+    Beam,
+    Grid,
+    ReferencePlane,
+    Roof,
+    Ceiling,
+    Stair,
+    Railing,
+    Room,
+    TextNote,
+    Dimension,
+    /// Finish what is in progress: a sketch, chain, waiting ghost, command
+    /// or edit mode (Enter too; Esc always cancels). Ferro's `FE`.
+    Finish,
+    /// Model Line and the curve edit tools (ADR 0014 §8).
+    ModelCurve,
+    CurveTrim,
+    CurveSplit,
+    CurveExtend,
+    CurveMerge,
+    CurveFillet,
+    CurveChamfer,
+    CurveBlend,
+    CurveOffset,
+    CurveRebuild,
+    CurveDivide,
+    /// MEP routing tools (ADR 0019 §13): Revit `PI`, `DT`, `CT`, `CN`, `FP`, `FD`.
+    Pipe,
+    Duct,
+    CableTray,
+    Conduit,
+    FlexPipe,
+    FlexDuct,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
     #[serde(skip)]
     Plugin(u16),
+    /// A palette entry that creates an element with default parameters, by
+    /// its index in `ui::palette_create::ENTRIES`. Never bound to a key.
+    #[serde(skip)]
+    Create(u16),
 }
 
 impl Target {
-    pub const ALL: [Target; 32] = [
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const ALL: [Target; 71] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -80,6 +136,8 @@ impl Target {
         Target::Move,
         Target::Rotate,
         Target::Scale,
+        Target::Mirror,
+        Target::Align,
         Target::Eraser,
         Target::Paint,
         Target::Tape,
@@ -90,6 +148,13 @@ impl Target {
         Target::Window,
         Target::Hide,
         Target::UnhideAll,
+        Target::TemporaryHide,
+        Target::TemporaryIsolate,
+        Target::TemporaryHideCategory,
+        Target::TemporaryIsolateCategory,
+        Target::ResetTemporaryHide,
+        Target::RevealHidden,
+        Target::HideCategory,
         Target::ZoomExtents,
         Target::Delete,
         Target::Pin,
@@ -101,6 +166,36 @@ impl Target {
         Target::JoinGeometry,
         Target::UnjoinGeometry,
         Target::SwitchJoinOrder,
+        Target::Level,
+        Target::Column,
+        Target::Beam,
+        Target::Grid,
+        Target::ReferencePlane,
+        Target::Roof,
+        Target::Ceiling,
+        Target::Stair,
+        Target::Railing,
+        Target::Room,
+        Target::TextNote,
+        Target::Dimension,
+        Target::Finish,
+        Target::ModelCurve,
+        Target::CurveTrim,
+        Target::CurveSplit,
+        Target::CurveExtend,
+        Target::CurveMerge,
+        Target::CurveFillet,
+        Target::CurveChamfer,
+        Target::CurveBlend,
+        Target::CurveOffset,
+        Target::CurveRebuild,
+        Target::CurveDivide,
+        Target::Pipe,
+        Target::Duct,
+        Target::CableTray,
+        Target::Conduit,
+        Target::FlexPipe,
+        Target::FlexDuct,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -117,6 +212,8 @@ impl Target {
             Target::Move => ToolKind::Move,
             Target::Rotate => ToolKind::Rotate,
             Target::Scale => ToolKind::Scale,
+            Target::Mirror => ToolKind::Mirror,
+            Target::Align => ToolKind::Align,
             Target::Eraser => ToolKind::Eraser,
             Target::Paint => ToolKind::Paint,
             Target::Tape => ToolKind::Tape,
@@ -132,17 +229,56 @@ impl Target {
             Target::JoinGeometry => ToolKind::JoinGeometry,
             Target::UnjoinGeometry => ToolKind::UnjoinGeometry,
             Target::SwitchJoinOrder => ToolKind::SwitchJoinOrder,
+            Target::Level => ToolKind::Level,
+            Target::Column => ToolKind::Column,
+            Target::Beam => ToolKind::Beam,
+            Target::Grid => ToolKind::Grid,
+            Target::ReferencePlane => ToolKind::ReferencePlane,
+            Target::Roof => ToolKind::Roof,
+            Target::Ceiling => ToolKind::Ceiling,
+            Target::Stair => ToolKind::Stair,
+            Target::Railing => ToolKind::Railing,
+            Target::Room => ToolKind::Room,
+            Target::TextNote => ToolKind::TextNote,
+            Target::Dimension => ToolKind::Dimension,
+            Target::ModelCurve => ToolKind::ModelCurve,
+            Target::CurveTrim => ToolKind::CurveTrim,
+            Target::CurveSplit => ToolKind::CurveSplit,
+            Target::CurveExtend => ToolKind::CurveExtend,
+            Target::CurveMerge => ToolKind::CurveMerge,
+            Target::CurveFillet => ToolKind::CurveFillet,
+            Target::CurveChamfer => ToolKind::CurveChamfer,
+            Target::CurveBlend => ToolKind::CurveBlend,
+            Target::CurveOffset => ToolKind::CurveOffset,
+            Target::CurveRebuild => ToolKind::CurveRebuild,
+            Target::CurveDivide => ToolKind::CurveDivide,
+            Target::Pipe => ToolKind::Pipe,
+            Target::Duct => ToolKind::Duct,
+            Target::CableTray => ToolKind::CableTray,
+            Target::Conduit => ToolKind::Conduit,
+            Target::FlexPipe => ToolKind::FlexPipe,
+            Target::FlexDuct => ToolKind::FlexDuct,
             Target::Hide
             | Target::UnhideAll
+            | Target::TemporaryHide
+            | Target::TemporaryIsolate
+            | Target::TemporaryHideCategory
+            | Target::TemporaryIsolateCategory
+            | Target::ResetTemporaryHide
+            | Target::RevealHidden
+            | Target::HideCategory
             | Target::ZoomExtents
             | Target::Delete
             | Target::Pin
             | Target::Unpin
-            | Target::Plugin(_) => return None,
+            | Target::Finish
+            | Target::Plugin(_)
+            | Target::Create(_) => return None,
         })
     }
 
     /// The target that activates a tool.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn from_tool(k: ToolKind) -> Target {
         Target::ALL
             .into_iter()
@@ -155,12 +291,21 @@ impl Target {
         match self.tool() {
             Some(t) => t.label(),
             None => match self {
-                Target::Hide => "Hide",
+                Target::Hide => "Hide in view",
                 Target::UnhideAll => "Unhide all",
+                Target::TemporaryHide => "Temporary hide element",
+                Target::TemporaryIsolate => "Temporary isolate element",
+                Target::TemporaryHideCategory => "Temporary hide category",
+                Target::TemporaryIsolateCategory => "Temporary isolate category",
+                Target::ResetTemporaryHide => "Reset temporary hide / isolate",
+                Target::RevealHidden => "Reveal hidden elements",
+                Target::HideCategory => "Hide category in view",
                 Target::ZoomExtents => "Zoom extents",
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
+                Target::Finish => "Finish",
                 Target::Plugin(_) => "Plugin",
+                Target::Create(i) => crate::ui::palette_create::label(i),
                 _ => "Delete",
             },
         }
@@ -180,13 +325,6 @@ pub enum KeyScheme {
 
 impl KeyScheme {
     pub const ALL: [KeyScheme; 3] = [KeyScheme::Ferro, KeyScheme::SketchUp, KeyScheme::Revit];
-    pub fn label(self) -> &'static str {
-        match self {
-            KeyScheme::SketchUp => "SketchUp",
-            KeyScheme::Revit => "Revit",
-            KeyScheme::Ferro => "Ferro (SketchUp + Revit codes)",
-        }
-    }
 }
 
 /// SketchUp defaults, plus Ferro's own keys for tools SketchUp has no key for.
@@ -224,10 +362,18 @@ const REVIT: &[(&str, Target)] = &[
     ("RO", Target::Rotate),
     ("OF", Target::Offset),
     ("RE", Target::Scale),
+    ("MM", Target::Mirror),
+    ("AL", Target::Align),
     ("PT", Target::Paint),
     ("DE", Target::Delete),
-    ("HH", Target::Hide),
-    ("HR", Target::UnhideAll),
+    ("HH", Target::TemporaryHide),
+    ("HI", Target::TemporaryIsolate),
+    ("HC", Target::TemporaryHideCategory),
+    ("IC", Target::TemporaryIsolateCategory),
+    ("HR", Target::ResetTemporaryHide),
+    ("RH", Target::RevealHidden),
+    ("EH", Target::Hide),
+    ("VH", Target::HideCategory),
     ("ZE", Target::ZoomExtents),
     ("ZF", Target::ZoomExtents),
     ("ZX", Target::ZoomExtents),
@@ -244,6 +390,43 @@ const REVIT: &[(&str, Target)] = &[
     ("JG", Target::JoinGeometry),
     ("UJ", Target::UnjoinGeometry),
     ("SJ", Target::SwitchJoinOrder),
+    // Revit's codes for grids, reference planes, rooms and text; Revit's LL
+    // would break L L (Line twice) and DI is Ferro's Tape, so the level
+    // takes LV and the dimension DM; the others have no Revit code.
+    ("LV", Target::Level),
+    ("GR", Target::Grid),
+    ("RP", Target::ReferencePlane),
+    ("RM", Target::Room),
+    ("TX", Target::TextNote),
+    ("DM", Target::Dimension),
+    ("CL", Target::Column),
+    ("BM", Target::Beam),
+    ("RF", Target::Roof),
+    ("CE", Target::Ceiling),
+    ("ST", Target::Stair),
+    ("RA", Target::Railing),
+    // Ferro's Finish (Revit's ribbon has a Finish button but no code).
+    ("FE", Target::Finish),
+    // Curve tools (ADR 0014 §8): Revit's Trim/Extend (TR) and Split (SL)
+    // codes; the others are free two-letter codes.
+    ("CV", Target::ModelCurve),
+    ("TR", Target::CurveTrim),
+    ("SL", Target::CurveSplit),
+    ("EX", Target::CurveExtend),
+    ("MG", Target::CurveMerge),
+    ("FI", Target::CurveFillet),
+    ("CH", Target::CurveChamfer),
+    ("BL", Target::CurveBlend),
+    ("OC", Target::CurveOffset),
+    ("RB", Target::CurveRebuild),
+    ("DV", Target::CurveDivide),
+    // Revit's MEP codes (ADR 0019 §13).
+    ("PI", Target::Pipe),
+    ("DT", Target::Duct),
+    ("CT", Target::CableTray),
+    ("CN", Target::Conduit),
+    ("FP", Target::FlexPipe),
+    ("FD", Target::FlexDuct),
     ("DELETE", Target::Delete),
 ];
 
@@ -365,6 +548,7 @@ impl KeyResolver {
     /// A letter (A–Z, any case) pressed at time `t` (seconds). Returns the
     /// target to run now, if any: a two-letter code when the previous letter
     /// was pressed within [`SEQUENCE_WINDOW_S`], else the letter's own binding.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn letter(&mut self, keymap: &Keymap, c: char, t: f64) -> Option<Target> {
         let c = c.to_ascii_uppercase();
         if !c.is_ascii_uppercase() {
@@ -483,6 +667,21 @@ mod tests {
         assert_eq!(k.label_for(Target::JoinGeometry), "JG");
         assert_eq!(k.label_for(Target::UnjoinGeometry), "UJ");
         assert_eq!(k.label_for(Target::SwitchJoinOrder), "SJ");
+        assert_eq!(k.label_for(Target::Finish), "FE");
+    }
+
+    #[test]
+    fn fe_finishes_in_the_revit_and_ferro_presets() {
+        for scheme in [KeyScheme::Revit, KeyScheme::Ferro] {
+            let k = Keymap::scheme(scheme);
+            assert_eq!(
+                feed(&k, &[('f', 0.0), ('e', 0.3)])[1],
+                Some(Target::Finish),
+                "{scheme:?}"
+            );
+        }
+        assert_eq!(Target::Finish.tool(), None);
+        assert_eq!(Target::Finish.label(), "Finish");
     }
 
     #[test]

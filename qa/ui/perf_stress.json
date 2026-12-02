@@ -1,0 +1,713 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/stress.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "00-start"
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "wait_frames",
+   "n": 60
+  },
+  {
+   "do": "perf_report",
+   "label": "idle",
+   "max_ms": 50
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.4,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   },
+   "mods": [
+    "alt"
+   ]
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.6,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.4
+    ]
+   },
+   "mods": [
+    "alt"
+   ]
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.6,
+     0.4
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.3,
+     0.45
+    ]
+   },
+   "mods": [
+    "alt"
+   ]
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.3,
+     0.45
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "mods": [
+    "alt"
+   ]
+  },
+  {
+   "do": "perf_report",
+   "label": "orbit",
+   "max_ms": 50
+  },
+  {
+   "do": "screenshot",
+   "name": "01-orbit"
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "scroll",
+   "dy": 120,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": 120,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": 120,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": -120,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": -120,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": -120,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": 200,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "scroll",
+   "dy": -200,
+   "at": {
+    "viewport": [
+     0.55,
+     0.5
+    ]
+   },
+   "settle": 3
+  },
+  {
+   "do": "perf_report",
+   "label": "zoom_burst",
+   "max_ms": 50
+  },
+  {
+   "do": "wait_frames",
+   "n": 30
+  },
+  {
+   "do": "screenshot",
+   "name": "02-zoom-burst"
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "pinch",
+   "factor": 2.19,
+   "at": {
+    "viewport": [
+     0.45,
+     0.5
+    ]
+   },
+   "frames": 20
+  },
+  {
+   "do": "pinch",
+   "factor": 0.442,
+   "at": {
+    "viewport": [
+     0.45,
+     0.5
+    ]
+   },
+   "frames": 20
+  },
+  {
+   "do": "perf_report",
+   "label": "pinch",
+   "max_ms": 50
+  },
+  {
+   "do": "screenshot",
+   "name": "03-pinch"
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.6,
+     0.6
+    ]
+   },
+   "button": "middle"
+  },
+  {
+   "do": "drag",
+   "from": {
+    "viewport": [
+     0.6,
+     0.6
+    ]
+   },
+   "to": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   },
+   "button": "middle"
+  },
+  {
+   "do": "perf_report",
+   "label": "pan",
+   "max_ms": 50
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "perf_report",
+   "label": "select",
+   "max_ms": 50
+  },
+  {
+   "do": "screenshot",
+   "name": "04-select"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "wal"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "perf_report",
+   "label": "type_to_search",
+   "max_ms": 50
+  },
+  {
+   "do": "screenshot",
+   "name": "05-search"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.35,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.37,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.38999999999999996,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.41,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.43,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.44999999999999996,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.47,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.49,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.51,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.53,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.55,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.57,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.4,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.42,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.44,
+     0.49
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.45999999999999996,
+     0.48
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.48,
+     0.47
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.46
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.52,
+     0.45
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.54,
+     0.44
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.56,
+     0.43
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.58,
+     0.42
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.6,
+     0.41000000000000003
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.62,
+     0.4
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.64,
+     0.39
+    ]
+   }
+  },
+  {
+   "do": "perf_report",
+   "label": "wall_preview",
+   "max_ms": 80
+  },
+  {
+   "do": "screenshot",
+   "name": "06-wall-preview"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "perf_start"
+  },
+  {
+   "do": "key",
+   "name": "Delete"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "perf_report",
+   "label": "delete_undo",
+   "max_ms": 100
+  },
+  {
+   "do": "screenshot",
+   "name": "07-after-undo"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -141,6 +141,11 @@ pub enum RevitOp {
         /// The same for the end (`DisallowWallJoinAtEnd(wall, 1)`).
         #[serde(default, skip_serializing_if = "is_false")]
         disallow_join_end: bool,
+        /// `Wall.AddAttachment(roof, AttachmentLocation.Top)`: the roof the
+        /// wall's top is attached to (an `attach` row). Omitted when none,
+        /// so unattached walls keep their signature.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attach_top_uid: Option<String>,
         /// Phase names for `PHASE_CREATED` / `PHASE_DEMOLISHED` (looked up
         /// by name in Revit). Omitted when the element has no phases, so
         /// unphased elements keep their signature.
@@ -177,6 +182,11 @@ pub enum RevitOp {
         level_uid: String,
         loops: Vec<Vec<[f64; 3]>>,
         offset: f64,
+        /// `Floor.Create(…, slopeArrow, slope)`: the top rises from outline
+        /// edge `slope.edge` (of the first loop as sent). Omitted when flat,
+        /// so flat floors keep their signature.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slope: Option<crate::envelope::OpSlope>,
         /// Phase names for `PHASE_CREATED` / `PHASE_DEMOLISHED` (looked up
         /// by name in Revit). Omitted when the element has no phases, so
         /// unphased elements keep their signature.
@@ -247,6 +257,38 @@ pub enum RevitOp {
         /// `TimeZone`: hours from UTC (Vietnam 7, India 5.5).
         time_zone: f64,
     },
+    /// A grid (ADR 0015 §5): `Grid.Create(doc, Line | Arc)` for one curve,
+    /// `MultiSegmentGrid.Create` for a chain (the add-in sketches the
+    /// curves on a plane at z = 0). Curves in feet at z = 0; `bottom` /
+    /// `top` set the vertical extent (`SetVerticalExtents`) when present.
+    Grid {
+        uid: String,
+        signature: String,
+        name: String,
+        curves: Vec<OpCurve>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bottom: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        top: Option<f64>,
+        /// `Element.Pinned` (ADR 0008). Omitted when false.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// A reference plane (ADR 0015 §5):
+    /// `NewReferencePlane(bubble_end, free_end, cut_vector, view)`. The
+    /// plane holds the line `bubble_end` → `free_end` (along its x
+    /// direction, feet) and the unit `cut_vector` (its y direction).
+    ReferencePlane {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        bubble_end: [f64; 3],
+        free_end: [f64; 3],
+        cut_vector: [f64; 3],
+        /// `Element.Pinned` (ADR 0008). Omitted when false.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
     /// Free-form geometry as a `DirectShape` mesh.
     DirectShape {
         uid: String,
@@ -268,6 +310,139 @@ pub enum RevitOp {
         #[serde(default, skip_serializing_if = "is_false")]
         pinned: bool,
     },
+    /// Duplicate a basic roof type and set its compound structure (layers
+    /// top to bottom).
+    RoofType {
+        uid: String,
+        signature: String,
+        name: String,
+        layers: Vec<OpLayer>,
+        exterior_shells: usize,
+        interior_shells: usize,
+    },
+    /// Duplicate a compound ceiling type and set its structure.
+    CeilingType {
+        uid: String,
+        signature: String,
+        name: String,
+        layers: Vec<OpLayer>,
+        exterior_shells: usize,
+        interior_shells: usize,
+    },
+    /// `NewFootPrintRoof(footprint, level, type)` at the level elevation,
+    /// then `ROOF_LEVEL_OFFSET_PARAM` = `base_offset` and, per footprint
+    /// model curve in `footprint` order, `set_DefinesSlope`,
+    /// `set_SlopeAngle` (the add-in sends `tan(slope)`) and `set_Overhang`.
+    /// `cut_off` (feet above the base) is sent as
+    /// `ROOF_UPTO_LEVEL_OFFSET_PARAM` over the base level.
+    FootprintRoof {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        type_uid: String,
+        level_uid: String,
+        /// Counter-clockwise loop at the level elevation, feet.
+        footprint: Vec<[f64; 3]>,
+        edges: Vec<crate::envelope::OpRoofEdge>,
+        base_offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cut_off: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `Document.Create.NewRoom(level, UV)` at `point`, then
+    /// `ROOM_UPPER_LEVEL` / `ROOM_UPPER_OFFSET` (or the limit offset above
+    /// its own level), `ROOM_LOWER_OFFSET`, `ROOM_NAME`, `ROOM_NUMBER`. An
+    /// existing room moves to `point`. Revit finds the boundary itself.
+    Room {
+        uid: String,
+        signature: String,
+        name: String,
+        number: String,
+        level_uid: String,
+        /// Placement point at the level elevation.
+        point: [f64; 3],
+        base_offset: f64,
+        /// Upper level; `None` = the room's own level.
+        #[serde(default)]
+        upper_level_uid: Option<String>,
+        /// Limit offset above the upper level (or above the base level).
+        limit_offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `NewExtrusionRoof(profile, plane, level, type, start, end)`: the
+    /// add-in makes a `ReferencePlane` through `profile` (an open chain in a
+    /// vertical plane, feet, absolute z) whose normal is `normal`; `start`
+    /// and `end` are measured along it.
+    ExtrusionRoof {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        type_uid: String,
+        level_uid: String,
+        profile: Vec<[f64; 3]>,
+        normal: [f64; 3],
+        start: f64,
+        end: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `Ceiling.Create(loops, type, level, slopeArrow, slope)`, then
+    /// `CEILING_HEIGHTABOVELEVEL_PARAM` = `offset`. First loop is the
+    /// outline (counter-clockwise), then holes (clockwise), at the level
+    /// elevation. With `slope`, the add-in draws the slope arrow square to
+    /// outline edge `slope.edge`, into the outline.
+    Ceiling {
+        uid: String,
+        signature: String,
+        name: Option<String>,
+        type_uid: String,
+        level_uid: String,
+        loops: Vec<Vec<[f64; 3]>>,
+        offset: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slope: Option<crate::envelope::OpSlope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_created: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase_demolished: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// `Document.Create.NewRoomBoundaryLines(sketchPlane, [curve], view)` on
+    /// a plan view of the level (a changed line is deleted and drawn again).
+    RoomSeparationLine {
+        uid: String,
+        signature: String,
+        level_uid: String,
+        /// At the level elevation.
+        curve: OpCurve,
+        #[serde(default, skip_serializing_if = "is_false")]
+        pinned: bool,
+    },
+    /// An MEP system type (ADR 0019 §11).
+    MepSystemType(crate::mep::OpMepSystemType),
+    /// A pipe, duct, cable tray, conduit or flex curve (ADR 0019 §11).
+    MepCurve(crate::mep::OpMepCurve),
+    /// A fitting joining curves (ADR 0019 §11).
+    MepFitting(crate::mep::OpMepFitting),
+    /// A connection row (ADR 0019 §11).
+    MepConnection(crate::mep::OpMepConnection),
+    /// An MEP system (ADR 0019 §11).
+    MepSystem(crate::mep::OpMepSystem),
 }
 
 impl RevitOp {
@@ -284,8 +459,22 @@ impl RevitOp {
             | RevitOp::Opening { uid, .. }
             | RevitOp::SiteLocation { uid, .. }
             | RevitOp::DirectShape { uid, .. }
+            | RevitOp::Grid { uid, .. }
+            | RevitOp::ReferencePlane { uid, .. }
             | RevitOp::JoinGeometry { uid, .. }
-            | RevitOp::Phase { uid, .. } => uid,
+            | RevitOp::Room { uid, .. }
+            | RevitOp::RoomSeparationLine { uid, .. }
+            | RevitOp::Phase { uid, .. }
+            | RevitOp::RoofType { uid, .. }
+            | RevitOp::CeilingType { uid, .. }
+            | RevitOp::FootprintRoof { uid, .. }
+            | RevitOp::ExtrusionRoof { uid, .. }
+            | RevitOp::Ceiling { uid, .. } => uid,
+            RevitOp::MepSystemType(o) => &o.uid,
+            RevitOp::MepCurve(o) => &o.uid,
+            RevitOp::MepFitting(o) => &o.uid,
+            RevitOp::MepConnection(o) => &o.uid,
+            RevitOp::MepSystem(o) => &o.uid,
         }
     }
 
@@ -301,8 +490,22 @@ impl RevitOp {
             | RevitOp::Opening { signature, .. }
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
+            | RevitOp::Grid { signature, .. }
+            | RevitOp::ReferencePlane { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
-            | RevitOp::Phase { signature, .. } => Some(signature),
+            | RevitOp::Room { signature, .. }
+            | RevitOp::RoomSeparationLine { signature, .. }
+            | RevitOp::Phase { signature, .. }
+            | RevitOp::RoofType { signature, .. }
+            | RevitOp::CeilingType { signature, .. }
+            | RevitOp::FootprintRoof { signature, .. }
+            | RevitOp::ExtrusionRoof { signature, .. }
+            | RevitOp::Ceiling { signature, .. } => Some(signature),
+            RevitOp::MepSystemType(o) => Some(&mut o.signature),
+            RevitOp::MepCurve(o) => Some(&mut o.signature),
+            RevitOp::MepFitting(o) => Some(&mut o.signature),
+            RevitOp::MepConnection(o) => Some(&mut o.signature),
+            RevitOp::MepSystem(o) => Some(&mut o.signature),
         }
     }
 
@@ -330,8 +533,22 @@ impl RevitOp {
             | RevitOp::Opening { signature, .. }
             | RevitOp::SiteLocation { signature, .. }
             | RevitOp::DirectShape { signature, .. }
+            | RevitOp::Grid { signature, .. }
+            | RevitOp::ReferencePlane { signature, .. }
             | RevitOp::JoinGeometry { signature, .. }
-            | RevitOp::Phase { signature, .. } => signature,
+            | RevitOp::Room { signature, .. }
+            | RevitOp::RoomSeparationLine { signature, .. }
+            | RevitOp::Phase { signature, .. }
+            | RevitOp::RoofType { signature, .. }
+            | RevitOp::CeilingType { signature, .. }
+            | RevitOp::FootprintRoof { signature, .. }
+            | RevitOp::ExtrusionRoof { signature, .. }
+            | RevitOp::Ceiling { signature, .. } => signature,
+            RevitOp::MepSystemType(o) => &o.signature,
+            RevitOp::MepCurve(o) => &o.signature,
+            RevitOp::MepFitting(o) => &o.signature,
+            RevitOp::MepConnection(o) => &o.signature,
+            RevitOp::MepSystem(o) => &o.signature,
         }
     }
 }
@@ -341,11 +558,11 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// Rounded feet (1e-9 ft ≈ 0.3 nm) so signatures ignore float noise.
-fn r(x: f64) -> f64 {
+pub(crate) fn r(x: f64) -> f64 {
     (x * 1e9).round() / 1e9
 }
 
-fn p3(x: f64, y: f64, z: f64) -> [f64; 3] {
+pub(crate) fn p3(x: f64, y: f64, z: f64) -> [f64; 3] {
     [r(ft(x)), r(ft(y)), r(ft(z))]
 }
 
@@ -400,7 +617,7 @@ fn location_line(l: LocationLine) -> i32 {
     }
 }
 
-fn signed_area(pts: &[Point2]) -> f64 {
+pub(crate) fn signed_area(pts: &[Point2]) -> f64 {
     let mut a = 0.0;
     for (i, p) in pts.iter().enumerate() {
         let q = pts[(i + 1) % pts.len()];
@@ -537,7 +754,13 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         e.level_id.is_none()
             && matches!(
                 e.body,
-                ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Opening(_)
+                ElementBody::Wall(_)
+                    | ElementBody::Floor(_)
+                    | ElementBody::Opening(_)
+                    | ElementBody::Roof(_)
+                    | ElementBody::Ceiling(_)
+                    | ElementBody::Room(_)
+                    | ElementBody::RoomSeparationLine(_)
             )
     });
     let level_uid = |e: &Element| {
@@ -570,6 +793,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Views are not synced to Revit yet (M5-22): Revit views need
             // view family types and sheets; a later task maps them.
             ElementBody::View(_) => continue,
+            // Worksets are mapped by the worksharing export (ADR 0020 §10),
+            // not as Revit elements.
+            ElementBody::Workset(_) => continue,
             ElementBody::Material(m) => (
                 0,
                 RevitOp::Material {
@@ -638,6 +864,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                             mid: Some(p3(m.x, m.y, lvl)),
                         }
                     }
+                    // Revit walls cannot follow splines; the arc-wall
+                    // approximation is M7-7.11.15 (ADR 0014 §9).
+                    Curve::Nurbs(_) => continue,
                 };
                 // A wall attached to a level follows it in Revit, so its
                 // height is not part of the operation (no needless updates).
@@ -661,6 +890,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         location_line: location_line(w.location_line),
                         disallow_join_start: w.join_start == WallJoin::Disallow,
                         disallow_join_end: w.join_end == WallJoin::Disallow,
+                        attach_top_uid: ferro_core::model::roof::attached_roof(doc, e.id)
+                            .and_then(|(r, _)| uid_of(r)),
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,
@@ -681,6 +912,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 };
                 let mut loops = vec![ring(&f.outer, true)];
                 loops.extend(f.holes.iter().map(|h| ring(h, false)));
+                let slope = f
+                    .slope
+                    .map(|s| crate::envelope::op_slope(&s, &f.outer, signed_area(&f.outer) > 0.0));
                 (
                     4,
                     RevitOp::Floor {
@@ -691,6 +925,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                         level_uid: level_uid(e),
                         loops,
                         offset: r(ft(f.offset.mm())),
+                        slope,
                         phase_created: phase_name(e.phase_created),
                         phase_demolished: phase_name(e.phase_demolished),
                         pinned: e.pinned,
@@ -748,6 +983,292 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     order: doc.phase_index(e.id).map(|i| i as u32).unwrap_or(p.order),
                 },
             ),
+            // Families and types travel with their instances.
+            ElementBody::Family(_) | ElementBody::FamilyType(_) => continue,
+            // A wall-hosted door or window goes as a Revit opening: the
+            // first loaded family of its category (ADR 0002 §6).
+            ElementBody::FamilyInstance(fi)
+                if matches!(
+                    e.category,
+                    ferro_core::Category::Doors | ferro_core::Category::Windows
+                ) && e.host_id.is_some() =>
+            {
+                use ferro_core::model::family::keys as fk;
+                use ferro_core::model::family_type::length_by_key;
+                let Some(host) = e.host_id.and_then(|h| doc.get(h)) else {
+                    continue;
+                };
+                let host_level = generate::level_elevation(doc, host.level_id);
+                let (kind, category) = if e.category == ferro_core::Category::Doors {
+                    ("door", "OST_Doors")
+                } else {
+                    ("window", "OST_Windows")
+                };
+                let mm = |k: &str| length_by_key(doc, e, k).unwrap_or(0.0);
+                (
+                    5,
+                    RevitOp::Opening {
+                        uid,
+                        signature: String::new(),
+                        name: e.name.clone(),
+                        kind: kind.into(),
+                        category: category.into(),
+                        host_uid: host.uid.to_string(),
+                        level_uid: level_uid(host),
+                        point: p3(fi.point.x, fi.point.y, host_level),
+                        width: r(ft(mm(fk::WIDTH))),
+                        height: r(ft(mm(fk::HEIGHT))),
+                        sill: r(ft(fi.point.z - host_level)),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            // Fittings, MEP curves, their types and systems are planned by
+            // `mep::mep_ops` (ADR 0019 §11).
+            ElementBody::FamilyInstance(_) if crate::mep::is_fitting(doc, e) => continue,
+            ElementBody::MepCurve(_)
+            | ElementBody::MepCurveType(_)
+            | ElementBody::MepSystem(_)
+            | ElementBody::MepSystemType(_) => continue,
+            // Other instances go as shapes of their category.
+            ElementBody::FamilyInstance(fi) => {
+                let Ok(m) = body_mesh(&fi.geometry) else {
+                    continue;
+                };
+                if m.indices.is_empty() {
+                    continue;
+                }
+                (
+                    6,
+                    RevitOp::DirectShape {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        category: e.category.revit_builtin().into(),
+                        vertices: m.positions.iter().map(|p| p3(p.x, p.y, p.z)).collect(),
+                        triangles: m.indices.clone(),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            // Profile types need the add-in's profile families; until it
+            // carries them, columns and beams go as direct shapes of their
+            // category (ADR 0004 §1.5 fallback) and the types are not sent.
+            // Foundations go the same way until the add-in creates
+            // isolated footings, `WallFoundation`s and foundation slabs.
+            ElementBody::ColumnType(_)
+            | ElementBody::BeamType(_)
+            | ElementBody::FoundationType(_) => continue,
+            ElementBody::Column(ferro_core::model::Column { geometry: g, .. })
+            | ElementBody::Beam(ferro_core::model::Beam { geometry: g, .. })
+            | ElementBody::Foundation(ferro_core::model::Foundation { geometry: g, .. }) => {
+                let Ok(m) = body_mesh(g) else { continue };
+                if m.indices.is_empty() {
+                    continue;
+                }
+                (
+                    6,
+                    RevitOp::DirectShape {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        category: e.category.revit_builtin().into(),
+                        vertices: m.positions.iter().map(|p| p3(p.x, p.y, p.z)).collect(),
+                        triangles: m.indices.clone(),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::Grid(g) => (
+                1,
+                RevitOp::Grid {
+                    uid,
+                    signature: String::new(),
+                    name: e.label(),
+                    curves: g
+                        .curves
+                        .iter()
+                        .map(|c| {
+                            let m = c.point_at(0.5);
+                            OpCurve {
+                                start: p3(c.start().x, c.start().y, 0.0),
+                                end: p3(c.end().x, c.end().y, 0.0),
+                                mid: (!matches!(c, Curve::Line(_))).then(|| p3(m.x, m.y, 0.0)),
+                            }
+                        })
+                        .collect(),
+                    bottom: g.extent.map(|x| r(ft(x.bottom.mm()))),
+                    top: g.extent.map(|x| r(ft(x.top.mm()))),
+                    pinned: e.pinned,
+                },
+            ),
+            ElementBody::ReferencePlane(rp) => {
+                let Ok(pl) = rp.plane() else { continue };
+                let u = rp.half_size.u.mm();
+                let a = rp.origin - pl.x_axis().as_vec() * u;
+                let b = rp.origin + pl.x_axis().as_vec() * u;
+                let y = pl.y_axis().as_vec();
+                (
+                    1,
+                    RevitOp::ReferencePlane {
+                        uid,
+                        signature: String::new(),
+                        name,
+                        bubble_end: p3(a.x, a.y, a.z),
+                        free_end: p3(b.x, b.y, b.z),
+                        cut_vector: [r(y.x), r(y.y), r(y.z)],
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::RoofType(t) => {
+                let (layers, exterior_shells, interior_shells) = layers(&t.structure, &uid_of);
+                (
+                    2,
+                    RevitOp::RoofType {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        layers,
+                        exterior_shells,
+                        interior_shells,
+                    },
+                )
+            }
+            ElementBody::CeilingType(t) => {
+                let (layers, exterior_shells, interior_shells) = layers(&t.structure, &uid_of);
+                (
+                    2,
+                    RevitOp::CeilingType {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        layers,
+                        exterior_shells,
+                        interior_shells,
+                    },
+                )
+            }
+            ElementBody::Roof(rf) => {
+                let Some(type_uid) = e.type_id.and_then(uid_of) else {
+                    continue;
+                };
+                let common = crate::envelope::Common {
+                    uid,
+                    name,
+                    type_uid,
+                    level_uid: level_uid(e),
+                    phase_created: phase_name(e.phase_created),
+                    phase_demolished: phase_name(e.phase_demolished),
+                    pinned: e.pinned,
+                };
+                (4, crate::envelope::roof_op(rf, level_z(e), common))
+            }
+            ElementBody::Ceiling(c) => {
+                let Some(type_uid) = e.type_id.and_then(uid_of) else {
+                    continue;
+                };
+                let common = crate::envelope::Common {
+                    uid,
+                    name,
+                    type_uid,
+                    level_uid: level_uid(e),
+                    phase_created: phase_name(e.phase_created),
+                    phase_demolished: phase_name(e.phase_demolished),
+                    pinned: e.pinned,
+                };
+                (4, crate::envelope::ceiling_op(c, level_z(e), common))
+            }
+            // Types are not sent: stairs and railings go as DirectShapes.
+            ElementBody::StairType(_) | ElementBody::RailingType(_) => continue,
+            // Stairs and railings go as DirectShapes: a native stair needs a
+            // `StairsEditScope`, which cannot run inside the add-in's transaction.
+            ElementBody::Stair(_) | ElementBody::Railing(_) => {
+                let Some(g) = e.geometry() else { continue };
+                let Ok(m) = body_mesh(g) else { continue };
+                if m.indices.is_empty() {
+                    continue;
+                }
+                (
+                    6,
+                    RevitOp::DirectShape {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        category: e.category.revit_builtin().into(),
+                        vertices: m.positions.iter().map(|p| p3(p.x, p.y, p.z)).collect(),
+                        triangles: m.indices.clone(),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::Room(rm) => {
+                let z = level_z(e);
+                let (upper_level_uid, limit_offset) = match &rm.upper_limit {
+                    WallTop::Level { level, offset } => (uid_of(*level), offset.mm()),
+                    WallTop::Unconnected { height } => (None, rm.base_offset.mm() + height.mm()),
+                };
+                (
+                    6,
+                    RevitOp::Room {
+                        uid,
+                        signature: String::new(),
+                        name: e.label(),
+                        number: rm.number.clone(),
+                        level_uid: level_uid(e),
+                        point: p3(rm.point.x, rm.point.y, z),
+                        base_offset: r(ft(rm.base_offset.mm())),
+                        upper_level_uid,
+                        limit_offset: r(ft(limit_offset)),
+                        phase_created: phase_name(e.phase_created),
+                        phase_demolished: phase_name(e.phase_demolished),
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            ElementBody::RoomSeparationLine(l) => {
+                let z = level_z(e);
+                let (a, b) = (l.curve.start(), l.curve.end());
+                let mid = match &l.curve {
+                    Curve::Line(_) => None,
+                    c => {
+                        let m = c.point_at(0.5);
+                        Some(p3(m.x, m.y, z))
+                    }
+                };
+                (
+                    4,
+                    RevitOp::RoomSeparationLine {
+                        uid,
+                        signature: String::new(),
+                        level_uid: level_uid(e),
+                        curve: OpCurve {
+                            start: p3(a.x, a.y, z),
+                            end: p3(b.x, b.y, z),
+                            mid,
+                        },
+                        pinned: e.pinned,
+                    },
+                )
+            }
+            // Annotation has no Revit operation yet (ADR 0016 §7).
+            ElementBody::TextNote(_)
+            | ElementBody::TextNoteType(_)
+            | ElementBody::Dimension(_)
+            | ElementBody::DimensionType(_)
+            | ElementBody::AnnotationTag(_)
+            | ElementBody::AnnotationTagType(_) => continue,
+            // Model curves go to Revit as model lines with M7-7.11.15
+            // (`NewModelCurve`, ADR 0014 §9); not synced before.
+            ElementBody::ModelCurve(_) => continue,
             // A void (a Form that only cuts, M5-5.3) is not an element in
             // Revit: its cuts are already in the cut elements' bodies.
             ElementBody::Form(_) if ferro_core::model::cut::is_void(doc, e) => continue,
@@ -779,6 +1300,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     // Join rows (M5-5.2), after every element they name.
     let (joins, join_not_sent) = join_ops(doc);
     groups[7] = joins;
+    // MEP after every element its rows name (ADR 0019 §11).
+    groups[7].extend(crate::mep::mep_ops(doc, &level_uid));
 
     let records: HashMap<&str, &RevitRecord> = state
         .elements
@@ -813,7 +1336,15 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     // a cut on them (M5-5.3) is not sent, and the user is told.
     let natively_cut = doc
         .elements()
-        .filter(|e| matches!(e.body, ElementBody::Wall(_) | ElementBody::Floor(_)))
+        .filter(|e| {
+            matches!(
+                e.body,
+                ElementBody::Wall(_)
+                    | ElementBody::Floor(_)
+                    | ElementBody::Roof(_)
+                    | ElementBody::Ceiling(_)
+            )
+        })
         .filter(|e| !ferro_core::model::cut::cuts_of(doc, e.id).is_empty())
         .count();
     if join_not_sent > 0 {
@@ -1204,11 +1735,24 @@ mod tests {
                 RevitOp::Floor { .. } => "floor",
                 RevitOp::Opening { .. } => "opening",
                 RevitOp::DirectShape { .. } => "direct_shape",
+                RevitOp::Grid { .. } => "grid",
+                RevitOp::ReferencePlane { .. } => "reference_plane",
                 RevitOp::SiteLocation { .. } => "site_location",
                 RevitOp::Phase { .. } => "phase",
                 RevitOp::JoinGeometry { .. } => "join_geometry",
+                RevitOp::RoomSeparationLine { .. } => "floor",
+                RevitOp::Room { .. } => "direct_shape",
                 RevitOp::Delete { .. } => "delete",
                 RevitOp::Warning { .. } => "warning",
+                RevitOp::RoofType { .. } | RevitOp::CeilingType { .. } => "floor_type",
+                RevitOp::FootprintRoof { .. }
+                | RevitOp::ExtrusionRoof { .. }
+                | RevitOp::Ceiling { .. } => "floor",
+                RevitOp::MepSystemType(_)
+                | RevitOp::MepCurve(_)
+                | RevitOp::MepFitting(_)
+                | RevitOp::MepConnection(_)
+                | RevitOp::MepSystem(_) => "direct_shape",
             })
             .collect();
         let mut sorted = kinds.clone();
@@ -1493,5 +2037,254 @@ mod tests {
         assert_ne!(before.signature(), after.signature());
         let v = serde_json::to_value(&after).unwrap();
         assert!((v["thermal"]["conductivity_w_mk"].as_f64().unwrap() - 0.77).abs() < 1e-12);
+    }
+
+    /// Rooms and room separation lines are native Revit ops; stairs and
+    /// railings go as DirectShapes in their categories; types are not sent.
+    #[test]
+    fn circulation_elements_plan_rooms_natively_and_stairs_as_shapes() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output["element"]
+                .clone()
+        };
+        let st = run(
+            "create_stair",
+            json!({"runs": [{"start": {"x": 20000.0, "y": 0.0, "z": 0.0}, "end": {"x": 24480.0, "y": 0.0, "z": 0.0}}], "level": 1, "height": 3000}),
+        );
+        run("create_railing", json!({"host": st}));
+        run(
+            "create_room_separation_lines",
+            json!({"points": [{"x": 0.0, "y": 3000.0, "z": 0.0}, {"x": 8000.0, "y": 3000.0, "z": 0.0}], "level": 1}),
+        );
+        run(
+            "create_room",
+            json!({"point": {"x": 1000.0, "y": 1000.0, "z": 0.0}, "level": 1, "top_level": 2, "number": "12", "name": "Bed"}),
+        );
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let shapes: Vec<&str> = ops
+            .iter()
+            .filter_map(|o| match o {
+                RevitOp::DirectShape { category, .. } => Some(category.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(shapes.contains(&"OST_Stairs") && shapes.contains(&"OST_StairsRailing"));
+        let room = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::Room {
+                    number,
+                    point,
+                    upper_level_uid,
+                    ..
+                } => Some((number.clone(), *point, upper_level_uid.clone())),
+                _ => None,
+            })
+            .expect("a room op");
+        assert_eq!(room.0, "12");
+        assert!((room.1[0] - 1000.0 / 304.8).abs() < 1e-6);
+        assert!(room.2.is_some());
+        let line = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::RoomSeparationLine { curve, .. } => Some(curve.clone()),
+                _ => None,
+            })
+            .expect("a separation line op");
+        assert!((line.end[0] - 8000.0 / 304.8).abs() < 1e-6 && line.mid.is_none());
+        let text = serde_json::to_string(&ops).unwrap();
+        assert!(
+            text.contains("\"op\":\"room\"") && text.contains("\"op\":\"room_separation_line\"")
+        );
+    }
+
+    /// ADR 0019 §11: an L pipe run plans its system type, two pipes, one
+    /// elbow fitting with both curves, two connections and the system, in
+    /// that order; an unchanged model plans nothing.
+    #[test]
+    fn mep_plan_orders_types_curves_fittings_connections_systems() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output
+        };
+        let st = run(
+            "create_mep_system_type",
+            json!({"name": "Sanitary", "classification": "sanitary"}),
+        )["element"]
+            .clone();
+        let pipes = run(
+            "create_pipe",
+            json!({"points": [{"x": 0, "y": 20000, "z": 2500}, {"x": 3048, "y": 20000, "z": 2500}, {"x": 3048, "y": 23048, "z": 2500}],
+                "size": {"diameter": 50}, "system_type": st}),
+        )["curves"]
+            .clone();
+        run(
+            "create_mep_system",
+            json!({"system_type": st, "elements": [pipes[0]]}),
+        );
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let kinds: Vec<&str> = ops
+            .iter()
+            .filter_map(|o| match o {
+                RevitOp::MepSystemType(_) => Some("type"),
+                RevitOp::MepCurve(_) => Some("curve"),
+                RevitOp::MepFitting(_) => Some("fitting"),
+                RevitOp::MepConnection(_) => Some("connection"),
+                RevitOp::MepSystem(_) => Some("system"),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "type",
+                "curve",
+                "curve",
+                "fitting",
+                "connection",
+                "connection",
+                "system"
+            ]
+        );
+        let fitting = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::MepFitting(f) => Some(f),
+                _ => None,
+            })
+            .expect("fitting");
+        assert_eq!(fitting.part_type, "elbow");
+        assert!(fitting.connected.iter().all(|c| c.is_some()));
+        let curve = ops
+            .iter()
+            .find_map(|o| match o {
+                RevitOp::MepCurve(c) => Some(c),
+                _ => None,
+            })
+            .expect("curve");
+        assert_eq!(curve.kind, "pipe");
+        assert!((curve.points[1][0] - 10.0).abs() < 1e-9, "feet");
+        let text = serde_json::to_string(&ops).unwrap();
+        assert!(text.contains("\"op\":\"mep_curve\"") && text.contains("\"op\":\"mep_fitting\""));
+        let state = RevitState {
+            elements: ops
+                .iter()
+                .filter(|o| !o.uid().is_empty())
+                .map(|o| RevitRecord {
+                    ferro_uid: o.uid().to_string(),
+                    unique_id: o.uid().to_string(),
+                    signature: o.signature().to_string(),
+                })
+                .collect(),
+        };
+        let again = plan(s.doc(), &state, None);
+        assert!(
+            !again.iter().any(|o| matches!(
+                o,
+                RevitOp::MepCurve(_) | RevitOp::MepFitting(_) | RevitOp::MepConnection(_)
+            )),
+            "unchanged MEP plans nothing"
+        );
+    }
+
+    /// ADR 0015 §5 (WP4): columns and beams go as direct shapes of their
+    /// category, grids and reference planes as native datums in feet.
+    #[test]
+    fn structure_and_datums_plan_their_ops() {
+        let mut s = house();
+        let user = ExecContext::user();
+        let mut run = |name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"));
+        };
+        run(
+            "create_column",
+            json!({"location": {"x": 0, "y": 0, "z": 0}, "level": 1, "top_level": 2, "category": "structural_columns"}),
+        );
+        run(
+            "create_beam",
+            json!({"start": {"x": 0, "y": 0, "z": 0}, "end": {"x": 6096, "y": 0, "z": 0}, "level": 2}),
+        );
+        run(
+            "create_grid",
+            json!({"start": {"x": 0, "y": -3048, "z": 0}, "end": {"x": 0, "y": 6096, "z": 0}, "extent": {"bottom": -304.8, "top": 6096}}),
+        );
+        run(
+            "create_reference_plane",
+            json!({"origin": {"x": 3048, "y": 0, "z": 0}, "normal": {"x": 1, "y": 0, "z": 0}, "half_size": {"u": 1524, "v": 1524}, "name": "RP"}),
+        );
+        let ops = plan(s.doc(), &RevitState::default(), None);
+        let cats: Vec<&str> = ops
+            .iter()
+            .filter_map(|o| match o {
+                RevitOp::DirectShape { category, .. } => Some(category.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(cats.contains(&"OST_StructuralColumns"), "{cats:?}");
+        assert!(cats.contains(&"OST_StructuralFraming"), "{cats:?}");
+        let grid = ops
+            .iter()
+            .find(|o| matches!(o, RevitOp::Grid { .. }))
+            .expect("grid op");
+        let RevitOp::Grid {
+            name,
+            curves,
+            bottom,
+            top,
+            ..
+        } = grid
+        else {
+            unreachable!()
+        };
+        assert_eq!(name, "1");
+        assert_eq!(curves.len(), 1);
+        assert_eq!(curves[0].start, [0.0, -10.0, 0.0]);
+        assert_eq!(curves[0].end, [0.0, 20.0, 0.0]);
+        assert_eq!((*bottom, *top), (Some(-1.0), Some(20.0)));
+        let RevitOp::ReferencePlane {
+            bubble_end,
+            free_end,
+            cut_vector,
+            ..
+        } = ops
+            .iter()
+            .find(|o| matches!(o, RevitOp::ReferencePlane { .. }))
+            .expect("reference plane op")
+        else {
+            unreachable!()
+        };
+        // Normal +X: the plane holds the bubble → free line (along Y) and
+        // the cut vector (Z).
+        assert_eq!(bubble_end[0], 10.0);
+        assert_eq!(free_end[0], 10.0);
+        assert!((free_end[1] - bubble_end[1]).abs() > 9.99);
+        assert!(cut_vector[0].abs() < 1e-9);
+        // Types are not sent; an unchanged plan is idempotent.
+        let state = RevitState {
+            elements: ops
+                .iter()
+                .filter(|o| !o.uid().is_empty())
+                .map(|o| RevitRecord {
+                    ferro_uid: o.uid().into(),
+                    unique_id: o.uid().into(),
+                    signature: o.signature().into(),
+                })
+                .collect(),
+        };
+        let again = plan(s.doc(), &state, None);
+        assert!(
+            again
+                .iter()
+                .all(|o| matches!(o, RevitOp::JoinGeometry { .. } | RevitOp::Warning { .. })),
+            "{again:?}"
+        );
     }
 }

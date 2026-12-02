@@ -238,6 +238,70 @@ impl Session {
         self.redo.last().map(|s| s.name.as_str())
     }
 
+    /// Names of the undo steps, most recent first (the Quick Access undo
+    /// list). Empty while a group is open (undo is not possible then).
+    pub fn undo_names(&self) -> Vec<&str> {
+        if self.group.is_some() {
+            return Vec::new();
+        }
+        self.undo.iter().rev().map(|s| s.name.as_str()).collect()
+    }
+
+    /// Names of the redo steps, next first (the Quick Access redo list).
+    /// Empty while a group is open.
+    pub fn redo_names(&self) -> Vec<&str> {
+        if self.group.is_some() {
+            return Vec::new();
+        }
+        self.redo.iter().rev().map(|s| s.name.as_str()).collect()
+    }
+
+    /// Number of undo steps.
+    pub fn undo_depth(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// Number of redo steps.
+    pub fn redo_depth(&self) -> usize {
+        self.redo.len()
+    }
+
+    /// Merge the last `n` undo steps into one step named `name` (Revit
+    /// `TransactionGroup.Assimilate`): undoing it goes back to the state
+    /// before the first of them. Used when an edit mode is finished, so the
+    /// whole edit is one undo step. The journal is not changed: it keeps
+    /// one entry per committed transaction. With `n == 1` the step is only
+    /// renamed. Returns `false`, changing nothing, while a group is open,
+    /// for `n == 0` or when there are fewer than `n` steps. The redo
+    /// steps are kept.
+    pub fn assimilate(&mut self, n: usize, name: impl Into<String>) -> bool {
+        if self.group.is_some() || n == 0 || n > self.undo.len() {
+            return false;
+        }
+        let merged = self.undo.split_off(self.undo.len() - n);
+        let mut steps = merged.into_iter();
+        let Some(first) = steps.next() else {
+            return false;
+        };
+        let after = steps.last().map_or(first.after, |s| s.after);
+        self.undo.push(Step {
+            name: name.into(),
+            before: first.before,
+            after,
+        });
+        true
+    }
+
+    /// Forget undo and redo (a new project's template is its starting
+    /// state, not a step). The document and the journal are kept. Does
+    /// nothing while a group is open.
+    pub fn clear_history(&mut self) {
+        if self.group.is_none() {
+            self.undo.clear();
+            self.redo.clear();
+        }
+    }
+
     /// Replace the document (open file); clears history and the cut cache.
     pub fn replace_document(&mut self, doc: Document) {
         self.doc = doc;
@@ -258,25 +322,85 @@ impl Session {
             self.ids.as_mut(),
         );
         let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
-        let (after, changed, warnings) = tx.finish()?;
+        let done = tx.finish()?;
+        Ok(self.land(&name, done, output, vec![cmd], ctx))
+    }
+
+    /// Run a command and put the elements it creates that take a user
+    /// workset into `workset` (ADR 0020 §2.5: the user's active workset),
+    /// in the same transaction and undo step. The journal records the
+    /// command followed by the `set_element_workset` it implies, so a
+    /// replay lands the same. With nothing created it is [`execute`].
+    ///
+    /// Fails with the command's own failures and those of
+    /// `set_element_workset` (`ferro.model.invalid_workset` when
+    /// `workset` is not a workset).
+    ///
+    /// [`execute`]: Session::execute
+    pub fn execute_in_workset(
+        &mut self,
+        workset: crate::model::ElementId,
+        cmd: AnyCommand,
+        ctx: &ExecContext,
+    ) -> Result<Outcome, Vec<Failure>> {
+        use super::workset_commands::SetElementWorkset;
+        use crate::model::workset::takes_user_workset;
+        let name = cmd.name().to_string();
+        let mut tx = Self::transaction(
+            &self.kernel,
+            &self.cut_cache,
+            &name,
+            &self.doc,
+            self.ids.as_mut(),
+        );
+        let output = cmd.execute(&mut tx).map_err(|e| vec![e.into_failure()])?;
+        let created: Vec<_> = tx
+            .doc()
+            .elements()
+            .filter(|e| !self.doc.contains(e.id) && takes_user_workset(e))
+            .map(|e| e.id)
+            .collect();
+        let mut cmds = vec![cmd];
+        if !created.is_empty() {
+            let set = SetElementWorkset {
+                elements: created,
+                workset,
+            };
+            super::commands::Command::execute(&set, &mut tx).map_err(|e| vec![e.into_failure()])?;
+            cmds.push(AnyCommand::SetElementWorkset(set));
+        }
+        let done = tx.finish()?;
+        Ok(self.land(&name, done, output, cmds, ctx))
+    }
+
+    /// Make a finished transaction the current document: one undo step and
+    /// journal entry, or part of the open group.
+    fn land(
+        &mut self,
+        name: &str,
+        (after, changed, warnings): (Document, DocumentChanged, Vec<Failure>),
+        output: CommandOutput,
+        cmds: Vec<AnyCommand>,
+        ctx: &ExecContext,
+    ) -> Outcome {
         let before = std::mem::replace(&mut self.doc, after);
         match &mut self.group {
-            Some(g) => g.commands.push(cmd),
+            Some(g) => g.commands.extend(cmds),
             None => {
                 self.redo.clear();
                 self.undo.push(Step {
-                    name: name.clone(),
+                    name: name.to_string(),
                     before,
                     after: self.doc.clone(),
                 });
-                self.record(&name, ctx, vec![cmd], changed.clone());
+                self.record(name, ctx, cmds, changed.clone());
             }
         }
-        Ok(Outcome {
+        Outcome {
             output,
             changed,
             warnings,
-        })
+        }
     }
 
     /// Run a command inside a design option (ADR 0006, "edit in option"):
@@ -816,6 +940,76 @@ mod tests {
         s.begin_group("run_python", ExecContext::user());
         s.add_group_script("pass");
         s.end_group();
+        assert_eq!(s.journal().len(), 2);
+    }
+
+    #[test]
+    fn undo_and_redo_names_list_the_most_recent_first() {
+        let mut s = session();
+        assert!(s.undo_names().is_empty());
+        rect(&mut s);
+        rect(&mut s);
+        assert_eq!(s.undo_names(), vec!["create_rectangle", "create_rectangle"]);
+        assert_eq!(s.undo_depth(), 2);
+        s.undo();
+        assert_eq!(s.redo_names(), vec!["create_rectangle"]);
+        assert_eq!((s.undo_depth(), s.redo_depth()), (1, 1));
+        // Nothing can be undone while a group is open: the lists are empty.
+        s.begin_group("g", ExecContext::user());
+        assert!(s.undo_names().is_empty() && s.redo_names().is_empty());
+        s.cancel_group();
+    }
+
+    #[test]
+    fn assimilate_merges_the_last_steps_into_one() {
+        let mut s = session();
+        rect(&mut s);
+        let start = s.doc().clone();
+        let (id, face) = rect(&mut s);
+        run(
+            &mut s,
+            PushPullFace {
+                element: id,
+                face,
+                distance: Length::from_mm(1000.0),
+            },
+        );
+        let end = s.doc().clone();
+        assert!(s.assimilate(2, "Edit Form"));
+        assert_eq!(s.undo_names(), vec!["Edit Form", "create_rectangle"]);
+        // The journal keeps one entry per transaction.
+        assert_eq!(s.journal().len(), 3);
+        s.undo().unwrap();
+        assert_eq!(s.doc(), &start);
+        s.redo().unwrap();
+        assert_eq!(s.doc(), &end);
+        // One step is only renamed.
+        assert!(s.assimilate(1, "Box"));
+        assert_eq!(s.undo_name(), Some("Box"));
+    }
+
+    #[test]
+    fn assimilate_refuses_zero_too_many_and_inside_a_group() {
+        let mut s = session();
+        rect(&mut s);
+        assert!(!s.assimilate(0, "x"));
+        assert!(!s.assimilate(2, "x"));
+        s.begin_group("g", ExecContext::user());
+        assert!(!s.assimilate(1, "x"));
+        s.cancel_group();
+        assert_eq!(s.undo_names(), vec!["create_rectangle"]);
+    }
+
+    #[test]
+    fn clear_history_keeps_the_document_and_the_journal() {
+        let mut s = session();
+        rect(&mut s);
+        rect(&mut s);
+        s.undo();
+        let doc = s.doc().clone();
+        s.clear_history();
+        assert!(!s.can_undo() && !s.can_redo());
+        assert_eq!(s.doc(), &doc);
         assert_eq!(s.journal().len(), 2);
     }
 }

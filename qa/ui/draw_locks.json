@@ -1,0 +1,155 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "text",
+   "text": "[0,0,0]\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.5716,
+     0.6152
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-red-axis-inferred"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.626,
+     0.511
+    ]
+   },
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "key",
+   "name": "ArrowLeft"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.681,
+     0.403
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "02-green-locked"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.681,
+     0.403
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Wall",
+   "tool_active": "modify"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.55,
+     0.6196
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "03-first-wall-props"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

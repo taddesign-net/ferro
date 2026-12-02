@@ -28,7 +28,7 @@
 //!   phase's rows. Hiding the element hides its removed part.
 
 use super::FerroApp;
-use eframe::egui::{self, RichText, Vec2};
+use eframe::egui::{self, RichText};
 use ferro_core::algo::Kernel;
 use ferro_core::model::phase::{is_phased_category, phase_status};
 use ferro_core::model::{cut, generate, ElementBody, RelationshipKind, Uid};
@@ -52,9 +52,9 @@ pub struct PhaseDisplay {
 #[derive(Default)]
 pub struct PhaseState {
     /// Phase picked for the view; `None` = the last phase.
-    pub(super) pick: Option<ElementId>,
+    pub(crate) pick: Option<ElementId>,
     /// The view's phase filter.
-    pub(super) filter: PhaseFilter,
+    pub(crate) filter: PhaseFilter,
     /// Display computed for (document, view phase, filter).
     cache: Option<(Document, Option<ElementId>, PhaseFilter, PhaseDisplay)>,
     /// Phased-cut display computed for (document, view phase, filter).
@@ -276,7 +276,7 @@ pub fn phase_display(doc: &Document, view: Option<ElementId>, filter: PhaseFilte
 impl FerroApp {
     /// Phase the view shows: the picked one if it still exists, else the
     /// last phase; `None` when the document has no phases.
-    pub(super) fn view_phase(&self) -> Option<ElementId> {
+    pub(crate) fn view_phase(&self) -> Option<ElementId> {
         let doc = self.session.doc();
         self.phasing
             .pick
@@ -286,7 +286,7 @@ impl FerroApp {
 
     /// Hidden elements and looks for the current document and view phase,
     /// recomputed only when either changes.
-    pub(super) fn phase_display(&mut self) -> PhaseDisplay {
+    pub(crate) fn phase_display(&mut self) -> PhaseDisplay {
         let view = self.view_phase();
         let filter = self.phasing.filter;
         let doc = self.session.doc();
@@ -304,7 +304,7 @@ impl FerroApp {
     /// it differ, with its demolished parts ([`phased_cut_doc`]),
     /// recomputed only when the document, the view phase or the phase
     /// filter changes.
-    pub(super) fn phase_cut_display(&mut self) -> Option<PhaseCutDisplay> {
+    pub(crate) fn phase_cut_display(&mut self) -> Option<PhaseCutDisplay> {
         let view = self.view_phase();
         let filter = self.phasing.filter;
         let doc = self.doc().clone();
@@ -321,13 +321,13 @@ impl FerroApp {
 
     /// Phase given to elements created now: the view phase while phasing is
     /// used.
-    pub(super) fn phase_for_new_elements(&self) -> Option<ElementId> {
+    pub(crate) fn phase_for_new_elements(&self) -> Option<ElementId> {
         self.view_phase()
     }
 
     /// After a command created elements, give the phased ones the view
     /// phase (inside the command's undo group).
-    pub(super) fn assign_view_phase(&mut self, added: &[ElementId]) {
+    pub(crate) fn assign_view_phase(&mut self, added: &[ElementId]) {
         let Some(phase) = self.phase_for_new_elements() else {
             return;
         };
@@ -352,7 +352,8 @@ impl FerroApp {
         let _ = self.session.execute(cmd.into(), &ctx);
     }
 
-    fn renovate(&mut self, status: RenovationStatus) {
+    /// Mark the selection existing, demolished or new (one `set_renovation_status`).
+    pub(crate) fn renovate(&mut self, status: RenovationStatus) {
         let mut elements: Vec<ElementId> = self.selection.iter().copied().collect();
         elements.sort();
         if elements.is_empty() {
@@ -362,44 +363,8 @@ impl FerroApp {
         self.run(SetRenovationStatus { elements, status }.into());
     }
 
-    /// Simple renovation group (ArchiCAD-like): Existing / Demolish / New on
-    /// the selection (ADR 0006 §4).
-    pub(super) fn renovation_toolbar(&mut self, ui: &mut egui::Ui) {
-        ui.separator();
-        ui.label(RichText::new("Renovation").strong());
-        let any = !self.selection.is_empty();
-        for (label, status, tip) in [
-            (
-                "Existing",
-                RenovationStatus::Existing,
-                "Mark the selection as existing (created in the first phase)",
-            ),
-            (
-                "Demolish",
-                RenovationStatus::Demolish,
-                "Mark the selection as demolished in the last phase",
-            ),
-            (
-                "New",
-                RenovationStatus::New,
-                "Mark the selection as new (created in the last phase)",
-            ),
-        ] {
-            let b = egui::Button::new(label).min_size(Vec2::new(124.0, 26.0));
-            if ui
-                .add_enabled(any, b)
-                .on_hover_text(tip)
-                .on_disabled_hover_text("Select elements first")
-                .clicked()
-            {
-                self.renovate(status);
-            }
-        }
-    }
-
     /// Side panel section: the view's phase and the phase list.
-    pub(super) fn phases_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Phases");
+    pub(crate) fn phases_ui(&mut self, ui: &mut egui::Ui) {
         let phases: Vec<(ElementId, String)> = self
             .session
             .doc()
@@ -472,7 +437,7 @@ impl FerroApp {
 
     /// Properties rows: phase created / demolished pickers (inside the
     /// Properties grid). Only for phased elements in a phased document.
-    pub(super) fn element_phase_rows(&mut self, ui: &mut egui::Ui, e: &ferro_core::Element) {
+    pub(crate) fn element_phase_rows(&mut self, ui: &mut egui::Ui, e: &ferro_core::Element) {
         if !is_phased_category(e) {
             return;
         }

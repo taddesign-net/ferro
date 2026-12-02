@@ -16,6 +16,7 @@ mod failure;
 pub mod form_commands;
 pub mod geometry_source;
 pub mod material_commands;
+pub mod mirror_align_commands;
 pub mod parameter_commands;
 pub mod phase_commands;
 pub mod pin_commands;
@@ -24,6 +25,21 @@ pub mod relationship_commands;
 mod session;
 mod transaction;
 pub mod view_commands;
+pub mod workset_commands;
+
+pub mod annotation_commands;
+pub mod ceiling_commands;
+pub mod curve_commands;
+pub mod curve_edit_commands;
+pub mod datum_commands;
+pub mod family_commands;
+pub mod foundation_commands;
+pub mod mep_commands;
+pub mod railing_commands;
+pub mod roof_commands;
+pub mod room_commands;
+pub mod stair_commands;
+pub mod structure_commands;
 
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
@@ -51,6 +67,12 @@ mod kernel_tests;
 #[cfg(test)]
 mod material_tests;
 #[cfg(test)]
+mod mirror_align_tests;
+#[cfg(test)]
+mod mirror_body_tests;
+#[cfg(test)]
+mod opening_tests;
+#[cfg(test)]
 mod phase_tests;
 #[cfg(test)]
 mod pin_tests;
@@ -65,4 +87,27 @@ mod scenario_tests;
 #[cfg(test)]
 mod stress_tests;
 #[cfg(test)]
+mod type_edit_tests;
+#[cfg(test)]
+mod view_control_tests;
+#[cfg(test)]
 mod view_tests;
+
+#[cfg(test)]
+mod annotation_tests;
+#[cfg(test)]
+mod circulation_tests;
+#[cfg(test)]
+mod curve_edit_tests;
+#[cfg(test)]
+mod curve_tests;
+#[cfg(test)]
+mod envelope_tests;
+#[cfg(test)]
+mod family_tests;
+#[cfg(test)]
+mod foundation_tests;
+#[cfg(test)]
+mod mep_tests;
+#[cfg(test)]
+mod structure_tests;

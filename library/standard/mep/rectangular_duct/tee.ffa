@@ -1,0 +1,173 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "67fcc8d8-7c4d-8b95-b021-3b47a5c467b7",
+    "name": "Ferro Rectangular Duct Tee",
+    "category": "duct_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.mep.width",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.mep.height",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Branch width",
+        "key": "family.branch_width",
+        "uid": "674b3fdf-b55c-872a-9967-8b1eaed9355c",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 400.0
+      },
+      {
+        "name": "Branch height",
+        "key": "family.branch_height",
+        "uid": "e77e0a9c-f215-816a-81fa-74e5d69346f3",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Leg",
+        "key": "family.leg",
+        "uid": "52807e7b-fdd0-85ed-b844-694547cf7d71",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max([Width], [Branch width])"
+      }
+    ],
+    "forms": [
+      {
+        "name": "run",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          [
+            "-[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "-[Height] * 0.5"
+          ],
+          [
+            "[Width] * 0.5",
+            "[Height] * 0.5"
+          ],
+          [
+            "-[Width] * 0.5",
+            "[Height] * 0.5"
+          ]
+        ],
+        "start": "-Leg",
+        "end": "Leg"
+      },
+      {
+        "name": "branch",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-[Branch width] * 0.5",
+            "-[Branch height] * 0.5"
+          ],
+          [
+            "[Branch width] * 0.5",
+            "-[Branch height] * 0.5"
+          ],
+          [
+            "[Branch width] * 0.5",
+            "[Branch height] * 0.5"
+          ],
+          [
+            "-[Branch width] * 0.5",
+            "[Branch height] * 0.5"
+          ]
+        ],
+        "start": "[Width] / 2 + 0.5mm",
+        "end": "Leg"
+      }
+    ],
+    "mep": {
+      "part_type": "tee",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            "Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "width": "Width",
+            "height": "Height"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c3",
+          "domain": "duct",
+          "shape": "rectangular",
+          "origin": [
+            0.0,
+            "Leg",
+            0.0
+          ],
+          "direction": "+y",
+          "size": {
+            "width": "Branch width",
+            "height": "Branch height"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

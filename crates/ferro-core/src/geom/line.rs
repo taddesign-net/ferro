@@ -1,5 +1,5 @@
 use super::GeomError;
-use crate::math::{tol, BoundingBox3, Point3, Transform, UnitVec3};
+use crate::math::{tol, BoundingBox3, Point3, Transform, UnitVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// A bounded straight segment (D-09). Revit: `Line.CreateBound`.
@@ -36,6 +36,17 @@ impl Line {
     /// Point at normalised parameter `t` ∈ [0, 1].
     pub fn point_at(&self, t: f64) -> Point3 {
         self.start + (self.end - self.start) * t
+    }
+
+    /// First derivative with respect to `t`: `end - start`.
+    pub fn derivative(&self) -> Vec3 {
+        self.end - self.start
+    }
+
+    /// The part between parameters `t0 < t1`. Fails with `ShortCurve` below
+    /// `SHORT_CURVE_TOL`.
+    pub fn sub_line(&self, t0: f64, t1: f64) -> Result<Line, GeomError> {
+        Line::from_points(self.point_at(t0), self.point_at(t1))
     }
 
     /// Parameter of the closest point, clamped to [0, 1].

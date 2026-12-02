@@ -24,6 +24,29 @@ pub mod project_settings;
 mod relationship;
 pub mod structure_quantities;
 pub mod view;
+pub mod workset;
+
+pub mod annotation_tag;
+pub mod beam;
+pub mod ceiling;
+pub mod column;
+pub mod dimension;
+pub mod family;
+pub mod family_instance;
+pub mod family_type;
+pub mod formula;
+pub mod foundation;
+pub mod grid;
+pub mod mep;
+pub mod model_curve;
+pub mod opening;
+pub mod railing;
+pub mod reference_plane;
+pub mod roof;
+pub mod room;
+pub mod slab;
+pub mod stair;
+pub mod text_note;
 
 pub use category::Category;
 pub use design_option::{Combination, DesignOption, OptionSet, OptionStatus};
@@ -39,6 +62,29 @@ pub use phase::{Phase, PhaseStatus};
 pub use phase_quantities::PhaseQuantities;
 pub use relationship::{Relationship, RelationshipError, RelationshipKind};
 pub use view::{
-    DisplayStyle, PhaseFilter, PhaseGraphics, Projection, SectionPlane, View, ViewCamera,
-    ViewRange, ViewType,
+    CropRegion, DetailLevel, DisplayStyle, PhaseFilter, PhaseGraphics, Projection, SectionPlane,
+    View, ViewCamera, ViewRange, ViewType,
+};
+pub use workset::{Workset, WorksetKind, WorksetRef, WorksetVisibility, WorksharingDisplay};
+
+pub use annotation_tag::{AnnotationTag, AnnotationTagType, TagFrame, TagLabelPart};
+pub use beam::{Beam, BeamType, BeamUsage, YJustification, ZJustification};
+pub use ceiling::{Ceiling, CeilingType};
+pub use column::{Column, ColumnSlant, ColumnType};
+pub use dimension::{Dimension, DimensionKind, DimensionReference, DimensionType};
+pub use family::{Family, FamilyDefinition, FamilyHost, FamilyPackage};
+pub use family_instance::{FamilyInstance, HostReference};
+pub use family_type::FamilyType;
+pub use foundation::{Foundation, FoundationKind, FoundationType};
+pub use grid::{Grid, GridExtent};
+pub use model_curve::ModelCurve;
+pub use railing::{Railing, RailingSide, RailingType};
+pub use reference_plane::{HalfSize, ReferencePlane};
+pub use roof::{Roof, RoofEdge, RoofShape, RoofType};
+pub use room::{Room, RoomSeparationLine};
+pub use slab::Slope;
+pub use stair::{RunLocationLine, Stair, StairLanding, StairRun, StairType};
+pub use text_note::{
+    display_text, AnnotationScope, Leader, TextCase, TextFacing, TextFormat, TextNote,
+    TextNoteType, TextSizeBasis,
 };

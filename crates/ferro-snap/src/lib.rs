@@ -1,12 +1,24 @@
 //! Inference engine (D-60): finds the point the user means under the cursor.
 //!
-//! Priority (Foundation Spec D-60): points (endpoint, origin, midpoint) >
-//! edges > axis directions from the anchor > faces > ground / work plane.
+//! Priority (Foundation Spec D-60): points (endpoint, origin,
+//! intersection; then midpoint, centre, quadrant, knot; then tangent and
+//! perpendicular foot from the anchor) > edges > axis directions from the
+//! anchor > faces > ground / work plane. Model curves (ADR 0014 §8.6)
+//! snap through [`curves`].
 //! Snap tolerance is in **screen pixels** and never mixed with kernel
 //! tolerances (D-06). Pure and deterministic; AI tools can use it too.
 
+pub mod connector;
+pub mod curves;
+pub mod draw_plane;
+pub mod level_infer;
+pub mod vcb;
+
+pub use curves::SnapCurve;
+
 use ferro_core::algo::body_mesh;
-use ferro_core::model::{Document, ElementId};
+use ferro_core::geom::TessellationSpec;
+use ferro_core::model::{Document, ElementBody, ElementId};
 use ferro_core::topo::FaceId;
 use ferro_core::{Point3, UnitVec3, Vec3};
 
@@ -41,6 +53,19 @@ pub enum SnapKind {
     Perpendicular,
     OnFace,
     Ground,
+    /// Where two edges or curves cross, also where they only appear to
+    /// cross on screen (the point on the nearer one).
+    Intersection,
+    /// Centre of an arc or circle.
+    Center,
+    /// A quadrant point of an arc or circle (its plane's ±X / ±Y).
+    Quadrant,
+    /// An inner knot of a NURBS curve.
+    Knot,
+    /// Where the line from the anchor touches a curve.
+    Tangent,
+    /// Foot of the perpendicular from the anchor onto a curve.
+    PerpendicularFoot,
 }
 
 impl SnapKind {
@@ -58,17 +83,31 @@ impl SnapKind {
             SnapKind::Perpendicular => "Perpendicular to Edge",
             SnapKind::OnFace => "On Face",
             SnapKind::Ground => "On Ground",
+            SnapKind::Intersection => "Intersection",
+            SnapKind::Center => "Center",
+            SnapKind::Quadrant => "Quadrant",
+            SnapKind::Knot => "Knot",
+            SnapKind::Tangent => "Tangent",
+            SnapKind::PerpendicularFoot => "Perpendicular",
         }
     }
+    /// Lower wins (D-60; the curve kinds' rank is recorded in
+    /// `docs/tools/curve-snaps.md`).
     fn rank(self) -> u8 {
         match self {
-            SnapKind::Endpoint | SnapKind::Origin => 0,
-            SnapKind::Midpoint => 1,
-            SnapKind::OnEdge => 2,
-            SnapKind::OnAxis(_) | SnapKind::Parallel | SnapKind::Perpendicular => 3,
-            SnapKind::OnFace => 4,
-            SnapKind::Ground => 5,
+            SnapKind::Endpoint | SnapKind::Origin | SnapKind::Intersection => 0,
+            SnapKind::Midpoint | SnapKind::Center | SnapKind::Quadrant | SnapKind::Knot => 1,
+            SnapKind::Tangent | SnapKind::PerpendicularFoot => 2,
+            SnapKind::OnEdge => 3,
+            SnapKind::OnAxis(_) | SnapKind::Parallel | SnapKind::Perpendicular => 4,
+            SnapKind::OnFace => 5,
+            SnapKind::Ground => 6,
         }
+    }
+    /// Whether a tool uses the snapped point as it is (every kind but
+    /// faces and the ground).
+    pub fn is_point(self) -> bool {
+        !matches!(self, SnapKind::OnFace | SnapKind::Ground)
     }
 }
 
@@ -137,10 +176,15 @@ pub struct SnapScene {
     pub points: Vec<SnapPoint>,
     pub edges: Vec<SnapEdge>,
     pub triangles: Vec<SnapTriangle>,
+    /// Exact model curves, for tangent and perpendicular snaps.
+    pub curves: Vec<SnapCurve>,
 }
 
 impl SnapScene {
-    /// Build from all Forms except `exclude` (e.g. the element being moved).
+    /// Build from every element with geometry and every model curve except
+    /// `exclude` (e.g. the element being moved). A model curve gives its
+    /// points ([`curves::curve_points`]), its display-preset segments as
+    /// edges and its exact curves.
     pub fn from_document(doc: &Document, exclude: &[ElementId]) -> SnapScene {
         let mut s = SnapScene::default();
         s.points.push(SnapPoint {
@@ -151,6 +195,10 @@ impl SnapScene {
         });
         for e in doc.elements() {
             if exclude.contains(&e.id) {
+                continue;
+            }
+            if let ElementBody::ModelCurve(m) = &e.body {
+                s.add_curves(m.curves(), e.id);
                 continue;
             }
             let Some(g) = e.geometry() else { continue };
@@ -190,6 +238,25 @@ impl SnapScene {
             }
         }
         s
+    }
+
+    /// Add the curves of one model curve chain of `element`.
+    pub fn add_curves(&mut self, cs: &[ferro_core::geom::Curve], element: ElementId) {
+        for c in cs {
+            self.points.extend(curves::curve_points(c, element));
+            let pts = c.tessellate_with(&TessellationSpec::DISPLAY);
+            for w in pts.windows(2) {
+                self.edges.push(SnapEdge {
+                    a: w[0],
+                    b: w[1],
+                    element,
+                });
+            }
+            self.curves.push(SnapCurve {
+                curve: c.clone(),
+                element,
+            });
+        }
     }
 
     /// Nearest face hit along the ray: (t, triangle index).
@@ -281,6 +348,71 @@ fn closest_on_line(ray: &Ray, a: Point3, u: Vec3) -> Option<(Point3, f64)> {
     Some((a + u * s, t))
 }
 
+/// Edges under the cursor kept for intersection and anchor snaps (bounds
+/// the pairwise intersection test).
+const MAX_NEAR_EDGES: usize = 48;
+
+/// Where edges `e` and `f` cross on screen: the point on the one nearer
+/// the camera along `ray`. Edges sharing an end (consecutive segments of a
+/// curve) give none.
+fn screen_intersection(
+    proj: &dyn Projector,
+    e: &SnapEdge,
+    f: &SnapEdge,
+    ray: &Ray,
+) -> Option<Point3> {
+    let shared = |p: Point3| p.distance_to(f.a) <= 1e-9 || p.distance_to(f.b) <= 1e-9;
+    if shared(e.a) || shared(e.b) {
+        return None;
+    }
+    let (p1, p2) = (proj.project(e.a)?, proj.project(e.b)?);
+    let (p3, p4) = (proj.project(f.a)?, proj.project(f.b)?);
+    let (dx1, dy1) = (f64::from(p2[0] - p1[0]), f64::from(p2[1] - p1[1]));
+    let (dx2, dy2) = (f64::from(p4[0] - p3[0]), f64::from(p4[1] - p3[1]));
+    let den = dx1 * dy2 - dy1 * dx2;
+    if den.abs() < 1e-9 {
+        return None;
+    }
+    let (wx, wy) = (f64::from(p3[0] - p1[0]), f64::from(p3[1] - p1[1]));
+    let s = (wx * dy2 - wy * dx2) / den;
+    let t = (wx * dy1 - wy * dx1) / den;
+    if !(0.0..=1.0).contains(&s) || !(0.0..=1.0).contains(&t) {
+        return None;
+    }
+    let q1 = model_at_screen_param(proj, e.a, e.b, s)?;
+    let q2 = model_at_screen_param(proj, f.a, f.b, t)?;
+    Some(if ray.param_of(q1) <= ray.param_of(q2) {
+        q1
+    } else {
+        q2
+    })
+}
+
+/// The point of segment `a`–`b` whose projection lies at fraction `s` of
+/// the projected segment (perspective moves it off the model fraction).
+fn model_at_screen_param(proj: &dyn Projector, a: Point3, b: Point3, s: f64) -> Option<Point3> {
+    let (pa, pb) = (proj.project(a)?, proj.project(b)?);
+    let (dx, dy) = (f64::from(pb[0] - pa[0]), f64::from(pb[1] - pa[1]));
+    let len2 = dx * dx + dy * dy;
+    if len2 < 1e-12 {
+        return Some(a);
+    }
+    let frac = |u: f64| -> Option<f64> {
+        let p = proj.project(a + (b - a) * u)?;
+        Some((f64::from(p[0] - pa[0]) * dx + f64::from(p[1] - pa[1]) * dy) / len2)
+    };
+    let (mut lo, mut hi) = (0.0, 1.0);
+    for _ in 0..40 {
+        let m = 0.5 * (lo + hi);
+        if frac(m)? < s {
+            lo = m;
+        } else {
+            hi = m;
+        }
+    }
+    Some(a + (b - a) * (0.5 * (lo + hi)))
+}
+
 /// Find the snapped point for a cursor position.
 pub fn snap(
     scene: &SnapScene,
@@ -336,8 +468,10 @@ pub fn snap(
             );
         }
     }
-    // 2. Edges.
-    for e in &scene.edges {
+    // 2. Edges. Those under the cursor are kept for intersections and
+    // anchor snaps.
+    let mut near_edges: Vec<(usize, Point3)> = Vec::new();
+    for (i, e) in scene.edges.iter().enumerate() {
         let u = e.b - e.a;
         let Some((q, _)) = closest_on_line(ray, e.a, u) else {
             continue;
@@ -347,6 +481,9 @@ pub fn snap(
             continue;
         }
         if let Some(d) = screen_dist(proj, q, cursor).filter(|d| *d <= tol) {
+            if near_edges.len() < MAX_NEAR_EDGES {
+                near_edges.push((i, q));
+            }
             consider(
                 SnapKind::OnEdge.rank(),
                 d,
@@ -359,6 +496,65 @@ pub fn snap(
                     edge_dir: u.normalize(),
                 },
             );
+        }
+    }
+    // 2b. Intersections (true and apparent) of the edges under the cursor.
+    for (k, (i, _)) in near_edges.iter().enumerate() {
+        for (j, _) in &near_edges[k + 1..] {
+            let (e, f) = (&scene.edges[*i], &scene.edges[*j]);
+            let Some(p) = screen_intersection(proj, e, f, ray) else {
+                continue;
+            };
+            if !visible(p) {
+                continue;
+            }
+            if let Some(d) = screen_dist(proj, p, cursor).filter(|d| *d <= tol) {
+                consider(
+                    SnapKind::Intersection.rank(),
+                    d,
+                    SnapResult {
+                        point: p,
+                        kind: SnapKind::Intersection,
+                        element: Some(e.element),
+                        face: None,
+                        normal: None,
+                        edge_dir: None,
+                    },
+                );
+            }
+        }
+    }
+    // 2c. Tangent and perpendicular foot from the anchor on the curves
+    // under the cursor.
+    if let Some(a) = anchor {
+        let mut seen: Vec<ElementId> = Vec::new();
+        for (i, q) in &near_edges {
+            let el = scene.edges[*i].element;
+            if seen.contains(&el) {
+                continue;
+            }
+            seen.push(el);
+            for c in scene.curves.iter().filter(|c| c.element == el) {
+                for (kind, p) in curves::anchor_points(&c.curve, a, *q) {
+                    if !visible(p) {
+                        continue;
+                    }
+                    if let Some(d) = screen_dist(proj, p, cursor).filter(|d| *d <= tol) {
+                        consider(
+                            kind.rank(),
+                            d,
+                            SnapResult {
+                                point: p,
+                                kind,
+                                element: Some(el),
+                                face: None,
+                                normal: None,
+                                edge_dir: None,
+                            },
+                        );
+                    }
+                }
+            }
         }
     }
     // 3. Axes from the anchor.
@@ -482,6 +678,7 @@ mod edge_visibility_tests {
                 face: FaceId(1),
                 normal: -UnitVec3::Y,
             }],
+            curves: Vec::new(),
         };
         // A ray coming down at an angle, hitting the face at z = 5.
         let dir = Vec3::new(0.0, 1.0, -0.6).normalize().unwrap();

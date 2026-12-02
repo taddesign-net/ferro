@@ -40,10 +40,15 @@ pub enum RelationshipKind {
     /// `[whole, part, part, …]`: the parts make up the whole (an assembly).
     /// IFC `IfcRelAggregates`.
     Aggregate,
+    /// `[model curve, element]`: the element's location curve follows the
+    /// `ModelCurve` (ADR 0014 §6.3; Rhino History, Revit pick lines). Only
+    /// a model curve can be first, so there are no cycles; an element has
+    /// at most one driving curve.
+    Drive,
 }
 
 impl RelationshipKind {
-    pub const ALL: [RelationshipKind; 7] = [
+    pub const ALL: [RelationshipKind; 8] = [
         RelationshipKind::Join,
         RelationshipKind::Cut,
         RelationshipKind::Host,
@@ -51,6 +56,7 @@ impl RelationshipKind {
         RelationshipKind::Bounds,
         RelationshipKind::Connect,
         RelationshipKind::Aggregate,
+        RelationshipKind::Drive,
     ];
 
     /// Stable snake_case name, as in files and MCP.
@@ -63,6 +69,7 @@ impl RelationshipKind {
             RelationshipKind::Bounds => "bounds",
             RelationshipKind::Connect => "connect",
             RelationshipKind::Aggregate => "aggregate",
+            RelationshipKind::Drive => "drive",
         }
     }
 
@@ -92,13 +99,18 @@ pub struct Relationship {
     /// always.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<ElementId>,
+    /// Connector indices `[on elements[0], on elements[1]]` of an MEP
+    /// connection (ADR 0019 §5); `None` for non-MEP rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connectors: Option<[u32; 2]>,
 }
 
 /// Why a relationship is refused, with its stable failure code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelationshipError {
-    /// `ferro.model.invalid_relationship`, `ferro.model.missing_element` or
-    /// `ferro.model.duplicate_relationship`.
+    /// `ferro.model.invalid_relationship`, `ferro.model.missing_element`,
+    /// `ferro.model.duplicate_relationship` or an MEP connection code
+    /// (`ferro.mep.not_a_connector`, `connector_in_use`, `cannot_connect`).
     pub code: &'static str,
     pub message: String,
 }
@@ -130,6 +142,18 @@ impl Relationship {
     pub fn same_link(&self, other: &Relationship) -> bool {
         if self.kind != other.kind {
             return false;
+        }
+        // MEP connections: one row per (pair, connectors) (ADR 0019 §5).
+        if self.connectors.is_some() || other.connectors.is_some() {
+            let flip = |r: &Relationship| match (r.elements.as_slice(), r.connectors) {
+                ([a, b], Some([i, j])) => Some((*b, *a, [j, i])),
+                _ => None,
+            };
+            let key = |r: &Relationship| match (r.elements.as_slice(), r.connectors) {
+                ([a, b], Some(c)) => Some((*a, *b, c)),
+                _ => None,
+            };
+            return key(self).is_some() && (key(self) == key(other) || key(self) == flip(other));
         }
         if self.elements == other.elements {
             return true;
@@ -207,6 +231,13 @@ impl Relationship {
                 )));
             }
         }
+        if self.kind == RelationshipKind::Drive {
+            super::model_curve::validate_drive(self, doc).map_err(invalid)?;
+        }
+        if self.connectors.is_some() {
+            super::mep::check_connection(self, doc, false)
+                .map_err(|(code, m)| RelationshipError::new(code, m))?;
+        }
         if let Some(p) = self.phase {
             if doc.get(p).and_then(|e| e.as_phase()).is_none() {
                 return Err(invalid(format!("{p} is not a phase")));
@@ -239,6 +270,7 @@ mod tests {
             kind,
             elements: ids.iter().map(|i| ElementId(*i)).collect(),
             phase: None,
+            connectors: None,
         }
     }
 

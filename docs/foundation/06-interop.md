@@ -5,7 +5,7 @@
 | Extension | Content | Revit analogue |
 |---|---|---|
 | `.fro` | Project document | `.rvt` |
-| `.ffa` | Family definition (parameters + Form geometry + constraints) | `.rfa` |
+| `.ffa` | Family definition (parameters, reference planes and labels, forms, type catalog); UTF-8 JSON (ADR 0013 §6) | `.rfa` |
 | `.fte` | Project template | `.rte` |
 | `.fro.json` / `.ffa.json` | JSON interchange form of the same schema | — |
 
@@ -97,9 +97,14 @@ Rules:
 | `FamilyType` | `ElementType` / `FamilySymbol` |
 | `WallType` / `FloorType` + `CompoundStructure` | Duplicated basic `WallType` / `FloorType` with `SetCompoundStructure`; layer functions map to `MaterialFunctionAssignment` |
 | `Material` | `Material` (name, colour); `thermal` → Thermal asset, `physical` → Structural asset (`PropertySetElement`, SI converted with `UnitUtils`) |
-| `Wall` | `Wall.Create` (+ `WALL_KEY_REF_PARAM`, `WALL_HEIGHT_TYPE` / `WALL_USER_HEIGHT_PARAM`, `WALL_TOP_OFFSET`); exterior on the left in both |
-| `Floor` | `Floor.Create` with curve loops; `FLOOR_HEIGHTABOVELEVEL_PARAM` |
+| `Wall` | `Wall.Create` (+ `WALL_KEY_REF_PARAM`, `WALL_HEIGHT_TYPE` / `WALL_USER_HEIGHT_PARAM`, `WALL_TOP_OFFSET`); exterior on the left in both; an `attach` row to a roof → `Wall.AddAttachment(roof, Top)` |
+| `Floor` | `Floor.Create` with curve loops; `FLOOR_HEIGHTABOVELEVEL_PARAM`; a `Slope` becomes the slope arrow and slope of `Floor.Create` |
+| `RoofType` / `CeilingType` + `CompoundStructure` | Duplicated basic roof / compound ceiling type with `SetCompoundStructure` |
+| `Roof` (footprint) | `NewFootPrintRoof`, then per footprint curve `set_DefinesSlope` / `set_SlopeAngle` / `set_Overhang`; `ROOF_LEVEL_OFFSET_PARAM` |
+| `Roof` (extrusion) | `NewExtrusionRoof` on a `ReferencePlane` through the profile, extrusion start / end |
+| `Ceiling` | `Ceiling.Create` with curve loops (and slope arrow); `CEILING_HEIGHTABOVELEVEL_PARAM` |
 | `Opening` (door / window) | `FamilyInstance` of the first loaded door / window family, type duplicated per size, hosted by the wall |
+| `Family` / `FamilyType` / `FamilyInstance` | Mapped Revit family (`revit.family_name`) or a family built by the add-in; `FamilySymbol`; `FamilyInstance` on its host (ADR 0013 §10) |
 | `Parameter` (built-in) | `BuiltInParameter` where one exists, otherwise shared parameter |
 | `Level`, `Grid`, `ReferencePlane` | same |
 | `WorkPlane` | `SketchPlane` |
@@ -107,6 +112,10 @@ Rules:
 | `Form` classified as Walls / Floors | `DirectShape` with that category, or a native element after `convert` |
 | `Location::Point / Curve` | `LocationPoint / LocationCurve` |
 | Internal Origin / PBP / SP | same |
+| `MepCurve` + type (ADR 0019 §11) | `Pipe.Create` / `Duct.Create` / `CableTray.Create` / `Conduit.Create` / `FlexPipe.Create` / `FlexDuct.Create` with the type matched by name and the size parameters; insulation / lining via `PipeInsulation` / `DuctInsulation` / `DuctLining` (`mep_curve` operation) |
+| MEP fitting | Mapped family, else `NewElbowFitting` / `NewTeeFitting` / `NewCrossFitting` / `NewTransitionFitting` / `NewUnionFitting` on the connected curves (`ferro.revit.fitting_substituted`) (`mep_fitting`) |
+| MEP connection row | `Connector.ConnectTo` (`mep_connection`) |
+| `MepSystemType` / `MepSystem` | `PipingSystemType` / `MechanicalSystemType` by name or created; `NewPipingSystem` / `NewMechanicalSystem` (`mep_system_type`, `mep_system`) |
 | Length mm | feet (convert at the C# / FFI edge only) |
 
 Rules (ADR 0002):
@@ -125,16 +134,32 @@ Rules (ADR 0002):
 |---|---|
 | `Walls` | `IfcWall` |
 | `Floors` | `IfcSlab` (`FLOOR`) |
-| `Roofs` | `IfcRoof` / `IfcSlab` (`ROOF`) |
-| `Rooms` | `IfcSpace` |
+| `Roofs` | `IfcRoof` (`HIP_ROOF`, `GABLE_ROOF`, `SHED_ROOF`, `FLAT_ROOF`), aggregating one `IfcSlab` (`ROOF`) per roof plane (ADR 0015 §3) |
+| `Ceilings` | `IfcCovering` (`CEILING`) |
+| `Rooms` | `IfcSpace` (Name = number, LongName = name) + one `IfcRelSpaceBoundary` per exported bounding element |
+| `Stairs` | `IfcStair` aggregating `IfcStairFlight`s, `IfcSlab` `LANDING`s and `IfcMember` `STRINGER`s (`IfcRelAggregates`, ADR 0015 §3) |
+| `Railings` | `IfcRailing` `GUARDRAIL` |
 | `Levels` | `IfcBuildingStorey` |
 | `Doors`, `Windows` | `IfcDoor`, `IfcWindow` |
 | `Forms` (unclassified) | `IfcBuildingElementProxy` |
+| `PipeCurves` / `FlexPipeCurves` | `IfcPipeSegment` (`RIGIDSEGMENT` / `FLEXIBLESEGMENT`) + `Qto_PipeSegmentBaseQuantities` (ADR 0019 §10) |
+| `DuctCurves` / `FlexDuctCurves` | `IfcDuctSegment` (`RIGIDSEGMENT` / `FLEXIBLESEGMENT`) + `Qto_DuctSegmentBaseQuantities` |
+| `CableTrays` / `Conduits` | `IfcCableCarrierSegment` (`CABLETRAYSEGMENT` / `CONDUITSEGMENT`) |
+| `PipeFittings` / `DuctFittings` | `IfcPipeFitting` / `IfcDuctFitting` (`BEND`, `JUNCTION`, `TRANSITION`, `CONNECTOR`, `USERDEFINED` + ObjectType `CAP`) |
+| `CableTrayFittings` / `ConduitFittings` | `IfcCableCarrierFitting` (`BEND`, `TEE`, `CROSS`, `REDUCER`, `USERDEFINED`) |
+| Connectors / MEP connections | `IfcDistributionPort` nested by `IfcRelNests` (GlobalId from element uid + index) / `IfcRelConnectsPorts` (row uid) |
+| `PipingSystems` / `DuctSystems` / `ElectricalSystems` | `IfcDistributionSystem` / `IfcDistributionCircuit` with members by `IfcRelAssignsToGroup`, served building by `IfcRelServicesBuildings` |
+| `StructuralColumns`, `StructuralFraming` | `IfcColumn`, `IfcBeam` (braces `IfcMember`, ADR 0015 §3) |
+| `RoomSeparationLines`, `ModelLines` | not exported (model lines optionally `IfcAnnotation`, ADR 0014 §4.1) |
+| `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation`, only when asked (ADR 0016 §7) |
+
+`Category::ifc_product_by_default` says which categories export as products.
 
 `Uid` maps to `IfcGloballyUniqueId` (base64-compressed form of the same UUID).
-Types map to `IfcWallType` / `IfcSlabType` with `IfcMaterialLayerSet`;
+Types map to `IfcWallType` / `IfcSlabType` / `IfcRoofType` / `IfcCoveringType` with `IfcMaterialLayerSet`;
 openings to `IfcOpeningElement` + `IfcRelVoidsElement` + `IfcRelFillsElement`;
-quantities to `Qto_WallBaseQuantities` / `Qto_SlabBaseQuantities`; the uid
+quantities to `Qto_WallBaseQuantities` / `Qto_SlabBaseQuantities` /
+`Qto_RoofBaseQuantities` / `Qto_CoveringBaseQuantities`; the uid
 also to `Pset_FerroCommon.FerroUid`. Material assets become
 `IfcMaterialProperties`: `Pset_MaterialCommon.MassDensity`,
 `Pset_MaterialThermal` (`ThermalConductivity`, `SpecificHeatCapacity`),
@@ -142,8 +167,12 @@ also to `Pset_FerroCommon.FerroUid`. Material assets become
 `ThermalExpansionCoefficient`) and `Pset_FerroMaterial` for the rest
 (strengths, emissivity, solar absorptance, vapour resistance, GWP per stage,
 EPD source, price); a complete U-value becomes
-`Pset_WallCommon` / `Pset_SlabCommon.ThermalTransmittance` on the type. SI
+`Pset_WallCommon` / `Pset_SlabCommon` / `Pset_RoofCommon` /
+`Pset_CoveringCommon.ThermalTransmittance` on the type. SI
 derived units are declared only when such data exists. Geometry is `IfcTriangulatedFaceSet`
 in millimetres.
+
+Loadable family instances export under their category's class with an
+`IfcTypeObject` per `FamilyType` (ADR 0013 §9).
 
 Views (§3.11) are neither exported to IFC nor synced to Revit yet.

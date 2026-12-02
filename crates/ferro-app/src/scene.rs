@@ -19,6 +19,16 @@ pub use ferro_scene::same_doc;
 
 pub const EDGE: [f32; 4] = [0.08, 0.09, 0.11, 1.0];
 pub const SELECT: [f32; 4] = [0.18, 0.45, 0.95, 1.0];
+/// Thick outline of the element being edited, depth-tested like the model
+/// (see [`wide_lines`]), so it does not show through what is in front.
+pub const EMPHASIS_OUTLINE: [f32; 4] = [0.08, 0.31, 0.86, 1.0];
+/// Width of the emphasis outline, screen points.
+pub const EMPHASIS_OUTLINE_WIDTH: f32 = 2.5;
+/// Share of the accent in the faces of a selected element and of the
+/// element being edited (stronger, so it stands out from its type's other
+/// instances).
+const SELECT_TINT: f32 = 0.3;
+const EMPHASIS_TINT: f32 = 0.55;
 /// Section cut lines.
 pub const CUT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// Demolished / temporary faces (translucent) and their dashed edges (M5-23).
@@ -31,6 +41,12 @@ pub const EXISTING_EDGE: [f32; 4] = [0.45, 0.46, 0.48, 1.0];
 /// edges, so they stay visible and selectable but read as "not built".
 pub const VOID: [f32; 4] = [0.95, 0.62, 0.20, 0.15];
 pub const VOID_EDGE: [f32; 4] = [0.80, 0.45, 0.10, 1.0];
+/// Elements hidden in the view, drawn while Reveal Hidden Elements is on
+/// (ADR 0021 §5): translucent magenta faces and magenta edges.
+pub const REVEALED: [f32; 4] = [0.86, 0.12, 0.72, 0.45];
+pub const REVEALED_EDGE: [f32; 4] = [0.75, 0.0, 0.62, 1.0];
+/// Ghost opacity of shown elements while Reveal Hidden Elements is on.
+pub const REVEAL_GHOST: f32 = 0.18;
 /// Dash and gap of demolished edges, mm.
 const DASH_MM: f64 = 120.0;
 const GAP_MM: f64 = 80.0;
@@ -43,8 +59,12 @@ type StyleKey = (u64, bool, bool, bool);
 struct Chunk {
     revision: u64,
     selected: bool,
+    emphasis: bool,
     phase: Option<PhaseStatus>,
     void: bool,
+    /// Ghost opacity bits (`f32::to_bits`), if ghosted.
+    ghost: Option<u32>,
+    revealed: bool,
     tris: Vec<Vertex>,
     lines: Vec<Vertex>,
 }
@@ -55,12 +75,16 @@ struct ListKey {
     revision: u64,
     style: StyleKey,
     selection: Vec<ElementId>,
+    emphasis: Vec<ElementId>,
     hidden: Vec<ElementId>,
     phase: Vec<(ElementId, PhaseStatus)>,
     voids: Vec<ElementId>,
+    ghost: Vec<(ElementId, u32)>,
+    revealed: Vec<ElementId>,
 }
 
-/// What the cut lines were built for: scene revision, origin, hidden, plane.
+/// What the cut lines were built for: scene revision, origin, hidden,
+/// plane and box bits.
 type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>);
 
 #[derive(Default)]
@@ -73,6 +97,10 @@ pub struct SceneCache {
     cut_key: Option<CutKey>,
     /// Bumped whenever `tris` / `lines` change (the renderer re-uploads).
     pub version: u64,
+    /// The origin `tris`, `lines` and `cut` are camera-relative to (D-05),
+    /// from the last `update`. The frame's view-projection must use the
+    /// same origin, or the model is drawn offset.
+    pub origin: Option<Point3>,
     pub tris: Vec<Vertex>,
     pub lines: Vec<Vertex>,
     /// Translucent faces (X-ray style).
@@ -85,7 +113,9 @@ pub struct SceneCache {
     pub hidden_line: bool,
     /// Section plane (point, normal of the side cut away). View state only.
     pub section: Option<(Point3, UnitVec3)>,
-    /// Where the section plane cuts faces (drawn over everything else).
+    /// Section box (Revit): only what is inside is drawn. View state only.
+    pub section_box: Option<BoundingBox3>,
+    /// Where the section plane and box cut faces (drawn over everything else).
     pub cut: Vec<Vertex>,
     /// Chunks rebuilt by the last `update` (for tests and diagnostics).
     pub rebuilt: usize,
@@ -94,6 +124,14 @@ pub struct SceneCache {
     pub phase: HashMap<ElementId, PhaseStatus>,
     /// Voids, drawn translucent with dashed edges (M5-5.3). View state.
     pub voids: HashSet<ElementId>,
+    /// Ghosted elements and their opacity (0..1): drawn translucent and
+    /// desaturated, after opaque ones (Type editing, ADR 0010 §8). View state.
+    pub ghost: HashMap<ElementId, f32>,
+    /// Hidden elements drawn magenta while Reveal Hidden Elements is on
+    /// (ADR 0021 §5). View state.
+    pub revealed: HashSet<ElementId>,
+    /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
+    pub emphasis: HashSet<ElementId>,
 }
 
 fn sorted(set: &HashSet<ElementId>) -> Vec<ElementId> {
@@ -108,6 +146,7 @@ impl SceneCache {
     /// only their chunks, plus chunks whose selection changed, are rebuilt.
     pub fn update(&mut self, doc: &Document, origin: Point3, selection: &HashSet<ElementId>) {
         self.rebuilt = 0;
+        self.origin = Some(origin);
         self.scene.sync(doc);
         let style: StyleKey = (
             origin.x.to_bits()
@@ -124,6 +163,7 @@ impl SceneCache {
             revision: self.scene.revision(),
             style,
             selection: sorted(selection),
+            emphasis: sorted(&self.emphasis),
             hidden,
             phase: {
                 let mut v: Vec<(ElementId, PhaseStatus)> =
@@ -132,6 +172,16 @@ impl SceneCache {
                 v
             },
             voids: sorted(&self.voids),
+            ghost: {
+                let mut v: Vec<(ElementId, u32)> = self
+                    .ghost
+                    .iter()
+                    .map(|(k, a)| (*k, a.clamp(0.0, 1.0).to_bits()))
+                    .collect();
+                v.sort();
+                v
+            },
+            revealed: sorted(&self.revealed),
         };
         if self.list_key.as_ref() == Some(&key) {
             return;
@@ -146,14 +196,23 @@ impl SceneCache {
         self.lines.clear();
         let mut translucent = Vec::new();
         for r in scene.records() {
-            let selected = selection.contains(&r.element);
+            let emphasis = self.emphasis.contains(&r.element);
+            let selected = emphasis || selection.contains(&r.element);
             let phase = self.phase.get(&r.element).copied();
             let void = self.voids.contains(&r.element);
+            let ghost = self
+                .ghost
+                .get(&r.element)
+                .map(|a| a.clamp(0.0, 1.0).to_bits());
+            let revealed = self.revealed.contains(&r.element);
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
                     && c.selected == selected
+                    && c.emphasis == emphasis
                     && c.phase == phase
                     && c.void == void
+                    && c.ghost == ghost
+                    && c.revealed == revealed
             });
             if !fresh {
                 if let Some(m) = scene.shared_mesh(r.mesh) {
@@ -162,11 +221,13 @@ impl SceneCache {
                         chunk(
                             r,
                             m,
-                            selected,
+                            (selected, emphasis),
                             origin,
                             (self.xray, self.wireframe, self.hidden_line),
                             phase,
                             void,
+                            ghost.map(f32::from_bits),
+                            revealed,
                         ),
                     );
                     self.rebuilt += 1;
@@ -178,6 +239,8 @@ impl SceneCache {
             // Translucent (demolished) faces go last so opaque faces behind
             // them are already drawn when they blend.
             if void
+                || revealed
+                || ghost.is_some()
                 || matches!(
                     phase,
                     Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
@@ -202,32 +265,41 @@ impl SceneCache {
     }
 
     fn update_cut(&mut self, origin: Point3, style: &StyleKey, hidden: &[ElementId]) {
-        let plane: Vec<u64> = self
-            .section
-            .map(|(p, n)| {
+        let planes = cut_planes(self.section, self.section_box);
+        let bits: Vec<u64> = planes
+            .iter()
+            .flat_map(|(p, n)| {
                 let n = n.as_vec();
                 [p.x, p.y, p.z, n.x, n.y, n.z]
-                    .into_iter()
-                    .map(f64::to_bits)
-                    .collect()
             })
-            .unwrap_or_default();
-        let key = (self.scene.revision(), style.0, hidden.to_vec(), plane);
+            .map(f64::to_bits)
+            .collect();
+        let key = (self.scene.revision(), style.0, hidden.to_vec(), bits);
         if self.cut_key.as_ref() == Some(&key) {
             return;
         }
         self.cut.clear();
-        if let Some((p, n)) = self.section {
-            let rel = |q: Point3| {
-                let v = q - origin;
-                [v.x as f32, v.y as f32, v.z as f32]
-            };
+        let rel = |q: Point3| {
+            let v = q - origin;
+            [v.x as f32, v.y as f32, v.z as f32]
+        };
+        for (k, (p, n)) in planes.iter().enumerate() {
             for (a, b) in self
                 .scene
-                .section_segments(p, n, |e| self.hidden.contains(&e))
+                .section_segments(*p, *n, |e| self.hidden.contains(&e))
             {
-                self.cut.push(line_vertex(rel(a), CUT));
-                self.cut.push(line_vertex(rel(b), CUT));
+                // Keep the part inside every other cut (the box's other
+                // faces, the plane).
+                let others: Vec<(Point3, UnitVec3)> = planes
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != k)
+                    .map(|(_, q)| *q)
+                    .collect();
+                if let Some((a, b)) = clip_to_kept(a, b, &others) {
+                    self.cut.push(line_vertex(rel(a), CUT));
+                    self.cut.push(line_vertex(rel(b), CUT));
+                }
             }
         }
         self.cut_key = Some(key);
@@ -240,16 +312,79 @@ impl SceneCache {
     }
 }
 
+/// Segments (model mm) as screen-width bands of `width` points: two
+/// triangles each, facing the eye and lifted towards it by a few points so
+/// they win over the faces they lie on. Drawn with the overlay faces, they
+/// are depth-tested: the model in front hides them. Camera-relative to
+/// `fc.origin`. Zero-length segments and segments seen end-on are skipped.
+pub fn wide_lines(
+    segments: impl IntoIterator<Item = (Point3, Point3)>,
+    fc: &crate::camera::FrameCamera,
+    width: f32,
+    color: [f32; 4],
+) -> Vec<Vertex> {
+    /// Lift towards the eye, in screen points of model length.
+    const LIFT_PT: f64 = 3.0;
+    /// Sine of the angle to the view below which a segment counts as seen
+    /// end-on: above the error of the `f32` view-projection behind
+    /// `toward_eye`.
+    const END_ON_SIN: f64 = 1e-4;
+    let rel = |p: Point3| {
+        let v = p - fc.origin;
+        [v.x as f32, v.y as f32, v.z as f32]
+    };
+    let half = f64::from(width.max(0.0)) * 0.5;
+    let mut out = Vec::new();
+    for (a, b) in segments {
+        let mid = a + (b - a) * 0.5;
+        let (Some(eye), Some(sa), Some(sb)) =
+            (fc.toward_eye(mid), fc.mm_per_point(a), fc.mm_per_point(b))
+        else {
+            continue;
+        };
+        let d = b - a;
+        let c = d.cross(eye.as_vec());
+        if c.length() <= d.length() * END_ON_SIN {
+            continue;
+        }
+        let Some(side) = c.normalize() else {
+            continue;
+        };
+        let side = side.as_vec();
+        let n = eye.as_vec();
+        let la = n * (sa * LIFT_PT);
+        let lb = n * (sb * LIFT_PT);
+        let quad = [
+            a + la - side * (sa * half),
+            b + lb - side * (sb * half),
+            b + lb + side * (sb * half),
+            a + la + side * (sa * half),
+        ];
+        let normal = [n.x as f32, n.y as f32, n.z as f32];
+        for i in [0, 1, 2, 0, 2, 3] {
+            out.push(Vertex {
+                pos: rel(quad[i]),
+                normal,
+                color,
+            });
+        }
+    }
+    out
+}
+
 /// Vertices of one element: faces (unless wireframe) and visible edges,
 /// camera-relative to `origin` (D-05).
+#[allow(clippy::too_many_arguments)] // one flag per look; a struct would only rename them
 fn chunk(
     r: &DrawRecord,
     m: &SharedMesh,
-    selected: bool,
+    (selected, emphasis): (bool, bool),
     origin: Point3,
     (xray, wireframe, hidden_line): (bool, bool, bool),
     phase: Option<PhaseStatus>,
     void: bool,
+    ghost: Option<f32>,
+    revealed: bool,
 ) -> Chunk {
     // Local → camera-relative: add the record's offset, subtract the origin.
     let shift = r.offset - (origin - Point3::ORIGIN);
@@ -262,6 +397,7 @@ fn chunk(
         Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
     );
     let c = match phase {
+        _ if revealed => REVEALED,
         _ if void => VOID,
         _ if demolished => DEMOLISHED,
         Some(PhaseStatus::Existing) => {
@@ -277,16 +413,17 @@ fn chunk(
         _ => r.color,
     };
     let color = if selected {
+        let k = if emphasis { EMPHASIS_TINT } else { SELECT_TINT };
         [
-            c[0] * 0.7 + 0.3 * SELECT[0],
-            c[1] * 0.7 + 0.3 * SELECT[1],
-            c[2] * 0.7 + 0.3 * SELECT[2],
+            c[0] * (1.0 - k) + k * SELECT[0],
+            c[1] * (1.0 - k) + k * SELECT[1],
+            c[2] * (1.0 - k) + k * SELECT[2],
             c[3],
         ]
     } else {
         c
     };
-    let color = if hidden_line {
+    let color = if hidden_line && !revealed {
         [1.0, 1.0, 1.0, 1.0]
     } else {
         color
@@ -295,6 +432,21 @@ fn chunk(
         [color[0], color[1], color[2], 0.3]
     } else {
         color
+    };
+    // Ghosted: mostly grey (desaturated, lightened) at the given opacity.
+    let color = match ghost {
+        Some(a) => {
+            let l = 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2];
+            let g = l * 0.4 + 0.6 * 0.85;
+            let k = 0.2;
+            [
+                color[0] * k + g * (1.0 - k),
+                color[1] * k + g * (1.0 - k),
+                color[2] * k + g * (1.0 - k),
+                a,
+            ]
+        }
+        None => color,
     };
     let mut tris = Vec::new();
     if !wireframe {
@@ -315,11 +467,13 @@ fn chunk(
             }
         }
     }
-    let edge = match phase {
+    let edge = match (ghost, phase) {
+        _ if revealed => REVEALED_EDGE,
+        (Some(a), _) => [EDGE[0], EDGE[1], EDGE[2], (a * 1.5).min(1.0) * 0.6],
         _ if selected => SELECT,
         _ if void => VOID_EDGE,
         _ if demolished => DEMOLISHED_EDGE,
-        Some(PhaseStatus::Existing) => EXISTING_EDGE,
+        (_, Some(PhaseStatus::Existing)) => EXISTING_EDGE,
         _ => EDGE,
     };
     let mut lines = Vec::with_capacity(m.edges.len() * 2);
@@ -337,8 +491,11 @@ fn chunk(
     Chunk {
         revision: r.revision,
         selected,
+        emphasis,
         phase,
         void,
+        ghost: ghost.map(f32::to_bits),
+        revealed,
         tris,
         lines,
     }
@@ -367,6 +524,56 @@ fn dashes(a: Point3, b: Point3) -> Vec<(Point3, Point3)> {
         .collect()
 }
 
+/// The cuts of a view: its section plane, then the six faces of its
+/// section box (each as a point and the normal of the side cut away).
+pub fn cut_planes(
+    plane: Option<(Point3, UnitVec3)>,
+    section_box: Option<BoundingBox3>,
+) -> Vec<(Point3, UnitVec3)> {
+    let mut v: Vec<(Point3, UnitVec3)> = plane.into_iter().collect();
+    if let Some(b) = section_box {
+        v.extend([
+            (b.min, -UnitVec3::X),
+            (b.max, UnitVec3::X),
+            (b.min, -UnitVec3::Y),
+            (b.max, UnitVec3::Y),
+            (b.min, -UnitVec3::Z),
+            (b.max, UnitVec3::Z),
+        ]);
+    }
+    v
+}
+
+/// The part of segment `a`–`b` on the kept side of every cut (within
+/// `VERTEX_TOL`), or `None` when nothing of it is kept.
+pub fn clip_to_kept(a: Point3, b: Point3, cuts: &[(Point3, UnitVec3)]) -> Option<(Point3, Point3)> {
+    use ferro_core::math::tol::VERTEX_TOL;
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    let d = b - a;
+    for (p, n) in cuts {
+        let n = n.as_vec();
+        // Signed distance beyond the cut at t: s0 + t * ds (kept when <= tol).
+        let s0 = n.dot(a - *p) - VERTEX_TOL;
+        let ds = n.dot(d);
+        if ds.abs() < 1e-12 {
+            if s0 > 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let t = -s0 / ds;
+        if ds > 0.0 {
+            t1 = t1.min(t);
+        } else {
+            t0 = t0.max(t);
+        }
+        if t0 > t1 {
+            return None;
+        }
+    }
+    Some((a + d * t0, a + d * t1))
+}
+
 /// An edge vertex (drawn over its faces).
 pub fn line_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     Vertex {
@@ -376,11 +583,13 @@ pub fn line_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     }
 }
 
-/// A grid / guide vertex (depth-tested normally, hidden by faces).
+/// A grid / guide vertex: pushed slightly away from the camera, so faces
+/// lying on the ground plane (a floor whose top is at 0) hide it instead of
+/// z-fighting with it (faint stray lines across the floor when zoomed in).
 pub fn guide_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     Vertex {
         pos,
-        normal: [0.0, 0.0, 0.0],
+        normal: [-1.0, 0.0, 0.0],
         color,
     }
 }
@@ -473,9 +682,22 @@ pub fn face_triangles(mesh: &Mesh, face: FaceId) -> Vec<[Point3; 3]> {
         .collect()
 }
 
+/// Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
+/// Extents frames.
 pub fn doc_bounds(doc: &Document) -> Option<BoundingBox3> {
+    let datums = ferro_scene::datum::datum_records(doc)
+        .into_iter()
+        .filter_map(|r| r.bounding_box());
+    let notes = ferro_scene::annotation::annotation_records(doc)
+        .into_iter()
+        .filter_map(|r| {
+            let pts = r.texts.iter().map(|t| t.anchor);
+            BoundingBox3::from_points(pts.chain(r.polylines.into_iter().flatten()))
+        });
     doc.elements()
         .filter_map(|e| e.bounding_box())
+        .chain(datums)
+        .chain(notes)
         .reduce(|a, b| a.union(b))
 }
 
@@ -538,6 +760,19 @@ mod tests {
         assert_eq!(c.version, v);
         assert_eq!(c.cut.len(), 2 * 8 * 2);
 
+        // A section box whose top is at the same height cuts the same lines
+        // (its other faces miss the model), again without a rebuild.
+        c.section = None;
+        c.section_box = Some(BoundingBox3 {
+            min: Point3::new(-1e5, -1e5, -1e5),
+            max: Point3::new(1e5, 1e5, 1500.0),
+        });
+        c.update(s.doc(), Point3::ORIGIN, &sel);
+        assert_eq!(c.version, v);
+        assert_eq!(c.rebuilt, 0);
+        assert_eq!(c.cut.len(), 2 * 8 * 2);
+        c.section_box = None;
+
         // A style change rebuilds every chunk, but re-meshes nothing.
         let rev = c.scene.revision();
         c.wireframe = true;
@@ -545,6 +780,58 @@ mod tests {
         assert_eq!(c.rebuilt, 3);
         assert!(c.tris.is_empty());
         assert_eq!(c.scene.revision(), rev);
+    }
+
+    #[test]
+    fn ghosted_elements_are_translucent_grey_and_drawn_last() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let n = c.tris.len();
+        c.ghost.insert(ids[0], 0.2);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.rebuilt, 1, "only the ghosted chunk");
+        assert_eq!(c.tris.len(), n);
+        // Ghosted faces come last, at the ghost opacity, and grey.
+        let last = c.tris.last().map(|v| v.color).unwrap_or_default();
+        assert!((last[3] - 0.2).abs() < 1e-6);
+        assert!((last[0] - last[1]).abs() < 0.2 && (last[1] - last[2]).abs() < 0.2);
+        assert!(c.tris[..n / 2].iter().all(|v| v.color[3] > 0.99));
+        // Out of range opacity is clamped; clearing restores the look.
+        c.ghost.insert(ids[0], 7.0);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert!(c.tris.iter().all(|v| v.color[3] <= 1.0));
+        c.ghost.clear();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert!(c.tris.iter().all(|v| v.color[3] > 0.99));
+    }
+
+    #[test]
+    fn the_edited_element_is_tinted_more_than_the_selection() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        let both: HashSet<ElementId> = ids.iter().copied().collect();
+        c.update(s.doc(), Point3::ORIGIN, &both);
+        let blue = |c: &SceneCache, i: usize| {
+            let n = c.tris.len() / 2;
+            let v = c.tris[i * n].color;
+            v[2] - (v[0] + v[1]) / 2.0
+        };
+        assert!(
+            (blue(&c, 0) - blue(&c, 1)).abs() < 1e-6,
+            "both selected alike"
+        );
+        c.emphasis.insert(ids[0]);
+        c.update(s.doc(), Point3::ORIGIN, &both);
+        assert_eq!(c.rebuilt, 1, "only the emphasised chunk");
+        assert!(blue(&c, 0) > blue(&c, 1) + 0.05, "stronger tint");
+        // Emphasis alone (Form editing clears the selection) still tints.
+        c.update(s.doc(), Point3::ORIGIN, &HashSet::new());
+        assert!(blue(&c, 0) > blue(&c, 1) + 0.05);
+        c.emphasis.clear();
+        c.update(s.doc(), Point3::ORIGIN, &HashSet::new());
+        assert!((blue(&c, 0) - blue(&c, 1)).abs() < 1e-6);
     }
 
     #[test]
@@ -606,6 +893,76 @@ mod tests {
     }
 
     #[test]
+    fn update_records_the_origin_of_its_lists() {
+        let mut c = SceneCache::default();
+        assert_eq!(c.origin, None);
+        let o = Point3::new(10_000.0, -20_000.0, 0.0);
+        c.update(&Document::new("t"), o, &HashSet::new());
+        assert_eq!(c.origin, Some(o));
+        let o2 = Point3::new(20_000.0, -20_000.0, 0.0);
+        c.update(&Document::new("t"), o2, &HashSet::new());
+        assert_eq!(c.origin, Some(o2));
+    }
+
+    fn test_camera() -> crate::camera::FrameCamera {
+        let cam = crate::camera::OrbitCamera::default();
+        crate::camera::FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0])
+    }
+
+    #[test]
+    fn wide_lines_are_bands_of_the_asked_width() {
+        use ferro_snap::Projector;
+        let fc = test_camera();
+        let (a, b) = (Point3::new(0.0, 0.0, 0.0), Point3::new(4000.0, 0.0, 0.0));
+        let v = wide_lines([(a, b)], &fc, 4.0, EMPHASIS_OUTLINE);
+        assert_eq!(v.len(), 6);
+        assert!(v.iter().all(|x| x.color == EMPHASIS_OUTLINE));
+        // Across the band at `a`: 4 points on screen.
+        let p = |i: usize| {
+            let q = v[i].pos;
+            Point3::new(f64::from(q[0]), f64::from(q[1]), f64::from(q[2]))
+        };
+        let (s0, s3) = (fc.project(p(0)).unwrap(), fc.project(p(5)).unwrap());
+        let w = ((s0[0] - s3[0]).powi(2) + (s0[1] - s3[1]).powi(2)).sqrt();
+        assert!((w - 4.0).abs() < 0.2, "{w}");
+        // Lifted towards the eye, never away from it.
+        let eye = crate::camera::OrbitCamera::default().eye();
+        assert!(p(0).distance_to(eye) < a.distance_to(eye));
+    }
+
+    #[test]
+    fn wide_lines_skip_degenerate_segments() {
+        let fc = test_camera();
+        let a = Point3::new(100.0, 200.0, 0.0);
+        // Zero length.
+        assert!(wide_lines([(a, a)], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Seen end-on: along the view direction through `a`.
+        let eye = crate::camera::OrbitCamera::default().eye();
+        let b = a + (a - eye) * 0.5;
+        assert!(wide_lines([(a, b)], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Behind the eye.
+        let c = eye + (eye - a);
+        let d = c + ferro_core::Vec3::new(1000.0, 0.0, 0.0);
+        assert!(wide_lines([(c, d)], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Tolerance edge: 1e-3 rad off end-on is drawn, 1e-5 rad is not.
+        let view = (a - eye).normalize().unwrap().as_vec();
+        let across = view
+            .cross(ferro_core::Vec3::Z)
+            .normalize()
+            .unwrap()
+            .as_vec();
+        let tilted = |rad: f64| a + (view * rad.cos() + across * rad.sin()) * 2000.0;
+        assert_eq!(
+            wide_lines([(a, tilted(1e-3))], &fc, 2.5, EMPHASIS_OUTLINE).len(),
+            6
+        );
+        assert!(wide_lines([(a, tilted(1e-5))], &fc, 2.5, EMPHASIS_OUTLINE).is_empty());
+        // Zero width: still a (flat) band, no panic.
+        let e = Point3::new(2000.0, 200.0, 0.0);
+        assert_eq!(wide_lines([(a, e)], &fc, 0.0, EMPHASIS_OUTLINE).len(), 6);
+    }
+
+    #[test]
     fn empty_document_gives_empty_lists() {
         let mut c = SceneCache {
             section: Some((Point3::ORIGIN, UnitVec3::Z)),
@@ -636,5 +993,67 @@ mod tests {
         c.update(s.doc(), Point3::ORIGIN, &sel);
         let hide = t.elapsed();
         println!("ferro-app vertex lists, 2,000 boxes: full {full:?}, selection change {select:?}, hide one {hide:?}");
+    }
+
+    #[test]
+    fn clip_to_kept_trims_segments_to_every_cut() {
+        let cuts = cut_planes(
+            None,
+            Some(BoundingBox3 {
+                min: Point3::new(0.0, 0.0, 0.0),
+                max: Point3::new(1000.0, 1000.0, 1000.0),
+            }),
+        );
+        assert_eq!(cuts.len(), 6);
+        // Across the box: trimmed to its faces (plus the tolerance).
+        let (a, b) = clip_to_kept(
+            Point3::new(-500.0, 500.0, 500.0),
+            Point3::new(1500.0, 500.0, 500.0),
+            &cuts,
+        )
+        .unwrap();
+        assert!(
+            a.x.abs() < 0.02 && (b.x - 1000.0).abs() < 0.02,
+            "{a:?} {b:?}"
+        );
+        // Wholly outside: nothing.
+        assert!(clip_to_kept(
+            Point3::new(2000.0, 0.0, 0.0),
+            Point3::new(3000.0, 0.0, 0.0),
+            &cuts
+        )
+        .is_none());
+        // With a plane too, the plane trims further.
+        let mut both = cut_planes(Some((Point3::new(400.0, 0.0, 0.0), UnitVec3::X)), None);
+        both.extend(cuts.iter().copied());
+        let (_, b) = clip_to_kept(
+            Point3::new(-500.0, 500.0, 500.0),
+            Point3::new(1500.0, 500.0, 500.0),
+            &both,
+        )
+        .unwrap();
+        assert!((b.x - 400.0).abs() < 0.02, "{b:?}");
+    }
+
+    #[test]
+    fn clip_to_kept_degenerate_and_tolerance_edge() {
+        use ferro_core::math::tol::VERTEX_TOL;
+        let cut = [(Point3::new(0.0, 0.0, 1000.0), UnitVec3::Z)];
+        // A zero-length segment: kept or not as a point.
+        let p = Point3::new(1.0, 1.0, 10.0);
+        assert_eq!(clip_to_kept(p, p, &cut), Some((p, p)));
+        let q = Point3::new(1.0, 1.0, 2000.0);
+        assert!(clip_to_kept(q, q, &cut).is_none());
+        // A segment lying on the cut is kept (the cut lines themselves).
+        let a = Point3::new(0.0, 0.0, 1000.0);
+        let b = Point3::new(10.0, 0.0, 1000.0);
+        assert_eq!(clip_to_kept(a, b, &cut), Some((a, b)));
+        // Within VERTEX_TOL beyond: kept; clearly beyond: dropped.
+        let z = 1000.0 + VERTEX_TOL * 0.5;
+        assert!(clip_to_kept(Point3::new(0.0, 0.0, z), Point3::new(5.0, 0.0, z), &cut).is_some());
+        let z = 1000.0 + VERTEX_TOL * 2.0;
+        assert!(clip_to_kept(Point3::new(0.0, 0.0, z), Point3::new(5.0, 0.0, z), &cut).is_none());
+        // No cuts: unchanged.
+        assert_eq!(clip_to_kept(a, q, &[]), Some((a, q)));
     }
 }

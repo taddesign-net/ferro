@@ -1,0 +1,203 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "cb7764cb-e744-8030-bde6-88da0e87c5d8",
+    "name": "Ferro Pipe Cross",
+    "category": "pipe_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      },
+      {
+        "name": "Branch diameter",
+        "key": "family.branch_diameter",
+        "uid": "23ff6270-aea2-83bc-9a2e-419b39a9072a",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      },
+      {
+        "name": "Leg",
+        "key": "family.leg",
+        "uid": "8ff34ea4-f768-855d-8540-4d6421554b54",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max([Nominal diameter], [Branch diameter])"
+      }
+    ],
+    "forms": [
+      {
+        "name": "run",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Nominal diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Nominal diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "-Leg",
+        "end": "Leg"
+      },
+      {
+        "name": "branch",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          {
+            "at": [
+              "[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Branch diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Branch diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "[Nominal diameter] / 2 + 0.5mm",
+        "end": "Leg"
+      },
+      {
+        "name": "branch_2",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          {
+            "at": [
+              "[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Branch diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Branch diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "-Leg",
+        "end": "-([Nominal diameter] / 2 + 0.5mm)"
+      }
+    ],
+    "mep": {
+      "part_type": "cross",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c3",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "Leg",
+            0.0
+          ],
+          "direction": "+y",
+          "size": {
+            "diameter": "Branch diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c4",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "-Leg",
+            0.0
+          ],
+          "direction": "-y",
+          "size": {
+            "diameter": "Branch diameter"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

@@ -408,6 +408,7 @@ fn degenerate_inputs_do_not_panic() {
             face: FaceId(1),
             normal: UnitVec3::Z,
         }],
+        curves: vec![],
     };
     let r = snap_top(&sc, 5.0, 5.0, None, &set);
     assert_eq!(r.kind, SnapKind::Ground);
@@ -451,4 +452,60 @@ fn in_plan_view_the_nearer_of_two_coincident_corners_wins() {
     let r = snap_top(&sc, 300.0, -30.0, None, &SnapSettings::default());
     assert_eq!(r.kind, SnapKind::OnEdge, "{r:?}");
     assert!((r.point.z - 3000.0).abs() < 1e-9, "{r:?}");
+}
+
+/// ADR 0012 §3: hovering the top of a box at z = 3000 gives a face snap
+/// whose plane holds a first pick on that top (rule 4); off the box the
+/// cursor lands on the horizontal through the last pick (rule 6), and the
+/// level of those picks comes from §8.
+#[test]
+fn free_3d_pick_on_a_box_top_infers_its_plane_and_level() {
+    use ferro_core::geom::Plane;
+    use ferro_snap::draw_plane::{infer, ray_hit, PlaneInput, PlaneRule, PlaneSource};
+    use ferro_snap::level_infer::{base, LevelRef};
+    let doc = doc_with(&[[0.0, 0.0, 0.0, 4000.0, 3000.0, 3000.0]]);
+    let sc = SnapScene::from_document(&doc, &[]);
+    let set = SnapSettings::default();
+    let s = snap_top(&sc, 2000.0, 1500.0, None, &set);
+    assert_eq!(s.kind, SnapKind::OnFace);
+    assert!((s.point.z - 3000.0).abs() < 1e-9);
+    let first = [s.point];
+    let face = Plane::from_origin_normal(s.point, s.normal.expect("normal"));
+    let (ray, _) = down(2500.0, 2000.0);
+    let input = PlaneInput {
+        planar: None,
+        shift_face: None,
+        rule: PlaneRule::Horizontal,
+        work_plane: Plane::horizontal(0.0),
+        face: Some(face),
+        picks: &first,
+        axis: None,
+        ray,
+    };
+    assert_eq!(infer(&input).1, PlaneSource::Face);
+    let (ray, _) = down(9000.0, 9000.0);
+    let off = PlaneInput {
+        face: None,
+        ray,
+        ..input
+    };
+    let (plane, src) = infer(&off);
+    assert_eq!(src, PlaneSource::Default);
+    let p = ray_hit(&ray, &plane).expect("hit");
+    assert!(
+        (p.z - 3000.0).abs() < 1e-9,
+        "in the air at the pick's height"
+    );
+    let lv = [
+        LevelRef {
+            id: ElementId(10),
+            elevation: 0.0,
+        },
+        LevelRef {
+            id: ElementId(11),
+            elevation: 3000.0,
+        },
+    ];
+    let b = base(&lv, p.z).expect("a level");
+    assert_eq!((b.level, b.offset), (ElementId(11), 0.0));
 }

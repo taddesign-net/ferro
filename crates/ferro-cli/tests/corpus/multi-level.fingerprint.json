@@ -133,7 +133,17 @@
       "volume": 6230000000.0
     },
     "11": {
-      "body": "opening",
+      "body": "family",
+      "category": "windows",
+      "name": "Basic Window"
+    },
+    "12": {
+      "body": "family_type",
+      "category": "windows",
+      "name": "1200 × 1200"
+    },
+    "13": {
+      "body": "family_instance",
       "bounding_box": [
         [
           -10.0,
@@ -155,8 +165,28 @@
       },
       "faces": [
         {
-          "area": 22000.0,
+          "area": 1210000.0,
           "face": 9,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1210000.0,
+          "face": 15,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 22000.0,
+          "face": 21,
           "normal": [
             0.0,
             0.0,
@@ -166,30 +196,10 @@
         },
         {
           "area": 22000.0,
-          "face": 15,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1210000.0,
-          "face": 21,
-          "normal": [
-            1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1210000.0,
           "face": 27,
           "normal": [
-            -1.0,
             0.0,
+            1.0,
             0.0
           ],
           "vertices": 4
@@ -199,8 +209,8 @@
           "face": 33,
           "normal": [
             0.0,
-            -1.0,
-            0.0
+            0.0,
+            1.0
           ],
           "vertices": 4
         },
@@ -209,7 +219,7 @@
           "face": 39,
           "normal": [
             0.0,
-            1.0,
+            -1.0,
             0.0
           ],
           "vertices": 4
@@ -217,10 +227,11 @@
       ],
       "host": 4,
       "level": 1,
+      "type": 12,
       "volume": 24200000.0
     },
-    "12": {
-      "body": "opening",
+    "14": {
+      "body": "family_instance",
       "bounding_box": [
         [
           -10.0,
@@ -242,8 +253,28 @@
       },
       "faces": [
         {
-          "area": 22000.0,
+          "area": 1210000.0,
           "face": 9,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1210000.0,
+          "face": 15,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 22000.0,
+          "face": 21,
           "normal": [
             0.0,
             0.0,
@@ -253,30 +284,10 @@
         },
         {
           "area": 22000.0,
-          "face": 15,
-          "normal": [
-            0.0,
-            0.0,
-            1.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1210000.0,
-          "face": 21,
-          "normal": [
-            1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1210000.0,
           "face": 27,
           "normal": [
-            -1.0,
             0.0,
+            1.0,
             0.0
           ],
           "vertices": 4
@@ -286,8 +297,8 @@
           "face": 33,
           "normal": [
             0.0,
-            -1.0,
-            0.0
+            0.0,
+            1.0
           ],
           "vertices": 4
         },
@@ -296,7 +307,7 @@
           "face": 39,
           "normal": [
             0.0,
-            1.0,
+            -1.0,
             0.0
           ],
           "vertices": 4
@@ -304,10 +315,21 @@
       ],
       "host": 4,
       "level": 1,
+      "type": 12,
       "volume": 24200000.0
     },
-    "13": {
-      "body": "opening",
+    "15": {
+      "body": "family",
+      "category": "doors",
+      "name": "Basic Door"
+    },
+    "16": {
+      "body": "family_type",
+      "category": "doors",
+      "name": "900 × 2100"
+    },
+    "17": {
+      "body": "family_instance",
       "bounding_box": [
         [
           4560.0,
@@ -329,8 +351,28 @@
       },
       "faces": [
         {
-          "area": 35200.0,
+          "area": 1839200.0,
           "face": 9,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1839200.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 35200.0,
+          "face": 21,
           "normal": [
             0.0,
             0.0,
@@ -339,8 +381,18 @@
           "vertices": 4
         },
         {
+          "area": 83600.0,
+          "face": 27,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
           "area": 35200.0,
-          "face": 15,
+          "face": 33,
           "normal": [
             0.0,
             0.0,
@@ -349,40 +401,10 @@
           "vertices": 4
         },
         {
-          "area": 1839200.0,
-          "face": 21,
-          "normal": [
-            0.0,
-            -1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 1839200.0,
-          "face": 27,
-          "normal": [
-            0.0,
-            1.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
-          "area": 83600.0,
-          "face": 33,
-          "normal": [
-            -1.0,
-            0.0,
-            0.0
-          ],
-          "vertices": 4
-        },
-        {
           "area": 83600.0,
           "face": 39,
           "normal": [
-            1.0,
+            -1.0,
             0.0,
             0.0
           ],
@@ -391,6 +413,7 @@
       ],
       "host": 10,
       "level": 2,
+      "type": 16,
       "volume": 73568000.0
     },
     "2": {

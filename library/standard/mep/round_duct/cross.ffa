@@ -1,0 +1,203 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "c15b5051-9681-87c1-a2bc-af479c163845",
+    "name": "Ferro Round Duct Cross",
+    "category": "duct_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Branch diameter",
+        "key": "family.branch_diameter",
+        "uid": "75733d86-480b-8981-880c-eb5ca4092a51",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 200.0
+      },
+      {
+        "name": "Leg",
+        "key": "family.leg",
+        "uid": "0b52758e-e4c0-8397-abf9-821924511103",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max([Nominal diameter], [Branch diameter])"
+      }
+    ],
+    "forms": [
+      {
+        "name": "run",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Nominal diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Nominal diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "-Leg",
+        "end": "Leg"
+      },
+      {
+        "name": "branch",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          {
+            "at": [
+              "[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Branch diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Branch diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "[Nominal diameter] / 2 + 0.5mm",
+        "end": "Leg"
+      },
+      {
+        "name": "branch_2",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          {
+            "at": [
+              "[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Branch diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Branch diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "-Leg",
+        "end": "-([Nominal diameter] / 2 + 0.5mm)"
+      }
+    ],
+    "mep": {
+      "part_type": "cross",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            "Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c3",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "Leg",
+            0.0
+          ],
+          "direction": "+y",
+          "size": {
+            "diameter": "Branch diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c4",
+          "domain": "duct",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "-Leg",
+            0.0
+          ],
+          "direction": "-y",
+          "size": {
+            "diameter": "Branch diameter"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

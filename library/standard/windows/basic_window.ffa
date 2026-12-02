@@ -1,0 +1,151 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "c2e32740-46bc-8ffe-b279-c9c91089f1b8",
+    "name": "Basic Window",
+    "category": "windows",
+    "kind": "model",
+    "host": "wall",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1200.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1200.0
+      },
+      {
+        "name": "Sill",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0
+      },
+      {
+        "name": "Pane thickness",
+        "key": "family.pane_thickness",
+        "uid": "cd5558ef-d337-885d-b85c-4b0693021844",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 20.0
+      },
+      {
+        "name": "Inset",
+        "key": "family.inset",
+        "uid": "3996d827-663d-89b3-892b-75f80d6a41d4",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "if(Width > 200mm and Height > 200mm, 50mm, 0mm)"
+      }
+    ],
+    "reference_planes": [
+      {
+        "name": "left",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "-Width / 2",
+        "equal": "w"
+      },
+      {
+        "name": "right",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "Width / 2",
+        "equal": "w"
+      },
+      {
+        "name": "top",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "Height"
+      },
+      {
+        "name": "panel_left",
+        "normal": "x",
+        "from": "left",
+        "value": "Inset"
+      },
+      {
+        "name": "panel_right",
+        "normal": "x",
+        "from": "right",
+        "value": "-Inset"
+      },
+      {
+        "name": "panel_bottom",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "if([Sill] < 0.5mm, 0mm, Inset)"
+      },
+      {
+        "name": "panel_top",
+        "normal": "z",
+        "from": "top",
+        "value": "-Inset"
+      }
+    ],
+    "forms": [
+      {
+        "name": "panel",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "panel_left",
+            "panel_bottom"
+          ],
+          [
+            "panel_right",
+            "panel_bottom"
+          ],
+          [
+            "panel_right",
+            "panel_top"
+          ],
+          [
+            "panel_left",
+            "panel_top"
+          ]
+        ],
+        "start": "-[Pane thickness] / 2",
+        "end": "[Pane thickness] / 2"
+      }
+    ],
+    "host_cut": {
+      "kind": "rectangle",
+      "left": "left",
+      "right": "right",
+      "bottom": "ref_level",
+      "top": "top"
+    }
+  },
+  "types": [
+    {
+      "name": "1200 × 1200",
+      "values": {
+        "Height": 1200.0,
+        "Width": 1200.0
+      }
+    }
+  ]
+}

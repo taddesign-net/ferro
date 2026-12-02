@@ -3,8 +3,9 @@ use serde::{Deserialize, Serialize};
 /// Fixed classification of elements (D-14, D-40). Adding a category is a spec
 /// change. Each maps to a Revit `BuiltInCategory` and an IFC4 class.
 ///
-/// Milestone 1 implements `Levels` and `Forms`; the rest are reserved so
-/// classification of Forms (D-12) already works and the mapping is fixed.
+/// Variants without a body yet are reserved so classification of Forms
+/// (D-12) already works and the mapping is fixed. New variants go at the
+/// end: the order is the sort order of categories in reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Category {
@@ -34,10 +35,69 @@ pub enum Category {
     /// Option sets and design options (ADR 0006). Not IFC products: the
     /// export writes one combination.
     DesignOptions,
+    /// Load-bearing columns (ADR 0015 §2, wave A).
+    StructuralColumns,
+    /// Beams and braces (ADR 0015 §2, wave A).
+    StructuralFraming,
+    /// Lines that bound rooms without a wall (ADR 0015 §2, wave A). Not
+    /// exported to IFC.
+    RoomSeparationLines,
+    /// Model lines: `ModelCurve` elements (ADR 0014 §4.1). Not exported to
+    /// IFC by default.
+    ModelLines,
+    /// Text notes (ADR 0016 §1). Annotation: no solid, no phases.
+    TextNotes,
+    /// Dimensions (ADR 0003, ADR 0016 §1). Annotation: no solid, no phases.
+    Dimensions,
+    /// Tags of other elements (ADR 0016 §1). Annotation: no solid, no
+    /// phases; exported to IFC only when asked.
+    AnnotationTags,
+    /// Footings and foundation slabs (ADR 0015 §2, wave B; added with the
+    /// structure package, WP4). A body refines the IFC class by its kind
+    /// (ADR 0015 §3).
+    StructuralFoundation,
+    /// Pipes (ADR 0019 §2): MEP curves.
+    PipeCurves,
+    /// Flex pipes (ADR 0019 §2): MEP curves.
+    FlexPipeCurves,
+    /// Pipe fittings (ADR 0019 §2): loadable, with a part type.
+    PipeFittings,
+    /// Pipe accessories such as valves (ADR 0019 §2): loadable.
+    PipeAccessories,
+    /// Ducts (ADR 0019 §2): MEP curves.
+    DuctCurves,
+    /// Flex ducts (ADR 0019 §2): MEP curves.
+    FlexDuctCurves,
+    /// Duct fittings (ADR 0019 §2): loadable, with a part type.
+    DuctFittings,
+    /// Duct accessories such as dampers (ADR 0019 §2): loadable.
+    DuctAccessories,
+    /// Air terminals (ADR 0019 §2): loadable.
+    AirTerminals,
+    /// Cable trays (ADR 0019 §2): MEP curves.
+    CableTrays,
+    /// Cable tray fittings (ADR 0019 §2): loadable, with a part type.
+    CableTrayFittings,
+    /// Conduits (ADR 0019 §2): MEP curves.
+    Conduits,
+    /// Conduit fittings (ADR 0019 §2): loadable, with a part type.
+    ConduitFittings,
+    /// Sprinklers (ADR 0019 §2): loadable.
+    Sprinklers,
+    /// Piping systems and their types (ADR 0019 §6). Groups, not products.
+    PipingSystems,
+    /// Duct systems and their types (ADR 0019 §6). Groups, not products.
+    DuctSystems,
+    /// Electrical systems and their types (ADR 0019 §6). Groups, not products.
+    ElectricalSystems,
+    /// User worksets (ADR 0020 §2.1). Not IFC products: a workset is
+    /// exported as an `IfcGroup` of its elements; Revit has no category
+    /// for them (`WorksetTable`).
+    Worksets,
 }
 
 impl Category {
-    pub const ALL: [Category; 20] = [
+    pub const ALL: [Category; 46] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -58,9 +118,37 @@ impl Category {
         Category::Phases,
         Category::Views,
         Category::DesignOptions,
+        Category::StructuralColumns,
+        Category::StructuralFraming,
+        Category::RoomSeparationLines,
+        Category::ModelLines,
+        Category::TextNotes,
+        Category::Dimensions,
+        Category::AnnotationTags,
+        Category::StructuralFoundation,
+        Category::PipeCurves,
+        Category::FlexPipeCurves,
+        Category::PipeFittings,
+        Category::PipeAccessories,
+        Category::DuctCurves,
+        Category::FlexDuctCurves,
+        Category::DuctFittings,
+        Category::DuctAccessories,
+        Category::AirTerminals,
+        Category::CableTrays,
+        Category::CableTrayFittings,
+        Category::Conduits,
+        Category::ConduitFittings,
+        Category::Sprinklers,
+        Category::PipingSystems,
+        Category::DuctSystems,
+        Category::ElectricalSystems,
+        Category::Worksets,
     ];
 
-    /// Revit `BuiltInCategory` name.
+    /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
+    /// fallback `OST_MultiCategoryTags`; the Revit plan picks
+    /// `OST_<Target>Tags` from the tagged element (ADR 0016 §1).
     pub fn revit_builtin(&self) -> &'static str {
         match self {
             Category::Levels => "OST_Levels",
@@ -83,10 +171,36 @@ impl Category {
             Category::Phases => "OST_Phases",
             Category::Views => "OST_Views",
             Category::DesignOptions => "OST_DesignOptions",
+            Category::StructuralColumns => "OST_StructuralColumns",
+            Category::StructuralFraming => "OST_StructuralFraming",
+            Category::RoomSeparationLines => "OST_RoomSeparationLines",
+            Category::ModelLines => "OST_Lines",
+            Category::TextNotes => "OST_TextNotes",
+            Category::Dimensions => "OST_Dimensions",
+            Category::AnnotationTags => "OST_MultiCategoryTags",
+            Category::StructuralFoundation => "OST_StructuralFoundation",
+            Category::PipeCurves => "OST_PipeCurves",
+            Category::FlexPipeCurves => "OST_FlexPipeCurves",
+            Category::PipeFittings => "OST_PipeFitting",
+            Category::PipeAccessories => "OST_PipeAccessory",
+            Category::DuctCurves => "OST_DuctCurves",
+            Category::FlexDuctCurves => "OST_FlexDuctCurves",
+            Category::DuctFittings => "OST_DuctFitting",
+            Category::DuctAccessories => "OST_DuctAccessory",
+            Category::AirTerminals => "OST_DuctTerminal",
+            Category::CableTrays => "OST_CableTray",
+            Category::CableTrayFittings => "OST_CableTrayFitting",
+            Category::Conduits => "OST_Conduit",
+            Category::ConduitFittings => "OST_ConduitFitting",
+            Category::Sprinklers => "OST_Sprinklers",
+            Category::PipingSystems => "OST_PipingSystem",
+            Category::DuctSystems => "OST_DuctSystem",
+            Category::ElectricalSystems => "OST_ElectricalCircuit",
+            Category::Worksets => "WorksetTable",
         }
     }
 
-    /// IFC4 entity class.
+    /// IFC4 entity class (the default; a body may refine it, ADR 0015 §3).
     pub fn ifc_class(&self) -> &'static str {
         match self {
             Category::Levels => "IfcBuildingStorey",
@@ -114,7 +228,62 @@ impl Category {
             Category::Views => "IfcAnnotation",
             // Not exported: IFC gets one combination (ADR 0006).
             Category::DesignOptions => "IfcGroup",
+            Category::StructuralColumns => "IfcColumn",
+            Category::StructuralFraming => "IfcBeam",
+            Category::RoomSeparationLines => "IfcVirtualElement",
+            Category::ModelLines => "IfcAnnotation",
+            Category::TextNotes | Category::Dimensions | Category::AnnotationTags => {
+                "IfcAnnotation"
+            }
+            Category::StructuralFoundation => "IfcFooting",
+            Category::PipeCurves => "IfcPipeSegment",
+            Category::FlexPipeCurves => "IfcPipeSegment",
+            Category::PipeFittings => "IfcPipeFitting",
+            Category::PipeAccessories => "IfcValve",
+            Category::DuctCurves => "IfcDuctSegment",
+            Category::FlexDuctCurves => "IfcDuctSegment",
+            Category::DuctFittings => "IfcDuctFitting",
+            Category::DuctAccessories => "IfcDamper",
+            Category::AirTerminals => "IfcAirTerminal",
+            Category::CableTrays => "IfcCableCarrierSegment",
+            Category::CableTrayFittings => "IfcCableCarrierFitting",
+            Category::Conduits => "IfcCableCarrierSegment",
+            Category::ConduitFittings => "IfcCableCarrierFitting",
+            Category::Sprinklers => "IfcFireSuppressionTerminal",
+            Category::PipingSystems => "IfcDistributionSystem",
+            Category::DuctSystems => "IfcDistributionSystem",
+            Category::ElectricalSystems => "IfcDistributionCircuit",
+            Category::Worksets => "IfcGroup",
         }
+    }
+
+    /// `true` when elements of this category export as IFC products by
+    /// default. Not products: materials, phases, views, design options, MEP
+    /// systems (groups, ADR 0019 §10); left
+    /// out unless asked: room separation lines, model lines and annotation
+    /// (ADR 0014 §4.1, ADR 0015 §2, ADR 0016 §7).
+    pub fn ifc_product_by_default(&self) -> bool {
+        !matches!(
+            self,
+            Category::Materials
+                | Category::Phases
+                | Category::Views
+                | Category::DesignOptions
+                | Category::RoomSeparationLines
+                | Category::ModelLines
+                | Category::PipingSystems
+                | Category::DuctSystems
+                | Category::ElectricalSystems
+                | Category::Worksets
+        ) && !self.is_annotation()
+    }
+
+    /// Annotation categories (ADR 0016 §1): text notes, dimensions, tags.
+    pub fn is_annotation(&self) -> bool {
+        matches!(
+            self,
+            Category::TextNotes | Category::Dimensions | Category::AnnotationTags
+        )
     }
 
     /// Datums: levels, grids and reference planes (ADR 0008 §4). New datums
@@ -138,6 +307,32 @@ impl Category {
                 | Category::Phases
                 | Category::Views
                 | Category::DesignOptions
+                | Category::RoomSeparationLines
+                | Category::ModelLines
+                | Category::TextNotes
+                | Category::Dimensions
+                | Category::AnnotationTags
+                | Category::PipingSystems
+                | Category::DuctSystems
+                | Category::ElectricalSystems
+                | Category::Worksets
+        )
+    }
+
+    /// `true` for categories whose elements are drawn, so a view can hide
+    /// them (ADR 0021 §3): not materials, phases, views, design options,
+    /// MEP systems or worksets.
+    pub fn is_hideable(&self) -> bool {
+        !matches!(
+            self,
+            Category::Materials
+                | Category::Phases
+                | Category::Views
+                | Category::DesignOptions
+                | Category::PipingSystems
+                | Category::DuctSystems
+                | Category::ElectricalSystems
+                | Category::Worksets
         )
     }
 }
@@ -149,5 +344,102 @@ impl std::fmt::Display for Category {
             .and_then(|v| v.as_str().map(str::to_string))
             .unwrap_or_default();
         write!(f, "{s}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Category;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn stable_strings_and_mappings_are_unique_and_named() {
+        let strings: BTreeSet<String> = Category::ALL.iter().map(|c| c.to_string()).collect();
+        assert_eq!(strings.len(), Category::ALL.len());
+        for c in Category::ALL {
+            let s = c.to_string();
+            assert!(!s.is_empty() && s.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'));
+            let back: Category = serde_json::from_value(serde_json::json!(s)).unwrap();
+            assert_eq!(back, c);
+            if c != Category::Worksets {
+                assert!(c.revit_builtin().starts_with("OST_"), "{s}");
+            }
+            assert!(c.ifc_class().starts_with("Ifc"), "{s}");
+        }
+        let revit: BTreeSet<&str> = Category::ALL.iter().map(|c| c.revit_builtin()).collect();
+        assert_eq!(revit.len(), Category::ALL.len(), "one Revit category each");
+    }
+
+    #[test]
+    fn wave_one_categories_map_as_the_adrs_say() {
+        let rows = [
+            (
+                Category::StructuralColumns,
+                "structural_columns",
+                "OST_StructuralColumns",
+                "IfcColumn",
+                true,
+            ),
+            (
+                Category::StructuralFraming,
+                "structural_framing",
+                "OST_StructuralFraming",
+                "IfcBeam",
+                true,
+            ),
+            (
+                Category::RoomSeparationLines,
+                "room_separation_lines",
+                "OST_RoomSeparationLines",
+                "IfcVirtualElement",
+                false,
+            ),
+            (
+                Category::ModelLines,
+                "model_lines",
+                "OST_Lines",
+                "IfcAnnotation",
+                false,
+            ),
+            (
+                Category::TextNotes,
+                "text_notes",
+                "OST_TextNotes",
+                "IfcAnnotation",
+                false,
+            ),
+            (
+                Category::Dimensions,
+                "dimensions",
+                "OST_Dimensions",
+                "IfcAnnotation",
+                false,
+            ),
+            (
+                Category::AnnotationTags,
+                "annotation_tags",
+                "OST_MultiCategoryTags",
+                "IfcAnnotation",
+                false,
+            ),
+            (
+                Category::StructuralFoundation,
+                "structural_foundation",
+                "OST_StructuralFoundation",
+                "IfcFooting",
+                true,
+            ),
+        ];
+        for (c, s, revit, ifc, form) in rows {
+            assert_eq!(c.to_string(), s);
+            assert_eq!(c.revit_builtin(), revit);
+            assert_eq!(c.ifc_class(), ifc);
+            assert_eq!(c.classifiable_form(), form, "{s}");
+            assert_eq!(c.ifc_product_by_default(), form, "{s}");
+        }
+        assert!(Category::Dimensions.is_annotation());
+        assert!(!Category::ModelLines.is_annotation());
+        assert!(Category::Walls.ifc_product_by_default());
+        assert!(!Category::Views.ifc_product_by_default());
     }
 }

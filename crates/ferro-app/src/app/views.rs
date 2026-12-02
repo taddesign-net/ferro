@@ -8,10 +8,10 @@
 //!   them whenever the active view element changes (undo / redo, agents).
 //! * Every user change to the view state except the camera is one
 //!   `set_view` command = one undo step.
-//! * Orbit / pan / zoom never create undo steps: the camera is written to
-//!   the view only by *Save camera*, or when the user switches to another
-//!   view (then the old view keeps where the user left it, as one
-//!   `set_view` step, only if the camera moved).
+//! * Orbit / pan / zoom never create undo steps (Revit does not undo the
+//!   camera): the camera is written to the view only by *Save camera*.
+//!   Switching to another view remembers where the user left the old one
+//!   in app state for the session, and coming back restores it.
 //! * A document without views shows a default 3D view that lives in
 //!   memory only, so opening and looking at a file never changes it. The
 //!   first view change (style, hide, section, phase...) creates it as a
@@ -25,6 +25,7 @@ use crate::camera::OrbitCamera;
 use crate::tools::SectionPlane;
 use eframe::egui::{self, RichText};
 use ferro_core::math::tol;
+use ferro_core::math::BoundingBox3;
 use ferro_core::model::{DisplayStyle, PhaseFilter, Projection, View, ViewCamera, ViewType};
 use ferro_core::ops::view_commands::{CreateView, DeleteView, SetView, ViewTypeName};
 use ferro_core::ops::Outcome;
@@ -41,6 +42,40 @@ pub struct ViewState {
     loaded: Option<View>,
     /// Name typed for the active view.
     rename: Option<(ElementId, String)>,
+    /// Where the user left the camera of each view this session when
+    /// switching away (app state, never saved, never undone).
+    cameras: std::collections::HashMap<ElementId, ViewCamera>,
+    /// The View tabs: open views in tab order (app state, never saved).
+    open: Vec<ElementId>,
+    /// The section indicator's Hide: the active 3D view's cut is kept but
+    /// not drawn (app state, never saved; shown again when the view or its
+    /// cut changes).
+    pub(super) section_hidden: bool,
+}
+
+/// What the section indicator shows for the active 3D view: its
+/// `SectionPlane` and / or `SectionBox`, and whether the cut is drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SectionState {
+    /// The view's section plane (mm, model coordinates), if any.
+    pub plane: Option<SectionPlane>,
+    /// The view's section box (mm), if any, kept while it is off.
+    pub section_box: Option<BoundingBox3>,
+    /// Whether the section box limits the view (`View.section_box_active`).
+    pub box_active: bool,
+    /// `false` while the indicator's Hide is on.
+    pub shown: bool,
+}
+
+/// One View tab: the view, its label and its short type label.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewTab {
+    /// The view element.
+    pub view: ElementId,
+    /// The view's name.
+    pub label: String,
+    /// "3D", "Plan" or "Section".
+    pub kind: &'static str,
 }
 
 /// The app's orbit camera as a view camera (eye / target / up, mm).
@@ -139,8 +174,9 @@ fn type_label(t: &ViewType) -> &'static str {
 impl FerroApp {
     /// Forget the active view (new / opened document): the next frame
     /// picks the document's first view, or the in-memory default.
-    pub(super) fn reset_views(&mut self) {
+    pub(crate) fn reset_views(&mut self) {
         self.views = ViewState::default();
+        self.reset_view_control();
         self.apply_default_view_state();
     }
 
@@ -158,16 +194,21 @@ impl FerroApp {
     }
 
     /// Display style currently on screen.
-    pub(super) fn display_style(&self) -> DisplayStyle {
+    pub(crate) fn display_style(&self) -> DisplayStyle {
         style_of(self.scene.xray, self.scene.wireframe, self.hidden_line)
     }
 
     /// Once per frame: follow the active view element. Reloads the screen
     /// state when the view changed (camera only if the view's camera did).
-    pub(super) fn sync_view(&mut self) {
+    pub(crate) fn sync_view(&mut self) {
         let doc = self.session.doc();
         let is_view = |id: ElementId| doc.get(id).and_then(|e| e.as_view()).is_some();
+        self.views.open.retain(|v| is_view(*v));
+        let open = &self.views.open;
         let active = self.views.active.filter(|v| is_view(*v)).or_else(|| {
+            if let Some(first) = open.first() {
+                return Some(*first);
+            }
             let views = doc.views();
             views
                 .iter()
@@ -178,6 +219,11 @@ impl FerroApp {
         if active != self.views.active {
             self.views.active = active;
             self.views.rename = None;
+        }
+        if let Some(id) = active {
+            if !self.views.open.contains(&id) {
+                self.views.open.push(id);
+            }
         }
         let Some(id) = active else {
             if self.views.loaded.take().is_some() {
@@ -194,6 +240,10 @@ impl FerroApp {
             return;
         }
         let cut = doc.view_cut_plane(e);
+        let same_cut = self.views.loaded.is_some() && cut == self.section;
+        if !same_cut {
+            self.views.section_hidden = false;
+        }
         let camera_changed = self
             .views
             .loaded
@@ -210,13 +260,17 @@ impl FerroApp {
         self.phasing.filter = v.phase_filter;
         if camera_changed {
             self.camera = camera_from_view(&v.camera);
+            // A saved camera (or an agent, undo) wins over the remembered one.
+            if self.views.loaded.is_some() {
+                self.views.cameras.remove(&id);
+            }
         }
         self.views.loaded = Some(v);
     }
 
     /// Execute a view command without touching the selection; errors are
     /// shown in the status bar. Autosaves outside groups.
-    pub(super) fn exec_view(&mut self, cmd: AnyCommand) -> Option<Outcome> {
+    pub(crate) fn exec_view(&mut self, cmd: AnyCommand) -> Option<Outcome> {
         if self.python.is_some() {
             self.hold_for_script(super::python::UserAction::ExecView(cmd));
             return None;
@@ -318,7 +372,7 @@ impl FerroApp {
 
     /// Change the active view as one undo step. Without views, the
     /// in-memory default is first created as "3D View" in the same step.
-    pub(super) fn edit_view(&mut self, f: impl FnOnce(&mut SetView)) -> bool {
+    pub(crate) fn edit_view(&mut self, f: impl FnOnce(&mut SetView)) -> bool {
         if let Some(v) = self.views.active {
             let mut cmd = SetView::new(v);
             f(&mut cmd);
@@ -350,14 +404,14 @@ impl FerroApp {
     }
 
     /// Set the display style of the active view.
-    pub(super) fn set_display_style(&mut self, s: DisplayStyle) {
+    pub(crate) fn set_display_style(&mut self, s: DisplayStyle) {
         if s != self.display_style() {
             self.edit_view(|c| c.display_style = Some(s));
         }
     }
 
     /// Hide elements in the active view (only elements drawn in the model).
-    pub(super) fn hide_in_view(&mut self, ids: Vec<ElementId>) {
+    pub(crate) fn hide_in_view(&mut self, ids: Vec<ElementId>) {
         let doc = self.session.doc();
         let mut ids: Vec<ElementId> = ids
             .into_iter()
@@ -372,15 +426,21 @@ impl FerroApp {
         }
     }
 
-    /// Show every element hidden in the active view.
-    pub(super) fn unhide_all_in_view(&mut self) {
-        if !self.hidden.is_empty() {
-            self.edit_view(|c| c.unhide_all = true);
+    /// Show every element and category hidden in the active view.
+    pub(crate) fn unhide_all_in_view(&mut self) {
+        let cats = self.view_hidden_categories();
+        if self.hidden.is_empty() && cats.is_empty() {
+            return;
         }
+        let elements = !self.hidden.is_empty();
+        self.edit_view(|c| {
+            c.unhide_all = elements;
+            c.settings.unhide_categories = cats;
+        });
     }
 
     /// Hide or show the elements with `tag` in the active view.
-    pub(super) fn set_tag_hidden(&mut self, tag: &str, hidden: bool) {
+    pub(crate) fn set_tag_hidden(&mut self, tag: &str, hidden: bool) {
         let mut tags: Vec<String> = self.hidden_tags.iter().cloned().collect();
         tags.retain(|t| t != tag);
         if hidden {
@@ -393,7 +453,7 @@ impl FerroApp {
     /// Cut the active view with `p` (or remove its cut). 3D views take any
     /// plane; a section view's plane can move but not go; plan views cut
     /// at their view range.
-    pub(super) fn set_view_section(&mut self, p: Option<SectionPlane>) -> bool {
+    pub(crate) fn set_view_section(&mut self, p: Option<SectionPlane>) -> bool {
         let kind = self.views.loaded.as_ref().map(|v| v.view_type.clone());
         match (kind, p) {
             (Some(ViewType::PlanView { .. }), _) => {
@@ -411,28 +471,126 @@ impl FerroApp {
         }
     }
 
+    /// Set (or with `None` remove) the active 3D view's section box: one
+    /// `set_view` step. Plan and section views have none.
+    pub(crate) fn set_view_section_box(&mut self, b: Option<BoundingBox3>) -> bool {
+        match self.views.loaded.as_ref().map(|v| &v.view_type) {
+            Some(ViewType::PlanView { .. }) | Some(ViewType::SectionView { .. }) => {
+                self.say("Only 3D views have a section box", true);
+                false
+            }
+            _ => {
+                let ok = self.edit_view(|c| {
+                    if b.is_some() {
+                        c.settings.section_box_active = Some(true);
+                    }
+                    c.section_box = Some(b.map(Box::new));
+                });
+                if ok {
+                    self.views.section_hidden = false;
+                }
+                ok
+            }
+        }
+    }
+
+    /// The section indicator's state: `Some` while the active view is a 3D
+    /// view (or the in-memory default) with a section plane or box.
+    pub(crate) fn section_state(&self) -> Option<SectionState> {
+        let (section_box, box_active) = match self.views.loaded.as_ref() {
+            Some(v) => match v.view_type {
+                ViewType::View3D { section_box, .. } => (section_box, v.section_box_active),
+                _ => return None,
+            },
+            None => (None, true),
+        };
+        if self.section.is_none() && section_box.is_none() {
+            return None;
+        }
+        Some(SectionState {
+            plane: self.section,
+            section_box,
+            box_active,
+            shown: !self.views.section_hidden,
+        })
+    }
+
+    /// The section plane to draw: the view's cut, unless the section
+    /// indicator's Hide is on in a 3D view.
+    pub(crate) fn shown_section(&self) -> Option<SectionPlane> {
+        match self.section_state() {
+            Some(s) if !s.shown => None,
+            _ => self.section,
+        }
+    }
+
+    /// Hide or show the active 3D view's cut without changing the view
+    /// (app state, no undo step).
+    pub(crate) fn set_section_shown(&mut self, shown: bool) {
+        if self.section_state().is_some() {
+            self.views.section_hidden = !shown;
+        }
+    }
+
+    /// The active 3D view's stored section box while it is turned off
+    /// (`section_box_active` false); turning it on again restores it.
+    pub(crate) fn parked_section_box(&self) -> Option<BoundingBox3> {
+        match self.views.loaded.as_ref() {
+            Some(v) if !v.section_box_active => match v.view_type {
+                ViewType::View3D { section_box, .. } => section_box,
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Remove the active 3D view's section plane and section box: one
+    /// `set_view` step. Returns `false` when there was nothing to clear or
+    /// the command failed.
+    pub(crate) fn clear_section(&mut self) -> bool {
+        let Some(s) = self.section_state() else {
+            return false;
+        };
+        let ok = self.edit_view(|c| {
+            if s.plane.is_some() {
+                c.section_plane = Some(None);
+            }
+            if s.section_box.is_some() {
+                c.section_box = Some(None);
+            }
+        });
+        if ok {
+            self.views.section_hidden = false;
+            self.say("Section cleared (Undo restores it)", false);
+        }
+        ok
+    }
+
     /// Show `phase` in the active view (`None` = the last phase).
-    pub(super) fn set_view_phase(&mut self, phase: Option<ElementId>) {
+    pub(crate) fn set_view_phase(&mut self, phase: Option<ElementId>) {
         if phase != self.phasing.pick {
             self.edit_view(|c| c.phase = Some(phase));
         }
     }
 
     /// Set the active view's phase filter (M5-23.8).
-    pub(super) fn set_view_phase_filter(&mut self, f: PhaseFilter) {
+    pub(crate) fn set_view_phase_filter(&mut self, f: PhaseFilter) {
         if f != self.phasing.filter {
             self.edit_view(|c| c.phase_filter = Some(f));
         }
     }
 
     /// Write the camera into the active view (Save camera). One undo step.
-    pub(super) fn save_view_camera(&mut self) {
+    pub(crate) fn save_view_camera(&mut self) {
         let cam = camera_to_view(&self.camera);
         if let Err(m) = cam.validate() {
             self.say(m, true);
             return;
         }
         if self.edit_view(|c| c.camera = Some(Box::new(cam))) {
+            if let Some(v) = self.views.active {
+                self.views.cameras.remove(&v);
+            }
             self.say("Camera saved in the view", false);
         }
     }
@@ -446,26 +604,95 @@ impl FerroApp {
     }
 
     /// Make `id` the active view. The view left keeps the camera the user
-    /// left it with (one `set_view` step, only if the camera moved).
+    /// left it with in app state (no undo step, nothing written: only
+    /// *Save camera* writes the camera); coming back restores it.
     fn switch_view(&mut self, id: ElementId) {
         if Some(id) == self.views.active {
             return;
         }
-        if self.camera_moved() {
-            let cam = camera_to_view(&self.camera);
-            if cam.validate().is_ok() {
-                self.edit_view(|c| c.camera = Some(Box::new(cam)));
+        if let Some(old) = self.views.active {
+            if self.camera_moved() {
+                self.views.cameras.insert(old, camera_to_view(&self.camera));
+            } else {
+                self.views.cameras.remove(&old);
             }
         }
         self.views.active = Some(id);
         self.views.loaded = None;
         self.views.rename = None;
         self.sync_view();
+        if let Some(cam) = self.views.cameras.get(&id) {
+            self.camera = camera_from_view(cam);
+        }
+    }
+
+    /// The View tabs, in order (empty while only the in-memory default view exists).
+    pub(crate) fn view_tabs(&self) -> Vec<ViewTab> {
+        let doc = self.session.doc();
+        self.views
+            .open
+            .iter()
+            .filter_map(|id| {
+                let e = doc.get(*id)?;
+                Some(ViewTab {
+                    view: *id,
+                    label: e.label(),
+                    kind: type_label(&e.as_view()?.view_type),
+                })
+            })
+            .collect()
+    }
+
+    /// The active view element (`None` = the in-memory default 3D view).
+    pub(crate) fn active_view(&self) -> Option<ElementId> {
+        self.views.active
+    }
+
+    /// Name of the view on screen.
+    pub(crate) fn active_view_label(&self) -> String {
+        self.views
+            .active
+            .and_then(|id| self.session.doc().get(id))
+            .map(|e| e.label())
+            .unwrap_or_else(|| "3D View".into())
+    }
+
+    /// Show view `id` (a click on its View tab or in the Project Browser).
+    pub(crate) fn activate_view(&mut self, id: ElementId) {
+        self.switch_view(id);
+    }
+
+    /// Close the View tab of `id` (the last tab stays); the active one passes to a neighbour.
+    pub(crate) fn close_view_tab(&mut self, id: ElementId) {
+        let Some(i) = self.views.open.iter().position(|v| *v == id) else {
+            return;
+        };
+        if self.views.open.len() < 2 {
+            return;
+        }
+        if self.views.active == Some(id) {
+            let open = &self.views.open;
+            let next = open
+                .get(i + 1)
+                .or_else(|| i.checked_sub(1).and_then(|j| open.get(j)))
+                .copied();
+            if let Some(next) = next {
+                self.switch_view(next);
+            }
+        }
+        self.views.open.retain(|v| *v != id);
+    }
+
+    /// Create a 3D view from the screen (`create_view`) and show it in a new View tab.
+    pub(crate) fn new_3d_view(&mut self) {
+        let name = unique_view_name(self.session.doc(), "3D View");
+        if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
+            self.switch_view(v);
+        }
     }
 
     /// Side panel section: the views of the project.
-    pub(super) fn views_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Views");
+    pub(crate) fn views_ui(&mut self, ui: &mut egui::Ui) {
         let doc = self.session.doc();
         let rows: Vec<(ElementId, String, &'static str)> = doc
             .views()
@@ -532,10 +759,7 @@ impl FerroApp {
                 .on_hover_text("New 3D view from what is on screen")
                 .clicked()
             {
-                let name = unique_view_name(self.session.doc(), "3D View");
-                if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
-                    self.switch_view(v);
-                }
+                self.new_3d_view();
             }
             let level = self.level_info();
             if ui
@@ -588,7 +812,7 @@ impl FerroApp {
     }
 
     /// Properties rows of a view element.
-    pub(super) fn view_rows(&self, ui: &mut egui::Ui, v: &View) {
+    pub(crate) fn view_rows(&self, ui: &mut egui::Ui, v: &View) {
         ui.label("View type");
         ui.label(type_label(&v.view_type));
         ui.end_row();

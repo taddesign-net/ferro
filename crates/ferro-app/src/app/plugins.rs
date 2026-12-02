@@ -13,7 +13,7 @@
 use super::python::ScriptRun;
 use super::FerroApp;
 use crate::keymap::Target;
-use eframe::egui::{self, Key, RichText, Vec2};
+use eframe::egui::{self, Key, RichText};
 use ferro_mcp::plugins::{self, Plugin, PluginGroup, PluginWatch, StagedPlugin};
 use ferro_mcp::python::{self, PythonRun, RunEnd};
 use ferro_tools::link::{LinkRequest, LinkResponse};
@@ -24,7 +24,7 @@ use std::time::Instant;
 
 /// One loaded plugin command, by slot (`Target::Plugin(slot)`).
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Slot {
+pub(crate) struct Slot {
     pub plugin: String,
     pub command: String,
     pub label: String,
@@ -42,7 +42,7 @@ struct Ask {
 
 /// Plugins state of the app.
 #[derive(Default)]
-pub(super) struct PluginState {
+pub(crate) struct PluginState {
     /// The plugins folder (`$FERRO_HOME/plugins`), when a home is known.
     root: Option<PathBuf>,
     /// Every plugin folder, loaded or broken.
@@ -53,7 +53,7 @@ pub(super) struct PluginState {
     warnings: Vec<String>,
     watch: Option<PluginWatch>,
     /// Name typed in the "New plugin" dialog, while it is open.
-    new_name: Option<String>,
+    pub(crate) new_name: Option<String>,
     /// A plugin waiting on the install screen.
     install: Option<StagedPlugin>,
     /// The Plugins window is open.
@@ -90,7 +90,7 @@ impl PluginState {
 }
 
 /// The slots of the active plugins' commands, in folder then manifest order.
-pub(super) fn slots_of(list: &[Plugin]) -> Vec<Slot> {
+pub(crate) fn slots_of(list: &[Plugin]) -> Vec<Slot> {
     list.iter()
         .filter_map(Plugin::active)
         .flat_map(|m| {
@@ -142,7 +142,7 @@ impl FerroApp {
     /// Scan the plugins folder, rebuild the slots and the plugin keys.
     /// Called at start, by the hot-reload watch, Plugins > Reload plugins
     /// and after install / enable / disable / remove.
-    pub(super) fn reload_plugins(&mut self) {
+    pub(crate) fn reload_plugins(&mut self) {
         let root = plugins::plugins_dir();
         let now = Instant::now();
         if let Some(r) = &root {
@@ -180,7 +180,7 @@ impl FerroApp {
 
     /// Bind the plugin commands' keys in the current keymap (after a reload,
     /// or when the keymap was replaced). Built-in keys always win.
-    pub(super) fn apply_plugin_keys(&mut self) {
+    pub(crate) fn apply_plugin_keys(&mut self) {
         self.keymap.clear_plugins();
         let keymap = &self.keymap;
         let (keys, warnings) = plugins::assign_keys(&self.plugins.list, |k| {
@@ -202,7 +202,7 @@ impl FerroApp {
 
     /// Once per frame: reload when the plugins folder changed (polled once
     /// a second, so edits show without restarting).
-    pub(super) fn poll_plugins(&mut self, ctx: &egui::Context) {
+    pub(crate) fn poll_plugins(&mut self, ctx: &egui::Context) {
         let Some(w) = &mut self.plugins.watch else {
             return;
         };
@@ -229,7 +229,7 @@ impl FerroApp {
     }
 
     /// Run the plugin command in `slot` (button, menu, palette or key).
-    pub(super) fn run_plugin_slot(&mut self, slot: u16) {
+    pub(crate) fn run_plugin_slot(&mut self, slot: u16) {
         let Some(s) = self.plugins.slot(slot).cloned() else {
             return;
         };
@@ -238,7 +238,7 @@ impl FerroApp {
 
     /// Start a plugin command as a script run. Refused while another script
     /// runs or an AI proposal is open (its changes would join it).
-    pub(super) fn run_plugin_command(&mut self, plugin_id: &str, command_id: &str) {
+    pub(crate) fn run_plugin_command(&mut self, plugin_id: &str, command_id: &str) {
         if self.python.is_some() {
             self.say(
                 "A script is running: run the plugin when it has finished",
@@ -319,7 +319,7 @@ impl FerroApp {
     }
 
     /// A plugin command's run ended (already committed or rolled back).
-    pub(super) fn plugin_command_ended(
+    pub(crate) fn plugin_command_ended(
         &mut self,
         label: &str,
         plugin: &str,
@@ -356,7 +356,7 @@ impl FerroApp {
 
     /// `get_user_input` from the running script (`ferro.ask`): show the
     /// dialog; the answer is sent when the user closes it.
-    pub(super) fn ask_from_script(&mut self, req: LinkRequest, reply: Sender<LinkResponse>) {
+    pub(crate) fn ask_from_script(&mut self, req: LinkRequest, reply: Sender<LinkResponse>) {
         if self.plugins.ask.is_some() {
             let _ = reply.send(LinkResponse {
                 ok: false,
@@ -382,7 +382,7 @@ impl FerroApp {
 
     /// The `ferro.ask` dialog: OK (Enter) sends the text, Cancel (Esc) sends
     /// `null`. The time spent here is given back to the script's limit.
-    pub(super) fn ask_ui(&mut self, ctx: &egui::Context) {
+    pub(crate) fn ask_ui(&mut self, ctx: &egui::Context) {
         let Some(ask) = &mut self.plugins.ask else {
             return;
         };
@@ -430,10 +430,11 @@ impl FerroApp {
         });
     }
 
-    /// The Plugins menu: each plugin's commands, broken plugins greyed out,
-    /// then New / Install / Reload / Manage.
-    pub(super) fn plugins_menu(&mut self, ui: &mut egui::Ui) {
-        ui.menu_button("Plugins", |ui| {
+    /// The Plugins menu content (Ribbon *Plugins* tab dropdown): each
+    /// plugin's commands, broken plugins greyed out, then New / Install /
+    /// Reload / Manage.
+    pub(crate) fn plugins_menu_body(&mut self, ui: &mut egui::Ui) {
+        {
             let mut run = None;
             for p in &self.plugins.list {
                 match (&p.manifest, p.enabled) {
@@ -509,12 +510,12 @@ impl FerroApp {
             if let Some((p, c)) = run {
                 self.run_plugin_command(&p, &c);
             }
-        });
+        }
     }
 
-    /// The Plugins group in the left panel: a button per command with group
-    /// `panel`.
-    pub(super) fn plugins_toolbar(&mut self, ui: &mut egui::Ui) {
+    /// The plugin commands with group `panel`: one button each (Ribbon
+    /// *Plugins* tab).
+    pub(crate) fn plugins_toolbar(&mut self, ui: &mut egui::Ui) {
         let buttons: Vec<(u16, String)> = self
             .plugins
             .targets()
@@ -528,10 +529,9 @@ impl FerroApp {
             })
             .collect();
         if buttons.is_empty() {
+            ui.label(RichText::new("No plugin commands").weak());
             return;
         }
-        ui.separator();
-        ui.label(RichText::new("Plugins").strong());
         let mut run = None;
         for (slot, label) in buttons {
             let key = self.keymap.label_for(Target::Plugin(slot));
@@ -540,9 +540,7 @@ impl FerroApp {
                 .slot(slot)
                 .map(|s| format!("{} ({})", s.label, s.plugin_name))
                 .unwrap_or_default();
-            let b = egui::Button::new(RichText::new(&label).size(14.0))
-                .right_text(RichText::new(&key).weak().size(11.0))
-                .min_size(Vec2::new(124.0, 26.0));
+            let b = egui::Button::new(&label).right_text(RichText::new(&key).weak().size(11.0));
             if ui.add(b).on_hover_text(tip).clicked() {
                 run = Some(slot);
             }
@@ -553,7 +551,7 @@ impl FerroApp {
     }
 
     /// Unpack or copy a plugin for the install screen.
-    pub(super) fn stage_plugin(&mut self, source: &Path) {
+    pub(crate) fn stage_plugin(&mut self, source: &Path) {
         let Some(root) = self.plugins.root.clone().or_else(plugins::plugins_dir) else {
             self.say("No home folder: cannot install plugins", true);
             return;
@@ -569,7 +567,7 @@ impl FerroApp {
 
     /// Windows of this module: the ask dialog, New plugin, the install
     /// screen and the Plugins window.
-    pub(super) fn plugins_windows(&mut self, ctx: &egui::Context) {
+    pub(crate) fn plugins_windows(&mut self, ctx: &egui::Context) {
         self.ask_ui(ctx);
         self.new_plugin_ui(ctx);
         self.install_ui(ctx);
@@ -582,7 +580,7 @@ impl FerroApp {
         };
         let mut open = true;
         let mut create = false;
-        egui::Window::new("New plugin")
+        crate::ui::windows::centred(egui::Window::new("New plugin"), ctx)
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -703,7 +701,7 @@ impl FerroApp {
         let mut toggle: Option<(PathBuf, bool)> = None;
         let mut remove: Option<(PathBuf, String)> = None;
         let mut reveal: Option<PathBuf> = None;
-        egui::Window::new("Plugins")
+        crate::ui::windows::centred(egui::Window::new("Plugins"), ctx)
             .open(&mut open)
             .resizable(true)
             .default_width(460.0)

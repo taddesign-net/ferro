@@ -282,6 +282,8 @@ impl StructureQuantities {
         let (structure, flow) = match &doc.get(type_id)?.body {
             ElementBody::WallType(t) => (&t.structure, HeatFlow::Horizontal),
             ElementBody::FloorType(t) => (&t.structure, HeatFlow::Downward),
+            ElementBody::RoofType(t) => (&t.structure, HeatFlow::Upward),
+            ElementBody::CeilingType(t) => (&t.structure, HeatFlow::Upward),
             _ => return None,
         };
         Some(Self::from_structure(structure, flow, |id| {

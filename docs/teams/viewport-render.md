@@ -1,0 +1,58 @@
+# viewport-render
+
+Scene, renderer, camera, view cube.
+
+## Owns
+- `crates/ferro-scene/**`
+- `crates/ferro-app/src/{render.rs,shader.wgsl,scene.rs,camera.rs}`
+- `crates/ferro-app/src/ui/{viewport.rs,view_cube.rs,section_grip.rs}`
+
+## Read first
+- D-05 (camera-relative rendering), D-33, D-48, D-49, D-62 (performance budgets), D-69.
+- ADR 0004 §6, ADR 0006 §5 (phase graphics), ADR 0010 §6, ADR 0011 §4, ADR 0020 §2.6–§2.8 (workset visibility, worksharing display).
+- ADR 0021 §5 and §9: view frames (cyan, magenta, purple: semantic colours), reveal hidden drawing, crop and section box clipping and grips, paper × scale.
+
+## Rules
+- The scene is derived from a document snapshot by an incremental `sync` with structural sharing. View state stays out of the scene.
+- Hiding elements and changing sections never re-mesh.
+- Instancing shares meshes by a quantised hash plus a verified match within `INSTANCE_TOL`.
+- Semantic colours (axes, snap markers, demolished parts, errors) are not theme colours.
+- Agents read the document, not the scene.
+- Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
+
+## Never
+- Write to the document. Orbiting never writes (M5-22.4).
+- Put GPU types in `ferro-scene`; it stays pure.
+- Break the D-62 budgets.
+
+## Lessons
+- M5-23.6/.10: demolished parts are display-only. They are not in the document and not selectable.
+- 8e981ed: a void is hidden once it cuts. It shows when it or its target is selected, or with View > Show voids.
+- ADR 0011 (open): `scene::SELECT` is still blue. Moving it to the accent needs a check against the edge colours.
+- Open: GPU instancing (M5-10.5) and scene-based picking (M5-10.6).
+- M7-9: a section plane saved in a view hid a new box with no sign on screen. Any state that hides geometry needs a visible indicator and a one-click way back (the section indicator, the plane outline and grip, the "hidden by the section plane" status link).
+- M7 wave 4 (zoom ghost): the viewport read the view origin before navigation, then zoomed. When the zoom moved the camera target across a 10 m step, the scene lists were built on the old origin and the view-projection on the new one, so the model flashed 10 m off: the "ghost from the old position". Take the origin from the frame camera after navigation (`fc.origin`); `SceneCache::origin` records what the lists were built on (`ux_zoom_across_an_origin_step_keeps_the_scene_on_the_frame_origin`).
+- M7 QA (stray lines on a floor up close): the ground grid lies at z = 0, exactly on a floor's top face, and was depth-tested with no offset, so the two z-fought and grid lines showed through the floor when zoomed in. Grid / guide vertices (`guide_vertex`, normal.x = -1) are pushed 0.15 % away from the eye in `vs_line`; overlay faces (`vs_overlay`) are pulled 0.1 % towards it, still behind edges (0.15 %). Proof: `qa/ui/view_zoom_close.json`.
+- M7 QA (zoom ghost, owner report): not reproduced after the wave 4 fix. Frame-by-frame screenshots during wheel, trackpad and pinch zoom, a View Cube animation, a Move ghost, after Esc and with a section box are clean (`qa/ui/view_zoom_ghost.json`, `view_zoom_frames.json`). The screenshot is the composited frame, so a ghost that only the display shows (frame persistence) would not appear in them.
+- M7 wave 4: screen-space (egui painter) outlines have no depth and show through the model. The editing outline is now a depth-tested band in the overlay faces (`scene::wide_lines`, sized by `FrameCamera::mm_per_point`). Screen sizes come from the camera in `f64`; the `f32` inverse view-projection is a few per cent off at depth.
+- M7 QA (modify): a Move / Rotate / Align ghost also shows elements a join changes (the wall joined to the moved one), coplanar with their originals; the overlay (xray) pipeline had no depth bias, so they z-fought in blocks along the triangulation (a checkerboard on the wall when zoomed in). The overlay faces now get a depth bias toward the camera. Script: `qa/ui/modify_ghost_zoom.json`.
+
+- M7-20.2 (datums and annotation on screen): grids, reference planes and annotation have no mesh and are not in the snap scene, so clicks and window selection never found them, and Zoom Extents ignored them. The overlays now return their screen shapes (`viewport::OverlayHit`: segments, bubbles, text boxes); the Select tool picks them before the model (5 pt), window / crossing selection tests them, and `scene::doc_bounds` takes `ferro_scene::datum` records and annotation anchors. Overlay lines must go through `FrameCamera::clip_segment` before dashing: projecting whole lines dropped a datum when one end was behind the eye, and zoomed close a 12 m dashed line became millions of dashes. Proof: `qa/ui/view_annotation.json` (1:1, zoom, 5 km).
+- M7-20.2 (tooling): worktrees sharing one `CARGO_TARGET_DIR` share the fingerprints of workspace crates (paths are workspace-relative), so a build from another worktree looks fresh and tests run stale code. Touch your changed sources right before each cargo command, and check that the test names you expect appear in the output.
+
+## Interfaces
+- [app-ui](app-ui.md): the dock viewport, the theme.
+- [drawing-tools](drawing-tools.md): picking.
+- [bim-model](bim-model.md): representations (M5-2.3).
+
+## Done
+- [ ] No re-mesh on hide or section change (test).
+- [ ] Benchmarks within D-62.
+- [ ] On-screen acceptance line in TREE, checked by a non-author.
+
+## Verify
+```
+cargo test -p ferro-scene
+cargo test -p ferro-scene -- --ignored
+cargo test -p ferro-app scene
+```

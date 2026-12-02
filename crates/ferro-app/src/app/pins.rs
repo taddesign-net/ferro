@@ -15,8 +15,9 @@ use ferro_core::{Element, ElementId};
 use ferro_snap::Projector;
 
 impl FerroApp {
-    /// Pin or unpin the selection: one `set_pinned`, one undo step.
-    pub(super) fn pin_selection(&mut self, pinned: bool) {
+    /// Pin or unpin the selection: one `set_pinned`, one undo step named
+    /// "Pin" or "Unpin".
+    pub(crate) fn pin_selection(&mut self, pinned: bool) {
         let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
         if ids.is_empty() {
             self.say(
@@ -30,36 +31,30 @@ impl FerroApp {
             return;
         }
         ids.sort();
-        self.run(
-            SetPinned {
-                elements: ids,
-                pinned,
-            }
-            .into(),
-        );
+        self.run_pinned(ids, pinned);
+    }
+
+    /// Run `set_pinned` as an undo step named like the Ribbon button.
+    fn run_pinned(&mut self, elements: Vec<ElementId>, pinned: bool) {
+        let label = if pinned { "Pin" } else { "Unpin" };
+        self.run_as(SetPinned { elements, pinned }.into(), Some(label));
     }
 
     /// The "Pinned" row of the Properties grid, with its toggle.
-    pub(super) fn pinned_row(&mut self, ui: &mut egui::Ui, e: &Element) {
+    pub(crate) fn pinned_row(&mut self, ui: &mut egui::Ui, e: &Element) {
         ui.label("Pinned");
         let mut pinned = e.pinned;
         let text = if e.pinned { "yes (locked)" } else { "no" };
         let tip =
             "A pinned element cannot be moved or deleted until it is unpinned (PN / UP); other edits stay allowed";
         if ui.checkbox(&mut pinned, text).on_hover_text(tip).changed() {
-            self.run(
-                SetPinned {
-                    elements: vec![e.id],
-                    pinned,
-                }
-                .into(),
-            );
+            self.run_pinned(vec![e.id], pinned);
         }
         ui.end_row();
     }
 
     /// Pin / Unpin entries of the viewport's context menu (right click).
-    pub(super) fn pin_menu(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn pin_menu(&mut self, ui: &mut egui::Ui) {
         let doc = self.doc();
         let any = |p: bool| {
             self.selection
@@ -85,7 +80,7 @@ impl FerroApp {
 
     /// "Pinned" next to every selected pinned element that has geometry,
     /// and a corner note naming them all (levels have no 3D marker).
-    pub(super) fn pinned_markers(
+    pub(crate) fn pinned_markers(
         &self,
         painter: &egui::Painter,
         rect: egui::Rect,
@@ -121,10 +116,10 @@ impl FerroApp {
         } else {
             names.join(", ")
         };
-        // Second line: the first holds the workspace / view label.
+        // Above the workspace / view label: the View Cube owns the top right.
         painter.text(
-            rect.right_top() + Vec2::new(-10.0, 28.0),
-            egui::Align2::RIGHT_TOP,
+            rect.right_bottom() + Vec2::new(-10.0, -26.0),
+            egui::Align2::RIGHT_BOTTOM,
             format!("Pinned (locked): {shown}"),
             egui::FontId::proportional(13.0),
             Color32::from_rgb(170, 90, 0),

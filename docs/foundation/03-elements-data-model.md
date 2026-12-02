@@ -56,12 +56,92 @@ Family kinds:
 | Kind | Meaning | Revit |
 |---|---|---|
 | **System family** | Built into Ferro, geometry generated from parameters + profile/curve | Wall, Floor, Roof, Ceiling |
-| **Loadable family** | Defined in a separate file, placed as instances (later milestone) | `.rfa` families |
+| **Loadable family** | Defined in a `.ffa` file, embedded in the document as a `Family` element with `FamilyType`s, placed as `FamilyInstance`s on a `FamilyHost` (ADR 0013) | `.rfa` families |
 | **Form** | Free-form geometry edited directly with SketchUp/Rhino-style tools | In-place mass / generic model |
 
 Milestone 2 implements the system families `Wall` and `Floor` with `WallType`
 / `FloorType` (a `CompoundStructure` of `CompoundLayer`s), `Material`, and the
 hosted `Opening` (door / window). Types and materials are elements. See ADR 0001.
+Since ADR 0013 §8, `create_opening` places a wall-hosted `FamilyInstance` of
+the built-in *Basic Door* or *Basic Window*, of the type named by its size
+(`900 × 2100`), with the sill as `ferro.family.offset` (not written for a door
+with a sill of 0). `set_opening` moves it along the wall, sets the sill, and
+switches it to the type of that size (found or created). The `Opening` body
+remains only in files not yet migrated.
+
+Wave A (ADR 0015 §5) adds the envelope:
+- A floor may carry a `Slope` `{edge, angle}` (Revit slope arrow): outline
+  edge `edge` stays at level + offset and the top rises at `angle` (radians)
+  into the outline. Thickness is measured square to the slope; sides stay
+  vertical. `Slope::through` turns a planar outline drawn with 3D points
+  into a slope when one of its edges is horizontal (ADR 0012 §3).
+- `Roof` with `RoofType`: by footprint (a convex plan outline and one
+  `RoofEdge {defines_slope, slope, overhang}` per edge; the underside of
+  each sloped plane passes through its edge at the roof base, level +
+  `base_offset`; edges that define no slope end in gables; `cut_off` cuts
+  it flat) or by extrusion (an open profile in a vertical plane, swept from
+  `start` to `end` along the plane's right-hand normal, hanging below the
+  profile by the type thickness). Concave footprints wait for a straight
+  skeleton (`ferro.roof.concave_footprint`).
+  A wall with an `attach` row `[wall, roof]` (Revit Attach Top) has its
+  top follow the roof's underside; a straight wall not under the roof
+  everywhere keeps its own top with the warning `ferro.wall.attach_outside`,
+  and a door or window that would reach above the roof is not cut
+  (`ferro.opening.too_tall`). Curved walls ignore the row for now.
+- `Ceiling` with `CeilingType`: a plan outline with holes whose underside
+  sits at level + `offset`, optionally with a `Slope`, extending up by the
+  type thickness.
+
+Roof and ceiling types report `StructureQuantities` with upward heat flow.
+Body kind tags: `roof`, `roof_type`, `ceiling`, `ceiling_type` (format 8).
+
+Wave 1 adds circulation and spatial elements (ADR 0015 §5):
+
+- **`Stair`** (`stairs`, body kind `stair`) by component: `base_offset`,
+  `top` (a `WallTop`), `runs` (each a `StairRun`: a path in plan walked
+  upwards, `width`, `location_line` `center` / `left` / `right`),
+  `landings` (`landings[i]` joins run `i` to run `i + 1`: `auto` or an
+  `outline` in plan) and `riser_count` (absent = height ÷ the type's
+  `max_riser`, rounded up). Regeneration spreads the risers over the runs
+  by length (largest remainder; a run of `r` risers has `r - 1` treads),
+  builds a waisted run (straight runs) or one block per tread (spiral
+  runs), each landing and optional stringers. Runs, landings and stringers
+  are sub-parts keyed by creation order (ADR 0015 §1), never elements.
+  **`StairType`** (`stair_type`): `max_riser`, `min_tread`, `tread_depth`,
+  `run_thickness`, `landing_thickness`, optional `stringer` {width, depth},
+  `material`. A riser above `max_riser` or a tread below `min_tread`
+  (beyond `VERTEX_TOL`) warns `ferro.stair.too_steep`; runs that overlap in
+  plan with less than 2000 mm between them fail with
+  `ferro.stair.run_overlap`.
+- **`Railing`** (`railings`, `railing`): its own `rail` (a 3D chain of
+  curves, z from the level) or a host (`Element::host_id`): a stair (the
+  run edge on `side`, `offset` inward, along the nosing line and across the
+  landings) or a floor (its outline, `offset` inward), derived each
+  regeneration, so a hosted railing follows its host and is deleted with
+  it. **`RailingType`** (`railing_type`): `height`, `top_rail_diameter`,
+  `baluster_width`, `baluster_spacing`, `material`. The top rail is a
+  faceted sweep along the rail (`algo::sweep_along_rail`, ADR 0014 §6.2);
+  square balusters stand at the spacing, one at each end of an open rail.
+- **`Room`** (`rooms`, `room`): a placement `point` on its level,
+  `base_offset`, `upper_limit` (a `WallTop`), `number`; the name is the
+  element name. The boundary is derived each regeneration, after every
+  other element, from the room-bounding elements at 1200 mm above the base
+  (half the room when lower): wall faces from the wall layout (openings do
+  not break a room), room separation lines on the same level, sections of
+  other bounding bodies (columns become islands). The region is the
+  smallest closed face of the planar arrangement of those segments around
+  the point (vertices merged within `VERTEX_TOL`). The room's body is that
+  region extruded to the upper limit; `ferro.dimensions.area` (plan),
+  `volume` and `height` are computed. The derived `bounds` rows
+  (`model::room::room_bounds`) are never saved. A room in no closed region
+  warns `ferro.room.not_enclosed`, a second room in one region
+  `ferro.room.redundant`; both keep no volume.
+  `ferro.element.room_bounding` (`Bool`) turns an element off or on;
+  default on for walls, floors, roofs, ceilings, columns, structural
+  columns and room separation lines.
+- **`RoomSeparationLine`** (`room_separation_lines`,
+  `room_separation_line`): one curve in plan on its level, drawn as a thin
+  strip; it bounds rooms like a wall.
 
 A `Material` (ADR 0004 §3) has a colour (OpenPBR `base_color`), a roughness
 (`specular_roughness`) and optional assets: `appearance` (further OpenPBR
@@ -80,7 +160,13 @@ has the data; the layers that lack it are listed. Layers thinner than
 `VERTEX_TOL` add no resistance or mass, but per-m² GWP and prices apply.
 
 `Category` is a closed Rust `enum` (adding one is a spec change). Each category
-declares its Revit `BuiltInCategory` and IFC class (chapter 6).
+declares its Revit `BuiltInCategory` and IFC class (chapter 6). Wave 1 adds
+`structural_columns`, `structural_framing`, `room_separation_lines`
+(ADR 0015 §2), `model_lines` (ADR 0014 §4) and the annotation categories
+`text_notes`, `dimensions`, `annotation_tags` (ADR 0016 §1,
+`Category::is_annotation`). The structure package also adds
+`structural_foundation` (ADR 0015 §2, Revit `OST_StructuralFoundation`,
+IFC `IfcFooting`; its bodies come with the foundation leaves).
 
 ## 3.4 Forms: where free modelling lives (D-12)
 
@@ -94,6 +180,15 @@ The designer-first workflow happens inside **`Form`** elements:
   `Rooms` …) plus parameters turns sketch geometry into BIM data. Converting a
   Form into a true system family (a real `Wall` with a location curve) is a
   separate, explicit command.
+- **Converted to Direct** (`set_geometry_source direct`, ADR 0004 §1, ADR 0030
+  §1): walls, floors, roofs, ceilings, columns, beams, foundations, stairs and
+  railings keep their current solid as a Form body; category, type, level and
+  parameters stay, and computed quantities (volume, height, a floor's area) come
+  from the solid. Elements generated from the host are converted with it, in the
+  same undo step: openings and wall foundations of a wall, railings of a stair or
+  floor. Family instances (ADR 0030 §1, family freeform editing) and MEP curves
+  are refused (`ferro.model.no_geometry`). Only plain walls and floors are
+  recognised back as parametric.
 
 This is the bridge between "design freely" and "Revit-grade data".
 
@@ -109,6 +204,30 @@ All data on elements is held in **typed parameters**, never free-form strings.
 | Scope | **Instance** or **Type** | instance / type parameter |
 | Origin | **Built-in** (defined by Ferro), **Shared** (defined in a shared parameter file, has a GUID), **Project** (user, this document only) | same |
 | Read-only | `true` when computed (e.g. `area`) | `IsReadOnly` |
+| Group | `ParameterGroup` (below) | `GroupTypeId` |
+
+**Parameter groups** (ADR 0029 §2–§3). Listed in the Properties palette's order;
+`label()` is the palette title (UI text, translated), `revit_group()` the Revit
+`GroupTypeId` used by interop. Serde tags are stable.
+
+| `ParameterGroup` | Tag | Palette label | Revit `GroupTypeId` |
+|---|---|---|---|
+| `Constraints` | `constraints` | Constraints | `Constraints` |
+| `Construction` | `construction` | Construction | `Construction` |
+| `Graphics` | `graphics` | Graphics | `Graphics` |
+| `Text` | `text` | Text | `Text` |
+| `Materials` | `materials` | Materials and Finishes | `Materials` |
+| `Dimensions` | `dimensions` | Dimensions | `Geometry` |
+| `Structural` | `structural` | Structural | `Structural` |
+| `Mep` | `mep` | Mechanical | `Mechanical` |
+| `Analysis` | `analysis` | Energy Analysis | `EnergyAnalysis` |
+| `IdentityData` | `identity_data` | Identity Data | `IdentityData` |
+| `Phasing` | `phasing` | Phasing | `Phasing` |
+| `Data` (default) | `data` | Other | `Data` |
+
+Every built-in definition has a group other than `Data`. *Phase Created* and
+*Phase Demolished* are element fields (§3.10), not parameter keys; the palette
+shows them under `Phasing`.
 
 Rules:
 
@@ -131,6 +250,25 @@ Datums are elements that other elements are constrained to.
 | `Grid` | A named vertical plane from a line / arc in plan | `Grid` |
 | `ReferencePlane` | A named infinite plane used for alignment and as a work plane host | `ReferencePlane` |
 | `WorkPlane` | The plane sketches are drawn on (hosted by a level, reference plane or face) | `SketchPlane` |
+
+Stored inputs (ADR 0015 §5; body kind tags `grid`, `reference_plane`):
+
+- `Grid { curves, extent }`: a connected chain of lines / arcs in plan
+  (one curve for a plain grid, z ignored) and an optional vertical
+  `GridExtent { bottom, top }` (elevations, mm); without it the grid spans
+  every level. The name (`Element::name`) is unique among grids; a new grid
+  without a name continues the last grid's sequence (`1, 2, 3`, `A, B, C`,
+  `Z` → `AA`), and copies are renamed the same way. Problems:
+  `ferro.grid.too_short`, `ferro.geom.loop_not_connected`,
+  `ferro.geom.degenerate` (extent top not above bottom).
+- `ReferencePlane { origin, normal, x_dir, half_size }`: unit normal and
+  unit in-plane x direction; `half_size { u, v }` is the drawn rectangle
+  (the plane is infinite). Names are unique among reference planes. Not
+  exported to IFC. Problem: `ferro.reference_plane.degenerate`.
+
+Datums have no body geometry. A change to a grid's curves or a reference
+plane's origin / directions is a move (refused when pinned); renaming is
+not.
 
 Rules:
 
@@ -166,8 +304,9 @@ a command. Geometry is derived from location + parameters + type.
   | `host` | `[host, hosted]` | `FamilyInstance.Host` / `IfcRelFillsElement` |
   | `attach` | `[attached, target]` | Attach Top/Base |
   | `bounds` | `[space, boundary]` | Room Bounding / `IfcRelSpaceBoundary` |
-  | `connect` | `[a, b]`; no geometric effect | `IfcRelConnectsElements` |
+  | `connect` | `[a, b]`; no geometric effect; between MEP elements it carries `connectors: [i, j]` (an MEP connection, §3.16) | `IfcRelConnectsElements` / `IfcRelConnectsPorts` |
   | `aggregate` | `[whole, part, …]` | `IfcRelAggregates` |
+  | `drive` | `[model curve, element]`; the element's location curve follows the `ModelCurve` (ADR 0014 §6.3) | pick lines / — |
 
   Rules: only elements with geometry take part; elements are distinct; one
   row per kind and pair (a reversed `join` is the same pair, a reversed `cut`
@@ -290,15 +429,40 @@ a command. Geometry is derived from location + parameters + type.
   element joined to a Form is sent unjoined with `ferro.revit.join_not_sent`
   (the Form sends its joined body).
 - Hosted openings use `host_id` and are deleted with their host.
+- **Model curves** (ADR 0014 §4, M7-7.11.6): a `ModelCurve` element
+  (category `model_lines`, body kind `model_curve`, `GeometrySource::Direct`,
+  no solid) holds a chain of curves end to end within `VERTEX_TOL`, open or
+  closed, planar or not, saved as `curves` (lines and arcs until
+  `NurbsCurve` / `CurveChain` land, M7-7.11.1 / M7-7.11.2). Its computed
+  `Length` is exact. A curve drawn while a Form is edited has the Form as
+  `host_id` and is deleted with it. Move, rotate, copy, mirror and delete
+  apply as to any element; a pinned model curve refuses moves, not
+  reshapes. Not exported to IFC or Revit yet (ADR 0014 §9, M7-7.11.15).
+- **Drives** (ADR 0014 §6.3): a `drive [model curve, wall]` row makes the
+  wall's location curve the model curve's single curve on the plan (z
+  ignored; a horizontal line or arc), in the transaction that creates the
+  row or edits the curve. A wall has at most one driving curve; one curve
+  may drive several walls. Editing the wall's curve directly (moving it
+  alone, `set_wall`) removes the row in the same transaction with the
+  warning `ferro.model.drive_removed`; moving curve and wall together keeps
+  it. Deleting the model curve deletes the row and the wall keeps its last
+  curve. A chain the wall cannot follow (several curves, a sloped arc, a
+  vertical line) leaves the wall as it is with the warning
+  `ferro.model.drive_unsupported`. A drive may not move a pinned wall
+  (`ferro.model.pinned`).
+- Loadable family instances are hosted per their family's `FamilyHost`; a
+  family with a host cut cuts its host like an opening (ADR 0013 §4).
 - **Groups** (later) are elements referencing members; a group is not a Form.
 
 ## 3.9 Out of scope for v1 (but reserved)
 
-Worksets, views and sheets are Revit concepts Ferro will
-need for collaboration and documentation (phases and design options landed,
-§3.10, §3.11). They are **reserved names**: do not use
-them for anything else. Documentation (views, sheets, annotation) is
-intentionally left to Revit.
+Sheets are a Revit concept Ferro may need for documentation (phases,
+design options and views landed, §3.10–§3.12; worksets landed, §3.17).
+`Sheet` is a **reserved name**: do not use it for anything else. Sheets
+and title blocks are intentionally left to Revit (views carry a scale
+since ADR 0021, §3.11). Annotation inside Ferro's own views and model
+(text notes, dimensions, annotation tags) is in scope since ADR 0016 (D-85),
+§3.14.
 
 ## 3.10 Phases (ADR 0006, D-77)
 
@@ -386,14 +550,14 @@ Its `ViewType` is one of:
 
 | `ViewType` | Revit | Cut |
 |---|---|---|
-| `view_3d` | `View3D` | optional `SectionPlane` and `SectionBox` (the box is stored, not drawn yet) |
+| `view_3d` | `View3D` | optional `SectionPlane` and `SectionBox` (the box limits the view while `section_box_active`) |
 | `plan_view` | `ViewPlan` | horizontal plane at the level + `ViewRange.cut_height` (default 1200 mm); the level is the element's `level_id` |
 | `section_view` | `ViewSection` | its `SectionPlane`, showing `depth` mm beyond it (default 10 m; the far clip is not drawn yet) |
 
 Every view carries a `ViewCamera` (eye, target, up, perspective / parallel,
 vertical field of view; mm and radians), a `DisplayStyle` (shaded, X-ray,
 wireframe, hidden line), `hidden_elements` (sorted, unique; only elements
-with geometry and levels), `hidden_tags`, an optional `phase` (none = the
+with geometry, levels and annotation, §3.14), `hidden_tags`, an optional `phase` (none = the
 last phase), a `PhaseFilter`, and a reserved `design_options` list for the
 combination shown (ADR 0006; empty until design options land). View names
 are unique (`ferro.model.duplicate_name`).
@@ -412,10 +576,30 @@ usual `not_found`, `not_a_level`, `not_a_phase`, `invalid_name`.
 options are element references: ids in memory, uids in files and in the
 change format (`model::change::visit_element_refs`). Deleting an element
 removes it from every view in the same transaction, silently. Deleting a
-level deletes its plan views (Revit behaviour). A phase used only by views
+level deletes its plan views, and deleting a view deletes its view
+annotation (Revit behaviour, §3.14). A phase used only by views
 is not *in use*: deleting it clears those views' phase (they show the last
 phase); `delete_phase` with `merge_into` moves views to the phase merged
 into, like elements.
+
+**View Control Bar fields** (ADR 0021 §3, ADR 0020 §2.6 / §2.8), all
+optional in files and set by `create_view` / `set_view` under the same
+names: `scale` (the *n* of 1 : *n*, 1 to 100 000, default 100),
+`detail_level` (coarse / medium / fine, default medium), `crop_region`
+(`CropRegion {min, max}`, mm in the view plane, plan and section views;
+`min < max` by more than `SHORT_CURVE_TOL`), `crop_view` and
+`show_crop_region` (plan and section views; on needs a region),
+`section_box_active` (3D views, default true; off keeps the box),
+`hidden_categories` (sorted, unique; `set_view` takes `hide_categories` /
+`unhide_categories`; materials, phases, views, design options and
+worksets are refused with `ferro.model.not_hideable`),
+`workset_visibility` (a list of `{workset, shown}` overrides sorted by
+workset; absent = the workset's `visible_by_default`; `set_view` replaces
+the list; a non-workset is `ferro.model.invalid_workset`) and
+`worksharing_display` (`off`, `worksets`, `checkout_status`, `owners`,
+`model_updates`). A field the view type does not have is
+`ferro.model.invalid_view`. The overrides' worksets are element
+references (uids in files); deleting a workset drops its overrides.
 
 **Phase filters** (Revit names): show all (default), show complete, show
 new, show previous + demo, show previous + new, show demo + new, no
@@ -424,14 +608,22 @@ hidden per status; future and past are always hidden. Overridden means the
 status graphics (existing grey, demolished / temporary red and dashed).
 
 **In the app** the screen shows the active view. Each change except the
-camera is one `set_view` undo step; orbiting never creates undo steps: the
-camera is written by *Save camera* or when switching to another view (only
-if it moved). A document without views shows a default 3D view held in
+camera is one `set_view` undo step; orbiting never creates undo steps (as
+in Revit): the camera is written only by *Save camera*; switching to
+another view remembers where the user left the old one as app state for the
+session and restores it on return. A document without views shows a default 3D view held in
 memory; the first view change creates it as "3D View" in the same undo
 step, so opening and looking never changes a file.
 
 **Interop.** Views are not IFC products and are not exported. They are not
 synced to Revit yet (Revit views need view family types; a later task).
+
+**App state of a View tab** (ADR 0021 §2, §4, §5): temporary hide /
+isolate (by element or category; hides add up, an isolate replaces; new
+elements join an isolate; *Apply to view* turns it into one `set_view`) and
+reveal hidden elements are never saved, never in undo and never seen by
+agents. The View Control Bar at the bottom of the Viewport tab writes view
+state through `set_view` and app state locally.
 
 ## 3.12 Design options (ADR 0006, D-32)
 
@@ -532,7 +724,259 @@ Rules:
    reference planes: `Category::is_datum`) on creation. Linked models will
    be created pinned once they exist.
 6. **Interop.** Revit: `pinned` travels in the plan's level, wall, floor,
-   opening and DirectShape operations (omitted when false); the add-in sets
+   opening, DirectShape, grid and reference plane operations (omitted when false); the add-in sets
    `Element.Pinned` (unpinning while it applies an operation); the Revit
    snapshot reports `pinned` and an import makes Ferro's pins follow
    Revit's. IFC: not exported.
+
+## 3.14 Annotation (ADR 0016, D-85)
+
+Text notes, dimensions and annotation tags belong to Ferro's own views and
+model. Sheets, title blocks and view scale stay with Revit. Annotation has
+no solid, no materials and no phases (`ferro.model.not_phased`); it can be
+pinned, hidden per view and moved like other elements.
+
+| Body | Category | Revit | Type body |
+|---|---|---|---|
+| `TextNote` (`text_note`) | `text_notes` | `TextNote` | `TextNoteType` (`text_note_type`) |
+| `Dimension` (`dimension`) | `dimensions` | `Dimension` | `DimensionType` (`dimension_type`) |
+| `AnnotationTag` (`annotation_tag`) | `annotation_tags` | `IndependentTag`, `RoomTag` | `AnnotationTagType` (`annotation_tag_type`) |
+
+**Scope.** Every annotation element has an `AnnotationScope`: `{"view": id}`
+(Revit `OwnerViewId`: shown only in that view, deleted with it) or `"model"`
+(every view; its `level_id` comes from the ADR 0012 elevation rule: the
+highest level at or below its first point). The owner view is an element
+reference (ids in memory, uids in files and changes).
+
+**Text notes.** `content` (UTF-8, `\n` line breaks, 1 to 4096 characters
+after trimming trailing whitespace), `origin` (mm), `facing` (`camera`, or
+`plane {x_dir, up}`), `align` (horizontal left / center / right, vertical
+top / middle / bottom; default top left), optional wrap `width`, up to 16
+`leaders` (`end`, optional `elbow`, `side`), `format` overrides and a
+`height` override. A `TextNoteType` holds `font` (default the bundled
+"Noto Sans"), `height`, `size_basis` (`paper`: printed mm, constant screen
+size until views have a scale, 0.5 to 100 mm; `model`: real mm, 1 mm to
+100 m), `format` (`bold`, `italic`, `underline`, `case`), `leader_arrowhead`
+(`arrow`, `dot`, `tick`, `none`) and `background`. Case is a display
+transform: `model::text_note::display_text(content, case)` gives the shown
+string (Unicode upper / lower, `title` capitalises each word); `content` is
+never rewritten. The document stores no text extent: core has no font
+metrics.
+
+**Dimensions.** `dimension_kind` (`aligned`, default; `linear` along a
+`direction`; `angular`: vertex then one point on each arm), `references`
+(`point {at}` or `element {element, anchor, at}`), `scope`, plane `normal`
+(default +Z), `offset` of the dimension line, `text_override`, `prefix`,
+`suffix`, `format` and `height` overrides. Anchors are stable names, never
+topological indices: wall `location_start`, `location_end`,
+`face_exterior`, `face_interior`, `core_exterior`, `core_interior` (points
+of the wall's start section at its base; straight walls only for faces);
+level and grid `datum`; door and window `center`, `edge_left`,
+`edge_right`. Regeneration re-reads every anchor; `at` keeps the last
+point, so a lost anchor keeps its position and warns
+`ferro.annotation.dimension_reference_lost`. Deleting a referenced element
+turns its references into points (same warning). The value is always
+derived (`Dimension::values`), shown in the project units. A
+`DimensionType` holds the text settings, `tick_mark`, `witness_gap` and
+`witness_extension`.
+
+**Annotation tags.** `tagged` (an element reference; the tag is deleted
+with it), `scope`, `head`, `facing`, `leader` with optional free `end` and
+`elbow`, `format` and `height` overrides. An `AnnotationTagType` names its
+`tagged_category`, a `label` (keys `name`, `type_name` or a parameter key
+read from the element, else its type, each with prefix and suffix), text
+settings and a `frame` (`none`, `box`, `circle`, `ellipse`). The label is
+derived, never stored; it shows `?` while every value is empty. Built-in
+keys `ferro.common.mark` (Revit `ALL_MODEL_MARK`) and
+`ferro.common.type_mark` (`ALL_MODEL_TYPE_MARK`, on the type) are the
+default labels (type mark for walls, name for rooms, mark otherwise).
+Types, materials, phases, views, design options, levels and annotation
+cannot be tagged.
+
+**Default types.** Documents start without annotation types. The first
+command that needs one creates it: text "2.5 mm", "3.5 mm", "5 mm"
+(paper) and "Model 250 mm" (model); dimensions "Linear 2.5 mm" (paper) and
+"Model 250 mm" (model); one tag type per tagged category ("Doors Tag"…).
+View annotation defaults to a paper type, model annotation to a model type.
+
+**Interop.** IFC exports no annotation by default (`IfcAnnotation` with
+`IfcTextLiteralWithExtent` when asked, ADR 0016 §7, still to build). The
+Revit plan does not send annotation yet.
+
+## 3.15 Structure: columns and beams (ADR 0015 §1, §5)
+
+Columns and beams are **Profile** elements: core bodies swept from the
+built-in section of their type. Their geometry is a regenerated cache
+(`GeometrySource::Parametric`); freezing to `Direct` works as for walls.
+
+`ProfileShape` (stable tag `shape`) is the section of a profile type, in
+its own frame (`u` across, `v` up, centred on the bounding box, mm):
+`rectangle {w, d}`, `circle {d}`, `i {h, b, tw, tf}`, `l` / `t` / `c` /
+`box {h, b, t}`, `pipe {d, t}`, `custom {outer, holes}`. A size under
+0.5 mm fails with `ferro.geom.degenerate` (e.g. a zero flange); walls that
+leave no web, opening or bore fail with `ferro.geom.invalid_profile`.
+
+| Body (kind tag) | Category | Stored inputs |
+|---|---|---|
+| `ColumnType` (`column_type`) | `columns` or `structural_columns` (the category of its columns) | `profile`, `material` |
+| `Column` (`column`) | `columns`, `structural_columns` | `location` (base point in plan), `rotation` (section about +Z, rad), `base_offset`, `top: WallTop`, `slant: Option<{top}>` (structural only: plan position of the top), `mirrored` (section reflected across its v axis; set by `mirror_elements`, ADR 0017 §1.6; omitted when false) |
+| `BeamType` (`beam_type`) | `structural_framing` | `profile`, `material` |
+| `Beam` (`beam`) | `structural_framing` | `curve` (3D line or arc, z from the level), `usage` (`BeamUsage`: `beam`), `z_justification` (`top` default, `center`, `bottom`), `y_justification` (`left`, `center` default, `right`), `rotation` (section roll, rad), `mirrored` (as for `Column`) |
+
+Rules:
+
+1. A column's base is its level + `base_offset`; its top is `WallTop`
+   (unconnected height or level + offset). Moving a level moves both; a
+   deleted level is absorbed into the offsets so the column stays where it
+   is. A top not 0.5 mm above the base fails with `ferro.column.no_height`;
+   a slanted axis flatter than 30° from horizontal fails with
+   `ferro.column.slant_too_flat`.
+2. A column type serves columns of its own category only; type names are
+   unique per category. `set_element_type` swaps a column's type within its
+   category and a beam's type among beam types.
+3. A beam's section stays upright (its `v` axis in the vertical plane of
+   the curve) and square to the curve; on a curve that is not horizontal
+   the side faces between tessellation stations may be split into
+   triangles to stay planar. A beam under 0.5 mm fails with
+   `ferro.beam.too_short`; a closed or vertical curve fails with
+   `ferro.beam.curve_unsupported` (use a structural column).
+4. Beam ends connect to columns and beams with `connect` rows
+   (`create_relationship`, ADR 0004 §5); joins and attach rows follow the
+   ADR 0015 §5 table when the kernel cuts them.
+5. Interop: IFC `IfcColumn` (`.COLUMN.`) / `IfcBeam` (`.BEAM.`) with
+   `Qto_ColumnBaseQuantities` / `Qto_BeamBaseQuantities` (Length,
+   NetVolume); grids export as one `IfcGrid` of `IfcGridAxis`. Revit:
+   columns and beams go as direct shapes of their category until the
+   add-in carries profile families (ADR 0004 §1.5 fallback); grids and
+   reference planes are native (`grid`, `reference_plane` operations).
+
+### Foundations (ADR 0015 §5, wave B)
+
+| Body (kind tag) | Category | Stored inputs |
+|---|---|---|
+| `FoundationType` (`foundation_type`) | `structural_foundation` | `foundation_kind` (`isolated`, `wall`, `slab`), `profile` (isolated: the pad in plan), `thickness`, `width` (wall: bearing footing) or `heel` / `toe` (wall: retaining footing), `structure` (slab layers), `material` |
+| `Foundation` (`foundation`) | `structural_foundation` | `foundation_kind`, `location` + `rotation` (isolated), `outline` + `holes` (slab), `offset`; the host wall of a wall foundation is `Element::host_id` |
+
+1. Every foundation hangs down from its top by its type's depth. The top of
+   an isolated footing or slab is its level + `offset`; the top of a wall
+   foundation is its wall's base + `offset`.
+2. A wall foundation follows its wall (its section is the wall's location
+   curve offset to the footing edges: lines, arcs and NURBS) and is
+   deleted with it. `width` centres a bearing footing on the wall; without
+   it the footing reaches `heel` beyond the wall's interior face and `toe`
+   beyond its exterior face.
+3. A foundation's kind is its type's; `set_element_type` swaps types of
+   the same kind only. Moves, rotations and mirrors move isolated footings
+   and slabs; a wall foundation goes with its wall. A deleted level is
+   absorbed into `offset`.
+4. A thickness, width or pad size under 0.5 mm fails with
+   `ferro.foundation.zero_size`; slab layers under 0.5 mm with
+   `ferro.floor.thin`; a wall foundation without a wall with
+   `ferro.foundation.no_host`; inputs of another kind with
+   `ferro.foundation.invalid_input`.
+5. Interop: IFC `IfcFooting` `.PAD_FOOTING.` / `.STRIP_FOOTING.` with
+   `Qto_FootingBaseQuantities`, and `IfcSlab` `.BASESLAB.` for a slab
+   (ADR 0015 §3). Revit: direct shapes of `OST_StructuralFoundation` until
+   the add-in creates isolated footings, `WallFoundation`s and foundation
+   slabs (ADR 0004 §1.5 fallback).
+
+## 3.16 MEP: connectors, curves, fittings, systems (ADR 0019)
+
+| Body (`kind`) | Categories | Holds |
+|---|---|---|
+| `MepCurve` (`mep_curve`) | `pipe_curves`, `flex_pipe_curves`, `duct_curves`, `flex_duct_curves`, `cable_trays`, `conduits` | `curve` (the centre line between the two nodes, model coordinates: a `Line`; flex: an interpolated NURBS curve or a line), `size` (`MepSize`: `{diameter}` \| `{width, height}` \| `{oval: {width, height}}`, mm; pipes and conduits the nominal size), `system_type`, `horizontal_justification`, `vertical_justification` (what the drawn points were, applied by `create_<noun>`), `roll` (rad); type = `Element::type_id` |
+| `MepCurveType` (`mep_curve_type`) | the six curve categories | `shape`, `segments` (`{material, schedule, sizes: [{nominal, inner, outer}], min, max}`), `routing` (`elbow`, `junction` + `junction_kind`, `cross`, `transition`, `union`, `cap`: ordered `{family_type, min, max}`), `material`, `default_size`, `standard`, `insulation`, `lining`, `thickness` (trays) |
+| `MepSystemType` (`mep_system_type`) | `piping_systems`, `duct_systems`, `electrical_systems` | `classification` (`SystemClassification`), `abbreviation`, `material` (system colour), `ifc_predefined` |
+| `MepSystem` (`mep_system`) | the system categories | `seeds`, `base_equipment`; type = `Element::type_id`; members derived |
+
+Rules:
+
+1. **Connectors are derived** (`model::mep::connectors_of`): an MEP curve has
+   connector 0 at its effective start pointing back along it and 1 at its
+   effective end; a family instance has its definition's `mep` connectors
+   placed by its transform. Two connectors may connect when domain, shape
+   and size (rectangles also swapped) match within `VERTEX_TOL`, origins
+   coincide and directions are opposite within `ANGLE_TOL`; a curve end may
+   also join a fitting connector on the curve's line. Otherwise
+   `ferro.mep.cannot_connect` names the failing rule.
+2. **Connections are `connect` rows with `connectors`** and the only stored
+   connectivity; a connector is in at most one row
+   (`ferro.mep.connector_in_use`), an index must exist
+   (`ferro.mep.not_a_connector`). Rows change no geometry except that a
+   curve end joined to a fitting, accessory or equipment connector on its
+   line ends there (the effective end); one off the line warns
+   `ferro.mep.connection_broken` and keeps the drawn end.
+3. **Sizes** snap up to the type's listed sizes (`ferro.mep.size_rounded`,
+   stored rounded); above the largest or under 0.5 mm fails
+   `ferro.mep.size_out_of_range`; a shape the type does not have, or a rigid
+   curve that is not a line, fails `ferro.mep.invalid_curve`; effective ends
+   closer than 0.5 mm or reversed fail `ferro.mep.curve_too_short`.
+4. **Fittings are family instances** of the fitting categories, placed by
+   the command that changed the curves (never by regeneration): elbow at the
+   angle between two curves, transition between two sizes in line (larger
+   first), tee where a curve ends on another (the in-line pair is the main),
+   cross for two in-line pairs, none for two curves of one size in line (a
+   direct row), and a `ferro.mep.no_fitting` warning (the command still
+   commits) when no routing rule fits or the family cannot make the angle;
+   five curves at a node warn `ferro.mep.too_many_connections`. The
+   built-in fitting families (`Ferro Pipe Elbow` …, 30 for pipe, round duct,
+   rectangular duct, cable tray and conduit × elbow, tee, cross,
+   transition, union, cap) are face-based families placed without a host,
+   compiled into core from `library/standard/mep/`.
+5. **Follow**: moving or editing an MEP curve moves the fittings at its
+   moved ends, stretches the curves beyond them and re-resolves those nodes
+   keeping fittings of the same type; a moved fitting stretches its curves.
+   One level deep, one transaction.
+6. **Systems**: membership is derived by walking MEP connections from the
+   seeds through curves, fittings and accessories, stopping at equipment
+   that is not a seed; an element reached by two systems belongs to the
+   lower uid (`ferro.mep.systems_overlap`); a system without seeds warns
+   `ferro.mep.system_empty`; a member curve of another system type warns
+   `ferro.mep.classification_mismatch`.
+7. **Parameters** (`ferro.mep.*`, `model::mep::keys`): insulation and
+   lining thickness / material are stored on curves (`set_<noun>`); a
+   fitting stores its sizes and `ferro.mep.angle`. Length, slope and offsets
+   are computed on read.
+
+## 3.17 Worksets (ADR 0020 §2, phase 1)
+
+A user `Workset` is an element of category `worksets` (Revit user
+workset; Revit has no category for it, `WorksetTable`) with body
+`{order, visible_by_default, is_default}`; its name is the element's
+`name`, unique ignoring case. Every element belongs to exactly one
+workset, derived by `model::workset::workset_of` (`WorksetRef`):
+
+| `WorksetKind` | Elements | Stored |
+|---|---|---|
+| `view` | a `View` and its view-scope annotation ("View: <name>") | no |
+| `family` | a `Family` and its `FamilyType`s ("Family: <name>") | no |
+| `standards` | other types, materials, phases, option sets and options, worksets ("Project Standards") | no |
+| `user` | everything else | `Element.workset` (a uid in files) |
+
+Rules:
+
+1. A document without worksets carries no workset data. The first
+   `create_workset` makes it workshared: that workset is the default and
+   takes every element that takes a user workset, in the same transaction.
+2. At every commit (`Transaction::finish`), an element that takes a user
+   workset and has none goes to the default workset; a derived one carries
+   none; a reference to a missing workset fails with
+   `ferro.model.invalid_workset`.
+3. Exactly one workset is the default (`set_workset {is_default: true}`
+   moves it). `delete_workset {move_to}` moves its elements first.
+4. The **active workset** is per user, app state: the session runs a
+   creating command with `Session::execute_in_workset`, which records the
+   command and the `set_element_workset` it implies as one journal entry
+   and undo step, so a replay lands the same. Agents and scripts pass
+   `workset` on creating commands (`ferro_tools::with_default_workset`
+   applies the app's active workset when they do not). Copies go to the
+   active workset, not the source's.
+5. Visibility: a workset is shown in a view unless the view's
+   `workset_visibility` hides it or, without an override, its
+   `visible_by_default` is false (§3.11). Hidden worksets are not drawn,
+   picked or snapped to; *Reveal hidden elements* shows them.
+
+Commands: `create_workset`, `set_workset`, `delete_workset`,
+`set_element_workset`; query `list_worksets`; `get_element` adds `workset`
+and `workset_ref` in a workshared document. Ownership, central models and
+open / closed worksets are phase 2 (ADR 0020 §3, §4).

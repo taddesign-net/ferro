@@ -142,6 +142,7 @@ impl<'a> Transaction<'a> {
             params: BTreeMap::new(),
             body,
             pinned,
+            workset: None,
         });
         Ok(id)
     }
@@ -153,6 +154,7 @@ impl<'a> Transaction<'a> {
         e.id = self.work.alloc_id();
         e.uid = self.ids.next_uid();
         e.pinned = false;
+        e.workset = None;
         let new = e.id;
         self.work.put(e);
         Ok(new)
@@ -184,7 +186,31 @@ impl<'a> Transaction<'a> {
             kind,
             elements,
             phase,
+            connectors: None,
         };
+        self.put_relationship(r)
+    }
+
+    /// Add an MEP connection row (ADR 0019 §5): a `connect` row joining
+    /// connector `ia` of `a` to connector `ib` of `b`. Fails with the codes
+    /// of [`Relationship::validate`].
+    pub fn add_connection(
+        &mut self,
+        a: ElementId,
+        ia: u32,
+        b: ElementId,
+        ib: u32,
+    ) -> Result<Uid, CommandError> {
+        let r = Relationship {
+            uid: self.ids.next_uid(),
+            kind: RelationshipKind::Connect,
+            elements: vec![a, b],
+            phase: None,
+            connectors: Some([ia, ib]),
+        };
+        if let Err((code, m)) = crate::model::mep::check_connection(&r, &self.work, true) {
+            return Err(CommandError::new(code, m).on(a));
+        }
         self.put_relationship(r)
     }
 
@@ -215,13 +241,36 @@ impl<'a> Transaction<'a> {
     }
 
     /// Delete an element. Hosted elements (doors, windows) are deleted with
-    /// their host, plan views with their level; the element leaves every
+    /// their host, plan views with their level, view annotation with its
+    /// view and annotation tags with their tagged element; dimension
+    /// references to it become points (a `dimension_reference_lost`
+    /// warning); the element leaves every
     /// view's hidden list (and a deleted phase every view's phase) silently;
     /// other references are cleared and reported as warnings.
     /// Deleting a type that is still used fails with `ferro.model.type_in_use`,
     /// a phase that is still used with `ferro.model.phase_in_use`.
     pub fn delete(&mut self, id: ElementId) -> Result<(), CommandError> {
         let target = self.element(id)?.clone();
+        // A family type goes with its instances, a family with its types
+        // (ADR 0013 §7.3, Revit delete type).
+        let family_users: Vec<ElementId> = match &target.body {
+            ElementBody::FamilyType(_) => self
+                .work
+                .elements()
+                .filter(|e| e.type_id == Some(id) && e.as_family_instance().is_some())
+                .map(|e| e.id)
+                .collect(),
+            ElementBody::Family(_) => crate::model::family_type::types_of(&self.work, id)
+                .iter()
+                .map(|e| e.id)
+                .collect(),
+            _ => Vec::new(),
+        };
+        for u in family_users {
+            if self.work.contains(u) {
+                self.delete(u)?;
+            }
+        }
         if target.is_definition() {
             if let Some(user) = self
                 .work
@@ -274,6 +323,8 @@ impl<'a> Transaction<'a> {
                             if matches!(v.view_type, ViewType::PlanView { .. })))
             })
             .map(|e| e.id)
+            .chain(crate::model::text_note::view_annotation(&self.work, id))
+            .chain(crate::model::annotation_tag::tags_of(&self.work, id))
             .collect();
         for h in hosted {
             if self.work.contains(h) {
@@ -282,11 +333,15 @@ impl<'a> Transaction<'a> {
         }
         self.work.remove(id);
         self.forget_in_views(id);
+        super::mep_commands::forget_deleted(self, id)?;
+        self.detach_dimensions(id);
         let elevation = target.as_level().map(|l| l.elevation.mm());
         for other in self.work.element_ids() {
             let e = self.work.get(other).expect("listed");
             let top_ref = matches!(&e.body, ElementBody::Wall(w)
-                if matches!(w.top, WallTop::Level { level, .. } if level == id));
+                if matches!(w.top, WallTop::Level { level, .. } if level == id))
+                || crate::model::stair::top_refers_to(&e.body, id)
+                || crate::model::column::column_top_refers_to(&e.body, id);
             if e.level_id == Some(id) || top_ref {
                 let mut e = e.clone();
                 // Keep walls where they are: resolve heights before the
@@ -315,10 +370,17 @@ impl<'a> Transaction<'a> {
                     };
                     e.body = ElementBody::Wall(w);
                 }
+                if let Some(z) = elevation {
+                    crate::model::column::release_level(&self.work, &mut e, id, z);
+                    crate::model::foundation::release_level(&mut e, id, z);
+                }
                 if let (ElementBody::Floor(f), Some(z), true) =
                     (&mut e.body, elevation, e.level_id == Some(id))
                 {
                     f.offset = crate::math::Length::from_mm(z + f.offset.mm());
+                }
+                if let Some(z) = elevation {
+                    crate::model::stair::keep_in_place(&self.work, &mut e, id, z);
                 }
                 if e.level_id == Some(id) {
                     e.level_id = None;
@@ -334,6 +396,65 @@ impl<'a> Transaction<'a> {
         Ok(())
     }
 
+    /// Turn every dimension reference to deleted `id` into a point at its
+    /// last position, with a `ferro.annotation.dimension_reference_lost`
+    /// warning per dimension (ADR 0016 §5).
+    fn detach_dimensions(&mut self, id: ElementId) {
+        use crate::model::dimension::{detach, dimensions_referencing};
+        for d in dimensions_referencing(&self.work, id) {
+            let Some(mut e) = self.work.get(d).cloned() else {
+                continue;
+            };
+            if let ElementBody::Dimension(dim) = &e.body {
+                e.body = ElementBody::Dimension(detach(dim, id));
+                self.warnings.push(Failure::warning(
+                    "ferro.annotation.dimension_reference_lost",
+                    format!(
+                        "{} keeps the last position of deleted {id} as a point",
+                        e.label()
+                    ),
+                    vec![d],
+                ));
+                self.work.put(e);
+            }
+        }
+    }
+
+    /// Step 2b of `finish`: dimensions re-read their element anchors
+    /// (ADR 0016 §5). A reference that is lost in this transaction (or on a
+    /// dimension this transaction made) keeps its last point and is
+    /// reported as a `ferro.annotation.dimension_reference_lost` warning.
+    fn refresh_dimensions(&mut self, pre: &DocumentChanged) {
+        use crate::model::dimension::refresh;
+        if self.work.by_category(Category::Dimensions).next().is_none() {
+            return;
+        }
+        let (changed, lost) = refresh(&self.work);
+        for (id, d) in changed {
+            if let Some(mut e) = self.work.get(id).cloned() {
+                e.body = ElementBody::Dimension(d);
+                self.work.put(e);
+            }
+        }
+        if lost.is_empty() {
+            return;
+        }
+        let before = refresh(&self.base).1;
+        for l in lost {
+            let fresh = pre.added.contains(&l.dimension) || pre.modified.contains(&l.dimension);
+            if fresh || !before.contains(&l) {
+                self.warnings.push(Failure::warning(
+                    "ferro.annotation.dimension_reference_lost",
+                    format!(
+                        "dimension {} lost its reference {} of {}; it keeps the last position",
+                        l.dimension, l.anchor, l.element
+                    ),
+                    vec![l.dimension, l.element],
+                ));
+            }
+        }
+    }
+
     /// Remove a deleted element from every view: hidden lists, the
     /// reserved design-option list and the view phase (a view whose phase
     /// is deleted shows the last phase). No dangling references remain.
@@ -343,7 +464,10 @@ impl<'a> Transaction<'a> {
             .elements()
             .filter(|e| {
                 e.as_view().is_some_and(|v| {
-                    v.phase == Some(id) || v.hides(id) || v.design_options.contains(&id)
+                    v.phase == Some(id)
+                        || v.hides(id)
+                        || v.design_options.contains(&id)
+                        || v.workset_visibility.iter().any(|o| o.workset == id)
                 })
             })
             .map(|e| e.id)
@@ -353,6 +477,7 @@ impl<'a> Transaction<'a> {
                 if let ElementBody::View(v) = &mut e.body {
                     v.hidden_elements.retain(|h| *h != id);
                     v.design_options.retain(|h| *h != id);
+                    v.workset_visibility.retain(|o| o.workset != id);
                     if v.phase == Some(id) {
                         v.phase = None;
                     }
@@ -397,6 +522,43 @@ impl<'a> Transaction<'a> {
         }
     }
 
+    /// Step 0b of `finish` (ADR 0020 §2.3): in a workshared document every
+    /// element that takes a user workset and has none goes to the default
+    /// workset; elements that take a derived workset carry none. A
+    /// reference to something that is not a workset fails with
+    /// `ferro.model.invalid_workset`. Without worksets no element may have
+    /// one.
+    fn settle_worksets(&mut self) -> Result<(), CommandError> {
+        use crate::model::workset::takes_user_workset;
+        let default = self.work.default_workset();
+        let mut fix: Vec<(ElementId, Option<ElementId>)> = Vec::new();
+        for e in self.work.elements() {
+            let wanted = match (takes_user_workset(e), e.workset, default) {
+                (false, None, _) | (true, None, None) => continue,
+                (false, Some(_), _) => None,
+                (true, None, Some(d)) => Some(d),
+                (true, Some(w), _) => {
+                    if self.work.get(w).and_then(|x| x.as_workset()).is_none() {
+                        return Err(CommandError::new(
+                            "ferro.model.invalid_workset",
+                            format!("{} names {w}, which is not a workset", e.label()),
+                        )
+                        .on(e.id));
+                    }
+                    continue;
+                }
+            };
+            fix.push((e.id, wanted));
+        }
+        for (id, w) in fix {
+            if let Some(mut e) = self.work.get(id).cloned() {
+                e.workset = w;
+                self.work.put(e);
+            }
+        }
+        Ok(())
+    }
+
     pub fn warn(&mut self, f: Failure) {
         self.warnings.push(f);
     }
@@ -436,6 +598,9 @@ impl<'a> Transaction<'a> {
         if !errors.is_empty() {
             return Err(errors);
         }
+        if let Err(e) = self.settle_worksets() {
+            return Err(vec![e.into_failure()]);
+        }
 
         // 1. Levels whose elevation changed move their dependent Forms.
         let mut level_moves: Vec<(ElementId, f64)> = Vec::new();
@@ -469,6 +634,13 @@ impl<'a> Transaction<'a> {
             }
         }
 
+        // 1b. Drives (ADR 0014 §6.3): driven walls follow their model curve,
+        // or lose the row when their curve was edited directly.
+        let drive_errors = self.apply_drives();
+        if !drive_errors.is_empty() {
+            return Err(drive_errors);
+        }
+
         // 2. Derived BIM geometry (walls, floors, openings).
         let pre = DocumentChanged::between(&self.name, &self.base, &self.work);
         let bim_touched = pre
@@ -478,7 +650,15 @@ impl<'a> Transaction<'a> {
             .filter_map(|id| self.work.get(*id))
             .chain(pre.deleted.iter().filter_map(|id| self.base.get(*id)))
             .any(generate::affects_bim);
-        if bim_touched || self.cuts_touched(&pre) {
+        let touched: Vec<ElementId> = pre
+            .added
+            .iter()
+            .chain(&pre.modified)
+            .chain(&pre.deleted)
+            .copied()
+            .collect();
+        let family_hosts_touched = crate::model::family_instance::hosts_any(&self.work, &touched);
+        if bim_touched || family_hosts_touched || self.cuts_touched(&pre) {
             let regen = generate::regenerate_cached(
                 &self.work,
                 self.kernel.as_deref(),
@@ -488,6 +668,13 @@ impl<'a> Transaction<'a> {
                 if let Some(e) = self.work.get(id) {
                     let mut e = e.clone();
                     generate::set_geometry(&mut e, body);
+                    self.work.put(e);
+                }
+            }
+            for (id, p) in regen.locations {
+                if let Some(e) = self.work.get(id) {
+                    let mut e = e.clone();
+                    generate::set_instance_location(&mut e, p);
                     self.work.put(e);
                 }
             }
@@ -511,7 +698,8 @@ impl<'a> Transaction<'a> {
             for issue in regen.issues {
                 // A wall or opening placed in this very transaction that
                 // does not fit is an error, not a warning.
-                let fresh = pre.added.contains(&issue.element);
+                let fresh =
+                    pre.added.contains(&issue.element) && !generate::stays_warning(issue.code);
                 let f = if issue.is_error || fresh {
                     Failure::error(issue.code, issue.message, vec![issue.element])
                 } else {
@@ -525,6 +713,8 @@ impl<'a> Transaction<'a> {
             }
         }
 
+        self.refresh_dimensions(&pre);
+
         // 3. Computed parameters and validation of changed elements.
         let changed = DocumentChanged::between(&self.name, &self.base, &self.work);
         for id in changed.added.iter().chain(&changed.modified) {
@@ -532,6 +722,12 @@ impl<'a> Transaction<'a> {
                 continue;
             };
             let mut e = e.clone();
+            if let ElementBody::ModelCurve(m) = &e.body {
+                if let Err(err) = m.validate() {
+                    errors.push(Failure::error(err.code(), err.to_string(), vec![*id]));
+                    continue;
+                }
+            }
             if let ElementBody::Form(f) = &e.body {
                 if let Err(err) = f.body.validate() {
                     errors.push(Failure::error(err.code(), err.to_string(), vec![*id]));
@@ -618,8 +814,9 @@ impl<'a> Transaction<'a> {
     /// row (cutter or target, before or after) was added, changed or
     /// deleted.
     fn cuts_touched(&self, pre: &DocumentChanged) -> bool {
-        // `cut` and `join` rows (M5-5.2) both reshape at regeneration.
-        let is_cut = |r: &&Relationship| r.kind.shapes_geometry();
+        // `cut` and `join` rows (M5-5.2) both reshape at regeneration, and
+        // MEP connections move curve ends (ADR 0019 §7.4).
+        let is_cut = |r: &&Relationship| r.kind.shapes_geometry() || r.connectors.is_some();
         let rows: Vec<&Relationship> = self
             .base
             .relationships()
@@ -741,6 +938,56 @@ impl<'a> Transaction<'a> {
 
     /// Computed dimensions of walls and floors, parametric or direct
     /// (ADR 0004 §1: quantities come from the solid for every category).
+    /// Step 1b of `finish`: apply `model::model_curve::drive_updates`.
+    /// A drive may not move a wall pinned when the transaction began
+    /// (ADR 0008 §2): one `ferro.model.pinned` error each.
+    fn apply_drives(&mut self) -> Vec<Failure> {
+        use crate::model::model_curve::drive_updates;
+        let u = drive_updates(&self.base, &self.work);
+        let pinned: Vec<Failure> = u
+            .walls
+            .iter()
+            .filter(|(w, _)| self.base.get(*w).is_some_and(|e| e.pinned))
+            .map(|(w, _)| {
+                Failure::error(
+                    "ferro.model.pinned",
+                    format!("{w} is pinned: unpin it before its model curve moves it"),
+                    vec![*w],
+                )
+            })
+            .collect();
+        if !pinned.is_empty() {
+            return pinned;
+        }
+        for (uid, driven) in u.removed {
+            self.work.remove_relationship(uid);
+            self.warnings.push(Failure::warning(
+                "ferro.model.drive_removed",
+                format!(
+                    "{driven}'s curve was edited directly, so its model curve no longer drives it"
+                ),
+                vec![driven],
+            ));
+        }
+        for (driven, curve) in u.walls {
+            if let Some(e) = self.work.get(driven) {
+                let mut e = e.clone();
+                if let ElementBody::Wall(w) = &mut e.body {
+                    w.curve = curve;
+                }
+                self.work.put(e);
+            }
+        }
+        for (driven, why) in u.unsupported {
+            self.warnings.push(Failure::warning(
+                "ferro.model.drive_unsupported",
+                format!("{driven} keeps its last curve: {why}"),
+                vec![driven],
+            ));
+        }
+        Vec::new()
+    }
+
     fn bim_params(&self, e: &mut Element) {
         let snapshot = e.clone();
         let mut out: Vec<(&str, ParamValue)> = Vec::new();
@@ -756,10 +1003,30 @@ impl<'a> Transaction<'a> {
                 }
                 set(keys::VOLUME, ParamValue::Volume(body_volume(&w.geometry)));
             }
+            ElementBody::ModelCurve(m) => {
+                set(keys::LENGTH, ParamValue::Length(len(m.length())));
+            }
             ElementBody::Floor(f) => {
                 let t = generate::floor_structure(&self.work, &snapshot).thickness();
                 set(keys::THICKNESS, ParamValue::Length(len(t)));
                 let v = body_volume(&f.geometry);
+                set(keys::VOLUME, ParamValue::Volume(v));
+                if t > 0.0 {
+                    set(keys::AREA, ParamValue::Area(v / t));
+                }
+            }
+            ElementBody::Roof(r) => {
+                let t = crate::model::roof::roof_structure(&self.work, &snapshot).thickness();
+                set(keys::THICKNESS, ParamValue::Length(len(t)));
+                set(keys::VOLUME, ParamValue::Volume(body_volume(&r.geometry)));
+                if let Some(bb) = r.geometry.bounding_box() {
+                    set(keys::HEIGHT, ParamValue::Length(len(bb.max.z - bb.min.z)));
+                }
+            }
+            ElementBody::Ceiling(c) => {
+                let t = crate::model::ceiling::ceiling_structure(&self.work, &snapshot).thickness();
+                set(keys::THICKNESS, ParamValue::Length(len(t)));
+                let v = body_volume(&c.geometry);
                 set(keys::VOLUME, ParamValue::Volume(v));
                 if t > 0.0 {
                     set(keys::AREA, ParamValue::Area(v / t));
@@ -798,6 +1065,11 @@ impl<'a> Transaction<'a> {
                         .filter_map(|fid| b.face_area(fid).ok())
                         .sum();
                     set(keys::AREA, ParamValue::Area(up));
+                }
+            }
+            ElementBody::Stair(_) | ElementBody::Railing(_) | ElementBody::Room(_) => {
+                for (k, v) in crate::model::stair::circulation_params(&self.work, &snapshot) {
+                    set(k, v);
                 }
             }
             _ => {}

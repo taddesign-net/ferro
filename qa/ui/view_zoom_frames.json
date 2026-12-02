@@ -1,0 +1,117 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "00"
+  },
+  {
+   "do": "scroll",
+   "dy": 300,
+   "at": [
+    600,
+    500
+   ],
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-0"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-1"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-2"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-3"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-4"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-wheel-5"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "pinch",
+   "factor": 0.3,
+   "at": [
+    600,
+    500
+   ],
+   "frames": 12,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "02-pinch-0"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-pinch-1"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-pinch-2"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "scroll",
+   "dy": -200,
+   "at": [
+    700,
+    450
+   ],
+   "trackpad": true,
+   "frames": 10,
+   "settle": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "03-pan-0"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-pan-1"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-pan-2"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

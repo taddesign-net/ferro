@@ -5,7 +5,7 @@ document. Identity belongs to elements (chapter 3). The layering is:
 
 ```
 math     Point2, Point3, Vec2, Vec3, UnitVec3, Transform, BoundingBox3, tol
-geom     Plane, Line, Arc, (Ellipse, NurbsCurve later), Curve, CurveLoop, Profile
+geom     Plane, Line, Arc, NurbsCurve, Curve, CurveChain, CurveLoop, Profile
 topo     Vertex, HalfEdge, Edge, Loop, Face, Shell, Solid   (half-edge B-rep)
 algo     intersect, distance, project, offset, triangulate, boolean, extrude ...
 ```
@@ -65,8 +65,10 @@ text and hatches, and which way "counter-clockwise" is. Revit's `Plane` has
   `to_local(p) -> Point2`, `to_world(uv) -> Point3`.
 
 A **`WorkPlane`** is an *element* (chapter 3) that owns a `Plane` and a name, and
-may be hosted by a level, a reference plane or a face. Sketching tools always
-draw on the active work plane. Revit: `SketchPlane`.
+may be hosted by a level, a reference plane or a face. Revit: `SketchPlane`.
+Sketching tools draw on an inferred `DrawPlane` (app state, ADR 0012); they
+use a `WorkPlane` when the user sets one or the method is Revit-classic, and
+never create one as a side effect.
 
 ## 2.4 Curves (D-09)
 
@@ -77,8 +79,7 @@ live only inside algorithms).
 |---|---|---|
 | `Line` | start, end | `Line.CreateBound` |
 | `Arc` | plane (frame), radius, start angle, end angle | `Arc` |
-| `Ellipse` (later) | plane, two radii, angles | `Ellipse` |
-| `NurbsCurve` (later) | degree, control points, weights, knots | `NurbSpline` |
+| `NurbsCurve` | degree (1–11), control points, weights (> 0, omitted when all 1), full clamped knot vector (ADR 0014) | `NurbSpline` |
 | `Curve` | `enum` over the above | `Curve` |
 
 Common interface (trait `CurveGeom`):
@@ -89,12 +90,21 @@ Common interface (trait `CurveGeom`):
 - `closest_param(p) -> f64`, `reversed()`, `transformed(&Transform)`,
   `split_at(t) -> (Curve, Curve)`, `bounding_box()`
 
-A **circle** is an `Arc` whose sweep is 2π, and `is_closed()` is true.
+A **circle** is an `Arc` whose sweep is 2π, and `is_closed()` is true. An
+**ellipse** (and any conic) is an exact rational quadratic `NurbsCurve`; there
+is no `Ellipse` variant yet (ADR 0014 §1.4). Every curve has `to_nurbs()`,
+`derivatives_at`, `curvature_at` and `tessellate_with(&TessellationSpec)`
+(ADR 0014 §1.6, §2). Curve algorithms (interpolate, intersect, trim, fillet,
+blend, offset, rebuild, divide) are core `algo` modules; surface algorithms
+are behind `Kernel` (ADR 0014 §3, §5).
 
 ## 2.5 Curve loops and profiles (D-10)
 
-- `CurveLoop`: an ordered list of curves where each `end()` meets the next
-  `start()` within `VERTEX_TOL`. `is_closed()`, `is_planar()`, `plane()`,
+- `CurveChain`: an ordered list of curves where each `end()` meets the next
+  `start()` within `VERTEX_TOL`, open or closed, planar or not (Rhino
+  polycurve; ADR 0014). A polyline is a chain of `Line`s.
+- `CurveLoop`: a closed `CurveChain`; it may be non-planar (ADR 0014), a
+  `Profile`'s loops may not. `is_closed()`, `is_planar()`, `plane()`,
   `orientation(&Plane) -> Orientation::{CounterClockwise, Clockwise}`.
   Revit: `CurveLoop`.
 - `Profile`: one **outer** loop (counter-clockwise about the plane normal) and
@@ -121,6 +131,7 @@ Solids and editable geometry use a **half-edge boundary representation**:
 | `Edge` | A pair of twin half-edges (geometry: `Curve`) |
 | `Loop` | A closed cycle of half-edges bounding a face (outer or hole) |
 | `Face` | One outer loop + hole loops (geometry: `Surface`; `Plane` or `Cylinder` in v1) |
+| `CurveEdge` | A run of edges that facet one exact curve (an `Arc` today), picked, snapped and dimensioned as one edge (ADR 0030 amendment 2) |
 | `Shell` | A connected set of faces |
 | `Solid` | One or more closed shells |
 
@@ -145,7 +156,21 @@ Rules:
    v1 supports **`Plane` and `Cylinder`** (curved walls, round columns, barrel
    vaults, from extruded arcs) exactly. NURBS and SubD surfaces plug in later
    behind the same trait without changing the topology (D-39).
-4. Revit exposes the same structure read-only (`Solid` → `Face` → `EdgeArrayArray`
+4. Edges are straight; an arc drawn on a face is faceted (`Curve::tessellate`, or
+   the tool's segment count) and kept with its exact curve as one `CurveEdge` in
+   `Body.curve_edges` (file key `curve_edges`, omitted when empty; added in
+   format 11, so an older build refuses the file rather than dropping the arcs). A rebuild
+   keeps a `CurveEdge` while all its edges survive; a rigid move of all its
+   vertices moves its curve, any other move makes its edges plain. An imprint
+   that cuts one splits it into sub-arcs, reported in `Lineage`
+   (`curve_edges_created` with the parent, `curve_edges_deleted`). Push/Pull
+   copies a `CurveEdge` on the pushed face's boundary to the new boundary as one
+   `CurveEdge` translated by the pull vector (`curve_edges_created` names the
+   source); a stretch moves it rigidly.
+   `Body::validate()` checks its edges are contiguous and its vertices lie on the
+   curve within `VERTEX_TOL` plus the facet chord's sagitta (a vertex cut into a
+   facet sits on the chord).
+5. Revit exposes the same structure read-only (`Solid` → `Face` → `EdgeArrayArray`
    → `Edge`), which makes export straightforward.
 
 ## 2.7 Algorithms
@@ -163,6 +188,15 @@ Naming rules are in chapter 5. Examples:
 | `algo::push_pull` | `push_pull_face(&mut Solid, FaceId, Length) -> Result<(), GeomError>` |
 | `algo::boolean` | `boolean_union(&Solid, &Solid) -> Result<Solid, GeomError>` |
 | `algo::triangulate` | `triangulate_face(&Solid, FaceId) -> Mesh` |
+
+Curve algorithms live in core too (ADR 0014 §3): `algo::{interpolate,
+construct, divide, intersect, split, trim, extend, merge, fillet, chamfer,
+blend, offset, rebuild}`, e.g. `intersect_curve_curve(&Curve, &Curve) ->
+Vec<CurveIntersection>` (`Crossing` / `Tangent` / `Overlap`) and
+`offset_curve(&Curve, f64, &Plane, fit_tol) -> Result<Offset, GeomError>`.
+Approximating ones take an explicit `fit_tol` and report the deviation they
+reached. `algo::bounded_area` returns the smallest area bounded by planar
+curves around a point, with its islands as holes (ADR 0012 `floor.pick_walls`).
 
 Intersections return an explicit enum, never a magic value:
 

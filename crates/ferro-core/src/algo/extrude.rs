@@ -90,6 +90,12 @@ pub fn extrude_profile(
                         Some(g),
                     )
                 }
+                Curve::Nurbs(_) => {
+                    let g = *groups
+                        .entry(segs[i].curve)
+                        .or_insert_with(|| body.alloc_smooth_group());
+                    (None, Some(g))
+                }
                 Curve::Line(_) => (None, None),
             };
             side_specs.push(FaceSpec {

@@ -46,6 +46,9 @@ pub struct Server {
     /// The headless run, for `cancel_python` from another thread (clone it
     /// before a call that runs a script).
     pub runs: crate::python::RunControl,
+    /// Family library folders for `list_library_families` and
+    /// `load_family {library}` (default `ferro_io::library_sources()`).
+    pub library: Vec<ferro_io::LibraryRoot>,
 }
 
 impl Server {
@@ -62,6 +65,7 @@ impl Server {
                 .unwrap_or(true),
             python: crate::python::PythonConfig::from_env(),
             runs: crate::python::RunControl::new(),
+            library: ferro_io::library_sources(),
         }
     }
 
@@ -72,6 +76,13 @@ impl Server {
             use_link: false,
             ..Server::new()
         }
+    }
+
+    /// The [`Server::library`] folders in `load_family` lookup order: user first.
+    fn library_roots(&self) -> Vec<PathBuf> {
+        let mut roots = self.library.clone();
+        roots.sort_by_key(|r| r.source != ferro_io::LibrarySource::User);
+        roots.into_iter().map(|r| r.path).collect()
     }
 
     /// Execution context for the next call: this server's actor, now.
@@ -127,6 +138,22 @@ impl Server {
         if name == crate::python::CANCEL_TOOL {
             return self.runs.cancel(&self.agent);
         }
+        if name == "list_library_families" {
+            return ferro_tools::list_library_families(self.session.doc(), args, &self.library)
+                .or_else(err);
+        }
+        let read;
+        let args = if name == "load_family" {
+            match ferro_io::resolve_load_family(args, &self.library_roots()) {
+                Ok(v) => {
+                    read = v;
+                    &read
+                }
+                Err(e) => return Err(io_failure(&e)),
+            }
+        } else {
+            args
+        };
         if let Some(r) = ferro_tools::call(&mut self.session, &ctx, name, args) {
             return r;
         }

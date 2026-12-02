@@ -71,6 +71,77 @@ pub enum ElementBody {
     /// A design option: a layer of changes over the shared model (category
     /// `DesignOptions`, hosted by its option set; ADR 0006).
     DesignOption(super::design_option::DesignOption),
+    /// A loaded family: its definition and type catalog (ADR 0013).
+    /// Boxed: a definition is much larger than other bodies.
+    Family(Box<super::family::Family>),
+    /// A type of a loaded family (Revit `FamilySymbol`).
+    FamilyType(super::family_type::FamilyType),
+    /// A placed family type (Revit `FamilyInstance`).
+    FamilyInstance(super::family_instance::FamilyInstance),
+    /// A column type: profile and material (ADR 0015 §5).
+    ColumnType(super::column::ColumnType),
+    /// An architectural or structural column (ADR 0015 §5).
+    Column(super::column::Column),
+    /// A beam type: profile and material (ADR 0015 §5).
+    BeamType(super::beam::BeamType),
+    /// A beam along a 3D line or arc (ADR 0015 §5).
+    Beam(super::beam::Beam),
+    /// A grid datum (ADR 0015 §5).
+    Grid(super::grid::Grid),
+    /// A reference plane datum (ADR 0015 §5).
+    ReferencePlane(super::reference_plane::ReferencePlane),
+    /// A roof by footprint or extrusion (category `Roofs`, ADR 0015 §5).
+    Roof(super::roof::Roof),
+    /// A roof type (category `Roofs`).
+    RoofType(super::roof::RoofType),
+    /// A ceiling (category `Ceilings`, ADR 0015 §5).
+    Ceiling(super::ceiling::Ceiling),
+    /// A ceiling type (category `Ceilings`).
+    CeilingType(super::ceiling::CeilingType),
+    /// A stair by component (category `Stairs`, ADR 0015 §5).
+    Stair(super::stair::Stair),
+    /// A stair type (category `Stairs`).
+    StairType(super::stair::StairType),
+    /// A railing along a path or a host (category `Railings`).
+    Railing(super::railing::Railing),
+    /// A railing type (category `Railings`).
+    RailingType(super::railing::RailingType),
+    /// A room: placement point, derived boundary (category `Rooms`).
+    Room(super::room::Room),
+    /// A room separation line (category `RoomSeparationLines`).
+    RoomSeparationLine(super::room::RoomSeparationLine),
+    /// A text note (category `TextNotes`, ADR 0016 §3).
+    TextNote(super::text_note::TextNote),
+    /// A text note type (category `TextNotes`).
+    TextNoteType(super::text_note::TextNoteType),
+    /// A dimension (category `Dimensions`, ADR 0016 §5).
+    Dimension(super::dimension::Dimension),
+    /// A dimension type (category `Dimensions`).
+    DimensionType(super::dimension::DimensionType),
+    /// An annotation tag (category `AnnotationTags`, ADR 0016 §6).
+    AnnotationTag(super::annotation_tag::AnnotationTag),
+    /// An annotation tag type (category `AnnotationTags`).
+    AnnotationTagType(super::annotation_tag::AnnotationTagType),
+    /// A model line: a chain of curves (category `ModelLines`, ADR 0014
+    /// §4.1).
+    ModelCurve(super::model_curve::ModelCurve),
+    /// A foundation type (category `StructuralFoundation`, ADR 0015 §5).
+    FoundationType(super::foundation::FoundationType),
+    /// An isolated, wall or slab foundation (category
+    /// `StructuralFoundation`, ADR 0015 §5).
+    Foundation(super::foundation::Foundation),
+    /// A pipe, duct, cable tray, conduit, flex pipe or flex duct (ADR 0019
+    /// §7.1; the category says which).
+    MepCurve(super::mep::MepCurve),
+    /// A type of an MEP curve category (ADR 0019 §7.1).
+    MepCurveType(super::mep::MepCurveType),
+    /// An MEP system (category `piping_systems`, `duct_systems` or
+    /// `electrical_systems`, ADR 0019 §6).
+    MepSystem(super::mep::MepSystem),
+    /// An MEP system type (ADR 0019 §6).
+    MepSystemType(super::mep::MepSystemType),
+    /// A user workset (category `Worksets`, ADR 0020 §2.1).
+    Workset(super::workset::Workset),
 }
 
 impl ElementBody {
@@ -91,6 +162,39 @@ impl ElementBody {
             ElementBody::View(_) => "view",
             ElementBody::OptionSet(_) => "option_set",
             ElementBody::DesignOption(_) => "design_option",
+            ElementBody::Family(_) => "family",
+            ElementBody::FamilyType(_) => "family_type",
+            ElementBody::FamilyInstance(_) => "family_instance",
+            ElementBody::ColumnType(_) => "column_type",
+            ElementBody::Column(_) => "column",
+            ElementBody::BeamType(_) => "beam_type",
+            ElementBody::Beam(_) => "beam",
+            ElementBody::Grid(_) => "grid",
+            ElementBody::ReferencePlane(_) => "reference_plane",
+            ElementBody::Roof(_) => "roof",
+            ElementBody::RoofType(_) => "roof_type",
+            ElementBody::Ceiling(_) => "ceiling",
+            ElementBody::CeilingType(_) => "ceiling_type",
+            ElementBody::Stair(_) => "stair",
+            ElementBody::StairType(_) => "stair_type",
+            ElementBody::Railing(_) => "railing",
+            ElementBody::RailingType(_) => "railing_type",
+            ElementBody::Room(_) => "room",
+            ElementBody::RoomSeparationLine(_) => "room_separation_line",
+            ElementBody::TextNote(_) => "text_note",
+            ElementBody::TextNoteType(_) => "text_note_type",
+            ElementBody::Dimension(_) => "dimension",
+            ElementBody::DimensionType(_) => "dimension_type",
+            ElementBody::AnnotationTag(_) => "annotation_tag",
+            ElementBody::AnnotationTagType(_) => "annotation_tag_type",
+            ElementBody::ModelCurve(_) => "model_curve",
+            ElementBody::FoundationType(_) => "foundation_type",
+            ElementBody::Foundation(_) => "foundation",
+            ElementBody::MepCurve(_) => "mep_curve",
+            ElementBody::MepCurveType(_) => "mep_curve_type",
+            ElementBody::MepSystem(_) => "mep_system",
+            ElementBody::MepSystemType(_) => "mep_system_type",
+            ElementBody::Workset(_) => "workset",
         }
     }
 }
@@ -126,6 +230,11 @@ pub struct Element {
     /// [`Element::pin_moved`]. Omitted from files when `false`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub pinned: bool,
+    /// The user workset (ADR 0020 §2.3), set only for elements whose
+    /// `workset_of` is a user workset in a workshared document. Omitted
+    /// from files when `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<ElementId>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -166,11 +275,19 @@ fn rigid_motion(before: &[Point3], after: &[Point3]) -> bool {
     })
 }
 
+/// `true` when any paired point moved by more than `VERTEX_TOL`, or the
+/// number of points changed.
+fn points_moved(a: &[Point3], b: &[Point3]) -> bool {
+    use crate::math::tol::VERTEX_TOL;
+    a.len() != b.len() || a.iter().zip(b).any(|(p, q)| p.distance_to(*q) > VERTEX_TOL)
+}
+
 /// Points that place a wall's curve: ends, and the middle of an arc.
 fn curve_points(c: &crate::geom::Curve) -> Vec<Point3> {
     match c {
         crate::geom::Curve::Line(_) => vec![c.start(), c.end()],
         crate::geom::Curve::Arc(_) => vec![c.start(), c.point_at(0.5), c.end()],
+        crate::geom::Curve::Nurbs(n) => n.control_points().to_vec(),
     }
 }
 
@@ -179,6 +296,16 @@ fn outline_points(f: &Floor) -> Vec<Point3> {
     f.outer
         .iter()
         .chain(f.holes.iter().flatten())
+        .map(|p| Point3::new(p.x, p.y, 0.0))
+        .collect()
+}
+
+/// A floor's loops each reversed with its first vertex kept (how
+/// `mirror_elements` keeps a reflected loop's winding), as points.
+fn reversed_outline_points(f: &Floor) -> Vec<Point3> {
+    std::iter::once(&f.outer)
+        .chain(f.holes.iter())
+        .flat_map(|l| l.first().into_iter().chain(l.iter().skip(1).rev()))
         .map(|p| Point3::new(p.x, p.y, 0.0))
         .collect()
 }
@@ -219,6 +346,17 @@ impl Element {
             ElementBody::Wall(w) => Some(&w.geometry),
             ElementBody::Floor(f) => Some(&f.geometry),
             ElementBody::Opening(o) => Some(&o.geometry),
+            ElementBody::FamilyInstance(i) => Some(&i.geometry),
+            ElementBody::Column(c) => Some(&c.geometry),
+            ElementBody::Beam(b) => Some(&b.geometry),
+            ElementBody::Roof(r) => Some(&r.geometry),
+            ElementBody::Ceiling(c) => Some(&c.geometry),
+            ElementBody::Stair(s) => Some(&s.geometry),
+            ElementBody::Railing(r) => Some(&r.geometry),
+            ElementBody::Room(r) => Some(&r.geometry),
+            ElementBody::RoomSeparationLine(l) => Some(&l.geometry),
+            ElementBody::Foundation(f) => Some(&f.geometry),
+            ElementBody::MepCurve(c) => Some(&c.geometry),
             _ => None,
         }
     }
@@ -230,6 +368,14 @@ impl Element {
             ElementBody::Wall(_) | ElementBody::Floor(_) | ElementBody::Opening(_) => {
                 Some(GeometrySource::Parametric)
             }
+            ElementBody::FamilyInstance(_) => Some(GeometrySource::Parametric),
+            ElementBody::Column(_) | ElementBody::Beam(_) | ElementBody::Foundation(_) => {
+                Some(GeometrySource::Parametric)
+            }
+            ElementBody::Roof(_) | ElementBody::Ceiling(_) => Some(GeometrySource::Parametric),
+            ElementBody::Stair(_) | ElementBody::Railing(_) => Some(GeometrySource::Parametric),
+            ElementBody::ModelCurve(_) => Some(GeometrySource::Direct),
+            ElementBody::MepCurve(_) => Some(GeometrySource::Parametric),
             _ => None,
         }
     }
@@ -237,7 +383,23 @@ impl Element {
     pub fn is_definition(&self) -> bool {
         matches!(
             self.body,
-            ElementBody::Material(_) | ElementBody::WallType(_) | ElementBody::FloorType(_)
+            ElementBody::Material(_)
+                | ElementBody::WallType(_)
+                | ElementBody::FloorType(_)
+                | ElementBody::Family(_)
+                | ElementBody::FamilyType(_)
+                | ElementBody::ColumnType(_)
+                | ElementBody::BeamType(_)
+                | ElementBody::FoundationType(_)
+                | ElementBody::RoofType(_)
+                | ElementBody::CeilingType(_)
+                | ElementBody::StairType(_)
+                | ElementBody::RailingType(_)
+                | ElementBody::TextNoteType(_)
+                | ElementBody::DimensionType(_)
+                | ElementBody::AnnotationTagType(_)
+                | ElementBody::MepCurveType(_)
+                | ElementBody::MepSystemType(_)
         )
     }
     pub fn as_wall(&self) -> Option<&Wall> {
@@ -256,7 +418,8 @@ impl Element {
     /// a level's elevation changed; a wall's location curve changed (moved,
     /// rotated or an end dragged); a door or window slid along its wall or
     /// put in another; a Form's body or a floor's outline moved as a whole
-    /// (translation, rotation, mirror; see `rigid_motion`). Everything else
+    /// (translation, rotation, mirror, also with each floor loop reversed as
+    /// `mirror_elements` does; see `rigid_motion`). Everything else
     /// is not a move and stays allowed on a pinned element: parameters,
     /// type, level and offsets, name, phase, category, editing a Form's
     /// shape (push / pull, moving some of its vertices, scaling) or a
@@ -281,10 +444,105 @@ impl Element {
                     || (a.position.mm() - b.position.mm()).abs() > VERTEX_TOL
             }
             (ElementBody::Floor(a), ElementBody::Floor(b)) => {
-                rigid_motion(&outline_points(a), &outline_points(b))
+                let pa = outline_points(a);
+                rigid_motion(&pa, &outline_points(b))
+                    || rigid_motion(&pa, &reversed_outline_points(b))
             }
             (ElementBody::Form(a), ElementBody::Form(b)) => {
                 paired_vertices(&a.body, &b.body).is_some_and(|(pa, pb)| rigid_motion(&pa, &pb))
+            }
+            (ElementBody::FamilyInstance(a), ElementBody::FamilyInstance(b)) => {
+                let host = |i: &super::family_instance::FamilyInstance| {
+                    i.host.as_ref().map(|h| (h.element, h.face))
+                };
+                let slid = match (&a.host, &b.host) {
+                    (Some(x), Some(y)) => x.position.distance_to(y.position) > VERTEX_TOL,
+                    _ => false,
+                };
+                host(a) != host(b)
+                    || slid
+                    || (a.host.is_none()
+                        && (a.point.distance_to(b.point) > VERTEX_TOL
+                            || !crate::math::tol::eq_angle(a.rotation.rad(), b.rotation.rad())))
+            }
+            (ElementBody::Roof(a), ElementBody::Roof(b)) => {
+                let (pa, pb) = (super::roof::roof_points(a), super::roof::roof_points(b));
+                let mut rb = pb.clone();
+                if rb.len() > 1 {
+                    rb[1..].reverse();
+                }
+                rigid_motion(&pa, &pb) || rigid_motion(&pa, &rb)
+            }
+            (ElementBody::Ceiling(a), ElementBody::Ceiling(b)) => {
+                let pts = |c: &super::ceiling::Ceiling, rev: bool| -> Vec<Point3> {
+                    std::iter::once(&c.outer)
+                        .chain(c.holes.iter())
+                        .flat_map(|l| {
+                            let mut v = l.clone();
+                            if rev && v.len() > 1 {
+                                v[1..].reverse();
+                            }
+                            v
+                        })
+                        .map(|p| Point3::new(p.x, p.y, 0.0))
+                        .collect()
+                };
+                let pa = pts(a, false);
+                rigid_motion(&pa, &pts(b, false)) || rigid_motion(&pa, &pts(b, true))
+            }
+            (ElementBody::Stair(a), ElementBody::Stair(b)) => rigid_motion(
+                &super::stair::stair_points(a),
+                &super::stair::stair_points(b),
+            ),
+            (ElementBody::Railing(a), ElementBody::Railing(b)) => rigid_motion(
+                &super::railing::railing_points(a),
+                &super::railing::railing_points(b),
+            ),
+            (ElementBody::Room(a), ElementBody::Room(b)) => {
+                a.point.distance_to(b.point) > VERTEX_TOL
+            }
+            (ElementBody::RoomSeparationLine(a), ElementBody::RoomSeparationLine(b)) => {
+                rigid_motion(&curve_points(&a.curve), &curve_points(&b.curve))
+            }
+            (a, b) if super::text_note::annotation_points(a).is_some() => {
+                match (
+                    super::text_note::annotation_points(a),
+                    super::text_note::annotation_points(b),
+                ) {
+                    (Some(pa), Some(pb)) => {
+                        pa.len() != pb.len()
+                            || pa
+                                .iter()
+                                .zip(&pb)
+                                .any(|(p, q)| p.distance_to(*q) > VERTEX_TOL)
+                    }
+                    _ => false,
+                }
+            }
+            (ElementBody::ModelCurve(a), ElementBody::ModelCurve(b)) => {
+                let pts = |m: &super::model_curve::ModelCurve| -> Vec<Point3> {
+                    m.curves().iter().flat_map(curve_points).collect()
+                };
+                rigid_motion(&pts(a), &pts(b))
+            }
+            (ElementBody::Column(a), ElementBody::Column(b)) => {
+                a.mirrored != b.mirrored || points_moved(&a.plan_points(), &b.plan_points())
+            }
+            (ElementBody::Beam(a), ElementBody::Beam(b)) => {
+                a.mirrored != b.mirrored
+                    || points_moved(&a.placement_points(), &b.placement_points())
+            }
+            (ElementBody::Foundation(a), ElementBody::Foundation(b)) => {
+                (a.rotation.rad() - b.rotation.rad()).abs() > crate::math::tol::ANGLE_TOL
+                    || points_moved(&a.placement_points(), &b.placement_points())
+            }
+            (ElementBody::Grid(a), ElementBody::Grid(b)) => {
+                points_moved(&a.placement_points(), &b.placement_points())
+            }
+            (ElementBody::ReferencePlane(a), ElementBody::ReferencePlane(b)) => {
+                a.origin.distance_to(b.origin) > VERTEX_TOL
+                    || !a.normal.is_almost_equal(b.normal)
+                    || !a.x_dir.is_almost_equal(b.x_dir)
             }
             _ => false,
         }

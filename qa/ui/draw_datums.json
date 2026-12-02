@@ -1,0 +1,470 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "level"
+  },
+  {
+   "do": "assert",
+   "tool_active": "level"
+  },
+  {
+   "do": "text",
+   "text": "3000 *2\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "level"
+  },
+  {
+   "do": "assert",
+   "tool_active": "level"
+  },
+  {
+   "do": "text",
+   "text": "[0,0,9500]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "grid"
+  },
+  {
+   "do": "assert",
+   "tool_active": "grid"
+  },
+  {
+   "do": "text",
+   "text": "[0,-2000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[0,10000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "grid"
+  },
+  {
+   "do": "assert",
+   "tool_active": "grid"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[12000,0,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "grid"
+  },
+  {
+   "do": "assert",
+   "tool_active": "grid"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[-4000,2000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-4000,8000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-1000,10000,0]\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-grid-multi-preview"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "reference_plane"
+  },
+  {
+   "do": "assert",
+   "tool_active": "reference_plane"
+  },
+  {
+   "do": "text",
+   "text": "[-3000,-2000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-3000,6000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "reference_plane"
+  },
+  {
+   "do": "assert",
+   "tool_active": "reference_plane"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[8000,-2000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[12000,-2000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[12000,-2000,3000]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "02-datums-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "columns"
+  },
+  {
+   "do": "assert",
+   "tool_active": "column"
+  },
+  {
+   "do": "text",
+   "text": "[3000,3000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "columns"
+  },
+  {
+   "do": "assert",
+   "tool_active": "column"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[-1000,-1000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[1000,1000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "columns"
+  },
+  {
+   "do": "assert",
+   "tool_active": "column"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[6000,3000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[7000,4000,3000]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "beam"
+  },
+  {
+   "do": "assert",
+   "tool_active": "beam"
+  },
+  {
+   "do": "text",
+   "text": "[0,6000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[6000,6000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "beam"
+  },
+  {
+   "do": "assert",
+   "tool_active": "beam"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[0,7000,3000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[6000,7000,3500]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "beam"
+  },
+  {
+   "do": "assert",
+   "tool_active": "beam"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[0,9000,3000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[4000,9000,3000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[4000,12000,3000]\n"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "03-structure-top"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "04-iso"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

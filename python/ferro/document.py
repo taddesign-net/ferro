@@ -256,9 +256,21 @@ class Opening(Element):
 class WallType(Element):
     """A wall type (layers listed exterior → interior)."""
 
+    def set(self, **changes: Any) -> Dict[str, Any]:
+        """``set_wall_type``: name, layers, or thickness (+ material). The
+        type keeps its id; every wall of the type regenerates."""
+        with _runtime.bound(self.document.link):
+            return tools.set_wall_type(wall_type=self.id, **changes)
+
 
 class FloorType(Element):
     """A floor type (layers listed top → bottom)."""
+
+    def set(self, **changes: Any) -> Dict[str, Any]:
+        """``set_floor_type``: name, layers, or thickness (+ material). The
+        type keeps its id; every floor of the type regenerates."""
+        with _runtime.bound(self.document.link):
+            return tools.set_floor_type(floor_type=self.id, **changes)
 
 
 class Material(Element):

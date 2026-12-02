@@ -1,0 +1,114 @@
+# bim-model
+
+Elements, types, parameters, relationships, phases, options, views, pins, worksets, `Transaction`, `Session`.
+
+## Owns
+- `crates/ferro-core/src/model/**`
+- `crates/ferro-core/src/ops/**`, except the files owned by [core-geometry](core-geometry.md) and [kernel](kernel.md)
+- Since ADR 0019: `crates/ferro-core/src/model/mep/**` (connectors, `MepCurve`, routing, automatic fittings, follow, systems) and the `connectors` field of `Relationship`
+
+## Read first
+- Foundation 03, 04, and 05 (§5.5 verbs, §5.6 codes).
+- ADRs 0001, 0002 (T-joins), 0004, 0006, 0008, 0020 (worksets §2, `OwnershipCheck` §3.4), 0021 §3 (new `View` fields).
+- D-12…D-18, D-24, D-26, D-32, D-33, D-41, D-70…D-73, D-76, D-77, D-79.
+
+## Rules
+- Register each command as a `verb_noun` in `any_command!` (`ops/commands.rs`).
+- A new category, verb or glossary term needs an ADR first.
+- Failure codes are `ferro.<area>.<problem>` and are listed in 04 §4.5.
+- New parameter keys use `ParamValue::Quantity`. Definitions carry a `Uid`; built-in ones use `Uid::from_name`.
+- Derived geometry and computed parameters are caches, never saved as truth. `resolve` regenerates them.
+- A required JSON key uses `deserialize_with = "Option::deserialize"`.
+- New disciplines go in `model::architecture::{wall,floor,opening}` and its sibling modules (M5-13), not in `bim.rs`.
+- MEP (ADR 0019): connections are `connect` rows with connector indices, never inferred from coincidence. Automatic fittings and follow run inside the command that changed the curves, never in regeneration; curves never move fittings when regenerating.
+
+## Never
+- Store option membership twice. The layer is the truth; `design_option` is a derived index.
+- Model relationships as a category. They are a `Document` table keyed by `Uid`.
+- Delete and recreate a row whose uid should be kept. Switch Join Order is `set_relationship {reverse}`.
+- Give new projects default phases.
+- Store ownership in elements or seed workset names in core (ADR 0020 §2.4, §3.3).
+
+## Lessons
+- M5-27.1: pin refusals are judged against the state when the transaction began. Covered: delete or move of pinned elements, delete of a pinned element's host, option layers that move one. Copies are not pinned. Unpinning needs no special right (ADR 0008).
+- M5-15.12.1: serde reads a missing `Option` field as null, so `set_name` with no `name` cleared the name.
+- ADR 0001 §4: the exterior is on the left of the wall curve, so a closed chain drawn clockwise faces outward. Agent docs once got this wrong.
+- ADR 0001 §10: an opening that does not fit is an error when created and a warning later, and a warned opening is not cut. Openings in curved walls are unsupported. A sill below 0.5 mm makes a notch.
+- M5-5.2: wall-end joins stay inferred so old files keep their geometry. Freezing turns them into rows, and neighbours keep their shape.
+- M5-5.3, 8e981ed: voids derive from the `cut` table. They are hidden once they cut and left out of phase quantities.
+- M5-22.2: a delete cleans up in the same transaction: every view's hidden list, and a level's plan views.
+- M7-20.3: doors and windows are two bodies until every file is migrated (legacy `Opening`, door / window `FamilyInstance`). Read them through `model::opening::opening_size`, never by matching `ElementBody::Opening`, or push / pull, dimensions and freeze silently skip family doors. A wrapper writes exactly what `place_family_instance` writes (the file migration compares the two).
+- M7-24.3: a hosted element whose generator reads the host's parametric body (opening, wall foundation, railing) must be frozen with its host. Before this, freezing a wall left its wall foundation with `ferro.foundation.no_host` and freezing a floor left its railing with `ferro.railing.no_host`. Add any new host-driven body to `shaped_by_host` in `ops/geometry_source.rs`.
+- M5-15.1/.2: every command gets the full scenario set through `from_tool` and `execute`:
+  - basic and degenerate cases;
+  - missing ids and ids of the wrong kind;
+  - tolerance edges;
+  - rollback with its code;
+  - bad JSON;
+  - exact undo and redo.
+
+  `valid_calls_cover_every_command` must list the new command.
+
+## Element recipe
+
+Every new element (ADR 0015) follows this recipe. Team order and hand-off are
+in the [teams README](README.md#splitting). The element's row in
+[ADR 0015 §5](../decisions/0015-revit-element-set.md#5-per-element-decisions)
+fixes its category, inputs, commands, relationships, IFC and Revit mapping.
+Each step names its owner team; each step is a leaf or a checklist line in
+the element's TREE leaf.
+
+1. **Spec** (coordinator): ADR 0015 row is complete (wave C: amend it first),
+   glossary row, 03 body, 04 commands and failure codes.
+2. **Core command** (bim-model): body and type in `model::<discipline>::<noun>`.
+   Add `create_<noun>` / `set_<noun>` / `create_<noun>_type` to `any_command!`.
+   Inputs are explicit level, offsets and host ids. No inference in core.
+3. **Generator** (bim-model): regeneration is deterministic and its geometry
+   is a cache. It reports failures with the ADR codes. If the element needs a
+   cut or a join, it goes through the kernel ([kernel](kernel.md)).
+4. **Tests** (bim-model): the generator gets basic, degenerate and
+   tolerance-edge tests. Each command gets the full scenario set (lesson
+   M5-15.1/.2) and the pinned fixture (ADR 0008). The command is added to
+   `valid_calls_cover_every_command`.
+5. **MCP tool** ([ai-agents](ai-agents.md)): a schema in `ferro-tools`, with
+   units converted only at that edge.
+6. **Python SDK** ([ai-agents](ai-agents.md)): `tools.json`, then
+   `python3 scripts/gen_python.py`.
+7. **File format** ([interop](interop.md)): a format bump, a migration test
+   and the body kind tag (ADR 0015 §4).
+8. **IFC** ([interop](interop.md)): the class and PredefinedType (ADR 0015
+   §2 / §3), `Qto_*` quantities, and an export test.
+9. **Revit** ([interop](interop.md)): a `RevitOp` in `ferro-revit/src/plan.rs`
+   and the add-in handler, or a DirectShape / family fallback where Revit
+   has no API.
+10. **Drawing methods** ([drawing-tools](drawing-tools.md)): the Revit-classic
+    method plus at least three free 3D methods from the catalog row, in Tab
+    order, on the ADR 0012 grammar. Each method ends in one command.
+11. **UI** ([app-ui](app-ui.md)): a ribbon button, Properties and the Type
+    panel, a keymap code.
+12. **Tool brief** (drawing-tools): `docs/tools/<noun>.md` and its row in the
+    tools index.
+13. **Catalog status**: set the Core column to **Y** and fill in the Cmd
+    column in [revit-elements.md](../catalog/revit-elements.md).
+14. **Corpus and check** ([qa-release](qa-release.md)): a corpus script, then
+    `ferro-cli check`, then `python3 scripts/api_tree.py`.
+15. **Families** ([families](families.md)): library content, if the element
+    is loadable or uses profile families.
+
+## Interfaces
+- [ai-agents](ai-agents.md): a tool schema and Python SDK entry for every new command.
+- [interop](interop.md): every new saved field (a format bump).
+- [kernel](kernel.md): cuts and joins.
+- [drawing-tools](drawing-tools.md) and [app-ui](app-ui.md): commands that need a UI.
+
+## Done
+- [ ] Scenario, undo/redo and rollback tests.
+- [ ] Glossary, 03 and 04 updated.
+- [ ] Corpus script requested from [qa-release](qa-release.md).
+- [ ] `ferro-cli check` passes on a model that uses the feature.
+
+## Verify
+```
+cargo test -p ferro-core
+cargo test -p ferro-core scenario_tests undo_and_redo_restore_exact_documents_for_every_command
+```

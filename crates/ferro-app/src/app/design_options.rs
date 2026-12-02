@@ -26,6 +26,10 @@ use ferro_core::ops::design_option_commands::{
 use ferro_core::ops::{AnyCommand, CommandOutput, Failure, Outcome};
 use ferro_core::{Document, ElementId};
 
+/// A tool preview: the previewed document and the command's output, or why
+/// the command fails here.
+pub(crate) type PreviewResult = Result<(Document, CommandOutput), Vec<Failure>>;
+
 /// Design-option view state of the app (not saved).
 #[derive(Default)]
 pub struct DesignOptionsState {
@@ -79,7 +83,7 @@ pub fn view_doc<'a>(session: &'a ferro_core::Session, st: &'a DesignOptionsState
 
 impl FerroApp {
     /// The document the view shows: the combination, or the shared model.
-    pub(super) fn doc(&self) -> &Document {
+    pub(crate) fn doc(&self) -> &Document {
         self.options
             .view
             .as_ref()
@@ -87,13 +91,13 @@ impl FerroApp {
     }
 
     /// The option being edited, if any.
-    pub(super) fn editing_option(&self) -> Option<ElementId> {
+    pub(crate) fn editing_option(&self) -> Option<ElementId> {
         self.options.editing
     }
 
     /// Recompute the view document when the session document or the picks
     /// changed (cheap otherwise).
-    pub(super) fn refresh_view(&mut self) {
+    pub(crate) fn refresh_view(&mut self) {
         let doc = self.session.doc();
         if doc.option_sets().is_empty() {
             self.options = DesignOptionsState::default();
@@ -122,7 +126,7 @@ impl FerroApp {
     }
 
     /// Run a command: inside the edited option, or on the shared model.
-    pub(super) fn execute_here(&mut self, cmd: AnyCommand) -> Result<Outcome, Vec<Failure>> {
+    pub(crate) fn execute_here(&mut self, cmd: AnyCommand) -> Result<Outcome, Vec<Failure>> {
         let ctx = self.ctx();
         let r = match self
             .options
@@ -133,22 +137,68 @@ impl FerroApp {
                 let combo = combination_of(self.session.doc(), &self.options.picks, None);
                 self.session.execute_in_option(o, &combo, cmd, &ctx)
             }
-            None => self.session.execute(cmd, &ctx),
+            None => match self
+                .active_workset()
+                .filter(|_| ferro_tools::creates_elements(cmd.name()))
+            {
+                Some(w) => self.session.execute_in_workset(w, cmd, &ctx),
+                None => self.session.execute(cmd, &ctx),
+            },
         };
         self.refresh_view();
         r
     }
 
-    /// Preview a command on the document the view shows.
-    pub(super) fn preview_here(
-        &self,
-        cmd: &AnyCommand,
-    ) -> Result<(Document, CommandOutput), Vec<Failure>> {
-        self.session.preview_on(self.doc(), cmd)
+    /// Preview a command on the document the view shows; the same command
+    /// on the same document reuses the last result.
+    pub(crate) fn preview_here(&mut self, cmd: &AnyCommand) -> PreviewResult {
+        if let Some((d, c, r)) = &self.preview_memo {
+            if c == cmd && crate::scene::same_doc(d, self.doc()) {
+                return r.clone();
+            }
+        }
+        let r = self.session.preview_on(self.doc(), cmd);
+        self.preview_memo = Some((self.doc().clone(), cmd.clone(), r.clone()));
+        r
+    }
+
+    /// The option shown for each option set (the picks, else the primary),
+    /// as (set, option) pairs, for the View Control Bar picker.
+    pub(crate) fn shown_options(&self) -> Vec<(ElementId, ElementId)> {
+        let doc = self.session.doc();
+        let combo = combination_of(doc, &self.options.picks, None);
+        combo
+            .chosen(doc)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|o| doc.get(o).and_then(|e| e.host_id).map(|s| (s, o)))
+            .collect()
+    }
+
+    /// Show option `o` for its set (app state, as the Design options panel).
+    pub(crate) fn pick_option(&mut self, o: ElementId) {
+        let doc = self.session.doc().clone();
+        let c = Combination {
+            options: self.options.picks.clone(),
+        }
+        .with(&doc, o);
+        self.options.picks = c.options;
+        if self.options.editing.is_some_and(|e| {
+            doc.get(e).and_then(|x| x.host_id) == doc.get(o).and_then(|x| x.host_id)
+        }) {
+            self.options.editing = None;
+        }
+        self.refresh_view();
+    }
+
+    /// Edit option `o` (`None` = the shared model): commands run inside it.
+    pub(crate) fn edit_option(&mut self, o: Option<ElementId>) {
+        self.options.editing = o.filter(|o| open(self.session.doc(), *o));
+        self.refresh_view();
     }
 
     /// Status-line note while an option is edited or shown.
-    pub(super) fn option_status(&self, ui: &mut egui::Ui) {
+    pub(crate) fn option_status(&self, ui: &mut egui::Ui) {
         let doc = self.session.doc();
         if let Some(o) = self.options.editing.and_then(|o| doc.get(o)) {
             ui.label(
@@ -169,8 +219,7 @@ impl FerroApp {
 
     /// Side panel section: option sets, options, the combination shown,
     /// edit / primary / accept.
-    pub(super) fn design_options_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Design options");
+    pub(crate) fn design_options_ui(&mut self, ui: &mut egui::Ui) {
         let doc = self.session.doc().clone();
         let sets = doc.option_sets();
         let mut cmds: Vec<AnyCommand> = Vec::new();

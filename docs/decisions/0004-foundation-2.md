@@ -110,6 +110,12 @@ regeneration: `Join`, `Cut` (non-destructive void), `Host`, `Attach`,
 `Bounds` (room bounding), `Connect`, `Aggregate`. Inside a Form editing
 stays direct (D-38); between elements cuts are relationships.
 
+*Amendment (ADR 0019 §5, 2026-11-24):* a `connect` row between MEP
+elements carries an optional `connectors: [a, b]` (the connector index on
+`first` and on `second`). It is the stored MEP connection; connections are
+never inferred from coincident points. Rows without indices keep their
+meaning.
+
 *Implementation note (M5-5.1, 2026-11-24):* the table is a field of
 `Document` keyed by `Uid`, not elements of a category: categories map to a
 Revit category and an IFC product, and relationships are neither. Rows are
@@ -169,3 +175,14 @@ delays everything else. Keeping the app-side scene cache cannot meet D-62.
   are added.
 - The rest of milestone 4 (reference lines, dimensions, per-face paint,
   components) is built on this foundation in milestone 6.
+
+## Notes
+
+- 2026-11-28 (M5-6, coordinator, correcting to fact): decision 5 applies to
+  loadable categories only. Revit system categories (Walls, Floors, Roofs,
+  Ceilings, Stairs, Railings) cannot be loadable families, so a Direct /
+  Mesh element of those categories is exported as a `DirectShape` of its
+  category (as 06-interop already says for classified Forms). Forms and
+  Direct elements of loadable categories (Generic Models, Furniture,
+  Casework…) are exported as a loadable family instance keeping their
+  `Uid`. Source: `docs/review/speckle-ifc-study.md` §7 (interop).

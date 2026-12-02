@@ -1,0 +1,159 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "59e3cefa-9f7b-830e-bf7d-3844dba3ba7a",
+    "name": "Ferro Pipe Tee",
+    "category": "pipe_fittings",
+    "kind": "model",
+    "host": "face",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      },
+      {
+        "name": "Branch diameter",
+        "key": "family.branch_diameter",
+        "uid": "34daee66-fb89-8d15-90e5-da2ef17c501c",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      },
+      {
+        "name": "Leg",
+        "key": "family.leg",
+        "uid": "12214c80-6633-82be-bc0c-2677d9b46b0a",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "max([Nominal diameter], [Branch diameter])"
+      }
+    ],
+    "forms": [
+      {
+        "name": "run",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Nominal diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Nominal diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Nominal diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "-Leg",
+        "end": "Leg"
+      },
+      {
+        "name": "branch",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          {
+            "at": [
+              "[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "[Branch diameter] * 0.5"
+            ]
+          },
+          {
+            "at": [
+              "-[Branch diameter] * 0.5",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-[Branch diameter] * 0.5"
+            ]
+          }
+        ],
+        "start": "[Nominal diameter] / 2 + 0.5mm",
+        "end": "Leg"
+      }
+    ],
+    "mep": {
+      "part_type": "tee",
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "Leg",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c3",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            0.0,
+            "Leg",
+            0.0
+          ],
+          "direction": "+y",
+          "size": {
+            "diameter": "Branch diameter"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "Standard"
+    }
+  ]
+}

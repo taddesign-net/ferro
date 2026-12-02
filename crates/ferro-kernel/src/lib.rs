@@ -8,5 +8,6 @@
 
 mod record;
 mod solidcore_kernel;
+mod sweep;
 
 pub use solidcore_kernel::SolidcoreKernel;

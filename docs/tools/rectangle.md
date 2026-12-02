@@ -1,0 +1,63 @@
+# Rectangle
+
+Purpose: draw a rectangular face or imprint it on a Form face. Team:
+drawing-tools. Shortcut: R. Status: partial. Code: `ferro-app/src/tools/mod.rs`
+(`ToolKind::Rectangle`, `shape_cmd`). Shared mechanics:
+[README](README.md#shared-mechanics-every-tool-today).
+
+## Input methods (Tab cycle)
+One method: 2 opposite corners. No Tab.
+
+## Click sequence
+- First corner (picks the plane), then opposite corner.
+- Rejected if a side is < 1 mm.
+
+## Typed values (VCB)
+`w,d`, or one value for a square. Signs follow the cursor quadrant. Error
+"size too small".
+
+## Modifiers
+None. Anchor is None, so no axis inference and no locks.
+
+## Snaps / inference
+Shared snap for both corners, projected onto the plane.
+
+## Commands emitted
+- Horizontal plane off a face → `create_rectangle` (origin relative to the
+  level when set).
+- On a Form face → `imprint_face` closed.
+- Tilted plane off a face → `create_polygon`.
+
+## Failures surfaced
+As [polygon](polygon.md) / imprint, plus `ferro.geom.short_curve`.
+
+## Preview / feedback
+Live command preview.
+
+## Never / pitfalls
+- A vertical rectangle in empty space is impossible today (needs a face);
+  do not special-case it, fix the plane rule (`WorkPlane` ADR).
+
+## Lessons
+- Missing anchor silently disables locks; give every 2-click tool an anchor.
+
+## Tests / acceptance
+None at tool level. Needed: typed `w,d`, square, quadrant sign, face imprint.
+
+## Gaps vs free-3D principle
+1. Plane by axis lock: an arrow key picks the plane before or during the
+   first click (vertical rectangles in space).
+2. Tab methods: 2 corners · **3 points** (rotated: edge, then depth) ·
+   centre rectangle (Ctrl) · square / golden-ratio inference.
+3. Anchor = first corner so Shift / arrows work.
+4. VCB at any time; `[x,y,z]` for the corner.
+
+## Audit 2026-12-01 (M7-24.2)
+
+Run in the app (`m7/wave5` 4f21179); full tables and method in
+[freeform-audit](freeform-audit.md). Screenshots under `ui-out/audit/`.
+
+| Check | Result | Screenshot |
+|---|---|---|
+| Rectangle in a face, Push/Pull the piece | works | `form/f30-push-pull-inner-piece` |
+| Rotated Rectangle | missing | `form/f29a-rect-tab` |

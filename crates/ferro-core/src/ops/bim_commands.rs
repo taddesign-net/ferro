@@ -3,18 +3,25 @@
 //! MCP tool name.
 
 use super::commands::{Command, CommandOutput};
+use super::family_commands::{
+    CreateFamilyType, HostArgument, LoadFamily, PlaceFamilyInstance, ReloadValues,
+};
 use super::{CommandError, Transaction};
 use crate::geom::{Arc, Curve, Line};
+use crate::math::QuantitySpec;
 use crate::math::{tol, Length, Point2, Point3, Vec2, Vec3};
 use crate::model::bim::{
-    CompoundLayer, CompoundStructure, Floor, FloorType, LayerFunction, LocationLine, Opening,
-    OpeningKind, Wall, WallJoin, WallTop, WallType,
+    CompoundLayer, CompoundStructure, Floor, FloorType, LayerFunction, LocationLine, OpeningKind,
+    Wall, WallJoin, WallTop, WallType,
 };
+use crate::model::family::{self, FamilyValue};
 use crate::model::generate::{self, WallLayout};
-use crate::model::{Category, Element, ElementBody, ElementId};
+use crate::model::opening::{self, OpeningSize};
+use crate::model::{family_type, Category, Element, ElementBody, ElementId, ParamValue};
 use crate::topo::FaceId;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::BTreeMap;
 
 /// Name of the wall type created on demand when none is given.
 pub const DEFAULT_WALL_TYPE: &str = "Generic - 200mm";
@@ -45,7 +52,7 @@ pub fn parse_color(s: &str) -> Option<[f32; 3]> {
     Some([c(0)?, c(2)?, c(4)?])
 }
 
-fn check_unique_name(
+pub(super) fn check_unique_name(
     tx: &Transaction,
     name: &str,
     same_kind: impl Fn(&Element) -> bool,
@@ -69,7 +76,7 @@ pub use super::material_commands::{CreateMaterial, SetMaterial};
 
 // ------------------------------------------------------------------- types
 
-fn structure(
+pub(super) fn structure(
     tx: &Transaction,
     layers: &Option<Vec<CompoundLayer>>,
     thickness: Option<Length>,
@@ -92,7 +99,7 @@ fn structure(
         }
     };
     for l in &st.layers {
-        if l.thickness.mm() < 0.0 {
+        if !l.thickness.mm().is_finite() || l.thickness.mm() < 0.0 {
             return Err(err(
                 "ferro.model.invalid_structure",
                 "layer thickness cannot be negative",
@@ -173,6 +180,171 @@ impl Command for CreateFloorType {
             ElementBody::FloorType(FloorType { structure: st }),
         )?;
         Ok(json!({ "element": id }))
+    }
+}
+
+/// Shared body of `set_wall_type` / `set_floor_type`: checks the kind,
+/// builds the new structure and name, and edits the type in place.
+#[allow(clippy::too_many_arguments)]
+fn set_type(
+    tx: &mut Transaction,
+    type_id: ElementId,
+    floor: bool,
+    name: &Option<String>,
+    thickness: Option<Length>,
+    material: Option<ElementId>,
+    layers: &Option<Vec<CompoundLayer>>,
+) -> Result<CommandOutput, CommandError> {
+    let (what, is_kind): (&str, fn(&Element) -> bool) = if floor {
+        ("floor type", |e| {
+            matches!(e.body, ElementBody::FloorType(_))
+        })
+    } else {
+        ("wall type", |e| matches!(e.body, ElementBody::WallType(_)))
+    };
+    set_system_type(
+        tx, type_id, what, is_kind, name, thickness, material, layers,
+    )
+}
+
+/// Shared body of every `set_<noun>_type` (ADR 0018): checks the kind with
+/// `is_kind`, builds the new structure and name, and edits the type in
+/// place. `what` names the kind in messages.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn set_system_type(
+    tx: &mut Transaction,
+    type_id: ElementId,
+    what: &str,
+    is_kind: fn(&Element) -> bool,
+    name: &Option<String>,
+    thickness: Option<Length>,
+    material: Option<ElementId>,
+    layers: &Option<Vec<CompoundLayer>>,
+) -> Result<CommandOutput, CommandError> {
+    if !is_kind(tx.element(type_id)?) {
+        return Err(err(
+            "ferro.model.wrong_type",
+            format!("{type_id} is not a {what}"),
+        )
+        .on(type_id));
+    }
+    let invalid = |msg: &str| err("ferro.model.invalid_structure", msg.to_string()).on(type_id);
+    let st = match (layers, thickness) {
+        (Some(_), Some(_)) => return Err(invalid("give either layers or a thickness, not both")),
+        (Some(l), None) if l.is_empty() => return Err(invalid("a type needs at least one layer")),
+        (Some(_), None) => Some(structure(tx, layers, None, None)?),
+        (None, Some(t)) => Some(structure(tx, &None, Some(t), material)?),
+        (None, None) if material.is_some() => {
+            return Err(invalid(
+                "material goes with thickness (one layer); give layers to set layer materials",
+            ))
+        }
+        (None, None) => None,
+    };
+    let name = match name {
+        Some(n) if n.trim().is_empty() => {
+            return Err(
+                err("ferro.model.invalid_name", format!("a {what} needs a name")).on(type_id),
+            )
+        }
+        Some(n) => {
+            let taken = tx
+                .doc()
+                .elements()
+                .any(|e| e.id != type_id && is_kind(e) && e.name.as_deref() == Some(n.as_str()));
+            if taken {
+                return Err(err(
+                    "ferro.model.duplicate_name",
+                    format!("{n:?} already exists"),
+                )
+                .on(type_id));
+            }
+            Some(n.clone())
+        }
+        None => None,
+    };
+    tx.modify(type_id, |e| {
+        if let Some(n) = name {
+            e.name = Some(n);
+        }
+        match (&mut e.body, st) {
+            (ElementBody::WallType(t), Some(st)) => t.structure = st,
+            (ElementBody::FloorType(t), Some(st)) => t.structure = st,
+            (ElementBody::RoofType(t), Some(st)) => t.structure = st,
+            (ElementBody::CeilingType(t), Some(st)) => t.structure = st,
+            _ => {}
+        }
+        Ok(())
+    })?;
+    let instances = tx
+        .doc()
+        .elements()
+        .filter(|e| e.type_id == Some(type_id) && e.id != type_id)
+        .count();
+    Ok(json!({ "element": type_id, "instances": instances }))
+}
+
+/// Edit a wall type in place (ADR 0018): it keeps its id and uid, and every
+/// wall of the type regenerates. Omitted fields keep their value. Give
+/// `layers` (exterior to interior) or one layer of `thickness` (mm, +
+/// `material`), not both. Fails with `ferro.model.wrong_type`,
+/// `ferro.model.invalid_structure`, `ferro.model.not_a_material`,
+/// `ferro.model.invalid_name` or `ferro.model.duplicate_name`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetWallType {
+    pub wall_type: ElementId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub thickness: Option<Length>,
+    #[serde(default)]
+    pub material: Option<ElementId>,
+    #[serde(default)]
+    pub layers: Option<Vec<CompoundLayer>>,
+}
+
+impl Command for SetWallType {
+    const NAME: &'static str = "set_wall_type";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        set_type(
+            tx,
+            self.wall_type,
+            false,
+            &self.name,
+            self.thickness,
+            self.material,
+            &self.layers,
+        )
+    }
+}
+
+/// Edit a floor type in place (ADR 0018), like [`SetWallType`]; layers are
+/// listed from top to bottom.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetFloorType {
+    pub floor_type: ElementId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub thickness: Option<Length>,
+    #[serde(default)]
+    pub material: Option<ElementId>,
+    #[serde(default)]
+    pub layers: Option<Vec<CompoundLayer>>,
+}
+
+impl Command for SetFloorType {
+    const NAME: &'static str = "set_floor_type";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        set_type(
+            tx,
+            self.floor_type,
+            true,
+            &self.name,
+            self.thickness,
+            self.material,
+            &self.layers,
+        )
     }
 }
 
@@ -453,18 +625,28 @@ impl Command for SetElementType {
             (&e.body, &t.body),
             (ElementBody::Wall(_), ElementBody::WallType(_))
                 | (ElementBody::Floor(_), ElementBody::FloorType(_))
+                | (ElementBody::Roof(_), ElementBody::RoofType(_))
+                | (ElementBody::Ceiling(_), ElementBody::CeilingType(_))
+                | (ElementBody::Beam(_), ElementBody::BeamType(_))
         ) || matches!(
-            (&e.body, e.category, &t.body),
-            (
-                ElementBody::Form(_),
-                Category::Walls,
-                ElementBody::WallType(_)
-            ) | (
-                ElementBody::Form(_),
-                Category::Floors,
-                ElementBody::FloorType(_)
-            )
-        );
+            (&e.body, &t.body),
+            (ElementBody::Foundation(f), ElementBody::FoundationType(ft)) if f.kind == ft.kind
+        ) || (matches!(
+            (&e.body, &t.body),
+            (ElementBody::Column(_), ElementBody::ColumnType(_))
+        ) && e.category == t.category)
+            || matches!(
+                (&e.body, e.category, &t.body),
+                (
+                    ElementBody::Form(_),
+                    Category::Walls,
+                    ElementBody::WallType(_)
+                ) | (
+                    ElementBody::Form(_),
+                    Category::Floors,
+                    ElementBody::FloorType(_)
+                )
+            );
         if !ok {
             return Err(err(
                 "ferro.model.wrong_type",
@@ -498,6 +680,9 @@ pub struct CreateFloor {
     pub floor_type: Option<ElementId>,
     #[serde(default)]
     pub name: Option<String>,
+    /// The top rises from outline edge `slope.edge` (ADR 0015 §5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<crate::model::Slope>,
 }
 
 impl Command for CreateFloor {
@@ -518,6 +703,7 @@ impl Command for CreateFloor {
                 outer: self.points.clone(),
                 holes: self.holes.clone(),
                 offset: self.offset,
+                slope: self.slope,
                 geometry: Default::default(),
             }),
         )?;
@@ -548,7 +734,206 @@ fn straight_layout(tx: &Transaction, wall: ElementId) -> Result<WallLayout, Comm
     Ok(lay)
 }
 
-/// Place a door or window in a straight wall. `position` is the distance from
+/// Width and height of a door or window must be at least 0.5 mm.
+fn check_size(width: f64, height: f64) -> Result<(), CommandError> {
+    if !(width >= tol::SHORT_CURVE_TOL && height >= tol::SHORT_CURVE_TOL) {
+        return Err(err(
+            "ferro.opening.too_small",
+            "opening width and height must be positive",
+        ));
+    }
+    Ok(())
+}
+
+fn id_in(out: &CommandOutput, key: &str) -> Result<ElementId, CommandError> {
+    serde_json::from_value(out[key].clone())
+        .map_err(|e| err("ferro.model.invalid_arguments", e.to_string()))
+}
+
+/// The loaded built-in Basic Door or Basic Window (ADR 0013 §8), loaded
+/// with no types when the document does not have it yet.
+fn builtin_family(tx: &mut Transaction, kind: OpeningKind) -> Result<ElementId, CommandError> {
+    let pkg = match kind {
+        OpeningKind::Door => family::basic_door(),
+        OpeningKind::Window => family::basic_window(),
+    }
+    .ok_or_else(|| {
+        err(
+            family::codes::INVALID_DEFINITION,
+            "the built-in family does not parse",
+        )
+    })?;
+    let loaded = tx
+        .doc()
+        .elements()
+        .find(|e| {
+            e.as_family()
+                .is_some_and(|f| f.family.uid == pkg.family.uid)
+        })
+        .map(|e| e.id);
+    if let Some(id) = loaded {
+        return Ok(id);
+    }
+    let out = LoadFamily {
+        family: Box::new(pkg),
+        types: Some(Vec::new()),
+        values: ReloadValues::Keep,
+        as_name: None,
+    }
+    .execute(tx)?;
+    id_in(&out, "family")
+}
+
+/// A type of `family` with this width and height (mm): `from` when it has
+/// that size, else the first type that has it, else a new type named by
+/// its size (`900 × 2100`) copied from `from`.
+fn sized_type(
+    tx: &mut Transaction,
+    family: ElementId,
+    width: f64,
+    height: f64,
+    from: Option<ElementId>,
+) -> Result<ElementId, CommandError> {
+    let doc = tx.doc();
+    let fits = |t: &Element| {
+        let len = |k| family_type::length_by_key(doc, t, k);
+        len(family::keys::WIDTH).is_some_and(|w| (w - width).abs() < tol::VERTEX_TOL)
+            && len(family::keys::HEIGHT).is_some_and(|h| (h - height).abs() < tol::VERTEX_TOL)
+    };
+    if let Some(t) = from.and_then(|t| doc.get(t)).filter(|t| fits(t)) {
+        return Ok(t.id);
+    }
+    let types = family_type::types_of(doc, family);
+    if let Some(t) = types.iter().find(|t| fits(t)) {
+        return Ok(t.id);
+    }
+    let def = tx
+        .element(family)?
+        .as_family()
+        .map(|f| f.family.clone())
+        .ok_or_else(|| {
+            err(
+                family::codes::NOT_A_FAMILY,
+                format!("{family} is not a family"),
+            )
+            .on(family)
+        })?;
+    let param = |key: &str| {
+        def.parameter_by_key(key)
+            .map(|p| p.name.clone())
+            .ok_or_else(|| {
+                err(
+                    family::codes::UNKNOWN_REFERENCE,
+                    format!("{} has no parameter {key}", def.name),
+                )
+                .on(family)
+            })
+    };
+    let values = BTreeMap::from([
+        (
+            param(family::keys::WIDTH)?,
+            Some(FamilyValue::Number(width)),
+        ),
+        (
+            param(family::keys::HEIGHT)?,
+            Some(FamilyValue::Number(height)),
+        ),
+    ]);
+    let base = family::size_type_name(width, height);
+    let taken = |n: &str| types.iter().any(|t| t.name.as_deref() == Some(n));
+    let mut name = base.clone();
+    let mut k = 2;
+    while taken(&name) {
+        name = format!("{base} ({k})");
+        k += 1;
+    }
+    let out = CreateFamilyType {
+        family,
+        name,
+        values,
+        from_type: from,
+    }
+    .execute(tx)?;
+    id_in(&out, "element")
+}
+
+/// New placement or size of a door or window (mm); `None` keeps a value.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct OpeningEdit {
+    pub position: Option<f64>,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
+    pub sill: Option<f64>,
+}
+
+fn not_an_opening(id: ElementId) -> CommandError {
+    err(
+        "ferro.model.not_an_opening",
+        "element is not a door or window",
+    )
+    .on(id)
+}
+
+/// Apply `edit` to a door or window. A family instance switches to a type
+/// of its family with the new size (found or created), takes the position
+/// along its wall and the sill as `ferro.family.offset`.
+pub(super) fn edit_opening(
+    tx: &mut Transaction,
+    id: ElementId,
+    edit: OpeningEdit,
+) -> Result<(), CommandError> {
+    let e = tx.element(id)?.clone();
+    let cur = opening::opening_size(tx.doc(), &e).ok_or_else(|| not_an_opening(id))?;
+    let mm = Length::from_mm;
+    if let ElementBody::Opening(_) = e.body {
+        return tx.modify(id, |e| {
+            if let ElementBody::Opening(o) = &mut e.body {
+                o.position = edit.position.map_or(o.position, mm);
+                o.width = edit.width.map_or(o.width, mm);
+                o.height = edit.height.map_or(o.height, mm);
+                o.sill = edit.sill.map_or(o.sill, mm);
+            }
+            Ok(())
+        });
+    }
+    let (w, h) = (
+        edit.width.unwrap_or(cur.width),
+        edit.height.unwrap_or(cur.height),
+    );
+    let resized =
+        (w - cur.width).abs() >= tol::VERTEX_TOL || (h - cur.height).abs() >= tol::VERTEX_TOL;
+    let new_type = if resized {
+        check_size(w, h)?;
+        let fam = family_type::family_of(tx.doc(), &e).ok_or_else(|| not_an_opening(id))?;
+        Some(sized_type(tx, fam, w, h, e.type_id)?)
+    } else {
+        None
+    };
+    tx.modify(id, |e| {
+        if let Some(t) = new_type {
+            e.type_id = Some(t);
+        }
+        if let (Some(p), ElementBody::FamilyInstance(fi)) = (edit.position, &mut e.body) {
+            if let Some(hr) = &mut fi.host {
+                hr.position = Point2::new(p, hr.position.y);
+            }
+        }
+        if let Some(s) = edit.sill {
+            e.params.insert(
+                family::keys::OFFSET.to_string(),
+                ParamValue::Quantity {
+                    spec: QuantitySpec::Length,
+                    value: s,
+                },
+            );
+        }
+        Ok(())
+    })
+}
+
+/// Place a door or window in a straight wall: an instance of the built-in
+/// Basic Door or Basic Window family (ADR 0013 §8), of the type named by
+/// its size, with `sill` as its offset. `position` is the distance from
 /// the wall start to the opening centre. Defaults: door 900 × 2100, window
 /// 1200 × 1200 with a 900 sill.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -569,36 +954,62 @@ pub struct CreateOpening {
 impl Command for CreateOpening {
     const NAME: &'static str = "create_opening";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        straight_layout(tx, self.wall)?;
-        let level = tx.element(self.wall)?.level_id;
-        let (dw, dh, ds, cat) = match self.kind {
-            OpeningKind::Door => (900.0, 2100.0, 0.0, Category::Doors),
-            OpeningKind::Window => (1200.0, 1200.0, 900.0, Category::Windows),
+        let lay = straight_layout(tx, self.wall)?;
+        let (dw, dh, ds) = match self.kind {
+            OpeningKind::Door => (900.0, 2100.0, 0.0),
+            OpeningKind::Window => (1200.0, 1200.0, 900.0),
         };
-        let mm = Length::from_mm;
-        let id = tx.create(
-            cat,
-            self.name.clone(),
-            level,
-            ElementBody::Opening(Opening {
-                kind: self.kind,
-                position: self.position,
-                width: self.width.unwrap_or(mm(dw)),
-                height: self.height.unwrap_or(mm(dh)),
-                sill: self.sill.unwrap_or(mm(ds)),
-                geometry: Default::default(),
-            }),
-        )?;
-        let host = self.wall;
-        tx.modify(id, |e| {
-            e.host_id = Some(host);
-            Ok(())
+        let width = self.width.map_or(dw, |l| l.mm());
+        let height = self.height.map_or(dh, |l| l.mm());
+        let sill = self.sill.map_or(ds, |l| l.mm());
+        check_size(width, height)?;
+        let fam = builtin_family(tx, self.kind)?;
+        let t = sized_type(tx, fam, width, height, None)?;
+        let (s, d, _) = lay.frame().ok_or_else(|| {
+            err(
+                "ferro.opening.curved_host",
+                "openings in curved walls are not supported yet",
+            )
+            .on(self.wall)
         })?;
-        Ok(json!({ "element": id }))
+        let c = s + d * self.position.mm();
+        // Like the file migration: no offset value for a sill of 0 when
+        // the family default is 0 (doors); a window keeps its 0.
+        let written_sill = sill.abs() >= tol::PARAM_TOL || self.kind == OpeningKind::Window;
+        let out = PlaceFamilyInstance {
+            family_type: Some(t),
+            family: None,
+            type_name: None,
+            point: Point3::new(c.x, c.y, lay.z0 + sill),
+            rotation: None,
+            host: Some(HostArgument {
+                element: self.wall,
+                face: None,
+            }),
+            level: None,
+            offset: written_sill.then(|| Length::from_mm(sill)),
+            values: BTreeMap::new(),
+            flip_facing: false,
+            flip_hand: false,
+            name: self.name.clone(),
+        }
+        .execute(tx)?;
+        let id = id_in(&out, "element")?;
+        edit_opening(
+            tx,
+            id,
+            OpeningEdit {
+                position: Some(self.position.mm()),
+                ..Default::default()
+            },
+        )?;
+        Ok(json!({ "element": id, "type": t }))
     }
 }
 
-/// Change an opening's placement or size; omitted fields keep their value.
+/// Change a door's or window's placement or size; omitted fields keep
+/// their value. A new width or height switches the instance to the type of
+/// its family with that size, created when missing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetOpening {
     pub opening: ElementId,
@@ -615,21 +1026,17 @@ pub struct SetOpening {
 impl Command for SetOpening {
     const NAME: &'static str = "set_opening";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
-        let s = self.clone();
-        tx.modify(self.opening, |e| match &mut e.body {
-            ElementBody::Opening(o) => {
-                o.position = s.position.unwrap_or(o.position);
-                o.width = s.width.unwrap_or(o.width);
-                o.height = s.height.unwrap_or(o.height);
-                o.sill = s.sill.unwrap_or(o.sill);
-                Ok(())
-            }
-            _ => Err(err(
-                "ferro.model.not_an_opening",
-                "element is not a door or window",
-            )
-            .on(e.id)),
-        })?;
+        let mm = |l: Option<Length>| l.map(|l| l.mm());
+        edit_opening(
+            tx,
+            self.opening,
+            OpeningEdit {
+                position: mm(self.position),
+                width: mm(self.width),
+                height: mm(self.height),
+                sill: mm(self.sill),
+            },
+        )?;
         Ok(json!({ "element": self.opening }))
     }
 }
@@ -723,7 +1130,8 @@ impl Command for SetWall {
     }
 }
 
-/// Change a floor's outline, holes or offset; omitted fields keep their value.
+/// Change a floor's outline, holes, offset or slope (`null` makes it flat);
+/// omitted fields keep their value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetFloor {
     pub floor: ElementId,
@@ -733,6 +1141,12 @@ pub struct SetFloor {
     pub holes: Option<Vec<Vec<Point2>>>,
     #[serde(default)]
     pub offset: Option<Length>,
+    #[serde(
+        default,
+        deserialize_with = "super::roof_commands::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub slope: Option<Option<crate::model::Slope>>,
 }
 
 impl Command for SetFloor {
@@ -754,6 +1168,9 @@ impl Command for SetFloor {
                     f.holes = h;
                 }
                 f.offset = s.offset.unwrap_or(f.offset);
+                if let Some(slope) = s.slope {
+                    f.slope = slope;
+                }
                 Ok(())
             }
             _ => Err(err("ferro.model.not_a_floor", "element is not a floor").on(e.id)),
@@ -787,28 +1204,8 @@ fn unsupported(id: ElementId, what: &str) -> CommandError {
     .on(id)
 }
 
-fn openings_of(tx: &Transaction, wall: ElementId) -> Vec<(ElementId, Opening)> {
-    tx.doc()
-        .elements()
-        .filter(|e| e.host_id == Some(wall))
-        .filter_map(|e| match &e.body {
-            ElementBody::Opening(o) => Some((e.id, o.clone())),
-            _ => None,
-        })
-        .collect()
-}
-
-fn adjust_opening(
-    tx: &mut Transaction,
-    id: ElementId,
-    f: impl FnOnce(&mut Opening),
-) -> Result<(), CommandError> {
-    tx.modify(id, |e| {
-        if let ElementBody::Opening(o) = &mut e.body {
-            f(o);
-        }
-        Ok(())
-    })
+fn openings_of(tx: &Transaction, wall: ElementId) -> Vec<(ElementId, OpeningSize)> {
+    opening::openings_of(tx.doc(), wall)
 }
 
 /// Push/pull a face of a wall, floor or opening by editing its parameters
@@ -847,11 +1244,13 @@ pub(super) fn semantic_push_pull(
                 // Window sill reveal.
                 let u = wall_u(&lay, c);
                 for (oid, o) in openings_of(tx, id) {
-                    if (lay.z0 + o.sill.mm() - c.z).abs() < tol_z && covers(&o, u) {
-                        adjust_opening(tx, oid, |o| {
-                            o.sill = Length::from_mm(o.sill.mm() + dist);
-                            o.height = Length::from_mm(o.height.mm() - dist);
-                        })?;
+                    if (lay.z0 + o.sill - c.z).abs() < tol_z && covers(&o, u) {
+                        let edit = OpeningEdit {
+                            sill: Some(o.sill + dist),
+                            height: Some(o.height - dist),
+                            ..Default::default()
+                        };
+                        edit_opening(tx, oid, edit)?;
                         return done("sill");
                     }
                 }
@@ -872,11 +1271,13 @@ pub(super) fn semantic_push_pull(
                 }
                 let u = wall_u(&lay, c);
                 for (oid, o) in openings_of(tx, id) {
-                    let head = lay.z0 + o.sill.mm() + o.height.mm();
+                    let head = lay.z0 + o.sill + o.height;
                     if (head - c.z).abs() < tol_z && covers(&o, u) {
-                        adjust_opening(tx, oid, |o| {
-                            o.height = Length::from_mm(o.height.mm() - dist);
-                        })?;
+                        let edit = OpeningEdit {
+                            height: Some(o.height - dist),
+                            ..Default::default()
+                        };
+                        edit_opening(tx, oid, edit)?;
                         return done("height");
                     }
                 }
@@ -894,22 +1295,18 @@ pub(super) fn semantic_push_pull(
             }
             let u = wall_u(&lay, c);
             for (oid, o) in openings_of(tx, id) {
-                let (a, b) = (
-                    o.position.mm() - o.width.mm() * 0.5,
-                    o.position.mm() + o.width.mm() * 0.5,
-                );
+                let (a, b) = (o.position - o.width * 0.5, o.position + o.width * 0.5);
+                let jamb = |sign: f64| OpeningEdit {
+                    width: Some(o.width - dist),
+                    position: Some(o.position + sign * dist * 0.5),
+                    ..Default::default()
+                };
                 if (u - a).abs() < tol_z && h.dot(d) > 0.0 {
-                    adjust_opening(tx, oid, |o| {
-                        o.width = Length::from_mm(o.width.mm() - dist);
-                        o.position = Length::from_mm(o.position.mm() + dist * 0.5);
-                    })?;
+                    edit_opening(tx, oid, jamb(1.0))?;
                     return done("width");
                 }
                 if (u - b).abs() < tol_z && h.dot(d) < 0.0 {
-                    adjust_opening(tx, oid, |o| {
-                        o.width = Length::from_mm(o.width.mm() - dist);
-                        o.position = Length::from_mm(o.position.mm() - dist * 0.5);
-                    })?;
+                    edit_opening(tx, oid, jamb(-1.0))?;
                     return done("width");
                 }
             }
@@ -933,10 +1330,12 @@ pub(super) fn semantic_push_pull(
             })?;
             // Openings keep their place in space when the start moves.
             if shift != 0.0 {
-                for (oid, _) in openings_of(tx, id) {
-                    adjust_opening(tx, oid, |o| {
-                        o.position = Length::from_mm(o.position.mm() + shift)
-                    })?;
+                for (oid, o) in openings_of(tx, id) {
+                    let edit = OpeningEdit {
+                        position: Some(o.position + shift),
+                        ..Default::default()
+                    };
+                    edit_opening(tx, oid, edit)?;
                 }
             }
             done("length")
@@ -956,40 +1355,48 @@ pub(super) fn semantic_push_pull(
                 "floor thickness comes from its type; change the type instead",
             ))
         }
-        ElementBody::Opening(o) => {
-            let host = e
-                .host_id
-                .ok_or_else(|| err("ferro.opening.no_host", "opening has no host").on(id))?;
-            let lay = straight_layout(tx, host)?;
-            let (_, d, _) = lay.frame().ok_or_else(|| unsupported(id, "curved host"))?;
-            let h = Vec2::new(n.x, n.y);
-            let kind = o.kind;
-            if n.z > 0.9 {
-                adjust_opening(tx, id, |o| o.height = Length::from_mm(o.height.mm() + dist))?;
-                return done("height");
-            }
-            if n.z < -0.9 {
-                if kind == OpeningKind::Door {
-                    return Err(unsupported(id, "a door sits on the floor"));
+        _ => match opening::opening_size(tx.doc(), &e) {
+            Some(o) => {
+                let host = o
+                    .host
+                    .ok_or_else(|| err("ferro.opening.no_host", "opening has no host").on(id))?;
+                let lay = straight_layout(tx, host)?;
+                let (_, d, _) = lay.frame().ok_or_else(|| unsupported(id, "curved host"))?;
+                let h = Vec2::new(n.x, n.y);
+                if n.z > 0.9 {
+                    let edit = OpeningEdit {
+                        height: Some(o.height + dist),
+                        ..Default::default()
+                    };
+                    edit_opening(tx, id, edit)?;
+                    return done("height");
                 }
-                adjust_opening(tx, id, |o| {
-                    o.sill = Length::from_mm(o.sill.mm() - dist);
-                    o.height = Length::from_mm(o.height.mm() + dist);
-                })?;
-                return done("sill");
+                if n.z < -0.9 {
+                    if o.kind == OpeningKind::Door {
+                        return Err(unsupported(id, "a door sits on the floor"));
+                    }
+                    let edit = OpeningEdit {
+                        sill: Some(o.sill - dist),
+                        height: Some(o.height + dist),
+                        ..Default::default()
+                    };
+                    edit_opening(tx, id, edit)?;
+                    return done("sill");
+                }
+                let along = h.dot(d);
+                if along.abs() > 0.7 {
+                    let edit = OpeningEdit {
+                        width: Some(o.width + dist),
+                        position: Some(o.position + along.signum() * dist * 0.5),
+                        ..Default::default()
+                    };
+                    edit_opening(tx, id, edit)?;
+                    return done("width");
+                }
+                Err(unsupported(id, "opening depth follows the wall"))
             }
-            let along = h.dot(d);
-            if along.abs() > 0.7 {
-                let sign = along.signum();
-                adjust_opening(tx, id, |o| {
-                    o.width = Length::from_mm(o.width.mm() + dist);
-                    o.position = Length::from_mm(o.position.mm() + sign * dist * 0.5);
-                })?;
-                return done("width");
-            }
-            Err(unsupported(id, "opening depth follows the wall"))
-        }
-        _ => Err(unsupported(id, "element kind")),
+            None => Err(unsupported(id, "element kind")),
+        },
     }
 }
 
@@ -1000,9 +1407,9 @@ fn wall_u(lay: &WallLayout, p: Point3) -> f64 {
     }
 }
 
-fn covers(o: &Opening, u: f64) -> bool {
-    let half = o.width.mm() * 0.5;
-    u > o.position.mm() - half - 1.0 && u < o.position.mm() + half + 1.0
+fn covers(o: &OpeningSize, u: f64) -> bool {
+    let half = o.width * 0.5;
+    u > o.position - half - 1.0 && u < o.position + half + 1.0
 }
 
 fn move_wall_curve(tx: &mut Transaction, id: ElementId, v: Vec3) -> Result<(), CommandError> {

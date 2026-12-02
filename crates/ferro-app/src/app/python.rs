@@ -24,21 +24,21 @@ use std::time::{Duration, Instant};
 
 /// A script started by an agent, the chat or a plugin command, waiting to
 /// finish.
-pub(super) struct ScriptRun {
-    pub(super) run: PythonRun,
+pub(crate) struct ScriptRun {
+    pub(crate) run: PythonRun,
     /// Where the `run_python` answer goes once the script has ended (`None`
     /// for a plugin command the user clicked: the status line reports it).
-    pub(super) reply: Option<Sender<LinkResponse>>,
+    pub(crate) reply: Option<Sender<LinkResponse>>,
     /// Who started it: the agent's name, or the plugin's name.
-    pub(super) agent: String,
+    pub(crate) agent: String,
     /// The plugin command's label when a plugin command runs (ADR 0009).
-    pub(super) plugin: Option<String>,
+    pub(crate) plugin: Option<String>,
 }
 
 /// An edit the user tried while a script ran, done once the script has
 /// ended (M5-14.7).
 #[derive(Debug, Clone)]
-pub(super) enum UserAction {
+pub(crate) enum UserAction {
     /// A command from a tool, the palette or a panel (`FerroApp::run`).
     Run(AnyCommand),
     /// A view command (`FerroApp::exec_view`).
@@ -57,7 +57,7 @@ pub(super) enum UserAction {
 
 /// The user's answer in the dialog "A script is running…".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Choice {
+pub(crate) enum Choice {
     /// Stop the script (roll it back), then do the held actions.
     StopAndContinue,
     /// Let the script run; the held actions run when it ends.
@@ -66,7 +66,7 @@ pub(super) enum Choice {
 
 /// What the app does after the user chose.
 #[derive(Debug)]
-pub(super) struct Plan {
+pub(crate) struct Plan {
     /// Cancel the running script (its end then runs the held actions).
     pub stop: bool,
     /// Actions to do now (the script had already ended).
@@ -76,14 +76,14 @@ pub(super) struct Plan {
 /// Actions held while a script runs, the priority dialog and the double-Esc
 /// stop. Pure state, so its rules are tested without a window.
 #[derive(Default)]
-pub(super) struct ScriptWait {
+pub(crate) struct ScriptWait {
     queued: Vec<UserAction>,
     asking: bool,
     last_esc: Option<Instant>,
 }
 
 /// Two presses of Esc closer than this stop the script.
-pub(super) const DOUBLE_ESC: Duration = Duration::from_secs(1);
+pub(crate) const DOUBLE_ESC: Duration = Duration::from_secs(1);
 
 impl ScriptWait {
     /// Hold `action` and ask the user.
@@ -146,7 +146,7 @@ impl ScriptWait {
 
 /// Where a proposal's changes land, for its bar (ADR 0006): "into option:
 /// <name>" per design option and "shared model", in first-use order.
-pub(super) fn target_label(
+pub(crate) fn target_label(
     targets: &[Option<ElementId>],
     name: impl Fn(ElementId) -> String,
 ) -> String {
@@ -164,7 +164,7 @@ pub(super) fn target_label(
 }
 
 /// Add `target` to a proposal's targets unless it is there.
-pub(super) fn note_target(targets: &mut Vec<Option<ElementId>>, target: Option<ElementId>) {
+pub(crate) fn note_target(targets: &mut Vec<Option<ElementId>>, target: Option<ElementId>) {
     if !targets.contains(&target) {
         targets.push(target);
     }
@@ -190,7 +190,7 @@ fn changes_the_document(tool: &str) -> bool {
 impl FerroApp {
     /// While a script runs, hold `action` for later and ask the user whether
     /// to stop the script; returns true when held (the caller stops there).
-    pub(super) fn hold_for_script(&mut self, action: UserAction) -> bool {
+    pub(crate) fn hold_for_script(&mut self, action: UserAction) -> bool {
         if self.python.is_none() {
             return false;
         }
@@ -223,7 +223,7 @@ impl FerroApp {
     }
 
     /// Whether `token` is the running script's one-time token.
-    pub(super) fn is_script_token(&self, token: &str) -> bool {
+    pub(crate) fn is_script_token(&self, token: &str) -> bool {
         self.python
             .as_ref()
             .is_some_and(|s| !token.is_empty() && s.run.token() == token)
@@ -231,7 +231,7 @@ impl FerroApp {
 
     /// The answer for another client's call while a script runs, when the
     /// call must wait (`ferro.python.busy`); `None` when it may go ahead.
-    pub(super) fn refuse_while_script(&self, tool: &str) -> Option<LinkResponse> {
+    pub(crate) fn refuse_while_script(&self, tool: &str) -> Option<LinkResponse> {
         if self.python.is_none() || !changes_the_document(tool) {
             return None;
         }
@@ -243,7 +243,7 @@ impl FerroApp {
 
     /// Start `run_python` for an agent (or the chat). The answer is sent
     /// when the script ends; errors before that are sent at once.
-    pub(super) fn start_python(&mut self, req: LinkRequest, reply: Sender<LinkResponse>) {
+    pub(crate) fn start_python(&mut self, req: LinkRequest, reply: Sender<LinkResponse>) {
         let (info, ctx) = Self::agent_ctx(&req);
         let refuse = |body: Value| {
             let _ = reply.send(answer(Err(body)));
@@ -314,7 +314,7 @@ impl FerroApp {
     }
 
     /// Answer one call from the running script (its token matched).
-    pub(super) fn script_call(&mut self, req: LinkRequest) -> LinkResponse {
+    pub(crate) fn script_call(&mut self, req: LinkRequest) -> LinkResponse {
         let handled = match self.python.as_mut() {
             Some(s) => s.run.handle(&mut self.session, &req.tool, &req.args),
             None => Some(Err(json!({"error": "the script's run is over"}))),
@@ -334,7 +334,7 @@ impl FerroApp {
 
     /// `cancel_python` from a Ferro Link client: allowed for the client that
     /// started the script (the user stops it with the Stop button or Esc).
-    pub(super) fn cancel_from_link(&mut self, req: &LinkRequest) -> LinkResponse {
+    pub(crate) fn cancel_from_link(&mut self, req: &LinkRequest) -> LinkResponse {
         let (info, ctx) = Self::agent_ctx(req);
         let Some(script) = self.python.as_mut() else {
             return answer(Ok(
@@ -351,7 +351,7 @@ impl FerroApp {
 
     /// The user stops the running script (Stop button, Esc twice, or "Stop
     /// script and continue"): kill it, roll it back, then do held actions.
-    pub(super) fn stop_script(&mut self) {
+    pub(crate) fn stop_script(&mut self) {
         let Some(script) = self.python.as_mut() else {
             return;
         };
@@ -360,7 +360,7 @@ impl FerroApp {
     }
 
     /// Esc pressed: a second press within a second stops a running script.
-    pub(super) fn escape_while_script(&mut self) {
+    pub(crate) fn escape_while_script(&mut self) {
         if self.python.is_none() {
             return;
         }
@@ -373,7 +373,7 @@ impl FerroApp {
 
     /// Once per frame: finish the script when it has ended (or timed out),
     /// commit or roll back, answer the caller and retire the token.
-    pub(super) fn poll_python(&mut self, ctx: &egui::Context) {
+    pub(crate) fn poll_python(&mut self, ctx: &egui::Context) {
         let ended = self.python.as_mut().and_then(|s| s.run.poll());
         match ended {
             Some(end) => self.end_script(end),
@@ -454,7 +454,7 @@ impl FerroApp {
     }
 
     /// Status-bar item while a script runs: "Script running · N s" and Stop.
-    pub(super) fn script_status(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn script_status(&mut self, ui: &mut egui::Ui) {
         let Some(script) = &self.python else {
             return;
         };
@@ -479,7 +479,7 @@ impl FerroApp {
     }
 
     /// The dialog shown when the user tries to edit while a script runs.
-    pub(super) fn script_wait_ui(&mut self, ctx: &egui::Context) {
+    pub(crate) fn script_wait_ui(&mut self, ctx: &egui::Context) {
         if !self.script_wait.asking() {
             return;
         }

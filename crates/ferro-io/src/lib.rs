@@ -8,17 +8,29 @@
 //! * [`SystemIds`]: time + random UUID v7 source for apps.
 
 mod export;
+mod ffa;
 mod fro;
 mod ids;
 mod ifc;
 mod json;
+mod library;
 mod migrate;
+mod migrate_openings;
 
 pub use export::{export_glb, export_obj};
+pub use ffa::{
+    library_roots, load_ffa, read_ffa, resolve_load_family, save_ffa, write_ffa, FamilyFile,
+    FFA_FORMAT, FFA_FORMAT_VERSION,
+};
 pub use fro::{load_fro, save_fro, FroStore};
 pub use ids::SystemIds;
 pub use ifc::{export_ifc, export_ifc_combination, export_ifc_phase, ifc_guid};
 pub use json::{document_from_json, document_to_json};
+pub use library::{
+    library_sources, list_library_families, scan_library, user_library_dir, LibraryFailure,
+    LibraryFamily, LibraryIndex, LibraryQuery, LibraryRoot, LibrarySource, LibraryType,
+    LIBRARY_CACHE,
+};
 pub use migrate::{migrate, FORMAT_VERSION};
 
 use std::fmt;

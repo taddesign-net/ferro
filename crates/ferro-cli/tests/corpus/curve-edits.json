@@ -1,0 +1,20 @@
+[
+  {"id": "a", "tool": "create_model_curve", "args": {"curves": [{"start": [0, 0, 0], "end": ["4m", 0, 0]}]}},
+  {"id": "b", "tool": "create_model_curve", "args": {"curves": [{"start": ["3m", "-1m", 0], "end": ["3m", "1m", 0]}]}},
+  {"tool": "trim_curves", "args": {"picks": [{"curve": {"$ref": "a.result.element"}, "point": ["3.5m", 0, 0]}], "cutters": [{"$ref": "b.result.element"}]}},
+  {"id": "c", "tool": "create_model_curve", "args": {"curves": [{"start": [0, "3m", 0], "end": ["2m", "3m", 0]}]}},
+  {"id": "d", "tool": "create_model_curve", "args": {"curves": [{"start": ["2m", "3m", 0], "end": ["2m", "5m", 0]}]}},
+  {"tool": "fillet_curves", "args": {"curves": [{"$ref": "c.result.element"}, {"$ref": "d.result.element"}], "radius": "500mm", "join": true}},
+  {"id": "s", "tool": "create_model_curve", "args": {"through_points": [["6m", 0, 0], ["7m", "1m", "200mm"], ["8m", 0, "400mm"], ["9m", "1m", "600mm"]], "degree": 3}},
+  {"tool": "rebuild_curves", "args": {"curves": [{"$ref": "s.result.element"}], "point_count": 8}},
+  {"tool": "divide_curves", "args": {"curves": [{"$ref": "s.result.element"}], "count": 4, "split": true}},
+  {"id": "p", "tool": "create_model_curve", "args": {"control_points": [["12m", 0, 0], ["15m", 0, 0], ["15m", "3m", 0], ["12m", "3m", 0]], "degree": 1, "closed": true}},
+  {"tool": "offset_curves", "args": {"curves": [{"$ref": "p.result.element"}], "distance": "-300mm", "corners": "round"}},
+  {"id": "n", "tool": "create_model_curve", "args": {"through_points": [[0, "10m", 0], ["3m", "11.5m", 0], ["6m", "10m", 0]]}},
+  {"id": "w", "tool": "create_wall", "args": {"start": [0, "20m"], "end": ["4m", "20m"], "height": "3m"}},
+  {"tool": "create_relationship", "args": {"kind": "drive", "elements": [{"$ref": "n.result.element"}, {"$ref": "w.result.element"}]}},
+  {"id": "e1", "tool": "create_model_curve", "args": {"curves": [{"start": [0, "-5m", 0], "end": ["1m", "-5m", 0]}]}},
+  {"id": "e2", "tool": "create_model_curve", "args": {"curves": [{"start": ["3m", "-4m", 0], "end": ["4m", "-4m", 0]}]}},
+  {"tool": "blend_curves", "args": {"first": {"curve": {"$ref": "e1.result.element"}, "end": "end"}, "second": {"curve": {"$ref": "e2.result.element"}, "end": "start"}}},
+  {"tool": "extend_curves", "args": {"curves": [{"$ref": "e2.result.element"}], "curve_end": "end", "length": "1m"}}
+]

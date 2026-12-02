@@ -1,0 +1,640 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_walls",
+    "closed": true,
+    "points": [
+     {
+      "x": 0,
+      "y": 0,
+      "z": 0
+     },
+     {
+      "x": 6000,
+      "y": 0,
+      "z": 0
+     },
+     {
+      "x": 6000,
+      "y": 4000,
+      "z": 0
+     },
+     {
+      "x": 0,
+      "y": 4000,
+      "z": 0
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "text",
+   "text": "[-6000,-3000,3000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,-3000,3000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,0,3000]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-6000,0,3000]\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-points-3d-preview"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 8,
+   "tool_active": "modify"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-points-3d-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.08,
+     0.12
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.25,
+     0.12
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.25,
+     0.3
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "03-finish-button"
+  },
+  {
+   "do": "click",
+   "at": [
+    495,
+    388
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 9
+  },
+  {
+   "do": "screenshot",
+   "name": "04-finish-button-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.4,
+     0.13
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.13
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.25
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "double_click",
+   "at": {
+    "viewport": [
+     0.4,
+     0.25
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "05-double-click-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[-6000,4000,1500]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,4000,1500]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,7000,1500]\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-sketch-preview"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 11
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.557,
+     0.498
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "07-pick-walls-hover"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.557,
+     0.498
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 12
+  },
+  {
+   "do": "screenshot",
+   "name": "08-pick-walls-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "text",
+   "text": "[8000,6000,0]\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.9,
+     0.35
+    ]
+   }
+  },
+  {
+   "do": "screenshot",
+   "name": "09-rectangle-preview"
+  },
+  {
+   "do": "text",
+   "text": "[11000,9000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 13
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.7136,
+     0.498
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "10-pick-face-picked"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 14
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5461,
+     0.3855
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.6784,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "11-pick-edges-open"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 14
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5461,
+     0.6145
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.415,
+     0.5
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "12-pick-edges-closed"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 15,
+   "tool_active": "modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "floors"
+  },
+  {
+   "do": "assert",
+   "tool_active": "floor"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "13-tab-wraps-to-points"
+  },
+  {
+   "do": "text",
+   "text": "[8000,-3000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[11000,-3000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[11000,-1000,0]\n"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 15,
+   "tool_active": "modify"
+  },
+  {
+   "do": "screenshot",
+   "name": "14-esc-cancelled"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "15-iso"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

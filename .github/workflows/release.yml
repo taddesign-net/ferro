@@ -65,6 +65,8 @@ jobs:
           done
           VERSION=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
           sed "s/__VERSION__/$VERSION/" packaging/Info.plist > $APP/Info.plist
+          cp packaging/Ferro.icns $APP/Resources/Ferro.icns
+          cp -R library $APP/Resources/
           cp packaging/README-install.txt dist/README.txt
           # Ad-hoc signature (required to run on Apple Silicon). Not notarised.
           codesign --force --deep --sign - dist/Ferro.app

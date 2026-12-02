@@ -9,7 +9,10 @@
 
 use super::bim::{CompoundStructure, Floor, LocationLine, OpeningKind, Wall, WallTop};
 use super::join::{self, EndCorners, StraightWall};
-use super::{cut, Category, Document, Element, ElementBody, ElementId};
+use super::{
+    cut, family, family_instance, Category, Document, Element, ElementBody, ElementId,
+    RelationshipKind,
+};
 use crate::algo::{extrude_profile, Kernel};
 use crate::geom::{polygon, Arc, Curve, CurveLoop, Line, Plane, Profile};
 use crate::math::{tol, Length, Point2, Point3, Vec2, Vec3};
@@ -64,6 +67,17 @@ impl GenIssue {
     }
 }
 
+/// `true` for warnings that stay warnings on an element placed in the same
+/// transaction (code checks and derived spatial results, as Revit's
+/// warnings): stairs too steep, rooms not enclosed or redundant, and MEP
+/// warnings (ADR 0019: a pipe placed without a fitting still commits).
+pub fn stays_warning(code: &str) -> bool {
+    matches!(
+        code,
+        "ferro.stair.too_steep" | "ferro.room.not_enclosed" | "ferro.room.redundant"
+    ) || code.starts_with("ferro.mep.")
+}
+
 /// Result of [`regenerate`]: new geometry for elements whose geometry changed.
 #[derive(Debug, Default)]
 pub struct Regenerated {
@@ -75,6 +89,8 @@ pub struct Regenerated {
     pub issues: Vec<GenIssue>,
     /// Problems of `cut` rows (`ferro.kernel.*`): always warnings.
     pub cut_issues: Vec<GenIssue>,
+    /// New derived locations of family instances (ADR 0013 §4), by id.
+    pub locations: Vec<(ElementId, family_instance::InstanceLocation)>,
 }
 
 /// Elevation (mm) of a level element; 0 when missing.
@@ -104,7 +120,7 @@ pub fn floor_structure(doc: &Document, e: &Element) -> CompoundStructure {
 
 /// Resolved placement of a wall: offsets of its faces from the location
 /// curve (positive = left / exterior) and its vertical extent.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WallLayout {
     pub curve: Curve,
     /// Offset of the exterior face (left of the curve), mm.
@@ -146,6 +162,7 @@ impl WallLayout {
                 Vec2::new(b.x - a.x, b.y - a.y).length()
             }
             Curve::Arc(a) => a.length(),
+            Curve::Nurbs(_) => self.curve.length(),
         }
     }
 }
@@ -199,7 +216,7 @@ pub fn wall_layout(doc: &Document, e: &Element, w: &Wall) -> Result<WallLayout, 
         }
     }
     let lay = WallLayout {
-        curve: w.curve,
+        curve: w.curve.clone(),
         ext,
         int: ext - t,
         z0,
@@ -341,7 +358,8 @@ fn topo_issue(e: crate::topo::TopoError, id: ElementId) -> GenIssue {
 #[derive(Debug, Clone, Copy)]
 struct Cut {
     id: ElementId,
-    kind: OpeningKind,
+    /// `None` for a family instance: it draws its own geometry.
+    kind: Option<OpeningKind>,
     a: f64,
     b: f64,
     /// Bottom and top above the wall base.
@@ -356,16 +374,40 @@ impl Cut {
 }
 
 fn resolve_cuts(
-    doc: &Document,
-    wall: &Element,
+    hosted: &[&Element],
     lay: &WallLayout,
     range: (f64, f64),
     issues: &mut Vec<GenIssue>,
+    family_cuts: &BTreeMap<ElementId, (f64, f64, f64, f64)>,
 ) -> Vec<Cut> {
     let mut cuts: Vec<Cut> = Vec::new();
-    for e in doc.elements().filter(|e| e.host_id == Some(wall.id)) {
-        let ElementBody::Opening(o) = &e.body else {
-            continue;
+    for e in hosted.iter().copied() {
+        let (kind, (a, b, zb, zt)) = match &e.body {
+            ElementBody::Opening(o) => {
+                let sill = if o.sill.mm() < NOTCH_SILL {
+                    0.0
+                } else {
+                    o.sill.mm()
+                };
+                let (w, h) = (o.width.mm(), o.height.mm());
+                (
+                    Some(o.kind),
+                    (
+                        o.position.mm() - w * 0.5,
+                        o.position.mm() + w * 0.5,
+                        sill,
+                        sill + h,
+                    ),
+                )
+            }
+            ElementBody::FamilyInstance(_) => match family_cuts.get(&e.id) {
+                Some(&(a, b, zb, zt)) => {
+                    let zb = if zb < NOTCH_SILL { 0.0 } else { zb };
+                    (None, (a, b, zb, zt))
+                }
+                None => continue,
+            },
+            _ => continue,
         };
         if lay.frame().is_none() {
             issues.push(GenIssue::warning(
@@ -375,19 +417,14 @@ fn resolve_cuts(
             ));
             continue;
         }
-        let (w, h) = (o.width.mm(), o.height.mm());
-        let sill = if o.sill.mm() < NOTCH_SILL {
-            0.0
-        } else {
-            o.sill.mm()
-        };
+        let (w, h) = (b - a, zt - zb);
         let c = Cut {
             id: e.id,
-            kind: o.kind,
-            a: o.position.mm() - w * 0.5,
-            b: o.position.mm() + w * 0.5,
-            zb: sill,
-            zt: sill + h,
+            kind,
+            a,
+            b,
+            zb,
+            zt,
         };
         if w < tol::SHORT_CURVE_TOL || h < tol::SHORT_CURVE_TOL {
             issues.push(GenIssue::warning(
@@ -424,14 +461,72 @@ fn resolve_cuts(
     cuts
 }
 
-/// Build a straight wall body with mitred ends and openings. Returns the
-/// body and the accepted cuts.
+/// Top of a wall face along its u range: (u, z) points, ascending in u.
+type TopChain = Vec<(f64, f64)>;
+
+/// The top chains of a wall's exterior and interior faces under an
+/// attached roof `top`, or `None` when part of the wall top is not under
+/// the roof or the roof comes down to the wall base.
+fn attached_chains(
+    lay: &WallLayout,
+    top: &super::roof::Underside,
+    (ue0, ue1): (f64, f64),
+    (ui0, ui1): (f64, f64),
+) -> Option<(TopChain, TopChain)> {
+    let (s, d, n) = lay.frame()?;
+    let chain = |v: f64, u0: f64, u1: f64| -> Option<TopChain> {
+        let at = |u: f64| s + d * u + n * v;
+        let mut us = vec![u0];
+        us.extend(
+            top.breaks(at(u0), at(u1))
+                .iter()
+                .map(|t| u0 + (u1 - u0) * t),
+        );
+        us.push(u1);
+        us.iter()
+            .map(|&u| {
+                let z = top.z(at(u))?;
+                (z - lay.z0 >= tol::SHORT_CURVE_TOL).then_some((u, z))
+            })
+            .collect()
+    };
+    Some((chain(lay.ext, ue0, ue1)?, chain(lay.int, ui0, ui1)?))
+}
+
+/// Lowest height (mm) of a top chain over `[a, b]`.
+fn chain_min(chain: &[(f64, f64)], a: f64, b: f64) -> f64 {
+    let at = |u: f64| {
+        chain
+            .windows(2)
+            .find(|k| u >= k[0].0 && u <= k[1].0)
+            .map(|k| {
+                let t = if k[1].0 > k[0].0 {
+                    (u - k[0].0) / (k[1].0 - k[0].0)
+                } else {
+                    0.0
+                };
+                k[0].1 + (k[1].1 - k[0].1) * t
+            })
+            .unwrap_or(f64::INFINITY)
+    };
+    chain
+        .iter()
+        .filter(|(u, _)| *u > a && *u < b)
+        .map(|c| c.1)
+        .fold(at(a).min(at(b)), f64::min)
+}
+
+/// Build a straight wall body with mitred ends and openings, its top
+/// following the attached roof's underside `top` when given. Returns the
+/// body, the accepted cuts, and `false` when the wall could not follow
+/// `top` (it keeps its own top).
 fn straight_wall(
     lay: &WallLayout,
     ends: [Option<EndCorners>; 2],
     cuts_for: impl FnOnce((f64, f64)) -> Vec<Cut>,
+    top: Option<&super::roof::Underside>,
     id: ElementId,
-) -> Result<(Body, Vec<Cut>), GenIssue> {
+) -> Result<(Body, Vec<Cut>, bool), GenIssue> {
     let (s, d, n) = lay
         .frame()
         .ok_or_else(|| GenIssue::error("ferro.wall.too_short", "wall is too short", id))?;
@@ -453,9 +548,23 @@ fn straight_wall(
         (ue0, ui0, ue1, ui1) = (0.0, 0.0, len, len);
     }
     let range = (ue0.max(ui0), ue1.min(ui1));
-    let cuts = cuts_for(range);
-
+    let chains = top.and_then(|t| attached_chains(lay, t, (ue0, ue1), (ui0, ui1)));
+    let followed = top.is_none() || chains.is_some();
+    let mut cuts = cuts_for(range);
     let (z0, z1) = (lay.z0, lay.z1);
+    let (top_e, top_i) =
+        chains.unwrap_or_else(|| (vec![(ue0, z1), (ue1, z1)], vec![(ui0, z1), (ui1, z1)]));
+    // Openings must stay below an attached top.
+    cuts.retain(|c| {
+        z0 + c.zt <= chain_min(&top_e, c.a, c.b).min(chain_min(&top_i, c.a, c.b)) - OPENING_MARGIN
+    });
+    let z_at = |chain: &[(f64, f64)], first: bool| {
+        if first {
+            chain[0].1
+        } else {
+            chain[chain.len() - 1].1
+        }
+    };
     let at = |u: f64, v: f64, z: f64| {
         let q = s + d * u + n * v;
         Point3::new(q.x, q.y, z)
@@ -468,34 +577,58 @@ fn straight_wall(
 
     let mut b = Builder::default();
     // Side faces: outer loop with notches along the bottom, holes for windows.
-    let side = |b: &mut Builder, f: &dyn Fn(f64, f64) -> Point3, u0: f64, u1: f64, normal: Vec3| {
-        let mut outer = vec![f(u0, z0)];
-        for c in cuts.iter().filter(|c| c.is_notch()) {
-            outer.extend([f(c.a, z0), f(c.a, z0 + c.zt), f(c.b, z0 + c.zt), f(c.b, z0)]);
+    let side =
+        |b: &mut Builder, f: &dyn Fn(f64, f64) -> Point3, chain: &[(f64, f64)], normal: Vec3| {
+            let (u0, u1) = (chain[0].0, chain[chain.len() - 1].0);
+            let mut outer = vec![f(u0, z0)];
+            for c in cuts.iter().filter(|c| c.is_notch()) {
+                outer.extend([f(c.a, z0), f(c.a, z0 + c.zt), f(c.b, z0 + c.zt), f(c.b, z0)]);
+            }
+            outer.push(f(u1, z0));
+            outer.extend(chain.iter().rev().map(|(u, z)| f(*u, *z)));
+            let holes: Vec<Vec<Point3>> = cuts
+                .iter()
+                .filter(|c| !c.is_notch())
+                .map(|c| {
+                    vec![
+                        f(c.a, z0 + c.zb),
+                        f(c.b, z0 + c.zb),
+                        f(c.b, z0 + c.zt),
+                        f(c.a, z0 + c.zt),
+                    ]
+                })
+                .collect();
+            b.face(&outer, &holes, normal);
+        };
+    side(&mut b, &ext, &top_e, n3);
+    side(&mut b, &int, &top_i, -n3);
+    // Top: one face when flat, else triangles zipped between the chains.
+    if top_e.len() == 2 && top_i.len() == 2 && chains_flat(&top_e, &top_i) {
+        b.face(
+            &[
+                ext(ue0, top_e[0].1),
+                ext(ue1, top_e[1].1),
+                int(ui1, top_i[1].1),
+                int(ui0, top_i[0].1),
+            ],
+            &[],
+            up,
+        );
+    } else {
+        let (mut i, mut j) = (0, 0);
+        while i + 1 < top_e.len() || j + 1 < top_i.len() {
+            let e_next =
+                j + 1 >= top_i.len() || (i + 1 < top_e.len() && top_e[i + 1].0 <= top_i[j + 1].0);
+            let (pe, pi) = (ext(top_e[i].0, top_e[i].1), int(top_i[j].0, top_i[j].1));
+            if e_next {
+                b.face(&[pe, ext(top_e[i + 1].0, top_e[i + 1].1), pi], &[], up);
+                i += 1;
+            } else {
+                b.face(&[pe, int(top_i[j + 1].0, top_i[j + 1].1), pi], &[], up);
+                j += 1;
+            }
         }
-        outer.extend([f(u1, z0), f(u1, z1), f(u0, z1)]);
-        let holes: Vec<Vec<Point3>> = cuts
-            .iter()
-            .filter(|c| !c.is_notch())
-            .map(|c| {
-                vec![
-                    f(c.a, z0 + c.zb),
-                    f(c.b, z0 + c.zb),
-                    f(c.b, z0 + c.zt),
-                    f(c.a, z0 + c.zt),
-                ]
-            })
-            .collect();
-        b.face(&outer, &holes, normal);
-    };
-    side(&mut b, &ext, ue0, ue1, n3);
-    side(&mut b, &int, ui0, ui1, -n3);
-    // Top.
-    b.face(
-        &[ext(ue0, z1), ext(ue1, z1), int(ui1, z1), int(ui0, z1)],
-        &[],
-        up,
-    );
+    }
     // Bottom, split by notches.
     let mut from = (ue0, ui0);
     for c in cuts.iter().filter(|c| c.is_notch()) {
@@ -513,12 +646,22 @@ fn straight_wall(
     );
     // Ends (outward normals approximately -d / +d; mitred ends are skewed).
     b.face(
-        &[ext(ue0, z0), int(ui0, z0), int(ui0, z1), ext(ue0, z1)],
+        &[
+            ext(ue0, z0),
+            int(ui0, z0),
+            int(ui0, z_at(&top_i, true)),
+            ext(ue0, z_at(&top_e, true)),
+        ],
         &[],
         -d3,
     );
     b.face(
-        &[ext(ue1, z0), int(ui1, z0), int(ui1, z1), ext(ue1, z1)],
+        &[
+            ext(ue1, z0),
+            int(ui1, z0),
+            int(ui1, z_at(&top_i, false)),
+            ext(ue1, z_at(&top_e, false)),
+        ],
         &[],
         d3,
     );
@@ -549,7 +692,15 @@ fn straight_wall(
         }
     }
     let body = b.build().map_err(|e| topo_issue(e, id))?;
-    Ok((body, cuts))
+    Ok((body, cuts, followed))
+}
+
+/// `true` when the four corners of a two-point top lie in one plane.
+fn chains_flat(e: &[(f64, f64)], i: &[(f64, f64)]) -> bool {
+    let z = e[0].1;
+    [e[1].1, i[0].1, i[1].1]
+        .iter()
+        .all(|x| (x - z).abs() <= tol::VERTEX_TOL)
 }
 
 fn offset_point(a: &Arc, p: Point3, off: f64, z: f64) -> Point3 {
@@ -636,11 +787,70 @@ fn arc_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
     Ok(body)
 }
 
+/// Body of a wall on a horizontal NURBS location curve (ADR 0014 §6.1):
+/// the curve offset to both faces within `VERTEX_TOL`, closed by straight
+/// ends and extruded to the wall height; side faces are faceted at the
+/// facet preset. Fails with `ferro.wall.not_horizontal`,
+/// `ferro.algo.unsupported` (a closed NURBS wall) or the offset's
+/// `ferro.geom.*` code (`offset_too_large` when the wall is thicker than
+/// the curve's radius of curvature).
+fn nurbs_wall(lay: &WallLayout, id: ElementId) -> Result<Body, GenIssue> {
+    let Curve::Nurbs(n) = &lay.curve else {
+        return Err(GenIssue::error(
+            "ferro.wall.too_short",
+            "not a NURBS curve",
+            id,
+        ));
+    };
+    let geo = |e: crate::geom::GeomError| GenIssue::error(e.code(), e.to_string(), id);
+    let z = n.control_points().first().map_or(0.0, |p| p.z);
+    if n.control_points()
+        .iter()
+        .any(|p| (p.z - z).abs() > tol::VERTEX_TOL)
+    {
+        return Err(GenIssue::error(
+            "ferro.wall.not_horizontal",
+            "wall curve must lie in a horizontal plane",
+            id,
+        ));
+    }
+    if n.is_closed() {
+        return Err(GenIssue::error(
+            "ferro.algo.unsupported",
+            "a wall on a closed NURBS curve is not supported; split the curve",
+            id,
+        ));
+    }
+    let lift = crate::math::Transform::translation(Vec3::new(0.0, 0.0, lay.z0 - z));
+    let c = lay.curve.transformed(&lift).map_err(geo)?;
+    let plane = Plane::horizontal(lay.z0);
+    let face = |off: f64| -> Result<Curve, GenIssue> {
+        if off.abs() <= tol::VERTEX_TOL {
+            return Ok(c.clone());
+        }
+        crate::algo::offset_curve(&c, off, &plane, tol::VERTEX_TOL)
+            .map(|o| o.curve)
+            .map_err(geo)
+    };
+    let (el, il) = (face(lay.ext)?, face(lay.int)?);
+    let lp = CurveLoop::from_curves(vec![
+        el.clone(),
+        Curve::Line(Line::from_points(el.end(), il.end()).map_err(geo)?),
+        il.reversed(),
+        Curve::Line(Line::from_points(il.start(), el.start()).map_err(geo)?),
+    ])
+    .map_err(geo)?;
+    let profile = Profile::from_loops(plane, lp, vec![]).map_err(geo)?;
+    let (body, _) = extrude_profile(&profile, lay.height())
+        .map_err(|e| GenIssue::error(e.code(), e.to_string(), id))?;
+    Ok(body)
+}
+
 /// Display geometry of an opening: a door leaf or a glass pane.
 fn opening_body(lay: &WallLayout, c: &Cut) -> Option<Body> {
     let (s, d, n) = lay.frame()?;
     let mid = (lay.ext + lay.int) * 0.5;
-    let (half, inset) = match c.kind {
+    let (half, inset) = match c.kind? {
         OpeningKind::Door => (20.0_f64, 10.0_f64),
         OpeningKind::Window => (10.0, 50.0),
     };
@@ -690,6 +900,14 @@ pub fn floor_body(doc: &Document, e: &Element, f: &Floor) -> Result<Body, GenIss
         .map(|h| lp(h))
         .collect::<Result<Vec<_>, _>>()?;
     let profile = Profile::from_loops(Plane::horizontal(z), lp(&f.outer)?, holes).map_err(geo)?;
+    if let Some(s) = &f.slope {
+        let top = s
+            .plane(&f.outer, z, "ferro.floor.slope_edge")
+            .map_err(|(code, msg)| GenIssue::error(code, msg, e.id))?;
+        let bottom = top.shifted(-top.vertical_thickness(t));
+        return super::slab::prism(&f.outer, &f.holes, top, bottom)
+            .map_err(|err| topo_issue(err, e.id));
+    }
     let (body, _) = extrude_profile(&profile, -t)
         .map_err(|err| GenIssue::error(err.code(), err.to_string(), e.id))?;
     Ok(body)
@@ -707,6 +925,31 @@ pub fn affects_bim(e: &Element) -> bool {
             | ElementBody::Wall(_)
             | ElementBody::Floor(_)
             | ElementBody::Opening(_)
+            | ElementBody::Family(_)
+            | ElementBody::FamilyType(_)
+            | ElementBody::FamilyInstance(_)
+            | ElementBody::Roof(_)
+            | ElementBody::RoofType(_)
+            | ElementBody::Ceiling(_)
+            | ElementBody::CeilingType(_)
+            | ElementBody::Stair(_)
+            | ElementBody::StairType(_)
+            | ElementBody::Railing(_)
+            | ElementBody::RailingType(_)
+            | ElementBody::Room(_)
+            | ElementBody::RoomSeparationLine(_)
+            | ElementBody::ColumnType(_)
+            | ElementBody::Column(_)
+            | ElementBody::FoundationType(_)
+            | ElementBody::Foundation(_)
+            | ElementBody::BeamType(_)
+            | ElementBody::Beam(_)
+            | ElementBody::Grid(_)
+            | ElementBody::ReferencePlane(_)
+            | ElementBody::MepCurve(_)
+            | ElementBody::MepCurveType(_)
+            | ElementBody::MepSystem(_)
+            | ElementBody::MepSystemType(_)
     )
 }
 
@@ -747,6 +990,18 @@ pub(crate) fn straight_walls(doc: &Document) -> Vec<StraightWall> {
 /// Generated geometry of every wall, floor and opening of `doc`, before
 /// cuts, with the problems found (errors and warnings).
 fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
+    let out = generate_full(doc, None, &family::FamilyCache::new(), None);
+    (out.bodies, out.issues)
+}
+
+/// [`generate_all`] with the derived locations and `forms` host cuts of
+/// family instances; family voids go through `kernel`.
+fn generate_full(
+    doc: &Document,
+    kernel: Option<&dyn Kernel>,
+    families: &family::FamilyCache,
+    cache: Option<&cut::CutCache>,
+) -> Generated {
     let mut out = Generated::default();
     let mut layouts: Vec<(ElementId, WallLayout)> = Vec::new();
     for e in doc.by_category(Category::Walls) {
@@ -759,21 +1014,86 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
     let straight = straight_walls_of(doc, &layouts);
     let joined = join::wall_ends(doc, &straight).corners;
 
+    // Wall-hosted family instances first: their rectangle cuts shape walls.
+    let mut instances: BTreeMap<ElementId, family_instance::InstanceRegen> = BTreeMap::new();
+    let mut family_cuts: BTreeMap<ElementId, (f64, f64, f64, f64)> = BTreeMap::new();
+    let wall_hosted = |e: &Element| family_instance::is_wall_hosted(doc, e);
+    for e in doc.elements().filter(|e| wall_hosted(e)) {
+        let none = |_: ElementId| None;
+        let (r, mut issues) = family_instance::regenerate_instance(doc, e, &none, kernel, families);
+        out.issues.append(&mut issues);
+        if let Some(r) = r {
+            if let Some(c) = r.wall_cut {
+                family_cuts.insert(e.id, c);
+            }
+            instances.insert(e.id, r);
+        }
+    }
+
+    // Walls that are the first element of an `attach` row.
+    let attaching: std::collections::HashSet<ElementId> = doc
+        .relationships()
+        .filter(|r| r.kind == RelationshipKind::Attach && r.elements.len() == 2)
+        .map(|r| r.elements[0])
+        .collect();
+    // Elements by host, in id order (one pass, not one per wall).
+    let mut hosted_by: HashMap<ElementId, Vec<&Element>> = HashMap::new();
+    for e in doc.elements() {
+        if let Some(h) = e.host_id {
+            hosted_by.entry(h).or_default().push(e);
+        }
+    }
     let mut opening_geom: HashMap<ElementId, Body> = HashMap::new();
     for (id, lay) in &layouts {
         let Some(e) = doc.get(*id) else { continue };
+        let hosted = hosted_by.get(id).map(Vec::as_slice).unwrap_or_default();
         let result = match lay.curve {
             Curve::Line(_) => {
                 let ends = joined.get(id).copied().unwrap_or([None, None]);
                 let mut issues = Vec::new();
+                let attached = if attaching.contains(id) {
+                    super::roof::attached_roof(doc, *id)
+                } else {
+                    None
+                };
                 let r = straight_wall(
                     lay,
                     ends,
-                    |range| resolve_cuts(doc, e, lay, range, &mut issues),
+                    |range| resolve_cuts(hosted, lay, range, &mut issues, &family_cuts),
+                    attached.as_ref().map(|a| &a.1),
                     *id,
                 );
                 out.issues.append(&mut issues);
-                r.map(|(body, cuts)| {
+                if let (Ok((_, cuts, followed)), Some((roof, _))) = (&r, &attached) {
+                    if !followed {
+                        out.issues.push(GenIssue::warning(
+                            "ferro.wall.attach_outside",
+                            format!(
+                                "{} is not under roof {roof} everywhere: it keeps its own top",
+                                e.label()
+                            ),
+                            *id,
+                        ));
+                    }
+                    for o in hosted {
+                        let cutter = matches!(o.body, ElementBody::Opening(_))
+                            || family_cuts.contains_key(&o.id);
+                        if cutter
+                            && !cuts.iter().any(|c| c.id == o.id)
+                            && out.issues.iter().all(|i| i.element != o.id)
+                        {
+                            out.issues.push(GenIssue::warning(
+                                "ferro.opening.too_tall",
+                                format!(
+                                    "{} reaches above the roof its wall is attached to",
+                                    o.label()
+                                ),
+                                o.id,
+                            ));
+                        }
+                    }
+                }
+                r.map(|(body, cuts, _)| {
                     for c in &cuts {
                         if let Some(ob) = opening_body(lay, c) {
                             opening_geom.insert(c.id, ob);
@@ -784,9 +1104,15 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
             }
             Curve::Arc(_) => {
                 let mut issues = Vec::new();
-                resolve_cuts(doc, e, lay, (0.0, 0.0), &mut issues);
+                resolve_cuts(hosted, lay, (0.0, 0.0), &mut issues, &family_cuts);
                 out.issues.append(&mut issues);
                 arc_wall(lay, *id)
+            }
+            Curve::Nurbs(_) => {
+                let mut issues = Vec::new();
+                resolve_cuts(hosted, lay, (0.0, 0.0), &mut issues, &family_cuts);
+                out.issues.append(&mut issues);
+                nurbs_wall(lay, *id)
             }
         };
         match result {
@@ -820,16 +1146,105 @@ fn generate_all(doc: &Document) -> (BTreeMap<ElementId, Body>, Vec<GenIssue>) {
                 let body = opening_geom.remove(&e.id).unwrap_or_default();
                 out.bodies.insert(e.id, body);
             }
+            ElementBody::Roof(r) => match super::roof::roof_body(doc, e, r) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Ceiling(c) => match super::ceiling::ceiling_body(doc, e, c) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            // Structure and datums (ADR 0015 §5).
+            ElementBody::Column(c) => match super::column::column_body(doc, e, c) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Foundation(f) => match super::foundation::foundation_body(doc, e, f) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::Beam(b) => match super::beam::beam_body(doc, e, b) {
+                Ok(body) => {
+                    out.bodies.insert(e.id, body);
+                }
+                Err(i) => out.issues.push(i),
+            },
+            ElementBody::MepCurve(c) => {
+                let (r, warnings) = super::mep::curve::mep_curve_body_cached(doc, e, c, cache);
+                out.issues.extend(warnings);
+                match r {
+                    Ok(body) => {
+                        out.bodies.insert(e.id, body);
+                    }
+                    Err(i) => out.issues.push(i),
+                }
+            }
+            ElementBody::Grid(g) => out.issues.extend(super::grid::grid_issues(e, g)),
+            ElementBody::ReferencePlane(r) => out
+                .issues
+                .extend(super::reference_plane::reference_plane_issues(e, r)),
             _ => {}
         }
     }
-    (out.bodies, out.issues)
+    super::stair::generate_stairs(doc, &mut out.bodies, &mut out.issues);
+    super::railing::generate_railings(doc, &mut out.bodies, &mut out.issues);
+    super::room::generate_rooms(doc, &mut out.bodies, &mut out.issues);
+    if doc
+        .elements()
+        .any(|e| matches!(e.body, ElementBody::MepSystem(_)))
+    {
+        let m = super::mep::system::membership(doc);
+        out.issues
+            .extend(super::mep::system::system_issues(doc, &m));
+    }
+
+    // Other family instances, on the bodies generated above.
+    for e in doc.elements() {
+        if e.as_family_instance().is_none() || wall_hosted(e) {
+            continue;
+        }
+        let bodies = &out.bodies;
+        let host_body = |id: ElementId| -> Option<Body> {
+            bodies.get(&id).cloned().or_else(|| {
+                let h = doc.get(id)?;
+                match &h.body {
+                    ElementBody::Form(f) => Some(f.body.clone()),
+                    _ => h.geometry().cloned(),
+                }
+            })
+        };
+        let (r, mut issues) =
+            family_instance::regenerate_instance(doc, e, &host_body, kernel, families);
+        out.issues.append(&mut issues);
+        if let Some(r) = r {
+            instances.insert(e.id, r);
+        }
+    }
+    for (id, r) in instances {
+        if let (Some(c), Some(h)) = (&r.cut_body, &r.placement.host) {
+            out.host_cuts.push((h.element, c.clone()));
+        }
+        out.bodies.insert(id, r.body);
+        out.locations.insert(id, r.placement);
+    }
+    out
 }
 
 #[derive(Default)]
 struct Generated {
     bodies: BTreeMap<ElementId, Body>,
     issues: Vec<GenIssue>,
+    locations: BTreeMap<ElementId, family_instance::InstanceLocation>,
+    /// `forms` host cuts: (host, placed void body).
+    host_cuts: Vec<(ElementId, Body)>,
 }
 
 /// Uncut bodies of every element with geometry: generated walls, floors
@@ -884,11 +1299,23 @@ pub fn regenerate_cached(
     kernel: Option<&dyn Kernel>,
     cache: Option<&cut::CutCache>,
 ) -> Regenerated {
-    let (bodies, issues) = generate_all(doc);
+    let families = family::FamilyCache::new();
+    let generated = generate_full(doc, kernel, &families, cache);
+    let (bodies, issues) = (generated.bodies, generated.issues);
     let mut out = Regenerated {
         issues,
         ..Default::default()
     };
+    for (id, p) in generated.locations {
+        let Some(fi) = doc.get(id).and_then(|e| e.as_family_instance()) else {
+            continue;
+        };
+        if fi.point != p.point || fi.rotation != p.rotation || fi.up != p.up || fi.host != p.host {
+            out.locations.push((id, p));
+        }
+    }
+    let host_cuts = generated.host_cuts;
+    let mut warned_host_cut = false;
     let cutter_body = |c: ElementId| -> Option<Body> {
         let e = doc.get(c)?;
         match &e.body {
@@ -897,7 +1324,17 @@ pub fn regenerate_cached(
         }
     };
     let mut warn = true;
+    // Elements some `cut` row targets (one pass over the rows, not one per
+    // element).
+    let cut_targets: std::collections::HashSet<ElementId> = doc
+        .relationships()
+        .filter(|r| r.kind == RelationshipKind::Cut)
+        .filter_map(|r| r.elements.get(1).copied())
+        .collect();
     let mut cut_body = |id: ElementId, uncut: &Body, out: &mut Regenerated| -> Option<Body> {
+        if !cut_targets.contains(&id) {
+            return None;
+        }
         let rows = cut::cuts_of(doc, id);
         if rows.is_empty() {
             return None;
@@ -915,12 +1352,23 @@ pub fn regenerate_cached(
     for (id, body) in &bodies {
         let Some(e) = doc.get(*id) else { continue };
         let body = match e.body {
-            ElementBody::Wall(_) | ElementBody::Floor(_) => {
+            ElementBody::Wall(_)
+            | ElementBody::Floor(_)
+            | ElementBody::Roof(_)
+            | ElementBody::Ceiling(_) => {
                 let joined = joiner.apply(kernel, *id, body, &cutter_body, &mut out.cut_issues);
                 let base = joined.as_ref().unwrap_or(body);
-                cut_body(*id, base, &mut out)
+                let shaped = cut_body(*id, base, &mut out)
                     .or(joined)
-                    .unwrap_or_else(|| body.clone())
+                    .unwrap_or_else(|| body.clone());
+                apply_host_cuts(
+                    kernel,
+                    *id,
+                    shaped,
+                    &host_cuts,
+                    &mut warned_host_cut,
+                    &mut out.cut_issues,
+                )
             }
             _ => body.clone(),
         };
@@ -942,6 +1390,38 @@ pub fn regenerate_cached(
     out
 }
 
+/// `forms` host cuts of family instances (ADR 0013 §2.6) subtracted from
+/// their host through `kernel`; without one they are skipped with one
+/// `ferro.kernel.unavailable` warning.
+fn apply_host_cuts(
+    kernel: Option<&dyn Kernel>,
+    host: ElementId,
+    mut body: Body,
+    cuts: &[(ElementId, Body)],
+    warned: &mut bool,
+    issues: &mut Vec<GenIssue>,
+) -> Body {
+    for (h, c) in cuts.iter().filter(|(h, _)| *h == host) {
+        let Some(k) = kernel else {
+            if !*warned {
+                *warned = true;
+                let e = crate::algo::KernelError::unavailable();
+                issues.push(GenIssue::warning(
+                    e.code,
+                    "family host cuts are skipped without a geometry kernel",
+                    *h,
+                ));
+            }
+            return body;
+        };
+        match k.boolean(crate::algo::BooleanOp::Difference, &body, c) {
+            Ok(r) => body = r.body,
+            Err(e) => issues.push(GenIssue::warning(e.code, e.message, *h)),
+        }
+    }
+    body
+}
+
 /// Replace an element's derived geometry (used by `ops::Transaction`).
 pub fn set_geometry(e: &mut Element, body: Body) {
     match &mut e.body {
@@ -949,7 +1429,28 @@ pub fn set_geometry(e: &mut Element, body: Body) {
         ElementBody::Wall(w) => w.geometry = body,
         ElementBody::Floor(f) => f.geometry = body,
         ElementBody::Opening(o) => o.geometry = body,
+        ElementBody::FamilyInstance(i) => i.geometry = body,
+        ElementBody::Roof(r) => r.geometry = body,
+        ElementBody::Ceiling(c) => c.geometry = body,
+        ElementBody::Stair(s) => s.geometry = body,
+        ElementBody::Railing(r) => r.geometry = body,
+        ElementBody::Room(r) => r.geometry = body,
+        ElementBody::RoomSeparationLine(l) => l.geometry = body,
+        ElementBody::Column(c) => c.geometry = body,
+        ElementBody::Beam(b) => b.geometry = body,
+        ElementBody::Foundation(f) => f.geometry = body,
+        ElementBody::MepCurve(c) => c.geometry = body,
         _ => {}
+    }
+}
+
+/// Write a derived family instance placement (used by `ops::Transaction`).
+pub fn set_instance_location(e: &mut Element, p: family_instance::InstanceLocation) {
+    if let ElementBody::FamilyInstance(i) = &mut e.body {
+        i.point = p.point;
+        i.rotation = p.rotation;
+        i.up = p.up;
+        i.host = p.host;
     }
 }
 

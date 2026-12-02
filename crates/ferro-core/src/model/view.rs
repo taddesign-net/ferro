@@ -338,6 +338,87 @@ impl PhaseFilter {
     }
 }
 
+/// How much detail a view draws (Revit `ViewDetailLevel`, D-69).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DetailLevel {
+    Coarse,
+    #[default]
+    Medium,
+    Fine,
+}
+
+impl DetailLevel {
+    /// All levels, in menu order.
+    pub const ALL: [DetailLevel; 3] = [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine];
+
+    /// `true` for the default level (left out of files).
+    pub fn is_default(&self) -> bool {
+        *self == DetailLevel::Medium
+    }
+
+    /// Label for menus (Revit names).
+    pub fn label(self) -> &'static str {
+        match self {
+            DetailLevel::Coarse => "Coarse",
+            DetailLevel::Medium => "Medium",
+            DetailLevel::Fine => "Fine",
+        }
+    }
+}
+
+/// A view's crop rectangle (Revit *Crop Region*, ADR 0021 §3.1), in mm in
+/// the view's own plane: model x / y for a plan view; for a section view,
+/// the plane's right and up directions measured from its point.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CropRegion {
+    pub min: [f64; 2],
+    pub max: [f64; 2],
+}
+
+impl CropRegion {
+    /// Check: finite and `min < max` on both axes by more than
+    /// `SHORT_CURVE_TOL`.
+    pub fn validate(&self) -> Result<(), String> {
+        let all = [self.min[0], self.min[1], self.max[0], self.max[1]];
+        if all.iter().any(|v| !v.is_finite()) {
+            return Err("crop region corners must be finite numbers".into());
+        }
+        if (0..2).any(|i| self.max[i] - self.min[i] <= tol::SHORT_CURVE_TOL) {
+            return Err(format!(
+                "the crop region needs min < max on both axes by more than {} mm",
+                tol::SHORT_CURVE_TOL
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Default view scale (1 : 100).
+pub const DEFAULT_VIEW_SCALE: u32 = 100;
+/// Largest view scale (1 : 100 000).
+pub const MAX_VIEW_SCALE: u32 = 100_000;
+
+fn default_scale() -> u32 {
+    DEFAULT_VIEW_SCALE
+}
+
+fn is_default_scale(s: &u32) -> bool {
+    *s == DEFAULT_VIEW_SCALE
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 /// A view (D-33): body of an element of category `Views`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct View {
@@ -364,6 +445,37 @@ pub struct View {
     /// design options land; already walked as references.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub design_options: Vec<ElementId>,
+    /// The *n* of the view scale 1 : *n* (Revit `View.Scale`), 1 to
+    /// [`MAX_VIEW_SCALE`] (ADR 0021 §3).
+    #[serde(default = "default_scale", skip_serializing_if = "is_default_scale")]
+    pub scale: u32,
+    #[serde(default, skip_serializing_if = "DetailLevel::is_default")]
+    pub detail_level: DetailLevel,
+    /// Plan and section views only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop_region: Option<CropRegion>,
+    /// Clip what is drawn to `crop_region` (Revit *Crop View*).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub crop_view: bool,
+    /// Draw the crop region's frame (Revit *Crop Region Visible*).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_crop_region: bool,
+    /// 3D views: whether the stored `section_box` limits the view; off
+    /// keeps the box (Revit *Section Box* check box).
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub section_box_active: bool,
+    /// Categories hidden in this view (D-74), sorted, unique.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_categories: Vec<Category>,
+    /// Per-view workset overrides (ADR 0020 §2.6), sorted by workset,
+    /// unique; absent = the workset's `visible_by_default`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workset_visibility: Vec<super::workset::WorksetVisibility>,
+    #[serde(
+        default,
+        skip_serializing_if = "super::workset::WorksharingDisplay::is_off"
+    )]
+    pub worksharing_display: super::workset::WorksharingDisplay,
 }
 
 impl View {
@@ -383,7 +495,35 @@ impl View {
             phase: None,
             phase_filter: PhaseFilter::ShowAll,
             design_options: Vec::new(),
+            scale: DEFAULT_VIEW_SCALE,
+            detail_level: DetailLevel::Medium,
+            crop_region: None,
+            crop_view: false,
+            show_crop_region: false,
+            section_box_active: true,
+            hidden_categories: Vec::new(),
+            workset_visibility: Vec::new(),
+            worksharing_display: super::workset::WorksharingDisplay::Off,
         }
+    }
+
+    /// The section box that limits drawing: the stored box while
+    /// `section_box_active`, else `None` (3D views only).
+    pub fn active_section_box(&self) -> Option<BoundingBox3> {
+        match &self.view_type {
+            ViewType::View3D { section_box, .. } if self.section_box_active => *section_box,
+            _ => None,
+        }
+    }
+
+    /// `true` if category `c` is hidden in this view.
+    pub fn hides_category(&self, c: Category) -> bool {
+        self.hidden_categories.binary_search(&c).is_ok()
+    }
+
+    /// `true` when the view type has a crop region (plan and section views).
+    pub fn has_crop(&self) -> bool {
+        !matches!(self.view_type, ViewType::View3D { .. })
     }
 
     /// The plane cutting the view: a 3D view's optional plane, a section's

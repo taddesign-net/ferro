@@ -39,6 +39,7 @@ def create_level(
     elevation: Length,
     in_design_option: Optional[Any] = None,
     is_building_storey: Optional[bool] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a level (named elevation, e.g. a storey). Elements placed on a level move
     with it.
@@ -51,6 +52,9 @@ def create_level(
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
         is_building_storey: Default true. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -60,6 +64,8 @@ def create_level(
         args["in_design_option"] = in_design_option
     if is_building_storey is not None:
         args["is_building_storey"] = is_building_storey
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_level", args)
 
 
@@ -96,6 +102,7 @@ def create_rectangle(
     in_design_option: Optional[Any] = None,
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw a horizontal rectangular face (SketchUp Rectangle tool). Returns {element,
     face}. With `level`, origin z is relative to the level elevation.
@@ -111,6 +118,9 @@ def create_rectangle(
             model. Optional.
         level: Optional level id. Optional.
         name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -122,6 +132,8 @@ def create_rectangle(
         args["level"] = level
     if name is not None:
         args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_rectangle", args)
 
 
@@ -132,6 +144,7 @@ def create_polygon(
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
     relative_to_level: Optional[bool] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw a planar polygon face from 3+ points. Returns {element, face}.
 
@@ -144,6 +157,9 @@ def create_polygon(
         level: Optional level id. Optional.
         name: Text. Optional.
         relative_to_level: True or False. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -157,6 +173,8 @@ def create_polygon(
         args["name"] = name
     if relative_to_level is not None:
         args["relative_to_level"] = relative_to_level
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_polygon", args)
 
 
@@ -169,6 +187,7 @@ def create_box(
     in_design_option: Optional[Any] = None,
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a box (rectangle pulled up). Fastest way to block out a volume. Returns
     {element}.
@@ -185,6 +204,9 @@ def create_box(
             model. Optional.
         level: Optional level id. Optional.
         name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -196,6 +218,8 @@ def create_box(
         args["level"] = level
     if name is not None:
         args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_box", args)
 
 
@@ -284,12 +308,109 @@ def rotate_elements(
     return _call("rotate_elements", args)
 
 
+def mirror_elements(
+    *,
+    elements: Sequence[ElementId],
+    axis: Optional[Dict[str, Any]] = None,
+    copy: Optional[bool] = None,
+    in_design_option: Optional[Any] = None,
+    plane: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Mirror elements across a plane (Revit Mirror). Give exactly one of `axis` (a line
+    in plan: the mirror plane is vertical through it, z ignored; Revit MM / DM) or
+    `plane` (any plane: point + normal). Mirrored walls keep their exterior on the
+    mirrored side (the wall is reversed, its doors / windows follow, join states swap),
+    floors keep their outline winding, Forms keep outward faces and face ids; columns
+    and beams become mirrored instances (L / C sections reflected), stairs keep climbing
+    and their railings change side; grids, rooms, ceilings, roofs, family instances,
+    annotations and model curves are reflected. Only Forms, model curves, reference
+    planes and annotations take a plane that is not vertical
+    (ferro.ops.mirror_plane_not_vertical). copy: true keeps the originals and mirrors
+    copies. Pinned elements refuse a mirror without copy (ferro.model.pinned). Returns
+    {elements} (the new ids with copy).
+
+    Args:
+        elements: Element ids.
+        axis: Mirror axis in plan. Optional.
+        copy: Keep the originals and mirror copies (default false). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        plane: Mirror plane. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements}
+    if axis is not None:
+        args["axis"] = axis
+    if copy is not None:
+        args["copy"] = copy
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if plane is not None:
+        args["plane"] = plane
+    if workset is not None:
+        args["workset"] = workset
+    return _call("mirror_elements", args)
+
+
+def align_elements(
+    *,
+    elements: Sequence[ElementId],
+    reference: Dict[str, Any],
+    target_reference: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+    lock: Optional[bool] = None,
+    offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Align elements to a reference (Revit Align): translate them along the reference
+    plane's normal so the target edge / face / point lies on it, plus `offset`. A
+    reference is {point, normal} (a face or datum plane) or {point, direction} (an edge:
+    the vertical plane through it). target_reference is {point, normal} (must be
+    parallel to the reference plane), {point, direction} (must lie parallel to it) or
+    {point}. Fails with ferro.ops.not_parallel, ferro.ops.invalid_reference,
+    ferro.ops.lock_not_supported (lock must be false: Ferro has no constraints yet),
+    ferro.model.pinned. Returns {elements, vector, distance} in mm.
+
+    Args:
+        elements: Element ids to move.
+        reference: What stays: a face / plane (normal) or an edge (direction).
+        target_reference: The edge, face or point of the elements that moves onto the
+            reference.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        lock: Must be false (no constraints yet). Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements, "reference": reference, "target_reference": target_reference}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if lock is not None:
+        args["lock"] = lock
+    if offset is not None:
+        args["offset"] = offset
+    return _call("align_elements", args)
+
+
 def copy_elements(
     *,
     elements: Sequence[ElementId],
     vector: Point,
     count: Optional[int] = None,
     in_design_option: Optional[Any] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Copy elements offset by a vector; count > 1 makes a linear array. Returns new
     ids.
@@ -303,6 +424,9 @@ def copy_elements(
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -312,6 +436,8 @@ def copy_elements(
         args["count"] = count
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if workset is not None:
+        args["workset"] = workset
     return _call("copy_elements", args)
 
 
@@ -458,7 +584,7 @@ def set_parameter_definition(
 def set_category(
     *,
     element: int,
-    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models"],
+    category: Literal["forms", "walls", "floors", "roofs", "ceilings", "columns", "doors", "windows", "stairs", "railings", "furniture", "generic_models", "structural_columns", "structural_framing", "structural_foundation", "pipe_curves", "flex_pipe_curves", "pipe_fittings", "pipe_accessories", "duct_curves", "flex_duct_curves", "duct_fittings", "duct_accessories", "air_terminals", "cable_trays", "cable_tray_fittings", "conduits", "conduit_fittings", "sprinklers"],
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Classify directly edited geometry (a Form, or a frozen wall / floor) as a BIM
@@ -469,7 +595,11 @@ def set_category(
     Args:
         element: Element with direct geometry.
         category: One of: forms, walls, floors, roofs, ceilings, columns, doors,
-            windows, stairs, railings, furniture, generic_models.
+            windows, stairs, railings, furniture, generic_models, structural_columns,
+            structural_framing, structural_foundation, pipe_curves, flex_pipe_curves,
+            pipe_fittings, pipe_accessories, duct_curves, flex_duct_curves,
+            duct_fittings, duct_accessories, air_terminals, cable_trays,
+            cable_tray_fittings, conduits, conduit_fittings, sprinklers.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -700,6 +830,7 @@ def create_material(
     physical: Optional[Dict[str, Any]] = None,
     roughness: Optional[float] = None,
     thermal: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a material with a base colour and optional assets (all optional, SI units
     named in each field): appearance (OpenPBR), physical, thermal, environmental (GWP
@@ -723,6 +854,9 @@ def create_material(
             Optional.
         thermal: Thermal data, SI units; conductivity gives wall / floor U-values.
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -742,6 +876,8 @@ def create_material(
         args["roughness"] = roughness
     if thermal is not None:
         args["thermal"] = thermal
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_material", args)
 
 
@@ -813,6 +949,7 @@ def create_wall_type(
     layers: Optional[Sequence[Dict[str, Any]]] = None,
     material: Optional[ElementId] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a wall type: either one layer of `thickness` (+ optional material id) or
     `layers` listed from the exterior face to the interior face, each {function:
@@ -830,6 +967,9 @@ def create_wall_type(
         material: Optional material id. Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -843,6 +983,8 @@ def create_wall_type(
         args["material"] = material
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_wall_type", args)
 
 
@@ -853,6 +995,7 @@ def create_floor_type(
     layers: Optional[Sequence[Dict[str, Any]]] = None,
     material: Optional[ElementId] = None,
     thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a floor type (layers from top to bottom), like create_wall_type.
 
@@ -868,6 +1011,9 @@ def create_floor_type(
         material: Optional material id. Optional.
         thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -881,7 +1027,100 @@ def create_floor_type(
         args["material"] = material
     if thickness is not None:
         args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_floor_type", args)
+
+
+def set_wall_type(
+    *,
+    wall_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a wall type in place (Revit Edit Type): it keeps its id and uid, and every
+    wall of this type regenerates (one undo step). Omitted fields keep their value. Give
+    either `layers` (the full new list, exterior face to interior face) or `thickness`
+    (+ optional material id) for one layer, not both. Fails with ferro.model.wrong_type,
+    ferro.model.invalid_structure (no layers, both given, negative layer, total under
+    0.5 mm), ferro.model.not_a_material, ferro.model.invalid_name,
+    ferro.model.duplicate_name. Returns {element, instances}.
+
+    Args:
+        wall_type: Wall type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"wall_type": wall_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_wall_type", args)
+
+
+def set_floor_type(
+    *,
+    floor_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a floor type in place (layers from top to bottom), like set_wall_type: same
+    id and uid, every floor of this type regenerates. Returns {element, instances}.
+
+    Args:
+        floor_type: Floor type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"floor_type": floor_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_floor_type", args)
 
 
 def create_wall(
@@ -897,6 +1136,7 @@ def create_wall(
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
     wall_type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a straight wall from start to end (z ignored; the base is the level
     elevation + base_offset). The exterior face is on the LEFT of the direction of
@@ -925,6 +1165,9 @@ def create_wall(
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
         wall_type: Wall type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -948,6 +1191,8 @@ def create_wall(
         args["top_offset"] = top_offset
     if wall_type is not None:
         args["wall_type"] = wall_type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_wall", args)
 
 
@@ -964,6 +1209,7 @@ def create_walls(
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
     wall_type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a chain of walls through points (closed adds the closing wall). Corners
     are mitred automatically. Returns {elements}.
@@ -987,6 +1233,9 @@ def create_walls(
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
         wall_type: Wall type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1012,6 +1261,8 @@ def create_walls(
         args["top_offset"] = top_offset
     if wall_type is not None:
         args["wall_type"] = wall_type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_walls", args)
 
 
@@ -1029,6 +1280,7 @@ def create_arc_wall(
     top_level: Optional[int] = None,
     top_offset: Optional[Length] = None,
     wall_type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a curved wall along the arc start → mid → end. Openings in curved walls
     are not supported yet.
@@ -1056,6 +1308,9 @@ def create_arc_wall(
         top_offset: Length: number = millimetres, or a string with units ("3m",
             "300cm"). Optional.
         wall_type: Wall type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1079,6 +1334,8 @@ def create_arc_wall(
         args["top_offset"] = top_offset
     if wall_type is not None:
         args["wall_type"] = wall_type
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_arc_wall", args)
 
 
@@ -1113,10 +1370,11 @@ def set_element_type(
     element_type: ElementId,
     in_design_option: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Change the type of a wall (wall type) or floor (floor type).
+    """Change the type of a wall (wall type), floor (floor type), column (column type of
+    the same category) or beam (beam type).
 
     Args:
-        element: Wall or floor id.
+        element: Wall, floor, column or beam id.
         element_type: Type id.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
@@ -1141,6 +1399,7 @@ def create_floor(
     level: Optional[ElementId] = None,
     name: Optional[str] = None,
     offset: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Create a floor slab from a plan outline: points [x, y] in mm, optional holes. Its
     top sits at level elevation + offset; it extends down by the type thickness. Returns
@@ -1159,6 +1418,9 @@ def create_floor(
         name: Text. Optional.
         offset: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1176,6 +1438,8 @@ def create_floor(
         args["name"] = name
     if offset is not None:
         args["offset"] = offset
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_floor", args)
 
 
@@ -1189,6 +1453,7 @@ def create_opening(
     name: Optional[str] = None,
     sill: Optional[Length] = None,
     width: Optional[Length] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Place a door or window in a straight wall. position = distance from the wall
     start to the opening centre. Defaults: door 900 × 2100; window 1200 × 1200 with 900
@@ -1209,6 +1474,9 @@ def create_opening(
             Optional.
         width: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1224,6 +1492,8 @@ def create_opening(
         args["sill"] = sill
     if width is not None:
         args["width"] = width
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_opening", args)
 
 
@@ -1352,9 +1622,10 @@ def set_floor(
     in_design_option: Optional[Any] = None,
     offset: Optional[Length] = None,
     points: Optional[Sequence[Point]] = None,
+    slope: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Change a floor's outline (points [x, y]), holes or offset. Omitted fields keep
-    their value.
+    """Change a floor's outline (points [x, y]), holes, offset or slope (null = flat).
+    Omitted fields keep their value.
 
     Args:
         floor: Floor id.
@@ -1367,6 +1638,9 @@ def set_floor(
             Optional.
         points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=3.
             Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1380,6 +1654,8 @@ def set_floor(
         args["offset"] = offset
     if points is not None:
         args["points"] = points
+    if slope is not None:
+        args["slope"] = slope
     return _call("set_floor", args)
 
 
@@ -1428,6 +1704,7 @@ def create_circle(
     name: Optional[str] = None,
     normal: Optional[Point] = None,
     segments: Optional[int] = None,
+    workset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Draw a circle (segments, default 24). With element + face it is drawn on that
     face; otherwise a new circular face (normal defaults to up). Pulling it gives a
@@ -1448,6 +1725,9 @@ def create_circle(
         normal: Normal direction. Point [x, y] or [x, y, z] in millimetres (or strings
             with units); Z is up. Optional.
         segments: minimum=3. maximum=360. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -1467,6 +1747,8 @@ def create_circle(
         args["normal"] = normal
     if segments is not None:
         args["segments"] = segments
+    if workset is not None:
+        args["workset"] = workset
     return _call("create_circle", args)
 
 
@@ -1723,6 +2005,139 @@ def intersect_forms(
     return _call("intersect_forms", args)
 
 
+def create_workset(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    visible_by_default: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Create a user workset (Revit Worksets > New). The first workset of a project
+    becomes the default and every model element is assigned to it (worksharing is
+    enabled). Names are unique ignoring case. Returns {element, default}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        visible_by_default: Shown in views that do not override it (default true).
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if visible_by_default is not None:
+        args["visible_by_default"] = visible_by_default
+    return _call("create_workset", args)
+
+
+def set_workset(
+    *,
+    workset: ElementId,
+    in_design_option: Optional[Any] = None,
+    is_default: Optional[bool] = None,
+    name: Optional[str] = None,
+    visible_by_default: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Rename a workset, change visible_by_default, or make it the default (is_default:
+    true; exactly one workset is the default).
+
+    Args:
+        workset: Workset id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        is_default: True or False. Optional.
+        name: Text. Optional.
+        visible_by_default: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"workset": workset}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if is_default is not None:
+        args["is_default"] = is_default
+    if name is not None:
+        args["name"] = name
+    if visible_by_default is not None:
+        args["visible_by_default"] = visible_by_default
+    return _call("set_workset", args)
+
+
+def delete_workset(
+    *,
+    workset: ElementId,
+    in_design_option: Optional[Any] = None,
+    move_to: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Delete a workset. Its elements move to `move_to` first (required when it has
+    elements). The default workset cannot be deleted until another is made default.
+    Fails with ferro.model.workset_in_use.
+
+    Args:
+        workset: Workset id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        move_to: Workset that takes its elements. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"workset": workset}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if move_to is not None:
+        args["move_to"] = move_to
+    return _call("delete_workset", args)
+
+
+def set_element_workset(
+    *,
+    elements: Sequence[ElementId],
+    workset: ElementId,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Move elements to a user workset (Revit Workset parameter). Views, view
+    annotation, families, types, materials and phases belong to derived worksets and are
+    refused (ferro.model.workset_not_user). Hosted elements do not follow their host.
+
+    Args:
+        elements: Element ids.
+        workset: Workset id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements, "workset": workset}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("set_element_workset", args)
+
+
+def list_worksets() -> Dict[str, Any]:
+    """User worksets in order: [{workset, name, default, visible_by_default, kind,
+    elements}] (elements = how many belong to it); empty when the project is not
+    workshared.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("list_worksets", {})
+
+
 def create_phase(
     *,
     name: str,
@@ -1913,7 +2328,7 @@ def get_phase_quantities(*, phase: Optional[int] = None) -> Dict[str, Any]:
 
 def create_relationship(
     *,
-    kind: Literal["join", "cut", "host", "attach", "bounds", "connect", "aggregate"],
+    kind: Literal["join", "cut", "host", "attach", "bounds", "connect", "aggregate", "drive"],
     elements: Sequence[ElementId],
     in_design_option: Optional[Any] = None,
     phase: Optional[ElementId] = None,
@@ -1926,12 +2341,15 @@ def create_relationship(
     element, a wall, floor or Form, shows its body minus the cutter's, regenerated when
     either changes; a Form used only as a cutter becomes a hidden void), host [host,
     hosted], attach [attached, target], bounds [space, boundary], connect [a, b],
-    aggregate [whole, part, ...]. Only elements with geometry. `phase`: the phase it is
-    made in. Returns {relationship: uid}. Fails with ferro.model.invalid_relationship,
-    missing_element or duplicate_relationship.
+    aggregate [whole, part, ...], drive [model curve, wall] (the wall's location curve
+    follows the model curve, which must be one horizontal line or arc; editing the
+    wall's curve directly removes the row with the warning ferro.model.drive_removed).
+    Only elements with geometry. `phase`: the phase it is made in. Returns
+    {relationship: uid}. Fails with ferro.model.invalid_relationship, missing_element or
+    duplicate_relationship.
 
     Args:
-        kind: One of: join, cut, host, attach, bounds, connect, aggregate.
+        kind: One of: join, cut, host, attach, bounds, connect, aggregate, drive.
         elements: Element ids, ordered as the kind says.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
@@ -2204,6 +2622,3195 @@ def diff_documents(*, from_: Optional[Any] = None, to: Optional[Any] = None) -> 
     return _call("diff_documents", args)
 
 
+def create_foundation_type(
+    *,
+    name: str,
+    kind: Literal["isolated", "wall", "slab"],
+    heel: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    thickness: Optional[Length] = None,
+    toe: Optional[Length] = None,
+    width: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a foundation type (category structural_foundation) of `kind`. isolated:
+    `profile` (the pad in plan, default 1.5 x 1.5 m rectangle) and `thickness` (default
+    500 mm). wall: `thickness` (default 300) and either `width` (bearing footing centred
+    under the wall, default 900) or `heel` / `toe` (retaining footing reaching heel
+    beyond the wall's interior face and toe beyond its exterior face). slab: `layers`,
+    else one layer of `thickness` (default 300). Fails with ferro.foundation.zero_size
+    (a size under 0.5 mm), ferro.floor.thin (slab layers),
+    ferro.foundation.invalid_input (a size of another kind), ferro.model.duplicate_name.
+    Returns {element}.
+
+    Args:
+        name: Text.
+        kind: isolated: pad footing (Revit isolated foundation); wall: strip footing
+            under a wall; slab: foundation slab / raft. One of: isolated, wall, slab.
+        heel: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Slab layers, top to bottom. Each item: {function: Literal["structure",
+            "substrate", "insulation", "finish", "membrane"], material?: ElementId,
+            thickness: length mm}. Optional.
+        material: Optional material id. Optional.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        toe: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "kind": kind}
+    if heel is not None:
+        args["heel"] = heel
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if profile is not None:
+        args["profile"] = profile
+    if thickness is not None:
+        args["thickness"] = thickness
+    if toe is not None:
+        args["toe"] = toe
+    if width is not None:
+        args["width"] = width
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_foundation_type", args)
+
+
+def set_foundation_type(
+    *,
+    foundation_type: ElementId,
+    heel: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    thickness: Optional[Length] = None,
+    toe: Optional[Length] = None,
+    width: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a foundation type in place (Revit Edit Type): same id, uid and kind; its
+    foundations regenerate. Omitted fields keep their value; `width` makes a wall
+    footing bearing, `heel` / `toe` retaining. Returns {element, instances}.
+
+    Args:
+        foundation_type: Foundation type id.
+        heel: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Slab layers, top to bottom. Each item: {function: Literal["structure",
+            "substrate", "insulation", "finish", "membrane"], material?: ElementId,
+            thickness: length mm}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        toe: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"foundation_type": foundation_type}
+    if heel is not None:
+        args["heel"] = heel
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if profile is not None:
+        args["profile"] = profile
+    if thickness is not None:
+        args["thickness"] = thickness
+    if toe is not None:
+        args["toe"] = toe
+    if width is not None:
+        args["width"] = width
+    return _call("set_foundation_type", args)
+
+
+def create_foundation(
+    *,
+    foundation_type: Optional[ElementId] = None,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    kind: Optional[Literal["isolated", "wall", "slab"]] = None,
+    level: Optional[ElementId] = None,
+    location: Optional[Point] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    outline: Optional[Sequence[Point]] = None,
+    rotation: Optional[Length] = None,
+    wall: Optional[ElementId] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a foundation (category structural_foundation; IFC IfcFooting / IfcSlab
+    BASESLAB). Its kind is its foundation_type's, else `kind` (a default type is made on
+    demand). isolated: `location` (plan point) and `rotation` (degrees); top at level +
+    offset, hanging down by the type thickness. wall: `wall` (the host: it follows the
+    wall and is deleted with it); top at the wall's base + offset. slab: `outline` (+
+    `holes`); top at level + offset. Fails with ferro.foundation.invalid_input (no kind,
+    or inputs of another kind), ferro.foundation.no_host (`wall` is not a wall),
+    ferro.model.wrong_type. Returns {element}.
+
+    Args:
+        foundation_type: Foundation type id. Optional.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        kind: isolated: pad footing (Revit isolated foundation); wall: strip footing
+            under a wall; slab: foundation slab / raft. One of: isolated, wall, slab.
+            Optional.
+        level: Level id. Optional.
+        location: Pad centre in plan. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        outline: List of points [x, y, z] in millimetres. Each: Outline vertex (z
+            ignored). minItems=3. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        wall: Host wall id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if foundation_type is not None:
+        args["foundation_type"] = foundation_type
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if kind is not None:
+        args["kind"] = kind
+    if level is not None:
+        args["level"] = level
+    if location is not None:
+        args["location"] = location
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if outline is not None:
+        args["outline"] = outline
+    if rotation is not None:
+        args["rotation"] = rotation
+    if wall is not None:
+        args["wall"] = wall
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_foundation", args)
+
+
+def set_foundation(
+    *,
+    foundation: ElementId,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    location: Optional[Point] = None,
+    offset: Optional[Length] = None,
+    outline: Optional[Sequence[Point]] = None,
+    rotation: Optional[Length] = None,
+    wall: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Change a foundation; omitted fields keep their value: location / rotation
+    (isolated), wall (wall foundation: move it to another wall), outline / holes (slab),
+    offset. Swap its type with set_element_type (same kind). Moving a pinned foundation
+    is refused (ferro.model.pinned).
+
+    Args:
+        foundation: Foundation id.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        location: Pad centre in plan. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        outline: List of points [x, y, z] in millimetres. Each: Outline vertex (z
+            ignored). minItems=3. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        wall: Host wall id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"foundation": foundation}
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if location is not None:
+        args["location"] = location
+    if offset is not None:
+        args["offset"] = offset
+    if outline is not None:
+        args["outline"] = outline
+    if rotation is not None:
+        args["rotation"] = rotation
+    if wall is not None:
+        args["wall"] = wall
+    return _call("set_foundation", args)
+
+
+def create_column_type(
+    *,
+    name: str,
+    profile: Dict[str, Any],
+    category: Optional[Literal["columns", "structural_columns"]] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a column type (Revit column family type): a section `profile` and an
+    optional `material`, for `columns` (default) or `structural_columns`. Names are
+    unique per category. Fails with ferro.geom.degenerate (a size under 0.5 mm, e.g. a
+    zero flange), ferro.geom.invalid_profile (walls that leave no web or opening),
+    ferro.model.duplicate_name. Returns {element}.
+
+    Args:
+        name: Text.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred.
+        category: Architectural (default) or structural column. One of: columns,
+            structural_columns. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Optional material id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "profile": profile}
+    if category is not None:
+        args["category"] = category
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_column_type", args)
+
+
+def set_column_type(
+    *,
+    column_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Edit a column type in place (Revit Edit Type): same id and uid, its columns
+    regenerate (one undo step). Omitted fields keep their value. Returns {element,
+    instances}.
+
+    Args:
+        column_type: Column type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"column_type": column_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if profile is not None:
+        args["profile"] = profile
+    return _call("set_column_type", args)
+
+
+def create_column(
+    *,
+    location: Point,
+    base_offset: Optional[Length] = None,
+    category: Optional[Literal["columns", "structural_columns"]] = None,
+    column_type: Optional[int] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    rotation: Optional[Length] = None,
+    slant_top: Optional[Point] = None,
+    top_level: Optional[int] = None,
+    top_offset: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a column at `location` (plan point; z ignored): the base sits at the level
+    + base_offset; top at top_level (+ top_offset), else height (default 3 m). category
+    `structural_columns` makes a load-bearing column, which may be slanted with
+    `slant_top` (plan position of the top; at least 30° from horizontal). `rotation`
+    turns the section about Z (degrees). Without column_type a 400 × 400 mm type is
+    used. Fails with ferro.column.no_height, ferro.column.slant_too_flat,
+    ferro.model.invalid_category. Returns {element}.
+
+    Args:
+        location: Base point in plan. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        category: Architectural (default) or structural column. One of: columns,
+            structural_columns. Optional.
+        column_type: Column type id of the same category. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Base level id. Optional.
+        name: Text. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slant_top: Plan position of a slanted structural column's top. Point [x, y] or
+            [x, y, z] in millimetres (or strings with units); Z is up. Optional.
+        top_level: Level the top is attached to. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"location": location}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if category is not None:
+        args["category"] = category
+    if column_type is not None:
+        args["column_type"] = column_type
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if rotation is not None:
+        args["rotation"] = rotation
+    if slant_top is not None:
+        args["slant_top"] = slant_top
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_column", args)
+
+
+def set_column(
+    *,
+    column: ElementId,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    location: Optional[Point] = None,
+    rotation: Optional[Length] = None,
+    slant_top: Optional[Point] = None,
+    top_level: Optional[int] = None,
+    top_offset: Optional[Length] = None,
+    vertical: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Change a column; omitted fields keep their value. `height` makes the top
+    unconnected, `top_level` attaches it; `slant_top` slants a structural column,
+    `vertical: true` straightens it. Moving location / slant_top is refused on a pinned
+    column (ferro.model.pinned).
+
+    Args:
+        column: Column id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        location: Base point in plan. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slant_top: Plan position of the top. Point [x, y] or [x, y, z] in millimetres
+            (or strings with units); Z is up. Optional.
+        top_level: Level the top is attached to. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        vertical: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"column": column}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if location is not None:
+        args["location"] = location
+    if rotation is not None:
+        args["rotation"] = rotation
+    if slant_top is not None:
+        args["slant_top"] = slant_top
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    if vertical is not None:
+        args["vertical"] = vertical
+    return _call("set_column", args)
+
+
+def create_beam_type(
+    *,
+    name: str,
+    profile: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a beam type (category structural_framing): a section `profile` and an
+    optional `material`. Fails like create_column_type. Returns {element}.
+
+    Args:
+        name: Text.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Optional material id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "profile": profile}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_beam_type", args)
+
+
+def set_beam_type(
+    *,
+    beam_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Edit a beam type in place: same id and uid, its beams regenerate. Omitted fields
+    keep their value. Returns {element, instances}.
+
+    Args:
+        beam_type: Beam type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        profile: Section shape (lengths in mm or with units): {shape: "rectangle", w, d}
+            | {shape: "circle", d} | {shape: "i", h, b, tw, tf} (I / H) | {shape: "l" |
+            "t" | "c" | "box", h, b, t} | {shape: "pipe", d, t} | {shape: "custom",
+            outer: [[u, v], ...], holes: [[[u, v], ...]]}. u runs across (width b / w),
+            v up (depth h / d), centred. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"beam_type": beam_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if profile is not None:
+        args["profile"] = profile
+    return _call("set_beam_type", args)
+
+
+def create_beam(
+    *,
+    start: Point,
+    end: Point,
+    beam_type: Optional[ElementId] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    mid: Optional[Point] = None,
+    name: Optional[str] = None,
+    rotation: Optional[Length] = None,
+    usage: Optional[Literal["beam"]] = None,
+    workset: Optional[int] = None,
+    y_justification: Optional[Literal["left", "center", "right"]] = None,
+    z_justification: Optional[Literal["top", "center", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Create a beam (structural framing) from start to end, or along the arc through
+    `mid`. Point z is measured from `level`, so two 3D points give a sloped beam. The
+    section stays upright and hangs below the curve (z_justification top) centred on it;
+    `rotation` rolls it (degrees). Without beam_type a 300 × 600 mm type is used.
+    Connect its ends to columns with create_relationship {kind: connect}. Fails with
+    ferro.beam.too_short, ferro.beam.curve_unsupported (vertical: use a structural
+    column). Returns {element}.
+
+    Args:
+        start: Start. Point [x, y] or [x, y, z] in millimetres (or strings with units);
+            Z is up.
+        end: End. Point [x, y] or [x, y, z] in millimetres (or strings with units); Z is
+            up.
+        beam_type: Beam type id. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        mid: A point on the arc. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        name: Text. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        usage: One of: beam. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+        y_justification: Where the section sits across the curve, looking from start to
+            end (default center). One of: left, center, right. Optional.
+        z_justification: Where the section sits on the curve vertically (default top:
+            the beam hangs below). One of: top, center, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"start": start, "end": end}
+    if beam_type is not None:
+        args["beam_type"] = beam_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if mid is not None:
+        args["mid"] = mid
+    if name is not None:
+        args["name"] = name
+    if rotation is not None:
+        args["rotation"] = rotation
+    if usage is not None:
+        args["usage"] = usage
+    if workset is not None:
+        args["workset"] = workset
+    if y_justification is not None:
+        args["y_justification"] = y_justification
+    if z_justification is not None:
+        args["z_justification"] = z_justification
+    return _call("create_beam", args)
+
+
+def set_beam(
+    *,
+    beam: ElementId,
+    end: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    mid: Optional[Point] = None,
+    rotation: Optional[Length] = None,
+    start: Optional[Point] = None,
+    straight: Optional[bool] = None,
+    usage: Optional[Literal["beam"]] = None,
+    y_justification: Optional[Literal["left", "center", "right"]] = None,
+    z_justification: Optional[Literal["top", "center", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change a beam; omitted fields keep their value. New start / end replace the
+    curve's ends (an arc needs `mid` or `straight: true`); `mid` makes it an arc. Moving
+    it is refused on a pinned beam.
+
+    Args:
+        beam: Beam id.
+        end: End. Point [x, y] or [x, y, z] in millimetres (or strings with units); Z is
+            up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        mid: A point on the arc. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        start: Start. Point [x, y] or [x, y, z] in millimetres (or strings with units);
+            Z is up. Optional.
+        straight: True or False. Optional.
+        usage: One of: beam. Optional.
+        y_justification: Where the section sits across the curve, looking from start to
+            end (default center). One of: left, center, right. Optional.
+        z_justification: Where the section sits on the curve vertically (default top:
+            the beam hangs below). One of: top, center, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"beam": beam}
+    if end is not None:
+        args["end"] = end
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if mid is not None:
+        args["mid"] = mid
+    if rotation is not None:
+        args["rotation"] = rotation
+    if start is not None:
+        args["start"] = start
+    if straight is not None:
+        args["straight"] = straight
+    if usage is not None:
+        args["usage"] = usage
+    if y_justification is not None:
+        args["y_justification"] = y_justification
+    if z_justification is not None:
+        args["z_justification"] = z_justification
+    return _call("set_beam", args)
+
+
+def create_grid(
+    *,
+    end: Optional[Point] = None,
+    extent: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    mid: Optional[Point] = None,
+    name: Optional[str] = None,
+    points: Optional[Sequence[Point]] = None,
+    start: Optional[Point] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a grid (datum) in plan, z ignored: a line start → end, an arc through
+    `mid`, or a multi-segment grid through `points`. Without `name` it continues the
+    last grid's sequence (1, 2, 3 or A, B, C). Without `extent` it spans every level.
+    Fails with ferro.grid.too_short, ferro.grid.name_taken. Returns {element, name}.
+
+    Args:
+        end: End. Point [x, y] or [x, y, z] in millimetres (or strings with units); Z is
+            up. Optional.
+        extent: Vertical extent: elevations bottom..top (lengths). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        mid: A point on the arc. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        name: Text. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=2.
+            Optional.
+        start: Start. Point [x, y] or [x, y, z] in millimetres (or strings with units);
+            Z is up. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if end is not None:
+        args["end"] = end
+    if extent is not None:
+        args["extent"] = extent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if mid is not None:
+        args["mid"] = mid
+    if name is not None:
+        args["name"] = name
+    if points is not None:
+        args["points"] = points
+    if start is not None:
+        args["start"] = start
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_grid", args)
+
+
+def set_grid(
+    *,
+    grid: ElementId,
+    clear_extent: Optional[bool] = None,
+    end: Optional[Point] = None,
+    extent: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    mid: Optional[Point] = None,
+    name: Optional[str] = None,
+    points: Optional[Sequence[Point]] = None,
+    start: Optional[Point] = None,
+) -> Dict[str, Any]:
+    """Change a grid: rename (unique), new start / end (+ mid) or points (refused when
+    pinned), extent, or clear_extent: true to span every level again.
+
+    Args:
+        grid: Grid id.
+        clear_extent: True or False. Optional.
+        end: End. Point [x, y] or [x, y, z] in millimetres (or strings with units); Z is
+            up. Optional.
+        extent: Vertical extent: elevations bottom..top (lengths). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        mid: A point on the arc. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        name: Text. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=2.
+            Optional.
+        start: Start. Point [x, y] or [x, y, z] in millimetres (or strings with units);
+            Z is up. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"grid": grid}
+    if clear_extent is not None:
+        args["clear_extent"] = clear_extent
+    if end is not None:
+        args["end"] = end
+    if extent is not None:
+        args["extent"] = extent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if mid is not None:
+        args["mid"] = mid
+    if name is not None:
+        args["name"] = name
+    if points is not None:
+        args["points"] = points
+    if start is not None:
+        args["start"] = start
+    return _call("set_grid", args)
+
+
+def create_reference_plane(
+    *,
+    half_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    normal: Optional[Point] = None,
+    origin: Optional[Point] = None,
+    points: Optional[Sequence[Point]] = None,
+    workset: Optional[int] = None,
+    x_dir: Optional[Point] = None,
+) -> Dict[str, Any]:
+    """Create a reference plane (datum, any orientation): `origin` + `normal` (+
+    in-plane `x_dir`), or three `points` (x along the first two, through the third).
+    Names are unique. Not exported to IFC. Fails with ferro.reference_plane.degenerate
+    (points on one line, zero normal). Returns {element}.
+
+    Args:
+        half_size: Half sizes of the drawn rectangle along the plane's x and y (the
+            plane itself is infinite). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        normal: Normal direction. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        origin: A point on the plane. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=3.
+            maxItems=3. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+        x_dir: In-plane x direction. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if half_size is not None:
+        args["half_size"] = half_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if normal is not None:
+        args["normal"] = normal
+    if origin is not None:
+        args["origin"] = origin
+    if points is not None:
+        args["points"] = points
+    if workset is not None:
+        args["workset"] = workset
+    if x_dir is not None:
+        args["x_dir"] = x_dir
+    return _call("create_reference_plane", args)
+
+
+def set_reference_plane(
+    *,
+    reference_plane: ElementId,
+    half_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    normal: Optional[Point] = None,
+    origin: Optional[Point] = None,
+    x_dir: Optional[Point] = None,
+) -> Dict[str, Any]:
+    """Change a reference plane: name, origin, normal, x_dir, half_size. Moving or
+    turning it is refused when pinned.
+
+    Args:
+        reference_plane: Reference plane id.
+        half_size: Half sizes of the drawn rectangle along the plane's x and y (the
+            plane itself is infinite). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        normal: Normal direction. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        origin: A point on the plane. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        x_dir: In-plane x direction. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"reference_plane": reference_plane}
+    if half_size is not None:
+        args["half_size"] = half_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if normal is not None:
+        args["normal"] = normal
+    if origin is not None:
+        args["origin"] = origin
+    if x_dir is not None:
+        args["x_dir"] = x_dir
+    return _call("set_reference_plane", args)
+
+
+def create_pipe(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    system_type: Optional[int] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a pipe run (Revit Pipe) through `points`: one curve per segment, and at
+    every inner node the fitting the type's routing preferences give (elbow at the angle
+    between the curves, transition between two sizes in line, tee where a curve ends on
+    another, none and a direct connection for two curves of one size in line). `start` /
+    `end` connect the first / last node to a connector or onto another curve's body. A
+    node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails
+    with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch,
+    cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        system_type: MEP system type id (piping for pipes, duct for ducts). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_pipe", args)
+
+
+def set_pipe(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one pipe: move its start / end nodes, size, type, justification, roll,
+    insulation or lining. Connected fittings move with a moved end, the curves beyond
+    them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_pipe", args)
+
+
+def create_pipe_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a pipe type (Revit PipeType), or duplicate `from_type`; given fields
+    replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_pipe_type", args)
+
+
+def set_pipe_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a pipe type in place (Revit Edit Type): same id, its curves regenerate.
+    Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns
+    {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_pipe_type", args)
+
+
+def create_duct(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    system_type: Optional[int] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a duct run (Revit Duct) through `points`: one curve per segment, and at
+    every inner node the fitting the type's routing preferences give (elbow at the angle
+    between the curves, transition between two sizes in line, tee where a curve ends on
+    another, none and a direct connection for two curves of one size in line). `start` /
+    `end` connect the first / last node to a connector or onto another curve's body. A
+    node with no fitting rule still commits with warning ferro.mep.no_fitting. Fails
+    with ferro.mep.invalid_curve, curve_too_short, size_out_of_range, domain_mismatch,
+    cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        system_type: MEP system type id (piping for pipes, duct for ducts). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_duct", args)
+
+
+def set_duct(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one duct: move its start / end nodes, size, type, justification, roll,
+    insulation or lining. Connected fittings move with a moved end, the curves beyond
+    them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_duct", args)
+
+
+def create_duct_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a duct type (Revit DuctType), or duplicate `from_type`; given fields
+    replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_duct_type", args)
+
+
+def set_duct_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a duct type in place (Revit Edit Type): same id, its curves regenerate.
+    Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns
+    {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_duct_type", args)
+
+
+def create_cable_tray(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a cable tray run (Revit CableTray) through `points`: one curve per
+    segment, and at every inner node the fitting the type's routing preferences give
+    (elbow at the angle between the curves, transition between two sizes in line, tee
+    where a curve ends on another, none and a direct connection for two curves of one
+    size in line). `start` / `end` connect the first / last node to a connector or onto
+    another curve's body. A node with no fitting rule still commits with warning
+    ferro.mep.no_fitting. Fails with ferro.mep.invalid_curve, curve_too_short,
+    size_out_of_range, domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns
+    {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_cable_tray", args)
+
+
+def set_cable_tray(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one cable tray: move its start / end nodes, size, type, justification,
+    roll, insulation or lining. Connected fittings move with a moved end, the curves
+    beyond them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_cable_tray", args)
+
+
+def create_cable_tray_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a cable tray type (Revit CableTrayType), or duplicate `from_type`; given
+    fields replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_cable_tray_type", args)
+
+
+def set_cable_tray_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a cable tray type in place (Revit Edit Type): same id, its curves
+    regenerate. Existing fittings stay (run regenerate_mep_fittings to re-apply
+    routing). Returns {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_cable_tray_type", args)
+
+
+def create_conduit(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    slope: Optional[Length] = None,
+    slope_direction: Optional[Literal["up", "down"]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    type: Optional[int] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a conduit run (Revit Conduit) through `points`: one curve per segment, and
+    at every inner node the fitting the type's routing preferences give (elbow at the
+    angle between the curves, transition between two sizes in line, tee where a curve
+    ends on another, none and a direct connection for two curves of one size in line).
+    `start` / `end` connect the first / last node to a connector or onto another curve's
+    body. A node with no fitting rule still commits with warning ferro.mep.no_fitting.
+    Fails with ferro.mep.invalid_curve, curve_too_short, size_out_of_range,
+    domain_mismatch, cannot_connect, ferro.model.wrong_type. Returns {curves, fittings}.
+
+    Args:
+        points: Two points or more, model coordinates (z is the absolute height); one
+            curve per segment, fittings at every inner node. List of points [x, y, z] in
+            millimetres. Each: Node. minItems=2.
+        end: Connect the last node to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        horizontal_justification: Which edge of the body the drawn points are on,
+            looking along the run (default center). One of: left, center, right.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope_direction: Default down. One of: up, down. Optional.
+        start: Connect the first node to: {element, connector?}. A curve has connectors
+            0 (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        type: Curve type id (default: the category's default type, created on demand
+            with the built-in fittings). Optional.
+        vertical_justification: Default middle. One of: top, middle, bottom. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if slope is not None:
+        args["slope"] = slope
+    if slope_direction is not None:
+        args["slope_direction"] = slope_direction
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_conduit", args)
+
+
+def set_conduit(
+    *,
+    id: ElementId,
+    end: Optional[Point] = None,
+    horizontal_justification: Optional[Literal["left", "center", "right"]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    roll: Optional[Length] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Point] = None,
+    type: Optional[ElementId] = None,
+    vertical_justification: Optional[Literal["top", "middle", "bottom"]] = None,
+) -> Dict[str, Any]:
+    """Change one conduit: move its start / end nodes, size, type, justification, roll,
+    insulation or lining. Connected fittings move with a moved end, the curves beyond
+    them stretch, and the fittings at both ends are re-resolved (resized, or a
+    transition added). Omitted fields keep their value. Returns {element}.
+
+    Args:
+        id: Curve id.
+        end: New end node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        horizontal_justification: One of: left, center, right. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Insulation: {thickness, material?}. Optional.
+        lining: Lining (ducts): {thickness, material?}. Optional.
+        roll: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: New start node. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        type: Curve type id. Optional.
+        vertical_justification: One of: top, middle, bottom. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end is not None:
+        args["end"] = end
+    if horizontal_justification is not None:
+        args["horizontal_justification"] = horizontal_justification
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if roll is not None:
+        args["roll"] = roll
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if type is not None:
+        args["type"] = type
+    if vertical_justification is not None:
+        args["vertical_justification"] = vertical_justification
+    return _call("set_conduit", args)
+
+
+def create_conduit_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a conduit type (Revit ConduitType), or duplicate `from_type`; given fields
+    replace the copy's. Names are unique per category. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_conduit_type", args)
+
+
+def set_conduit_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a conduit type in place (Revit Edit Type): same id, its curves regenerate.
+    Existing fittings stay (run regenerate_mep_fittings to re-apply routing). Returns
+    {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_conduit_type", args)
+
+
+def create_flex_pipe(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create one flex pipe (Revit FlexPipe) interpolated through `points`, optional end
+    tangents, connected at `start` / `end`. Returns {element, fittings}.
+
+    Args:
+        points: The curve is interpolated through these points. List of points [x, y, z]
+            in millimetres. Each: Point. minItems=2.
+        end: Connect the end to: {element, connector?}. A curve has connectors 0 (start)
+            and 1 (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+            Optional.
+        end_tangent: Direction at the end. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: Connect the start to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        start_tangent: Direction at the start (give both tangents or neither). Point [x,
+            y] or [x, y, z] in millimetres (or strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Flex curve type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_flex_pipe", args)
+
+
+def set_flex_pipe(
+    *,
+    id: ElementId,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    points: Optional[Sequence[Point]] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Change a flex pipe: new points (and tangents), size, type or system type. Returns
+    {element}.
+
+    Args:
+        id: Flex curve id.
+        end_tangent: End direction. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start_tangent: Start direction. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if points is not None:
+        args["points"] = points
+    if size is not None:
+        args["size"] = size
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    return _call("set_flex_pipe", args)
+
+
+def create_flex_pipe_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a flex pipe type, or duplicate `from_type`. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_flex_pipe_type", args)
+
+
+def set_flex_pipe_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a flex pipe type in place. Returns {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_flex_pipe_type", args)
+
+
+def create_flex_duct(
+    *,
+    points: Sequence[Point],
+    end: Optional[Dict[str, Any]] = None,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create one flex duct (Revit FlexDuct) interpolated through `points`, optional end
+    tangents, connected at `start` / `end`. Returns {element, fittings}.
+
+    Args:
+        points: The curve is interpolated through these points. List of points [x, y, z]
+            in millimetres. Each: Point. minItems=2.
+        end: Connect the end to: {element, connector?}. A curve has connectors 0 (start)
+            and 1 (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+            Optional.
+        end_tangent: Direction at the end. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Reference level id. Optional.
+        name: Text. Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start: Connect the start to: {element, connector?}. A curve has connectors 0
+            (start) and 1 (end); a family's are numbered in its definition order;
+            omitted = the nearest open one, or the body of a curve (it is split and gets
+            a tee). Optional.
+        start_tangent: Direction at the start (give both tangents or neither). Point [x,
+            y] or [x, y, z] in millimetres (or strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Flex curve type id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if end is not None:
+        args["end"] = end
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if size is not None:
+        args["size"] = size
+    if start is not None:
+        args["start"] = start
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_flex_duct", args)
+
+
+def set_flex_duct(
+    *,
+    id: ElementId,
+    end_tangent: Optional[Point] = None,
+    in_design_option: Optional[Any] = None,
+    points: Optional[Sequence[Point]] = None,
+    size: Optional[Dict[str, Any]] = None,
+    start_tangent: Optional[Point] = None,
+    system_type: Optional[ElementId] = None,
+    type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Change a flex duct: new points (and tangents), size, type or system type. Returns
+    {element}.
+
+    Args:
+        id: Flex curve id.
+        end_tangent: End direction. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+            Optional.
+        size: Section size, lengths in mm or with units: {diameter} (round; pipes and
+            conduits take the nominal diameter, e.g. 50 for DN 50), {width, height}
+            (rectangular ducts, cable trays) or {oval: {width, height}}. A size not in
+            the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        start_tangent: Start direction. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        system_type: MEP system type id. Optional.
+        type: Type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if end_tangent is not None:
+        args["end_tangent"] = end_tangent
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if points is not None:
+        args["points"] = points
+    if size is not None:
+        args["size"] = size
+    if start_tangent is not None:
+        args["start_tangent"] = start_tangent
+    if system_type is not None:
+        args["system_type"] = system_type
+    if type is not None:
+        args["type"] = type
+    return _call("set_flex_duct", args)
+
+
+def create_flex_duct_type(
+    *,
+    name: str,
+    default_size: Optional[Dict[str, Any]] = None,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a flex duct type, or duplicate `from_type`. Returns {element}.
+
+    Args:
+        name: Text.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_flex_duct_type", args)
+
+
+def set_flex_duct_type(
+    *,
+    curve_type: ElementId,
+    default_size: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    insulation: Optional[Dict[str, Any]] = None,
+    lining: Optional[Dict[str, Any]] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    routing: Optional[Dict[str, Any]] = None,
+    segments: Optional[Sequence[Dict[str, Any]]] = None,
+    shape: Optional[Literal["round", "rectangular", "oval", "ladder", "channel", "solid_bottom", "trough"]] = None,
+    standard: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a flex duct type in place. Returns {element, instances}.
+
+    Args:
+        curve_type: Type id.
+        default_size: Section size, lengths in mm or with units: {diameter} (round;
+            pipes and conduits take the nominal diameter, e.g. 50 for DN 50), {width,
+            height} (rectangular ducts, cable trays) or {oval: {width, height}}. A size
+            not in the type's list rounds up to the next listed one (warning
+            ferro.mep.size_rounded). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        insulation: Default insulation: {thickness, material?}. Optional.
+        lining: Default duct lining: {thickness, material?}. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        routing: Routing preferences: {elbow, junction, cross, transition, union, cap:
+            [{family_type, min?, max?}], junction_kind: tee | tap}. The first rule whose
+            nominal size range fits wins; a group with no rule leaves the node without a
+            fitting (warning ferro.mep.no_fitting). Each family_type is a fitting family
+            type of the matching part type (ferro.mep.routing_invalid otherwise).
+            Omitted on create: the built-in fittings (no union). Optional.
+        segments: Size lists (Revit pipe segments): [{material, schedule, sizes:
+            [{nominal, inner?, outer?}], min?, max?}], lengths in mm or with units.
+            Pipes and conduits store the nominal size; inner / outer give the body..
+            Optional.
+        shape: Pipes, conduits, flex pipes: round; ducts: round | rectangular | oval;
+            flex ducts: round | rectangular; cable trays: ladder | channel |
+            solid_bottom | trough. One of: round, rectangular, oval, ladder, channel,
+            solid_bottom, trough. Optional.
+        standard: Conduit standard name (EMT, IMC, …). Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curve_type": curve_type}
+    if default_size is not None:
+        args["default_size"] = default_size
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if insulation is not None:
+        args["insulation"] = insulation
+    if lining is not None:
+        args["lining"] = lining
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if routing is not None:
+        args["routing"] = routing
+    if segments is not None:
+        args["segments"] = segments
+    if shape is not None:
+        args["shape"] = shape
+    if standard is not None:
+        args["standard"] = standard
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_flex_duct_type", args)
+
+
+def connect_mep(
+    *,
+    a: Dict[str, Any],
+    b: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Connect two MEP elements (Revit Connect Into): coincident compatible connectors
+    get a connection row; two curve ends at one point get the node's fitting (elbow,
+    tee…); a curve end on another curve's body splits it and gets a tee; a curve end on
+    the axis of a fitting or equipment connector moves onto it. Connections are stored
+    as connect relationships with connector indices (list_relationships shows them);
+    delete_relationship disconnects without moving anything. Fails with
+    ferro.mep.cannot_connect (with the failing rule: domain, shape, size, position,
+    direction), not_a_connector, connector_in_use. Returns {fittings} (or {relationship,
+    fittings} between two family connectors).
+
+    Args:
+        a: First element: {element, connector?}. A curve has connectors 0 (start) and 1
+            (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+        b: Second element: {element, connector?}. A curve has connectors 0 (start) and 1
+            (end); a family's are numbered in its definition order; omitted = the
+            nearest open one, or the body of a curve (it is split and gets a tee).
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"a": a, "b": b}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("connect_mep", args)
+
+
+def create_mep_caps(
+    *,
+    elements: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Cap open curve ends (Revit Cap Open Ends) with each curve type's cap rule;
+    `elements` empty = every open curve end. Ends without a cap rule warn
+    ferro.mep.no_fitting. Returns {fittings}.
+
+    Args:
+        elements: Curve ids (default all). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if elements is not None:
+        args["elements"] = elements
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_mep_caps", args)
+
+
+def regenerate_mep_fittings(
+    *,
+    elements: Sequence[int],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Re-apply routing preferences at the nodes of these curves or fittings: their
+    fittings are replaced by what the curve types give now (after set_<noun>_type
+    changed the routing). Returns {fittings}.
+
+    Args:
+        elements: Curve or fitting ids.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"elements": elements}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("regenerate_mep_fittings", args)
+
+
+def create_mep_system_type(
+    *,
+    name: str,
+    classification: str,
+    abbreviation: Optional[str] = None,
+    category: Optional[Literal["piping_systems", "duct_systems", "electrical_systems"]] = None,
+    ifc_predefined: Optional[str] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[int] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create an MEP system type (Revit Piping / Mechanical / Electrical System Type).
+    The category follows the classification: piping (supply_hydronic, return_hydronic,
+    domestic_hot_water, domestic_cold_water, sanitary, vent, storm, fire_protection_wet
+    / dry / pre_action / other, other_pipe), duct (supply_air, return_air, exhaust_air,
+    other_air) or electrical (power, lighting, data, communication, telephone, security,
+    fire_alarm, nurse_call, controls). `material` gives the system colour. Fails with
+    ferro.mep.domain_mismatch (a category that does not fit),
+    ferro.model.duplicate_name. Returns {element}.
+
+    Args:
+        name: Text.
+        classification: Text.
+        abbreviation: Text. Optional.
+        category: One of: piping_systems, duct_systems, electrical_systems. Optional.
+        ifc_predefined: IfcDistributionSystemEnum override, e.g. CHILLEDWATER. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id (system colour). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "classification": classification}
+    if abbreviation is not None:
+        args["abbreviation"] = abbreviation
+    if category is not None:
+        args["category"] = category
+    if ifc_predefined is not None:
+        args["ifc_predefined"] = ifc_predefined
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_mep_system_type", args)
+
+
+def set_mep_system_type(
+    *,
+    mep_system_type: ElementId,
+    abbreviation: Optional[str] = None,
+    classification: Optional[str] = None,
+    ifc_predefined: Optional[str] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Edit an MEP system type in place (the classification stays in its category).
+    Returns {element}.
+
+    Args:
+        mep_system_type: System type id.
+        abbreviation: Text. Optional.
+        classification: Text. Optional.
+        ifc_predefined: Text. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"mep_system_type": mep_system_type}
+    if abbreviation is not None:
+        args["abbreviation"] = abbreviation
+    if classification is not None:
+        args["classification"] = classification
+    if ifc_predefined is not None:
+        args["ifc_predefined"] = ifc_predefined
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    return _call("set_mep_system_type", args)
+
+
+def create_mep_system(
+    *,
+    system_type: ElementId,
+    elements: Sequence[int],
+    apply_to_curves: Optional[bool] = None,
+    base_equipment: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a system (Revit Create System) of `system_type` seeded by `elements`
+    (terminals, fixtures, equipment with a connector of the type's domain). Members are
+    derived: every curve, fitting and accessory connected to a seed, stopping at
+    equipment that is not a seed. An element reached by two systems belongs to the first
+    (warning ferro.mep.systems_overlap). Default name `<abbreviation> <n>`;
+    apply_to_curves (default true) writes the system type on member curves. Fails with
+    ferro.mep.not_a_connector, domain_mismatch. Returns {element, name}.
+
+    Args:
+        system_type: System type id.
+        elements: Seed element ids.
+        apply_to_curves: True or False. Optional.
+        base_equipment: Equipment the system starts from. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"system_type": system_type, "elements": elements}
+    if apply_to_curves is not None:
+        args["apply_to_curves"] = apply_to_curves
+    if base_equipment is not None:
+        args["base_equipment"] = base_equipment
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_mep_system", args)
+
+
+def set_mep_system(
+    *,
+    id: ElementId,
+    add: Optional[Sequence[int]] = None,
+    apply_to_curves: Optional[bool] = None,
+    base_equipment: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    remove: Optional[Sequence[int]] = None,
+    system_type: Optional[ElementId] = None,
+) -> Dict[str, Any]:
+    """Edit a system: rename, add / remove seeds, base equipment, system type;
+    apply_to_curves (default true). A system without seeds stays with warning
+    ferro.mep.system_empty. Returns {element}.
+
+    Args:
+        id: System id.
+        add: Seeds to add. Optional.
+        apply_to_curves: True or False. Optional.
+        base_equipment: Base equipment. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        remove: Seeds to remove. Optional.
+        system_type: System type id. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"id": id}
+    if add is not None:
+        args["add"] = add
+    if apply_to_curves is not None:
+        args["apply_to_curves"] = apply_to_curves
+    if base_equipment is not None:
+        args["base_equipment"] = base_equipment
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if remove is not None:
+        args["remove"] = remove
+    if system_type is not None:
+        args["system_type"] = system_type
+    return _call("set_mep_system", args)
+
+
 def list_relationships(*, element: Optional[ElementId] = None) -> Dict[str, Any]:
     """Relationship rows, all or those linking `element`: [{relationship, kind,
     elements, phase}].
@@ -2225,15 +5832,25 @@ def create_view(
     name: str,
     view_type: Literal["view_3d", "plan_view", "section_view"],
     camera: Optional[Dict[str, Any]] = None,
+    crop_region: Optional[Dict[str, Any]] = None,
+    crop_view: Optional[bool] = None,
     depth: Optional[Length] = None,
+    detail_level: Optional[Literal["coarse", "medium", "fine"]] = None,
     display_style: Optional[Literal["shaded", "x_ray", "wireframe", "hidden_line"]] = None,
+    hide_categories: Optional[Sequence[str]] = None,
     in_design_option: Optional[Any] = None,
     level: Optional[int] = None,
     phase: Optional[int] = None,
     phase_filter: Optional[Literal["show_all", "show_complete", "show_new", "show_previous_and_demo", "show_previous_and_new", "show_demo_and_new", "no_overrides"]] = None,
+    scale: Optional[int] = None,
     section_box: Optional[Dict[str, Any]] = None,
+    section_box_active: Optional[bool] = None,
     section_plane: Optional[Dict[str, Any]] = None,
+    show_crop_region: Optional[bool] = None,
+    unhide_categories: Optional[Sequence[str]] = None,
     view_range: Optional[Dict[str, Any]] = None,
+    workset_visibility: Optional[Sequence[Dict[str, Any]]] = None,
+    worksharing_display: Optional[Literal["off", "worksets", "checkout_status", "owners", "model_updates"]] = None,
 ) -> Dict[str, Any]:
     """Create a view (Revit View): `view_3d` (camera, optional section plane / section
     box), `plan_view` (needs `level`; cut at view_range.cut_height above it, default
@@ -2245,9 +5862,17 @@ def create_view(
         name: Text.
         view_type: One of: view_3d, plan_view, section_view.
         camera: Camera; points in mm. Optional.
+        crop_region: Plan and section views: crop rectangle in the view plane, mm (plan:
+            model x / y). Optional.
+        crop_view: Plan and section views: clip to the crop region (needs crop_region).
+            Optional.
         depth: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        detail_level: Revit detail level (default medium). One of: coarse, medium, fine.
+            Optional.
         display_style: One of: shaded, x_ray, wireframe, hidden_line. Optional.
+        hide_categories: Categories to hide in the view (e.g. walls, furniture); not
+            views, phases, materials, design_options, worksets. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -2258,12 +5883,24 @@ def create_view(
             graphics (default show_all). One of: show_all, show_complete, show_new,
             show_previous_and_demo, show_previous_and_new, show_demo_and_new,
             no_overrides. Optional.
-        section_box: 3D views: only what is inside is drawn (stored; not drawn by the
-            app yet). Optional.
+        scale: The n of the view scale 1:n (default 100). minimum=1. maximum=100000.
+            Optional.
+        section_box: 3D views: only what is inside is drawn while section_box_active.
+            Optional.
+        section_box_active: 3D views: whether the stored section_box limits the view;
+            false keeps the box (Revit Section Box check box). Optional.
         section_plane: Cutting plane: geometry on the side the normal points to is not
             drawn. Optional.
+        show_crop_region: Plan and section views: draw the crop region frame (needs
+            crop_region). Optional.
+        unhide_categories: Categories to show again. Optional.
         view_range: Plan views (Revit View Range), offsets from the level; view_depth ≤
             bottom ≤ cut_height ≤ top. Optional.
+        workset_visibility: Replaces the view's workset overrides: [{workset, shown}]; a
+            workset left out uses its visible_by_default. Each item: {shown: bool,
+            workset: ElementId}. Optional.
+        worksharing_display: Colour elements by worksharing data (worksets in phase 1).
+            One of: off, worksets, checkout_status, owners, model_updates. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2271,10 +5908,18 @@ def create_view(
     args: Dict[str, Any] = {"name": name, "view_type": view_type}
     if camera is not None:
         args["camera"] = camera
+    if crop_region is not None:
+        args["crop_region"] = crop_region
+    if crop_view is not None:
+        args["crop_view"] = crop_view
     if depth is not None:
         args["depth"] = depth
+    if detail_level is not None:
+        args["detail_level"] = detail_level
     if display_style is not None:
         args["display_style"] = display_style
+    if hide_categories is not None:
+        args["hide_categories"] = hide_categories
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     if level is not None:
@@ -2283,12 +5928,24 @@ def create_view(
         args["phase"] = phase
     if phase_filter is not None:
         args["phase_filter"] = phase_filter
+    if scale is not None:
+        args["scale"] = scale
     if section_box is not None:
         args["section_box"] = section_box
+    if section_box_active is not None:
+        args["section_box_active"] = section_box_active
     if section_plane is not None:
         args["section_plane"] = section_plane
+    if show_crop_region is not None:
+        args["show_crop_region"] = show_crop_region
+    if unhide_categories is not None:
+        args["unhide_categories"] = unhide_categories
     if view_range is not None:
         args["view_range"] = view_range
+    if workset_visibility is not None:
+        args["workset_visibility"] = workset_visibility
+    if worksharing_display is not None:
+        args["worksharing_display"] = worksharing_display
     return _call("create_view", args)
 
 
@@ -2296,19 +5953,29 @@ def set_view(
     *,
     view: ElementId,
     camera: Optional[Dict[str, Any]] = None,
+    crop_region: Optional[Dict[str, Any]] = None,
+    crop_view: Optional[bool] = None,
     depth: Optional[Length] = None,
+    detail_level: Optional[Literal["coarse", "medium", "fine"]] = None,
     display_style: Optional[Literal["shaded", "x_ray", "wireframe", "hidden_line"]] = None,
     hidden_tags: Optional[Sequence[str]] = None,
     hide: Optional[Sequence[int]] = None,
+    hide_categories: Optional[Sequence[str]] = None,
     in_design_option: Optional[Any] = None,
     name: Optional[str] = None,
     phase: Optional[int] = None,
     phase_filter: Optional[Literal["show_all", "show_complete", "show_new", "show_previous_and_demo", "show_previous_and_new", "show_demo_and_new", "no_overrides"]] = None,
+    scale: Optional[int] = None,
     section_box: Optional[Dict[str, Any]] = None,
+    section_box_active: Optional[bool] = None,
     section_plane: Optional[Dict[str, Any]] = None,
+    show_crop_region: Optional[bool] = None,
     unhide: Optional[Sequence[int]] = None,
     unhide_all: Optional[bool] = None,
+    unhide_categories: Optional[Sequence[str]] = None,
     view_range: Optional[Dict[str, Any]] = None,
+    workset_visibility: Optional[Sequence[Dict[str, Any]]] = None,
+    worksharing_display: Optional[Literal["off", "worksets", "checkout_status", "owners", "model_updates"]] = None,
 ) -> Dict[str, Any]:
     """Change a view. Omit a field to keep it. `section_plane`, `section_box` and
     `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add
@@ -2319,11 +5986,19 @@ def set_view(
     Args:
         view: View id.
         camera: Camera; points in mm. Optional.
+        crop_region: Plan and section views: crop rectangle in the view plane, mm (plan:
+            model x / y). Optional.
+        crop_view: Plan and section views: clip to the crop region (needs crop_region).
+            Optional.
         depth: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        detail_level: Revit detail level (default medium). One of: coarse, medium, fine.
             Optional.
         display_style: One of: shaded, x_ray, wireframe, hidden_line. Optional.
         hidden_tags: Tags whose elements are not shown. Optional.
         hide: Elements to hide in the view. Optional.
+        hide_categories: Categories to hide in the view (e.g. walls, furniture); not
+            views, phases, materials, design_options, worksets. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
@@ -2334,14 +6009,26 @@ def set_view(
             graphics (default show_all). One of: show_all, show_complete, show_new,
             show_previous_and_demo, show_previous_and_new, show_demo_and_new,
             no_overrides. Optional.
-        section_box: 3D views: only what is inside is drawn (stored; not drawn by the
-            app yet). Optional.
+        scale: The n of the view scale 1:n (default 100). minimum=1. maximum=100000.
+            Optional.
+        section_box: 3D views: only what is inside is drawn while section_box_active.
+            Optional.
+        section_box_active: 3D views: whether the stored section_box limits the view;
+            false keeps the box (Revit Section Box check box). Optional.
         section_plane: Cutting plane: geometry on the side the normal points to is not
             drawn. Optional.
+        show_crop_region: Plan and section views: draw the crop region frame (needs
+            crop_region). Optional.
         unhide: Elements to show again. Optional.
         unhide_all: True or False. Optional.
+        unhide_categories: Categories to show again. Optional.
         view_range: Plan views (Revit View Range), offsets from the level; view_depth ≤
             bottom ≤ cut_height ≤ top. Optional.
+        workset_visibility: Replaces the view's workset overrides: [{workset, shown}]; a
+            workset left out uses its visible_by_default. Each item: {shown: bool,
+            workset: ElementId}. Optional.
+        worksharing_display: Colour elements by worksharing data (worksets in phase 1).
+            One of: off, worksets, checkout_status, owners, model_updates. Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
@@ -2349,14 +6036,22 @@ def set_view(
     args: Dict[str, Any] = {"view": view}
     if camera is not None:
         args["camera"] = camera
+    if crop_region is not None:
+        args["crop_region"] = crop_region
+    if crop_view is not None:
+        args["crop_view"] = crop_view
     if depth is not None:
         args["depth"] = depth
+    if detail_level is not None:
+        args["detail_level"] = detail_level
     if display_style is not None:
         args["display_style"] = display_style
     if hidden_tags is not None:
         args["hidden_tags"] = hidden_tags
     if hide is not None:
         args["hide"] = hide
+    if hide_categories is not None:
+        args["hide_categories"] = hide_categories
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     if name is not None:
@@ -2365,16 +6060,28 @@ def set_view(
         args["phase"] = phase
     if phase_filter is not None:
         args["phase_filter"] = phase_filter
+    if scale is not None:
+        args["scale"] = scale
     if section_box is not None:
         args["section_box"] = section_box
+    if section_box_active is not None:
+        args["section_box_active"] = section_box_active
     if section_plane is not None:
         args["section_plane"] = section_plane
+    if show_crop_region is not None:
+        args["show_crop_region"] = show_crop_region
     if unhide is not None:
         args["unhide"] = unhide
     if unhide_all is not None:
         args["unhide_all"] = unhide_all
+    if unhide_categories is not None:
+        args["unhide_categories"] = unhide_categories
     if view_range is not None:
         args["view_range"] = view_range
+    if workset_visibility is not None:
+        args["workset_visibility"] = workset_visibility
+    if worksharing_display is not None:
+        args["worksharing_display"] = worksharing_display
     return _call("set_view", args)
 
 
@@ -2395,6 +6102,2358 @@ def delete_view(*, view: ElementId, in_design_option: Optional[Any] = None) -> D
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     return _call("delete_view", args)
+
+
+def load_family(
+    *,
+    as_name: Optional[str] = None,
+    family: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    library: Optional[str] = None,
+    path: Optional[str] = None,
+    types: Optional[Sequence[str]] = None,
+    values: Optional[Literal["keep", "overwrite"]] = None,
+) -> Dict[str, Any]:
+    """Load a loadable family (ADR 0013) into the project, or reload one with the same
+    uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that
+    read files also take `path` (an .ffa file) or `library` (a library id) instead.
+    `types` picks catalog types (default all). A reload keeps instance uids; `values`:
+    keep (default, the project's type values) or overwrite (the file's). Values of
+    removed parameters are dropped with warning ferro.family.parameter_dropped; if any
+    instance fails to regenerate the load is rolled back. Doors, windows, furniture and
+    generic models can be placed. Fails with ferro.family.category_not_loadable,
+    invalid_definition, name_conflict (use as_name), duplicate_type_name,
+    unknown_reference and the regeneration codes (formula_syntax, formula_units,
+    formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form,
+    value_out_of_range). Returns {family, types, reloaded}.
+
+    Args:
+        as_name: Load under another name. Optional.
+        family: The .ffa content: {family: {uid, name, category, host, version,
+            parameters, reference_planes, forms, host_cut}, types: [{name, values}]}.
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        library: A library id, e.g. standard/doors/basic_door (hosts that read files).
+            Optional.
+        path: An .ffa file (hosts that read files). Optional.
+        types: Catalog type names to load (default all). Optional.
+        values: One of: keep, overwrite. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if as_name is not None:
+        args["as_name"] = as_name
+    if family is not None:
+        args["family"] = family
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if library is not None:
+        args["library"] = library
+    if path is not None:
+        args["path"] = path
+    if types is not None:
+        args["types"] = types
+    if values is not None:
+        args["values"] = values
+    return _call("load_family", args)
+
+
+def create_family_type(
+    *,
+    family: ElementId,
+    name: str,
+    from_type: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    values: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a type of a loaded family (Revit Duplicate): from `from_type` when given,
+    else the catalog type of that name, else the defaults; then `values` by parameter
+    name (lengths in mm or with units like "0.9m", angles in degrees). Fails with
+    ferro.family.not_a_family, duplicate_type_name, unknown_reference,
+    ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.
+
+    Args:
+        family: Family id.
+        name: Text.
+        from_type: Type to copy. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"family": family, "name": name}
+    if from_type is not None:
+        args["from_type"] = from_type
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if values is not None:
+        args["values"] = values
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_family_type", args)
+
+
+def set_family_type(
+    *,
+    type: ElementId,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    values: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Edit a family type in place (Revit Edit Type): rename it and / or set type
+    parameter values by name (null resets to the default). Every instance regenerates in
+    the same step; a value that makes any instance fail rolls back (e.g.
+    ferro.family.value_out_of_range). Returns {element, instances}.
+
+    Args:
+        type: Family type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"type": type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if values is not None:
+        args["values"] = values
+    return _call("set_family_type", args)
+
+
+def place_family_instance(
+    *,
+    point: Point,
+    family: Optional[int] = None,
+    flip_facing: Optional[bool] = None,
+    flip_hand: Optional[bool] = None,
+    host: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    rotation: Optional[Length] = None,
+    type: Optional[ElementId] = None,
+    type_name: Optional[str] = None,
+    values: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Place one instance of a family type at `point`. Give `type`, or `family` +
+    `type_name` (a catalog type not loaded yet is created). Hosts follow the family:
+    level-based (z = level + offset; offset defaults to point z above the level),
+    work_plane / face (`host` {element, face}), wall (`host` {element}: position along
+    the wall from point, offset above the wall base, e.g. a window sill; a door or
+    window cuts the wall), floor / ceiling / roof (`host` {element}). rotation in
+    degrees about Z; flip_hand / flip_facing mirror the family. Fails with
+    ferro.family.not_a_family, category_not_loadable, host_required, wrong_host, the
+    regeneration codes, and for doors and windows ferro.opening.outside_host / too_tall
+    / overlap / curved_host. Returns {element, type}.
+
+    Args:
+        point: Insertion point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up.
+        family: Family id (with type_name). Optional.
+        flip_facing: True or False. Optional.
+        flip_hand: True or False. Optional.
+        host: {element, face?}. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        rotation: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        type: Family type id. Optional.
+        type_name: Text. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"point": point}
+    if family is not None:
+        args["family"] = family
+    if flip_facing is not None:
+        args["flip_facing"] = flip_facing
+    if flip_hand is not None:
+        args["flip_hand"] = flip_hand
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if rotation is not None:
+        args["rotation"] = rotation
+    if type is not None:
+        args["type"] = type
+    if type_name is not None:
+        args["type_name"] = type_name
+    if values is not None:
+        args["values"] = values
+    if workset is not None:
+        args["workset"] = workset
+    return _call("place_family_instance", args)
+
+
+def set_family_instance(
+    *,
+    element: ElementId,
+    flip_facing: Optional[bool] = None,
+    flip_hand: Optional[bool] = None,
+    host: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    values: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Change a family instance: re-host it where it is (`host` {element, face?}), flip
+    it (flip_hand, flip_facing) or set instance values by parameter name (null resets).
+    Move it with move_elements; change its type with set_element_type. Returns
+    {element}.
+
+    Args:
+        element: Family instance id.
+        flip_facing: True or False. Optional.
+        flip_hand: True or False. Optional.
+        host: {element, face?}. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        values: Values by parameter name: lengths as numbers (mm) or strings with units
+            ("0.9m"), angles in degrees, yes / no as booleans, text as strings; null
+            resets one. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if flip_facing is not None:
+        args["flip_facing"] = flip_facing
+    if flip_hand is not None:
+        args["flip_hand"] = flip_hand
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if values is not None:
+        args["values"] = values
+    return _call("set_family_instance", args)
+
+
+def get_family(*, family: ElementId) -> Dict[str, Any]:
+    """A loaded family as .ffa JSON: {format, format_version, family, types} with the
+    project's type values (loaded types first, then catalog types not loaded). Edit it
+    and pass it back to load_family.
+
+    Args:
+        family: Family, family type or family instance id.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    return _call("get_family", {"family": family})
+
+
+def list_library_families(
+    *,
+    category: Optional[str] = None,
+    host: Optional[Literal["level", "work_plane", "face", "wall", "floor", "ceiling", "roof"]] = None,
+    query: Optional[str] = None,
+) -> Dict[str, Any]:
+    """The family library (read-only): the families shipped with Ferro and the user
+    library ~/.ferro/families, one entry per family uid (a user family overrides the
+    bundled one). Filters: `query` words that must all appear in the name, id or
+    category (any case), `category` (e.g. doors, windows, furniture), `host`. Each
+    family: id (pass it to load_family as `library`), uid, name, category, host,
+    version, source (bundled | user), pack, types [{name, width, height in mm}], preview
+    (PNG data URL), project_version (the loaded version, if any) and update_available
+    (the library version is higher; nothing is reloaded until you call load_family).
+    Files that cannot be read are listed in `failures` {path, code, message} and
+    skipped. Returns {families, failures}.
+
+    Args:
+        category: Category name, e.g. doors. Optional.
+        host: One of: level, work_plane, face, wall, floor, ceiling, roof. Optional.
+        query: Search words, e.g. "door 900". Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if category is not None:
+        args["category"] = category
+    if host is not None:
+        args["host"] = host
+    if query is not None:
+        args["query"] = query
+    return _call("list_library_families", args)
+
+
+def create_roof_type(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a roof type: one layer of `thickness` (+ optional material id) or `layers`
+    listed from top to bottom, each {function, thickness, material?}. Returns {element}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_roof_type", args)
+
+
+def set_roof_type(
+    *,
+    roof_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a roof type in place (layers from top to bottom), like set_floor_type: same
+    id and uid, every roof of this type regenerates. Returns {element, instances}.
+
+    Args:
+        roof_type: Roof type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"roof_type": roof_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_roof_type", args)
+
+
+def create_roof(
+    *,
+    base_offset: Optional[Length] = None,
+    cut_off: Optional[Length] = None,
+    edges: Optional[Sequence[Dict[str, Any]]] = None,
+    extrusion_end: Optional[Length] = None,
+    extrusion_start: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    overhang: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    profile: Optional[Sequence[Point]] = None,
+    roof_type: Optional[ElementId] = None,
+    slope: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a roof (Revit roof by footprint / by extrusion). By footprint: `points`
+    [x, y] give a convex plan outline (e.g. the outer faces of the walls); every edge
+    defines a slope (hip roof) unless `edges` sets defines_slope false for some (two
+    opposite gable edges = gable roof, one sloped edge = shed, none = flat). The
+    underside of each sloped plane passes through its edge at the roof base (level
+    elevation + base_offset); the type thickness sits on top. overhang reaches past the
+    edges; cut_off cuts the roof flat at that height above the base. By extrusion:
+    `profile` points [x, y, z] (z above the roof base) in one vertical plane give the
+    top of the roof as an open chain, swept from extrusion_start to extrusion_end along
+    the horizontal normal on the right of the chain (first to last point). Defaults:
+    slope 30 degrees, overhang 0, type "Generic - 300mm". Fails with
+    ferro.roof.open_footprint, ferro.roof.self_intersecting,
+    ferro.roof.concave_footprint (split into convex roofs), ferro.roof.no_slope,
+    ferro.roof.profile_closed, ferro.roof.zero_depth, ferro.geom.not_planar,
+    ferro.geom.short_curve. Returns {element}.
+
+    Args:
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        cut_off: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        edges: One entry per footprint edge (edge i runs from point i to the next).
+            Omitted fields take the call's slope / overhang.. Each item:
+            {defines_slope?: bool, overhang?: length mm, slope?: length mm}. Optional.
+        extrusion_end: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        extrusion_start: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Base level id. Optional.
+        name: Text. Optional.
+        overhang: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Footprint vertex (z
+            ignored). minItems=3. Optional.
+        profile: List of points [x, y, z] in millimetres. Each: Profile point.
+            minItems=2. Optional.
+        roof_type: Optional roof type id. Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if cut_off is not None:
+        args["cut_off"] = cut_off
+    if edges is not None:
+        args["edges"] = edges
+    if extrusion_end is not None:
+        args["extrusion_end"] = extrusion_end
+    if extrusion_start is not None:
+        args["extrusion_start"] = extrusion_start
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if overhang is not None:
+        args["overhang"] = overhang
+    if points is not None:
+        args["points"] = points
+    if profile is not None:
+        args["profile"] = profile
+    if roof_type is not None:
+        args["roof_type"] = roof_type
+    if slope is not None:
+        args["slope"] = slope
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_roof", args)
+
+
+def set_roof(
+    *,
+    roof: ElementId,
+    base_offset: Optional[Length] = None,
+    cut_off: Optional[Any] = None,
+    edges: Optional[Sequence[Dict[str, Any]]] = None,
+    extrusion_end: Optional[Length] = None,
+    extrusion_start: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    overhang: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    profile: Optional[Sequence[Point]] = None,
+    slope: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a roof; omitted fields keep their value. points replaces the footprint
+    (edge settings kept when the count matches, else every edge slopes); edges replaces
+    the edge settings (e.g. [{}, {"defines_slope": false}, {}, {"defines_slope": false}]
+    turns a hip into a gable); slope sets every slope-defining edge; overhang sets every
+    edge; cut_off null removes the cut-off. profile, extrusion_start, extrusion_end edit
+    a roof by extrusion. Returns {element}.
+
+    Args:
+        roof: Roof id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        cut_off: Length, or null to remove. Optional.
+        edges: One entry per footprint edge (edge i runs from point i to the next).
+            Omitted fields take the call's slope / overhang.. Each item:
+            {defines_slope?: bool, overhang?: length mm, slope?: length mm}. Optional.
+        extrusion_end: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        extrusion_start: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        overhang: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Footprint vertex.
+            minItems=3. Optional.
+        profile: List of points [x, y, z] in millimetres. Each: Profile point.
+            minItems=2. Optional.
+        slope: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"roof": roof}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if cut_off is not None:
+        args["cut_off"] = cut_off
+    if edges is not None:
+        args["edges"] = edges
+    if extrusion_end is not None:
+        args["extrusion_end"] = extrusion_end
+    if extrusion_start is not None:
+        args["extrusion_start"] = extrusion_start
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if overhang is not None:
+        args["overhang"] = overhang
+    if points is not None:
+        args["points"] = points
+    if profile is not None:
+        args["profile"] = profile
+    if slope is not None:
+        args["slope"] = slope
+    return _call("set_roof", args)
+
+
+def create_ceiling_type(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[ElementId] = None,
+    thickness: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a ceiling type: one layer of `thickness` (+ optional material id) or
+    `layers` listed from top to bottom. Returns {element}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if thickness is not None:
+        args["thickness"] = thickness
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_ceiling_type", args)
+
+
+def set_ceiling_type(
+    *,
+    ceiling_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    layers: Optional[Sequence[Dict[str, Any]]] = None,
+    material: Optional[int] = None,
+    name: Optional[str] = None,
+    thickness: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a ceiling type in place (layers from top to bottom), like set_floor_type:
+    same id and uid, every ceiling of this type regenerates. Returns {element,
+    instances}.
+
+    Args:
+        ceiling_type: Ceiling type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        layers: Each item: {function: Literal["structure", "substrate", "insulation",
+            "finish", "membrane"], material?: ElementId, thickness: length mm}.
+            Optional.
+        material: Optional material id (with thickness). Optional.
+        name: Text. Optional.
+        thickness: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"ceiling_type": ceiling_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if layers is not None:
+        args["layers"] = layers
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if thickness is not None:
+        args["thickness"] = thickness
+    return _call("set_ceiling_type", args)
+
+
+def create_ceiling(
+    *,
+    points: Sequence[Point],
+    ceiling_type: Optional[ElementId] = None,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    slope: Optional[Dict[str, Any]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a ceiling from a plan outline (points [x, y], e.g. a room's inner wall
+    faces), optional holes. Its underside sits at level elevation + offset (default 2700
+    mm) and it extends up by the type thickness (default type "Generic - 25mm"); slope
+    tilts it from one outline edge. Fails with ferro.ceiling.open_outline,
+    ferro.ceiling.slope_edge. Returns {element}.
+
+    Args:
+        points: List of points [x, y, z] in millimetres. Each: Vertex (z ignored).
+            minItems=3.
+        ceiling_type: Optional ceiling type id. Optional.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if ceiling_type is not None:
+        args["ceiling_type"] = ceiling_type
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if slope is not None:
+        args["slope"] = slope
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_ceiling", args)
+
+
+def set_ceiling(
+    *,
+    ceiling: ElementId,
+    holes: Optional[Sequence[Sequence[Point]]] = None,
+    in_design_option: Optional[Any] = None,
+    offset: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    slope: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Change a ceiling's outline (points [x, y]), holes, offset or slope (null = flat).
+    Omitted fields keep their value. Returns {element}.
+
+    Args:
+        ceiling: Ceiling id.
+        holes: List of point lists [x, y, z] in millimetres. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Vertex. minItems=3.
+            Optional.
+        slope: The surface rises from outline edge `edge` (edge i runs from point i to
+            the next; it stays at the element's height) at `angle`, into the outline;
+            negative falls. null = flat. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"ceiling": ceiling}
+    if holes is not None:
+        args["holes"] = holes
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if offset is not None:
+        args["offset"] = offset
+    if points is not None:
+        args["points"] = points
+    if slope is not None:
+        args["slope"] = slope
+    return _call("set_ceiling", args)
+
+
+def create_stair_type(
+    *,
+    name: str,
+    in_design_option: Optional[Any] = None,
+    landing_thickness: Optional[Length] = None,
+    material: Optional[ElementId] = None,
+    max_riser: Optional[Length] = None,
+    min_tread: Optional[Length] = None,
+    run_thickness: Optional[Length] = None,
+    stringer_depth: Optional[Length] = None,
+    stringer_width: Optional[Length] = None,
+    tread_depth: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a stair type (Revit stair type): code limits max_riser (default 180 mm)
+    and min_tread (250 mm) that make a stair warn ferro.stair.too_steep, target
+    tread_depth (280 mm) for laying out runs, run_thickness (waist, 150 mm),
+    landing_thickness (200 mm), optional stringers (stringer_width + stringer_depth
+    together). Returns {element}.
+
+    Args:
+        name: Text.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landing_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        material: Material id. Optional.
+        max_riser: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        min_tread: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        run_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        tread_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landing_thickness is not None:
+        args["landing_thickness"] = landing_thickness
+    if material is not None:
+        args["material"] = material
+    if max_riser is not None:
+        args["max_riser"] = max_riser
+    if min_tread is not None:
+        args["min_tread"] = min_tread
+    if run_thickness is not None:
+        args["run_thickness"] = run_thickness
+    if stringer_depth is not None:
+        args["stringer_depth"] = stringer_depth
+    if stringer_width is not None:
+        args["stringer_width"] = stringer_width
+    if tread_depth is not None:
+        args["tread_depth"] = tread_depth
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_stair_type", args)
+
+
+def set_stair_type(
+    *,
+    stair_type: ElementId,
+    in_design_option: Optional[Any] = None,
+    landing_thickness: Optional[Length] = None,
+    material: Optional[ElementId] = None,
+    max_riser: Optional[Length] = None,
+    min_tread: Optional[Length] = None,
+    monolithic: Optional[bool] = None,
+    name: Optional[str] = None,
+    run_thickness: Optional[Length] = None,
+    stringer_depth: Optional[Length] = None,
+    stringer_width: Optional[Length] = None,
+    tread_depth: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a stair type in place (ADR 0018): same id and uid, every stair of this type
+    regenerates (and warns ferro.stair.too_steep against the new limits). Omitted fields
+    keep their value. stringer_width / stringer_depth change the stringers (give both on
+    a type without stringers); monolithic true removes them. Fails with
+    ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value,
+    not_a_material. Returns {element, instances}.
+
+    Args:
+        stair_type: Stair type id.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landing_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        material: Material id. Optional.
+        max_riser: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        min_tread: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        monolithic: True or False. Optional.
+        name: Text. Optional.
+        run_thickness: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        stringer_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        tread_depth: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"stair_type": stair_type}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landing_thickness is not None:
+        args["landing_thickness"] = landing_thickness
+    if material is not None:
+        args["material"] = material
+    if max_riser is not None:
+        args["max_riser"] = max_riser
+    if min_tread is not None:
+        args["min_tread"] = min_tread
+    if monolithic is not None:
+        args["monolithic"] = monolithic
+    if name is not None:
+        args["name"] = name
+    if run_thickness is not None:
+        args["run_thickness"] = run_thickness
+    if stringer_depth is not None:
+        args["stringer_depth"] = stringer_depth
+    if stringer_width is not None:
+        args["stringer_width"] = stringer_width
+    if tread_depth is not None:
+        args["tread_depth"] = tread_depth
+    return _call("set_stair_type", args)
+
+
+def create_stair(
+    *,
+    runs: Sequence[Dict[str, Any]],
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    landings: Optional[Sequence[Dict[str, Any]]] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    riser_count: Optional[int] = None,
+    stair_type: Optional[ElementId] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a stair by component (Revit Stairs with runs and landings). Each run goes
+    from start to end in plan (z ignored), walked upwards; give mid for a spiral (arc)
+    run. Runs climb in order from the level + base_offset to top_level + top_offset, or
+    height (default 3 m). Risers: riser_count, or omitted / 0 = height / the type's max
+    riser, rounded up; they are spread over the runs by length. Landings between runs
+    are automatic, or landings[i] = {type: outline, outline: [[x,y],...]}. Warns
+    ferro.stair.too_steep when a riser is above the type's max or a tread under its min.
+    Returns {element, risers, riser_height_mm, runs: [{risers, tread_mm}]}. Fails with
+    ferro.stair.invalid_run, no_height, too_few_risers, run_overlap.
+
+    Args:
+        runs: Each item: {end: Point, location_line?: Literal["center", "left",
+            "right"], mid?: Point, start: Point, width?: length mm}. minItems=1.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landings: Each item: {outline?: Sequence[Point], type: Literal["auto",
+            "outline"]}. Optional.
+        level: Base level id. Optional.
+        name: Text. Optional.
+        riser_count: minimum=0. Optional.
+        stair_type: Stair type id. Optional.
+        top_level: Top level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"runs": runs}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landings is not None:
+        args["landings"] = landings
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if riser_count is not None:
+        args["riser_count"] = riser_count
+    if stair_type is not None:
+        args["stair_type"] = stair_type
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_stair", args)
+
+
+def set_stair(
+    *,
+    stair: ElementId,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    landings: Optional[Sequence[Dict[str, Any]]] = None,
+    riser_count: Optional[int] = None,
+    run: Optional[int] = None,
+    run_width: Optional[Length] = None,
+    runs: Optional[Sequence[Dict[str, Any]]] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a stair; omitted fields keep their value. runs replaces every run
+    (landings every landing); run + run_width changes the width of one run (0 = first).
+    riser_count 0 derives the count again. height makes the top unconnected; top_level
+    attaches it. Railings on the stair follow it. Returns as create_stair.
+
+    Args:
+        stair: Stair id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        landings: Value. Optional.
+        riser_count: minimum=0. Optional.
+        run: minimum=0. Optional.
+        run_width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        runs: Each item: {end: Point, location_line?: Literal["center", "left",
+            "right"], mid?: Point, start: Point, width?: length mm}. Optional.
+        top_level: Top level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"stair": stair}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if landings is not None:
+        args["landings"] = landings
+    if riser_count is not None:
+        args["riser_count"] = riser_count
+    if run is not None:
+        args["run"] = run
+    if run_width is not None:
+        args["run_width"] = run_width
+    if runs is not None:
+        args["runs"] = runs
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    return _call("set_stair", args)
+
+
+def create_railing_type(
+    *,
+    name: str,
+    baluster_spacing: Optional[Length] = None,
+    baluster_width: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    top_rail_diameter: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a railing type: height of the top rail's top above the rail line it
+    follows (default 1000 mm), top_rail_diameter (50 mm), square baluster_width (20 mm)
+    and baluster_spacing between centres (120 mm). Returns {element}.
+
+    Args:
+        name: Text.
+        baluster_spacing: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        baluster_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        top_rail_diameter: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name}
+    if baluster_spacing is not None:
+        args["baluster_spacing"] = baluster_spacing
+    if baluster_width is not None:
+        args["baluster_width"] = baluster_width
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if top_rail_diameter is not None:
+        args["top_rail_diameter"] = top_rail_diameter
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_railing_type", args)
+
+
+def set_railing_type(
+    *,
+    railing_type: ElementId,
+    baluster_spacing: Optional[Length] = None,
+    baluster_width: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    material: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    top_rail_diameter: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a railing type in place (ADR 0018): same id and uid, every railing of this
+    type regenerates. Omitted fields keep their value: height, top_rail_diameter,
+    baluster_width, baluster_spacing (not below the baluster width), material. Fails
+    with ferro.model.wrong_type, invalid_name, duplicate_name, invalid_parameter_value,
+    not_a_material. Returns {element, instances}.
+
+    Args:
+        railing_type: Railing type id.
+        baluster_spacing: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        baluster_width: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        material: Material id. Optional.
+        name: Text. Optional.
+        top_rail_diameter: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"railing_type": railing_type}
+    if baluster_spacing is not None:
+        args["baluster_spacing"] = baluster_spacing
+    if baluster_width is not None:
+        args["baluster_width"] = baluster_width
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if material is not None:
+        args["material"] = material
+    if name is not None:
+        args["name"] = name
+    if top_rail_diameter is not None:
+        args["top_rail_diameter"] = top_rail_diameter
+    return _call("set_railing_type", args)
+
+
+def create_railing(
+    *,
+    closed: Optional[bool] = None,
+    host: Optional[ElementId] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    railing_type: Optional[ElementId] = None,
+    side: Optional[Literal["left", "right"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a railing (top rail and balusters): along points (z relative to the level;
+    closed closes the loop), or on a host: a stair (along its runs and landings) or a
+    floor (around its edge), on side left / right (looking up the stair), offset in from
+    the host's edge (default 50 mm). A hosted railing follows its host and is deleted
+    with it. Returns {element}. Fails with ferro.railing.too_short or
+    ferro.railing.no_host.
+
+    Args:
+        closed: True or False. Optional.
+        host: Stair or floor id. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Rail point. Optional.
+        railing_type: Railing type id. Optional.
+        side: One of: left, right. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if closed is not None:
+        args["closed"] = closed
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if points is not None:
+        args["points"] = points
+    if railing_type is not None:
+        args["railing_type"] = railing_type
+    if side is not None:
+        args["side"] = side
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_railing", args)
+
+
+def set_railing(
+    *,
+    railing: ElementId,
+    closed: Optional[bool] = None,
+    host: Optional[ElementId] = None,
+    in_design_option: Optional[Any] = None,
+    offset: Optional[Length] = None,
+    points: Optional[Sequence[Point]] = None,
+    side: Optional[Literal["left", "right"]] = None,
+) -> Dict[str, Any]:
+    """Change a railing; omitted fields keep their value. points gives it its own rail
+    (detached from any host); host puts it on a stair or floor. side and offset place a
+    hosted railing.
+
+    Args:
+        railing: Railing id.
+        closed: True or False. Optional.
+        host: Stair or floor id. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        points: List of points [x, y, z] in millimetres. Each: Rail point. Optional.
+        side: One of: left, right. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"railing": railing}
+    if closed is not None:
+        args["closed"] = closed
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if offset is not None:
+        args["offset"] = offset
+    if points is not None:
+        args["points"] = points
+    if side is not None:
+        args["side"] = side
+    return _call("set_railing", args)
+
+
+def create_room(
+    *,
+    point: Point,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    number: Optional[str] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Place a room at a point (z ignored) on a level (Revit Room): its boundary comes
+    from the room-bounding walls, columns and room separation lines around the point
+    (parameter ferro.element.room_bounding turns an element off) and follows them; area
+    and volume are computed. Upper limit: top_level + top_offset, else height (default 3
+    m). A point in no closed region still makes the room, with the warning
+    ferro.room.not_enclosed; a second room in a region warns ferro.room.redundant.
+    Returns {element, enclosed, area_mm2, bounded_by}.
+
+    Args:
+        point: Placement point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        name: Default Room. Optional.
+        number: Default: next number. Optional.
+        top_level: Upper limit level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"point": point}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if number is not None:
+        args["number"] = number
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_room", args)
+
+
+def set_room(
+    *,
+    room: ElementId,
+    base_offset: Optional[Length] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    number: Optional[str] = None,
+    point: Optional[Point] = None,
+    top_level: Optional[ElementId] = None,
+    top_offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a room; omitted fields keep their value: point (may put it in another
+    region), base_offset, upper limit (height or top_level + top_offset), number. Rename
+    with set_name.
+
+    Args:
+        room: Room id.
+        base_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        number: Text. Optional.
+        point: Placement point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        top_level: Upper limit level id. Optional.
+        top_offset: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"room": room}
+    if base_offset is not None:
+        args["base_offset"] = base_offset
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if number is not None:
+        args["number"] = number
+    if point is not None:
+        args["point"] = point
+    if top_level is not None:
+        args["top_level"] = top_level
+    if top_offset is not None:
+        args["top_offset"] = top_offset
+    return _call("set_room", args)
+
+
+def create_room_separation_lines(
+    *,
+    points: Sequence[Point],
+    closed: Optional[bool] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Draw room separation lines through points on a level (Revit Room Separator): one
+    element per segment; closed adds the closing line. They split and close rooms like
+    walls. Returns {elements}.
+
+    Args:
+        points: List of points [x, y, z] in millimetres. Each: Point. minItems=2.
+        closed: True or False. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Level id. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"points": points}
+    if closed is not None:
+        args["closed"] = closed
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_room_separation_lines", args)
+
+
+def create_text_note(
+    *,
+    content: str,
+    scope: Any,
+    origin: Point,
+    align: Optional[Dict[str, Any]] = None,
+    facing: Optional[Dict[str, Any]] = None,
+    format: Optional[Dict[str, Any]] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    leaders: Optional[Sequence[Dict[str, Any]]] = None,
+    name: Optional[str] = None,
+    text_note_type: Optional[ElementId] = None,
+    width: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Place a text note (Revit Text, SketchUp text). content: plain text, \\n for new
+    lines. Default type: "2.5 mm" paper text for view scope, "Model 250 mm" for model
+    scope (created on first use). Format applies to the whole note. Returns {element}.
+    Fails with ferro.annotation.empty_text, text_too_long (over 4096 characters),
+    invalid_text_height (paper 0.5 to 100 mm, model 1 mm to 100 m), invalid_text_width,
+    invalid_text_frame (x_dir / up zero or parallel), leader_too_short (an end within
+    0.01 mm of the text), too_many_leaders (over 16), ferro.model.not_a_view,
+    ferro.model.wrong_type (not a text note type), ferro.model.out_of_extent.
+
+    Args:
+        content: Text.
+        scope: Where it lives: {"view": view id} (shown only in that view, deleted with
+            it; Revit view-specific) or "model" (3D, every view).
+        origin: Anchor point. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up.
+        align: Which point of the text box is at origin (default top left). Optional.
+        facing: camera: upright, always facing the screen (default). plane: lying in the
+            plane of x_dir (baseline) and up, e.g. on a face. Optional.
+        format: Whole-text format; unset fields come from the type. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leaders: Leader lines from the text (Revit leaders): free end, optional elbow..
+            Each item: {elbow?: Point, end: Point, side?: Literal["left", "right",
+            "auto"]}. maxItems=16. Optional.
+        name: Text. Optional.
+        text_note_type: Text note type id. Optional.
+        width: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"content": content, "scope": scope, "origin": origin}
+    if align is not None:
+        args["align"] = align
+    if facing is not None:
+        args["facing"] = facing
+    if format is not None:
+        args["format"] = format
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leaders is not None:
+        args["leaders"] = leaders
+    if name is not None:
+        args["name"] = name
+    if text_note_type is not None:
+        args["text_note_type"] = text_note_type
+    if width is not None:
+        args["width"] = width
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_text_note", args)
+
+
+def set_text_note(
+    *,
+    text_note: ElementId,
+    align: Optional[Dict[str, Any]] = None,
+    content: Optional[str] = None,
+    facing: Optional[Dict[str, Any]] = None,
+    format: Optional[Dict[str, Any]] = None,
+    height: Optional[Any] = None,
+    in_design_option: Optional[Any] = None,
+    leaders: Optional[Sequence[Dict[str, Any]]] = None,
+    origin: Optional[Point] = None,
+    scope: Optional[Any] = None,
+    text_note_type: Optional[ElementId] = None,
+    width: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Change a text note: any field of create_text_note; omitted fields keep their
+    value; null clears width, height and each format field (e.g. {"format": {"bold":
+    null}} = bold from the type). Moving goes through move_elements. Returns {element}.
+    Also fails with ferro.annotation.not_a_text_note. Fails with
+    ferro.annotation.empty_text, text_too_long (over 4096 characters),
+    invalid_text_height (paper 0.5 to 100 mm, model 1 mm to 100 m), invalid_text_width,
+    invalid_text_frame (x_dir / up zero or parallel), leader_too_short (an end within
+    0.01 mm of the text), too_many_leaders (over 16), ferro.model.not_a_view,
+    ferro.model.wrong_type (not a text note type), ferro.model.out_of_extent.
+
+    Args:
+        text_note: Text note id.
+        align: Which point of the text box is at origin (default top left). Optional.
+        content: Text. Optional.
+        facing: camera: upright, always facing the screen (default). plane: lying in the
+            plane of x_dir (baseline) and up, e.g. on a face. Optional.
+        format: Whole-text format overrides; null clears one (the type's value applies),
+            omitted keeps it. Optional.
+        height: Height override. Length: number = millimetres, or a string with units;
+            null clears it. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leaders: Leader lines from the text (Revit leaders): free end, optional elbow..
+            Each item: {elbow?: Point, end: Point, side?: Literal["left", "right",
+            "auto"]}. maxItems=16. Optional.
+        origin: Anchor point. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        scope: Where it lives: {"view": view id} (shown only in that view, deleted with
+            it; Revit view-specific) or "model" (3D, every view). Optional.
+        text_note_type: Text note type id. Optional.
+        width: Wrap width. Length: number = millimetres, or a string with units; null
+            clears it. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"text_note": text_note}
+    if align is not None:
+        args["align"] = align
+    if content is not None:
+        args["content"] = content
+    if facing is not None:
+        args["facing"] = facing
+    if format is not None:
+        args["format"] = format
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leaders is not None:
+        args["leaders"] = leaders
+    if origin is not None:
+        args["origin"] = origin
+    if scope is not None:
+        args["scope"] = scope
+    if text_note_type is not None:
+        args["text_note_type"] = text_note_type
+    if width is not None:
+        args["width"] = width
+    return _call("set_text_note", args)
+
+
+def create_text_note_type(
+    *,
+    name: str,
+    height: Length,
+    background: Optional[Literal["opaque", "transparent"]] = None,
+    font: Optional[str] = None,
+    format: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    leader_arrowhead: Optional[Literal["arrow", "dot", "tick", "none"]] = None,
+    size_basis: Optional[Literal["paper", "model"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a text note type (Revit TextNoteType): height, size basis (default paper),
+    font (default the bundled Noto Sans), format, leader arrowhead, background. Returns
+    {element}. Fails with ferro.model.invalid_name, duplicate_name,
+    ferro.annotation.invalid_text_height.
+
+    Args:
+        name: Text.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+        background: One of: opaque, transparent. Optional.
+        font: Text. Optional.
+        format: Whole-text format; unset fields come from the type. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leader_arrowhead: One of: arrow, dot, tick, none. Optional.
+        size_basis: paper: height is the printed height (constant screen size until
+            views have a scale). model: real height in the model. One of: paper, model.
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "height": height}
+    if background is not None:
+        args["background"] = background
+    if font is not None:
+        args["font"] = font
+    if format is not None:
+        args["format"] = format
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leader_arrowhead is not None:
+        args["leader_arrowhead"] = leader_arrowhead
+    if size_basis is not None:
+        args["size_basis"] = size_basis
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_text_note_type", args)
+
+
+def set_text_note_type(
+    *,
+    text_note_type: ElementId,
+    background: Optional[Literal["opaque", "transparent"]] = None,
+    font: Optional[str] = None,
+    format: Optional[Dict[str, Any]] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    leader_arrowhead: Optional[Literal["arrow", "dot", "tick", "none"]] = None,
+    name: Optional[str] = None,
+    size_basis: Optional[Literal["paper", "model"]] = None,
+) -> Dict[str, Any]:
+    """Edit a text note type in place (Revit Edit Type): same id and uid, every note of
+    the type follows (one undo step). Omitted fields keep their value; format fields set
+    or null to turn off. Returns {element, instances}. Fails with
+    ferro.model.wrong_type, invalid_name, duplicate_name,
+    ferro.annotation.invalid_text_height (also when a note's height override does not
+    fit a new basis).
+
+    Args:
+        text_note_type: Text note type id.
+        background: One of: opaque, transparent. Optional.
+        font: Text. Optional.
+        format: Whole-text format overrides; null clears one (the type's value applies),
+            omitted keeps it. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leader_arrowhead: One of: arrow, dot, tick, none. Optional.
+        name: Text. Optional.
+        size_basis: paper: height is the printed height (constant screen size until
+            views have a scale). model: real height in the model. One of: paper, model.
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"text_note_type": text_note_type}
+    if background is not None:
+        args["background"] = background
+    if font is not None:
+        args["font"] = font
+    if format is not None:
+        args["format"] = format
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leader_arrowhead is not None:
+        args["leader_arrowhead"] = leader_arrowhead
+    if name is not None:
+        args["name"] = name
+    if size_basis is not None:
+        args["size_basis"] = size_basis
+    return _call("set_text_note_type", args)
+
+
+def create_dimension(
+    *,
+    dimension_type: Optional[ElementId] = None,
+    direction: Optional[Point] = None,
+    end: Optional[Point] = None,
+    format: Optional[Dict[str, Any]] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    kind: Optional[Literal["aligned", "linear", "angular"]] = None,
+    name: Optional[str] = None,
+    normal: Optional[Point] = None,
+    offset: Optional[Length] = None,
+    prefix: Optional[str] = None,
+    references: Optional[Sequence[Dict[str, Any]]] = None,
+    scope: Optional[Any] = None,
+    start: Optional[Point] = None,
+    suffix: Optional[str] = None,
+    text_override: Optional[str] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a dimension: either references (points or associative element anchors that
+    follow the element) or start + end points. kind aligned (default: true distance),
+    linear (along direction), angular. scope defaults to "model"; normal (the dimension
+    plane) to +Z; offset moves the dimension line off the witness points. The value is
+    always measured; text_override replaces it. When an anchor disappears later the
+    dimension keeps its last points and warns ferro.annotation.dimension_reference_lost;
+    deleting a referenced element turns its reference into a point. Returns {element,
+    values} (mm, radians for angular). Fails with ferro.annotation.invalid_dimension
+    (too few references, coincident points within 0.01 mm, zero normal, linear without
+    direction, unknown anchor), invalid_text_height, ferro.model.not_a_view, not_found,
+    wrong_type, out_of_extent.
+
+    Args:
+        dimension_type: Dimension type id. Optional.
+        direction: Measured direction (linear). Point [x, y] or [x, y, z] in millimetres
+            (or strings with units); Z is up. Optional.
+        end: Second witness point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        format: Whole-text format; unset fields come from the type. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        kind: One of: aligned, linear, angular. Optional.
+        name: Text. Optional.
+        normal: Dimension plane normal. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        prefix: Text. Optional.
+        references: Witness points in order: {"kind": "point", "at": [x, y, z]} or an
+            associative {"kind": "element", "element": id, "anchor": name}. Anchors:
+            wall location_start, location_end, face_exterior, face_interior,
+            core_exterior, core_interior; level / grid datum; door / window center,
+            edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3
+            (vertex, then one point on each arm).. Each item: {anchor?: str, at?: Point,
+            element?: int, kind: Literal["point", "element"]}. Optional.
+        scope: Where it lives: {"view": view id} (shown only in that view, deleted with
+            it; Revit view-specific) or "model" (3D, every view). Optional.
+        start: First witness point. Point [x, y] or [x, y, z] in millimetres (or strings
+            with units); Z is up. Optional.
+        suffix: Text. Optional.
+        text_override: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if dimension_type is not None:
+        args["dimension_type"] = dimension_type
+    if direction is not None:
+        args["direction"] = direction
+    if end is not None:
+        args["end"] = end
+    if format is not None:
+        args["format"] = format
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if kind is not None:
+        args["kind"] = kind
+    if name is not None:
+        args["name"] = name
+    if normal is not None:
+        args["normal"] = normal
+    if offset is not None:
+        args["offset"] = offset
+    if prefix is not None:
+        args["prefix"] = prefix
+    if references is not None:
+        args["references"] = references
+    if scope is not None:
+        args["scope"] = scope
+    if start is not None:
+        args["start"] = start
+    if suffix is not None:
+        args["suffix"] = suffix
+    if text_override is not None:
+        args["text_override"] = text_override
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_dimension", args)
+
+
+def set_dimension(
+    *,
+    dimension: ElementId,
+    dimension_type: Optional[ElementId] = None,
+    direction: Optional[Point] = None,
+    format: Optional[Dict[str, Any]] = None,
+    height: Optional[Any] = None,
+    in_design_option: Optional[Any] = None,
+    kind: Optional[Literal["aligned", "linear", "angular"]] = None,
+    normal: Optional[Point] = None,
+    offset: Optional[Length] = None,
+    prefix: Optional[str] = None,
+    references: Optional[Sequence[Dict[str, Any]]] = None,
+    scope: Optional[Any] = None,
+    suffix: Optional[str] = None,
+    text_override: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Change a dimension: any field of create_dimension except start / end; omitted
+    fields keep their value; null clears direction, text_override, height and each
+    format field. Returns {element, values}. Fails as create_dimension, plus
+    ferro.model.wrong_type when it is not a dimension.
+
+    Args:
+        dimension: Dimension id.
+        dimension_type: Dimension type id. Optional.
+        direction: Measured direction (linear) [x, y, z] in millimetres; null clears it.
+            minItems=2. maxItems=3. Optional.
+        format: Whole-text format overrides; null clears one (the type's value applies),
+            omitted keeps it. Optional.
+        height: Text height override. Length: number = millimetres, or a string with
+            units; null clears it. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        kind: One of: aligned, linear, angular. Optional.
+        normal: Dimension plane normal. Point [x, y] or [x, y, z] in millimetres (or
+            strings with units); Z is up. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        prefix: Text. Optional.
+        references: Witness points in order: {"kind": "point", "at": [x, y, z]} or an
+            associative {"kind": "element", "element": id, "anchor": name}. Anchors:
+            wall location_start, location_end, face_exterior, face_interior,
+            core_exterior, core_interior; level / grid datum; door / window center,
+            edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3
+            (vertex, then one point on each arm).. Each item: {anchor?: str, at?: Point,
+            element?: int, kind: Literal["point", "element"]}. Optional.
+        scope: Where it lives: {"view": view id} (shown only in that view, deleted with
+            it; Revit view-specific) or "model" (3D, every view). Optional.
+        suffix: Text. Optional.
+        text_override: Text (None clears). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"dimension": dimension}
+    if dimension_type is not None:
+        args["dimension_type"] = dimension_type
+    if direction is not None:
+        args["direction"] = direction
+    if format is not None:
+        args["format"] = format
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if kind is not None:
+        args["kind"] = kind
+    if normal is not None:
+        args["normal"] = normal
+    if offset is not None:
+        args["offset"] = offset
+    if prefix is not None:
+        args["prefix"] = prefix
+    if references is not None:
+        args["references"] = references
+    if scope is not None:
+        args["scope"] = scope
+    if suffix is not None:
+        args["suffix"] = suffix
+    if text_override is not None:
+        args["text_override"] = text_override
+    return _call("set_dimension", args)
+
+
+def create_dimension_type(
+    *,
+    name: str,
+    height: Length,
+    font: Optional[str] = None,
+    format: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    size_basis: Optional[Literal["paper", "model"]] = None,
+    tick_mark: Optional[Literal["arrow", "dot", "tick", "none"]] = None,
+    witness_extension: Optional[Length] = None,
+    witness_gap: Optional[Length] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a dimension type (Revit DimensionType): text height and basis, font,
+    format, tick mark, witness-line gap and extension. Units and rounding come from the
+    project units. Returns {element}. Fails with ferro.model.invalid_name,
+    duplicate_name, ferro.annotation.invalid_text_height, invalid_dimension (negative
+    gap or extension).
+
+    Args:
+        name: Text.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+        font: Text. Optional.
+        format: Whole-text format; unset fields come from the type. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        size_basis: paper: height is the printed height (constant screen size until
+            views have a scale). model: real height in the model. One of: paper, model.
+            Optional.
+        tick_mark: One of: arrow, dot, tick, none. Optional.
+        witness_extension: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        witness_gap: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "height": height}
+    if font is not None:
+        args["font"] = font
+    if format is not None:
+        args["format"] = format
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if size_basis is not None:
+        args["size_basis"] = size_basis
+    if tick_mark is not None:
+        args["tick_mark"] = tick_mark
+    if witness_extension is not None:
+        args["witness_extension"] = witness_extension
+    if witness_gap is not None:
+        args["witness_gap"] = witness_gap
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_dimension_type", args)
+
+
+def set_dimension_type(
+    *,
+    dimension_type: ElementId,
+    font: Optional[str] = None,
+    format: Optional[Dict[str, Any]] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    size_basis: Optional[Literal["paper", "model"]] = None,
+    tick_mark: Optional[Literal["arrow", "dot", "tick", "none"]] = None,
+    witness_extension: Optional[Length] = None,
+    witness_gap: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Edit a dimension type in place: same id and uid, every dimension of the type
+    follows. Omitted fields keep their value. Returns {element, instances}. Fails as
+    create_dimension_type, plus ferro.model.wrong_type.
+
+    Args:
+        dimension_type: Dimension type id.
+        font: Text. Optional.
+        format: Whole-text format overrides; null clears one (the type's value applies),
+            omitted keeps it. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        size_basis: paper: height is the printed height (constant screen size until
+            views have a scale). model: real height in the model. One of: paper, model.
+            Optional.
+        tick_mark: One of: arrow, dot, tick, none. Optional.
+        witness_extension: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+        witness_gap: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"dimension_type": dimension_type}
+    if font is not None:
+        args["font"] = font
+    if format is not None:
+        args["format"] = format
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if size_basis is not None:
+        args["size_basis"] = size_basis
+    if tick_mark is not None:
+        args["tick_mark"] = tick_mark
+    if witness_extension is not None:
+        args["witness_extension"] = witness_extension
+    if witness_gap is not None:
+        args["witness_gap"] = witness_gap
+    return _call("set_dimension_type", args)
+
+
+def create_annotation_tag(
+    *,
+    tagged: int,
+    scope: Any,
+    annotation_tag_type: Optional[ElementId] = None,
+    elbow: Optional[Point] = None,
+    end: Optional[Point] = None,
+    facing: Optional[Dict[str, Any]] = None,
+    format: Optional[Dict[str, Any]] = None,
+    head: Optional[Point] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    leader: Optional[bool] = None,
+    name: Optional[str] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Tag one element (Revit Tag: door tag, room tag…): the label shows its data
+    (default: Mark for doors / windows and most elements, Type Mark for walls, name for
+    rooms); "?" while the value is empty. The tag is deleted with the element. head
+    defaults to the centre of the element. Default type: one per category, created on
+    first use. Returns {element}. Fails with ferro.annotation.not_taggable (types,
+    materials, views, levels, annotation; a tag type of another category; no head and no
+    geometry), leader_too_short, invalid_text_frame, invalid_text_height,
+    ferro.model.not_a_view, wrong_type, not_found.
+
+    Args:
+        tagged: Element to tag.
+        scope: Where it lives: {"view": view id} (shown only in that view, deleted with
+            it; Revit view-specific) or "model" (3D, every view).
+        annotation_tag_type: Annotation tag type id. Optional.
+        elbow: Leader elbow. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        end: Leader end (default: the element). Point [x, y] or [x, y, z] in millimetres
+            (or strings with units); Z is up. Optional.
+        facing: camera: upright, always facing the screen (default). plane: lying in the
+            plane of x_dir (baseline) and up, e.g. on a face. Optional.
+        format: Whole-text format; unset fields come from the type. Optional.
+        head: Label position. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leader: True or False. Optional.
+        name: Text. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"tagged": tagged, "scope": scope}
+    if annotation_tag_type is not None:
+        args["annotation_tag_type"] = annotation_tag_type
+    if elbow is not None:
+        args["elbow"] = elbow
+    if end is not None:
+        args["end"] = end
+    if facing is not None:
+        args["facing"] = facing
+    if format is not None:
+        args["format"] = format
+    if head is not None:
+        args["head"] = head
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leader is not None:
+        args["leader"] = leader
+    if name is not None:
+        args["name"] = name
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_annotation_tag", args)
+
+
+def create_annotation_tags(
+    *,
+    view: ElementId,
+    categories: Sequence[str],
+    in_design_option: Optional[Any] = None,
+    leader: Optional[bool] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Tag All (Revit): tag every untagged element of the categories in a view, in one
+    undo step; elements hidden in the view, already tagged in it or without geometry are
+    skipped. Returns {elements} (the new tags). Fails with ferro.model.not_a_view,
+    ferro.annotation.not_taggable.
+
+    Args:
+        view: View id.
+        categories: Categories to tag, e.g. ["doors", "windows"].
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leader: True or False. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"view": view, "categories": categories}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leader is not None:
+        args["leader"] = leader
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_annotation_tags", args)
+
+
+def set_annotation_tag(
+    *,
+    annotation_tag: ElementId,
+    annotation_tag_type: Optional[ElementId] = None,
+    elbow: Optional[Point] = None,
+    end: Optional[Point] = None,
+    facing: Optional[Dict[str, Any]] = None,
+    format: Optional[Dict[str, Any]] = None,
+    head: Optional[Point] = None,
+    height: Optional[Any] = None,
+    in_design_option: Optional[Any] = None,
+    leader: Optional[bool] = None,
+    scope: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Change a tag: head, leader (end / elbow; null clears), facing, scope, type,
+    format. Omitted fields keep their value. Returns {element}. Fails as
+    create_annotation_tag, plus ferro.model.wrong_type when it is not a tag.
+
+    Args:
+        annotation_tag: Annotation tag id.
+        annotation_tag_type: Annotation tag type id. Optional.
+        elbow: Leader elbow [x, y, z] in millimetres; null clears it. minItems=2.
+            maxItems=3. Optional.
+        end: Leader end [x, y, z] in millimetres; null clears it. minItems=2.
+            maxItems=3. Optional.
+        facing: camera: upright, always facing the screen (default). plane: lying in the
+            plane of x_dir (baseline) and up, e.g. on a face. Optional.
+        format: Whole-text format overrides; null clears one (the type's value applies),
+            omitted keeps it. Optional.
+        head: Label position. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up. Optional.
+        height: Text height override. Length: number = millimetres, or a string with
+            units; null clears it. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        leader: True or False. Optional.
+        scope: Where it lives: {"view": view id} (shown only in that view, deleted with
+            it; Revit view-specific) or "model" (3D, every view). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"annotation_tag": annotation_tag}
+    if annotation_tag_type is not None:
+        args["annotation_tag_type"] = annotation_tag_type
+    if elbow is not None:
+        args["elbow"] = elbow
+    if end is not None:
+        args["end"] = end
+    if facing is not None:
+        args["facing"] = facing
+    if format is not None:
+        args["format"] = format
+    if head is not None:
+        args["head"] = head
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if leader is not None:
+        args["leader"] = leader
+    if scope is not None:
+        args["scope"] = scope
+    return _call("set_annotation_tag", args)
+
+
+def create_annotation_tag_type(
+    *,
+    name: str,
+    tagged_category: str,
+    font: Optional[str] = None,
+    format: Optional[Dict[str, Any]] = None,
+    frame: Optional[Literal["none", "box", "circle", "ellipse"]] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    label: Optional[Sequence[Dict[str, Any]]] = None,
+    size_basis: Optional[Literal["paper", "model"]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create an annotation tag type for one category: label keys with prefix / suffix
+    (default as the category's default tag), text height (default 2.5 mm paper), format
+    and frame. Returns {element}. Fails with ferro.model.invalid_name, duplicate_name,
+    ferro.annotation.not_taggable (category or blank key), invalid_text_height.
+
+    Args:
+        name: Text.
+        tagged_category: Category tagged, e.g. doors.
+        font: Text. Optional.
+        format: Whole-text format; unset fields come from the type. Optional.
+        frame: One of: none, box, circle, ellipse. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        label: Label values in order: key = name, type_name or a parameter key
+            (ferro.common.mark, ferro.common.type_mark…), read from the element, else
+            its type; empty values are left out.. Each item: {key: str, prefix?: str,
+            suffix?: str}. Optional.
+        size_basis: paper: height is the printed height (constant screen size until
+            views have a scale). model: real height in the model. One of: paper, model.
+            Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"name": name, "tagged_category": tagged_category}
+    if font is not None:
+        args["font"] = font
+    if format is not None:
+        args["format"] = format
+    if frame is not None:
+        args["frame"] = frame
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if label is not None:
+        args["label"] = label
+    if size_basis is not None:
+        args["size_basis"] = size_basis
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_annotation_tag_type", args)
+
+
+def set_annotation_tag_type(
+    *,
+    annotation_tag_type: ElementId,
+    font: Optional[str] = None,
+    format: Optional[Dict[str, Any]] = None,
+    frame: Optional[Literal["none", "box", "circle", "ellipse"]] = None,
+    height: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    label: Optional[Sequence[Dict[str, Any]]] = None,
+    name: Optional[str] = None,
+    size_basis: Optional[Literal["paper", "model"]] = None,
+) -> Dict[str, Any]:
+    """Edit an annotation tag type in place (its category stays): label, height, basis,
+    font, format, frame. Omitted fields keep their value. Returns {element, instances}.
+    Fails as create_annotation_tag_type, plus ferro.model.wrong_type.
+
+    Args:
+        annotation_tag_type: Annotation tag type id.
+        font: Text. Optional.
+        format: Whole-text format overrides; null clears one (the type's value applies),
+            omitted keeps it. Optional.
+        frame: One of: none, box, circle, ellipse. Optional.
+        height: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        label: Label values in order: key = name, type_name or a parameter key
+            (ferro.common.mark, ferro.common.type_mark…), read from the element, else
+            its type; empty values are left out.. Each item: {key: str, prefix?: str,
+            suffix?: str}. Optional.
+        name: Text. Optional.
+        size_basis: paper: height is the printed height (constant screen size until
+            views have a scale). model: real height in the model. One of: paper, model.
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"annotation_tag_type": annotation_tag_type}
+    if font is not None:
+        args["font"] = font
+    if format is not None:
+        args["format"] = format
+    if frame is not None:
+        args["frame"] = frame
+    if height is not None:
+        args["height"] = height
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if label is not None:
+        args["label"] = label
+    if name is not None:
+        args["name"] = name
+    if size_basis is not None:
+        args["size_basis"] = size_basis
+    return _call("set_annotation_tag_type", args)
 
 
 def get_selection() -> Dict[str, Any]:
@@ -2529,6 +8588,521 @@ def get_journal(*, limit: Optional[int] = None) -> Dict[str, Any]:
     if limit is not None:
         args["limit"] = limit
     return _call("get_journal", args)
+
+
+def create_model_curve(
+    *,
+    closed: Optional[bool] = None,
+    control_points: Optional[Sequence[Point]] = None,
+    curves: Optional[Sequence[Dict[str, Any]]] = None,
+    degree: Optional[int] = None,
+    host: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    level: Optional[ElementId] = None,
+    name: Optional[str] = None,
+    through_points: Optional[Sequence[Point]] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a model curve (Revit model line, category model_lines): visible 3D curve
+    geometry, open or closed, planar or not, that can drive a wall's location
+    (create_relationship kind drive). Give exactly one of `curves`, `through_points` or
+    `control_points`. Points are 3D (z kept). `host`: the Form being edited when the
+    curve is drawn in it (deleted with that Form). Returns {element, length_mm}. Fails
+    with ferro.model.invalid_curve_input, ferro.geom.loop_not_connected (a gap in
+    `curves`), ferro.geom.short_curve, ferro.geom.degenerate (also two consecutive
+    points within 0.01 mm) or ferro.geom.invalid_nurbs.
+
+    Args:
+        closed: through_points / control_points: close the curve back to the first point
+            (a closed control-point NURBS curve is periodic). Optional.
+        control_points: Control points (Rhino Curve). List of points [x, y, z] in
+            millimetres. Each: Point. Optional.
+        curves: Exact curves end to end (each end within 0.01 mm of the next start): a
+            line {start, end} or the arc {start, mid, end} through mid.. Each item:
+            {end: Point, mid?: Point, start: Point}. Optional.
+        degree: Degree for through_points / control_points, default 3. Degree 1 is the
+            polyline through the points; degree 2 and up give one NURBS curve (lowered
+            to fit when there are few points). minimum=1. maximum=11. Optional.
+        host: Form id the curve is drawn in. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        level: Home level id. Optional.
+        name: Text. Optional.
+        through_points: Points the curve passes through (interpolated, Rhino InterpCrv).
+            List of points [x, y, z] in millimetres. Each: Point. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {}
+    if closed is not None:
+        args["closed"] = closed
+    if control_points is not None:
+        args["control_points"] = control_points
+    if curves is not None:
+        args["curves"] = curves
+    if degree is not None:
+        args["degree"] = degree
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if level is not None:
+        args["level"] = level
+    if name is not None:
+        args["name"] = name
+    if through_points is not None:
+        args["through_points"] = through_points
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_model_curve", args)
+
+
+def set_model_curve(
+    *,
+    model_curve: ElementId,
+    closed: Optional[bool] = None,
+    control_points: Optional[Sequence[Point]] = None,
+    curves: Optional[Sequence[Dict[str, Any]]] = None,
+    degree: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    reverse: Optional[bool] = None,
+    through_points: Optional[Sequence[Point]] = None,
+) -> Dict[str, Any]:
+    """Replace a model curve's shape (as create_model_curve: exactly one of `curves`,
+    `through_points`, `control_points`) and / or `reverse` its direction. Walls it
+    drives follow in the same step. Returns {element, length_mm}.
+
+    Args:
+        model_curve: Model curve id.
+        closed: through_points / control_points: close the curve back to the first point
+            (a closed control-point NURBS curve is periodic). Optional.
+        control_points: Control points (Rhino Curve). List of points [x, y, z] in
+            millimetres. Each: Point. Optional.
+        curves: Exact curves end to end (each end within 0.01 mm of the next start): a
+            line {start, end} or the arc {start, mid, end} through mid.. Each item:
+            {end: Point, mid?: Point, start: Point}. Optional.
+        degree: Degree for through_points / control_points, default 3. Degree 1 is the
+            polyline through the points; degree 2 and up give one NURBS curve (lowered
+            to fit when there are few points). minimum=1. maximum=11. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        reverse: Run the curve the other way. Optional.
+        through_points: Points the curve passes through (interpolated, Rhino InterpCrv).
+            List of points [x, y, z] in millimetres. Each: Point. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"model_curve": model_curve}
+    if closed is not None:
+        args["closed"] = closed
+    if control_points is not None:
+        args["control_points"] = control_points
+    if curves is not None:
+        args["curves"] = curves
+    if degree is not None:
+        args["degree"] = degree
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if reverse is not None:
+        args["reverse"] = reverse
+    if through_points is not None:
+        args["through_points"] = through_points
+    return _call("set_model_curve", args)
+
+
+def split_curves(
+    *,
+    curves: Sequence[int],
+    cutters: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    params: Optional[Sequence[float]] = None,
+    points: Optional[Sequence[Point]] = None,
+) -> Dict[str, Any]:
+    """Split model curves (Rhino Split / Explode): at `params` (fractions of each
+    curve's length, 0..1 exclusive), at the points of the curve nearest `points`, or
+    where the model curves `cutters` meet them; with none of these, a chain is split
+    into its separate curves. Each curve keeps its first piece; the other pieces are new
+    model curves. Returns {elements}.
+
+    Args:
+        curves: Model curve ids.
+        cutters: Model curves that cut. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        params: Fractions of the length, e.g. [0.5]. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Split point. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if cutters is not None:
+        args["cutters"] = cutters
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if params is not None:
+        args["params"] = params
+    if points is not None:
+        args["points"] = points
+    return _call("split_curves", args)
+
+
+def trim_curves(
+    *,
+    picks: Sequence[Dict[str, Any]],
+    cutters: Sequence[int],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Trim model curves (Rhino Trim): for each pick, remove the part of its curve
+    nearest the pick point, the parts being bounded by where the `cutters` (model
+    curves) meet it. A curve left with nothing is deleted. Returns {elements, deleted}.
+    Fails with ferro.geom.no_intersection when no cutter meets the curve.
+
+    Args:
+        picks: Each item: {curve: ElementId, point: Point}.
+        cutters: Model curves that cut.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"picks": picks, "cutters": cutters}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("trim_curves", args)
+
+
+def extend_curves(
+    *,
+    curves: Sequence[int],
+    curve_end: Literal["start", "end"],
+    boundaries: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    length: Optional[Length] = None,
+    style: Optional[Literal["line", "arc", "smooth"]] = None,
+) -> Dict[str, Any]:
+    """Extend model curves at `curve_end` (start or end; Rhino Extend): by `length`, or
+    to the first of the model curves `boundaries` the extension meets. style: line
+    (along the end tangent), arc (along the end curvature) or smooth (the curve's own
+    continuation, default). An extension under 0.5 mm fails with ferro.geom.short_curve.
+    Returns {elements}.
+
+    Args:
+        curves: Model curve ids.
+        curve_end: One of: start, end.
+        boundaries: Model curves to extend to. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        length: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        style: One of: line, arc, smooth. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "curve_end": curve_end}
+    if boundaries is not None:
+        args["boundaries"] = boundaries
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if length is not None:
+        args["length"] = length
+    if style is not None:
+        args["style"] = style
+    return _call("extend_curves", args)
+
+
+def merge_curves(
+    *,
+    curves: Sequence[int],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Combine touching model curves into chains (Rhino Join): ends within 0.01 mm are
+    connected, curves reversed as needed. Each chain keeps the first of its curves; the
+    others are deleted. Returns {elements, deleted}.
+
+    Args:
+        curves: Model curve ids.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("merge_curves", args)
+
+
+def fillet_curves(
+    *,
+    curves: Sequence[int],
+    radius: Length,
+    in_design_option: Optional[Any] = None,
+    join: Optional[bool] = None,
+    picks: Optional[Sequence[Point]] = None,
+    plane: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Fillet model curves (Rhino Fillet / FilletCorners): two curves are trimmed (lines
+    extended if needed) and connected by an arc of `radius` at the corner nearest the
+    `picks` (one point per curve, default each curve's middle); one curve gets every
+    sharp corner filleted. radius 0 trims them to meet. join: true makes one curve.
+    Returns {elements, deleted}. Fails with ferro.geom.fillet_too_large,
+    ferro.geom.no_intersection or ferro.geom.not_planar.
+
+    Args:
+        curves: One or two model curve ids.
+        radius: Length: number = millimetres, or a string with units ("3m", "300cm").
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        join: True or False. Optional.
+        picks: List of points [x, y, z] in millimetres. Each: Pick. maxItems=2.
+            Optional.
+        plane: Fillet plane (default: the curves' plane). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "radius": radius}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if join is not None:
+        args["join"] = join
+    if picks is not None:
+        args["picks"] = picks
+    if plane is not None:
+        args["plane"] = plane
+    return _call("fillet_curves", args)
+
+
+def chamfer_curves(
+    *,
+    curves: Sequence[int],
+    distance: Length,
+    in_design_option: Optional[Any] = None,
+    join: Optional[bool] = None,
+    picks: Optional[Sequence[Point]] = None,
+    second_distance: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Chamfer model curves (Rhino Chamfer): as fillet_curves with a straight cut
+    `distance` along the first curve and `second_distance` (default the same) along the
+    second from their corner; one curve gets every sharp corner chamfered. Returns
+    {elements, deleted}.
+
+    Args:
+        curves: One or two model curve ids.
+        distance: Length: number = millimetres, or a string with units ("3m", "300cm").
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        join: True or False. Optional.
+        picks: List of points [x, y, z] in millimetres. Each: Pick. maxItems=2.
+            Optional.
+        second_distance: Length: number = millimetres, or a string with units ("3m",
+            "300cm"). Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "distance": distance}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if join is not None:
+        args["join"] = join
+    if picks is not None:
+        args["picks"] = picks
+    if second_distance is not None:
+        args["second_distance"] = second_distance
+    return _call("chamfer_curves", args)
+
+
+def blend_curves(
+    *,
+    first: Dict[str, Any],
+    second: Dict[str, Any],
+    bulges: Optional[Sequence[float]] = None,
+    continuity: Optional[Literal["g1", "g2"]] = None,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Add a smooth blend curve (Rhino BlendCrv) from one model curve end to another,
+    tangent (g1) or tangent and curvature continuous (g2, default). bulges [a, b]
+    (default [1, 1]) stretch it along each end tangent. Returns {element, length_mm}.
+
+    Args:
+        first: JSON object.
+        second: JSON object.
+        bulges: minItems=2. maxItems=2. Optional.
+        continuity: One of: g1, g2. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"first": first, "second": second}
+    if bulges is not None:
+        args["bulges"] = bulges
+    if continuity is not None:
+        args["continuity"] = continuity
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("blend_curves", args)
+
+
+def offset_curves(
+    *,
+    curves: Sequence[int],
+    distance: Length,
+    both_sides: Optional[bool] = None,
+    cap: Optional[bool] = None,
+    corners: Optional[Literal["sharp", "round", "chamfer"]] = None,
+    fit_tol: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    plane: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Offset model curves on a plane (Rhino OffsetCrv) into new model curves:
+    `distance` positive to the left looking along the curve with the plane normal up
+    (default plane: the curve's own, normal towards +Z; a straight curve uses the
+    horizontal plane). both_sides offsets to both sides, cap closes an open curve's two
+    offsets into one loop. corners: sharp (default), round or chamfer. Returns
+    {elements}. Fails with ferro.geom.offset_too_large or ferro.geom.not_planar.
+
+    Args:
+        curves: Model curve ids.
+        distance: Length: number = millimetres, or a string with units ("3m", "300cm").
+        both_sides: True or False. Optional.
+        cap: True or False. Optional.
+        corners: One of: sharp, round, chamfer. Optional.
+        fit_tol: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        plane: JSON object. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves, "distance": distance}
+    if both_sides is not None:
+        args["both_sides"] = both_sides
+    if cap is not None:
+        args["cap"] = cap
+    if corners is not None:
+        args["corners"] = corners
+    if fit_tol is not None:
+        args["fit_tol"] = fit_tol
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if plane is not None:
+        args["plane"] = plane
+    return _call("offset_curves", args)
+
+
+def rebuild_curves(
+    *,
+    curves: Sequence[int],
+    degree: Optional[int] = None,
+    fit_tol: Optional[Length] = None,
+    in_design_option: Optional[Any] = None,
+    point_count: Optional[int] = None,
+    simplify: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Rebuild model curves (Rhino Rebuild): each curve becomes a NURBS curve of
+    `degree` (default 3) with `point_count` control points, ends kept; or simplify: true
+    turns curves within fit_tol (default 0.01 mm) of a line or arc into that exact line
+    or arc. Returns {elements, deviation_mm}.
+
+    Args:
+        curves: Model curve ids.
+        degree: minimum=1. maximum=11. Optional.
+        fit_tol: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        point_count: minimum=2. Optional.
+        simplify: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if degree is not None:
+        args["degree"] = degree
+    if fit_tol is not None:
+        args["fit_tol"] = fit_tol
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if point_count is not None:
+        args["point_count"] = point_count
+    if simplify is not None:
+        args["simplify"] = simplify
+    return _call("rebuild_curves", args)
+
+
+def divide_curves(
+    *,
+    curves: Sequence[int],
+    count: Optional[int] = None,
+    in_design_option: Optional[Any] = None,
+    length: Optional[Length] = None,
+    split: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Divide model curves (Rhino Divide / DivideByLength) into `count` equal parts or
+    every `length` from the start. Returns {points} (one list per curve, for snapping or
+    arrays); split: true also splits the curves there (then also {elements}).
+
+    Args:
+        curves: Model curve ids.
+        count: minimum=1. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        length: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        split: True or False. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"curves": curves}
+    if count is not None:
+        args["count"] = count
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if length is not None:
+        args["length"] = length
+    if split is not None:
+        args["split"] = split
+    return _call("divide_curves", args)
 
 
 def new_document(*, name: Optional[str] = None) -> Dict[str, Any]:
@@ -2687,6 +9261,8 @@ TOOL_NAMES = (
     "push_pull_face",
     "move_elements",
     "rotate_elements",
+    "mirror_elements",
+    "align_elements",
     "copy_elements",
     "delete_elements",
     "set_name",
@@ -2703,6 +9279,8 @@ TOOL_NAMES = (
     "set_material",
     "create_wall_type",
     "create_floor_type",
+    "set_wall_type",
+    "set_floor_type",
     "create_wall",
     "create_walls",
     "create_arc_wall",
@@ -2723,6 +9301,11 @@ TOOL_NAMES = (
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
+    "create_workset",
+    "set_workset",
+    "delete_workset",
+    "set_element_workset",
+    "list_worksets",
     "create_phase",
     "set_phase",
     "delete_phase",
@@ -2742,10 +9325,96 @@ TOOL_NAMES = (
     "apply_changes",
     "list_design_options",
     "diff_documents",
+    "create_foundation_type",
+    "set_foundation_type",
+    "create_foundation",
+    "set_foundation",
+    "create_column_type",
+    "set_column_type",
+    "create_column",
+    "set_column",
+    "create_beam_type",
+    "set_beam_type",
+    "create_beam",
+    "set_beam",
+    "create_grid",
+    "set_grid",
+    "create_reference_plane",
+    "set_reference_plane",
+    "create_pipe",
+    "set_pipe",
+    "create_pipe_type",
+    "set_pipe_type",
+    "create_duct",
+    "set_duct",
+    "create_duct_type",
+    "set_duct_type",
+    "create_cable_tray",
+    "set_cable_tray",
+    "create_cable_tray_type",
+    "set_cable_tray_type",
+    "create_conduit",
+    "set_conduit",
+    "create_conduit_type",
+    "set_conduit_type",
+    "create_flex_pipe",
+    "set_flex_pipe",
+    "create_flex_pipe_type",
+    "set_flex_pipe_type",
+    "create_flex_duct",
+    "set_flex_duct",
+    "create_flex_duct_type",
+    "set_flex_duct_type",
+    "connect_mep",
+    "create_mep_caps",
+    "regenerate_mep_fittings",
+    "create_mep_system_type",
+    "set_mep_system_type",
+    "create_mep_system",
+    "set_mep_system",
     "list_relationships",
     "create_view",
     "set_view",
     "delete_view",
+    "load_family",
+    "create_family_type",
+    "set_family_type",
+    "place_family_instance",
+    "set_family_instance",
+    "get_family",
+    "list_library_families",
+    "create_roof_type",
+    "set_roof_type",
+    "create_roof",
+    "set_roof",
+    "create_ceiling_type",
+    "set_ceiling_type",
+    "create_ceiling",
+    "set_ceiling",
+    "create_stair_type",
+    "set_stair_type",
+    "create_stair",
+    "set_stair",
+    "create_railing_type",
+    "set_railing_type",
+    "create_railing",
+    "set_railing",
+    "create_room",
+    "set_room",
+    "create_room_separation_lines",
+    "create_text_note",
+    "set_text_note",
+    "create_text_note_type",
+    "set_text_note_type",
+    "create_dimension",
+    "set_dimension",
+    "create_dimension_type",
+    "set_dimension_type",
+    "create_annotation_tag",
+    "create_annotation_tags",
+    "set_annotation_tag",
+    "create_annotation_tag_type",
+    "set_annotation_tag_type",
     "get_selection",
     "select_elements",
     "get_document_version",
@@ -2756,6 +9425,18 @@ TOOL_NAMES = (
     "undo",
     "redo",
     "get_journal",
+    "create_model_curve",
+    "set_model_curve",
+    "split_curves",
+    "trim_curves",
+    "extend_curves",
+    "merge_curves",
+    "fillet_curves",
+    "chamfer_curves",
+    "blend_curves",
+    "offset_curves",
+    "rebuild_curves",
+    "divide_curves",
     "new_document",
     "open_document",
     "save_document",

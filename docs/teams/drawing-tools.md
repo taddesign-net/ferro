@@ -1,0 +1,70 @@
+# drawing-tools
+
+Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
+
+## Owns
+- `crates/ferro-snap/**`
+- `crates/ferro-app/src/tools/**`
+- `crates/ferro-app/src/ui/handles.rs`
+- `crates/ferro-app/src/ui/tool_strip.rs`: the behaviour. Its layout belongs to [app-ui](app-ui.md).
+- Since ADR 0019: the MEP routing tools (pipe, duct, cable tray, conduit, flex) and connector snapping (`+` glyphs) in `ferro-snap`.
+
+## Read first
+- D-60 (snap priority), D-72 (tool contract), D-73 (semantic push-pull).
+- ADR 0010 §4 and §7; ADR 0003 §1 (reference lines, snapping).
+- The per-element methods in [`docs/catalog/`](../catalog/) and the [tool briefs](../tools/).
+
+## Rules
+- Tool contract is D-72; snap order is D-60. Today's mechanics: [tool briefs § shared mechanics](../tools/README.md#shared-mechanics-every-tool-today).
+- A tool ends in exactly one named command; preview = that command run on a copy, so preview = execute.
+- Snap tolerance is in screen pixels, never mixed with model tolerances. `ferro-snap` stays pure and deterministic.
+- Every element gets the Revit way plus several free 3D methods, cycled by Tab. The target grammar and per-element methods live in [the catalog](../catalog/revit-elements.md#free-3d-drawing-grammar); do not restate them here or in briefs.
+- The tool converts 3D picks into the command's terms (level + offset, `Point2` outline). A new command shape, such as a sloped floor, needs a [bim-model](bim-model.md) ADR.
+- Update the tool's brief in the same PR as its code.
+
+## Never
+- Mutate the document from a tool or grip, except through one command on release.
+- Pick with ad-hoc code that bypasses `ferro-snap`.
+- Put model logic in the app.
+
+## Lessons
+- a7d9285: in a plan view, a top corner and the corner below it share a pixel, so drawing from a roof corner started at z=0. Same-kind candidates within 0.5 px now prefer the one nearer the camera. Test: `in_plan_view_the_nearer_of_two_coincident_corners_wins`.
+- M5-15.11: faces ranked above directions meant an axis inference could never win. Directions now rank above faces (SketchUp's order).
+- a63024a: pinned elements get no grips. Each wall end has one marker, not an old square drawn over the grip.
+- e8af9b2: grips run existing commands with a live ghost (`set_wall`, `set_floor`, `move_elements`, `scale_elements`). Esc cancels a drag first.
+- M5-10.6 (open): picking still reads the document rather than the `DisplayScene`. That change is [viewport-render](viewport-render.md)'s.
+- M7-7.4: egui reports a quick third click after a pick as a triple click, not a double click; method tools take either as the finish gesture. Test: `ux_free3d_tab_finish_button_and_double_click`.
+- M7-7.4: an app-side refusal returned from `typed` was dropped silently by `apply_vcb`; it now shows as an error message.
+- M7-19.3: undo / redo read only `modifiers.command`, which is Cmd on macOS, so Revit's Ctrl+Z did nothing on a Mac, and Cmd+Z in a focused text field also undid the document. Ctrl or Cmd now work, never while typing. Edit mode counted commands, not undo steps, so *Cancel* after a several-command tool use (one undo group) undid steps from before the edit; it now counts one per transaction (now the undo-stack depth since the edit began, `app/history.rs`, M7-11.10). Test: `ux_undo_redo_with_ctrl_or_cmd_per_transaction`.
+- M7-19.3: while a text note waited for its text, letters opened type-to-search and Space ended the command (Select); text entry now keeps every key (`FerroApp::text_entry`). Test: `ux_esc_cancels_while_fe_and_enter_finish`.
+- M7-7.11.11: a `Fixed` method only checks its picks when it commits, so the curve edit builds also refuse a wrong first pick while previewing (the cursor says why at once). A typed number on a curve edit sets the value and commits with the cursor as the last pick.
+- Wave 4: worktrees share one `CARGO_TARGET_DIR` and cargo names path crates by their workspace-relative path, so another worktree's build can leave a stale `.rmeta` that looks fresh (clippy then reports missing items that exist). Touch the changed sources before the final checks.
+- M7-14.14: on a level work plane, a Blue-axis inference from the last pick projected onto that pick, so a click below a riser was dropped; axis snaps along the plane's normal are ignored when the plane projects. Test: `typing_o_mid_run_adds_a_riser`.
+- M7-14.14: during a command `o=3000` opened type-to-search at `o`; a letter followed by `=` now goes to the value box. Test: `ux_pipe_tool_riser_finish_and_connector`.
+- M7-14.14: in the headless harness a click less than egui's double-click time before the next press turns that press into a double-click (finish), losing a pick; wait 10 frames between them.
+- M7 QA (modify): undo kept only the elements that still existed, so after Esc or a Delete an undo left nothing selected (Revit selects what the step worked on). The app now keeps the selection before and after each undo step (`history::SelectionSteps`, noticed once per frame from the undo depth). Step labels picked a Ribbon label only when one function ran the command, so `copy_elements` (Copy and Paste) read "Copy elements"; the verb's label now wins, and "Done: …" messages use the label too. Test: `selection_steps_restore_before_on_undo_and_after_on_redo`; scripts `qa/ui/modify_*.json`.
+- M7 QA (modify): a Move whose element was picked by the base-point click (nothing selected, `MV`) left nothing selected afterwards; Move / Rotate / Scale / Mirror now keep the transformed elements selected (Revit). Pin and Unpin both ran `set_pinned` and read "Set pinned" in the undo list; they now run as steps named for their buttons (`FerroApp::run_as`). Tests: `undo_ux_moved_elements_stay_selected_and_follow_undo`, `undo_ux_pin_steps_are_named_pin_and_unpin`; scripts `modify_search.json`, `modify_delete_pin.json`.
+
+- M7-20.1: `scripts/ui-run` without `--bin` runs `$CARGO_TARGET_DIR/release/ferro`, which another worktree sharing the target can replace between the build and the run, so a Ribbon button ran an old binary's default placement. Build, copy the binary aside, run with `--bin`.
+- M7-20.1: Structural Column, Roof by Extrusion and Room Separator start the Column / Roof / Room tools on a method (`tools::entry_method`) without a new `ToolKind`; starting there does not change the method the tool's own button remembers. Test: `ribbon_entries_start_their_method`; script `qa/ui/draw_structure_roof_room.json`.
+- M7-24.2: in a UI script, `open` keeps the running tool, so a case that starts with a double-click can land in the previous case's Move. Start each case with Esc ×3 before `open`. Probe state with `assert` steps holding impossible values: the FAIL line logs the real value (`docs/tools/freeform-audit/summarize.py`).
+
+## Interfaces
+- [bim-model](bim-model.md) and [core-geometry](core-geometry.md): command arguments, the `Curve` toolset.
+- Rhino-style curves: `Curve` types from core-geometry (M5-9.1); offset, fillet and blend from [kernel](kernel.md).
+- [viewport-render](viewport-render.md): picking.
+- [app-ui](app-ui.md): ribbon and tool strip enablement, keymap.
+- [ai-agents](ai-agents.md): the same command as an MCP tool, so a human and an agent produce the same history.
+
+## Done
+- [ ] A `ferro-snap` scenario test for each new inference.
+- [ ] Unit tests for the tool's geometry helpers, including degenerate input.
+- [ ] An on-screen acceptance line in TREE: what was clicked and what resulted, checked by a non-author.
+- [ ] The equivalent MCP tool exists.
+
+## Verify
+```
+cargo test -p ferro-snap --test scenarios
+cargo test -p ferro-app tools
+cargo test -p ferro-app -- --ignored
+```

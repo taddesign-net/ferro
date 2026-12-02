@@ -1,0 +1,71 @@
+# Loadable family library
+
+Plan for Ferro's packaged ("spoon-fed") library: open Ferro, pick a family, place
+and draw immediately. Tasks: M7-7.3, M7-7.12. Decided by [ADR 0013](../decisions/0013-loadable-families.md).
+
+## Concept (glossary)
+
+| Term | Meaning here |
+|---|---|
+| `Family` | Definition of a loadable kind of thing, e.g. "Single Swing Door" (D-14) |
+| `FamilyType` | Named set of type parameters, e.g. "900 × 2200" |
+| Instance | Placed `Element` whose `type_id` points to its `FamilyType`; carries instance parameters only |
+| `.ffa` | Family file: parameters + formulas + `Form` geometry + constraints + type catalog (D-43, M5-25) |
+
+Spec: [03-elements-data-model.md §3.3](../foundation/03-elements-data-model.md), D-43 and D-71 in
+[foundation README](../foundation/README.md). Hosting rules per category: [catalog](../catalog/revit-elements.md).
+
+## Starter library
+
+Sizes in mm. Vietnamese sizes follow common practice and TCVN where natural; check each
+against the cited standard before release. Each family ships its types as a type catalog.
+
+| Group | Category | Starter families | Key type parameters · starter types |
+|---|---|---|---|
+| Doors | `Doors` | Single swing, double swing, unequal double, sliding single/double, folding, pocket, WC door, glass door, fire door, roller shutter, garage sectional | Width, Height, Frame width/depth, Leaf thickness, Material, Fire rating · 700×2200 (WC), 800×2200, 900×2200, 1200×2200, 1400×2200, 1600×2400, 1800×2200 (sliding) |
+| Windows | `Windows` | Fixed, casement single/double, sliding 2/3/4 panel, awning, louvre, corner, bay, skylight (roof-hosted), ventilation block | Width, Height, Sill height (default 900), Frame, Glazing, Mullion count · 600×600, 1200×1500, 1400×1600, 1800×1600, 2400×1800 |
+| Furniture | `Furniture` | Single/double/queen bed, sofa 2/3 seat, armchair, dining table + chairs, desk, office chair, wardrobe, bookcase, TV unit, coffee table, bunk bed | Width, Depth, Height, Material · beds 1200×2000, 1600×2000, 1800×2000; table 1600×900; desk 1200×600; wardrobe 1600×600×2200 |
+| Casework | (`Casework`, new) | Base cabinet, wall cabinet, tall cabinet, sink base, corner base, drawer base, island, vanity | Width, Depth, Height, Door count, Countertop · base 600 deep × 850 high, wall 350 deep × 700 high, widths 300–1200 step 150 |
+| Plumbing fixtures | (`PlumbingFixtures`, new) | WC (floor, wall-hung), lavabo (counter, wall), urinal, shower tray, bathtub, kitchen sink 1/2 bowl, floor drain, squat toilet, water heater, mop sink | Width, Depth, Mounting height, Host (wall/floor) · WC 380×700; lavabo 500×400 at 800; bathtub 1500/1700×700; shower 900×900 |
+| Columns | `Columns` | Rectangular, round, L, T, clad steel, decorative round | Width, Depth or Diameter, Material · 220×220, 220×300, 300×300, 400×400, Ø300, Ø400 |
+| Structural sections | (`StructuralColumns` / `StructuralFraming`, new) | H/I beam, H column, channel C, angle L, box (SHS/RHS), pipe (CHS), concrete rectangular beam, cold-formed C/Z purlin | Profile dimensions per section table, Material grade · H100×100–H400×400, I200–I600, box 100×100×3, beams 220×300 / 220×400 / 300×600 |
+| Site | (`Site`, `Planting`, `Parking`, new) | Tree (3 sizes), palm, shrub, hedge, parking stall, car, motorbike, bench, lamp post, bollard, fence panel, gate | Height, Spread / Width, Length · stall 2500×5000, motorbike stall 700×2000, tree 4000 / 6000 / 9000 |
+| Annotation symbols | (annotation categories, new) | Level head, grid bubble, section head, elevation mark, callout head, north arrow, door / window / room / wall tags, spot elevation, title block A0–A4 | Text height, Bubble size, Sheet size · TCVN sheet sizes A0–A4 |
+
+## Place and draw UX
+
+- **Palette:** a library panel (categories → families → type thumbnails), searchable, drag or click to arm.
+- **Arm and place:** the free 3D grammar applies ([catalog § grammar](../catalog/revit-elements.md#free-3d-drawing-grammar)); host and level come from the face under the cursor; Space rotates 90°, typed angle at any time.
+- **Methods (Tab):** single · along wall (back snaps to wall) · array (`*n`, or fill a typed length) · 2 points for size-driven families (door / window width × height on the face).
+- **Type on the fly:** typing `1200` while armed picks or creates the nearest `FamilyType` by width; a new type is named by its size.
+- **One command per placement** (D-72), with an MCP tool of the same name; repeat placement stays armed until Esc.
+- **Load on demand:** a family is copied into the `Document` on first placement; the library itself is read-only.
+
+## Family editor UX
+
+- **Open:** double-click an instance → type editing (glossary) or Edit Family; or File → New family from a category template.
+- **Visual first:** model with `Form` tools (push/pull, sweep, revolve, loft); no code needed. Scripts only for advanced cases (D-43).
+- **Reference planes:** drawn with the free grammar; geometry faces snap and lock to them; dimensions between planes become parameters (click dimension → "make parameter").
+- **Parameters panel:** type vs instance, units (mm / radians internal), formulas (M6-9), type catalog table (M6-8).
+- **Flex test:** a slider/table that cycles types and extreme values, live preview; any failed regenerate is reported as a `Failure`, never silent.
+- **Host and category:** chosen from the template; the opening cut for hosted families is a void `Form`.
+- **Save:** `.ffa`; reload into the project updates all instances in one `Transaction`.
+
+## Library loading (M7-7.3.12)
+
+`ferro-io` (`library.rs`) scans the library; `ferro-core` never does IO.
+
+- **Sources.** Bundled: the families compiled into `ferro-core` (Basic Door, Basic Window, MEP fittings), `$FERRO_LIBRARY` and the app resources `library/`. User: `$FERRO_HOME/families`, else `~/.ferro/families/`.
+- **Ids.** A family's `library` id is its path under the root without `.ffa` (`standard/doors/basic_door`); `load_family {library}` looks in the user library first, then the bundled folders, then the compiled-in families.
+- **Precedence.** One entry per family `uid`: a user family overrides a bundled one; otherwise the first found wins.
+- **Cache.** The user library index is cached in `~/.ferro/families/.index.json` and re-read per file when its modification time or length changes. Bundled folders are read-only and never get a cache.
+- **Broken files** are listed in `failures` (`path`, `code`, `message`) and skipped; they never stop the scan.
+- **`list_library_families {query?, category?, host?}`** result, one object per family: `id`, `uid`, `name`, `category`, `host`, `version`, `source` (`bundled` | `user`), `pack?`, `types` (`name`, `width?`, `height?` in mm), `preview?`, `project_version?`, `update_available`. `update_available` is true only when the library `version` is higher than the project's; listing never loads or reloads (reload is an explicit `load_family`).
+
+## File format
+
+`.ffa` (D-43, schema in M5-25) with a `.ffa.json` interchange form ([06-interop.md §6.1](../foundation/06-interop.md)). The library is a folder of `.ffa` files plus an index (category, family, types, thumbnail). `.rfa` import only via the Revit add-in (D-43). Keys in `.ffa` are stable strings once released.
+
+## Decided (ADR 0013)
+
+Bodies, hosting and cuts, Form types, the `.ffa` schema, commands, migration of doors and windows, IFC and Revit mapping, the editor, and the library location and licence (CC0-1.0) are in [ADR 0013](../decisions/0013-loadable-families.md). New categories for the groups marked *new* above come from ADR 0015, and annotation symbols from ADR 0016. TCVN references are fixed per group in the M7-7.12 leaves.

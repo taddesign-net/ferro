@@ -1,0 +1,444 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_walls",
+    "closed": true,
+    "points": [
+     {
+      "x": 0,
+      "y": 0,
+      "z": 0
+     },
+     {
+      "x": 6000,
+      "y": 0,
+      "z": 0
+     },
+     {
+      "x": 6000,
+      "y": 4000,
+      "z": 0
+     },
+     {
+      "x": 0,
+      "y": 4000,
+      "z": 0
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "door"
+  },
+  {
+   "do": "assert",
+   "tool_active": "door"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.556,
+     0.632
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "01-door-hover"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.556,
+     0.632
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Door"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-door-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "window"
+  },
+  {
+   "do": "assert",
+   "tool_active": "window"
+  },
+  {
+   "do": "text",
+   "text": "*2 s=1400 w=800"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.708,
+     0.498
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "03-window-hover"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.708,
+     0.498
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Window"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-windows-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "room"
+  },
+  {
+   "do": "assert",
+   "tool_active": "room"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Room"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-room-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "ceiling"
+  },
+  {
+   "do": "assert",
+   "tool_active": "ceiling"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Ceiling"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-ceiling-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "roof"
+  },
+  {
+   "do": "assert",
+   "tool_active": "roof"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.5,
+     0.55
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Roof"
+  },
+  {
+   "do": "screenshot",
+   "name": "07-roof-done"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "stair"
+  },
+  {
+   "do": "assert",
+   "tool_active": "stair"
+  },
+  {
+   "do": "text",
+   "text": "[8000,0,0]\n"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.85,
+     0.4
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "08-stair-preview"
+  },
+  {
+   "do": "text",
+   "text": "[8000,4000,3000]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Stair"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "railings"
+  },
+  {
+   "do": "assert",
+   "tool_active": "railing"
+  },
+  {
+   "do": "text",
+   "text": "[7500,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[7500,4000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[10000,4000,0]\n"
+  },
+  {
+   "do": "screenshot",
+   "name": "09-railing-preview"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Railing",
+   "tool_active": "modify"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:annotate"
+  },
+  {
+   "do": "click_registry",
+   "id": "text_note"
+  },
+  {
+   "do": "assert",
+   "tool_active": "text_note"
+  },
+  {
+   "do": "text",
+   "text": "[0,-2000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "Ground floor"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "10-text-typing"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Text note"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:annotate"
+  },
+  {
+   "do": "click_registry",
+   "id": "dimensions"
+  },
+  {
+   "do": "assert",
+   "tool_active": "dimension"
+  },
+  {
+   "do": "text",
+   "text": "[0,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[6000,0,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[3000,-1000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Dimension"
+  },
+  {
+   "do": "screenshot",
+   "name": "11-top-all"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "12-iso"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

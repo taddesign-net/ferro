@@ -1,0 +1,153 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "ai_console"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "Local AI (free, offline)"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 60
+  },
+  {
+   "do": "click_label",
+   "label": "Advanced"
+  },
+  {
+   "do": "wait_frames",
+   "n": 60
+  },
+  {
+   "do": "click_label",
+   "label": "Qwen3.5 2B"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-plan-2b"
+  },
+  {
+   "do": "click_label",
+   "label": "Download local AI"
+  },
+  {
+   "do": "wait_frames",
+   "n": 200
+  },
+  {
+   "do": "screenshot",
+   "name": "02-downloading"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 1500
+  },
+  {
+   "do": "screenshot",
+   "name": "03-connected"
+  },
+  {
+   "do": "click_label",
+   "label": "AI input"
+  },
+  {
+   "do": "text",
+   "text": "create a 5 m wall\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "04-wall-sent"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 300
+  },
+  {
+   "do": "screenshot",
+   "name": "05-wall-proposed"
+  },
+  {
+   "do": "assert",
+   "element_count": 3,
+   "no_panic": true
+  },
+  {
+   "do": "click_label",
+   "label": "Accept"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "06-wall-accepted"
+  },
+  {
+   "do": "assert",
+   "element_count": 3
+  },
+  {
+   "do": "click_label",
+   "label": "New chat"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_label",
+   "label": "AI input"
+  },
+  {
+   "do": "text",
+   "text": "Tạo tường 5 m\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "07-vi-sent"
+  },
+  {
+   "do": "wait_idle",
+   "timeout_s": 300
+  },
+  {
+   "do": "screenshot",
+   "name": "08-vi-answer"
+  },
+  {
+   "do": "assert",
+   "element_count": 4,
+   "no_panic": true
+  }
+ ]
+}
