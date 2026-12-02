@@ -351,3 +351,7 @@ those of `push_pull_face` / `erase_edges`.
 9. **Files.** bim-model puts these commands in its own `ops/solid_commands.rs` and
    `ops/solid_commands_tests.rs` (not in core-geometry's `form_commands.rs`), registered in
    `ops/commands.rs`.
+10. **Selection Toys row of §8** (2026-12-03, HQ): *select by type in editing* means select
+    faces, edges or corners of the edited element (M7-24.13); *select by material* waits for
+    per-face materials (M6-3); *layer* is dropped, Ferro has no layer concept (worksets and
+    categories cover it).

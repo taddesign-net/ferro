@@ -374,6 +374,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] M6-1 Reference lines and points (Tape guides), snapping to them (ADR 0003) · model and commands in M7-24.10.1, snapping in M7-24.10.2, Tape tool in M7-24.10
 - [ ] M6-2 Dimensions (ADR 0003)
 - [ ] M6-3 Paint individual faces
+  - [ ] M6-3.1 drawing-tools: select by material in editing (the faces of the edited element that share a material; SketchUp Selection Toys), moved from M7-24.13 (blocked: per-face material of M6-3) · verify: qa-release
 - [ ] M6-4 Components (Form types with instances, D-71)
 - [ ] M6-5 Zoom window, Shift+Z
 - [ ] M6-6 Section fill (cut faces filled)
@@ -1330,7 +1331,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - scope: `crates/ferro-kernel/**`, `algo/{kernel,kernel_result}.rs` · accept: `cargo test -p ferro-kernel void` (a 3 m box with a 1 m inner void: `outer_shell` with and without `other` returns the solid box, volume 27 m³; unite with a touching box keeps the void; subtract and intersect volumes as computed by hand; 0° / 30° / 45° and 5 km); `cargo test -p ferro-core outer_shell` still passes
       - note (2026-12-03, kernel): the `outer_shell` half is done on `m7/kernel-outer-shell` 6acff3c (operands' voids dropped on the Ferro side, voids of `a` in `lineage.deleted`); this leaf is left with `unite_forms`, `subtract_forms`, `intersect_forms` (and `split_forms`) on hollow bodies through the seam
   - [ ] M7-24.12 drawing-tools + bim-model: soften / smooth / hide edges (`soften_edges`, Eraser Ctrl / Shift), 3D Text into a Form, *Clean up* (merge coplanar faces), faces from closed edges (soft edges reuse M7-24.7) · verify: qa-release
-  - [ ] M7-24.13 viewport-render + drawing-tools: Zoom Window, Previous view, Position Camera, Walk, Look Around; select by type / material in editing (selection part after M7-24.4) · verify: app-ui
+  - [ ] M7-24.13 viewport-render + drawing-tools: Zoom Window, Previous view, Position Camera, Walk, Look Around; select by type in editing (selection part after M7-24.4) · verify: app-ui
+    - note (2026-12-03, coordinator, HQ): select by type in editing = select faces / edges / corners of the edited element (drawing-tools part); select by material moved to M6-3.1 (no per-face material yet); layer dropped, Ferro has no layer concept (ADR 0030 amendment 3 §10)
   - [ ] M7-24.15 families: family freeform editing (ADR 0030 §1, owner D1): a `Family`'s geometry can become Direct, geometry-driving parameters dropped (identity / data kept), every instance regenerated from it in one undo step, the family link kept; instance count for the warning · verify: bim-model
     - scope: `crates/ferro-core/src/model/family*.rs`, `docs/families/**`; `ops/**` changes reviewed by bim-model · accept: `cargo test -p ferro-core family` (a door family made Direct and pushed 50 mm: both instances change, still `FamilyInstance`s of the same family, one undo restores; data parameters kept)
   - [ ] M7-24.16 drawing-tools + app-ui: double-click a family instance → one-time warning dialog ("Parametric parameters of this family will be lost, and every other instance of this family and its types will change shape too", with the count; *Continue* / *Cancel*), then editing with every freeform tool; Finish saves to the family (blocked: M7-24.15) · drawing-tools owns the entry in `tools/**`, app-ui the dialog in `ui/**` · verify: families

@@ -130,3 +130,17 @@ kinds only, no new term:
 - `wait_idle` does not wait on a drag the script itself holds.
 - A script that ends with a button still held fails with the step number.
 - "Nothing committed while held" is checked with the existing undo-label `assert`.
+
+## Amendment 3 (2026-12-03, hold modifier keys)
+
+ADR 0012 rule 2 (Shift held over a face) needs a modifier key held across steps, as
+amendment 2 holds a button. Step kinds only, no new term:
+
+- `hold` (`mods`: a non-empty list, e.g. `["shift"]`) presses those modifier keys; they stay
+  down until `unhold`. Every later button, key and modifier event carries them, merged with
+  the step's own `modifiers`, so a step never lets go of them.
+- `unhold` lets go of the held keys; a button held by `press` keeps its own modifiers.
+- `hold` while keys are held, `hold` without `mods`, and `unhold` with nothing held fail at
+  that step.
+- A script that ends with keys held fails with the number of its `hold` step, as a held
+  button does.
