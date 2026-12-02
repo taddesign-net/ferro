@@ -290,8 +290,8 @@ pub fn list() -> Vec<Value> {
         tool("set_floor", "Change a floor's outline (points [x, y]), holes, offset or slope (null = flat). Omitted fields keep their value.",
             json!({"floor": id("Floor id"), "points": {"type":"array","items": point("Vertex"), "minItems": 3}, "holes": {"type":"array","items":{"type":"array","items": point("Vertex")}}, "offset": length(), "slope": envelope::edge_slope()}), &["floor"]),
         // SketchUp-style Form editing.
-        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape, points on the face plane): the face splits, like drawing on a face in SketchUp. Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).",
-            json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean"}}), &["element", "face", "points"]),
+        tool("imprint_face", "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or ferro.geom.degenerate.",
+            json!({"element": id("Form id"), "face": id("Face id"), "points": {"type":"array","items": point("Point on the face"), "minItems": 2}, "closed": {"type":"boolean","description":"points: close the polyline back to the first point"}, "curves": model_curve::curves_prop(), "segments": {"type":"integer","minimum":3,"maximum":360,"description":"Facets per full turn for arcs in curves"}}), &["element", "face"]),
         tool("create_circle", "Draw a circle (segments, default 24). With element + face it is drawn on that face; otherwise a new circular face (normal defaults to up). Pulling it gives a smooth cylinder.",
             json!({"center": point("Centre"), "radius": length(), "normal": point("Normal direction"), "segments": {"type":"integer","minimum":3,"maximum":360}, "element": id("Form id"), "face": id("Face id"), "level": id("Optional level id"), "name": {"type":"string"}}), &["center", "radius"]),
         tool("offset_face", "Offset a face's outline inwards by a distance (SketchUp Offset); the inner copy splits the face.",
@@ -1416,6 +1416,13 @@ pub fn call(
                 norm["position"] = p.clone();
             }
         }
+        if name == "imprint_face" {
+            if let Err(f) = model_curve::imprint_curves(&mut norm) {
+                return Some(Err(
+                    json!({"error": "command failed; nothing was changed", "failures": failures_json(&[f])}),
+                ));
+            }
+        }
         if let Err(m) = family_values_to_core(session.doc(), name, &mut norm) {
             return Some(err(m));
         }
@@ -1910,6 +1917,48 @@ mod tests {
         .expect("handled")
         .unwrap_err();
         assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
+    }
+
+    /// `imprint_face` `curves` as {start, end, mid?}: the arc splits the top
+    /// face and stays one curve edge; a gap or both inputs fail cleanly.
+    #[test]
+    fn imprint_face_takes_curves_by_points() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "4m", "depth": "3m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let top = ok(&mut s, "get_element", json!({"element": id}))["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["normal"][2].as_f64() == Some(1.0))
+            .unwrap()["face"]
+            .clone();
+        let arc = json!([{"start": ["1m", 0, "1m"], "mid": ["2m", "1m", "1m"], "end": ["3m", 0, "1m"]}]);
+        let r = ok(
+            &mut s,
+            "imprint_face",
+            json!({"element": id, "face": top, "curves": arc}),
+        );
+        assert_eq!(r["result"]["new_faces"].as_array().unwrap().len(), 1, "{r}");
+        assert_eq!(r["result"]["curve_edges"].as_array().unwrap().len(), 1, "{r}");
+
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "imprint_face", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let gap = json!([{"start": ["1m", 0, "1m"], "end": ["2m", "1m", "1m"]},
+                         {"start": ["2m", "1.1m", "1m"], "end": ["3m", 0, "1m"]}]);
+        let e = fail(&mut s, json!({"element": id, "face": top, "curves": gap}));
+        assert_eq!(e["failures"][0]["code"], "ferro.geom.loop_not_connected", "{e}");
+        let e = fail(&mut s, json!({"element": id, "face": top, "curves": [{"start": [0, 0, 0]}]}));
+        assert_eq!(e["failures"][0]["code"], "ferro.model.invalid_curve_input", "{e}");
+        let both = json!({"element": id, "face": top, "curves": arc, "points": [[0, 0, "1m"], ["1m", "1m", "1m"]]});
+        assert!(fail(&mut s, both)["error"].as_str().is_some());
     }
 
     /// `outer_shell` on one Form needs no kernel: a plain box keeps its

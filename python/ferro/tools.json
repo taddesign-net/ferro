@@ -2784,11 +2784,61 @@
       "name": "set_floor"
     },
     {
-      "description": "Draw on a face of a Form (lines or a closed shape, points on the face plane): the face splits, like drawing on a face in SketchUp. Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).",
+      "description": "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or ferro.geom.degenerate.",
       "inputSchema": {
         "properties": {
           "closed": {
+            "description": "points: close the polyline back to the first point",
             "type": "boolean"
+          },
+          "curves": {
+            "description": "Exact curves end to end (each end within 0.01 mm of the next start): a line {start, end} or the arc {start, mid, end} through mid.",
+            "items": {
+              "properties": {
+                "end": {
+                  "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "mid": {
+                  "description": "A point on the arc (omit for a line) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "start": {
+                  "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "element": {
             "description": "Form id",
@@ -2820,12 +2870,17 @@
             },
             "minItems": 2,
             "type": "array"
+          },
+          "segments": {
+            "description": "Facets per full turn for arcs in curves",
+            "maximum": 360,
+            "minimum": 3,
+            "type": "integer"
           }
         },
         "required": [
           "element",
-          "face",
-          "points"
+          "face"
         ],
         "type": "object"
       },
