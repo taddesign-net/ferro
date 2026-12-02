@@ -635,6 +635,9 @@ pub struct ToolState {
     pub new_start: bool,
     /// Ctrl was held last frame (to see a new press).
     ctrl_down: bool,
+    /// The Ctrl press now held flipped `new_start` (a key pressed with it,
+    /// a shortcut such as Ctrl+Z, flips it back).
+    ctrl_toggled: bool,
     /// Move started by Paste: always copies.
     paste: bool,
     /// The chain started on an edge or corner of this Form: its plane is
@@ -885,6 +888,7 @@ impl ToolState {
             last_push: None,
             new_start: false,
             ctrl_down: false,
+            ctrl_toggled: false,
             paste: false,
             pending_face_of: None,
             geom: None,
@@ -1029,13 +1033,15 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let (last, new_start, ctrl_down) = (self.last_push, self.new_start, self.ctrl_down);
+        let (last, new_start) = (self.last_push, self.new_start);
+        let (ctrl_down, ctrl_toggled) = (self.ctrl_down, self.ctrl_toggled);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.new_start = new_start;
         self.ctrl_down = ctrl_down;
+        self.ctrl_toggled = ctrl_toggled;
         self.opts = opts;
         self.run.index = index;
         self.run.fields = fields;
@@ -1684,12 +1690,36 @@ impl ToolState {
         format!("{}  ·  {}", self.hint(), keys.join("  ·  "))
     }
 
-    /// Ctrl held this frame: a new press toggles Push/Pull's new starting face.
-    pub fn ctrl(&mut self, down: bool) {
-        if down && !self.ctrl_down && self.kind == ToolKind::PushPull {
-            self.new_start = !self.new_start;
+    /// Ctrl held this frame, and whether a key was pressed with it: a new
+    /// press toggles Push/Pull's new starting face; a key pressed while it
+    /// is held (a shortcut: Ctrl+Z, Cmd+C) undoes that press's toggle.
+    pub fn ctrl(&mut self, down: bool, key: bool) {
+        if self.kind == ToolKind::PushPull {
+            if down && !self.ctrl_down {
+                self.new_start = !self.new_start;
+                self.ctrl_toggled = true;
+            }
+            if down && key && self.ctrl_toggled {
+                self.new_start = !self.new_start;
+                self.ctrl_toggled = false;
+            }
+        }
+        if !down {
+            self.ctrl_toggled = false;
         }
         self.ctrl_down = down;
+    }
+
+    /// While a drag is held with a value typed: the command that value
+    /// would commit, for the ghost (ADR 0030 §4: the ghost shows it).
+    pub fn typed_preview(&self, text: &str, ctx: &ToolCtx) -> Option<AnyCommand> {
+        if !self.held || text.trim().is_empty() {
+            return None;
+        }
+        match self.clone().typed(text, ctx) {
+            Ok(ToolEvent::Commit(c)) => Some(c),
+            _ => None,
+        }
     }
 
     /// Double-click (Push/Pull repeats the last distance on the face).

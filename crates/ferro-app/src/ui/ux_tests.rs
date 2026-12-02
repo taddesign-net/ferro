@@ -1420,6 +1420,17 @@ fn ux_ctrl_toggles_a_new_starting_face_for_push_pull() {
     assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "{}", h.top_z(bx));
     assert_eq!(h.face_count(bx), faces + 4, "a ring of four new sides");
     assert!(h.app.tool.new_start, "stays on for the next push");
+    // Ctrl+Z / Cmd+Z undoes and redo keeps the toggle where it was.
+    for mods in [Modifiers::CTRL, Modifiers::COMMAND] {
+        h.key_with(mods, Key::Z);
+        assert!(
+            h.app.tool.new_start,
+            "a shortcut is not a toggle ({mods:?})"
+        );
+        h.key_with(mods | Modifiers::SHIFT, Key::Z);
+        assert!(h.app.tool.new_start);
+    }
+    assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "undone and redone");
     // Off again: a plain pull stretches the sides (no new faces).
     h.tap_ctrl();
     assert!(!h.app.tool.new_start);
@@ -1448,6 +1459,35 @@ fn ux_typed_value_while_held_commits_exactly_on_release() {
     h.drag_to(a, b, 6);
     h.type_text("500", 0.05);
     assert_eq!(h.app.vcb, "500", "the value box, not type-to-search");
+    // The ghost shows the typed value, not the cursor's (ADR 0030 §4).
+    let sel = std::collections::HashSet::new();
+    let ctx = crate::tools::ToolCtx {
+        doc: h.app.doc(),
+        snap: h.app.last_snap,
+        ray: ferro_snap::Ray {
+            origin: Point3::new(1000.0, 1000.0, 10_000.0),
+            dir: -ferro_core::UnitVec3::Z,
+        },
+        selection: &sel,
+        level: None,
+        copy: false,
+        near_first_px: None,
+        material: None,
+        editing: None,
+        sub: &[],
+        connector: None,
+    };
+    match h.app.tool.typed_preview(&h.app.vcb, &ctx) {
+        Some(ferro_core::AnyCommand::PushPullFace(c)) => {
+            assert!(
+                (c.distance.mm() - 500.0).abs() < 1e-9,
+                "{}",
+                c.distance.mm()
+            )
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(h.app.tool.held(), "the preview leaves the drag held");
     h.release(b);
     assert_eq!(h.app.session.undo_name(), Some("push_pull_face"));
     assert!((h.top_z(bx) - 2500.0).abs() < 1e-6, "{}", h.top_z(bx));

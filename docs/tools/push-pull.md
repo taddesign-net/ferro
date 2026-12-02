@@ -90,10 +90,15 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
   a ring and four new sides are added, never a stretch (core M7-24.5.1). On a
   parametric wall the command refuses (`ferro.model.wrong_type`); a side
   running into a coplanar neighbour is refused by core.
-- Any Ctrl press counts, so a Ctrl shortcut (Ctrl+Z) while Push/Pull runs
-  also flips it; the prompt shows the state.
+- A key pressed while Ctrl is held (a shortcut: Ctrl+Z, Cmd+Z, Cmd+C)
+  cancels that press's toggle; Ctrl held through a drag still toggles.
+- A value typed while the drag is held moves the ghost to that value
+  before the release commits it (ADR 0030 §4).
 - Tests: `tools::tests::ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it`,
   `ux_ctrl_toggles_a_new_starting_face_for_push_pull` (ignored); script
   `qa/ui/push_pull_new_start.json` (PASS, 49 steps: Ctrl+drag 500 on a 3 m
   box gives 10 faces, then Ctrl again and a plain pull 300 stretches to
-  2800 mm; saved model checked with `ferro-cli`).
+  2800 mm; saved model checked with `ferro-cli`);
+  `qa/ui/push_pull_undo_and_typed_ghost.json` (PASS, 50 steps: drag, type
+  100, the ghost follows; Cmd+Z then a plain pull 300 keeps 6 faces, 3 × 3 ×
+  2.3 m in the saved model).
