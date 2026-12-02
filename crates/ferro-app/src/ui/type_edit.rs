@@ -552,7 +552,16 @@ pub fn free_target(app: &FerroApp) -> Option<ElementId> {
 /// `Ok` when *Edit freely* can convert the element to Direct, otherwise
 /// the reason it cannot (the refusal `set_geometry_source` would give).
 pub fn edit_free_state(doc: &ferro_core::model::Document, e: ElementId) -> Result<(), String> {
-    ferro_core::ops::geometry_source::can_convert_to_direct(doc, e).map_err(|f| f.message)
+    ferro_core::ops::geometry_source::can_convert_to_direct(doc, e).map_err(|f| {
+        match (f.code.as_str(), doc.get(e)) {
+            // The core message names the element by its key ("pipe_curves #21").
+            ("ferro.model.no_geometry", Some(el)) => format!(
+                "{} can't be edited freely",
+                crate::ui::category_label(el.category)
+            ),
+            _ => f.message,
+        }
+    })
 }
 
 /// Tools whose first click on the edited parametric element converts it to Direct ([`auto_edit_freely`]).

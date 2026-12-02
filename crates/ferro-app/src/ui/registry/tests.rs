@@ -548,7 +548,7 @@ fn edit_free_is_enabled_on_a_column_and_disabled_with_a_reason_on_a_pipe() {
     )["curves"][0]);
     assert_eq!(edit_free_state(s.doc(), column), Ok(()));
     let reason = edit_free_state(s.doc(), pipe).expect_err("a pipe cannot convert");
-    assert!(reason.contains("cannot be edited freely"), "{reason}");
+    assert_eq!(reason, "Pipes can't be edited freely");
     let entry = ENTRIES
         .iter()
         .find(|e| e.mcp.contains(&"set_geometry_source"));

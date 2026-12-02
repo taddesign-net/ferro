@@ -100,7 +100,7 @@ impl FerroApp {
                 if let Some(src) = e.geometry_source() {
                     use ferro_core::model::GeometrySource;
                     ui.label("Geometry");
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let (label, other, button, tip) = match src {
                             GeometrySource::Parametric => (
                                 "Parametric",
