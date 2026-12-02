@@ -1,8 +1,10 @@
-//! The Properties panel: what the selection is and its editable
-//! parameters (name, category, type, comments, phases, pin).
+//! The Properties panel (Revit's Properties palette, ADR 0029): the Type
+//! Selector, the filter and *Edit Type*, and the selection's rows grouped
+//! as [`palette::entries`] lists them.
 
 use crate::app::FerroApp;
 use crate::ui::panel;
+use crate::ui::property_grid::palette::{self, Widget};
 use crate::units;
 use eframe::egui::{self, Color32, RichText};
 use ferro_core::model::{keys, Category, ElementBody};
@@ -10,6 +12,9 @@ use ferro_core::ops::commands::*;
 use ferro_core::{ElementId, ParamValue};
 
 impl FerroApp {
+    /// The Properties palette (ADR 0029): Type Selector, filter and *Edit
+    /// Type*, then the element's rows in Revit's groups, each a framed,
+    /// collapsible section; the type's own rows follow.
     pub(crate) fn properties_ui(&mut self, ui: &mut egui::Ui) {
         let u = self.doc().project().settings.units.clone();
         if self.selection.is_empty() && self.section_grip.selected {
@@ -27,11 +32,15 @@ impl FerroApp {
             return;
         }
         if self.selection.len() > 1 {
-            panel::header(
-                ui,
-                "Multi-Select",
-                Some(&format!("{} elements", self.selection.len())),
-            );
+            let mut ids: Vec<ElementId> = self.selection.iter().copied().collect();
+            ids.sort();
+            let categories: Vec<Category> = ids
+                .iter()
+                .filter_map(|i| self.doc().get(*i))
+                .map(|e| e.category)
+                .collect();
+            panel::header(ui, "Multi-Select", None);
+            self.filter_row_ui(ui, &palette::filter_label(&categories), None);
             panel::toolbar(ui, |ui| {
                 if ui.button("Delete").clicked() {
                     self.delete_selection();
@@ -46,23 +55,166 @@ impl FerroApp {
             self.selection.clear();
             return;
         };
-        // Revit's palette: one section bar naming the element's category
-        // and id, then its rows; its type's rows follow as a second section.
-        let title = match &e.name {
-            Some(n) => format!("{}: {n}", crate::ui::category_label(e.category)),
-            None => crate::ui::category_label(e.category).to_string(),
-        };
-        let id_text = format!("#{}", e.id.0);
-        panel::section(ui, "instance", &title, Some(&id_text), true, |ui| {
-            panel::table(ui, "props", |ui| {
-                ui.label("Id");
-                ui.label(format!("{}  ·  {}", e.id, &e.uid.to_string()[..8]));
-                ui.end_row();
+        self.type_selector_ui(ui, &e);
+        self.filter_row_ui(ui, &palette::filter_label(&[e.category]), Some(&e));
+        let rows = crate::ui::property_grid::rows(self.doc(), &e);
+        let entries = palette::entries(self.doc(), &u, &e, &rows);
+        let split = ui.make_persistent_id("ferro_properties_split");
+        let mut start = 0;
+        while start < entries.len() {
+            let group = entries[start].group;
+            let end = entries[start..]
+                .iter()
+                .position(|x| x.group != group)
+                .map_or(entries.len(), |n| start + n);
+            let title = group.label();
+            panel::section(ui, ("ferro_prop_group", title), title, None, true, |ui| {
+                ui.horizontal_top(|ui| {
+                    ui.add_space(panel::INDENT);
+                    ui.vertical(|ui| {
+                        panel::split_table(ui, ("ferro_prop_rows", title), Some(split), |ui| {
+                            for entry in &entries[start..end] {
+                                self.palette_row(ui, &e, &rows, entry, &u);
+                            }
+                        });
+                    });
+                });
+            });
+            start = end;
+        }
+        // Revit's Type Properties: the type of the selection, or Duplicate
+        // for a type selected in the Project Browser.
+        self.type_properties_ui(ui, &e);
+        if crate::ui::property_grid::is_edited_type(&e)
+            && ui
+                .button("Duplicate…")
+                .on_hover_text("Copy this type under a new name")
+                .clicked()
+        {
+            self.duplicate_type_for(&e, None);
+        }
+    }
 
-                // The grid's own name row renames grids, worksets, types…
-                // through their command (unique names checked there).
-                if !crate::ui::property_grid::edits_name(&e) {
-                    ui.label("Name");
+    /// Revit's Type Selector: the element's category, a swatch and a combo
+    /// of the types it can switch to (`set_element_type`).
+    fn type_selector_ui(&mut self, ui: &mut egui::Ui, e: &ferro_core::Element) {
+        let Some(choices) = palette::type_choices(self.doc(), e) else {
+            panel::header(ui, &crate::ui::category_label(e.category), None);
+            return;
+        };
+        let current = e
+            .type_id
+            .and_then(|t| self.doc().get(t))
+            .map(|t| t.label())
+            .unwrap_or_else(|| "—".into());
+        let swatch = type_swatch(self.doc(), e);
+        let mut chosen = e.type_id;
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::hover());
+            ui.painter().rect_filled(r, 3.0, swatch);
+            ui.vertical(|ui| {
+                ui.label(crate::theme::typography::caption_text(
+                    crate::ui::category_label(e.category),
+                ));
+                let resp = egui::ComboBox::from_id_salt("ferro_type_selector")
+                    .width(ui.available_width() - 4.0)
+                    .selected_text(crate::theme::typography::strong_text(current))
+                    .show_ui(ui, |ui| {
+                        for (tid, name) in &choices {
+                            ui.selectable_value(&mut chosen, Some(*tid), name);
+                        }
+                    });
+                crate::ui::drawn::note(
+                    ui,
+                    "prop:type_selector",
+                    "Type Selector",
+                    resp.response.rect,
+                );
+            });
+        });
+        if let (Some(t), true) = (chosen, chosen != e.type_id) {
+            self.run(
+                ferro_core::ops::bim_commands::SetElementType {
+                    element: e.id,
+                    element_type: t,
+                }
+                .into(),
+            );
+        }
+    }
+
+    /// The filter combo ("Walls (1)", "Common (3)") and *Edit Type*: the
+    /// Type panel for a wall or floor type, the type's own properties for
+    /// another type.
+    fn filter_row_ui(&mut self, ui: &mut egui::Ui, filter: &str, e: Option<&ferro_core::Element>) {
+        let target = e.and_then(|e| {
+            let t = self.doc().get(e.type_id?)?;
+            let layered = match t.body {
+                ElementBody::WallType(_) => Some(Category::Walls),
+                ElementBody::FloorType(_) => Some(Category::Floors),
+                _ => None,
+            };
+            Some((t.id, layered))
+        });
+        ui.horizontal(|ui| {
+            let w = (ui.available_width() - 96.0).max(60.0);
+            egui::ComboBox::from_id_salt("ferro_props_filter")
+                .width(w)
+                .selected_text(filter)
+                .show_ui(ui, |ui| {
+                    let _ = ui.selectable_label(true, filter);
+                });
+            let r = ui
+                .add_enabled(target.is_some(), egui::Button::new("Edit Type"))
+                .on_hover_text("Edit the type: every element of the type follows")
+                .on_disabled_hover_text("This element has no type");
+            crate::ui::drawn::note(ui, "prop:edit_type", "Edit Type", r.rect);
+            if r.clicked() {
+                match target {
+                    Some((t, Some(category))) => {
+                        crate::ui::type_edit::enter_type(self, category, t)
+                    }
+                    Some((t, None)) => {
+                        self.selection = [t].into_iter().collect();
+                    }
+                    None => {}
+                }
+            }
+        });
+        ui.add_space(2.0);
+    }
+
+    /// One palette row of `e`: name cell and value cell.
+    fn palette_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        e: &ferro_core::Element,
+        rows: &[crate::ui::property_grid::Row],
+        entry: &palette::Entry,
+        u: &ferro_core::model::project_settings::ProjectUnits,
+    ) {
+        let id = e.id;
+        let name = |ui: &mut egui::Ui| {
+            let r = panel::label(ui, &entry.label);
+            if !entry.tip.is_empty() {
+                r.on_hover_text(&entry.tip);
+            }
+        };
+        match &entry.item {
+            palette::Item::Grid(i) => {
+                if let Some(r) = rows.get(*i) {
+                    self.property_grid_ui(ui, std::slice::from_ref(r), "element", false);
+                }
+            }
+            palette::Item::Info(v) => {
+                name(ui);
+                let weak = ui.visuals().weak_text_color();
+                ui.label(RichText::new(v).color(weak));
+                ui.end_row();
+            }
+            palette::Item::Widget(w) => match w {
+                Widget::Name => {
+                    name(ui);
                     let buf = match &mut self.name_edit {
                         Some((i, s)) if *i == id => s,
                         _ => {
@@ -88,9 +240,8 @@ impl FerroApp {
                     }
                     ui.end_row();
                 }
-
-                ui.label("Category");
-                if e.as_form().is_some() {
+                Widget::Category => {
+                    name(ui);
                     let mut cat = e.category;
                     egui::ComboBox::from_id_salt("cat")
                         .selected_text(crate::ui::category_label(cat))
@@ -108,14 +259,14 @@ impl FerroApp {
                             .into(),
                         );
                     }
-                } else {
-                    ui.label(crate::ui::category_label(e.category));
+                    ui.end_row();
                 }
-                ui.end_row();
-
-                if let Some(src) = e.geometry_source() {
+                Widget::Geometry => {
                     use ferro_core::model::GeometrySource;
-                    ui.label("Geometry");
+                    let Some(src) = e.geometry_source() else {
+                        return;
+                    };
+                    name(ui);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         let (label, other, button, tip) = match src {
@@ -145,441 +296,85 @@ impl FerroApp {
                     });
                     ui.end_row();
                 }
-
-                if let Some(l) = e.level_id.and_then(|l| self.doc().get(l)) {
-                    ui.label("Level");
-                    ui.label(l.label());
-                    ui.end_row();
+                Widget::Workset => self.workset_row(ui, e),
+                Widget::Layers => self.layer_rows(ui, e, u),
+                Widget::TypeQuantities => self.type_quantities_ui(ui, id),
+                Widget::View => {
+                    if let ElementBody::View(v) = &e.body {
+                        self.view_rows(ui, v);
+                    }
                 }
-                // Type: parametric walls / floors, and direct ones of that category.
-                let type_of = match (&e.body, e.category) {
-                    (ElementBody::Wall(_), _) | (ElementBody::Form(_), Category::Walls) => {
-                        Some(true)
-                    }
-                    (ElementBody::Floor(_), _) | (ElementBody::Form(_), Category::Floors) => {
-                        Some(false)
-                    }
-                    _ => None,
-                };
-                if let Some(is_wall) = type_of {
-                    let types: Vec<(ElementId, String)> = self
-                        .session
-                        .doc()
-                        .elements()
-                        .filter(|t| {
-                            if is_wall {
-                                matches!(t.body, ElementBody::WallType(_))
-                            } else {
-                                matches!(t.body, ElementBody::FloorType(_))
-                            }
-                        })
-                        .map(|t| (t.id, t.label()))
-                        .collect();
-                    let mut chosen = e.type_id;
-                    ui.label("Type");
-                    let current = chosen
-                        .and_then(|t| self.doc().get(t))
-                        .map(|t| t.label())
-                        .unwrap_or_default();
-                    egui::ComboBox::from_id_salt("type")
-                        .selected_text(current)
-                        .show_ui(ui, |ui| {
-                            for (tid, name) in &types {
-                                ui.selectable_value(&mut chosen, Some(*tid), name);
-                            }
-                        });
-                    ui.end_row();
-                    if let (Some(t), true) = (chosen, chosen != e.type_id) {
+                Widget::Annotation => {
+                    let doc = self.doc().clone();
+                    crate::ui::annotation_overlay::property_rows(ui, &doc, e);
+                }
+                Widget::Phases => self.element_phase_rows(ui, e),
+                Widget::Pinned => self.pinned_row(ui, e),
+                Widget::Comments => {
+                    name(ui);
+                    let current = match e.param(keys::COMMENTS) {
+                        Some(ParamValue::Text(t)) => t.clone(),
+                        _ => String::new(),
+                    };
+                    let buf = match &mut self.comment_edit {
+                        Some((i, s)) if *i == id => s,
+                        _ => &mut self.comment_edit.insert((id, current.clone())).1,
+                    };
+                    if ui.text_edit_singleline(buf).lost_focus() && *buf != current {
+                        let value = ParamValue::Text(buf.clone());
                         self.run(
-                            ferro_core::ops::bim_commands::SetElementType {
+                            SetParameter {
                                 element: id,
-                                element_type: t,
+                                key: keys::COMMENTS.into(),
+                                value,
                             }
                             .into(),
                         );
                     }
-                }
-                self.workset_row(ui, &e);
-                match &e.body {
-                    // Edited by the property grid below.
-                    ElementBody::Workset(_) => {}
-                    ElementBody::Form(f) => {
-                        ui.label("Faces");
-                        ui.label(format!(
-                            "{}{}",
-                            f.body.face_count(),
-                            if f.body.is_closed() { "  (solid)" } else { "" }
-                        ));
-                        ui.end_row();
-                        if let Some(bb) = f.body.bounding_box() {
-                            let s = bb.size();
-                            ui.label("Size");
-                            ui.label(units::lengths(&u, &[s.x, s.y, s.z]));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::Level(l) => {
-                        ui.label("Elevation");
-                        ui.label(units::length(&u, l.elevation.mm()));
-                        ui.end_row();
-                    }
-                    ElementBody::Wall(_) | ElementBody::Floor(_) => {
-                        for (k, label) in [
-                            (keys::LENGTH, "Length"),
-                            (keys::HEIGHT, "Height"),
-                            (keys::THICKNESS, "Thickness"),
-                        ] {
-                            // The grid's Unconnected height row edits it.
-                            let unconnected = matches!(
-                                &e.body,
-                                ElementBody::Wall(w)
-                                    if matches!(w.top, ferro_core::model::bim::WallTop::Unconnected { .. })
-                            );
-                            if k == keys::HEIGHT && unconnected {
-                                continue;
-                            }
-                            if let Some(ParamValue::Length(l)) = e.param(k) {
-                                ui.label(label);
-                                ui.label(units::length(&u, l.mm()));
-                                ui.end_row();
-                            }
-                        }
-                        if let Some(ParamValue::Area(a)) = e.param(keys::AREA) {
-                            ui.label("Area");
-                            ui.label(units::area(&u, *a));
-                            ui.end_row();
-                        }
-                        if let Some(ParamValue::Volume(v)) = e.param(keys::VOLUME) {
-                            ui.label("Volume");
-                            ui.label(units::volume(&u, *v));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::Opening(_) => {
-                        if let Some(h) = e.host_id.and_then(|h| self.doc().get(h)) {
-                            ui.label("Host");
-                            ui.label(crate::ui::element_label(h));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::WallType(ferro_core::model::bim::WallType { structure })
-                    | ElementBody::FloorType(ferro_core::model::bim::FloorType { structure }) => {
-                        let category = if matches!(e.body, ElementBody::FloorType(_)) {
-                            Category::Floors
-                        } else {
-                            Category::Walls
-                        };
-                        ui.label("Thickness");
-                        ui.label(units::length(&u, structure.thickness()));
-                        ui.end_row();
-                        let mut edited = None;
-                        for (i, l) in structure.layers.iter().enumerate() {
-                            ui.label(format!("{:?}", l.function));
-                            let mat = l
-                                .material
-                                .and_then(|m| self.doc().get(m))
-                                .map(|m| m.label())
-                                .unwrap_or_else(|| "—".into());
-                            ui.horizontal(|ui| {
-                                if let Some(mm) =
-                                    layer_thickness_edit(ui, &u, id, i, l.thickness.mm())
-                                {
-                                    let mut layers = structure.layers.clone();
-                                    layers[i].thickness = ferro_core::Length::from_mm(mm);
-                                    edited = Some(layers);
-                                }
-                                ui.label(mat);
-                            });
-                            ui.end_row();
-                        }
-                        if let Some(layers) = edited {
-                            self.run(crate::ui::type_edit::set_type_cmd(
-                                category,
-                                id,
-                                None,
-                                Some(layers),
-                            ));
-                        }
-                        ui.label("");
-                        if ui
-                            .button("Edit type…")
-                            .on_hover_text("Open the Type panel: layers, materials, name; every instance follows")
-                            .clicked()
-                        {
-                            crate::ui::type_edit::enter_type(self, category, id);
-                        }
-                        ui.end_row();
-                        self.type_quantities_ui(ui, id);
-                    }
-                    ElementBody::Material(m) => {
-                        ui.label("Colour");
-                        let [r, g, b] = m.color.map(|c| (c * 255.0).round() as u8);
-                        ui.colored_label(Color32::from_rgb(r, g, b), "■■■");
-                        ui.end_row();
-                    }
-                    ElementBody::View(v) => self.view_rows(ui, v),
-                    ElementBody::Phase(p) => {
-                        for (label, d) in [("Start", &p.start_date), ("End", &p.end_date)] {
-                            ui.label(label);
-                            ui.label(d.as_deref().unwrap_or("—"));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::OptionSet(_) => {}
-                    ElementBody::DesignOption(o) => {
-                        ui.label("Status");
-                        ui.label(o.status.as_str());
-                        ui.end_row();
-                        ui.label("Changes");
-                        ui.label(o.changes.len().to_string());
-                        ui.end_row();
-                    }
-                    ElementBody::Family(f) => {
-                        ui.label("Host");
-                        ui.label(f.family.host.name());
-                        ui.end_row();
-                        ui.label("Version");
-                        ui.label(f.family.version.to_string());
-                        ui.end_row();
-                        ui.label("Types");
-                        ui.label(
-                            ferro_core::model::family_type::types_of(self.doc(), id)
-                                .len()
-                                .to_string(),
-                        );
-                        ui.end_row();
-                    }
-                    ElementBody::FamilyType(t) => {
-                        ui.label("Family");
-                        ui.label(
-                            self.doc()
-                                .get(t.family)
-                                .map(|f| f.label())
-                                .unwrap_or_default(),
-                        );
-                        ui.end_row();
-                    }
-                    ElementBody::FamilyInstance(i) => {
-                        ui.label("Type");
-                        ui.label(
-                            e.type_id
-                                .and_then(|t| self.doc().get(t))
-                                .map(|t| t.label())
-                                .unwrap_or_default(),
-                        );
-                        ui.end_row();
-                        ui.label("Host");
-                        ui.label(
-                            i.host
-                                .as_ref()
-                                .and_then(|h| self.doc().get(h.element))
-                                .map(crate::ui::element_label)
-                                .unwrap_or_else(|| "—".into()),
-                        );
-                        ui.end_row();
-                    }
-                    ElementBody::ColumnType(_)
-                    | ElementBody::Column(_)
-                    | ElementBody::FoundationType(_)
-                    | ElementBody::Foundation(_)
-                    | ElementBody::BeamType(_)
-                    | ElementBody::Beam(_)
-                    | ElementBody::Grid(_)
-                    | ElementBody::ReferencePlane(_) => self.structure_rows(ui, &u, &e),
-                    ElementBody::ReferenceLine(_) | ElementBody::ReferencePoint(_) => {}
-                    ElementBody::Roof(_) | ElementBody::Ceiling(_) => {
-                        for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")]
-                        {
-                            if let Some(ParamValue::Length(l)) = e.param(k) {
-                                ui.label(label);
-                                ui.label(units::length(&u, l.mm()));
-                                ui.end_row();
-                            }
-                        }
-                        if let Some(ParamValue::Area(a)) = e.param(keys::AREA) {
-                            ui.label("Area");
-                            ui.label(units::area(&u, *a));
-                            ui.end_row();
-                        }
-                        if let Some(ParamValue::Volume(v)) = e.param(keys::VOLUME) {
-                            ui.label("Volume");
-                            ui.label(units::volume(&u, *v));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::RoofType(ferro_core::model::RoofType { structure })
-                    | ElementBody::CeilingType(ferro_core::model::CeilingType { structure }) => {
-                        ui.label("Thickness");
-                        ui.label(units::length(&u, structure.thickness()));
-                        ui.end_row();
-                    }
-                    ElementBody::Stair(_)
-                    | ElementBody::Railing(_)
-                    | ElementBody::Room(_)
-                    | ElementBody::RoomSeparationLine(_) => {
-                        if let ElementBody::Stair(st) = &e.body {
-                            if let Ok(l) =
-                                ferro_core::model::stair::stair_layout(self.doc(), &e, st)
-                            {
-                                ui.label("Risers");
-                                ui.label(format!(
-                                    "{} × {}",
-                                    l.riser_count,
-                                    units::length(&u, l.riser_height)
-                                ));
-                                ui.end_row();
-                            }
-                        }
-                        for (k, label) in [(keys::LENGTH, "Length"), (keys::HEIGHT, "Height")] {
-                            if let Some(ParamValue::Length(l)) = e.param(k) {
-                                ui.label(label);
-                                ui.label(units::length(&u, l.mm()));
-                                ui.end_row();
-                            }
-                        }
-                        if let Some(ParamValue::Area(a)) = e.param(keys::AREA) {
-                            ui.label("Area");
-                            ui.label(units::area(&u, *a));
-                            ui.end_row();
-                        }
-                        if let Some(ParamValue::Volume(v)) = e.param(keys::VOLUME) {
-                            ui.label("Volume");
-                            ui.label(units::volume(&u, *v));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::StairType(_) | ElementBody::RailingType(_) => {}
-                    ElementBody::TextNote(_)
-                    | ElementBody::TextNoteType(_)
-                    | ElementBody::Dimension(_)
-                    | ElementBody::DimensionType(_)
-                    | ElementBody::AnnotationTag(_)
-                    | ElementBody::AnnotationTagType(_) => {
-                        let doc = self.doc().clone();
-                        crate::ui::annotation_overlay::property_rows(ui, &doc, &e);
-                    }
-                    ElementBody::ModelCurve(m) => {
-                        ui.label("Length");
-                        ui.label(units::length(&u, m.length()));
-                        ui.end_row();
-                        ui.label("Curves");
-                        ui.label(m.curves().len().to_string());
-                        ui.end_row();
-                        ui.label("Closed");
-                        ui.label(if m.is_closed() { "yes" } else { "no" });
-                        ui.end_row();
-                    }
-                    ElementBody::MepCurve(c) => {
-                        let doc = self.doc().clone();
-                        let (ends, _) = ferro_core::model::mep::curve::effective_ends(&doc, &e, c);
-                        ui.label("Size");
-                        ui.label(c.size.label());
-                        ui.end_row();
-                        ui.label("Length");
-                        ui.label(units::length(&u, ends[0].distance_to(ends[1])));
-                        ui.end_row();
-                        // Revit's Reference Level, Start / End Middle
-                        // Elevation and Slope (read only: moved by grips
-                        // and Move, not typed here yet).
-                        let level = e.level_id.and_then(|l| doc.get(l));
-                        let base = level
-                            .and_then(|l| l.as_level())
-                            .map(|l| l.elevation.mm())
-                            .unwrap_or(0.0);
-                        if let Some(l) = level {
-                            ui.label("Reference level");
-                            ui.label(l.name.clone().unwrap_or_default());
-                            ui.end_row();
-                        }
-                        let [a, b] = ends;
-                        ui.label("Start middle elevation");
-                        ui.label(units::length(&u, a.z - base));
-                        ui.end_row();
-                        ui.label("End middle elevation");
-                        ui.label(units::length(&u, b.z - base));
-                        ui.end_row();
-                        let run = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
-                        if run > ferro_core::math::tol::VERTEX_TOL {
-                            ui.label("Slope");
-                            ui.label(format!("{:.2} %", (b.z - a.z).abs() / run * 100.0));
-                            ui.end_row();
-                        }
-                    }
-                    ElementBody::MepCurveType(_)
-                    | ElementBody::MepSystem(_)
-                    | ElementBody::MepSystemType(_) => {}
-                }
-                // Editable rows generated from the body (ADR 0022
-                // amendment 2): each edit is one set_<noun> command.
-                let grid_rows = crate::ui::property_grid::rows(self.doc(), &e);
-                self.property_grid_ui(ui, &grid_rows, "element", false);
-                if let Some(ParamValue::Area(a)) = e.param(keys::FORM_AREA) {
-                    ui.label("Surface area");
-                    ui.label(units::area(&u, *a));
                     ui.end_row();
                 }
-                if let Some(ParamValue::Volume(v)) = e.param(keys::FORM_VOLUME) {
-                    ui.label("Volume");
-                    ui.label(units::volume(&u, *v));
-                    ui.end_row();
-                }
-                // Quantity parameters in display units (ADR 0004 §2), e.g.
-                // "0.8 W/(m·K)"; built-in ones are shown above, and so are
-                // the family's own parameters (a tee's "Branch diameter"
-                // row, not its key `family.branch_diameter` again).
-                let family_keys: Vec<String> =
-                    ferro_core::model::family_type::definition_of(self.doc(), &e)
-                        .map(|d| d.parameters.iter().map(|p| p.key.clone()).collect())
-                        .unwrap_or_default();
-                for (k, p) in e.params.iter().filter(|(k, p)| {
-                    !k.starts_with("ferro.")
-                        && p.spec().is_some()
-                        && !family_keys.iter().any(|f| f == k.as_str())
-                }) {
-                    ui.label(k.as_str());
-                    ui.label(match p.as_quantity() {
-                        Some((spec, v)) => units::quantity(&u, spec, v),
-                        None => p.display(),
-                    });
-                    ui.end_row();
-                }
+            },
+        }
+    }
 
-                self.element_phase_rows(ui, &e);
-                self.pinned_row(ui, &e);
-
-                ui.label("Comments");
-                let current = match e.param(keys::COMMENTS) {
-                    Some(ParamValue::Text(t)) => t.clone(),
-                    _ => String::new(),
-                };
-                let buf = match &mut self.comment_edit {
-                    Some((i, s)) if *i == id => s,
-                    _ => &mut self.comment_edit.insert((id, current.clone())).1,
-                };
-                if ui.text_edit_singleline(buf).lost_focus() && *buf != current {
-                    let value = ParamValue::Text(buf.clone());
-                    self.run(
-                        SetParameter {
-                            element: id,
-                            key: keys::COMMENTS.into(),
-                            value,
-                        }
-                        .into(),
-                    );
+    /// The layers of a wall or floor type: function, thickness (editable)
+    /// and material, one row each.
+    fn layer_rows(
+        &mut self,
+        ui: &mut egui::Ui,
+        e: &ferro_core::Element,
+        u: &ferro_core::model::project_settings::ProjectUnits,
+    ) {
+        let (structure, category) = match &e.body {
+            ElementBody::WallType(t) => (&t.structure, Category::Walls),
+            ElementBody::FloorType(t) => (&t.structure, Category::Floors),
+            _ => return,
+        };
+        let mut edited = None;
+        for (i, l) in structure.layers.iter().enumerate() {
+            ui.label(format!("{:?}", l.function));
+            let mat = l
+                .material
+                .and_then(|m| self.doc().get(m))
+                .map(|m| m.label())
+                .unwrap_or_else(|| "—".into());
+            ui.horizontal(|ui| {
+                if let Some(mm) = layer_thickness_edit(ui, u, e.id, i, l.thickness.mm()) {
+                    let mut layers = structure.layers.clone();
+                    layers[i].thickness = ferro_core::Length::from_mm(mm);
+                    edited = Some(layers);
                 }
-                ui.end_row();
+                ui.label(mat);
             });
-        });
-        // Revit's Type Properties: the type of the selection, or Duplicate
-        // for a type selected in the Project Browser.
-        self.type_properties_ui(ui, &e);
-        if crate::ui::property_grid::is_edited_type(&e)
-            && ui
-                .button("Duplicate…")
-                .on_hover_text("Copy this type under a new name")
-                .clicked()
-        {
-            self.duplicate_type_for(&e, None);
+            ui.end_row();
+        }
+        if let Some(layers) = edited {
+            self.run(crate::ui::type_edit::set_type_cmd(
+                category,
+                e.id,
+                None,
+                Some(layers),
+            ));
         }
     }
 
@@ -729,4 +524,24 @@ fn layer_thickness_edit(
     }
     ui.ctx().data_mut(|d| d.remove::<f64>(key));
     ((mm - current).abs() > ferro_core::math::tol::VERTEX_TOL).then_some(mm)
+}
+
+/// The Type Selector's swatch: the colour of the type's first material,
+/// or a neutral grey.
+fn type_swatch(doc: &ferro_core::model::Document, e: &ferro_core::Element) -> Color32 {
+    let t = e.type_id.and_then(|t| doc.get(t));
+    let material = t.and_then(|t| match &t.body {
+        ElementBody::WallType(w) => w.structure.layers.iter().find_map(|l| l.material),
+        ElementBody::FloorType(f) => f.structure.layers.iter().find_map(|l| l.material),
+        ElementBody::ColumnType(c) => c.material,
+        ElementBody::BeamType(b) => b.material,
+        _ => None,
+    });
+    match material.and_then(|m| doc.get(m)).map(|m| &m.body) {
+        Some(ElementBody::Material(m)) => {
+            let [r, g, b] = m.color.map(|c| (c * 255.0).round() as u8);
+            Color32::from_rgb(r, g, b)
+        }
+        _ => Color32::from_gray(150),
+    }
 }

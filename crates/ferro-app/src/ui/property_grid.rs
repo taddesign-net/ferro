@@ -19,9 +19,10 @@ use crate::units;
 use eframe::egui;
 use ferro_core::math::QuantitySpec;
 use ferro_core::model::family::{FamilyValue, ParameterScope};
-use ferro_core::model::{Category, Document, ElementBody, ParamValue};
+use ferro_core::model::{Category, Document, ElementBody, ParamValue, ParameterGroup};
 use ferro_core::{AnyCommand, Element, ElementId};
 use serde_json::{json, Map, Value};
+use ParameterGroup::{Constraints, Data, Dimensions, Graphics, IdentityData, Materials, Mep, Text};
 
 /// What a row holds and how it is edited.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -91,6 +92,11 @@ struct Field {
     keep: &'static [(&'static str, &'static str)],
     /// Constant arguments sent along (`run: 0`).
     fixed: &'static [(&'static str, i64)],
+    /// The palette group the row is drawn under (ADR 0029 §2).
+    group: ParameterGroup,
+    /// UI script id after `prop:` when it is not the label's (kept when a
+    /// label was renamed).
+    note: Option<&'static str>,
 }
 
 const fn b(label: &'static str, path: &'static str, arg: &'static str, kind: RowValue) -> Field {
@@ -102,6 +108,8 @@ const fn b(label: &'static str, path: &'static str, arg: &'static str, kind: Row
         when: When::Always,
         keep: &[],
         fixed: &[],
+        group: ParameterGroup::Data,
+        note: None,
     }
 }
 
@@ -114,7 +122,21 @@ const fn named(label: &'static str) -> Field {
         when: When::Always,
         keep: &[],
         fixed: &[],
+        group: ParameterGroup::Data,
+        note: None,
     }
+}
+
+/// `f` drawn under group `group`.
+const fn g(group: ParameterGroup, mut f: Field) -> Field {
+    f.group = group;
+    f
+}
+
+/// `f` with UI script id `prop:<id>`.
+const fn note(mut f: Field, id: &'static str) -> Field {
+    f.note = Some(id);
+    f
 }
 
 const fn when(mut f: Field, w: When) -> Field {
@@ -152,175 +174,307 @@ const LOCATION_LINES: &[&str] = &[
 ];
 
 const WALL: &[Field] = &[
-    b(
-        "Location line",
-        "/location_line",
-        "location_line",
-        RowValue::Choice(LOCATION_LINES),
+    g(
+        Constraints,
+        b(
+            "Location Line",
+            "/location_line",
+            "location_line",
+            RowValue::Choice(LOCATION_LINES),
+        ),
     ),
-    b("Base offset", "/base_offset", "base_offset", LEN),
-    keep(
-        b("Top constraint", "/top/level", "top_level", RowValue::Level),
-        &[("top_offset", "/top/offset")],
+    g(
+        Constraints,
+        b("Base Offset", "/base_offset", "base_offset", LEN),
     ),
-    b("Top offset", "/top/offset", "top_offset", LEN),
-    b("Unconnected height", "/top/height", "height", LEN),
+    g(
+        Constraints,
+        keep(
+            b("Top Constraint", "/top/level", "top_level", RowValue::Level),
+            &[("top_offset", "/top/offset")],
+        ),
+    ),
+    g(
+        Constraints,
+        b("Top Offset", "/top/offset", "top_offset", LEN),
+    ),
+    g(
+        Constraints,
+        b("Unconnected Height", "/top/height", "height", LEN),
+    ),
 ];
 
-const FLOOR: &[Field] = &[b("Height offset", "/offset", "offset", LEN)];
+const FLOOR: &[Field] = &[note(
+    g(
+        Constraints,
+        b("Height Offset From Level", "/offset", "offset", LEN),
+    ),
+    "height_offset",
+)];
 
 const OPENING: &[Field] = &[
-    b("Position", "/position", "position", LEN),
-    b("Width", "/width", "width", LEN),
-    b("Height", "/height", "height", LEN),
-    b("Sill", "/sill", "sill", LEN),
+    g(Constraints, b("Position", "/position", "position", LEN)),
+    g(Dimensions, b("Width", "/width", "width", LEN)),
+    g(Dimensions, b("Height", "/height", "height", LEN)),
+    note(
+        g(Constraints, b("Sill Height", "/sill", "sill", LEN)),
+        "sill",
+    ),
 ];
 
 const COLUMN: &[Field] = &[
-    b("Base offset", "/base_offset", "base_offset", LEN),
-    keep(
-        b("Top level", "/top/level", "top_level", RowValue::Level),
-        &[("top_offset", "/top/offset")],
+    g(
+        Constraints,
+        b("Base Offset", "/base_offset", "base_offset", LEN),
     ),
-    b("Top offset", "/top/offset", "top_offset", LEN),
-    b("Unconnected height", "/top/height", "height", LEN),
-    b("Rotation", "/rotation", "rotation", ANG),
+    g(
+        Constraints,
+        keep(
+            b("Top Level", "/top/level", "top_level", RowValue::Level),
+            &[("top_offset", "/top/offset")],
+        ),
+    ),
+    g(
+        Constraints,
+        b("Top Offset", "/top/offset", "top_offset", LEN),
+    ),
+    g(
+        Constraints,
+        b("Unconnected Height", "/top/height", "height", LEN),
+    ),
+    g(Constraints, b("Rotation", "/rotation", "rotation", ANG)),
 ];
 
 const BEAM: &[Field] = &[
-    b(
-        "z-justification",
-        "/z_justification",
-        "z_justification",
-        RowValue::Choice(TCB),
+    g(
+        Constraints,
+        b(
+            "z-Justification",
+            "/z_justification",
+            "z_justification",
+            RowValue::Choice(TCB),
+        ),
     ),
-    b(
-        "y-justification",
-        "/y_justification",
-        "y_justification",
-        RowValue::Choice(LCR),
+    g(
+        Constraints,
+        b(
+            "y-Justification",
+            "/y_justification",
+            "y_justification",
+            RowValue::Choice(LCR),
+        ),
     ),
-    b("Rotation", "/rotation", "rotation", ANG),
+    g(Constraints, b("Rotation", "/rotation", "rotation", ANG)),
 ];
 
 const FOUNDATION: &[Field] = &[
-    b("Offset", "/offset", "offset", LEN),
-    when(
-        b("Rotation", "/rotation", "rotation", ANG),
-        When::Is("/foundation_kind", "isolated"),
+    g(Constraints, b("Offset", "/offset", "offset", LEN)),
+    g(
+        Constraints,
+        when(
+            b("Rotation", "/rotation", "rotation", ANG),
+            When::Is("/foundation_kind", "isolated"),
+        ),
     ),
 ];
 
 const GRID: &[Field] = &[
-    named("Name"),
-    b("Extent bottom", "/extent/bottom", "extent/bottom", LEN),
-    b("Extent top", "/extent/top", "extent/top", LEN),
+    g(IdentityData, named("Name")),
+    g(
+        Constraints,
+        b("Extent Bottom", "/extent/bottom", "extent/bottom", LEN),
+    ),
+    g(
+        Constraints,
+        b("Extent Top", "/extent/top", "extent/top", LEN),
+    ),
 ];
 
 const REFERENCE_PLANE: &[Field] = &[
-    named("Name"),
-    b("Half width", "/half_size/u", "half_size/u", LEN),
-    b("Half height", "/half_size/v", "half_size/v", LEN),
+    g(IdentityData, named("Name")),
+    g(
+        Dimensions,
+        b("Half Width", "/half_size/u", "half_size/u", LEN),
+    ),
+    g(
+        Dimensions,
+        b("Half Height", "/half_size/v", "half_size/v", LEN),
+    ),
 ];
 
 const ROOF: &[Field] = &[
-    b("Base offset", "/base_offset", "base_offset", LEN),
-    b("Slope", "/shape/edges/0/slope", "slope", ANG),
-    b("Overhang", "/shape/edges/0/overhang", "overhang", LEN),
-    b("Cut-off height", "/shape/cut_off", "cut_off", LEN),
-    b("Extrusion start", "/shape/start", "extrusion_start", LEN),
-    b("Extrusion end", "/shape/end", "extrusion_end", LEN),
+    g(
+        Constraints,
+        b("Base Offset", "/base_offset", "base_offset", LEN),
+    ),
+    g(Dimensions, b("Slope", "/shape/edges/0/slope", "slope", ANG)),
+    g(
+        Dimensions,
+        b("Overhang", "/shape/edges/0/overhang", "overhang", LEN),
+    ),
+    g(
+        Dimensions,
+        b("Cut-off Height", "/shape/cut_off", "cut_off", LEN),
+    ),
+    g(
+        Constraints,
+        b("Extrusion Start", "/shape/start", "extrusion_start", LEN),
+    ),
+    g(
+        Constraints,
+        b("Extrusion End", "/shape/end", "extrusion_end", LEN),
+    ),
 ];
 
-const CEILING: &[Field] = &[b("Offset", "/offset", "offset", LEN)];
+const CEILING: &[Field] = &[g(Constraints, b("Offset", "/offset", "offset", LEN))];
 
 const STAIR: &[Field] = &[
-    b("Base offset", "/base_offset", "base_offset", LEN),
-    keep(
-        b("Top level", "/top/level", "top_level", RowValue::Level),
-        &[("top_offset", "/top/offset")],
+    g(
+        Constraints,
+        b("Base Offset", "/base_offset", "base_offset", LEN),
     ),
-    b("Top offset", "/top/offset", "top_offset", LEN),
-    b("Unconnected height", "/top/height", "height", LEN),
-    b(
-        "Risers (0 = auto)",
-        "/riser_count",
-        "riser_count",
-        RowValue::Count,
+    g(
+        Constraints,
+        keep(
+            b("Top Level", "/top/level", "top_level", RowValue::Level),
+            &[("top_offset", "/top/offset")],
+        ),
     ),
-    fixed(
-        b("Run width", "/runs/0/width", "run_width", LEN),
-        &[("run", 0)],
+    g(
+        Constraints,
+        b("Top Offset", "/top/offset", "top_offset", LEN),
+    ),
+    g(
+        Constraints,
+        b("Unconnected Height", "/top/height", "height", LEN),
+    ),
+    g(
+        Dimensions,
+        b(
+            "Desired Number of Risers",
+            "/riser_count",
+            "riser_count",
+            RowValue::Count,
+        ),
+    ),
+    g(
+        Dimensions,
+        fixed(
+            b("Run Width", "/runs/0/width", "run_width", LEN),
+            &[("run", 0)],
+        ),
     ),
 ];
 
 const RAILING: &[Field] = &[
-    b("Side", "/side", "side", RowValue::Choice(LR)),
-    b("Offset", "/offset", "offset", LEN),
+    g(
+        Constraints,
+        b("Side", "/side", "side", RowValue::Choice(LR)),
+    ),
+    g(Constraints, b("Offset", "/offset", "offset", LEN)),
 ];
 
 const ROOM: &[Field] = &[
-    b("Number", "/number", "number", RowValue::Text),
-    b("Base offset", "/base_offset", "base_offset", LEN),
-    keep(
-        b(
-            "Upper limit",
-            "/upper_limit/level",
-            "top_level",
-            RowValue::Level,
-        ),
-        &[("top_offset", "/upper_limit/offset")],
+    g(
+        IdentityData,
+        b("Number", "/number", "number", RowValue::Text),
     ),
-    b("Limit offset", "/upper_limit/offset", "top_offset", LEN),
-    b("Unbounded height", "/upper_limit/height", "height", LEN),
+    g(
+        Constraints,
+        b("Base Offset", "/base_offset", "base_offset", LEN),
+    ),
+    g(
+        Constraints,
+        keep(
+            b(
+                "Upper Limit",
+                "/upper_limit/level",
+                "top_level",
+                RowValue::Level,
+            ),
+            &[("top_offset", "/upper_limit/offset")],
+        ),
+    ),
+    g(
+        Constraints,
+        b("Limit Offset", "/upper_limit/offset", "top_offset", LEN),
+    ),
+    g(
+        Constraints,
+        b("Unbounded Height", "/upper_limit/height", "height", LEN),
+    ),
 ];
 
 const TEXT_NOTE: &[Field] = &[
-    b("Text", "/content", "content", RowValue::Text),
-    b("Width", "/width", "width", LEN),
-    b("Height override", "/height", "height", LEN),
-    b(
-        "Alignment",
-        "/align/horizontal",
-        "align/horizontal",
-        RowValue::Choice(LCR),
+    g(Text, b("Text", "/content", "content", RowValue::Text)),
+    g(Text, b("Width", "/width", "width", LEN)),
+    g(Text, b("Height Override", "/height", "height", LEN)),
+    g(
+        Text,
+        b(
+            "Alignment",
+            "/align/horizontal",
+            "align/horizontal",
+            RowValue::Choice(LCR),
+        ),
     ),
 ];
 
 const DIMENSION: &[Field] = &[
-    b("Offset", "/offset", "offset", LEN),
-    b(
-        "Value override",
-        "/text_override",
-        "text_override",
-        RowValue::OptionalText,
+    g(Graphics, b("Offset", "/offset", "offset", LEN)),
+    g(
+        Text,
+        b(
+            "Value Override",
+            "/text_override",
+            "text_override",
+            RowValue::OptionalText,
+        ),
     ),
-    b("Prefix", "/prefix", "prefix", RowValue::Text),
-    b("Suffix", "/suffix", "suffix", RowValue::Text),
-    b("Height override", "/height", "height", LEN),
+    g(Text, b("Prefix", "/prefix", "prefix", RowValue::Text)),
+    g(Text, b("Suffix", "/suffix", "suffix", RowValue::Text)),
+    g(Text, b("Height Override", "/height", "height", LEN)),
 ];
 
 const ANNOTATION_TAG: &[Field] = &[
-    b("Leader", "/leader", "leader", RowValue::Bool),
-    b("Height override", "/height", "height", LEN),
+    g(Graphics, b("Leader", "/leader", "leader", RowValue::Bool)),
+    g(Text, b("Height Override", "/height", "height", LEN)),
 ];
 
-const MODEL_CURVE: &[Field] = &[read(
-    b("Direction", "", "reverse", RowValue::Action),
-    Read::Nothing,
+const MODEL_CURVE: &[Field] = &[g(
+    Data,
+    read(
+        b("Direction", "", "reverse", RowValue::Action),
+        Read::Nothing,
+    ),
 )];
 
 const FAMILY_INSTANCE: &[Field] = &[
-    b("Flip facing", "/flip_facing", "flip_facing", RowValue::Bool),
-    b("Flip hand", "/flip_hand", "flip_hand", RowValue::Bool),
+    g(
+        Constraints,
+        b("Flip Facing", "/flip_facing", "flip_facing", RowValue::Bool),
+    ),
+    g(
+        Constraints,
+        b("Flip Hand", "/flip_hand", "flip_hand", RowValue::Bool),
+    ),
 ];
 
 const MEP_SIZE: [Field; 5] = [
-    b("Diameter", "/size/diameter", "size/diameter", LEN),
-    b("Width", "/size/width", "size/width", LEN),
-    b("Height", "/size/height", "size/height", LEN),
-    b("Oval width", "/size/oval/width", "size/oval/width", LEN),
-    b("Oval height", "/size/oval/height", "size/oval/height", LEN),
+    g(
+        Dimensions,
+        b("Diameter", "/size/diameter", "size/diameter", LEN),
+    ),
+    g(Dimensions, b("Width", "/size/width", "size/width", LEN)),
+    g(Dimensions, b("Height", "/size/height", "size/height", LEN)),
+    g(
+        Dimensions,
+        b("Oval Width", "/size/oval/width", "size/oval/width", LEN),
+    ),
+    g(
+        Dimensions,
+        b("Oval Height", "/size/oval/height", "size/oval/height", LEN),
+    ),
 ];
 
 const MEP_CURVE: &[Field] = &[
@@ -329,24 +483,33 @@ const MEP_CURVE: &[Field] = &[
     MEP_SIZE[2],
     MEP_SIZE[3],
     MEP_SIZE[4],
-    b(
-        "Horizontal justification",
-        "/horizontal_justification",
-        "horizontal_justification",
-        RowValue::Choice(LCR),
+    g(
+        Constraints,
+        b(
+            "Horizontal Justification",
+            "/horizontal_justification",
+            "horizontal_justification",
+            RowValue::Choice(LCR),
+        ),
     ),
-    b(
-        "Vertical justification",
-        "/vertical_justification",
-        "vertical_justification",
-        RowValue::Choice(TMB),
+    g(
+        Constraints,
+        b(
+            "Vertical Justification",
+            "/vertical_justification",
+            "vertical_justification",
+            RowValue::Choice(TMB),
+        ),
     ),
-    b("Roll", "/roll", "roll", ANG),
-    b(
-        "System type",
-        "/system_type",
-        "system_type",
-        RowValue::SystemType,
+    g(Constraints, b("Roll", "/roll", "roll", ANG)),
+    g(
+        Mep,
+        b(
+            "System Type",
+            "/system_type",
+            "system_type",
+            RowValue::SystemType,
+        ),
     ),
 ];
 
@@ -356,211 +519,322 @@ const FLEX_CURVE: &[Field] = &[
     MEP_SIZE[2],
     MEP_SIZE[3],
     MEP_SIZE[4],
-    b(
-        "System type",
-        "/system_type",
-        "system_type",
-        RowValue::SystemType,
+    g(
+        Mep,
+        b(
+            "System Type",
+            "/system_type",
+            "system_type",
+            RowValue::SystemType,
+        ),
     ),
 ];
 
 const MEP_SYSTEM: &[Field] = &[
-    named("Name"),
-    read(
-        b("System type", "", "system_type", RowValue::SystemType),
-        Read::TypeId,
+    g(IdentityData, named("Name")),
+    g(
+        Mep,
+        read(
+            b("System Type", "", "system_type", RowValue::SystemType),
+            Read::TypeId,
+        ),
     ),
 ];
 
 const WORKSET: &[Field] = &[
-    named("Name"),
-    b(
-        "Visible in all views",
-        "/visible_by_default",
-        "visible_by_default",
-        RowValue::Bool,
+    g(IdentityData, named("Name")),
+    g(
+        Graphics,
+        b(
+            "Visible in All Views",
+            "/visible_by_default",
+            "visible_by_default",
+            RowValue::Bool,
+        ),
     ),
-    b("Default", "/is_default", "is_default", RowValue::Bool),
+    g(
+        Data,
+        b("Default", "/is_default", "is_default", RowValue::Bool),
+    ),
 ];
 
 const PROFILE_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Profile w", "/profile/w", "profile/w", LEN),
-    b("Profile d", "/profile/d", "profile/d", LEN),
-    b("Profile h", "/profile/h", "profile/h", LEN),
-    b("Profile b", "/profile/b", "profile/b", LEN),
-    b("Profile tw", "/profile/tw", "profile/tw", LEN),
-    b("Profile tf", "/profile/tf", "profile/tf", LEN),
-    b("Profile t", "/profile/t", "profile/t", LEN),
-    b("Material", "/material", "material", RowValue::Material),
+    g(IdentityData, named("Type Name")),
+    g(Dimensions, b("Profile w", "/profile/w", "profile/w", LEN)),
+    g(Dimensions, b("Profile d", "/profile/d", "profile/d", LEN)),
+    g(Dimensions, b("Profile h", "/profile/h", "profile/h", LEN)),
+    g(Dimensions, b("Profile b", "/profile/b", "profile/b", LEN)),
+    g(
+        Dimensions,
+        b("Profile tw", "/profile/tw", "profile/tw", LEN),
+    ),
+    g(
+        Dimensions,
+        b("Profile tf", "/profile/tf", "profile/tf", LEN),
+    ),
+    g(Dimensions, b("Profile t", "/profile/t", "profile/t", LEN)),
+    g(
+        Materials,
+        b("Material", "/material", "material", RowValue::Material),
+    ),
 ];
 
 const LAYERED_TYPE: &[Field] = &[
-    named("Type name"),
-    when(
-        read(b("Thickness", "", "thickness", LEN), Read::Thickness),
-        When::Lacks("/structure/layers/1"),
-    ),
-    when(
-        keep(
-            b(
-                "Material",
-                "/structure/layers/0/material",
-                "material",
-                RowValue::Material,
-            ),
-            &[("thickness", "/structure/layers/0/thickness")],
+    g(IdentityData, named("Type Name")),
+    g(
+        Dimensions,
+        when(
+            read(b("Thickness", "", "thickness", LEN), Read::Thickness),
+            When::Lacks("/structure/layers/1"),
         ),
-        When::Lacks("/structure/layers/1"),
+    ),
+    g(
+        Materials,
+        when(
+            keep(
+                b(
+                    "Material",
+                    "/structure/layers/0/material",
+                    "material",
+                    RowValue::Material,
+                ),
+                &[("thickness", "/structure/layers/0/thickness")],
+            ),
+            When::Lacks("/structure/layers/1"),
+        ),
     ),
 ];
 
 const STAIR_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Max riser", "/max_riser", "max_riser", LEN),
-    b("Min tread", "/min_tread", "min_tread", LEN),
-    b("Tread depth", "/tread_depth", "tread_depth", LEN),
-    b("Run thickness", "/run_thickness", "run_thickness", LEN),
-    b(
-        "Landing thickness",
-        "/landing_thickness",
-        "landing_thickness",
-        LEN,
+    g(IdentityData, named("Type Name")),
+    g(Dimensions, b("Max Riser", "/max_riser", "max_riser", LEN)),
+    g(Dimensions, b("Min Tread", "/min_tread", "min_tread", LEN)),
+    g(
+        Dimensions,
+        b("Tread Depth", "/tread_depth", "tread_depth", LEN),
     ),
-    b("Stringer width", "/stringer/width", "stringer_width", LEN),
-    b("Stringer depth", "/stringer/depth", "stringer_depth", LEN),
-    b("Material", "/material", "material", RowValue::Material),
+    g(
+        Dimensions,
+        b("Run Thickness", "/run_thickness", "run_thickness", LEN),
+    ),
+    g(
+        Dimensions,
+        b(
+            "Landing Thickness",
+            "/landing_thickness",
+            "landing_thickness",
+            LEN,
+        ),
+    ),
+    g(
+        Dimensions,
+        b("Stringer Width", "/stringer/width", "stringer_width", LEN),
+    ),
+    g(
+        Dimensions,
+        b("Stringer Depth", "/stringer/depth", "stringer_depth", LEN),
+    ),
+    g(
+        Materials,
+        b("Material", "/material", "material", RowValue::Material),
+    ),
 ];
 
 const RAILING_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Height", "/height", "height", LEN),
-    b(
-        "Top rail diameter",
-        "/top_rail_diameter",
-        "top_rail_diameter",
-        LEN,
+    g(IdentityData, named("Type Name")),
+    g(Constraints, b("Height", "/height", "height", LEN)),
+    g(
+        Dimensions,
+        b(
+            "Top Rail Diameter",
+            "/top_rail_diameter",
+            "top_rail_diameter",
+            LEN,
+        ),
     ),
-    b("Baluster width", "/baluster_width", "baluster_width", LEN),
-    b(
-        "Baluster spacing",
-        "/baluster_spacing",
-        "baluster_spacing",
-        LEN,
+    g(
+        Dimensions,
+        b("Baluster Width", "/baluster_width", "baluster_width", LEN),
     ),
-    b("Material", "/material", "material", RowValue::Material),
+    g(
+        Dimensions,
+        b(
+            "Baluster Spacing",
+            "/baluster_spacing",
+            "baluster_spacing",
+            LEN,
+        ),
+    ),
+    g(
+        Materials,
+        b("Material", "/material", "material", RowValue::Material),
+    ),
 ];
 
 const TEXT_NOTE_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Text height", "/height", "height", LEN),
-    b("Font", "/font", "font", RowValue::Text),
-    b(
-        "Size basis",
-        "/size_basis",
-        "size_basis",
-        RowValue::Choice(BASIS),
+    g(IdentityData, named("Type Name")),
+    g(Text, b("Text Height", "/height", "height", LEN)),
+    g(Text, b("Font", "/font", "font", RowValue::Text)),
+    g(
+        Text,
+        b(
+            "Size Basis",
+            "/size_basis",
+            "size_basis",
+            RowValue::Choice(BASIS),
+        ),
     ),
-    b("Bold", "/format/bold", "format/bold", RowValue::Bool),
-    b("Italic", "/format/italic", "format/italic", RowValue::Bool),
-    b(
-        "Underline",
-        "/format/underline",
-        "format/underline",
-        RowValue::Bool,
+    g(
+        Text,
+        b("Bold", "/format/bold", "format/bold", RowValue::Bool),
     ),
-    b(
-        "Leader arrowhead",
-        "/leader_arrowhead",
-        "leader_arrowhead",
-        RowValue::Choice(ARROWS),
+    g(
+        Text,
+        b("Italic", "/format/italic", "format/italic", RowValue::Bool),
     ),
-    b(
-        "Background",
-        "/background",
-        "background",
-        RowValue::Choice(&["opaque", "transparent"]),
+    g(
+        Text,
+        b(
+            "Underline",
+            "/format/underline",
+            "format/underline",
+            RowValue::Bool,
+        ),
+    ),
+    g(
+        Graphics,
+        b(
+            "Leader Arrowhead",
+            "/leader_arrowhead",
+            "leader_arrowhead",
+            RowValue::Choice(ARROWS),
+        ),
+    ),
+    g(
+        Graphics,
+        b(
+            "Background",
+            "/background",
+            "background",
+            RowValue::Choice(&["opaque", "transparent"]),
+        ),
     ),
 ];
 
 const DIMENSION_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Text height", "/height", "height", LEN),
-    b("Font", "/font", "font", RowValue::Text),
-    b(
-        "Size basis",
-        "/size_basis",
-        "size_basis",
-        RowValue::Choice(BASIS),
+    g(IdentityData, named("Type Name")),
+    g(Text, b("Text Height", "/height", "height", LEN)),
+    g(Text, b("Font", "/font", "font", RowValue::Text)),
+    g(
+        Text,
+        b(
+            "Size Basis",
+            "/size_basis",
+            "size_basis",
+            RowValue::Choice(BASIS),
+        ),
     ),
-    b(
-        "Tick mark",
-        "/tick_mark",
-        "tick_mark",
-        RowValue::Choice(ARROWS),
+    g(
+        Graphics,
+        b(
+            "Tick Mark",
+            "/tick_mark",
+            "tick_mark",
+            RowValue::Choice(ARROWS),
+        ),
     ),
-    b("Witness line gap", "/witness_gap", "witness_gap", LEN),
-    b(
-        "Witness line extension",
-        "/witness_extension",
-        "witness_extension",
-        LEN,
+    g(
+        Graphics,
+        b("Witness Line Gap", "/witness_gap", "witness_gap", LEN),
+    ),
+    g(
+        Graphics,
+        b(
+            "Witness Line Extension",
+            "/witness_extension",
+            "witness_extension",
+            LEN,
+        ),
     ),
 ];
 
 const ANNOTATION_TAG_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Text height", "/height", "height", LEN),
-    b("Font", "/font", "font", RowValue::Text),
-    b(
-        "Size basis",
-        "/size_basis",
-        "size_basis",
-        RowValue::Choice(BASIS),
+    g(IdentityData, named("Type Name")),
+    g(Text, b("Text Height", "/height", "height", LEN)),
+    g(Text, b("Font", "/font", "font", RowValue::Text)),
+    g(
+        Text,
+        b(
+            "Size Basis",
+            "/size_basis",
+            "size_basis",
+            RowValue::Choice(BASIS),
+        ),
     ),
-    b(
-        "Frame",
-        "/frame",
-        "frame",
-        RowValue::Choice(&["none", "box", "circle", "ellipse"]),
+    g(
+        Graphics,
+        b(
+            "Frame",
+            "/frame",
+            "frame",
+            RowValue::Choice(&["none", "box", "circle", "ellipse"]),
+        ),
     ),
 ];
 
 const FOUNDATION_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Thickness", "/thickness", "thickness", LEN),
-    b("Width", "/width", "width", LEN),
-    when(
-        b("Heel", "/heel", "heel", LEN),
-        When::Is("/foundation_kind", "wall"),
+    g(IdentityData, named("Type Name")),
+    g(Dimensions, b("Thickness", "/thickness", "thickness", LEN)),
+    g(Dimensions, b("Width", "/width", "width", LEN)),
+    g(
+        Dimensions,
+        when(
+            b("Heel", "/heel", "heel", LEN),
+            When::Is("/foundation_kind", "wall"),
+        ),
     ),
-    when(
-        b("Toe", "/toe", "toe", LEN),
-        When::Is("/foundation_kind", "wall"),
+    g(
+        Dimensions,
+        when(
+            b("Toe", "/toe", "toe", LEN),
+            When::Is("/foundation_kind", "wall"),
+        ),
     ),
-    b("Pad w", "/profile/w", "profile/w", LEN),
-    b("Pad d", "/profile/d", "profile/d", LEN),
-    b("Material", "/material", "material", RowValue::Material),
+    g(Dimensions, b("Pad w", "/profile/w", "profile/w", LEN)),
+    g(Dimensions, b("Pad d", "/profile/d", "profile/d", LEN)),
+    g(
+        Materials,
+        b("Material", "/material", "material", RowValue::Material),
+    ),
 ];
 
-const FAMILY_TYPE: &[Field] = &[named("Type name")];
+const FAMILY_TYPE: &[Field] = &[g(IdentityData, named("Type Name"))];
 
 const MEP_CURVE_TYPE: &[Field] = &[
-    named("Type name"),
-    b("Standard", "/standard", "standard", RowValue::Text),
-    b("Material", "/material", "material", RowValue::Material),
-    b("Thickness", "/thickness", "thickness", LEN),
+    g(IdentityData, named("Type Name")),
+    g(Mep, b("Standard", "/standard", "standard", RowValue::Text)),
+    g(
+        Materials,
+        b("Material", "/material", "material", RowValue::Material),
+    ),
+    g(Dimensions, b("Thickness", "/thickness", "thickness", LEN)),
 ];
 
 const MEP_SYSTEM_TYPE: &[Field] = &[
-    named("Type name"),
-    b(
-        "Abbreviation",
-        "/abbreviation",
-        "abbreviation",
-        RowValue::Text,
+    g(IdentityData, named("Type Name")),
+    g(
+        IdentityData,
+        b(
+            "Abbreviation",
+            "/abbreviation",
+            "abbreviation",
+            RowValue::Text,
+        ),
     ),
-    b("Material", "/material", "material", RowValue::Material),
+    g(
+        Materials,
+        b("Material", "/material", "material", RowValue::Material),
+    ),
 ];
 
 /// The MCP noun of an MEP curve category (`pipe`, `flex_duct`…).
@@ -660,7 +934,12 @@ fn set_type_name(noun: &str) -> &'static str {
 /// One generated Properties row.
 #[derive(Debug, Clone)]
 pub struct Row {
+    /// Revit's name of the parameter ("Base Offset").
     pub label: String,
+    /// The palette group it is drawn under.
+    pub group: ParameterGroup,
+    /// UI script id: the value cell is noted as `prop:<note>`.
+    pub note: String,
     pub kind: RowValue,
     /// Current value in internal units (`null` when unset).
     pub value: Value,
@@ -687,6 +966,11 @@ impl Row {
     pub fn is_name(&self) -> bool {
         self.slot.len() == 1 && self.slot[0] == "name"
     }
+}
+
+/// The UI script id of a row labelled `label`: `Base Offset` → `base_offset`.
+pub fn note_id(label: &str) -> String {
+    label.to_lowercase().replace(' ', "_")
 }
 
 /// Set `v` at `path` in `obj`, creating objects on the way.
@@ -771,6 +1055,8 @@ pub fn rows(doc: &Document, e: &Element) -> Vec<Row> {
         }
         out.push(Row {
             label: f.label.to_string(),
+            group: f.group,
+            note: note_id(f.note.unwrap_or(f.label)),
             kind: f.kind,
             value,
             command,
@@ -794,14 +1080,16 @@ fn opening_rows(doc: &Document, e: &Element) -> Vec<Row> {
         return Vec::new();
     };
     [
-        ("Position", "position", size.position),
-        ("Width", "width", size.width),
-        ("Height", "height", size.height),
-        ("Sill", "sill", size.sill),
+        ("Position", "position", size.position, Constraints),
+        ("Width", "width", size.width, Dimensions),
+        ("Height", "height", size.height, Dimensions),
+        ("Sill Height", "sill", size.sill, Constraints),
     ]
     .into_iter()
-    .map(|(label, arg, mm)| Row {
+    .map(|(label, arg, mm, group)| Row {
         label: label.to_string(),
+        group,
+        note: arg.to_string(),
         kind: LEN,
         value: json!(mm),
         command: "set_opening",
@@ -863,6 +1151,8 @@ fn family_rows(doc: &Document, e: &Element, command: &'static str, id_key: &str)
             template.insert(id_key.into(), json!(e.id));
             Some(Row {
                 label: p.name.clone(),
+                group: Data,
+                note: note_id(&p.name),
                 kind,
                 value,
                 command,
@@ -1113,7 +1403,7 @@ impl FerroApp {
             ui.label(&row.label);
             // The value cell, for the UI script driver: `prop:<label>`
             // ("prop:unconnected_height", ADR 0023).
-            let note_id = format!("prop:{}", row.label.to_lowercase().replace(' ', "_"));
+            let note_id = format!("prop:{}", row.note);
             let note = |ui: &egui::Ui, r: &egui::Response| {
                 crate::ui::drawn::note(ui, &note_id, &row.label, r.rect);
             };
@@ -1260,11 +1550,11 @@ impl FerroApp {
             crate::ui::panel::table(ui, ("type_props", t.id), |ui| {
                 self.property_grid_ui(ui, &rows, "type", false)
             });
-            if ui
+            let r = ui
                 .button("Duplicate…")
-                .on_hover_text("Copy this type under a new name and use the copy for this element")
-                .clicked()
-            {
+                .on_hover_text("Copy this type under a new name and use the copy for this element");
+            crate::ui::drawn::note(ui, "prop:duplicate_type", "Duplicate…", r.rect);
+            if r.clicked() {
                 self.duplicate_type_for(&t, Some(e.id));
             }
         });
@@ -1311,6 +1601,8 @@ impl FerroApp {
         }
     }
 }
+
+pub mod palette;
 
 #[cfg(test)]
 mod tests;
