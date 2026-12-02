@@ -661,6 +661,7 @@ mod tests {
                 element: id,
                 face,
                 distance: Length::from_mm(2800.0),
+                new_start_face: false,
             },
         );
         assert_eq!(o.changed.modified, vec![id]);
@@ -688,6 +689,7 @@ mod tests {
                     element: id,
                     face,
                     distance: Length::from_mm(0.1),
+                    new_start_face: false,
                 }
                 .into(),
                 &ExecContext::user(),
@@ -972,6 +974,7 @@ mod tests {
                 element: id,
                 face,
                 distance: Length::from_mm(1000.0),
+                new_start_face: false,
             },
         );
         let end = s.doc().clone();
