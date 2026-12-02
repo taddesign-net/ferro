@@ -35,7 +35,29 @@ fn solid_tools_pick_the_target_then_the_other() {
             ..
         })
     ));
-    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 8);
+    assert!(matches!(
+        solid_command(ToolKind::Trim, ElementId(1), ElementId(2)),
+        AnyCommand::SubtractForms(SubtractForms {
+            target: ElementId(1),
+            cutter: ElementId(2),
+            keep_cutter: true
+        })
+    ));
+    assert!(matches!(
+        solid_command(ToolKind::Split, ElementId(1), ElementId(2)),
+        AnyCommand::SplitForms(ferro_core::ops::solid_commands::SplitForms {
+            target: ElementId(1),
+            other: ElementId(2)
+        })
+    ));
+    for k in [ToolKind::Trim, ToolKind::Split] {
+        let t = ToolState::new(k);
+        assert!(
+            t.hint().contains("first") || t.hint().contains("target"),
+            "{k:?}"
+        );
+    }
+    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 10);
     let t = ToolState::new(ToolKind::Unite);
     assert!(!t.is_active());
     assert!(t.hint().contains("keep"));

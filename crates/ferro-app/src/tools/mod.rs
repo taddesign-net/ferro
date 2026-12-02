@@ -192,6 +192,10 @@ pub enum ToolKind {
     Intersect,
     /// Outer Shell (ADR 0030): the outer skin of a Form, or of two Forms united.
     OuterShell,
+    /// Trim (SketchUp): subtract the second Form from the first and keep it.
+    Trim,
+    /// Split (SketchUp): two Forms into their differences and their overlap.
+    Split,
     /// Cut (keep cutter): a `cut` relationship row; the cutter stays.
     CutGeometry,
     /// Join Geometry (M5-5.2): a `join` row; the first pick wins.
@@ -239,7 +243,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 62] = [
+    pub const ALL: [ToolKind; 64] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -268,6 +272,8 @@ impl ToolKind {
         ToolKind::Unite,
         ToolKind::Intersect,
         ToolKind::OuterShell,
+        ToolKind::Trim,
+        ToolKind::Split,
         ToolKind::CutGeometry,
         ToolKind::JoinGeometry,
         ToolKind::UnjoinGeometry,
@@ -344,6 +350,8 @@ impl ToolKind {
                 | ToolKind::Unite
                 | ToolKind::Intersect
                 | ToolKind::OuterShell
+                | ToolKind::Trim
+                | ToolKind::Split
                 | ToolKind::CutGeometry
                 | ToolKind::JoinGeometry
                 | ToolKind::UnjoinGeometry
@@ -387,6 +395,8 @@ impl ToolKind {
             ToolKind::Unite => "Unite",
             ToolKind::Intersect => "Intersect",
             ToolKind::OuterShell => "Outer Shell",
+            ToolKind::Trim => "Trim",
+            ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
             ToolKind::JoinGeometry => "Join Geometry",
             ToolKind::UnjoinGeometry => "Unjoin Geometry",
@@ -2143,6 +2153,10 @@ impl ToolState {
             ToolKind::Unite => "Click the Form to add: it is united with the target and deleted.",
             ToolKind::Intersect if self.solid_target.is_none() => "Click the Form to keep (the target).",
             ToolKind::Intersect => "Click the other Form: the target keeps what both share; the other is deleted.",
+            ToolKind::Trim if self.solid_target.is_none() => "Click the Form to cut (the target).",
+            ToolKind::Trim => "Click the Form to cut with: it is subtracted and kept.",
+            ToolKind::Split if self.solid_target.is_none() => "Click the first Form (the overlap takes its category and material).",
+            ToolKind::Split => "Click the other Form: each keeps what the other does not cover, and the overlap becomes a new Form.",
             ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
             ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
@@ -2345,6 +2359,8 @@ impl ToolState {
             k @ (ToolKind::Subtract
             | ToolKind::Unite
             | ToolKind::Intersect
+            | ToolKind::Trim
+            | ToolKind::Split
             | ToolKind::CutGeometry) => {
                 let Some(e) = s.element else {
                     return ToolEvent::None;

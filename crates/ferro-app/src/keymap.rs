@@ -74,6 +74,8 @@ pub enum Target {
     Unite,
     Intersect,
     OuterShell,
+    Trim,
+    Split,
     CutGeometry,
     /// Join tools (M5-5.2): Revit's `JG` / `UJ`, and `SJ` (free) for
     /// Switch Join Order.
@@ -129,7 +131,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 76] = [
+    pub const ALL: [Target; 78] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -171,6 +173,8 @@ impl Target {
         Target::Unite,
         Target::Intersect,
         Target::OuterShell,
+        Target::Trim,
+        Target::Split,
         Target::CutGeometry,
         Target::JoinGeometry,
         Target::UnjoinGeometry,
@@ -239,6 +243,8 @@ impl Target {
             Target::Unite => ToolKind::Unite,
             Target::Intersect => ToolKind::Intersect,
             Target::OuterShell => ToolKind::OuterShell,
+            Target::Trim => ToolKind::Trim,
+            Target::Split => ToolKind::Split,
             Target::CutGeometry => ToolKind::CutGeometry,
             Target::JoinGeometry => ToolKind::JoinGeometry,
             Target::UnjoinGeometry => ToolKind::UnjoinGeometry,
@@ -405,6 +411,9 @@ const REVIT: &[(&str, Target)] = &[
     ("IN", Target::Intersect),
     // Outer Shell has no SketchUp or Revit code; OS is free.
     ("OS", Target::OuterShell),
+    // SketchUp's Trim and Split have no codes; TM and SP are free.
+    ("TM", Target::Trim),
+    ("SP", Target::Split),
     // Revit's Join / Unjoin Geometry codes; Switch Join Order has no Revit
     // code, SJ is free.
     ("JG", Target::JoinGeometry),

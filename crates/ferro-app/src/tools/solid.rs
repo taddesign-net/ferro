@@ -58,6 +58,13 @@ pub fn solid_command(kind: ToolKind, target: ElementId, other: ElementId) -> Any
             keep_other: false,
         }
         .into(),
+        ToolKind::Trim => SubtractForms {
+            target,
+            cutter: other,
+            keep_cutter: true,
+        }
+        .into(),
+        ToolKind::Split => ferro_core::ops::solid_commands::SplitForms { target, other }.into(),
         ToolKind::CutGeometry => CreateRelationship {
             kind: RelationshipKind::Cut,
             elements: vec![other, target],
