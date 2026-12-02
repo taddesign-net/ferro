@@ -298,6 +298,10 @@ pub fn list() -> Vec<Value> {
             json!({"element": id("Form id"), "face": id("Face id"), "distance": length()}), &["element", "face", "distance"]),
         tool("move_geometry", "Move vertices, edges or faces of a Form (connected faces stretch), e.g. move a top edge sideways to make a sloped roof. Faces must stay flat.",
             json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "vector": point("Displacement")}), &["element", "vector"]),
+        tool("rotate_geometry", "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.geom.degenerate (zero axis, or a face would collapse), ferro.algo.collapse (the solid crosses itself or turns inside out).",
+            json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("A point on the rotation axis"), "axis": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"Axis direction [x, y, z], any length (default [0, 0, 1])"}, "angle": {"type":["number","string"],"description":"Degrees, counter-clockwise about axis"}}), &["element", "center", "angle"]),
+        tool("scale_geometry", "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.geom.degenerate, ferro.algo.collapse.",
+            json!({"element": id("Form id"), "vertices": ids("Vertex ids"), "edges": ids("Edge ids"), "faces": ids("Face ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["element", "center"]),
         tool("scale_elements", "Scale Forms about a centre: factor (uniform) or factors [x, y, z].",
             json!({"elements": ids("Form ids"), "center": point("Centre"), "factor": {"type":"number"}, "factors": {"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}}), &["elements", "center"]),
         tool("erase_edges", "Erase edges of a Form: an edge between faces in one plane merges them; other edges remove their faces.",
@@ -1414,6 +1418,16 @@ pub fn call(
                 norm["position"] = p.clone();
             }
         }
+        // `axis` of `rotate_geometry` is a direction; `mirror_elements` uses
+        // the same key for a line.
+        if name == "rotate_geometry" {
+            if let Some(a) = args.get("axis") {
+                match parse_point(a, "axis") {
+                    Ok(v) => norm["axis"] = v,
+                    Err(m) => return Some(err(m)),
+                }
+            }
+        }
         if let Err(m) = family_values_to_core(session.doc(), name, &mut norm) {
             return Some(err(m));
         }
@@ -1908,6 +1922,91 @@ mod tests {
         .expect("handled")
         .unwrap_err();
         assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
+    }
+
+    /// `rotate_geometry` (degrees, optional axis) tilts the top of a box;
+    /// `scale_geometry` shrinks it to a frustum; bad input fails cleanly.
+    #[test]
+    fn rotate_and_scale_geometry_reshape_a_top_face() {
+        let mut s = session();
+        let make = |s: &mut Session| {
+            let b = ok(
+                s,
+                "create_box",
+                json!({"origin": [0, 0, 0], "width": "4m", "depth": "3m", "height": "1m"}),
+            );
+            let id = b["result"]["element"].clone();
+            let top = ok(s, "get_element", json!({"element": id}))["faces"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["normal"][2].as_f64() == Some(1.0))
+                .unwrap()["face"]
+                .clone();
+            (id, top)
+        };
+        let volume = |s: &mut Session, id: &Value| {
+            ok(s, "get_element", json!({"element": id}))["volume_m3"]
+                .as_f64()
+                .unwrap()
+        };
+        let (a, top) = make(&mut s);
+        let r = ok(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": a, "faces": [top], "center": ["2m", "1.5m", "1m"], "axis": [1, 0, 0], "angle": 10}),
+        );
+        assert_eq!(r["result"]["moved_vertices"], 4, "{r}");
+        let want = 4.0 * 1.5 * (1.0 + 10f64.to_radians().cos());
+        assert!(
+            (volume(&mut s, &a) - want).abs() < 0.01,
+            "{}",
+            volume(&mut s, &a)
+        );
+        ok(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": a, "faces": [top], "center": ["2m", "1.5m", "1m"], "angle": "-10deg"}),
+        );
+
+        let (b, top) = make(&mut s);
+        ok(
+            &mut s,
+            "scale_geometry",
+            json!({"element": b, "faces": [top], "center": ["2m", "1.5m", "1m"], "factor": 0.5}),
+        );
+        assert!(
+            (volume(&mut s, &b) - 7.0).abs() < 0.01,
+            "{}",
+            volume(&mut s, &b)
+        );
+
+        let fail = |s: &mut Session, name: &str, args: Value| {
+            call(s, &ExecContext::user(), name, &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(
+            &mut s,
+            "scale_geometry",
+            json!({"element": b, "faces": [top], "center": [0, 0, 0]}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.ops.invalid_scale", "{e}");
+        let e = fail(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": b, "faces": [top], "center": [0, 0, 0], "axis": [0, 0, 0], "angle": 5}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.geom.degenerate", "{e}");
+        let e = fail(
+            &mut s,
+            "rotate_geometry",
+            json!({"element": b, "center": [0, 0, 0], "angle": 5}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.ops.nothing_selected",
+            "{e}"
+        );
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block

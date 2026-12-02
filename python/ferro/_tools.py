@@ -1827,6 +1827,109 @@ def move_geometry(
     return _call("move_geometry", args)
 
 
+def rotate_geometry(
+    *,
+    element: ElementId,
+    center: Point,
+    angle: Length,
+    axis: Optional[Sequence[float]] = None,
+    edges: Optional[Sequence[int]] = None,
+    faces: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    vertices: Optional[Sequence[int]] = None,
+) -> Dict[str, Any]:
+    """Rotate vertices, edges or faces of a Form about an axis through `center`
+    (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in
+    degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a
+    face bent out of its plane folds into flat pieces joined by soft edges. Returns
+    element, moved_vertices, folded_faces, lineage. Fails with
+    ferro.ops.nothing_selected, ferro.geom.degenerate (zero axis, or a face would
+    collapse), ferro.algo.collapse (the solid crosses itself or turns inside out).
+
+    Args:
+        element: Form id.
+        center: A point on the rotation axis. Point [x, y] or [x, y, z] in millimetres
+            (or strings with units); Z is up.
+        angle: Length: number = millimetres, or a string with units ("3m", "300cm").
+        axis: Axis direction [x, y, z], any length (default [0, 0, 1]). minItems=3.
+            maxItems=3. Optional.
+        edges: Edge ids. Optional.
+        faces: Face ids. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        vertices: Vertex ids. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "center": center, "angle": angle}
+    if axis is not None:
+        args["axis"] = axis
+    if edges is not None:
+        args["edges"] = edges
+    if faces is not None:
+        args["faces"] = faces
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if vertices is not None:
+        args["vertices"] = vertices
+    return _call("rotate_geometry", args)
+
+
+def scale_geometry(
+    *,
+    element: ElementId,
+    center: Point,
+    edges: Optional[Sequence[int]] = None,
+    faces: Optional[Sequence[int]] = None,
+    factor: Optional[float] = None,
+    factors: Optional[Sequence[float]] = None,
+    in_design_option: Optional[Any] = None,
+    vertices: Optional[Sequence[int]] = None,
+) -> Dict[str, Any]:
+    """Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on
+    selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or
+    factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of
+    its plane folds into flat pieces joined by soft edges. Returns element,
+    moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no
+    factor, zero or not finite), ferro.ops.nothing_selected, ferro.geom.degenerate,
+    ferro.algo.collapse.
+
+    Args:
+        element: Form id.
+        center: Centre. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up.
+        edges: Edge ids. Optional.
+        faces: Face ids. Optional.
+        factor: Number. Optional.
+        factors: minItems=3. maxItems=3. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        vertices: Vertex ids. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "center": center}
+    if edges is not None:
+        args["edges"] = edges
+    if faces is not None:
+        args["faces"] = faces
+    if factor is not None:
+        args["factor"] = factor
+    if factors is not None:
+        args["factors"] = factors
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if vertices is not None:
+        args["vertices"] = vertices
+    return _call("scale_geometry", args)
+
+
 def scale_elements(
     *,
     elements: Sequence[ElementId],
@@ -9390,6 +9493,8 @@ TOOL_NAMES = (
     "create_circle",
     "offset_face",
     "move_geometry",
+    "rotate_geometry",
+    "scale_geometry",
     "scale_elements",
     "erase_edges",
     "erase_faces",

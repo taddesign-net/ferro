@@ -3000,6 +3000,148 @@
       "name": "move_geometry"
     },
     {
+      "description": "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.geom.degenerate (zero axis, or a face would collapse), ferro.algo.collapse (the solid crosses itself or turns inside out).",
+      "inputSchema": {
+        "properties": {
+          "angle": {
+            "description": "Degrees, counter-clockwise about axis",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "axis": {
+            "description": "Axis direction [x, y, z], any length (default [0, 0, 1])",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "center": {
+            "description": "A point on the rotation axis [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "edges": {
+            "description": "Edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "faces": {
+            "description": "Face ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "vertices": {
+            "description": "Vertex ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "element",
+          "center",
+          "angle"
+        ],
+        "type": "object"
+      },
+      "name": "rotate_geometry"
+    },
+    {
+      "description": "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.geom.degenerate, ferro.algo.collapse.",
+      "inputSchema": {
+        "properties": {
+          "center": {
+            "description": "Centre [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "edges": {
+            "description": "Edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "faces": {
+            "description": "Face ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "factor": {
+            "type": "number"
+          },
+          "factors": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "vertices": {
+            "description": "Vertex ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "element",
+          "center"
+        ],
+        "type": "object"
+      },
+      "name": "scale_geometry"
+    },
+    {
       "description": "Scale Forms about a centre: factor (uniform) or factors [x, y, z].",
       "inputSchema": {
         "properties": {
