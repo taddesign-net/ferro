@@ -1671,33 +1671,50 @@ def imprint_face(
     *,
     element: ElementId,
     face: ElementId,
-    points: Sequence[Point],
     closed: Optional[bool] = None,
+    curves: Optional[Sequence[Dict[str, Any]]] = None,
     in_design_option: Optional[Any] = None,
+    points: Optional[Sequence[Point]] = None,
+    segments: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Draw on a face of a Form (lines or a closed shape, points on the face plane): the
-    face splits, like drawing on a face in SketchUp. Returns new_faces, ready for
-    push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).
+    """Draw on a face of a Form (lines or a closed shape on the face plane): the face
+    splits, like drawing on a face in SketchUp. Give exactly one of `points` (a
+    polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays
+    one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face
+    (push in to make a pocket, push to the opposite face to cut a hole), and
+    curve_edges. Fails with ferro.geom.loop_not_connected (a gap in `curves`),
+    ferro.geom.short_curve or ferro.geom.degenerate.
 
     Args:
         element: Form id.
         face: Face id.
-        points: List of points [x, y, z] in millimetres. Each: Point on the face.
-            minItems=2.
-        closed: True or False. Optional.
+        closed: points: close the polyline back to the first point. Optional.
+        curves: Exact curves end to end (each end within 0.01 mm of the next start): a
+            line {start, end} or the arc {start, mid, end} through mid.. Each item:
+            {end: Point, mid?: Point, start: Point}. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point on the face.
+            minItems=2. Optional.
+        segments: Facets per full turn for arcs in curves. minimum=3. maximum=360.
+            Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
     """
-    args: Dict[str, Any] = {"element": element, "face": face, "points": points}
+    args: Dict[str, Any] = {"element": element, "face": face}
     if closed is not None:
         args["closed"] = closed
+    if curves is not None:
+        args["curves"] = curves
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if points is not None:
+        args["points"] = points
+    if segments is not None:
+        args["segments"] = segments
     return _call("imprint_face", args)
 
 
