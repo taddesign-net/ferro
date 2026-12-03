@@ -16,8 +16,8 @@ if not CAL:
     DOOR, HEAD = [718, 540], [560, 700]
     START = [{"do": "click_registry", "id": "tab:annotate"}, W(4), {"do": "click_registry", "id": "tags"}, W(6),
              {"do": "assert", "tool_active": "annotation_tag"}]
-    S += START + [{"do": "click", "at": DOOR}, {"do": "wait_idle"}, {"do": "assert", "undo_label": "Annotation tag"}] + shot("01-tag-on-door")
+    S += START + [{"do": "click", "at": DOOR}, {"do": "wait_idle"}, {"do": "assert", "undo_label": "Tag by Category"}] + shot("01-tag-on-door")
     S += START + [{"do": "key", "name": "Tab"}, W(4), {"do": "click", "at": DOOR}, W(4), {"do": "click", "at": HEAD}, {"do": "wait_idle"},
-                  {"do": "assert", "undo_label": "Annotation tag"}] + shot("02-tag-with-leader")
+                  {"do": "assert", "undo_label": "Tag by Category"}] + shot("02-tag-with-leader")
 S += [{"do": "assert", "no_panic": True}, {"do": "quit"}]
 json.dump({"steps": S}, open(sys.argv[1], "w"), indent=1)

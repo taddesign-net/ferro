@@ -1304,7 +1304,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("text_note", "Text", Icon::TextNote, Target::TextNote)
     },
     RegistryEntry {
-        long: "Annotation tag",
+        long: "Tag by Category",
         tip: "Tag by Category: click an element (Tab: with a leader)",
         mcp: &["create_annotation_tag"],
         ..tool("annotation_tag", "Tag", Icon::Tag, Target::AnnotationTag)
