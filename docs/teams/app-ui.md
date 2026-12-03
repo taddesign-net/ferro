@@ -51,6 +51,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - Put model logic in a panel.
 
 ## Lessons
+- M7-21: "Flip hand has no checkbox" did not reproduce on integrate-1203 (both flips draw checkboxes since 7b11180 / 33e2a71), but Bool cells were the only property-grid values without a `prop:<label>` drawn id, so a ui-run script could not find or tick them. Every value cell notes its drawn id; `property_grid_door_and_window_flip_rows_are_checkboxes` pins both flips for a door and a window. The built-in Basic Door is a centred slab, so a hand flip shows nothing on screen until the family draws a hinge side.
 - Wave 4 (owner): "tool layout exactly like Revit, from big icons to stacked icons". The Ribbon is laid out panel by panel in Revit's order with Ferro's own names and icons (no Autodesk assets); narrow windows collapse groups instead of scrolling.
 - M7-17: roof, column, stair, grid, text, dimension, tag and more were built but had no Ribbon button (only the palette), and the Ribbon still said "arrives in milestone 3". Six hand-written lists drifted apart; the command registry (ADR 0022) replaced them and its test fails the build on a function without UI.
 - 4643a7a, af2249d: the UI font lacks some glyphs, which render as boxes. Use a word such as "Edit".
