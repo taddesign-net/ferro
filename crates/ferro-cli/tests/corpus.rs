@@ -180,3 +180,59 @@ fn oracle_quantities() {
     assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(8));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `worksets.json` by hand (ADR 0020): enable (Workset1 first, so default;
+/// levels on Shared Levels and Grids), assign the walls to Façade, hide
+/// Façade in one view, delete Temporary moving its floor to Workset1.
+#[test]
+fn oracle_worksets() {
+    let dir = tmp("oracle-worksets");
+    let f = fingerprint("worksets.json", &dir);
+    let els = f["elements"].as_object().expect("elements");
+    let is_type = |e: &Value| e["body"].as_str().is_some_and(|b| b.ends_with("_type"));
+    let of = |cat: &str| -> Vec<(&String, &Value)> {
+        els.iter().filter(|(_, e)| e["category"] == cat).collect()
+    };
+    let id_of = |name: &str| -> Value {
+        let (k, _) = of("worksets")
+            .into_iter()
+            .find(|(_, e)| e["name"] == name)
+            .unwrap_or_else(|| panic!("workset {name}"));
+        serde_json::json!(k.parse::<u64>().expect("id"))
+    };
+    let names: Vec<&str> = of("worksets")
+        .iter()
+        .map(|(_, e)| e["name"].as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(names.len(), 3, "Temporary is deleted: {names:?}");
+    let (ws1, shared, facade) = (
+        id_of("Workset1"),
+        id_of("Shared Levels and Grids"),
+        id_of("Façade"),
+    );
+    let settings = |id: &Value| els[&id.to_string()]["workset_settings"].clone();
+    assert_eq!(settings(&ws1)["is_default"], true);
+    assert_eq!(settings(&shared)["visible_by_default"], false);
+    assert_eq!(settings(&facade)["visible_by_default"], true);
+    let placed = |cat: &str| -> Vec<Value> {
+        of(cat)
+            .into_iter()
+            .filter(|(_, e)| !is_type(e))
+            .map(|(_, e)| e["workset"].clone())
+            .collect()
+    };
+    assert_eq!(placed("levels"), [shared.clone(), shared.clone()]);
+    assert_eq!(placed("walls"), [facade.clone(), facade.clone()]);
+    assert_eq!(placed("floors"), [ws1], "moved off the deleted workset");
+    for (_, t) in els.iter().filter(|(_, e)| is_type(e)) {
+        assert!(t.get("workset").is_none(), "types take a derived workset");
+    }
+    let views = of("views");
+    assert_eq!(views.len(), 1);
+    assert_eq!(
+        views[0].1["workset_visibility"],
+        serde_json::json!([{"workset": facade, "shown": false}]),
+        "the deleted workset's entry is gone"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
