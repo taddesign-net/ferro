@@ -303,7 +303,25 @@ impl TabViewer for Viewer<'_> {
                 let dim = super::options_bar::dim_now(app);
                 app.dimmed.panels = dim;
                 ui.add_enabled_ui(!dim, |ui| match tab {
-                    DockPanel::Properties => app.properties_ui(ui),
+                    // Revit's palette always shows its scroll bar: a short dock
+                    // never looks cut off.
+                    DockPanel::Properties => {
+                        ui.spacing_mut().scroll = egui::style::ScrollStyle {
+                            bar_width: 8.0,
+                            foreground_color: true,
+                            dormant_handle_opacity: 0.3,
+                            active_handle_opacity: 0.45,
+                            interact_handle_opacity: 0.6,
+                            ..egui::style::ScrollStyle::solid()
+                        };
+                        egui::ScrollArea::vertical()
+                            .id_salt("ferro_properties_scroll")
+                            .auto_shrink(false)
+                            .scroll_bar_visibility(
+                                egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
+                            )
+                            .show(ui, |ui| app.properties_ui(ui));
+                    }
                     DockPanel::Type => super::type_edit::type_panel(app, ui),
                     DockPanel::ProjectBrowser => app.project_browser(ui),
                     _ => app.materials_ui(ui),
@@ -328,7 +346,10 @@ impl TabViewer for Viewer<'_> {
 
     fn scroll_bars(&self, tab: &DockPanel) -> [bool; 2] {
         match tab {
-            DockPanel::Viewport | DockPanel::AiConsole | DockPanel::Messages => [false, false],
+            DockPanel::Viewport
+            | DockPanel::AiConsole
+            | DockPanel::Messages
+            | DockPanel::Properties => [false, false],
             _ => [false, true],
         }
     }

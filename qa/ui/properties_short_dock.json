@@ -1,0 +1,15 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "click", "at": [600, 500]},
+  {"do": "wait_frames", "n": 10},
+  {"do": "assert", "selection_count": 1},
+  {"do": "resize", "size": [1280, 730]},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "01-short-dock-top"},
+  {"do": "scroll", "dy": -3000, "at": [110, 330]},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "02-short-dock-end"}
+ ]
+}
