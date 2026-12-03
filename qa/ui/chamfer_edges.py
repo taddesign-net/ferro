@@ -14,7 +14,7 @@ S = [{"do": "resize", "size": [1400, 900]}, {"do": "key", "name": "Escape"}, W(2
      {"do": "key", "name": "Escape"}, W(2), {"do": "key", "name": "Escape"}, W(2),
      {"do": "assert", "element_count": 2}, {"do": "screenshot", "name": "01-cube"}]
 if EDGES:
-    S += [{"do": "click_registry", "id": "tab:massing"}, W(4),
+    S += [{"do": "click_registry", "id": "tab:modify"}, W(4),
           {"do": "click_registry", "id": "chamfer_edges"}, W(4),
           {"do": "assert", "tool_active": "chamfer_edges"}]
     for p in EDGES:
