@@ -2726,7 +2726,6 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
         Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
-        Stack(&["thicken_faces"]),
     ],
 );
 
@@ -2956,6 +2955,7 @@ pub const RIBBON: &[TabLayout] = &[
                 "Edit",
                 &[
                     Large("push_pull"),
+                    Stack(&["thicken_faces"]),
                     Stack(&["offset", "move", "eraser"]),
                     Stack(&["flip_red", "flip_green", "flip_blue"]),
                 ],
@@ -2974,7 +2974,6 @@ pub const RIBBON: &[TabLayout] = &[
                     Stack(&["subtract", "unite", "intersect"]),
                     Stack(&["trim", "split_forms", "outer_shell"]),
                     Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
-                    Stack(&["thicken_faces"]),
                 ],
             ),
             group(

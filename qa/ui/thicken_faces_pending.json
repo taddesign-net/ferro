@@ -23,10 +23,6 @@
    "n": 4
   },
   {
-   "do": "click_registry",
-   "id": "group:solid"
-  },
-  {
    "do": "wait_frames",
    "n": 6
   },
