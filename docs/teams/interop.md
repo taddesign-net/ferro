@@ -53,6 +53,11 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
   - Doors and windows are no longer `ElementBody::Opening`. Every reader that matched on `Opening` silently lost them: the IFC writer kept `IfcDoor` / `IfcWindow` but dropped their `IfcOpeningElement`, `IfcRelVoidsElement` and `IfcRelFillsElement`. Read doors and windows only through `model::opening::{opening_kind, opening_size}`, and test the void and fill counts, not just the door count. Test fixtures must look up ids (`create_opening` now adds family and type elements, so later ids shift).
 - M5-6.1 (found on `m7/wave5`): after M7-20.4, `create_opening` makes a door `FamilyInstance`, but `ferro-revit` import still matched only `ElementBody::Opening`. Every re-import re-sent the doors as changed, and a door deleted in Revit stayed in Ferro. Read doors and windows through `model::opening::{opening_kind, opening_size}`, never by body. Run `cargo test -p ferro-revit` after any format migration.
 
+- M7-7.13.6 (annotation to IFC and Revit):
+  - Validate with IfcOpenShell both ways: `python -m ifcopenshell.validate f.ifc` and `--rules` (needs `pytest` in the venv). Only `--rules` catches value rules such as `IfcFontWeight.WR1` (`'700'`, never `'bold'`), even where an ADR names the word.
+  - The `IFC4` schema is ADD2 TC1: `IfcCartesianPointList3D` has one attribute. The IFC4.3 `TagList` (`,$`) made every tessellated export fail schema validation (8 errors in a small house) since M3. Validate the whole file, not only the new entities.
+  - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
+
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.
 - [families](families.md): `.ffa`, family instances.

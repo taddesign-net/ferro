@@ -49,5 +49,9 @@ The project references Revit 2025 API reference assemblies from NuGet
       The Revit API cannot create phases, so a Ferro phase missing in Revit
       renames the Revit phase at the same position, or is reported (add it in
       Manage > Phases). Revit → Ferro phases are not imported yet.
+- [x] Annotation (ADR 0016 §7): text note and dimension types, text notes,
+      dimensions from wall / grid / door / window references, tags; each in
+      the plan view of its level (the model needs one). Not run inside Revit yet.
+      Revit → Ferro annotation is not imported yet.
 - [ ] Revit 2024 and older (.NET Framework 4.8)
 - [ ] Roofs, rooms, grids, curved-wall openings, loadable families

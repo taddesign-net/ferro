@@ -3802,6 +3802,13 @@ IFC4 export (D-75, milestone 3): STEP physical file (ISO 10303-21), Reference Vi
 - fn `export_ifc` — Serialise a document as an IFC4 file (primary combination of its design
 - fn `export_ifc_combination` — IFC4 export of the document as seen in a design-option `combination`
 - fn `export_ifc_phase` — IFC4 export of the document as it is in `phase` (`None` = the last
+- fn `export_ifc_with` — [`export_ifc_phase`] with export `options` (view annotation, ADR 0016 §7).
+
+### `ferro_io::ifc::annotation`
+
+IFC for annotation (ADR 0016 §7): text notes, dimensions and tags as `IfcAnnotation`s in their storey, with an `Annotation` representation of `IfcTextLiteralWithExtent`s styled by `IfcTextStyle` and `IfcGeometricCurveSet`s of leaders, dimension and witness lines.
+
+- struct `IfcOptions` — Which annotation an IFC export writes (ADR 0016 §7).
 
 ### `ferro_io::ifc::envelope`
 
@@ -4071,6 +4078,22 @@ Revit link (D-75, milestone 3): everything that decides *how* a Ferro document m
 - fn `ft` — mm → ft.
 - fn `mm` — ft → mm.
 - fn `signature` — Stable 64-bit FNV-1a hash as hex, used for change signatures.
+
+### `ferro_revit::annotation`
+
+Revit link for annotation (ADR 0016 §7): text note types, text notes, dimension types, dimensions and tags as add-in operations. Lengths in feet; text sizes are Revit paper sizes.
+
+- const `MODEL_TEXT_NOT_SENT` — Warning code: a model text note with no plan view to go to (ADR 0016 §7).
+- const `DIMENSION_NOT_SENT` — Warning code: a dimension Revit cannot rebuild from references.
+- const `ANNOTATION_NOT_SENT` — Warning code: a text note or tag in a view Revit does not get yet, or a
+- struct `OpTextNoteType` — A duplicated `TextNoteType` (`TEXT_FONT`, `TEXT_SIZE`,
+- struct `OpLeader` — A leader: its end and optional elbow, feet.
+- struct `OpTextNote` — `TextNote.Create(doc, planViewOfLevel, position, width, text, options)`;
+- struct `OpDimensionType` — A duplicated linear `DimensionType` (`TEXT_FONT`, `TEXT_SIZE`, bold /
+- struct `OpDimensionReference` — One associative reference: a sent element and its anchor.
+- struct `OpDimension` — `doc.Create.NewDimension(planViewOfLevel, line, references)` from the
+- struct `OpAnnotationTag` — `IndependentTag.Create(doc, planViewOfLevel, reference, leader,
+- fn `annotation_ops` — Annotation operations: `(types, annotation, warnings)`. Types go before
 
 ### `ferro_revit::envelope`
 
