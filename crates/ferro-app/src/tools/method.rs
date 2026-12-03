@@ -310,7 +310,9 @@ impl ToolState {
         let work_z = super::mep::work_z(self, level_z).unwrap_or(level_z);
         Some(draw_plane::infer(&PlaneInput {
             planar: self.run.planar,
-            shift_face: None,
+            shift_face: self
+                .shift_face()
+                .map(|f| Plane::from_origin_normal(f.origin, f.n)),
             rule: m.plane_at(pts.len()),
             work_plane: Plane::horizontal(work_z),
             face,
@@ -456,6 +458,15 @@ impl ToolState {
             return ToolEvent::None;
         }
         self.commit(ctx)
+    }
+
+    /// Start the run with `pick` already made (a run drawn on from a `+`
+    /// glyph); nothing commits.
+    pub fn seed_pick(&mut self, pick: Pick) {
+        if self.method().is_some() && self.run.picks.is_empty() {
+            self.run.picks.push(pick);
+            self.refresh_planar();
+        }
     }
 
     /// Add `pick`; a `Fixed` method commits at its count. A pick within

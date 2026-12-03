@@ -266,6 +266,42 @@ fn cmd(tool: &str, args: Value) -> Option<AnyCommand> {
     AnyCommand::from_tool(tool, &args).ok()
 }
 
+/// Narrowest the Phases window gets, in points.
+const PHASE_WINDOW_MIN_WIDTH: f32 = 480.0;
+/// Phase Name column width bounds, in points.
+const PHASE_NAME_WIDTH: (f32, f32) = (120.0, 260.0);
+/// Phase Start / End column width bounds, in points.
+const PHASE_DATE_WIDTH: (f32, f32) = (80.0, 160.0);
+/// Text box margins plus a cursor, added to measured text, in points.
+const PHASE_CELL_PAD: f32 = 16.0;
+/// Hint shown in an empty Start / End box.
+const DATE_HINT: &str = "YYYY-MM-DD";
+
+/// Widths of the Phases window's Name, Start and End columns, in points:
+/// the widest of header, content and date hint as `text_width` measures it,
+/// plus margins, within the column's bounds (longer names scroll in the box).
+fn phase_column_widths(
+    names: &[&str],
+    dates: &[&str],
+    text_width: impl Fn(&str) -> f32,
+) -> [f32; 3] {
+    let widest = |header: &str, items: &[&str]| {
+        items
+            .iter()
+            .map(|s| text_width(s))
+            .fold(text_width(header), f32::max)
+            + PHASE_CELL_PAD
+    };
+    let date = widest(DATE_HINT, dates)
+        .max(text_width("Start") + PHASE_CELL_PAD)
+        .clamp(PHASE_DATE_WIDTH.0, PHASE_DATE_WIDTH.1);
+    [
+        widest("Name", names).clamp(PHASE_NAME_WIDTH.0, PHASE_NAME_WIDTH.1),
+        date,
+        date,
+    ]
+}
+
 impl FerroApp {
     /// Draw the open manage windows.
     pub(crate) fn manage_windows(&mut self, ctx: &egui::Context) {
@@ -294,8 +330,24 @@ impl FerroApp {
         crate::ui::windows::centred(egui::Window::new("Phases"), ctx)
             .open(&mut open)
             .resizable(true)
-            .default_width(560.0)
+            .min_width(PHASE_WINDOW_MIN_WIDTH)
             .show(ctx, |ui| {
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let painter = ui.painter().clone();
+                let measure = |s: &str| {
+                    painter
+                        .layout_no_wrap(s.to_string(), font.clone(), egui::Color32::WHITE)
+                        .size()
+                        .x
+                };
+                let names: Vec<&str> = phases.iter().map(|p| p.1.as_str()).collect();
+                let dates: Vec<&str> = phases
+                    .iter()
+                    .flat_map(|p| [p.2.as_deref(), p.3.as_deref()])
+                    .flatten()
+                    .collect();
+                let widths = phase_column_widths(&names, &dates, measure);
+                let row_h = ui.spacing().interact_size.y;
                 ui.label(
                     RichText::new("Phases in construction order. A phase in use is deleted by merging it into the one before or after it.")
                         .weak(),
@@ -305,27 +357,31 @@ impl FerroApp {
                     .striped(true)
                     .show(ui, |ui| {
                         for h in ["#", "Name", "Start", "End", "Order", ""] {
-                            ui.label(RichText::new(h).strong());
+                            ui.label(RichText::new(h).font(crate::theme::typography::strong()));
                         }
                         ui.end_row();
                         let n = phases.len();
                         for (i, (id, name, start, end)) in phases.iter().enumerate() {
                             ui.label((i + 1).to_string());
                             for (field, current, width) in [
-                                (0u8, name.clone(), 160.0),
-                                (1, start.clone().unwrap_or_default(), 90.0),
-                                (2, end.clone().unwrap_or_default(), 90.0),
+                                (0u8, name.clone(), widths[0]),
+                                (1, start.clone().unwrap_or_default(), widths[1]),
+                                (2, end.clone().unwrap_or_default(), widths[2]),
                             ] {
                                 let buf = self
                                     .manage
                                     .phase_edits
                                     .entry((*id, field))
                                     .or_insert_with(|| current.clone());
-                                let r = ui.add(
+                                let cut = measure(buf) + PHASE_CELL_PAD > width;
+                                let mut r = ui.add_sized(
+                                    [width, row_h],
                                     egui::TextEdit::singleline(buf)
-                                        .desired_width(width)
-                                        .hint_text(if field == 0 { "" } else { "YYYY-MM-DD" }),
+                                        .hint_text(if field == 0 { "" } else { DATE_HINT }),
                                 );
+                                if cut && !r.has_focus() {
+                                    r = r.on_hover_text(current.as_str());
+                                }
                                 if r.lost_focus() {
                                     let typed = buf.trim().to_string();
                                     self.manage.phase_edits.remove(&(*id, field));
@@ -434,7 +490,7 @@ impl FerroApp {
                     .striped(true)
                     .show(ui, |ui| {
                         for h in ["Key", "Data type", "Group", "Binding", "Description"] {
-                            ui.label(RichText::new(h).strong());
+                            ui.label(RichText::new(h).font(crate::theme::typography::strong()));
                         }
                         ui.end_row();
                         if defs.is_empty() {
@@ -466,7 +522,7 @@ impl FerroApp {
                         }
                     });
                 ui.separator();
-                ui.label(RichText::new("New parameter").strong());
+                ui.label(RichText::new("New parameter").font(crate::theme::typography::strong()));
                 let draft = &mut self.manage.new_param;
                 egui::Grid::new("ferro_new_parameter")
                     .num_columns(2)
@@ -567,7 +623,7 @@ impl FerroApp {
                     }) {
                         if last != Some(it.source) {
                             ui.add_space(4.0);
-                            ui.label(RichText::new(it.source.label()).strong());
+                            ui.label(RichText::new(it.source.label()).font(crate::theme::typography::strong()));
                             last = Some(it.source);
                         }
                         ui.horizontal(|ui| {
@@ -594,7 +650,7 @@ impl FerroApp {
                                 painter.line_segment([at(*a), at(*b)], Stroke::new(1.0, theme_ink));
                             }
                             ui.vertical(|ui| {
-                                ui.label(RichText::new(&it.name).strong());
+                                ui.label(RichText::new(&it.name).font(crate::theme::typography::strong()));
                                 ui.label(
                                     RichText::new(format!(
                                         "{} · {} type(s)",
@@ -873,6 +929,36 @@ mod tests {
             .unwrap_or_else(|| panic!("{t:?}"));
             exec(&mut s, c);
         }
+    }
+
+    /// Seven points per character, like a body font.
+    fn seven_per_char(s: &str) -> f32 {
+        s.chars().count() as f32 * 7.0
+    }
+
+    #[test]
+    fn phase_columns_fit_their_content_within_bounds() {
+        let [name, start, end] = phase_column_widths(&[], &[], seven_per_char);
+        assert!(
+            (name - PHASE_NAME_WIDTH.0).abs() < 1e-3,
+            "empty list: minimum"
+        );
+        assert!(start >= seven_per_char(DATE_HINT) + PHASE_CELL_PAD - 1e-3);
+        assert!((start - end).abs() < 1e-3);
+
+        let [name, ..] =
+            phase_column_widths(&["Existing", "New Construction"], &[], seven_per_char);
+        assert!(name >= seven_per_char("New Construction") + PHASE_CELL_PAD - 1e-3);
+
+        let long = "x".repeat(60);
+        let [name, ..] = phase_column_widths(&[long.as_str()], &[], seven_per_char);
+        assert!(
+            (name - PHASE_NAME_WIDTH.1).abs() < 1e-3,
+            "60 characters: maximum"
+        );
+
+        let [w, ..] = phase_column_widths(&["Existing"], &["2026-12-02"], |_| 0.0);
+        assert!(w >= PHASE_NAME_WIDTH.0, "never under the minimum");
     }
 
     #[test]

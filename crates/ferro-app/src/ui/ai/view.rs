@@ -253,6 +253,9 @@ pub(super) fn scrollback(app: &mut FerroApp, ui: &mut egui::Ui, actions: &mut Ve
             super::setup::frame(ui, |ui| super::setup::show(app, ui, actions));
         }
         ui.add_space(6.0);
+        if std::mem::take(&mut app.console.scroll_bottom) {
+            ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+        }
     });
 }
 

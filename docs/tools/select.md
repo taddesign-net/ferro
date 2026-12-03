@@ -41,6 +41,13 @@ corner → back (`tools::sub::candidates`); the prompt names it.
 - Esc: end the running command; then clear the sub-selection, then leave
   editing, then clear the selection. Esc twice always clears it.
 - Ctrl+A selects every element with geometry (outside editing).
+- Select by type in editing (ADR 0030 amendment 3 §10): *Faces*, *Edges*,
+  *Corners* (Modify tab and contextual tab group *Select by type*, shown while
+  editing; also the viewport's right-click menu). With nothing sub-selected:
+  every one of that kind; with some of that kind: only those; otherwise
+  the ones touching the sub-selection (a face's edges and corners, a
+  corner's edges and faces). `tools::sub::of_kind`. Select by material
+  waits for per-face materials (M6-3.1).
 
 ## Typed values (VCB)
 None. A typed letter opens type-to-search.
@@ -78,7 +85,7 @@ Highlight, window / crossing rectangle; edit handles on the selection
 ## Tests / acceptance
 `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored`;
 `ux_commands_end_after_one_use_and_esc`; M7-24.4: `ux_tab_cycles_face_edge_vertex`,
-`ux_ctrl_click_adds_sub_element`, `ux_arrow_locks_xyz`,
+`ux_ctrl_click_adds_sub_element`, M7-24.13: `ux_select_by_type_in_editing`, `select_by_type_takes_all_keeps_or_touches`, `qa/ui/select_by_type.json`; `ux_arrow_locks_xyz`,
 `ux_move_edge_along_its_own_axis`, `ux_double_click_wall_enters_element_editing`,
 `ux_edit_type_button_enters_type_editing`, `ux_wall_corner_by_tab_then_move`;
 `tools::sub` unit tests; script `qa/ui/sub_element_wall.json`.

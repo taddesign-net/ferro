@@ -160,6 +160,35 @@ impl<'a> Transaction<'a> {
         Ok(new)
     }
 
+    /// Move an element to another level (Revit Base Constraint / Level): its
+    /// offsets are kept, so it moves by the difference in elevation.
+    ///
+    /// Fails with `ferro.model.not_found`, `ferro.model.not_a_level`, or
+    /// `ferro.model.level_from_host` when the element takes its level from
+    /// a host (a hosted railing, a wall foundation).
+    pub fn set_level(&mut self, id: ElementId, level: ElementId) -> Result<(), CommandError> {
+        let e = self.element(id)?;
+        if let Some(h) = e.host_id {
+            return Err(CommandError::new(
+                "ferro.model.level_from_host",
+                format!("{} takes its level from its host; move the host", e.label()),
+            )
+            .on(id)
+            .on(h));
+        }
+        if self.element(level)?.as_level().is_none() {
+            return Err(CommandError::new(
+                "ferro.model.not_a_level",
+                format!("{level} is not a level"),
+            )
+            .on(level));
+        }
+        self.modify(id, |e| {
+            e.level_id = Some(level);
+            Ok(())
+        })
+    }
+
     /// Modify an element in place.
     pub fn modify<R>(
         &mut self,

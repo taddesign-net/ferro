@@ -1671,33 +1671,51 @@ def imprint_face(
     *,
     element: ElementId,
     face: ElementId,
-    points: Sequence[Point],
     closed: Optional[bool] = None,
+    curves: Optional[Sequence[Dict[str, Any]]] = None,
     in_design_option: Optional[Any] = None,
+    points: Optional[Sequence[Point]] = None,
+    segments: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Draw on a face of a Form (lines or a closed shape, points on the face plane): the
-    face splits, like drawing on a face in SketchUp. Returns new_faces, ready for
-    push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).
+    """Draw on a face of a Form (lines or a closed shape on the face plane): the face
+    splits, like drawing on a face in SketchUp. Give exactly one of `points` (a
+    polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays
+    one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face
+    (push in to make a pocket, push to the opposite face to cut a hole), and
+    curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end,
+    mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or
+    ferro.geom.degenerate.
 
     Args:
         element: Form id.
         face: Face id.
-        points: List of points [x, y, z] in millimetres. Each: Point on the face.
-            minItems=2.
-        closed: True or False. Optional.
+        closed: points: close the polyline back to the first point. Optional.
+        curves: Exact curves end to end (each end within 0.01 mm of the next start): a
+            line {start, end} or the arc {start, mid, end} through mid.. Each item:
+            {end: Point, mid?: Point, start: Point}. Optional.
         in_design_option: Where the change lands: a design option id (the change goes
             into that option's layer), or "shared" for the shared model. Omitted (or
             null): the option the user is editing in the Ferro app, else the shared
             model. Optional.
+        points: List of points [x, y, z] in millimetres. Each: Point on the face.
+            minItems=2. Optional.
+        segments: Facets per full turn for arcs in curves. minimum=3. maximum=360.
+            Optional.
 
     Returns:
         The tool's JSON body. Raises FerroError on failure.
     """
-    args: Dict[str, Any] = {"element": element, "face": face, "points": points}
+    args: Dict[str, Any] = {"element": element, "face": face}
     if closed is not None:
         args["closed"] = closed
+    if curves is not None:
+        args["curves"] = curves
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
+    if points is not None:
+        args["points"] = points
+    if segments is not None:
+        args["segments"] = segments
     return _call("imprint_face", args)
 
 
@@ -1797,8 +1815,13 @@ def move_geometry(
     in_design_option: Optional[Any] = None,
     vertices: Optional[Sequence[int]] = None,
 ) -> Dict[str, Any]:
-    """Move vertices, edges or faces of a Form (connected faces stretch), e.g. move a
-    top edge sideways to make a sloped roof. Faces must stay flat.
+    """Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a
+    sloped roof. Connected faces stretch; a face bent out of its plane folds into flat
+    pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage.
+    Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
+    ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face
+    with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would
+    cross itself), ferro.algo.collapse (the solid turns inside out).
 
     Args:
         element: Form id.
@@ -1825,6 +1848,115 @@ def move_geometry(
     if vertices is not None:
         args["vertices"] = vertices
     return _call("move_geometry", args)
+
+
+def rotate_geometry(
+    *,
+    element: ElementId,
+    center: Point,
+    angle: Length,
+    axis: Optional[Sequence[float]] = None,
+    edges: Optional[Sequence[int]] = None,
+    faces: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    vertices: Optional[Sequence[int]] = None,
+) -> Dict[str, Any]:
+    """Rotate vertices, edges or faces of a Form about an axis through `center`
+    (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in
+    degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a
+    face bent out of its plane folds into flat pieces joined by soft edges. Returns
+    element, moved_vertices, folded_faces, lineage. Fails with
+    ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form,
+    ferro.geom.degenerate (a face would collapse; an axis without length),
+    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
+    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
+    (the solid turns inside out).
+
+    Args:
+        element: Form id.
+        center: A point on the rotation axis. Point [x, y] or [x, y, z] in millimetres
+            (or strings with units); Z is up.
+        angle: Length: number = millimetres, or a string with units ("3m", "300cm").
+        axis: Axis direction [x, y, z], any length (default [0, 0, 1]). minItems=3.
+            maxItems=3. Optional.
+        edges: Edge ids. Optional.
+        faces: Face ids. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        vertices: Vertex ids. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "center": center, "angle": angle}
+    if axis is not None:
+        args["axis"] = axis
+    if edges is not None:
+        args["edges"] = edges
+    if faces is not None:
+        args["faces"] = faces
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if vertices is not None:
+        args["vertices"] = vertices
+    return _call("rotate_geometry", args)
+
+
+def scale_geometry(
+    *,
+    element: ElementId,
+    center: Point,
+    edges: Optional[Sequence[int]] = None,
+    faces: Optional[Sequence[int]] = None,
+    factor: Optional[float] = None,
+    factors: Optional[Sequence[float]] = None,
+    in_design_option: Optional[Any] = None,
+    vertices: Optional[Sequence[int]] = None,
+) -> Dict[str, Any]:
+    """Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on
+    selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or
+    factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of
+    its plane folds into flat pieces joined by soft edges. Returns element,
+    moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no
+    factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found,
+    ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse),
+    ferro.geom.not_planar (a bent face with holes, or a curved face bent),
+    ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse
+    (the solid turns inside out).
+
+    Args:
+        element: Form id.
+        center: Centre. Point [x, y] or [x, y, z] in millimetres (or strings with
+            units); Z is up.
+        edges: Edge ids. Optional.
+        faces: Face ids. Optional.
+        factor: Number. Optional.
+        factors: minItems=3. maxItems=3. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        vertices: Vertex ids. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "center": center}
+    if edges is not None:
+        args["edges"] = edges
+    if faces is not None:
+        args["faces"] = faces
+    if factor is not None:
+        args["factor"] = factor
+    if factors is not None:
+        args["factors"] = factors
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if vertices is not None:
+        args["vertices"] = vertices
+    return _call("scale_geometry", args)
 
 
 def scale_elements(
@@ -2011,6 +2143,76 @@ def intersect_forms(
     if keep_other is not None:
         args["keep_other"] = keep_other
     return _call("intersect_forms", args)
+
+
+def outer_shell(
+    *,
+    target: int,
+    in_design_option: Optional[Any] = None,
+    keep_other: Optional[bool] = None,
+    other: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the
+    target becomes the outer skin of target plus other; without it, the target alone is
+    cleaned. Void shells and solids inside a void are dropped. Closed solids with flat
+    faces only. The other Form is deleted unless keep_other is true. Faces of the target
+    that survive keep their ids; returns element, other_deleted, lineage and faces as
+    unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form,
+    ferro.kernel.unavailable (with other only) or the kernel's codes.
+
+    Args:
+        target: Form to keep the outer shell of.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        keep_other: Keep the other Form (default false: it is deleted). Optional.
+        other: Optional Form to add first. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"target": target}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if keep_other is not None:
+        args["keep_other"] = keep_other
+    if other is not None:
+        args["other"] = other
+    return _call("outer_shell", args)
+
+
+def split_forms(
+    *,
+    target: int,
+    other: int,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Split two overlapping Forms into three (SketchUp Split): the target becomes
+    target minus other, the other becomes other minus target, and a new Form holds the
+    common part (with the target's category, level, phase, workset, design option and
+    material). A side piece that comes out empty deletes its element. Closed solids with
+    flat faces only. Returns element (target), other, common (the new Form), deleted
+    (ids of empty pieces removed) and lineage {element, common, other} (target and
+    common in the target's face ids, other in its own; null for a deleted piece). Fails
+    with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element,
+    ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.
+
+    Args:
+        target: Form to split.
+        other: Form it overlaps.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"target": target, "other": other}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("split_forms", args)
 
 
 def create_workset(
@@ -9390,12 +9592,16 @@ TOOL_NAMES = (
     "create_circle",
     "offset_face",
     "move_geometry",
+    "rotate_geometry",
+    "scale_geometry",
     "scale_elements",
     "erase_edges",
     "erase_faces",
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
+    "outer_shell",
+    "split_forms",
     "create_workset",
     "set_workset",
     "delete_workset",

@@ -51,6 +51,23 @@ against the cited standard before release. Each family ships its types as a type
 - **Host and category:** chosen from the template; the opening cut for hosted families is a void `Form`.
 - **Save:** `.ffa`; reload into the project updates all instances in one `Transaction`.
 
+## Family freeform editing (ADR 0030 §1, M7-24.15)
+
+The core half of owner decision D1. The UI (warning dialog, editing, Finish) is M7-24.16.
+
+- **Convert:** `set_geometry_source {element: <instance>, source: "direct"}` makes the instance's family **Direct** in one undo step. `family::make_direct` regenerates the family for that instance's values at fine detail. Its solids become one fixed form, `Direct`, and a `forms` host cut becomes one fixed void, `Direct cut`. Reference planes keep their positions as constants, so a rectangle host cut still cuts. `version` goes up by one.
+- **Dropped:** parameters read by forms or planes, and the parameters their formulas read. They leave the definition, the catalog and every type and instance (`ferro.family.parameter_dropped`).
+- **Kept:** the `uid`, name, category, host, mappings, data parameters, `ferro.family.offset` and `ferro.family.material`, and parameters that MEP connectors read. Every instance stays a `FamilyInstance` of the same family and type. A family with voids needs the kernel, so its voids are never lost silently.
+- **Already Direct:** `is_direct()` is true when every form is fixed. Converting again changes nothing.
+- **Finish:** since ADR 0030 amendment 3 §11, Finish only leaves editing, because each Form command already saved its edit. `def.with_direct_body(body)` puts in edited solids (family frame, mm) and raises `version`. `direct_body()` gives the solids.
+- **Edit through an instance (M7-24.25.1):** the Form commands take an instance of a Direct family as `element`:
+  - `family_instance::direct_family_of(doc, instance)` gives the family. It fails with `ferro.family.not_a_family`, or with `ferro.family.not_direct` when the family is not Direct.
+  - Picks and vectors go to the family frame with `FamilyInstance::to_family_point` / `to_family_vector`. Results come back with `to_model_point` / `to_model_vector`. The map covers placement, rotation, up, flips and the host offset, from the placement last regenerated, and it is rigid.
+  - Face and edge ids need no map: a Direct family's instance body is the `Direct` form's body, placed, so its ids are the form's. `def.direct_face(id)` / `def.direct_edge(id)` check that an id exists.
+  - `def.edit_direct(|body| ...)` runs the edit on a copy of the form body. It returns the new definition (`version` raised) and the edit's result.
+  - The command then writes the new definition to the family element in its own transaction. Every instance regenerates at commit, in one undo step per command.
+- **Warning count:** `family_instance::instances_of(doc, family)` lists the instances of every type of the family.
+
 ## Library loading (M7-7.3.12)
 
 `ferro-io` (`library.rs`) scans the library; `ferro-core` never does IO.

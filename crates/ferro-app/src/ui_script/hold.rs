@@ -1,6 +1,7 @@
 //! A mouse button a script holds across steps (ADR 0023 amendment 2):
 //! `press`, then `move` drags and `key` / `text` reach the tool while held,
-//! then `release`.
+//! then `release`. Modifier keys a script holds (`hold` ... `unhold`) stay
+//! down across steps the same way.
 
 use super::step::{Frames, DRAG_STEPS};
 use eframe::egui::{Event, Modifiers, PointerButton, Pos2};
@@ -13,17 +14,60 @@ pub struct Held {
     pub step: usize,
 }
 
-/// The script's pointer: its last position and the held button, if any.
+/// The script's pointer: its last position, the held button and the held
+/// modifier keys (with the `hold` step's number), if any.
 #[derive(Debug, Default)]
 pub struct Hold {
     pointer: Option<Pos2>,
     held: Option<Held>,
+    keys: Option<(Modifiers, usize)>,
 }
 
 impl Hold {
     /// The held button, if any.
     pub fn held(&self) -> Option<Held> {
         self.held
+    }
+
+    /// Step `step` holds modifiers `m` down until `unhold`.
+    pub fn hold_keys(&mut self, step: usize, m: Modifiers) -> Result<Frames, String> {
+        if let Some((_, at)) = self.keys {
+            return Err(format!(
+                "keys are still held since step {at}: `unhold` first"
+            ));
+        }
+        if m.is_none() {
+            return Err("`hold` needs `mods`, e.g. [\"shift\"]".into());
+        }
+        self.keys = Some((m, step));
+        Ok(vec![vec![Event::ModifiersChanged(m)]])
+    }
+
+    /// Let go of the held modifier keys (a held button keeps its own).
+    pub fn unhold_keys(&mut self) -> Result<Frames, String> {
+        if self.keys.take().is_none() {
+            return Err("no keys are held".into());
+        }
+        let m = self.held.map_or(Modifiers::NONE, |h| h.mods);
+        Ok(vec![vec![Event::ModifiersChanged(m)]])
+    }
+
+    /// `frames` with the held modifier keys added to every button, key and
+    /// modifier event, so a step's own modifiers never let go of them.
+    pub fn with_keys(&self, mut frames: Frames) -> Frames {
+        let Some((k, _)) = self.keys else {
+            return frames;
+        };
+        for e in frames.iter_mut().flatten() {
+            match e {
+                Event::PointerButton { modifiers, .. } | Event::Key { modifiers, .. } => {
+                    *modifiers |= k
+                }
+                Event::ModifiersChanged(m) => *m |= k,
+                _ => {}
+            }
+        }
+        frames
     }
 
     /// Record where `frames` leave the pointer.
@@ -160,6 +204,17 @@ impl Hold {
             format!(
                 "{:?} pressed at step {} is still held at the end",
                 h.button, h.step
+            )
+        })
+    }
+
+    /// The failure when the script ends with modifier keys held, and the
+    /// `hold` step's number.
+    pub fn left_keys(&self) -> Option<(String, usize)> {
+        self.keys.map(|(m, at)| {
+            (
+                format!("{m:?} held at step {at} is still held at the end"),
+                at,
             )
         })
     }

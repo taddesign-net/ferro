@@ -1,5 +1,6 @@
 //! Ferro → Revit: the operations that make a Revit model match a document.
 
+use crate::parameters::PARAMETER_UID_PREFIX;
 use crate::{ft, signature};
 use ferro_core::algo::body_mesh;
 use ferro_core::geom::Curve;
@@ -86,6 +87,24 @@ pub enum RevitOp {
         thermal: Option<ThermalAsset>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         physical: Option<PhysicalAsset>,
+    },
+    /// Create or update a project shared parameter (GUID `guid`, named
+    /// `name`) and bind it to `categories` (`BuiltInCategory` names) under
+    /// the `GroupTypeId` member `group` (`"Phasing"`, `"Construction"`,
+    /// `"Graphics"`, `"Text"`, `"Mechanical"`…). `spec` is the `SpecTypeId`
+    /// member, nested classes dotted (`"Length"`, `"String.Text"`);
+    /// `binding` is `"instance"` or `"type"`. Never deleted by a plan.
+    ParameterDefinition {
+        uid: String,
+        signature: String,
+        guid: String,
+        name: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        description: String,
+        spec: String,
+        group: String,
+        binding: String,
+        categories: Vec<String>,
     },
     Level {
         uid: String,
@@ -451,6 +470,7 @@ impl RevitOp {
             RevitOp::Delete { ferro_uid, .. } => ferro_uid,
             RevitOp::Warning { .. } => "",
             RevitOp::Material { uid, .. }
+            | RevitOp::ParameterDefinition { uid, .. }
             | RevitOp::Level { uid, .. }
             | RevitOp::WallType { uid, .. }
             | RevitOp::FloorType { uid, .. }
@@ -482,6 +502,7 @@ impl RevitOp {
         match self {
             RevitOp::Delete { .. } | RevitOp::Warning { .. } => None,
             RevitOp::Material { signature, .. }
+            | RevitOp::ParameterDefinition { signature, .. }
             | RevitOp::Level { signature, .. }
             | RevitOp::WallType { signature, .. }
             | RevitOp::FloorType { signature, .. }
@@ -521,10 +542,11 @@ impl RevitOp {
         self
     }
 
-    fn signature(&self) -> &str {
+    pub(crate) fn signature(&self) -> &str {
         match self {
             RevitOp::Delete { .. } | RevitOp::Warning { .. } => "",
             RevitOp::Material { signature, .. }
+            | RevitOp::ParameterDefinition { signature, .. }
             | RevitOp::Level { signature, .. }
             | RevitOp::WallType { signature, .. }
             | RevitOp::FloorType { signature, .. }
@@ -776,6 +798,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     };
 
     let mut groups: [Vec<RevitOp>; 8] = Default::default();
+    let mut categories = crate::parameters::CategoriesByKey::new();
     groups[0].extend(site_location_op(doc));
     if needs_default_level {
         groups[1].push(RevitOp::Level {
@@ -1297,8 +1320,16 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 )
             }
         };
+        for key in e.params.keys() {
+            categories
+                .entry(key.clone())
+                .or_default()
+                .insert(e.category.revit_builtin());
+        }
         groups[group].push(op);
     }
+    // Shared parameters before the elements that carry their values.
+    groups[0].extend(crate::parameters::parameter_ops(doc, &categories));
     // Join rows (M5-5.2), after every element they name.
     let (joins, join_not_sent) = join_ops(doc);
     groups[7] = joins;
@@ -1326,7 +1357,10 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         }
     }
     for rec in &state.elements {
-        if !present.contains(&rec.ferro_uid) && rec.ferro_uid != SITE_LOCATION_UID {
+        if !present.contains(&rec.ferro_uid)
+            && rec.ferro_uid != SITE_LOCATION_UID
+            && !rec.ferro_uid.starts_with(PARAMETER_UID_PREFIX)
+        {
             out.push(RevitOp::Delete {
                 ferro_uid: rec.ferro_uid.clone(),
                 unique_id: rec.unique_id.clone(),
@@ -1729,7 +1763,7 @@ mod tests {
         let kinds: Vec<&str> = ops
             .iter()
             .map(|o| match o {
-                RevitOp::Material { .. } => "material",
+                RevitOp::Material { .. } | RevitOp::ParameterDefinition { .. } => "material",
                 RevitOp::Level { .. } => "level",
                 RevitOp::WallType { .. } => "wall_type",
                 RevitOp::FloorType { .. } => "floor_type",

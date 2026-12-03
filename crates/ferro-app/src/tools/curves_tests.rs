@@ -131,6 +131,7 @@ fn describe(ev: &ToolEvent) -> String {
         ToolEvent::Section(_) => "Section".into(),
         ToolEvent::SetMaterial(_) => "SetMaterial".into(),
         ToolEvent::Axes(_) => "Axes".into(),
+        ToolEvent::Amend(c) => format!("Amend({})", c.name()),
     }
 }
 

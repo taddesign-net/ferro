@@ -274,6 +274,28 @@ impl crate::algo::Kernel for DisjointKernel {
     fn name(&self) -> &'static str {
         "disjoint-test"
     }
+    fn split(
+        &self,
+        a: &Body,
+        b: &Body,
+    ) -> Result<[Option<crate::algo::KernelResult>; 3], crate::algo::KernelError> {
+        use crate::algo::{BooleanOp, KernelError};
+        if Self::holds(a, b) {
+            // a − b is `a` with a void, a ∩ b is `b`, b − a is empty.
+            let common = self.boolean(BooleanOp::Intersection, a, b)?;
+            return Ok([Some(Self::hollowed(a, b)?), Some(common), None]);
+        }
+        let piece = |op, x: &Body, y: &Body| match self.boolean(op, x, y) {
+            Ok(r) => Ok(Some(r)),
+            Err(e) if e.code == KernelError::EMPTY_RESULT => Ok(None),
+            Err(e) => Err(e),
+        };
+        Ok([
+            piece(BooleanOp::Difference, a, b)?,
+            piece(BooleanOp::Intersection, a, b)?,
+            piece(BooleanOp::Difference, b, a)?,
+        ])
+    }
     fn boolean(
         &self,
         op: crate::algo::BooleanOp,
@@ -379,6 +401,63 @@ impl crate::algo::Kernel for DisjointKernel {
                 })
             }
         }
+    }
+}
+
+impl DisjointKernel {
+    /// A box `a` with `b` strictly inside it.
+    fn holds(a: &Body, b: &Body) -> bool {
+        match (a.bounding_box(), b.bounding_box()) {
+            (Some(ba), Some(bb)) => {
+                a.face_count() == 6
+                    && ba.min.x < bb.min.x
+                    && ba.min.y < bb.min.y
+                    && ba.min.z < bb.min.z
+                    && ba.max.x > bb.max.x
+                    && ba.max.y > bb.max.y
+                    && ba.max.z > bb.max.z
+            }
+            _ => false,
+        }
+    }
+
+    /// `a` with `b` as an inner void (`b`'s faces reversed, new ids).
+    fn hollowed(a: &Body, b: &Body) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::{FaceSource, KernelError, KernelResult};
+        let mut out = a.clone();
+        let map: std::collections::BTreeMap<_, _> =
+            b.vertices().map(|(v, p)| (v, out.add_vertex(p))).collect();
+        let mut specs = out.face_specs();
+        for sp in b.face_specs() {
+            specs.push(crate::topo::FaceSpec {
+                id: None,
+                outer: sp.outer.iter().rev().map(|v| map[v]).collect(),
+                holes: Vec::new(),
+                surface: sp.surface,
+                smooth_group: None,
+            });
+        }
+        let verts = out.vertex_map();
+        out.rebuild(verts, specs)
+            .map_err(|e| KernelError::new(KernelError::FAILED, e.to_string()))?;
+        Ok(KernelResult {
+            faces: out
+                .face_ids()
+                .map(|f| {
+                    let src = if a.face(f).is_ok() {
+                        vec![FaceSource::FromA(f)]
+                    } else {
+                        vec![]
+                    };
+                    (f, src)
+                })
+                .collect(),
+            lineage: crate::topo::Lineage {
+                kept: a.face_ids().collect(),
+                ..Default::default()
+            },
+            body: out,
+        })
     }
 }
 

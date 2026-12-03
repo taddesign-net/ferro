@@ -15,6 +15,7 @@ use super::ribbon::RibbonTab;
 use super::tool_strip;
 use crate::app::FerroApp;
 use crate::app_settings::OrbitStyle;
+use crate::camera::CameraTool;
 use crate::keymap::{KeyScheme, Target};
 use eframe::egui;
 use ferro_core::model::DisplayStyle;
@@ -111,6 +112,13 @@ pub enum AppCommand {
     FlipAlong(u8),
     /// *Reset Axes*: the active view's axis frame back to the model axes.
     ResetAxes,
+    /// A SketchUp camera tool (ADR 0030 §8).
+    Camera(CameraTool),
+    /// *Previous*: the view before the last orbit, pan, zoom or camera tool.
+    PreviousView,
+    /// Select by type in editing: faces (0), edges (1) or corners (2) of
+    /// the edited element (ADR 0030 amendment 3 §10).
+    SelectSub(u8),
 }
 
 /// The selected MEP curves, in id order.
@@ -210,6 +218,9 @@ impl AppCommand {
             C::Marketplace => 47,
             C::FlipAlong(_) => 48,
             C::ResetAxes => 49,
+            C::Camera(_) => 50,
+            C::PreviousView => 51,
+            C::SelectSub(_) => 52,
         }
     }
 
@@ -262,6 +273,7 @@ impl AppCommand {
             C::ProjectParameters,
             C::Marketplace,
             C::ResetAxes,
+            C::PreviousView,
         ];
         v.extend(
             [
@@ -286,6 +298,16 @@ impl AppCommand {
             .map(C::Renovate),
         );
         v.extend([0, 1, 2].map(C::FlipAlong));
+        v.extend(
+            [
+                CameraTool::ZoomWindow,
+                CameraTool::PositionCamera,
+                CameraTool::Walk,
+                CameraTool::LookAround,
+            ]
+            .map(C::Camera),
+        );
+        v.extend([0, 1, 2].map(C::SelectSub));
         v
     }
 
@@ -303,6 +325,10 @@ impl AppCommand {
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
+            C::SelectSub(_) => ok_if(
+                app.sub_editing().is_some(),
+                "Edit an element first (double-click it)",
+            ),
             C::ClearSection => ok_if(
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
@@ -313,6 +339,8 @@ impl AppCommand {
             ),
             C::CloseInactiveViews => ok_if(app.view_tabs().len() > 1, "Only one view is open"),
             C::TagAll => ok_if(app.active_view().is_some(), "Open a view first"),
+            C::Parallel => app.projection_locked().map_or(Ok(()), Err),
+            C::PreviousView => ok_if(app.camera_tools.has_previous(), "No earlier view"),
             _ => Ok(()),
         }
     }
@@ -329,6 +357,7 @@ impl AppCommand {
             C::DisplayStyle(s) => app.display_style() == s,
             C::Orbit(s) => app.settings.orbit_style == s,
             C::KeyScheme(s) => app.keymap.scheme == s,
+            C::Camera(t) => app.camera_tools.tool == Some(t),
             _ => false,
         }
     }
@@ -590,6 +619,7 @@ pub fn invoke(app: &mut FerroApp, e: &RegistryEntry) {
     if let Run::Target(t) = e.run {
         if let Some(k) = t.tool() {
             if app.tool.kind == k && t != Target::Select {
+                app.restart_tool();
                 return;
             }
         }
@@ -666,7 +696,9 @@ impl FerroApp {
             C::New3dView => self.new_3d_view(),
             C::ResetLayout => super::dock::reset_layout(self),
             C::ShowVoids => self.show_voids = !self.show_voids,
-            C::Parallel => self.camera.parallel = !self.camera.parallel,
+            C::Parallel => {
+                self.set_projection(!self.camera.parallel);
+            }
             C::StandardView(v) => {
                 let (yaw, pitch) = v.yaw_pitch();
                 self.camera.set_view(yaw, pitch);
@@ -706,6 +738,18 @@ impl FerroApp {
                 }
             }
             C::ResetAxes => self.reset_axes(),
+            C::Camera(t) => self.camera_tools.tool = Some(t),
+            C::PreviousView => {
+                self.camera_tools.previous(&mut self.camera);
+            }
+            C::SelectSub(k) => {
+                use crate::tools::sub::SubKind;
+                let kind = [SubKind::Face, SubKind::Edge, SubKind::Corner]
+                    .get(usize::from(k))
+                    .copied()
+                    .unwrap_or(SubKind::Face);
+                self.select_sub_kind(kind);
+            }
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -887,13 +931,13 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         tip: "Rotate the selection about a vertical axis",
         aliases: &["RO"],
-        mcp: &["rotate_elements"],
+        mcp: &["rotate_elements", "rotate_geometry"],
         ..tool("rotate", "Rotate", Icon::Rotate, Target::Rotate)
     },
     RegistryEntry {
         tip: "Scale the selection about a base point",
         aliases: &["SC"],
-        mcp: &["scale_elements"],
+        mcp: &["scale_elements", "scale_geometry"],
         ..tool("scale", "Scale", Icon::Scale, Target::Scale)
     },
     RegistryEntry {
@@ -901,6 +945,33 @@ pub const ENTRIES: &[RegistryEntry] = &[
         aliases: &["MI", "MM"],
         mcp: &["mirror_elements"],
         ..tool("mirror", "Mirror", Icon::Mirror, Target::Mirror)
+    },
+    RegistryEntry {
+        id: "select_faces",
+        label: "Faces",
+        long: "Select faces",
+        icon: Icon::Select,
+        tip: "Editing: select every face, or keep only the faces of the selection, or the faces touching it",
+        run: App(A::SelectSub(0)),
+        ..E
+    },
+    RegistryEntry {
+        id: "select_edges",
+        label: "Edges",
+        long: "Select edges",
+        icon: Icon::Select,
+        tip: "Editing: select every edge, or keep only the edges of the selection, or the edges touching it",
+        run: App(A::SelectSub(1)),
+        ..E
+    },
+    RegistryEntry {
+        id: "select_corners",
+        label: "Corners",
+        long: "Select corners",
+        icon: Icon::Select,
+        tip: "Editing: select every corner, or keep only the corners of the selection, or the corners touching it",
+        run: App(A::SelectSub(2)),
+        ..E
     },
     RegistryEntry {
         id: "flip_red",
@@ -1187,11 +1258,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("beam", "Beam", Icon::Beam, Target::Beam)
     },
     RegistryEntry {
+        tip: "Foundation: isolated footings, wall foundations or a slab",
+        mcp: &["create_foundation"],
+        ..tool("foundation", "Foundation", Icon::Foundation, Target::Foundation)
+    },
+    RegistryEntry {
         id: "foundation_isolated",
         label: "Isolated",
         long: "Isolated foundation",
         icon: Icon::Foundation,
-        tip: "Isolated footing 1500 × 1500 on the active level",
+        tip: "Isolated footing: click, or a window over the grids",
         run: Create("foundation_isolated"),
         mcp: &["create_foundation"],
         ..E
@@ -1201,7 +1277,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Wall",
         long: "Wall foundation",
         icon: Icon::Foundation,
-        tip: "Wall foundation under the first wall without one",
+        tip: "Wall foundation: pick walls",
         run: Create("foundation_wall"),
         mcp: &["create_foundation"],
         ..E
@@ -1211,7 +1287,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Slab",
         long: "Foundation slab",
         icon: Icon::Foundation,
-        tip: "Foundation slab 10 × 8 m on the active level",
+        tip: "Foundation slab: sketch, or click inside walls",
         run: Create("foundation_slab"),
         mcp: &["create_foundation"],
         ..E
@@ -1354,6 +1430,24 @@ pub const ENTRIES: &[RegistryEntry] = &[
         aliases: &["IN"],
         mcp: &["intersect_forms"],
         ..tool("intersect", "Intersect", Icon::Intersect, Target::Intersect)
+    },
+    RegistryEntry {
+        long: "Trim Forms",
+        tip: "Cut one Form with another; the cutter Form stays",
+        mcp: &["subtract_forms"],
+        ..tool("trim", "Trim", Icon::Subtract, Target::Trim)
+    },
+    RegistryEntry {
+        long: "Split Forms",
+        tip: "Split two Forms into their difference, overlap and remainder",
+        mcp: &["split_forms"],
+        ..tool("split_forms", "Split", Icon::Split, Target::Split)
+    },
+    RegistryEntry {
+        long: "Outer Shell",
+        tip: "Keep only the outer skin of overlapping Forms",
+        mcp: &["outer_shell"],
+        ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
     },
     RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
@@ -1731,6 +1825,50 @@ pub const ENTRIES: &[RegistryEntry] = &[
             Icon::ZoomExtents,
             Target::ZoomExtents,
         )
+    },
+    RegistryEntry {
+        id: "zoom_window",
+        label: "Zoom Window",
+        icon: Icon::ZoomWindow,
+        tip: "Drag a rectangle to zoom to it (Revit Zoom in Region)",
+        run: App(A::Camera(CameraTool::ZoomWindow)),
+        aliases: &["ZR", "ZW"],
+        ..E
+    },
+    RegistryEntry {
+        id: "previous_view",
+        label: "Previous",
+        long: "Previous view",
+        icon: Icon::PreviousView,
+        tip: "Back to the view before the last orbit, pan, zoom or camera tool",
+        run: App(A::PreviousView),
+        aliases: &["ZP"],
+        ..E
+    },
+    RegistryEntry {
+        id: "position_camera",
+        label: "Position Camera",
+        icon: Icon::PositionCamera,
+        tip: "Click where to stand (eye 1600 mm above it), or drag from there to where to look; then Look Around",
+        run: App(A::Camera(CameraTool::PositionCamera)),
+        ..E
+    },
+    RegistryEntry {
+        id: "walk",
+        label: "Walk",
+        long: "Camera Walk",
+        icon: Icon::Walk,
+        tip: "Drag up / down to walk, left / right to turn; Shift sidesteps and rises, Ctrl runs",
+        run: App(A::Camera(CameraTool::Walk)),
+        ..E
+    },
+    RegistryEntry {
+        id: "look_around",
+        label: "Look Around",
+        icon: Icon::LookAround,
+        tip: "Drag to turn the view about the eye",
+        run: App(A::Camera(CameraTool::LookAround)),
+        ..E
     },
     RegistryEntry {
         id: "view_iso",
@@ -2467,6 +2605,17 @@ fn always(_: &FerroApp) -> bool {
     true
 }
 
+/// Select by type in editing (ADR 0030 amendment 3 §10), shown while
+/// editing an element.
+const SELECT_BY_TYPE: RibbonGroup = group(
+    "Select by type",
+    &[Stack(&["select_faces", "select_edges", "select_corners"])],
+);
+
+fn sub_editing(app: &FerroApp) -> bool {
+    app.sub_editing().is_some()
+}
+
 fn wall_selected(app: &FerroApp) -> bool {
     app.selected_wall().is_some()
 }
@@ -2537,6 +2686,7 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["paint", "renovate_demolish"]),
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
+        Stack(&["trim", "split_forms", "outer_shell"]),
     ],
 );
 
@@ -2676,9 +2826,8 @@ pub const RIBBON: &[TabLayout] = &[
             group(
                 "Foundation",
                 &[
-                    Large("foundation_isolated"),
-                    Large("foundation_wall"),
-                    Large("foundation_slab"),
+                    Large("foundation"),
+                    Stack(&["foundation_isolated", "foundation_wall", "foundation_slab"]),
                 ],
             ),
             group(
@@ -2779,7 +2928,13 @@ pub const RIBBON: &[TabLayout] = &[
                     Stack(&["curve_fillet", "curve_offset", "model_line"]),
                 ],
             ),
-            group("Solid", &[Stack(&["subtract", "unite", "intersect"])]),
+            group(
+                "Solid",
+                &[
+                    Stack(&["subtract", "unite", "intersect"]),
+                    Stack(&["trim", "split_forms", "outer_shell"]),
+                ],
+            ),
             group(
                 "Tools",
                 &[
@@ -2833,6 +2988,8 @@ pub const RIBBON: &[TabLayout] = &[
                 "Navigate",
                 &[
                     Large("zoom_extents"),
+                    Stack(&["zoom_window", "previous_view"]),
+                    Stack(&["position_camera", "walk", "look_around"]),
                     Icons(&[
                         &["view_iso", "view_top", "view_front"],
                         &["view_right", "view_back", "view_left"],
@@ -2908,6 +3065,7 @@ pub const RIBBON: &[TabLayout] = &[
             CREATE,
             CURVES,
             group("Selection", &[Stack(&["select_all", "palette"])]),
+            SELECT_BY_TYPE.when(sub_editing),
         ],
     },
     TabLayout {
@@ -2929,6 +3087,7 @@ pub const RIBBON: &[TabLayout] = &[
             CURVES.when(curves_selected),
             RENOVATION,
             group("Selection", &[Stack(&["clear_selection"])]),
+            SELECT_BY_TYPE.when(sub_editing),
         ],
     },
 ];

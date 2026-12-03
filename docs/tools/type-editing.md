@@ -30,6 +30,17 @@ Not a drawing tool; no Tab.
 - Double-click anything else drawn (door, window, untyped wall…) →
   `EditState::Element`: selected with its grips and Properties, the rest
   ghosted.
+- Double-click an instance of a parametric family (or *Edit freely* on
+  it) → the family edit warning first (ADR 0030 amendment 3 §11,
+  M7-24.16): its parameters that drive geometry will be lost and every
+  instance of every type of the family changes ("3 instances of Basic
+  Door will change"). *Continue* (Enter) runs `set_geometry_source`
+  direct and enters `EditState::Element`; the conversion is the edit's
+  first step, so Esc / Cancel of the edit undoes it too. *Cancel* (Esc)
+  changes nothing, and the one Esc does nothing else. While it is up no
+  other key acts. Once per family: an instance of a Direct family edits
+  without asking. The entry is `tools/family_edit.rs`; app-ui draws the
+  dialog from `app.family_warning`.
 - Only the edited element (or the type's instances) can be picked; faces
   and edges of other elements are not picked by tools (their points still
   snap), so tools act on the edited element only.
@@ -99,6 +110,9 @@ non-empty, Esc / Finish leave);
 the double-clicked wall, Push/Pull enabled, other elements' faces not
 picked, *Edit freely* → Form editing, Cancel restores the wall);
 `scene::tests::the_edited_element_is_tinted_more_than_the_selection`.
+Family edit warning: `tools::family_edit::tests` (the count, Direct needs
+no warning), `ux_family_edit_warns_once_then_edits` and
+`ux_cancel_on_warning_changes_nothing` (`-- --ignored`).
 
 ## Gaps vs free-3D principle
 Edit the type's geometry in place (layer thickness by dragging a layer

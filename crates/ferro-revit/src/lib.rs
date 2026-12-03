@@ -8,6 +8,8 @@
 //! * [`import`]: Revit → Ferro. Applies a snapshot of the Revit model to a
 //!   session as commands (creates, updates, deletes) and returns the uids of
 //!   new Ferro elements so the add-in can tag them.
+//! * [`parameters`]: project parameter definitions as shared parameters
+//!   bound under their group's `GroupTypeId`.
 //!
 //! This module is a unit edge (D-01): Revit works in decimal **feet** and
 //! radians; everything crossing to the add-in is in feet.
@@ -15,6 +17,7 @@
 mod envelope;
 mod import;
 mod mep;
+mod parameters;
 mod plan;
 
 pub use envelope::{OpRoofEdge, OpSlope};
@@ -25,6 +28,7 @@ pub use import::{
 pub use mep::{
     OpConnectorRef, OpMepConnection, OpMepCurve, OpMepFitting, OpMepSystem, OpMepSystemType,
 };
+pub use parameters::PARAMETER_UID_PREFIX;
 pub use plan::{plan, RevitOp, RevitRecord, RevitState};
 
 /// Millimetres per foot.

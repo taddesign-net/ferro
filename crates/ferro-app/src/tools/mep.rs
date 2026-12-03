@@ -8,10 +8,11 @@
 //! run points: an approach along a family connector's axis, a drop onto a
 //! curve body in plan, collinear picks merged.
 
-use super::method::{DrawingMethod, MethodInput, Pick, PickRule, PlaneRule};
+use super::method::{DrawingMethod, MethodInput, Pick, PickRule, PickTarget, PlaneRule};
 use super::{ToolCtx, ToolEvent, ToolKind, ToolState};
 use ferro_core::geom::Curve;
 use ferro_core::math::tol::{ANGLE_TOL, SHORT_CURVE_TOL, VERTEX_TOL};
+use ferro_core::model::mep::resolve::{self, NodeEnd};
 use ferro_core::model::mep::{
     connectors_of, Connector, ConnectorDomain, ConnectorShape, HorizontalJustification, MepSize,
     VerticalJustification, WidthHeight,
@@ -21,7 +22,7 @@ use ferro_core::ops::mep_commands::{
     ConnectorRef, CreateCableTray, CreateConduit, CreateDuct, CreateFlexArgs, CreateFlexDuct,
     CreateFlexPipe, CreatePipe, CreateRunArgs, SlopeDirection,
 };
-use ferro_core::{Angle, AnyCommand, Point3, Vec3};
+use ferro_core::{Angle, AnyCommand, Point3, UnitVec3, Vec3};
 use ferro_snap::SnapKind;
 
 use PlaneRule::{Inferred as I, Vertical as V, WorkPlane as W};
@@ -61,6 +62,23 @@ impl MepTool {
             ToolKind::FlexDuct => MepTool::FlexDuct,
             _ => return None,
         })
+    }
+
+    /// The tool kind of this MEP tool.
+    pub fn kind(self) -> ToolKind {
+        match self {
+            MepTool::Pipe => ToolKind::Pipe,
+            MepTool::Duct => ToolKind::Duct,
+            MepTool::CableTray => ToolKind::CableTray,
+            MepTool::Conduit => ToolKind::Conduit,
+            MepTool::FlexPipe => ToolKind::FlexPipe,
+            MepTool::FlexDuct => ToolKind::FlexDuct,
+        }
+    }
+
+    /// The MEP tool that draws curves of `category`, if any.
+    pub fn of_category(category: Category) -> Option<MepTool> {
+        MepTool::ALL.into_iter().find(|t| t.category() == category)
     }
 
     /// Position in [`MepTool::ALL`] and in `ToolOptions::mep`.
@@ -187,7 +205,7 @@ enum Way {
 macro_rules! rigid_methods {
     ($name:ident, $tool:expr, $n:literal) => {
         #[doc = concat!("The ", $n, " tool's methods in Tab order (ADR 0019 §12 and amendment 2).")]
-        pub static $name: [DrawingMethod; 4] = [
+        pub static $name: [DrawingMethod; 7] = [
             DrawingMethod {
                 key: concat!($n, ".chain"),
                 label: "Plan at offset (Revit)",
@@ -248,6 +266,53 @@ macro_rules! rigid_methods {
                 build: {
                     fn b(i: &MethodInput) -> Built {
                         build_run($tool, Way::FromConnector, i)
+                    }
+                    b
+                },
+            },
+            DrawingMethod {
+                key: concat!($n, ".to_connector"),
+                label: "Connect into",
+                picks: PickRule::Fixed(2),
+                plane: &[I],
+                prompts: &[
+                    "Click the start: an open + connector or a curve.",
+                    "Click the open + connector or curve to connect into: across, then up or down.",
+                ],
+                build: {
+                    fn b(i: &MethodInput) -> Built {
+                        build_connect_into($tool, i)
+                    }
+                    b
+                },
+            },
+            DrawingMethod {
+                key: concat!($n, ".pick_lines"),
+                label: "Pick lines",
+                picks: PickRule::Elements(PickTarget::Edges),
+                plane: &[I],
+                prompts: &[
+                    "Click straight edges or model lines (click again to drop one), then finish: one run per chain.",
+                ],
+                build: {
+                    fn b(i: &MethodInput) -> Built {
+                        build_pick_lines($tool, i)
+                    }
+                    b
+                },
+            },
+            DrawingMethod {
+                key: concat!($n, ".parallel"),
+                label: "Parallel runs",
+                picks: PickRule::Fixed(2),
+                plane: &[I],
+                prompts: &[
+                    "Click the run to copy (type *n for n copies).",
+                    "Click the side at the spacing, or type the spacing.",
+                ],
+                build: {
+                    fn b(i: &MethodInput) -> Built {
+                        build_parallel($tool, i)
                     }
                     b
                 },
@@ -645,15 +710,320 @@ fn build_run(t: MepTool, way: Way, i: &MethodInput) -> Built {
         roll: None,
         name: None,
     };
-    let cmd: AnyCommand = match t {
+    Ok(Some(vec![run_command(t, args)]))
+}
+
+/// The `create_<noun>` of a rigid tool.
+fn run_command(t: MepTool, args: CreateRunArgs) -> AnyCommand {
+    match t {
         MepTool::Pipe => CreatePipe(Box::new(args)).into(),
         MepTool::Duct => CreateDuct(Box::new(args)).into(),
         MepTool::CableTray => CreateCableTray(Box::new(args)).into(),
         MepTool::Conduit | MepTool::FlexPipe | MepTool::FlexDuct => {
             CreateConduit(Box::new(args)).into()
         }
+    }
+}
+
+/// Where a run joining `target` at `at` leaves or enters it towards
+/// `other`: a family connector is met on its axis (as far out as `other`,
+/// a stub at least), any other target at its point.
+fn axis_point(target: &Target, at: Point3, other: Point3, stub: f64) -> Point3 {
+    match target {
+        Target::Connector {
+            connector,
+            family: true,
+            ..
+        } => approach(connector.origin, connector.direction.as_vec(), other, stub).unwrap_or(at),
+        _ => at,
+    }
+}
+
+/// Method 4 (Connect into): from a connector or curve into another, across
+/// at the start's height, then up or down onto the target.
+fn build_connect_into(t: MepTool, i: &MethodInput) -> Built {
+    let Some(a) = i.picks.first() else {
+        return Ok(None);
     };
-    Ok(Some(vec![cmd]))
+    let start = target_of(t, i.doc, a).ok_or("Start on an open + connector or a curve.")?;
+    let [a, b] = i.picks else {
+        return Ok(None);
+    };
+    let end = target_of(t, i.doc, b)
+        .ok_or("Point at an open + connector or a curve: the run connects into it.")?;
+    if start.reference() == end.reference() {
+        return Err("Connect into another connector or curve.".into());
+    }
+    let size = run_size(&i.opts.mep[t.index()], Some(&start));
+    let stub = stub_length(&routing_size(t, size));
+    let to = axis_point(&end, b.point, a.point, stub);
+    let from = axis_point(&start, a.point, to, stub);
+    let corner = Point3::new(to.x, to.y, from.z);
+    let mut route = vec![*a];
+    for q in [from, corner, to] {
+        if route.iter().all(|r| r.point.distance_to(q) > VERTEX_TOL)
+            && b.point.distance_to(q) > VERTEX_TOL
+        {
+            route.push(Pick::at(q));
+        }
+    }
+    route.push(*b);
+    build_run(
+        t,
+        Way::Free,
+        &MethodInput {
+            picks: &route,
+            ..*i
+        },
+    )
+}
+
+/// The straight segment a pick hit: a line of a model curve, or an edge of
+/// an element's geometry. `None` on arcs and empty space.
+fn line_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
+    let el = doc.get(p.element?)?;
+    if let ElementBody::ModelCurve(m) = &el.body {
+        let near = |c: &&Curve| {
+            let (a, b) = (c.start(), c.end());
+            let ab = b - a;
+            let s = ((p.point - a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
+            (a + ab * s).distance_to(p.point)
+        };
+        return match m
+            .curves()
+            .iter()
+            .min_by(|x, y| near(x).total_cmp(&near(y)))?
+        {
+            Curve::Line(l) => Some((l.start(), l.end())),
+            _ => None,
+        };
+    }
+    super::elements::edge_of(doc, p)
+}
+
+/// Segments joined end to end into open chains, first segment first.
+pub(super) fn chains(mut segs: Vec<(Point3, Point3)>) -> Vec<Vec<Point3>> {
+    let mut out = Vec::new();
+    while !segs.is_empty() {
+        let (a, b) = segs.remove(0);
+        let mut chain = vec![a, b];
+        while let Some(k) = segs.iter().position(|(p, q)| {
+            let ends = [chain[0], chain[chain.len() - 1]];
+            ends.iter()
+                .any(|e| e.distance_to(*p) <= VERTEX_TOL || e.distance_to(*q) <= VERTEX_TOL)
+        }) {
+            let (p, q) = segs.remove(k);
+            let last = chain[chain.len() - 1];
+            if last.distance_to(p) <= VERTEX_TOL {
+                chain.push(q);
+            } else if last.distance_to(q) <= VERTEX_TOL {
+                chain.push(p);
+            } else if chain[0].distance_to(p) <= VERTEX_TOL {
+                chain.insert(0, q);
+            } else {
+                chain.insert(0, p);
+            }
+        }
+        out.push(chain);
+    }
+    out
+}
+
+/// Method 5 (Pick lines): one run along each chain of picked straight
+/// edges and model lines, at their height.
+fn build_pick_lines(t: MepTool, i: &MethodInput) -> Built {
+    let mut segs = Vec::new();
+    for p in i.picks {
+        segs.push(
+            line_of(i.doc, p)
+                .ok_or("Pick straight edges or model lines; draw along an arc with Flex.")?,
+        );
+    }
+    let mut out = Vec::new();
+    for chain in chains(segs) {
+        let picks: Vec<Pick> = chain.into_iter().map(Pick::at).collect();
+        if let Some(c) = build_run(
+            t,
+            Way::Free,
+            &MethodInput {
+                picks: &picks,
+                ..*i
+            },
+        )? {
+            out.extend(c);
+        }
+    }
+    Ok((!out.is_empty()).then_some(out))
+}
+
+/// The straight curves of the run through curve `e`: `e` and the curves
+/// joined to it end to end, directly or through an elbow or coupling, in
+/// order, with the index of `e`.
+fn run_through(
+    doc: &Document,
+    e: ElementId,
+    domain: ConnectorDomain,
+) -> (Vec<(Point3, Point3)>, usize) {
+    let Some(line) = centre_line(doc, e, domain) else {
+        return (Vec::new(), 0);
+    };
+    let mut segs = std::collections::VecDeque::from([line]);
+    let mut seen = vec![e];
+    let mut at = 0;
+    for forward in [true, false] {
+        let mut end = NodeEnd {
+            curve: e,
+            end: u32::from(forward),
+        };
+        loop {
+            let (ends, _) = resolve::node_of(doc, end);
+            let [_, next] = ends[..] else { break };
+            if seen.contains(&next.curve) {
+                break;
+            }
+            let Some((a, b)) = centre_line(doc, next.curve, domain) else {
+                break;
+            };
+            seen.push(next.curve);
+            // Entered at `next.end`: the segment runs from that end on.
+            let seg = if next.end == 0 { (a, b) } else { (b, a) };
+            if forward {
+                segs.push_back(seg);
+            } else {
+                segs.push_front((seg.1, seg.0));
+                at += 1;
+            }
+            end = NodeEnd {
+                curve: next.curve,
+                end: 1 - next.end,
+            };
+        }
+    }
+    (segs.into(), at)
+}
+
+/// Where the centre lines `p`–`q` and `r`–`s` meet (the corner a fitting
+/// sits on); `None` when they are parallel.
+pub(super) fn corner_of(p: Point3, q: Point3, r: Point3, s: Point3) -> Option<Point3> {
+    let (u, v, w) = (q - p, s - r, p - r);
+    let (a, b, c, d, e) = (u.dot(u), u.dot(v), v.dot(v), u.dot(w), v.dot(w));
+    let den = a * c - b * b;
+    if den.abs() <= 1e-12 * a * c {
+        return None;
+    }
+    let sc = (b * e - c * d) / den;
+    let tc = (a * e - b * d) / den;
+    let (x, y) = (p + u * sc, r + v * tc);
+    Some(x + (y - x) * 0.5)
+}
+
+/// The run's corner points: its ends and where consecutive centre lines
+/// meet (straight joins dropped).
+fn run_points(segs: &[(Point3, Point3)]) -> Vec<Point3> {
+    let mut pts = vec![segs[0].0];
+    for w in segs.windows(2) {
+        if let Some(c) = corner_of(w[0].0, w[0].1, w[1].0, w[1].1) {
+            pts.push(c);
+        }
+    }
+    pts.push(segs[segs.len() - 1].1);
+    pts
+}
+
+/// `pts` moved `d` mm to the side of its horizontal legs: each point by
+/// the plan mitre of the nearest horizontal legs before and after it, so a
+/// riser (no horizontal side) stays plumb with the legs beside it; a run of
+/// risers only goes along `side`. `normals[j]` is the unit side of leg
+/// `j` (`pts[j]`–`pts[j + 1]`), `None` for a riser; `side` is horizontal
+/// and unit.
+pub(super) fn offset_run(
+    pts: &[Point3],
+    side: Vec3,
+    normals: &[Option<Vec3>],
+    d: f64,
+) -> Vec<Point3> {
+    pts.iter()
+        .enumerate()
+        .map(|(k, p)| {
+            let before = normals[..k.min(normals.len())]
+                .iter()
+                .rev()
+                .find_map(|n| *n);
+            let after = normals.get(k..).and_then(|r| r.iter().find_map(|n| *n));
+            let m = match (before, after) {
+                (Some(n1), Some(n2)) if n1.dot(n2) > -0.9 => (n1 + n2) * (1.0 / (1.0 + n1.dot(n2))),
+                (Some(n), _) | (None, Some(n)) => n,
+                (None, None) => side,
+            };
+            *p + m * d
+        })
+        .collect()
+}
+
+/// Method 6 (Parallel runs): copies of the picked run at the spacing of
+/// the second pick (or the typed length) on its side, `*n` times.
+fn build_parallel(t: MepTool, i: &MethodInput) -> Built {
+    let Some(first) = i.picks.first() else {
+        return Ok(None);
+    };
+    let e = first
+        .element
+        .filter(|e| centre_line(i.doc, *e, t.domain()).is_some())
+        .ok_or("Click a straight run of this kind to copy.")?;
+    let [_, to] = i.picks else {
+        return Ok(None);
+    };
+    let count = i.fields.array.unwrap_or(1).max(1);
+    if count > 100 {
+        return Err("At most 100 parallel runs at once.".into());
+    }
+    let horizontal = |a: Point3, b: Point3| {
+        let n = Vec3::Z.cross(b - a);
+        let n = Vec3::new(n.x, n.y, 0.0);
+        (n.length() > VERTEX_TOL).then(|| n * (1.0 / n.length()))
+    };
+    let (segs, at) = run_through(i.doc, e, t.domain());
+    let picked = segs.get(at).and_then(|(a, b)| horizontal(*a, *b));
+    let off = to.point - first.point;
+    let off = Vec3::new(off.x, off.y, 0.0);
+    // The spacing is measured across the picked leg (a riser: in plan).
+    let spacing = picked.map_or(off.length(), |n| off.dot(n).abs());
+    if spacing < SHORT_CURVE_TOL {
+        return Err("Move the cursor to the side, or type the spacing.".into());
+    }
+    let side = off * (1.0 / off.length());
+    let pts = run_points(&segs);
+    let mut normals: Vec<Option<Vec3>> = pts.windows(2).map(|w| horizontal(w[0], w[1])).collect();
+    // The side of the picked leg decides the side of every leg.
+    if picked.is_some_and(|n| n.dot(side) < 0.0) {
+        normals.iter_mut().flatten().for_each(|n| *n = *n * -1.0);
+    }
+    let Some(el) = i.doc.get(e) else {
+        return Ok(None);
+    };
+    let ElementBody::MepCurve(c) = &el.body else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for k in 1..=count {
+        let args = CreateRunArgs {
+            curve_type: el.type_id,
+            level: el.level_id.or(i.level.map(|l| l.0)),
+            points: clean(offset_run(&pts, side, &normals, spacing * f64::from(k)))?,
+            size: Some(c.size),
+            system_type: c.system_type.filter(|_| t.has_system()),
+            slope: None,
+            slope_direction: SlopeDirection::default(),
+            horizontal_justification: c.horizontal_justification,
+            vertical_justification: c.vertical_justification,
+            start: None,
+            end: None,
+            roll: Some(c.roll),
+            name: None,
+        };
+        out.push(run_command(t, args));
+    }
+    Ok(Some(out))
 }
 
 /// The command of a flex curve: a spline through the picks, tangent to
@@ -747,6 +1117,43 @@ fn type_named(doc: &Document, cat: Category, name: &str) -> Option<ElementId> {
         .map(|e| e.id)
 }
 
+/// A length typed after the run of Parallel runs is picked: the spacing
+/// across the picked leg (a riser: in plan), on the cursor's side.
+fn parallel_spacing(
+    state: &mut ToolState,
+    t: MepTool,
+    typed: Option<f64>,
+    ctx: &ToolCtx,
+) -> Result<Option<ToolEvent>, String> {
+    let parallel = state.method().is_some_and(|m| m.key.ends_with(".parallel"));
+    let (Some(l), true, [first]) = (typed, parallel, state.picks()) else {
+        return Ok(None);
+    };
+    let first = *first;
+    if l < SHORT_CURVE_TOL {
+        return Err("Type a spacing longer than the fittings allow.".into());
+    }
+    let cursor = state
+        .cursor_pick(ctx)
+        .ok_or("Move the cursor to the side to copy to.")?;
+    let off = cursor.point - first.point;
+    let off = Vec3::new(off.x, off.y, 0.0);
+    let across = first
+        .element
+        .and_then(|e| centre_line(ctx.doc, e, t.domain()))
+        .and_then(|(a, b)| {
+            let n = Vec3::Z.cross(b - a);
+            let n = Vec3::new(n.x, n.y, 0.0);
+            (n.length() > VERTEX_TOL).then(|| n * (1.0 / n.length()))
+        });
+    let dir = match across {
+        Some(n) if off.dot(n).abs() > VERTEX_TOL => n * off.dot(n).signum(),
+        None if off.length() > VERTEX_TOL => off * (1.0 / off.length()),
+        _ => return Err("Move the cursor to the side to copy to.".into()),
+    };
+    Ok(Some(state.add_pick(ctx, Pick::at(first.point + dir * l))))
+}
+
 /// Read the MEP fields of the value box into the Options Bar values:
 /// `d=` diameter, `w=` / `h=` (or a pair `w,h` on rectangular tools) size,
 /// `o=` middle elevation (mid-run: a riser at the last pick), `s=` slope
@@ -759,6 +1166,9 @@ pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Resu
     };
     let units = ctx.doc.project().settings.units.clone();
     let length = |v: &str| crate::units::parse_length(&units, v);
+    if let Some(ev) = parallel_spacing(state, t, length(text.trim()), ctx)? {
+        return Ok(Typed::Done(ev));
+    }
     let mut rest: Vec<&str> = Vec::new();
     let mut ev = ToolEvent::None;
     let mut consumed = false;
@@ -866,4 +1276,105 @@ pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Resu
         return Ok(Typed::Done(ev));
     }
     Ok(Typed::Rest(rest.join(" ")))
+}
+
+// ------------------------------------------------------------- edit grips
+
+/// The ends of a straight rigid MEP curve (start, end), for its end grips
+/// (ADR 0019 §12.4); `None` for other elements.
+pub fn curve_ends(doc: &Document, e: ElementId) -> Option<(Point3, Point3)> {
+    let el = doc.get(e)?;
+    let t = MepTool::of_category(el.category).filter(|t| !t.is_flex())?;
+    centre_line(doc, e, t.domain())
+}
+
+/// The axis a riser's end grip moves along (unit, from the other end to
+/// this one); `None` when the curve is not vertical (its ends move in plan).
+pub fn riser_axis(doc: &Document, e: ElementId, at_start: bool) -> Option<UnitVec3> {
+    let (a, b) = curve_ends(doc, e)?;
+    let (fixed, old) = if at_start { (b, a) } else { (a, b) };
+    let v = old - fixed;
+    let plan = Vec3::new(v.x, v.y, 0.0).length();
+    (plan <= VERTEX_TOL).then(|| v.normalize()).flatten()
+}
+
+/// Where one end of the straight rigid curve `e` lands when dragged
+/// towards `to`: a riser's end along its axis (its length changes); any
+/// other end in plan, its height keeping the curve's slope (level stays
+/// level). `None` when nothing moves, the curve would be shorter than
+/// `SHORT_CURVE_TOL`, or the end would pass the other end.
+pub fn end_moved_to(doc: &Document, e: ElementId, at_start: bool, to: Point3) -> Option<Point3> {
+    let (a, b) = curve_ends(doc, e)?;
+    let (fixed, old) = if at_start { (b, a) } else { (a, b) };
+    let to = match riser_axis(doc, e, at_start) {
+        Some(u) => fixed + u.as_vec() * (to - fixed).dot(u.as_vec()),
+        None => {
+            let plan = |p: Point3| Vec3::new(p.x - fixed.x, p.y - fixed.y, 0.0).length();
+            let rise = (old.z - fixed.z) / plan(old);
+            Point3::new(to.x, to.y, fixed.z + rise * plan(to))
+        }
+    };
+    let moved = to.distance_to(old) > VERTEX_TOL;
+    let long = to.distance_to(fixed) >= SHORT_CURVE_TOL;
+    // A riser end pulled through the other end would flip the curve.
+    let same_way = (to - fixed).dot(old - fixed) > 0.0;
+    (moved && long && same_way).then_some(to)
+}
+
+/// `set_<noun>` moving one end of the straight rigid curve `e` to
+/// [`end_moved_to`]; connected fittings follow (ADR 0019 §7.6). `None`
+/// when that gives no point.
+pub fn end_moved(doc: &Document, e: ElementId, at_start: bool, to: Point3) -> Option<AnyCommand> {
+    let t = MepTool::of_category(doc.get(e)?.category).filter(|t| !t.is_flex())?;
+    let to = end_moved_to(doc, e, at_start, to)?;
+    let noun = match t {
+        MepTool::Pipe => "pipe",
+        MepTool::Duct => "duct",
+        MepTool::CableTray => "cable_tray",
+        _ => "conduit",
+    };
+    let key = if at_start { "start" } else { "end" };
+    AnyCommand::from_tool(
+        &format!("set_{noun}"),
+        &serde_json::json!({ "id": e, key: to }),
+    )
+    .ok()
+}
+
+/// The open connectors of `e` that start a run from a `+` glyph: (index,
+/// point, outward direction) of the curve ends no connection uses.
+pub fn open_ends(doc: &Document, e: ElementId) -> Vec<(u32, Point3, Vec3)> {
+    let Some(el) = doc.get(e) else {
+        return Vec::new();
+    };
+    let Some(t) = MepTool::of_category(el.category).filter(|t| !t.is_flex()) else {
+        return Vec::new();
+    };
+    connectors_of(doc, el)
+        .into_iter()
+        .filter(|c| c.domain == t.domain())
+        .filter(|c| resolve::connected_to(doc, e, c.index).is_empty())
+        .map(|c| (c.index, c.origin, c.direction.as_vec()))
+        .collect()
+}
+
+/// What draws on from open connector `index` of curve `e` (the `+` glyph
+/// of §12.4): the tool, its `<tool>.from_connector` key and the connector
+/// as the first pick.
+pub fn from_open_end(doc: &Document, e: ElementId, index: u32) -> Option<(ToolKind, String, Pick)> {
+    let el = doc.get(e)?;
+    let t = MepTool::of_category(el.category).filter(|t| !t.is_flex())?;
+    let c = connectors_of(doc, el)
+        .into_iter()
+        .find(|c| c.index == index)?;
+    let prefix = methods_of(t.kind()).first()?.key.split('.').next()?;
+    let pick = Pick {
+        point: c.origin,
+        kind: SnapKind::Endpoint,
+        element: Some(e),
+        face: None,
+        normal: None,
+        connector: Some(index),
+    };
+    Some((t.kind(), format!("{prefix}.from_connector"), pick))
 }

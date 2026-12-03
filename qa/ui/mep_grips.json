@@ -1,0 +1,249 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      0,
+      0,
+      2700
+     ],
+     [
+      4000,
+      0,
+      2700
+     ],
+     [
+      4000,
+      3000,
+      2700
+     ]
+    ],
+    "size": {
+     "diameter": 100
+    }
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_pipe",
+    "points": [
+     [
+      -2000,
+      -2000,
+      0
+     ],
+     [
+      -2000,
+      -2000,
+      1000
+     ]
+    ],
+    "size": {
+     "diameter": 100
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 12
+  },
+  {
+   "do": "click",
+   "at": [
+    780,
+    489
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-pipe-grips-and-plus"
+  },
+  {
+   "do": "drag",
+   "from": [
+    653,
+    458
+   ],
+   "to": [
+    560,
+    430
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-start-dragged"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set pipe",
+   "element_count": 16
+  },
+  {
+   "do": "move",
+   "at": [
+    536,
+    429
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02b-plus-hover"
+  },
+  {
+   "do": "click",
+   "at": [
+    536,
+    429
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "tool_active": "pipe"
+  },
+  {
+   "do": "move",
+   "at": [
+    520,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-plus-draws-on"
+  },
+  {
+   "do": "click",
+   "at": [
+    520,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "04-run-from-the-open-end"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Pipe",
+   "element_count": 18
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -2784,11 +2784,61 @@
       "name": "set_floor"
     },
     {
-      "description": "Draw on a face of a Form (lines or a closed shape, points on the face plane): the face splits, like drawing on a face in SketchUp. Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole).",
+      "description": "Draw on a face of a Form (lines or a closed shape on the face plane): the face splits, like drawing on a face in SketchUp. Give exactly one of `points` (a polyline, `closed` closes it) or `curves` (lines and arcs end to end; each arc stays one curve edge, smooth when pulled). Returns new_faces, ready for push_pull_face (push in to make a pocket, push to the opposite face to cut a hole), and curve_edges. Fails with ferro.model.invalid_curve_input (a curve not {start, end, mid?}), ferro.geom.loop_not_connected (a gap in `curves`), ferro.geom.short_curve or ferro.geom.degenerate.",
       "inputSchema": {
         "properties": {
           "closed": {
+            "description": "points: close the polyline back to the first point",
             "type": "boolean"
+          },
+          "curves": {
+            "description": "Exact curves end to end (each end within 0.01 mm of the next start): a line {start, end} or the arc {start, mid, end} through mid.",
+            "items": {
+              "properties": {
+                "end": {
+                  "description": "End [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "mid": {
+                  "description": "A point on the arc (omit for a line) [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "start": {
+                  "description": "Start [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+                  "items": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "element": {
             "description": "Form id",
@@ -2820,12 +2870,17 @@
             },
             "minItems": 2,
             "type": "array"
+          },
+          "segments": {
+            "description": "Facets per full turn for arcs in curves",
+            "maximum": 360,
+            "minimum": 3,
+            "type": "integer"
           }
         },
         "required": [
           "element",
-          "face",
-          "points"
+          "face"
         ],
         "type": "object"
       },
@@ -2943,7 +2998,7 @@
       "name": "offset_face"
     },
     {
-      "description": "Move vertices, edges or faces of a Form (connected faces stretch), e.g. move a top edge sideways to make a sloped roof. Faces must stay flat.",
+      "description": "Move vertices, edges or faces of a Form, e.g. move a top edge sideways to make a sloped roof. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
       "inputSchema": {
         "properties": {
           "edges": {
@@ -2998,6 +3053,148 @@
         "type": "object"
       },
       "name": "move_geometry"
+    },
+    {
+      "description": "Rotate vertices, edges or faces of a Form about an axis through `center` (SketchUp Rotate on selected geometry), e.g. twist or tilt a top face. Angle in degrees, counter-clockwise about `axis` (default up, +Z). Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse; an axis without length), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+      "inputSchema": {
+        "properties": {
+          "angle": {
+            "description": "Degrees, counter-clockwise about axis",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "axis": {
+            "description": "Axis direction [x, y, z], any length (default [0, 0, 1])",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "center": {
+            "description": "A point on the rotation axis [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "edges": {
+            "description": "Edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "faces": {
+            "description": "Face ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "vertices": {
+            "description": "Vertex ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "element",
+          "center",
+          "angle"
+        ],
+        "type": "object"
+      },
+      "name": "rotate_geometry"
+    },
+    {
+      "description": "Scale vertices, edges or faces of a Form about `center` (SketchUp Scale on selected geometry), e.g. shrink a top face to make a frustum: factor (uniform) or factors [x, y, z] along the model axes. Connected faces stretch; a face bent out of its plane folds into flat pieces joined by soft edges. Returns element, moved_vertices, folded_faces, lineage. Fails with ferro.ops.invalid_scale (no factor, zero or not finite), ferro.ops.nothing_selected, ferro.topo.not_found, ferro.model.not_a_form, ferro.geom.degenerate (a face would collapse), ferro.geom.not_planar (a bent face with holes, or a curved face bent), ferro.topo.self_intersecting (the solid would cross itself), ferro.algo.collapse (the solid turns inside out).",
+      "inputSchema": {
+        "properties": {
+          "center": {
+            "description": "Centre [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "edges": {
+            "description": "Edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "faces": {
+            "description": "Face ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "factor": {
+            "type": "number"
+          },
+          "factors": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "vertices": {
+            "description": "Vertex ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "element",
+          "center"
+        ],
+        "type": "object"
+      },
+      "name": "scale_geometry"
     },
     {
       "description": "Scale Forms about a centre: factor (uniform) or factors [x, y, z].",
@@ -3206,6 +3403,65 @@
         "type": "object"
       },
       "name": "intersect_forms"
+    },
+    {
+      "description": "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "keep_other": {
+            "description": "Keep the other Form (default false: it is deleted)",
+            "type": "boolean"
+          },
+          "other": {
+            "description": "Optional Form to add first",
+            "type": "integer"
+          },
+          "target": {
+            "description": "Form to keep the outer shell of",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "name": "outer_shell"
+    },
+    {
+      "description": "Split two overlapping Forms into three (SketchUp Split): the target becomes target minus other, the other becomes other minus target, and a new Form holds the common part (with the target's category, level, phase, workset, design option and material). A side piece that comes out empty deletes its element. Closed solids with flat faces only. Returns element (target), other, common (the new Form), deleted (ids of empty pieces removed) and lineage {element, common, other} (target and common in the target's face ids, other in its own; null for a deleted piece). Fails with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.",
+      "inputSchema": {
+        "properties": {
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "other": {
+            "description": "Form it overlaps",
+            "type": "integer"
+          },
+          "target": {
+            "description": "Form to split",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "other"
+        ],
+        "type": "object"
+      },
+      "name": "split_forms"
     },
     {
       "description": "Create a user workset (Revit Worksets > New). The first workset of a project becomes the default and every model element is assigned to it (worksharing is enabled). Names are unique ignoring case. Returns {element, default}.",

@@ -8,7 +8,9 @@ lists only what differs. Rules: [ADR 0019 §12 and amendment 2](../decisions/001
 
 ## Input methods (Tab cycle)
 `cable_tray.chain`, `cable_tray.points_3d`, `cable_tray.riser`,
-`cable_tray.from_connector`.
+`cable_tray.from_connector`, `cable_tray.to_connector`,
+`cable_tray.pick_lines`, `cable_tray.parallel` (as
+[Pipe](pipe.md#connect-into-pick-lines-parallel-runs)).
 
 ## Options Bar
 Type, Size (width × height), Middle elevation, Justification, Inherit size,

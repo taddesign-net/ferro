@@ -58,6 +58,13 @@ pub fn solid_command(kind: ToolKind, target: ElementId, other: ElementId) -> Any
             keep_other: false,
         }
         .into(),
+        ToolKind::Trim => SubtractForms {
+            target,
+            cutter: other,
+            keep_cutter: true,
+        }
+        .into(),
+        ToolKind::Split => ferro_core::ops::solid_commands::SplitForms { target, other }.into(),
         ToolKind::CutGeometry => CreateRelationship {
             kind: RelationshipKind::Cut,
             elements: vec![other, target],
@@ -71,4 +78,15 @@ pub fn solid_command(kind: ToolKind, target: ElementId, other: ElementId) -> Any
         }
         .into(),
     }
+}
+
+/// The Outer Shell tool's command: `target` alone, or united with `other`
+/// (deleted).
+pub fn outer_shell_command(target: ElementId, other: Option<ElementId>) -> AnyCommand {
+    ferro_core::ops::solid_commands::OuterShell {
+        target,
+        other,
+        keep_other: false,
+    }
+    .into()
 }

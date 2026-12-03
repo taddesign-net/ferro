@@ -3,7 +3,7 @@
 //! Three schemes: **SketchUp** (one key per modelling tool), **Revit**
 //! (two-letter codes typed in sequence, Autodesk's defaults) and **Ferro**
 //! (both). Letters typed in the app open type-to-search
-//! (`ui::command_search`), which lists a key's target first: Enter or Space
+//! (`ui::command_search`), which lists a key's target first: Enter
 //! runs it, and a Revit code typed within [`SEQUENCE_WINDOW_S`] runs at
 //! once when no other command's name starts with its letters. Space,
 //! Delete and Shift+letter bindings act at once. [`KeyResolver::letter`]
@@ -73,6 +73,9 @@ pub enum Target {
     Subtract,
     Unite,
     Intersect,
+    OuterShell,
+    Trim,
+    Split,
     CutGeometry,
     /// Join tools (M5-5.2): Revit's `JG` / `UJ`, and `SJ` (free) for
     /// Switch Join Order.
@@ -82,6 +85,7 @@ pub enum Target {
     /// Element tools with drawing methods (ADR 0012 §11).
     Level,
     Column,
+    Foundation,
     Beam,
     Grid,
     ReferencePlane,
@@ -127,7 +131,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 74] = [
+    pub const ALL: [Target; 78] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -168,12 +172,16 @@ impl Target {
         Target::Subtract,
         Target::Unite,
         Target::Intersect,
+        Target::OuterShell,
+        Target::Trim,
+        Target::Split,
         Target::CutGeometry,
         Target::JoinGeometry,
         Target::UnjoinGeometry,
         Target::SwitchJoinOrder,
         Target::Level,
         Target::Column,
+        Target::Foundation,
         Target::Beam,
         Target::Grid,
         Target::ReferencePlane,
@@ -234,12 +242,16 @@ impl Target {
             Target::Subtract => ToolKind::Subtract,
             Target::Unite => ToolKind::Unite,
             Target::Intersect => ToolKind::Intersect,
+            Target::OuterShell => ToolKind::OuterShell,
+            Target::Trim => ToolKind::Trim,
+            Target::Split => ToolKind::Split,
             Target::CutGeometry => ToolKind::CutGeometry,
             Target::JoinGeometry => ToolKind::JoinGeometry,
             Target::UnjoinGeometry => ToolKind::UnjoinGeometry,
             Target::SwitchJoinOrder => ToolKind::SwitchJoinOrder,
             Target::Level => ToolKind::Level,
             Target::Column => ToolKind::Column,
+            Target::Foundation => ToolKind::Foundation,
             Target::Beam => ToolKind::Beam,
             Target::Grid => ToolKind::Grid,
             Target::ReferencePlane => ToolKind::ReferencePlane,
@@ -397,6 +409,11 @@ const REVIT: &[(&str, Target)] = &[
     ("SU", Target::Subtract),
     ("UN", Target::Unite),
     ("IN", Target::Intersect),
+    // Outer Shell has no SketchUp or Revit code; OS is free.
+    ("OS", Target::OuterShell),
+    // SketchUp's Trim and Split have no codes; TM and SP are free.
+    ("TM", Target::Trim),
+    ("SP", Target::Split),
     // Revit's Join / Unjoin Geometry codes; Switch Join Order has no Revit
     // code, SJ is free.
     ("JG", Target::JoinGeometry),
@@ -412,6 +429,7 @@ const REVIT: &[(&str, Target)] = &[
     ("TX", Target::TextNote),
     ("DM", Target::Dimension),
     ("CL", Target::Column),
+    ("FT", Target::Foundation),
     ("BM", Target::Beam),
     ("RF", Target::Roof),
     ("CE", Target::Ceiling),

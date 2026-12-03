@@ -19,7 +19,7 @@ use super::icons::{self, Icon};
 use super::registry::{self, MenuItem, RegistryEntry, RibbonGroup, Run, Slot, Small};
 use super::tool_strip;
 use crate::app::{FerroApp, Workspace};
-use crate::theme;
+use crate::theme::{self, spacing, typography};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, PopupCloseBehavior,
     RichText, Sense, Stroke, Vec2,
@@ -31,13 +31,13 @@ use ferro_core::Length;
 /// Height of a group's button area, points.
 const BODY: f32 = 72.0;
 /// Height of a group's caption, points.
-const CAPTION: f32 = 16.0;
+const CAPTION: f32 = 18.0;
 /// Height of a small (stacked) button.
 const SMALL_H: f32 = 23.0;
 /// Height of the Quick Access row, points.
-pub const QUICK_ROW: f32 = 28.0;
+pub const QUICK_ROW: f32 = 34.0;
 /// Height of the tab row, points.
-pub const TAB_ROW: f32 = 24.0;
+pub const TAB_ROW: f32 = 28.0;
 /// Height of the ribbon panel (groups and captions), points.
 pub const PANEL: f32 = BODY + CAPTION + 4.0;
 /// The whole Ribbon's fixed height, points.
@@ -191,12 +191,12 @@ const COMBO_W: f32 = 104.0;
 const GAP: f32 = 2.0;
 /// Width of the line between two groups, with its margins.
 const GROUP_SEP: f32 = 9.0;
-/// Font size of large button labels.
-const LARGE_FONT: f32 = 11.5;
+/// Font size of large button labels (Revit: the body size).
+const LARGE_FONT: f32 = typography::BODY;
 /// Font size of small button labels.
-const SMALL_FONT: f32 = 12.5;
+const SMALL_FONT: f32 = typography::BODY;
 /// Font size of group captions.
-const CAPTION_FONT: f32 = 11.0;
+const CAPTION_FONT: f32 = typography::CAPTION;
 
 fn fg(ui: &egui::Ui, enabled: bool) -> Color32 {
     if enabled {
@@ -301,14 +301,14 @@ fn paint_large(
     let font = FontId::proportional(LARGE_FONT);
     let (a, b) = label_lines(label);
     let x = rect.center().x;
-    let y1 = rect.top() + 39.0;
+    let y1 = rect.top() + 38.0;
     ui.painter()
         .text(egui::pos2(x, y1), Align2::CENTER_TOP, a, font.clone(), c);
     match b {
         Some(b) => {
             let dx = if dropdown { -5.0 } else { 0.0 };
             let r = ui.painter().text(
-                egui::pos2(x + dx, y1 + 13.0),
+                egui::pos2(x + dx, y1 + 14.0),
                 Align2::CENTER_TOP,
                 b,
                 font,
@@ -607,8 +607,8 @@ pub fn group(
             let (rect, _) = ui.allocate_exact_size(Vec2::new(w, CAPTION), Sense::hover());
             ui.painter().rect_filled(
                 rect.shrink2(Vec2::new(0.0, 1.0)),
-                CornerRadius::same(2),
-                ui.visuals().faint_bg_color,
+                CornerRadius::same(spacing::RADIUS),
+                theme::of(ui).surface,
             );
             ui.painter().text(
                 rect.center(),
@@ -1025,26 +1025,30 @@ pub fn ribbon(app: &mut FerroApp, ui: &mut egui::Ui) {
         ui,
         QUICK_ROW,
         Layout::left_to_right(Align::Center),
-        |ui, rect| {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::ZERO, ui.visuals().faint_bg_color);
-            quick_row(app, ui, rect);
-        },
+        |ui, rect| quick_row(app, ui, rect),
     );
-    fixed_row(
-        ui,
-        TAB_ROW,
-        Layout::left_to_right(Align::Center),
-        |ui, _| tab_row(app, ui),
-    );
+    let mut open_tab = None;
+    fixed_row(ui, TAB_ROW, Layout::left_to_right(Align::Max), |ui, _| {
+        open_tab = tab_row(app, ui)
+    });
+    // The line under the tabs opens under the shown one, which merges
+    // into the panel (Revit, Office).
     fixed_row(ui, 1.0, Layout::left_to_right(Align::Min), |ui, rect| {
-        ui.painter().hline(
-            rect.x_range(),
-            rect.center().y,
-            ui.visuals().widgets.noninteractive.bg_stroke,
-        );
+        let t = theme::of(ui);
+        ui.painter().rect_filled(rect, CornerRadius::ZERO, t.line);
+        if let Some(tab) = open_tab {
+            let gap = egui::Rect::from_x_y_ranges(tab.x_range().shrink(1.0), rect.y_range());
+            ui.painter().rect_filled(gap, CornerRadius::ZERO, t.bg);
+        }
     });
     fixed_row(ui, PANEL, Layout::top_down(Align::Min), |ui, rect| {
+        let t = theme::of(ui);
+        ui.painter().rect_filled(rect, CornerRadius::ZERO, t.bg);
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom() - 0.5,
+            Stroke::new(1.0, t.line),
+        );
         // Groups collapse to fit (Revit); the scroll area is only the last
         // resort of a window narrower than every group collapsed.
         egui::ScrollArea::horizontal()
@@ -1101,7 +1105,7 @@ fn quick_row(app: &mut FerroApp, ui: &mut egui::Ui, rect: egui::Rect) {
         ""
     };
     let title = format!("{name}{dirty} — {}", app.active_view_label());
-    let font = FontId::proportional(12.5);
+    let font = typography::body();
     let galley = ui
         .painter()
         .layout_no_wrap(title.clone(), font.clone(), Color32::WHITE);
@@ -1137,12 +1141,18 @@ fn quick_row(app: &mut FerroApp, ui: &mut egui::Ui, rect: egui::Rect) {
 }
 
 /// The ribbon tabs, and the contextual tab while something is selected.
-fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
-    ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
+/// Returns the rect of the shown tab.
+fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) -> Option<egui::Rect> {
+    ui.spacing_mut().item_spacing = Vec2::new(1.0, 0.0);
     ui.add_space(6.0);
+    let mut open = None;
     for t in RibbonTab::FIXED {
-        let resp = tab_button(ui, t.label(), app.ribbon.tab == t, None);
+        let on = app.ribbon.tab == t;
+        let resp = tab_button(ui, t.label(), on, None);
         super::drawn::note(ui, &super::drawn::tab_key(t.label()), t.label(), resp.rect);
+        if on {
+            open = Some(resp.rect);
+        }
         if resp.clicked() {
             app.ribbon.tab = t;
         }
@@ -1152,6 +1162,9 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
         let on = app.ribbon.tab == RibbonTab::Contextual;
         let resp = tab_button(ui, &label, on, Some(theme::of(ui).accent));
         super::drawn::note(ui, &super::drawn::tab_key("contextual"), &label, resp.rect);
+        if on {
+            open = Some(resp.rect);
+        }
         if resp.clicked() {
             app.ribbon.tab = RibbonTab::Contextual;
         }
@@ -1171,11 +1184,12 @@ fn tab_row(app: &mut FerroApp, ui: &mut egui::Ui) {
             }
         }
     });
+    open
 }
 
 /// A button of the tab row's right end (the AI entry): its icon and label.
 fn tab_row_button(ui: &mut egui::Ui, e: &RegistryEntry, open: bool) -> egui::Response {
-    let font = FontId::proportional(13.0);
+    let font = typography::body();
     let size = Vec2::new(52.0, 22.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let t = theme::of(ui);
@@ -1186,7 +1200,7 @@ fn tab_row_button(ui: &mut egui::Ui, e: &RegistryEntry, open: bool) -> egui::Res
     };
     ui.painter().rect(
         rect,
-        CornerRadius::same(4),
+        CornerRadius::same(spacing::RADIUS),
         fill,
         egui::Stroke::new(1.0, t.line),
         egui::StrokeKind::Inside,
@@ -1206,44 +1220,55 @@ fn tab_row_button(ui: &mut egui::Ui, e: &RegistryEntry, open: bool) -> egui::Res
     resp
 }
 
-/// A Ribbon tab header: text with an underline when selected.
+/// A Ribbon tab header. The shown tab is a field-coloured tab with an
+/// outline that merges into the panel below, its label semibold; a
+/// contextual tab (`tint`) keeps a tinted fill and a tinted top line.
 fn tab_button(
     ui: &mut egui::Ui,
     label: &str,
     selected: bool,
     tint: Option<Color32>,
 ) -> egui::Response {
-    let font = FontId::proportional(13.0);
+    let font = if selected {
+        typography::strong()
+    } else {
+        typography::body()
+    };
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_string(), font.clone(), Color32::WHITE);
-    let size = Vec2::new(galley.size().x + 18.0, 24.0);
+    let size = Vec2::new(galley.size().x + 22.0, TAB_ROW - 3.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let v = ui.visuals();
-    if let Some(t) = tint {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(3), t.gamma_multiply(0.22));
-    }
+    let t = theme::of(ui);
+    let top = CornerRadius {
+        nw: spacing::RADIUS,
+        ne: spacing::RADIUS,
+        sw: 0,
+        se: 0,
+    };
     if selected {
-        ui.painter().rect_filled(
-            rect,
-            CornerRadius {
-                nw: 3,
-                ne: 3,
-                sw: 0,
-                se: 0,
-            },
-            v.faint_bg_color,
+        // One point taller so it covers the line under the tab row.
+        let r = rect.with_max_y(rect.bottom() + 1.0);
+        ui.painter().rect(
+            r,
+            top,
+            t.bg,
+            Stroke::new(1.0, t.line),
+            egui::StrokeKind::Inside,
         );
-        let line = egui::Rect::from_min_max(
-            egui::pos2(rect.left() + 4.0, rect.bottom() - 2.5),
-            egui::pos2(rect.right() - 4.0, rect.bottom()),
-        );
-        ui.painter()
-            .rect_filled(line, 1.0, tint.unwrap_or(theme::of(ui).primary));
+        if let Some(c) = tint {
+            ui.painter().rect_filled(
+                egui::Rect::from_min_max(r.min, egui::pos2(r.right(), r.top() + 2.0)),
+                top,
+                c,
+            );
+        }
+    } else if let Some(c) = tint {
+        ui.painter().rect_filled(rect, top, c.gamma_multiply(0.18));
     } else if resp.hovered() {
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(3), v.widgets.hovered.weak_bg_fill);
+            .rect_filled(rect, top, v.widgets.hovered.weak_bg_fill);
     }
     let c = if selected {
         v.strong_text_color()
@@ -1294,10 +1319,11 @@ fn quick_access(app: &mut FerroApp, ui: &mut egui::Ui) {
 /// [`registry::FILE_MENU`].
 fn file_button(app: &mut FerroApp, ui: &mut egui::Ui) {
     let t = theme::of(ui);
-    let b = egui::Button::new(RichText::new("File").color(t.bg).strong())
+    let b = egui::Button::new(RichText::new("File").font(typography::strong()).color(t.bg))
         .fill(t.primary)
-        .corner_radius(CornerRadius::same(3))
-        .min_size(Vec2::new(52.0, 22.0));
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(spacing::RADIUS))
+        .min_size(Vec2::new(56.0, spacing::ROW));
     let (resp, _) = egui::containers::menu::MenuButton::from_button(b).ui(ui, |ui| {
         ui.set_min_width(220.0);
         for item in registry::FILE_MENU {

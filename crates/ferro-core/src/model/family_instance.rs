@@ -8,7 +8,7 @@
 //! (x, y) and `rotation` are the source and z is the level elevation plus
 //! `ferro.family.offset`.
 
-use super::family::{self, FamilyDefinition, FamilyHost};
+use super::family::{self, Family, FamilyDefinition, FamilyError, FamilyHost};
 use super::generate::{self, GenIssue};
 use super::{Document, Element, ElementBody, ElementId};
 use crate::geom::Surface;
@@ -59,6 +59,70 @@ pub struct FamilyInstance {
     pub geometry: Body,
 }
 
+impl FamilyInstance {
+    /// Family frame → model, from the placement last regenerated
+    /// (position, rotation, up, flips; the host offset is in `point`).
+    pub fn family_to_model(&self) -> Transform {
+        transform_for(self.point, self.up.unwrap_or(Vec3::Z), self.rotation, self)
+    }
+
+    /// A model point in the family frame (mm).
+    pub fn to_family_point(&self, p: Point3) -> Point3 {
+        let t = self.family_to_model();
+        let d = p.to_vec() - t.origin;
+        Point3::new(d.dot(t.basis_x), d.dot(t.basis_y), d.dot(t.basis_z))
+    }
+
+    /// A model vector in the family frame (mm).
+    pub fn to_family_vector(&self, v: Vec3) -> Vec3 {
+        let t = self.family_to_model();
+        Vec3::new(v.dot(t.basis_x), v.dot(t.basis_y), v.dot(t.basis_z))
+    }
+
+    /// A family-frame point in the model (mm).
+    pub fn to_model_point(&self, p: Point3) -> Point3 {
+        self.family_to_model().apply(p)
+    }
+
+    /// A family-frame vector in the model (mm).
+    pub fn to_model_vector(&self, v: Vec3) -> Vec3 {
+        self.family_to_model().apply_vec(v)
+    }
+}
+
+/// The Direct family of instance `e`, for the Form commands that edit a
+/// family through its instance (ADR 0030 amendment 3 §11).
+///
+/// # Errors
+/// `ferro.family.not_a_family` when `e` is not an instance of a loaded
+/// family, `ferro.family.not_direct` when its family is not Direct.
+pub fn direct_family_of<'a>(
+    doc: &'a Document,
+    e: &Element,
+) -> Result<(ElementId, &'a Family), FamilyError> {
+    let not_a_family = || {
+        FamilyError::new(
+            family::codes::NOT_A_FAMILY,
+            format!("{} is not a family instance", e.label()),
+        )
+    };
+    if e.as_family_instance().is_none() {
+        return Err(not_a_family());
+    }
+    let fid = super::family_type::family_of(doc, e).ok_or_else(not_a_family)?;
+    let fam = doc
+        .get(fid)
+        .and_then(|f| f.as_family())
+        .ok_or_else(not_a_family)?;
+    if !fam.family.is_direct() {
+        return Err(FamilyError::new(
+            family::codes::NOT_DIRECT,
+            format!("{} is not Direct; edit it freely first", fam.family.name),
+        ));
+    }
+    Ok((fid, fam))
+}
+
 impl Element {
     /// The family instance body, if this is a `FamilyInstance` element.
     pub fn as_family_instance(&self) -> Option<&FamilyInstance> {
@@ -104,6 +168,18 @@ pub struct InstanceLocation {
     pub up: Option<Vec3>,
     pub host: Option<HostReference>,
     pub transform: Transform,
+}
+
+/// The instances of every type of `family`, in id order (the count shown
+/// by the family freeform editing warning, ADR 0030 §1).
+pub fn instances_of(doc: &Document, family: ElementId) -> Vec<ElementId> {
+    doc.elements()
+        .filter(|e| {
+            e.as_family_instance().is_some()
+                && super::family_type::family_of(doc, e) == Some(family)
+        })
+        .map(|e| e.id)
+        .collect()
 }
 
 /// `ferro.family.offset` of an instance (mm): its own value, else the

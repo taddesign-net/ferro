@@ -211,7 +211,7 @@ fn removing_everything_is_empty() {
 }
 
 /// A cutter fully inside leaves an inner void: a valid body of two shells
-/// (outer and void), which the seam cannot take back as an operand yet.
+/// (outer and void), which the seam takes back as an operand (M7-24.11.8).
 #[test]
 fn a_cutter_inside_leaves_a_void() {
     let (a, _) = cube(ORIGIN);
@@ -219,8 +219,9 @@ fn a_cutter_inside_leaves_a_void() {
     let r = ok(BooleanOp::Difference, &a, &b, "void");
     check(&r, 1e9 - 8e6, 12, "void");
     let (c, _) = cuboid([100.0; 3], [200.0; 3], ORIGIN);
-    let e = run(BooleanOp::Difference, &r.body, &c).unwrap_err();
-    assert_eq!(e.code, KernelError::UNSUPPORTED);
+    let r2 = ok(BooleanOp::Difference, &r.body, &c, "second void");
+    check(&r2, 1e9 - 8e6 - 1e6, 18, "second void");
+    assert_eq!(r2.lineage.kept.len(), 12, "the first void keeps its ids");
 }
 
 #[test]

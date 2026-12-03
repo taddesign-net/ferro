@@ -1,0 +1,117 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    650,
+    520
+   ]
+  },
+  {
+   "do": "assert",
+   "tool_active": "move"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-move-running"
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "edit_state": "none",
+   "undo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "02-after-open-select"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    650,
+    520
+   ]
+  },
+  {
+   "do": "assert",
+   "tool_active": "move"
+  },
+  {
+   "do": "key",
+   "name": "N",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "edit_state": "none",
+   "element_count": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "03-after-new-select"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

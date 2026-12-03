@@ -57,12 +57,19 @@ pub fn opening_size(doc: &Document, e: &Element) -> Option<OpeningSize> {
         }),
         ElementBody::FamilyInstance(fi) => {
             let def = family_type::definition_of(doc, e);
+            let (width, height) = match def.and_then(|d| d.direct_opening_size()) {
+                Some(size) => size,
+                None => (
+                    family_type::length_by_key(doc, e, keys::WIDTH)?,
+                    family_type::length_by_key(doc, e, keys::HEIGHT)?,
+                ),
+            };
             Some(OpeningSize {
                 kind,
                 host: e.host_id,
                 position: fi.host.as_ref().map_or(0.0, |h| h.position.x),
-                width: family_type::length_by_key(doc, e, keys::WIDTH)?,
-                height: family_type::length_by_key(doc, e, keys::HEIGHT)?,
+                width,
+                height,
                 sill: family_instance::offset_of(def, e),
             })
         }

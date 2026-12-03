@@ -415,19 +415,23 @@ const REFUSED: &[(&str, &str, &str)] = &[
     // A model-size text height is out of range on paper.
     (
         "dimension_type",
-        "Size basis",
+        "Size Basis",
         "ferro.annotation.invalid_text_height",
     ),
     (
         "text_note_type",
-        "Size basis",
+        "Size Basis",
         "ferro.annotation.invalid_text_height",
     ),
     (
         "annotation_tag_type",
-        "Size basis",
+        "Size Basis",
         "ferro.annotation.invalid_text_height",
     ),
+    // A base moved above its own top constraint is refused.
+    ("wall", "Base Constraint", "ferro.wall.no_height"),
+    ("column", "Base Level", "ferro.column.no_height"),
+    ("stair", "Base Level", "ferro.stair.no_height"),
     // The default workset stays default until another is made default.
     ("workset", "Default", "ferro.model.invalid_workset"),
 ];
@@ -518,7 +522,7 @@ fn keep_and_merge_arguments_preserve_the_rest_of_the_value() {
     let rows = rows(s.doc(), &col);
     let level = rows
         .iter()
-        .find(|r| r.label == "Top level")
+        .find(|r| r.label == "Top Level")
         .expect("top level");
     // Changing the top level sends the offset along.
     assert!(level.template.contains_key("top_offset"));
@@ -618,7 +622,7 @@ fn properties_and_manage_windows_draw_headless() {
         let shown = frames(&mut app, 2);
         let e = s.doc().get(id).expect("element");
         if id == column {
-            for want in ["Base offset", "Top level", "Rotation"] {
+            for want in ["Base Offset", "Top Level", "Rotation"] {
                 assert!(
                     shown.iter().any(|t| t == want),
                     "column row {want}: {shown:?}"
@@ -634,7 +638,7 @@ fn properties_and_manage_windows_draw_headless() {
             assert!(shown.iter().any(|t| t == "Duplicate…"));
         }
         if is_edited_type(e) {
-            assert!(shown.iter().any(|t| t == "Type name"), "{}", e.label());
+            assert!(shown.iter().any(|t| t == "Type Name"), "{}", e.label());
         }
     }
     app.selection.clear();
@@ -676,13 +680,13 @@ fn wall_and_floor_rows_edit_through_their_set_command() {
     };
     let labels: Vec<String> = rows_of(&s, w).into_iter().map(|r| r.label).collect();
     assert!(
-        labels.iter().any(|l| l == "Unconnected height"),
+        labels.iter().any(|l| l == "Unconnected Height"),
         "{labels:?}"
     );
-    assert!(!labels.iter().any(|l| l == "Top offset"), "{labels:?}");
-    edit(&mut s, w, "Unconnected height", json!(3500.0));
-    edit(&mut s, w, "Base offset", json!(-100.0));
-    edit(&mut s, w, "Location line", json!("finish_exterior"));
+    assert!(!labels.iter().any(|l| l == "Top Offset"), "{labels:?}");
+    edit(&mut s, w, "Unconnected Height", json!(3500.0));
+    edit(&mut s, w, "Base Offset", json!(-100.0));
+    edit(&mut s, w, "Location Line", json!("finish_exterior"));
     let body = body_json(s.doc().get(w).expect("wall"));
     assert!((body["top"]["height"].as_f64().expect("h") - 3500.0).abs() < 1e-9);
     assert!((body["base_offset"].as_f64().expect("o") + 100.0).abs() < 1e-9);
@@ -693,7 +697,7 @@ fn wall_and_floor_rows_edit_through_their_set_command() {
         "create_floor",
         json!({"points": [{"x": 0, "y": 0}, {"x": 4000, "y": 0}, {"x": 4000, "y": 4000}]}),
     ));
-    edit(&mut s, f, "Height offset", json!(250.0));
+    edit(&mut s, f, "Height Offset From Level", json!(250.0));
     let body = body_json(s.doc().get(f).expect("floor"));
     assert!((body["offset"].as_f64().expect("offset") - 250.0).abs() < 1e-9);
 }
@@ -714,5 +718,108 @@ fn a_door_family_instance_edits_its_placement_and_size_through_set_opening() {
         .filter(|r| r.command == "set_opening")
         .map(|r| r.label)
         .collect();
-    assert_eq!(labels, ["Position", "Width", "Height", "Sill"]);
+    assert_eq!(labels, ["Position", "Width", "Height", "Sill Height"]);
+}
+
+#[test]
+fn every_row_has_a_group_and_a_readable_label() {
+    use palette::{entries, group_rank, RowContent};
+    let s = project();
+    let doc = s.doc();
+    let u = doc.project().settings.units.clone();
+    let mut checked = 0;
+    for e in doc.elements() {
+        let grid = rows(doc, e);
+        let list = entries(doc, &u, e, &grid);
+        for x in &list {
+            assert!(!x.label.is_empty(), "{}: empty label", e.label());
+            assert!(
+                !x.label.contains('.') && !x.label.contains('_'),
+                "{}: raw key as label {:?}",
+                e.label(),
+                x.label
+            );
+            assert!(
+                group_rank(x.group) < ParameterGroup::ALL.len(),
+                "{}: {:?}",
+                e.label(),
+                x.group
+            );
+            checked += 1;
+        }
+        let ranks: Vec<usize> = list.iter().map(|x| group_rank(x.group)).collect();
+        assert!(
+            ranks.windows(2).all(|w| w[0] <= w[1]),
+            "{}: groups out of order",
+            e.label()
+        );
+        // Every grid row is listed once.
+        let grid_items = list
+            .iter()
+            .filter(|x| matches!(x.item, RowContent::Grid(_)))
+            .count();
+        assert_eq!(grid_items, grid.len(), "{}", e.label());
+    }
+    assert!(checked > 200, "{checked} rows checked");
+
+    let wall = doc
+        .elements()
+        .find(|e| matches!(e.body, ElementBody::Wall(_)))
+        .expect("wall");
+    let grid = rows(doc, wall);
+    let list = entries(doc, &u, wall, &grid);
+    assert_eq!(
+        list[0].group,
+        ParameterGroup::Constraints,
+        "Constraints first"
+    );
+    let base = list
+        .iter()
+        .find(|x| x.label == "Base Constraint")
+        .expect("Base Constraint");
+    let RowContent::Grid(b) = base.item else {
+        panic!("Base Constraint is editable");
+    };
+    assert_eq!(grid[b].kind, RowValue::Level, "a level combo");
+    let height = list
+        .iter()
+        .find(|x| x.label == "Unconnected Height")
+        .expect("Unconnected Height");
+    assert_eq!(height.group, ParameterGroup::Constraints);
+    let RowContent::Grid(i) = height.item else {
+        panic!("Unconnected Height is editable");
+    };
+    assert_eq!(grid[i].value.as_f64(), Some(3000.0));
+}
+
+#[test]
+fn base_constraint_lists_the_levels_and_moves_the_wall_in_one_step() {
+    let mut s = project();
+    let wall = s
+        .doc()
+        .elements()
+        .find(|e| matches!(e.body, ElementBody::Wall(_)))
+        .expect("wall")
+        .clone();
+    let row = rows(s.doc(), &wall)
+        .into_iter()
+        .find(|r| r.label == "Base Constraint")
+        .expect("Base Constraint row");
+    assert_eq!(row.value, json!(wall.level_id));
+    let levels = choices(s.doc(), row.kind, wall.id);
+    let names: Vec<&str> = levels.iter().map(|(_, n)| n.as_str()).collect();
+    assert_eq!(names, ["L1", "L2", "L3"], "the levels by name");
+    let l2 = levels[1].0;
+    let undo_before = s.undo_name().map(str::to_string);
+    let cmd = row.command_for(json!(l2)).expect("set_wall with level");
+    s.execute(cmd, &ExecContext::user()).expect("moves");
+    assert_eq!(s.doc().get(wall.id).and_then(|e| e.level_id), Some(l2));
+    assert_eq!(s.undo_name(), Some("set_wall"));
+    s.undo().expect("undo");
+    assert_eq!(s.doc().get(wall.id).and_then(|e| e.level_id), wall.level_id);
+    assert_eq!(
+        s.undo_name().map(str::to_string),
+        undo_before,
+        "one undo step"
+    );
 }

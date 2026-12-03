@@ -277,6 +277,9 @@ impl Command for CreateRailing {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetRailing {
     pub railing: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub points: Option<Vec<Point3>>,
     #[serde(default)]
@@ -334,6 +337,9 @@ impl Command for SetRailing {
             }
             Ok(())
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.railing, l)?;
+        }
         Ok(json!({ "element": self.railing }))
     }
 }

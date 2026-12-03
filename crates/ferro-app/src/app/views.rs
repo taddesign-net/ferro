@@ -23,7 +23,7 @@
 use super::FerroApp;
 use crate::camera::OrbitCamera;
 use crate::tools::SectionPlane;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use ferro_core::math::tol;
 use ferro_core::math::BoundingBox3;
 use ferro_core::model::{DisplayStyle, PhaseFilter, Projection, View, ViewCamera, ViewType};
@@ -78,11 +78,16 @@ pub struct ViewTab {
     pub kind: &'static str,
 }
 
+/// Why plan and section views have no perspective (ADR 0028 §4).
+pub const ORTHOGRAPHIC_ONLY: &str = "Plan and section views are orthographic";
+
 /// The app's orbit camera as a view camera (eye / target / up, mm).
 pub fn camera_to_view(c: &OrbitCamera) -> ViewCamera {
     // Straight down / up: the up direction follows the yaw, as in
     // `OrbitCamera::view_proj`.
-    let up = if c.pitch.abs() > 1.54 {
+    let up = if c.roll.abs() > tol::ANGLE_TOL {
+        c.axes().1.normalize().unwrap_or(UnitVec3::Z)
+    } else if c.pitch.abs() > 1.54 {
         Vec3::new(-c.yaw.cos(), -c.yaw.sin(), 0.0)
             .normalize()
             .unwrap_or(UnitVec3::Y)
@@ -116,14 +121,22 @@ pub fn camera_from_view(v: &ViewCamera) -> OrbitCamera {
         let u = v.up.as_vec();
         (-u.y).atan2(-u.x)
     };
-    OrbitCamera {
+    let mut cam = OrbitCamera {
         target: v.target,
         yaw,
         pitch: pitch.clamp(-1.55, 1.55),
         distance,
         fov_y: v.fov_y.rad(),
         parallel: v.projection == Projection::Parallel,
+        roll: 0.0,
+    };
+    if horizontal > tol::VERTEX_TOL {
+        let roll = cam.roll_for_up(v.up.as_vec());
+        if roll.abs() > tol::ANGLE_TOL {
+            cam.roll = roll;
+        }
     }
+    cam
 }
 
 /// `true` if two cameras are the same within the tolerances (VERTEX_TOL on
@@ -227,8 +240,10 @@ impl FerroApp {
         }
         let Some(id) = active else {
             if self.views.loaded.take().is_some() {
-                // The last view went away (deleted, or its creation undone).
+                // The last view went away (deleted, or its creation undone):
+                // back to the in-memory default, which is perspective.
                 self.apply_default_view_state();
+                self.camera.parallel = false;
             }
             return;
         };
@@ -260,6 +275,9 @@ impl FerroApp {
         self.phasing.filter = v.phase_filter;
         if camera_changed {
             self.camera = camera_from_view(&v.camera);
+            if !matches!(v.view_type, ViewType::View3D { .. }) {
+                self.camera.parallel = true;
+            }
             // A saved camera (or an agent, undo) wins over the remembered one.
             if self.views.loaded.is_some() {
                 self.views.cameras.remove(&id);
@@ -580,6 +598,38 @@ impl FerroApp {
         }
     }
 
+    /// Why the active view's projection cannot change, if it cannot.
+    pub(crate) fn projection_locked(&self) -> Option<&'static str> {
+        match self.active_view_type() {
+            None | Some(ViewType::View3D { .. }) => None,
+            Some(_) => Some(ORTHOGRAPHIC_ONLY),
+        }
+    }
+
+    /// *Perspective* / *Orthographic*: the active view's `camera.projection`
+    /// in one `set_view` (one undo step). The target and the visible
+    /// height at it stay, so the model does not jump. `false` when refused.
+    pub(crate) fn set_projection(&mut self, orthographic: bool) -> bool {
+        if orthographic == self.camera.parallel {
+            return true;
+        }
+        if let Some(why) = self.projection_locked() {
+            self.say(why, true);
+            return false;
+        }
+        let mut cam = self.camera.clone();
+        cam.parallel = orthographic;
+        let vc = camera_to_view(&cam);
+        if !self.edit_view(|c| c.camera = Some(Box::new(vc))) {
+            return false;
+        }
+        self.camera = cam;
+        if let Some(v) = self.views.active {
+            self.views.cameras.remove(&v);
+        }
+        true
+    }
+
     /// Write the camera into the active view (Save camera). One undo step.
     pub(crate) fn save_view_camera(&mut self) {
         let cam = camera_to_view(&self.camera);
@@ -683,9 +733,21 @@ impl FerroApp {
         self.views.open.retain(|v| *v != id);
     }
 
-    /// Create a 3D view from the screen (`create_view`) and show it in a new View tab.
+    /// Create a 3D view from the screen (`create_view`), orthographic
+    /// (Revit's default 3D view), and show it in a new View tab.
     pub(crate) fn new_3d_view(&mut self) {
         let name = unique_view_name(self.session.doc(), "3D View");
+        let was = self.camera.parallel;
+        self.camera.parallel = true;
+        match self.create_view_from_screen(ViewTypeName::View3D, name) {
+            Some(v) => self.switch_view(v),
+            None => self.camera.parallel = was,
+        }
+    }
+
+    /// Create a 3D view named `name` from the screen (View Cube *Save
+    /// View*: projection kept) and show it.
+    pub(crate) fn save_view_as(&mut self, name: String) {
         if let Some(v) = self.create_view_from_screen(ViewTypeName::View3D, name) {
             self.switch_view(v);
         }
@@ -700,29 +762,44 @@ impl FerroApp {
             .filter_map(|e| Some((e.id, e.label(), type_label(&e.as_view()?.view_type))))
             .collect();
         if rows.is_empty() {
-            ui.label(
-                RichText::new("Default 3D view (not saved). Changing the style, hiding or cutting saves it as a view.")
-                    .weak()
-                    .small(),
+            crate::ui::panel::list_row(
+                ui,
+                "view_default",
+                crate::ui::panel::ListRow {
+                    badge: Some("3D"),
+                    label: "3D View",
+                    detail: Some("not saved"),
+                    selected: true,
+                    ..Default::default()
+                },
+                |_| {},
+            )
+            .on_hover_text(
+                "Default 3D view (not saved). Changing the style, hiding or cutting saves it as a view.",
             );
         }
         let active = self.views.active;
         let mut switch = None;
         let mut delete = None;
         for (id, name, kind) in &rows {
-            ui.horizontal(|ui| {
-                let text = format!("{kind} · {name}");
-                if ui.selectable_label(active == Some(*id), text).clicked() {
-                    switch = Some(*id);
-                }
-                if ui
-                    .small_button("×")
-                    .on_hover_text("Delete this view")
-                    .clicked()
-                {
-                    delete = Some(*id);
-                }
-            });
+            let r = crate::ui::panel::list_row(
+                ui,
+                ("view", *id),
+                crate::ui::panel::ListRow {
+                    badge: Some(kind),
+                    label: name,
+                    selected: active == Some(*id),
+                    ..Default::default()
+                },
+                |ui| {
+                    if crate::ui::panel::icon_button(ui, "Delete", "Delete this view").clicked() {
+                        delete = Some(*id);
+                    }
+                },
+            );
+            if r.clicked() {
+                switch = Some(*id);
+            }
         }
         if let Some(id) = active {
             let current = rows
@@ -741,19 +818,21 @@ impl FerroApp {
                 }
             };
             let mut commit = None;
-            ui.horizontal(|ui| {
-                ui.label("Name");
+            ui.add_space(crate::theme::spacing::GAP_Y);
+            crate::ui::panel::table(ui, "view_name", |ui| {
+                crate::ui::panel::label(ui, "View name");
                 let r = ui.text_edit_singleline(edit);
                 if r.lost_focus() && edit.trim() != current && !edit.trim().is_empty() {
                     commit = Some(edit.trim().to_string());
                 }
+                ui.end_row();
             });
             if let Some(name) = commit {
                 self.views.rename = None;
                 self.edit_view(|c| c.name = Some(name));
             }
         }
-        ui.horizontal_wrapped(|ui| {
+        crate::ui::panel::toolbar(ui, |ui| {
             if ui
                 .button("New 3D")
                 .on_hover_text("New 3D view from what is on screen")
@@ -845,6 +924,7 @@ mod tests {
             distance: 12_000.0,
             fov_y: 0.9,
             parallel: true,
+            roll: 0.0,
         };
         let v = camera_to_view(&c);
         v.validate().unwrap();
@@ -852,6 +932,13 @@ mod tests {
         assert!(same_camera(&camera_to_view(&back), &v));
         assert!((back.yaw - 0.7).abs() < 1e-9 && (back.pitch - 0.4).abs() < 1e-9);
         assert!(back.parallel);
+        // A rolled view (View Cube roll arrows) keeps its roll.
+        let rolled = OrbitCamera {
+            roll: std::f64::consts::FRAC_PI_2,
+            ..c
+        };
+        let back = camera_from_view(&camera_to_view(&rolled));
+        assert!((back.roll - rolled.roll).abs() < 1e-9, "{}", back.roll);
     }
 
     #[test]

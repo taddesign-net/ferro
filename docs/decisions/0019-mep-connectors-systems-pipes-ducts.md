@@ -737,3 +737,65 @@ Decisions taken while building the routing tools, to review with the wave:
 - **Not yet:** methods 4–6, accessory snap-into-curve (§12.3), edit grips
   and `+` drags (§12.4), a sloped run that ends on a connector (the slope
   moves the end off it and the command refuses).
+
+## Amendment 3 (2026-12-03, M7-14.14.4 Connect into)
+
+- **No Tab flip.** §12 method 4 said "Tab flips" the Connect-into route.
+  That clashes with ADR 0012 §7, where Tab cycles the drawing methods, and
+  ADR 0012 wins (Brain, 2026-12-03). Tab is not reused for the route.
+- **Route.** The Connect-into route is always across, then vertical:
+  the horizontal segment first, the vertical one ending on the target.
+- **Flip key deferred.** A key that flips the route to vertical, then
+  across, is deferred. drawing-tools records the gap in `docs/tools/pipe.md`.
+
+## Amendment 4 (2026-12-03, M7-14.19 upgrade and downgrade a fitting)
+
+§12.4's `+` / `−` glyphs on a fitting get their own commands. The glyph
+does not just send `regenerate_mep_fittings`, because that command does
+not change a fitting's part type.
+
+| Command | Arguments | Does |
+|---|---|---|
+| `upgrade_fitting` | `element` (an elbow) | Makes the elbow a tee. The new fitting takes the first `junction` rule (§7.3) of the curve type at connector `c1` that fits the size. The curve at `c1` becomes the main run, the curve at `c2` becomes the branch `c3`, and the new `c2` stays open, collinear with `c1` |
+| `downgrade_fitting` | `element` (a tee) | Makes the tee an elbow. The tee needs exactly one open connector, and it must be a run end (`c1` or `c2`). The new fitting takes the first `elbow` rule that fits the size, and joins the two connected curves |
+
+- The fitting keeps its id. Its type changes (as `set_element_type`), its
+  connection rows are re-indexed onto the new connectors, and it is placed
+  by the §7.5 rules, all in one transaction and one undo step. Keeping
+  the id keeps tags, schedules and joins on the fitting valid (Brain
+  confirmed this and the error code below, 2026-12-03).
+- **New error code** `ferro.mep.fitting_not_changeable` (stable). The
+  command fails with it when the element is not an elbow (upgrade) or a
+  tee (downgrade), when the tee's open connectors are wrong (none, two, or
+  only the branch), or when the routing group has no rule for the size. It
+  never falls back to a direct connection.
+- **New verbs** (glossary §5.5): `upgrade` and `downgrade`, used only for
+  fittings. Revit names them the same way (the `+` / `−` on a fitting).
+  Tee ↔ cross and tap fittings are not in scope; a later amendment may add
+  them under the same verbs.
+- **Re-resolve keeps it** (Brain, 2026-12-03). A later re-resolve of the
+  node (an edit of a joined curve, a move with follow, §7.6) keeps the
+  upgraded tee with its open `c2`, and its id, rather than planning an
+  elbow again from the two curves.
+- **90° only.** The built-in tee takes a branch at 90° within `ANGLE_TOL`.
+  An elbow whose legs meet at another angle cannot be upgraded and fails
+  with `ferro.mep.fitting_not_changeable`. Angled tees (wyes) come later.
+- **Glyphs** (§12.4): a selected elbow shows `+`; a tee whose only open
+  connector is a run end shows `−` on that connector. Clicking a glyph
+  sends the command; the glyph is hidden when the command would fail.
+
+## Amendment 5 (2026-12-03, M7-14.22 insulation and lining on fittings)
+
+- **Fittings follow their curves (Revit).** When `set_<noun>` writes
+  `insulation` or `lining` on a curve, the same transaction writes the same
+  values (`ferro.mep.insulation_*`, `ferro.mep.lining_*`, §8) on the
+  fittings at that curve's two nodes. A fitting between two curves with
+  different values takes the larger thickness. Removing the covering from
+  the curve removes it from those fittings too. `set_parameter` on a
+  fitting still edits that one fitting.
+- **The scene reads the fitting's own values.** The shell of a fitting is
+  drawn from its stored parameters, never inferred from a neighbour, so
+  the drawing, the Revit link and IFC agree.
+- No new term, key, command or format.
+- Approved by HQ (2026-12-03): the fitting stores the values because
+  schedules and quantities read them.

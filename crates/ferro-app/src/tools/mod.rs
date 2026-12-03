@@ -20,8 +20,9 @@ mod axes;
 mod curves;
 mod draw_plane;
 mod elements;
+pub mod family_edit;
 mod geometry;
-mod mep;
+pub(crate) mod mep;
 mod method;
 mod shapes;
 mod solid;
@@ -36,7 +37,7 @@ use geometry::{line_param, plan_len};
 pub use mep::{MepOptions, MepTool, SlopeMode};
 pub use method::{DrawingMethod, MethodRun};
 pub use shapes::{flip_along, MethodName};
-pub use solid::{join_command, solid_command};
+pub use solid::{join_command, outer_shell_command, solid_command};
 
 /// The tool and drawing method that a Ribbon create entry starts, by the
 /// entry's stable id (Structural Column, Roof by Extrusion, Room Separator).
@@ -45,11 +46,43 @@ pub fn entry_method(id: &str) -> Option<(ToolKind, &'static str)> {
         "structural_column" => (ToolKind::Column, "column.structural"),
         "roof_extrusion" => (ToolKind::Roof, "roof.extrusion"),
         "room_separation" => (ToolKind::Room, "room.separator"),
+        "foundation_isolated" => (ToolKind::Foundation, "foundation.isolated"),
+        "foundation_wall" => (ToolKind::Foundation, "foundation.wall"),
+        "foundation_slab" => (ToolKind::Foundation, "foundation.slab_sketch"),
         _ => return None,
     })
 }
 
 impl crate::app::FerroApp {
+    /// Back to the idle selection for a newly opened or created document:
+    /// ends the running tool, grip drags and edit mode, keeping nothing.
+    pub(crate) fn end_tools_for_new_document(&mut self) {
+        self.set_tool(ToolKind::Select);
+        self.handles = Default::default();
+        crate::ui::type_edit::leave(self);
+    }
+
+    /// Amend the last commit with `cmd` (ADR 0012 §5): undo it and run
+    /// `cmd` as one step, while that commit is still the last step; if
+    /// `cmd` fails the commit comes back.
+    pub(crate) fn amend_last(&mut self, cmd: AnyCommand) {
+        let last =
+            self.tool.amend_depth() == Some(self.session.undo_depth()) && !self.session.can_redo();
+        if !last {
+            self.say("Nothing to amend: the last step is not this tool's", true);
+            return;
+        }
+        // Undo cancels the tool: keep the base so a next value amends again.
+        let base = self.tool.amend.take();
+        self.undo();
+        if self.run(cmd) {
+            self.tool.amend = base;
+            self.tool.committed(self.session.undo_depth());
+        } else {
+            self.redo();
+        }
+    }
+
     /// The active view's axis frame (M7-24.10.2); `None` = the model axes.
     pub(crate) fn axis_frame(&self) -> Option<ferro_core::geom::Plane> {
         self.axes.get(self.active_view())
@@ -69,6 +102,22 @@ impl crate::app::FerroApp {
         }
     }
 
+    /// A click on the running tool's own button: start it again at its
+    /// first pick (options, method and the amendable last step kept).
+    pub(crate) fn restart_tool(&mut self) {
+        self.tool = self.tool.fresh();
+        self.vcb.clear();
+    }
+
+    /// Ending a Tool Strip drawing tool outside editing drops the selection
+    /// its commits made, so the drawing buttons are enabled again at once
+    /// (they start only with nothing selected).
+    pub(crate) fn drop_drawn_selection(&mut self) {
+        if crate::ui::tool_strip::is_drawing_tool(self.tool.kind) && self.editing.is_none() {
+            self.selection.clear();
+        }
+    }
+
     /// The element whose vertices, edges and faces are picked: a Form in
     /// Form editing or an element with geometry in Element editing (ADR
     /// 0030 §2).
@@ -80,6 +129,24 @@ impl crate::app::FerroApp {
             }
             _ => None,
         }
+    }
+
+    /// Select by type in editing (ADR 0030 amendment 3 §10): the faces,
+    /// edges or corners of the edited element ([`sub::of_kind`]).
+    pub(crate) fn select_sub_kind(&mut self, kind: sub::SubKind) {
+        let Some(e) = self.sub_editing() else {
+            self.say("Select by type works while editing an element", true);
+            return;
+        };
+        self.sub_sel = sub::of_kind(self.doc(), e, &self.sub_sel, kind);
+        let n = self.sub_sel.len();
+        let noun = kind.plural();
+        let noun = if n == 1 {
+            &noun[..noun.len() - 1]
+        } else {
+            noun
+        };
+        self.say(format!("{n} {noun} selected"), false);
     }
 
     /// The sub-element a click under `snap` picks now: the Tab candidate.
@@ -158,6 +225,12 @@ pub enum ToolKind {
     Subtract,
     Unite,
     Intersect,
+    /// Outer Shell (ADR 0030): the outer skin of a Form, or of two Forms united.
+    OuterShell,
+    /// Trim (SketchUp): subtract the second Form from the first and keep it.
+    Trim,
+    /// Split (SketchUp): two Forms into their differences and their overlap.
+    Split,
     /// Cut (keep cutter): a `cut` relationship row; the cutter stays.
     CutGeometry,
     /// Join Geometry (M5-5.2): a `join` row; the first pick wins.
@@ -169,6 +242,7 @@ pub enum ToolKind {
     /// Element tools with drawing methods (ADR 0012 §11).
     Level,
     Column,
+    Foundation,
     Beam,
     Grid,
     ReferencePlane,
@@ -204,7 +278,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 60] = [
+    pub const ALL: [ToolKind; 64] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -232,12 +306,16 @@ impl ToolKind {
         ToolKind::Subtract,
         ToolKind::Unite,
         ToolKind::Intersect,
+        ToolKind::OuterShell,
+        ToolKind::Trim,
+        ToolKind::Split,
         ToolKind::CutGeometry,
         ToolKind::JoinGeometry,
         ToolKind::UnjoinGeometry,
         ToolKind::SwitchJoinOrder,
         ToolKind::Level,
         ToolKind::Column,
+        ToolKind::Foundation,
         ToolKind::Beam,
         ToolKind::Grid,
         ToolKind::ReferencePlane,
@@ -306,6 +384,9 @@ impl ToolKind {
             ToolKind::Subtract
                 | ToolKind::Unite
                 | ToolKind::Intersect
+                | ToolKind::OuterShell
+                | ToolKind::Trim
+                | ToolKind::Split
                 | ToolKind::CutGeometry
                 | ToolKind::JoinGeometry
                 | ToolKind::UnjoinGeometry
@@ -348,12 +429,16 @@ impl ToolKind {
             ToolKind::Subtract => "Subtract",
             ToolKind::Unite => "Unite",
             ToolKind::Intersect => "Intersect",
+            ToolKind::OuterShell => "Outer Shell",
+            ToolKind::Trim => "Trim",
+            ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
             ToolKind::JoinGeometry => "Join Geometry",
             ToolKind::UnjoinGeometry => "Unjoin Geometry",
             ToolKind::SwitchJoinOrder => "Switch Join Order",
             ToolKind::Level => "Level",
             ToolKind::Column => "Column",
+            ToolKind::Foundation => "Foundation",
             ToolKind::Beam => "Beam",
             ToolKind::Grid => "Grid",
             ToolKind::ReferencePlane => "Reference Plane",
@@ -701,6 +786,9 @@ pub enum ToolEvent {
     SetMaterial(ElementId),
     /// The Axes tool: this frame becomes the active view's axis frame.
     Axes(ferro_core::geom::Plane),
+    /// A value typed right after a commit: undo that commit and run this
+    /// instead, as one step (ADR 0012 §5).
+    Amend(Box<AnyCommand>),
 }
 
 /// A section plane: a point on it and the normal of the side cut away
@@ -799,10 +887,36 @@ pub struct ToolState {
     /// Tape: the direction of the edge the measurement started on (a
     /// guide line parallel to it), `None` from a point (a guide point).
     tape_edge: Option<Vec3>,
+    /// The face plane frozen while Shift is held (ADR 0012 §3 rule 2).
+    shift_face: Option<DrawPlane>,
+    /// The tool just before its last commit, replayed by a value typed
+    /// right after it (ADR 0012 §5).
+    amend: Option<Box<ToolState>>,
+    /// Undo depth right after that commit: amending needs it to still be
+    /// the last step.
+    amend_depth: Option<usize>,
 }
 
 fn is_point_snap(k: SnapKind) -> bool {
     k.is_point()
+}
+
+/// Signed distance along `normal` from `start` that a face drag sets (mm),
+/// for Push/Pull and shape handles.
+pub(crate) fn distance_along(
+    start: Point3,
+    normal: UnitVec3,
+    snap: Option<SnapResult>,
+    ray: &Ray,
+) -> Option<f64> {
+    // A point snap off the face's plane (a corner or edge of another
+    // element) sets the height it lies at; a point in the face's own plane
+    // (its corners) would give no distance, so the cursor ray decides.
+    let along = |p: Point3| (p - start).dot(normal.as_vec());
+    if let Some(s) = snap.filter(|s| is_point_snap(s.kind) && along(s.point).abs() >= 1.0) {
+        return Some(along(s.point));
+    }
+    line_param(start, normal, ray)
 }
 
 /// Point on `plane` under the cursor: a point snap projected onto the plane,
@@ -1047,6 +1161,9 @@ impl ToolState {
             sides: shapes::DEFAULT_SIDES,
             tape_last: None,
             tape_edge: None,
+            shift_face: None,
+            amend: None,
+            amend_depth: None,
         }
     }
 
@@ -1433,7 +1550,71 @@ impl ToolState {
     /// The draw plane the first click would pick, its u along the frame's
     /// red where the frame's red lies in it.
     fn pick_plane(&self, ctx: &ToolCtx, s: &SnapResult) -> DrawPlane {
-        self.pick_plane_raw(ctx, s).aligned(ctx.frame.as_ref())
+        let plane = match self.shift_face {
+            // Off the frozen face, a shape is drawn on its plane, not on it.
+            Some(mut f) => {
+                if f.face != s.element.zip(s.face) {
+                    f.face = None;
+                }
+                f
+            }
+            None => self.pick_plane_raw(ctx, s),
+        };
+        plane.aligned(ctx.frame.as_ref())
+    }
+
+    /// Whether Shift held on a face freezes its plane for this tool (rule
+    /// 2); Line and the modify tools keep Shift as the inference lock.
+    fn shift_freezes_face(&self) -> bool {
+        self.method().is_some()
+            || matches!(
+                self.kind,
+                ToolKind::Rectangle
+                    | ToolKind::Circle
+                    | ToolKind::Arc
+                    | ToolKind::Polygon
+                    | ToolKind::Freehand
+                    | ToolKind::Protractor
+            )
+    }
+
+    /// Shift held (or not) this frame, with the snap under the cursor and
+    /// whether its element is a Form: pressed on a face before the first
+    /// pick, it freezes that face's plane until released (ADR 0012 §3
+    /// rule 2).
+    pub fn hold_shift(&mut self, held: bool, snap: Option<SnapResult>, on_form: bool) {
+        if !held || !self.shift_freezes_face() {
+            self.shift_face = None;
+            return;
+        }
+        // After the first pick Shift is the inference lock (the plane is
+        // chosen by then).
+        if self.shift_face.is_some() || self.anchor().is_some() {
+            return;
+        }
+        let Some((s, face, n)) = snap.and_then(|s| Some((s, s.face?, s.normal?))) else {
+            return;
+        };
+        let host = s
+            .element
+            .filter(|_| on_form && !self.kind.is_bim())
+            .map(|e| (e, face));
+        self.shift_face = Some(DrawPlane::on_face(s.point, n, host));
+    }
+
+    /// A first pick on `plane`: the snap projected onto it, or where the
+    /// cursor ray meets a Shift-frozen face plane when the snap is not a
+    /// point (rule 2: the cursor has left the face).
+    fn first_on(&self, ctx: &ToolCtx, plane: &DrawPlane, s: &SnapResult) -> Point3 {
+        match self.shift_face {
+            Some(_) => on_plane(ctx, plane).unwrap_or_else(|| plane.project(s.point)),
+            None => plane.project(s.point),
+        }
+    }
+
+    /// The face plane frozen by Shift, if any.
+    pub fn shift_face(&self) -> Option<&DrawPlane> {
+        self.shift_face.as_ref()
     }
 
     fn pick_plane_raw(&self, ctx: &ToolCtx, s: &SnapResult) -> DrawPlane {
@@ -1502,18 +1683,7 @@ impl ToolState {
 
     fn pp_distance(&self, ctx: &ToolCtx) -> Option<f64> {
         let d = self.drag.as_ref()?;
-        // A point snap off the face's plane (a corner or edge of another
-        // element) sets the height it lies at; otherwise the closest point
-        // on the normal line through `start` to the cursor ray. A point in
-        // the face's own plane (its corners) would give no distance.
-        let along = |p: Point3| (p - d.start).dot(d.normal.as_vec());
-        if let Some(s) = ctx
-            .snap
-            .filter(|s| is_point_snap(s.kind) && along(s.point).abs() >= 1.0)
-        {
-            return Some(along(s.point));
-        }
-        line_param(d.start, d.normal, &ctx.ray)
+        distance_along(d.start, d.normal, ctx.snap, &ctx.ray)
     }
 
     /// Section being placed: the clicked face's plane moved to the cursor
@@ -1538,21 +1708,15 @@ impl ToolState {
             v
         };
         if let Some((element, parts)) = &self.geom {
-            let mut cmd = MoveGeometry {
+            let (vertices, edges, faces) = Self::geom_parts(parts);
+            return MoveGeometry {
                 element: *element,
-                vertices: vec![],
-                edges: vec![],
-                faces: vec![],
+                vertices,
+                edges,
+                faces,
                 vector: v,
-            };
-            for p in parts {
-                match p {
-                    SubPick::Vertex(x) => cmd.vertices.push(*x),
-                    SubPick::Edge(x) => cmd.edges.push(*x),
-                    SubPick::Face(x) => cmd.faces.push(*x),
-                }
             }
-            return cmd.into();
+            .into();
         }
         if ctx.copy || self.paste || self.opts.copy {
             CopyElements {
@@ -1568,6 +1732,67 @@ impl ToolState {
             }
             .into()
         }
+    }
+
+    /// The picked faces / edges / corners of an editing pick, sorted by kind.
+    fn geom_parts(parts: &[SubPick]) -> (Vec<VertexId>, Vec<EdgeId>, Vec<FaceId>) {
+        let (mut v, mut e, mut f) = (vec![], vec![], vec![]);
+        for p in parts {
+            match p {
+                SubPick::Vertex(x) => v.push(*x),
+                SubPick::Edge(x) => e.push(*x),
+                SubPick::Face(x) => f.push(*x),
+            }
+        }
+        (v, e, f)
+    }
+
+    /// Rotate by `angle` (radians, counter-clockwise about +Z) about `c`:
+    /// the picked sub-elements in editing, else the elements.
+    fn rotate_cmd(&self, c: Point3, angle: f64) -> AnyCommand {
+        if let Some((element, parts)) = &self.geom {
+            let (vertices, edges, faces) = Self::geom_parts(parts);
+            return RotateGeometry {
+                element: *element,
+                vertices,
+                edges,
+                faces,
+                center: c,
+                axis: None,
+                angle: Angle::from_rad(angle),
+            }
+            .into();
+        }
+        RotateElements {
+            elements: self.move_elems.clone(),
+            center: c,
+            angle: Angle::from_rad(angle),
+        }
+        .into()
+    }
+
+    /// Scale by `f` about `c`: the picked sub-elements in editing, else the elements.
+    fn scale_cmd(&self, c: Point3, f: f64) -> AnyCommand {
+        if let Some((element, parts)) = &self.geom {
+            let (vertices, edges, faces) = Self::geom_parts(parts);
+            return ScaleGeometry {
+                element: *element,
+                vertices,
+                edges,
+                faces,
+                center: c,
+                factor: Some(f),
+                factors: None,
+            }
+            .into();
+        }
+        ScaleElements {
+            elements: self.move_elems.clone(),
+            center: c,
+            factor: Some(f),
+            factors: None,
+        }
+        .into()
     }
 
     /// Horizontal angle from the pivot to the reference and to the cursor.
@@ -1705,14 +1930,8 @@ impl ToolState {
             }
             ToolKind::Rotate => {
                 let a = self.rotate_angle(ctx)?;
-                (a.abs() > 1e-4).then(|| {
-                    RotateElements {
-                        elements: self.move_elems.clone(),
-                        center: self.pivot.expect("pivot"),
-                        angle: Angle::from_rad(a),
-                    }
-                    .into()
-                })
+                let c = self.pivot?;
+                (a.abs() > 1e-4).then(|| self.rotate_cmd(c, a))
             }
             ToolKind::Mirror => {
                 if let Some((a, b, copy)) = self.mirror_set {
@@ -1734,15 +1953,8 @@ impl ToolState {
             }
             ToolKind::Scale => {
                 let f = self.scale_factor(ctx)?;
-                ((f - 1.0).abs() > 1e-4).then(|| {
-                    ScaleElements {
-                        elements: self.move_elems.clone(),
-                        center: self.pivot.expect("pivot"),
-                        factor: Some(f),
-                        factors: None,
-                    }
-                    .into()
-                })
+                let c = self.pivot?;
+                ((f - 1.0).abs() > 1e-4).then(|| self.scale_cmd(c, f))
             }
             _ => None,
         }
@@ -2018,6 +2230,12 @@ impl ToolState {
             ToolKind::Unite => "Click the Form to add: it is united with the target and deleted.",
             ToolKind::Intersect if self.solid_target.is_none() => "Click the Form to keep (the target).",
             ToolKind::Intersect => "Click the other Form: the target keeps what both share; the other is deleted.",
+            ToolKind::Trim if self.solid_target.is_none() => "Click the Form to cut (the target).",
+            ToolKind::Trim => "Click the Form to cut with: it is subtracted and kept.",
+            ToolKind::Split if self.solid_target.is_none() => "Click the first Form (the overlap takes its category and material).",
+            ToolKind::Split => "Click the other Form: each keeps what the other does not cover, and the overlap becomes a new Form.",
+            ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
+            ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
             ToolKind::CutGeometry => "Click the cutter: it stays (a Form becomes a hidden void) and the cut follows it when it moves.",
             ToolKind::JoinGeometry if self.solid_target.is_none() => "Click the element that wins where they overlap (a wall, floor or Form).",
@@ -2141,6 +2359,47 @@ impl ToolState {
     }
 
     pub fn click(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
+        let before = self.amend_base();
+        let ev = self.click_pick(ctx, shift);
+        self.keep_amend(before, &ev);
+        ev
+    }
+
+    /// This tool as an amend base: a copy while it holds picks.
+    fn amend_base(&self) -> Option<Box<ToolState>> {
+        self.is_active().then(|| {
+            let mut b = Box::new(self.clone());
+            b.amend = None;
+            b.amend_depth = None;
+            b
+        })
+    }
+
+    /// After an event: a commit keeps `before` to amend; a new pick drops
+    /// the old base.
+    fn keep_amend(&mut self, before: Option<Box<ToolState>>, ev: &ToolEvent) {
+        if matches!(ev, ToolEvent::Commit(_)) && before.is_some() {
+            self.amend = before;
+            self.amend_depth = None;
+        } else if self.is_active() {
+            self.amend = None;
+            self.amend_depth = None;
+        }
+    }
+
+    /// The last commit ran and left the undo stack `depth` deep.
+    pub fn committed(&mut self, depth: usize) {
+        if self.amend.is_some() {
+            self.amend_depth = Some(depth);
+        }
+    }
+
+    /// Undo depth the last amendable commit left, if any.
+    pub fn amend_depth(&self) -> Option<usize> {
+        self.amend_depth
+    }
+
+    fn click_pick(&mut self, ctx: &ToolCtx, shift: bool) -> ToolEvent {
         if self.awaiting_confirm() {
             return self.confirm(ctx);
         }
@@ -2161,9 +2420,24 @@ impl ToolState {
                 Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
                 None => ToolEvent::None,
             },
+            ToolKind::OuterShell => {
+                let Some(e) = s.element else {
+                    return ToolEvent::None;
+                };
+                match self.solid_target.take() {
+                    None => {
+                        self.solid_target = Some(e);
+                        ToolEvent::None
+                    }
+                    Some(t) if t == e => ToolEvent::Commit(outer_shell_command(t, None)),
+                    Some(t) => ToolEvent::Commit(outer_shell_command(t, Some(e))),
+                }
+            }
             k @ (ToolKind::Subtract
             | ToolKind::Unite
             | ToolKind::Intersect
+            | ToolKind::Trim
+            | ToolKind::Split
             | ToolKind::CutGeometry) => {
                 let Some(e) = s.element else {
                     return ToolEvent::None;
@@ -2239,7 +2513,7 @@ impl ToolState {
             ToolKind::Protractor => match (self.pivot, self.reference) {
                 (None, _) => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.pivot = Some(plane.project(s.point));
+                    self.pivot = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2317,7 +2591,7 @@ impl ToolState {
                         self.pending_face_of = s.element;
                         self.arc.push(s.point);
                     } else {
-                        self.arc.push(plane.project(s.point));
+                        self.arc.push(self.first_on(ctx, &plane, &s));
                     }
                     self.plane = Some(plane);
                     ToolEvent::None
@@ -2348,7 +2622,7 @@ impl ToolState {
             ToolKind::Rectangle if self.rotated() => match self.poly.len() {
                 0 => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.poly.push(plane.project(s.point));
+                    self.poly.push(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2372,7 +2646,7 @@ impl ToolState {
             ToolKind::Polygon if self.regular().is_some() => match self.circle_center {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.circle_center = Some(plane.project(s.point));
+                    self.circle_center = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2388,7 +2662,7 @@ impl ToolState {
             ToolKind::Freehand => {
                 if self.poly.is_empty() {
                     let plane = self.pick_plane(ctx, &s);
-                    self.poly.push(plane.project(s.point));
+                    self.poly.push(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 } else {
@@ -2398,7 +2672,7 @@ impl ToolState {
             ToolKind::Rectangle => match self.rect_first {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.rect_first = Some(plane.project(s.point));
+                    self.rect_first = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2414,7 +2688,7 @@ impl ToolState {
             ToolKind::Circle => match self.circle_center {
                 None => {
                     let plane = self.pick_plane(ctx, &s);
-                    self.circle_center = Some(plane.project(s.point));
+                    self.circle_center = Some(self.first_on(ctx, &plane, &s));
                     self.plane = Some(plane);
                     ToolEvent::None
                 }
@@ -2624,10 +2898,22 @@ impl ToolState {
                 }
                 (Some(_), Some(_)) => ToolEvent::None,
             },
-            ToolKind::Rotate | ToolKind::Scale if ctx.editing.is_some() && !ctx.sub.is_empty() => {
-                ToolEvent::Message(
-                    "Rotate and Scale of faces, edges and corners are not available yet: Move them, or finish editing to rotate or scale the whole element".into(),
-                )
+            ToolKind::Rotate | ToolKind::Scale if ctx.editing.is_some() && self.pivot.is_none() => {
+                let Some(e) = ctx.editing else {
+                    return ToolEvent::None;
+                };
+                let parts: Vec<SubPick> = if ctx.sub.is_empty() {
+                    pick_sub(ctx.doc, e, &s).into_iter().collect()
+                } else {
+                    ctx.sub.to_vec()
+                };
+                if parts.is_empty() {
+                    return ToolEvent::None;
+                }
+                self.geom = Some((e, parts));
+                self.move_elems = vec![e];
+                self.pivot = Some(s.point);
+                ToolEvent::None
             }
             ToolKind::Rotate | ToolKind::Scale => match (self.pivot, self.reference) {
                 (None, _) => {
@@ -2825,8 +3111,29 @@ impl ToolState {
 
     /// Enter pressed with typed text (value control box).
     pub fn typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
+        if !self.is_active() && !text.trim().is_empty() && self.amend_depth.is_some() {
+            if let Some(mut base) = self.amend.clone() {
+                if let Ok(ToolEvent::Commit(c)) = base.typed_value(text, ctx) {
+                    return Ok(ToolEvent::Amend(Box::new(c)));
+                }
+            }
+        }
+        let before = self.amend_base();
+        let ev = self.typed_value(text, ctx);
+        if let Ok(e) = &ev {
+            self.keep_amend(before, e);
+        }
+        ev
+    }
+
+    fn typed_value(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
+        }
+        if self.kind == ToolKind::OuterShell && text.trim().is_empty() {
+            if let Some(t) = self.solid_target.take() {
+                return Ok(ToolEvent::Commit(outer_shell_command(t, None)));
+            }
         }
         if !text.trim().is_empty() {
             self.transform_set = None;
@@ -2883,16 +3190,11 @@ impl ToolState {
                 let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
                     .ok_or("type an angle, e.g. 90 or 90°")?;
                 let c = self.pivot.ok_or("click the centre first")?;
+                let cmd = self.rotate_cmd(c, rad);
                 self.pivot = None;
                 self.reference = None;
-                return Ok(ToolEvent::Commit(
-                    RotateElements {
-                        elements: self.move_elems.clone(),
-                        center: c,
-                        angle: Angle::from_rad(rad),
-                    }
-                    .into(),
-                ));
+                self.geom = None;
+                return Ok(ToolEvent::Commit(cmd));
             }
             ToolKind::Mirror => {
                 let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
@@ -2917,17 +3219,11 @@ impl ToolState {
                     .parse()
                     .map_err(|_| "type a factor such as 2 or 0.5")?;
                 let c = self.pivot.ok_or("click the fixed point first")?;
+                let cmd = self.scale_cmd(c, f);
                 self.pivot = None;
                 self.reference = None;
-                return Ok(ToolEvent::Commit(
-                    ScaleElements {
-                        elements: self.move_elems.clone(),
-                        center: c,
-                        factor: Some(f),
-                        factors: None,
-                    }
-                    .into(),
-                ));
+                self.geom = None;
+                return Ok(ToolEvent::Commit(cmd));
             }
             _ => {}
         }

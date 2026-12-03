@@ -8,7 +8,7 @@ use crate::model::family::{self, codes};
 use crate::model::{ElementBody, ElementId};
 use serde_json::{json, Value};
 
-fn table_json(version: u32, extra_param: bool) -> Value {
+pub(super) fn table_json(version: u32, extra_param: bool) -> Value {
     let mut params = vec![
         json!({"name": "Width", "key": "ferro.family.width", "scope": "type",
                "data_type": {"quantity": "length"}, "default": 1200, "min": 400}),
@@ -42,7 +42,7 @@ fn table_json(version: u32, extra_param: bool) -> Value {
     })
 }
 
-fn fixture() -> (Session, ElementId, ElementId) {
+pub(super) fn fixture() -> (Session, ElementId, ElementId) {
     let mut s = kernel_session();
     let l1 = id(&run(
         &mut s,
@@ -57,20 +57,20 @@ fn fixture() -> (Session, ElementId, ElementId) {
     (s, l1, wall)
 }
 
-fn load(s: &mut Session, v: Value) -> (ElementId, Vec<ElementId>) {
+pub(super) fn load(s: &mut Session, v: Value) -> (ElementId, Vec<ElementId>) {
     let o = run(s, "load_family", json!({ "family": v }));
     let f: ElementId = serde_json::from_value(o.output["family"].clone()).unwrap();
     let t: Vec<ElementId> = serde_json::from_value(o.output["types"].clone()).unwrap();
     (f, t)
 }
 
-fn door(s: &mut Session) -> (ElementId, ElementId) {
+pub(super) fn door(s: &mut Session) -> (ElementId, ElementId) {
     let pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
     let (f, t) = load(s, pkg);
     (f, t[0])
 }
 
-fn instance(s: &Session, e: ElementId) -> &crate::model::FamilyInstance {
+pub(super) fn instance(s: &Session, e: ElementId) -> &crate::model::FamilyInstance {
     s.doc().get(e).and_then(|e| e.as_family_instance()).unwrap()
 }
 
@@ -557,4 +557,248 @@ fn undo_restores_exact_documents_for_family_commands() {
     }
     assert_eq!(*s.doc(), before);
     let _ = ElementBody::FamilyType(crate::model::FamilyType { family: f });
+}
+
+#[test]
+fn a_door_family_made_direct_and_pushed_changes_every_instance_in_one_undo_step() {
+    let (mut s, _, wall) = fixture();
+    let mut pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+    pkg["family"]["parameters"].as_array_mut().unwrap().push(
+        json!({"name": "Fire rating", "key": "family.fire_rating", "scope": "type",
+                     "data_type": "text", "default": "EI 30"}),
+    );
+    let (f, t) = load(&mut s, pkg);
+    let place = |s: &mut Session, x: f64| {
+        id(&run(
+            s,
+            "place_family_instance",
+            json!({"type": t[0], "point": p(x, 0.0, 0.0), "host": {"element": wall}}),
+        ))
+    };
+    let (a, b) = (place(&mut s, 1500.0), place(&mut s, 4000.0));
+    assert_eq!(
+        crate::model::family_instance::instances_of(s.doc(), f),
+        vec![a, b]
+    );
+    let def = |s: &Session| s.doc().get(f).unwrap().as_family().unwrap().family.clone();
+    let vol = |s: &Session, e: ElementId| instance(s, e).geometry.volume();
+    let parametric = def(&s);
+    let (va, vb) = (vol(&s, a), vol(&s, b));
+    let depth = s.undo_depth();
+
+    let o = run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let changed: Vec<ElementId> = serde_json::from_value(o.output["changed"].clone()).unwrap();
+    assert_eq!(changed, vec![f, a, b]);
+    let direct = def(&s);
+    assert!(direct.is_direct() && !parametric.is_direct());
+    assert_eq!(
+        (direct.uid, &direct.name),
+        (parametric.uid, &parametric.name)
+    );
+    assert!(direct.parameter("Width").is_none() && direct.parameter("Inset").is_none());
+    assert!(direct.parameter("Fire rating").is_some() && direct.parameter("Offset").is_some());
+    assert!(tol::eq_len(vol(&s, a), va) && tol::eq_len(vol(&s, b), vb));
+    for e in [a, b] {
+        assert_eq!(s.doc().get(e).unwrap().type_id, Some(t[0]));
+    }
+    assert_eq!(s.undo_depth(), depth + 1, "the conversion is one undo step");
+    // Converting again changes nothing.
+    let o = run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": b, "source": "direct"}),
+    );
+    assert_eq!(o.output["changed"], json!([]));
+
+    // Finish: the edited body saved back through a reload, one undo step.
+    let mut body = direct.direct_body().unwrap().clone();
+    let face = body
+        .face_ids()
+        .find(|&fc| {
+            body.face_normal(fc)
+                .is_ok_and(|n| tol::eq_len(n.as_vec().dot(crate::math::Vec3::Y), 1.0))
+        })
+        .unwrap();
+    crate::algo::push_pull_face(&mut body, face, 50.0).unwrap();
+    let edited = direct.with_direct_body(body).unwrap();
+    let catalog = s.doc().get(f).unwrap().as_family().unwrap().catalog.clone();
+    let pkg = family::FamilyPackage {
+        family: edited.clone(),
+        types: catalog,
+    };
+    run(&mut s, "load_family", json!({"family": pkg, "types": []}));
+    assert!(vol(&s, a) > va + 1.0 && vol(&s, b) > vb + 1.0);
+    assert!(tol::eq_len(vol(&s, a), vol(&s, b)));
+    assert_eq!(def(&s), edited);
+    assert!(s.doc().get(a).unwrap().as_family_instance().is_some());
+    s.undo();
+    assert_eq!(def(&s), direct);
+    assert!(tol::eq_len(vol(&s, a), va));
+    while s.undo_depth() > depth {
+        s.undo();
+    }
+    assert_eq!(def(&s), parametric);
+    assert!(tol::eq_len(vol(&s, a), va));
+}
+
+#[test]
+fn make_direct_drops_geometry_parameters_and_keeps_direct_families() {
+    let pkg = family::basic_door().unwrap();
+    let fam = family::Family {
+        family: pkg.family,
+        catalog: pkg.types,
+    };
+    let d = family::make_direct(&fam, &Default::default(), None).unwrap();
+    assert!(d.dropped.contains(&"Width".to_string()));
+    assert!(d
+        .family
+        .catalog
+        .iter()
+        .all(|t| !t.values.contains_key("Width")));
+    let again = family::make_direct(&d.family, &Default::default(), None).unwrap();
+    assert_eq!(again.family, d.family);
+    assert!(again.dropped.is_empty());
+    let e = fam
+        .family
+        .with_direct_body(crate::topo::Body::default())
+        .unwrap_err();
+    assert_eq!(e.code, codes::INVALID_DEFINITION);
+}
+
+#[test]
+fn doors_of_a_direct_family_are_placed_resized_and_checked_by_its_geometry() {
+    let (mut s, _, wall) = fixture();
+    let door = |s: &mut Session, at: f64, extra: Value| {
+        let mut args = json!({"wall": wall, "kind": "door", "position": at});
+        args.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        try_run(s, "create_opening", args)
+    };
+    let a = id(&door(&mut s, 1500.0, json!({})).unwrap());
+    run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let o = door(&mut s, 4000.0, json!({})).unwrap();
+    let b = id(&o);
+    let size =
+        |s: &Session, e| crate::model::opening::opening_size(s.doc(), s.doc().get(e).unwrap());
+    let sb = size(&s, b).unwrap();
+    assert!(tol::eq_len(sb.width, 900.0) && tol::eq_len(sb.height, 2100.0));
+    assert!(tol::eq_len(sb.position, 4000.0));
+    assert_eq!(size(&s, a).unwrap().width, sb.width);
+    assert!(instance(&s, b).geometry.volume() > 1.0);
+
+    let snap = snapshot(&s);
+    let e = door(&mut s, 2500.0, json!({"width": 1000})).unwrap_err();
+    assert_eq!(e[0].code, codes::PARAMETER_DROPPED);
+    let e = try_run(&mut s, "set_opening", json!({"opening": b, "height": 2000})).unwrap_err();
+    assert_eq!(e[0].code, codes::PARAMETER_DROPPED);
+    assert_eq!(snapshot(&s), snap);
+    run(
+        &mut s,
+        "set_opening",
+        json!({"opening": b, "position": 4200}),
+    );
+    assert!(tol::eq_len(size(&s, b).unwrap().position, 4200.0));
+    assert!(try_run(
+        &mut s,
+        "create_opening",
+        json!({"wall": wall, "kind": "door", "position": 4300})
+    )
+    .is_err());
+}
+
+#[test]
+fn family_direct_edit_through_one_instance_changes_every_instance() {
+    let (mut s, l1, _) = fixture();
+    let (o, r) = (5.0e6, 6000.0);
+    let wall_at = |s: &mut Session, deg: f64, dx: f64| {
+        let (sn, cs) = deg.to_radians().sin_cos();
+        let w = id(&run(
+            s,
+            "create_wall",
+            json!({"start": p(o + dx, o, 0.0), "end": p(o + dx + r * cs, o + r * sn, 0.0),
+                   "level": l1, "height": 3000}),
+        ));
+        (w, p(o + dx + 0.5 * r * cs, o + 0.5 * r * sn, 0.0))
+    };
+    let (w30, w45) = (wall_at(&mut s, 30.0, 0.0), wall_at(&mut s, 45.0, 20_000.0));
+    let (f, t) = door(&mut s);
+    let place = |s: &mut Session, (wall, at): (ElementId, Value)| {
+        id(&run(
+            s,
+            "place_family_instance",
+            json!({"type": t, "point": at, "host": {"element": wall}}),
+        ))
+    };
+    let (a, b) = (place(&mut s, w30), place(&mut s, w45));
+    run(
+        &mut s,
+        "set_family_instance",
+        json!({"element": b, "flip_hand": true, "flip_facing": true}),
+    );
+    let other = |s: &Session| s.doc().get(b).unwrap().clone();
+    let e = crate::model::family_instance::direct_family_of(s.doc(), &other(&s)).unwrap_err();
+    assert_eq!(e.code, codes::NOT_DIRECT);
+    run(
+        &mut s,
+        "set_geometry_source",
+        json!({"element": a, "source": "direct"}),
+    );
+    let (fid, fam) = crate::model::family_instance::direct_family_of(s.doc(), &other(&s)).unwrap();
+    assert_eq!(fid, f);
+    let def = fam.family.clone();
+
+    // A pick on b: its face whose model normal is the model facing of b.
+    let bi = instance(&s, b).clone();
+    let facing = bi.to_model_vector(crate::math::Vec3::Y);
+    let picked = bi
+        .geometry
+        .face_ids()
+        .find(|&fc| {
+            bi.geometry
+                .face_normal(fc)
+                .is_ok_and(|n| (n.as_vec() - facing).length() < 1e-6)
+        })
+        .unwrap();
+    let face = def.direct_face(picked).unwrap();
+    let form = def.direct_body().unwrap();
+    let local = form.face_normal(face).unwrap().as_vec();
+    assert!((local - bi.to_family_vector(facing)).length() < 1e-6);
+    let pull = facing * 50.0;
+    let d = bi.to_family_vector(pull).dot(local);
+    assert!(tol::eq_len(d, 50.0));
+    let (edited, _) = def
+        .edit_direct(|body| {
+            crate::algo::push_pull_face(body, face, d)
+                .map_err(|e| family::FamilyError::new(e.code(), e.to_string()))
+        })
+        .unwrap();
+    assert!(edited.version > def.version);
+
+    let vol = |s: &Session, e: ElementId| instance(s, e).geometry.volume();
+    let (va, vb) = (vol(&s, a), vol(&s, b));
+    let catalog = s.doc().get(f).unwrap().as_family().unwrap().catalog.clone();
+    let pkg = family::FamilyPackage {
+        family: edited,
+        types: catalog,
+    };
+    run(&mut s, "load_family", json!({"family": pkg, "types": []}));
+    assert!(vol(&s, a) > va + 1.0 && tol::eq_len(vol(&s, a), vol(&s, b)));
+    assert!(tol::eq_len(vol(&s, b) - vb, vol(&s, a) - va));
+    // The pulled face kept its id and moved 50 along b's model facing.
+    let bi2 = instance(&s, b);
+    let pts0 = bi.geometry.face_points(picked).unwrap();
+    let pts1 = bi2.geometry.face_points(picked).unwrap();
+    assert_eq!(pts0.len(), pts1.len());
+    for (q0, q1) in pts0.iter().zip(&pts1) {
+        assert!(((*q1 - *q0) - pull).length() < tol::VERTEX_TOL);
+    }
 }

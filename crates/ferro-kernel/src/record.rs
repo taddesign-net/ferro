@@ -3,7 +3,7 @@
 //! written in its canonical order (regions → shells → faces → edges →
 //! vertices by first appearance), so the kernel takes it as it is.
 
-use ferro_core::algo::KernelError;
+use ferro_core::algo::{shell_nesting, KernelError};
 use ferro_core::geom::{polygon, Plane};
 use ferro_core::math::{tol, Point3, Vec3};
 use ferro_core::topo::{Body, FaceId, VertexId};
@@ -11,7 +11,7 @@ use solidcore_record::brep::{
     Brep, Curve, Curve2, Edge, EdgeUseRef, Face, Loop, OrientedEdge, OrientedFace, Region, Shell,
     Surface, Vertex, VERSION,
 };
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 /// The tolerance solidcore gives its own primitives (mm); the record's
 /// vertices and edges get at least this, more where a Ferro face is flat
@@ -44,46 +44,52 @@ pub(crate) struct Record {
     pub(crate) faces: Vec<FaceId>,
 }
 
-/// Faces of `body` grouped into connected shells (by shared edges), each
-/// sorted by id, shells ordered by their smallest face id.
-fn shells(loops: &BTreeMap<FaceId, Vec<Vec<VertexId>>>) -> Vec<Vec<FaceId>> {
-    let ids: Vec<FaceId> = loops.keys().copied().collect();
-    let pos: HashMap<FaceId, usize> = ids.iter().enumerate().map(|(i, f)| (*f, i)).collect();
-    let mut parent: Vec<usize> = (0..ids.len()).collect();
-    fn find(p: &mut [usize], mut i: usize) -> usize {
-        while p[i] != i {
-            p[i] = p[p[i]];
-            i = p[i];
-        }
-        i
-    }
-    let mut by_edge: HashMap<(VertexId, VertexId), usize> = HashMap::new();
-    for (f, ls) in loops {
-        for l in ls {
-            for k in 0..l.len() {
-                let (a, b) = (l[k], l[(k + 1) % l.len()]);
-                let key = if a < b { (a, b) } else { (b, a) };
-                let me = pos[f];
-                match by_edge.get(&key) {
-                    Some(&other) => {
-                        let (ra, rb) = (find(&mut parent, me), find(&mut parent, other));
-                        if ra != rb {
-                            parent[ra.max(rb)] = ra.min(rb);
-                        }
-                    }
-                    None => {
-                        by_edge.insert(key, me);
-                    }
-                }
+/// The shells of `body` in canonical order (first appearance walking the
+/// regions) and the record's regions over them as (shells, void): the
+/// infinite region around the top-level shells, then one region per shell,
+/// enclosed by it, with the shells directly inside it. A shell with negative
+/// volume bounds a void region.
+///
+/// # Errors
+/// `ferro.kernel.not_solid` when the nesting is not material and void in
+/// turn (a void at the top level, a void inside a void, a solid inside a
+/// solid).
+#[allow(clippy::type_complexity)]
+fn regions(body: &Body) -> Result<(Vec<Vec<FaceId>>, Vec<(Vec<usize>, bool)>), KernelError> {
+    let nest = shell_nesting(body);
+    let solid: Vec<bool> = nest.iter().map(|n| n.volume > 0.0).collect();
+    let mut inside: Vec<Vec<usize>> = vec![Vec::new(); nest.len()];
+    let mut top = Vec::new();
+    for (i, n) in nest.iter().enumerate() {
+        match &n.parent {
+            Some(p) if solid[*p] != solid[i] => inside[*p].push(i),
+            None if solid[i] => top.push(i),
+            _ => {
+                return Err(not_solid(
+                    "its shells do not nest as material and void in turn",
+                ))
             }
         }
     }
-    let mut groups: BTreeMap<usize, Vec<FaceId>> = BTreeMap::new();
-    for (i, f) in ids.iter().enumerate() {
-        let r = find(&mut parent, i);
-        groups.entry(r).or_default().push(*f);
+    // Breadth first from the infinite region: the order shells first appear.
+    let mut order: Vec<usize> = Vec::with_capacity(nest.len());
+    let mut queue: VecDeque<usize> = top.iter().copied().collect();
+    while let Some(i) = queue.pop_front() {
+        order.push(i);
+        queue.extend(inside[i].iter().copied());
     }
-    groups.into_values().collect()
+    let mut at = vec![0usize; nest.len()];
+    for (k, i) in order.iter().enumerate() {
+        at[*i] = k;
+    }
+    let mut regions = vec![(top.iter().map(|i| at[*i]).collect(), false)];
+    for i in &order {
+        let mut shells = vec![at[*i]];
+        shells.extend(inside[*i].iter().map(|j| at[*j]));
+        regions.push((shells, !solid[*i]));
+    }
+    let shells = order.into_iter().map(|i| nest[i].faces.clone()).collect();
+    Ok((shells, regions))
 }
 
 /// `body` as a solidcore record.
@@ -91,7 +97,7 @@ fn shells(loops: &BTreeMap<FaceId, Vec<Vec<VertexId>>>) -> Vec<Vec<FaceId>> {
 /// # Errors
 /// `ferro.kernel.not_solid` when `body` fails `validate_solid`;
 /// `ferro.kernel.unsupported` for a face that is not flat within
-/// `VERTEX_TOL` (curved) or a body with an inner void shell.
+/// `VERTEX_TOL` (curved).
 pub(crate) fn body_to_record(body: &Body) -> Result<Record, KernelError> {
     body.validate_solid().map_err(not_solid)?;
     let mut loops: BTreeMap<FaceId, Vec<Vec<VertexId>>> = BTreeMap::new();
@@ -132,22 +138,7 @@ pub(crate) fn body_to_record(body: &Body) -> Result<Record, KernelError> {
     }
     let vtol = |v: VertexId| KERNEL_TOL.max(slack.get(&v).copied().unwrap_or(0.0) * 1.5);
 
-    let shells_f = shells(&loops);
-    // A shell whose own volume is negative is an inner void: not carried yet.
-    for s in &shells_f {
-        let mut vol = 0.0;
-        for f in s {
-            let a = body.face_area_vector(*f).map_err(not_solid)?;
-            let p = point(loops[f][0][0])?;
-            vol += p.to_vec().dot(a) / 3.0;
-        }
-        if vol <= 0.0 {
-            return Err(KernelError::new(
-                KernelError::UNSUPPORTED,
-                "bodies with inner voids are not supported by the kernel seam yet",
-            ));
-        }
-    }
+    let (shells_f, region_of) = regions(body)?;
 
     let mut faces_out: Vec<Face> = Vec::new();
     let mut face_ids: Vec<FaceId> = Vec::new();
@@ -256,17 +247,15 @@ pub(crate) fn body_to_record(body: &Body) -> Result<Record, KernelError> {
             uses,
         });
     }
-    let n = shells_out.len();
-    let mut regions = vec![Region {
-        shells: (0..n).map(index).collect::<Result<_, _>>()?,
-        void: false,
-    }];
-    for s in 0..n {
-        regions.push(Region {
-            shells: vec![index(s)?],
-            void: false,
-        });
-    }
+    let regions = region_of
+        .iter()
+        .map(|(shells, void)| {
+            Ok(Region {
+                shells: shells.iter().map(|s| index(*s)).collect::<Result<_, _>>()?,
+                void: *void,
+            })
+        })
+        .collect::<Result<Vec<_>, KernelError>>()?;
     Ok(Record {
         brep: Brep {
             version: VERSION,

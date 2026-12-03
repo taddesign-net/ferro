@@ -35,7 +35,29 @@ fn solid_tools_pick_the_target_then_the_other() {
             ..
         })
     ));
-    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 7);
+    assert!(matches!(
+        solid_command(ToolKind::Trim, ElementId(1), ElementId(2)),
+        AnyCommand::SubtractForms(SubtractForms {
+            target: ElementId(1),
+            cutter: ElementId(2),
+            keep_cutter: true
+        })
+    ));
+    assert!(matches!(
+        solid_command(ToolKind::Split, ElementId(1), ElementId(2)),
+        AnyCommand::SplitForms(ferro_core::ops::solid_commands::SplitForms {
+            target: ElementId(1),
+            other: ElementId(2)
+        })
+    ));
+    for k in [ToolKind::Trim, ToolKind::Split] {
+        let t = ToolState::new(k);
+        assert!(
+            t.hint().contains("first") || t.hint().contains("target"),
+            "{k:?}"
+        );
+    }
+    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 10);
     let t = ToolState::new(ToolKind::Unite);
     assert!(!t.is_active());
     assert!(t.hint().contains("keep"));
@@ -723,4 +745,279 @@ fn ctrl_presses_toggle_push_pull_new_start_and_cancel_keeps_it() {
     m.ctrl(true, false);
     assert!(!m.new_start, "Ctrl on Move is copy, not this toggle");
     assert!(!m.prompt().contains("new starting face"));
+}
+
+#[test]
+#[ignore = "starts Ferro Link and sets FERRO_HOME; run with --ignored --test-threads=1"]
+fn ux_open_or_new_document_ends_the_running_tool() {
+    use crate::ui::type_edit::EditState;
+    let home = std::env::temp_dir().join(format!("ferro-ux-open-tool-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&home);
+    std::env::set_var("FERRO_HOME", &home);
+    let ctx = eframe::egui::Context::default();
+    let mut app = crate::app::FerroApp::with_context(&ctx, None);
+    app.new_document();
+
+    let (session, id) = box_session();
+    let file = home.join("box.json");
+    std::fs::write(&file, ferro_io::document_to_json(session.doc()).unwrap()).unwrap();
+
+    let busy = |app: &mut crate::app::FerroApp| {
+        app.set_tool(ToolKind::Move);
+        app.editing = Some(EditState::Form(id));
+        app.sub_sel.push(SubPick::Face(FaceId(1)));
+    };
+    let idle = |app: &crate::app::FerroApp| {
+        app.tool.kind == ToolKind::Select && app.editing.is_none() && app.sub_sel.is_empty()
+    };
+
+    busy(&mut app);
+    app.open_path(file.clone());
+    assert!(app.doc().contains(id), "the file opened");
+    assert!(idle(&app), "File > Open ends the tool and edit mode");
+
+    busy(&mut app);
+    app.new_document();
+    assert!(!app.doc().contains(id), "a new document");
+    assert!(idle(&app), "File > New ends the tool and edit mode");
+
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn distance_along_takes_point_snaps_off_the_face_plane() {
+    let start = Point3::new(0.0, 0.0, 1000.0);
+    // A ray along X at z = 1300 passes the normal line (Z through start)
+    // 300 mm above the face.
+    let ray = Ray {
+        origin: Point3::new(-5000.0, 0.0, 1300.0),
+        dir: UnitVec3::X,
+    };
+    let free = distance_along(start, UnitVec3::Z, None, &ray).unwrap();
+    assert!((free - 300.0).abs() < 1e-9);
+    // Another element's corner at z = 1500 sets 500 mm.
+    let corner = snap(Point3::new(4000.0, 0.0, 1500.0), SnapKind::Endpoint, None);
+    let t = distance_along(start, UnitVec3::Z, Some(corner), &ray).unwrap();
+    assert!((t - 500.0).abs() < 1e-9);
+    // A face or ground snap, and a corner in the face's own plane (or within
+    // 1 mm of it), leave the cursor ray in charge.
+    for s in [
+        snap(Point3::new(4000.0, 0.0, 1500.0), SnapKind::OnFace, None),
+        snap(Point3::new(4000.0, 0.0, 1000.0), SnapKind::Endpoint, None),
+        snap(Point3::new(4000.0, 0.0, 1000.9), SnapKind::Endpoint, None),
+    ] {
+        let t = distance_along(start, UnitVec3::Z, Some(s), &ray).unwrap();
+        assert!((t - 300.0).abs() < 1e-9, "{:?}", s.kind);
+    }
+    let just_off = snap(Point3::new(4000.0, 0.0, 1001.0), SnapKind::Endpoint, None);
+    let t = distance_along(start, UnitVec3::Z, Some(just_off), &ray).unwrap();
+    assert!((t - 1.0).abs() < 1e-9);
+    // A ray parallel to the normal line gives nothing without a snap.
+    let up = Ray {
+        origin: Point3::new(500.0, 0.0, 0.0),
+        dir: UnitVec3::Z,
+    };
+    assert!(distance_along(start, UnitVec3::Z, None, &up).is_none());
+}
+
+#[test]
+fn shift_on_a_face_freezes_its_plane_until_released() {
+    let on = |p: Point3, n: UnitVec3| SnapResult {
+        face: Some(FaceId(3)),
+        normal: Some(n),
+        ..snap(p, SnapKind::OnFace, Some(ElementId(9)))
+    };
+    let mut t = ToolState::new(ToolKind::Rectangle);
+    let front = on(Point3::new(0.0, 0.0, 500.0), -UnitVec3::Y);
+    t.hold_shift(true, Some(front), true);
+    let f = *t.shift_face().expect("frozen");
+    assert!(f.n.as_vec().dot(-Vec3::Y) > 0.999);
+    assert_eq!(f.face, Some((ElementId(9), FaceId(3))));
+    // Another face under the cursor while held does not replace it.
+    t.hold_shift(
+        true,
+        Some(on(Point3::new(0.0, 0.0, 2000.0), UnitVec3::Z)),
+        true,
+    );
+    assert!(t.shift_face().unwrap().n.as_vec().dot(-Vec3::Y) > 0.999);
+    t.hold_shift(false, Some(front), true);
+    assert!(t.shift_face().is_none(), "released");
+    // Held off a face: nothing; not a Form: no host face to imprint on.
+    t.hold_shift(
+        true,
+        Some(snap(Point3::ORIGIN, SnapKind::Ground, None)),
+        false,
+    );
+    assert!(t.shift_face().is_none());
+    t.hold_shift(false, None, false);
+    t.hold_shift(true, Some(front), false);
+    assert_eq!(t.shift_face().unwrap().face, None);
+    // Line keeps Shift as the inference lock.
+    let mut line = ToolState::new(ToolKind::Line);
+    line.hold_shift(true, Some(front), true);
+    assert!(line.shift_face().is_none());
+}
+
+#[test]
+fn outer_shell_cleans_one_form_or_unites_two() {
+    use ferro_core::ops::solid_commands::OuterShell;
+    let (s, a) = box_session();
+    let b = ElementId(a.0 + 100);
+    let sel = HashSet::new();
+    let doc = s.doc();
+    let at = |e| {
+        ctx_at(
+            doc,
+            &sel,
+            snap(Point3::ORIGIN, SnapKind::OnFace, Some(e)),
+            false,
+        )
+    };
+    let shell = |ev: ToolEvent| match ev {
+        ToolEvent::Commit(AnyCommand::OuterShell(c)) => c,
+        _ => panic!("not an outer_shell commit"),
+    };
+    let mut t = ToolState::new(ToolKind::OuterShell);
+    assert!(t.hint().contains("target"));
+    // Target, then another Form: one outer shell, the other deleted.
+    assert!(matches!(t.click(&at(a), false), ToolEvent::None));
+    assert!(t.is_active() && t.hint().contains("Enter"));
+    let c = shell(t.click(&at(b), false));
+    assert_eq!(
+        c,
+        OuterShell {
+            target: a,
+            other: Some(b),
+            keep_other: false
+        }
+    );
+    assert!(!t.is_active());
+    // The target clicked again cleans it alone.
+    t.click(&at(a), false);
+    assert_eq!(shell(t.click(&at(a), false)).other, None);
+    // Enter after the target does the same.
+    t.click(&at(a), false);
+    let c = shell(t.typed("", &at(a)).expect("enter"));
+    assert_eq!((c.target, c.other), (a, None));
+    // A click on nothing picks nothing; Enter with no target does nothing.
+    let empty = ctx_at(
+        doc,
+        &sel,
+        snap(Point3::ORIGIN, SnapKind::Ground, None),
+        false,
+    );
+    assert!(matches!(t.click(&empty, false), ToolEvent::None));
+    assert!(!matches!(t.typed("", &empty), Ok(ToolEvent::Commit(_))));
+    // Esc drops the target.
+    t.click(&at(a), false);
+    t.cancel();
+    assert!(!t.is_active());
+    // The command runs: a plain box is its own outer shell.
+    let mut s = s;
+    let cmd = outer_shell_command(a, None);
+    let o = s
+        .execute(cmd, &ferro_core::ops::ExecContext::user())
+        .expect("runs");
+    assert_eq!(o.output["element"], serde_json::json!(a));
+}
+
+#[test]
+fn rotate_and_scale_act_on_the_picked_sub_elements_in_editing() {
+    use ferro_core::ops::ExecContext;
+    let (mut s, e) = box_session();
+    let body = s
+        .doc()
+        .get(e)
+        .and_then(|x| x.geometry())
+        .expect("box")
+        .clone();
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top");
+    let sub = [SubPick::Face(top)];
+    let sel = HashSet::new();
+    let at = |doc, p: Point3| ToolCtx {
+        editing: Some(e),
+        sub: &sub,
+        ..ctx_at(doc, &sel, snap(p, SnapKind::OnFace, Some(e)), false)
+    };
+    let centre = Point3::new(500.0, 500.0, 1000.0);
+
+    // Rotate: centre, reference, typed angle → rotate_geometry of the face.
+    let mut t = ToolState::new(ToolKind::Rotate);
+    let doc = s.doc().clone();
+    assert!(matches!(t.click(&at(&doc, centre), false), ToolEvent::None));
+    t.click(&at(&doc, Point3::new(1000.0, 500.0, 1000.0)), false);
+    let c = match t.typed("45", &at(&doc, centre)) {
+        Ok(ToolEvent::Commit(AnyCommand::RotateGeometry(c))) => c,
+        _ => panic!("not a rotate_geometry commit"),
+    };
+    assert_eq!(
+        (c.element, c.faces.clone(), c.center),
+        (e, vec![top], centre)
+    );
+    assert!(c.vertices.is_empty() && c.edges.is_empty() && c.axis.is_none());
+    assert!((c.angle.rad() - 45f64.to_radians()).abs() < 1e-12);
+    // The side faces fold with the twisted top; one step.
+    let depth = s.undo_depth();
+    s.execute(AnyCommand::RotateGeometry(c), &ExecContext::user())
+        .expect("a twisted top folds its sides");
+    assert_eq!(s.undo_depth(), depth + 1);
+    s.undo().expect("undo");
+
+    // Scale: fixed point, reference, typed factor → scale_geometry of the face.
+    let mut t = ToolState::new(ToolKind::Scale);
+    t.click(&at(&doc, centre), false);
+    t.click(&at(&doc, Point3::new(1000.0, 1000.0, 1000.0)), false);
+    let c = match t.typed("0.5", &at(&doc, centre)) {
+        Ok(ToolEvent::Commit(AnyCommand::ScaleGeometry(c))) => c,
+        _ => panic!("not a scale_geometry commit"),
+    };
+    assert_eq!((c.faces.clone(), c.factor), (vec![top], Some(0.5)));
+    s.execute(AnyCommand::ScaleGeometry(c), &ExecContext::user())
+        .expect("a smaller top makes a frustum");
+    let v = s
+        .doc()
+        .get(e)
+        .and_then(|x| x.geometry())
+        .expect("box")
+        .volume();
+    // Frustum of a 1000 mm square base and a 500 mm square top, 1000 mm high.
+    assert!(
+        (v - 1000.0 * (1.0e6 + 2.5e5 + 5.0e5) / 3.0).abs() < 1.0,
+        "{v}"
+    );
+
+    // A click on nothing in editing picks nothing; outside editing the
+    // element is rotated whole.
+    let empty_sub: [SubPick; 0] = [];
+    let mut t = ToolState::new(ToolKind::Rotate);
+    let miss = ToolCtx {
+        editing: Some(e),
+        sub: &empty_sub,
+        ..ctx_at(&doc, &sel, snap(centre, SnapKind::Ground, None), false)
+    };
+    t.click(&miss, false);
+    assert!(!t.is_active());
+    let mut t = ToolState::new(ToolKind::Rotate);
+    let whole = ctx_at(&doc, &sel, snap(centre, SnapKind::OnFace, Some(e)), false);
+    t.click(&whole, false);
+    t.click(
+        &ctx_at(
+            &doc,
+            &sel,
+            snap(
+                Point3::new(1000.0, 500.0, 1000.0),
+                SnapKind::OnFace,
+                Some(e),
+            ),
+            false,
+        ),
+        false,
+    );
+    assert!(matches!(
+        t.typed("90", &whole),
+        Ok(ToolEvent::Commit(AnyCommand::RotateElements(_)))
+    ));
 }

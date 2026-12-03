@@ -217,6 +217,13 @@ pub enum Icon {
     CurveDivide,
     FlexPipe,
     FlexDuct,
+    /// Camera tools (ADR 0030 §8): a dashed window with a magnifier, a
+    /// camera stepping back, a person with a view arrow, footprints, an eye.
+    ZoomWindow,
+    PreviousView,
+    PositionCamera,
+    Walk,
+    LookAround,
 }
 
 impl Icon {
@@ -251,12 +258,16 @@ impl Icon {
             ToolKind::Subtract => Icon::Subtract,
             ToolKind::Unite => Icon::Unite,
             ToolKind::Intersect => Icon::Intersect,
+            ToolKind::OuterShell => Icon::Unite,
+            ToolKind::Trim => Icon::Subtract,
+            ToolKind::Split => Icon::Split,
             ToolKind::CutGeometry => Icon::Cut,
             ToolKind::JoinGeometry => Icon::Join,
             ToolKind::UnjoinGeometry => Icon::Unjoin,
             ToolKind::SwitchJoinOrder => Icon::SwitchJoin,
             ToolKind::Level => Icon::Level,
             ToolKind::Column => Icon::Column,
+            ToolKind::Foundation => Icon::Foundation,
             ToolKind::Beam => Icon::Beam,
             ToolKind::Grid => Icon::Grid,
             ToolKind::ReferencePlane => Icon::ReferencePlane,
@@ -2044,6 +2055,67 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.dot((13.0, 5.5), 2.2, ln);
             pen.dot((6.0, 11.0), 1.2, new);
         }
+        Icon::ZoomWindow => {
+            pen.dashed(
+                &[
+                    (3.0, 3.0),
+                    (15.0, 3.0),
+                    (15.0, 13.0),
+                    (3.0, 13.0),
+                    (3.0, 3.0),
+                ],
+                1.2,
+                ln,
+            );
+            pen.circle((14.0, 14.0), 4.5, 1.6, new);
+            pen.line(&[(17.3, 17.3), (21.5, 21.5)], 2.2, new);
+        }
+        Icon::PreviousView => {
+            pen.rect_fill(9.0, 9.0, 21.0, 19.0, top);
+            pen.rect(9.0, 9.0, 21.0, 19.0, 1.3, ln);
+            pen.dot((13.0, 6.5), 2.0, ln);
+            pen.dot((17.5, 6.5), 2.0, ln);
+            pen.arc((8.0, 12.0), 5.0, 3.6, 5.8, 1.6, new);
+            pen.head((3.5, 10.0), (0.0, 1.0), 3.0, new);
+        }
+        Icon::PositionCamera => {
+            pen.line(&[(3.0, 20.0), (21.0, 20.0)], 1.2, ln);
+            pen.dot((10.0, 5.0), 2.6, ln);
+            pen.line(&[(10.0, 8.5), (10.0, 14.0)], 2.0, ln);
+            pen.line(&[(7.0, 20.0), (10.0, 14.0), (13.0, 20.0)], 1.6, ln);
+            pen.arrow((13.0, 5.0), (21.5, 5.0), 1.4, 2.6, new);
+        }
+        Icon::Walk => {
+            for (x, y) in [(7.5, 15.0), (15.5, 7.0)] {
+                let sole = [
+                    (x - 2.2, y + 2.0),
+                    (x - 2.4, y - 2.5),
+                    (x, y - 4.5),
+                    (x + 2.4, y - 2.5),
+                    (x + 2.2, y + 2.0),
+                ];
+                pen.fill(&sole, left);
+                pen.closed(&sole, 1.1, ln);
+                pen.dot((x, y + 4.5), 1.8, ln);
+            }
+        }
+        Icon::LookAround => {
+            let eye = [
+                (2.5, 14.0),
+                (7.0, 10.0),
+                (12.0, 8.5),
+                (17.0, 10.0),
+                (21.5, 14.0),
+                (17.0, 18.0),
+                (12.0, 19.5),
+                (7.0, 18.0),
+            ];
+            pen.fill(&eye, top);
+            pen.closed(&eye, 1.3, ln);
+            pen.dot((12.0, 14.0), 3.0, new);
+            pen.arc((12.0, 12.0), 9.5, 3.8, 5.6, 1.3, ln);
+            pen.head((19.6, 6.4), (1.0, 0.8), 2.2, ln);
+        }
         Icon::Callout => {
             pen.rect(2.5, 3.0, 21.5, 21.0, 1.0, ln);
             pen.line(&[(5.0, 9.0), (13.0, 9.0), (13.0, 17.0)], 1.0, ln);
@@ -2274,7 +2346,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 173] = [
+pub(crate) const ALL: [Icon; 178] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2448,6 +2520,11 @@ pub(crate) const ALL: [Icon; 173] = [
     Icon::CurveDivide,
     Icon::FlexPipe,
     Icon::FlexDuct,
+    Icon::ZoomWindow,
+    Icon::PreviousView,
+    Icon::PositionCamera,
+    Icon::Walk,
+    Icon::LookAround,
 ];
 
 #[cfg(test)]

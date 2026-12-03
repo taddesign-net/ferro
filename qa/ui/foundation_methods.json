@@ -1,0 +1,561 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": 0,
+     "y": -2000,
+     "z": 0
+    },
+    "end": {
+     "x": 0,
+     "y": 9000,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": 6000,
+     "y": -2000,
+     "z": 0
+    },
+    "end": {
+     "x": 6000,
+     "y": 9000,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": -2000,
+     "y": 0,
+     "z": 0
+    },
+    "end": {
+     "x": 8000,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_grid",
+    "start": {
+     "x": -2000,
+     "y": 7000,
+     "z": 0
+    },
+    "end": {
+     "x": 8000,
+     "y": 7000,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_iso"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "foundation"
+  },
+  {
+   "do": "assert",
+   "tool_active": "foundation"
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "00-ribbon-foundation-group"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "foundation_isolated"
+  },
+  {
+   "do": "assert",
+   "tool_active": "foundation"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "text",
+   "text": "[-1000,-1000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[7000,8000,0]\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 10
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "01-isolated-footings-at-grid-intersections"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_walls",
+    "closed": true,
+    "height": 3000,
+    "points": [
+     {
+      "x": 12000,
+      "y": 0,
+      "z": 0
+     },
+     {
+      "x": 18000,
+      "y": 0,
+      "z": 0
+     },
+     {
+      "x": 18000,
+      "y": 4000,
+      "z": 0
+     },
+     {
+      "x": 12000,
+      "y": 4000,
+      "z": 0
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 15
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_top"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "foundation_wall"
+  },
+  {
+   "do": "assert",
+   "tool_active": "foundation"
+  },
+  {
+   "do": "move",
+   "at": [
+    814,
+    571
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    814,
+    571
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "move",
+   "at": [
+    951,
+    571
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    951,
+    571
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "move",
+   "at": [
+    887,
+    524
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    887,
+    524
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "move",
+   "at": [
+    887,
+    617
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    887,
+    617
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "02-four-walls-picked"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 20
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "03-four-wall-foundations"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:structure"
+  },
+  {
+   "do": "click_registry",
+   "id": "foundation_slab"
+  },
+  {
+   "do": "assert",
+   "tool_active": "foundation"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,10000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[8000,10000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[8000,14000,0]\n"
+  },
+  {
+   "do": "text",
+   "text": "[-2000,14000,0]\n"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 22
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_plane",
+    "origin": {
+     "x": 3000,
+     "y": -4000,
+     "z": 0
+    },
+    "normal": {
+     "x": 0,
+     "y": 1,
+     "z": 0
+    },
+    "x_dir": {
+     "x": 1,
+     "y": 0,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 23
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:massing"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "model_curve"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "assert",
+   "tool_active": "model_curve"
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    600
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    760,
+    600
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "move",
+   "at": [
+    760,
+    708
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "04-line-snaps-on-reference-plane"
+  },
+  {
+   "do": "click",
+   "at": [
+    760,
+    708
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 24
+  },
+  {
+   "do": "wait_frames",
+   "n": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "05-line-ends-on-reference-plane"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -7,22 +7,22 @@
 //! (`set_view`, undoable).
 
 use crate::app::FerroApp;
-use crate::theme;
+use crate::theme::{self, spacing, typography};
 use crate::ui::icons::{self, Icon};
-use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, CornerRadius, Sense, Stroke, Vec2};
 use ferro_core::ElementId;
 
-/// Height of the View tab bar, points.
-pub const HEIGHT: f32 = 26.0;
+/// Height of the View tab bar, points (the dock tab bar's).
+pub const HEIGHT: f32 = spacing::TAB_BAR;
 
 /// The bar's frame.
 pub fn frame(style: &egui::Style) -> egui::Frame {
     egui::Frame::new()
-        .fill(style.visuals.panel_fill)
+        .fill(theme::for_mode(style.visuals.dark_mode).surface)
         .inner_margin(egui::Margin {
             left: 4,
             right: 4,
-            top: 3,
+            top: 4,
             bottom: 0,
         })
 }
@@ -168,7 +168,7 @@ fn tab_strip(
                 ui.add_space(2.0);
                 let plus = ui
                     .add(
-                        egui::Button::new(egui::RichText::new("+").size(15.0))
+                        egui::Button::new(egui::RichText::new("+").font(typography::heading()))
                             .frame(false)
                             .min_size(Vec2::new(22.0, HEIGHT - 4.0)),
                     )
@@ -190,8 +190,12 @@ fn view_tab(
     selected: bool,
     closeable: bool,
 ) -> (egui::Response, bool) {
-    let font = FontId::proportional(12.5);
-    let badge_font = FontId::proportional(10.0);
+    let font = if selected {
+        typography::strong()
+    } else {
+        typography::body()
+    };
+    let badge_font = typography::caption();
     let painter = ui.painter();
     let text_w = painter
         .layout_no_wrap(label.to_string(), font.clone(), Color32::WHITE)
@@ -204,7 +208,7 @@ fn view_tab(
         .x
         + 8.0;
     let close_w = if closeable { 18.0 } else { 0.0 };
-    let size = Vec2::new(8.0 + badge_w + 6.0 + text_w + 8.0 + close_w, HEIGHT - 3.0);
+    let size = Vec2::new(10.0 + badge_w + 6.0 + text_w + 10.0 + close_w, HEIGHT - 4.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let close_rect = egui::Rect::from_center_size(
         egui::pos2(rect.right() - 11.0, rect.center().y),
@@ -220,8 +224,8 @@ fn view_tab(
     let v = ui.visuals();
     let t = theme::of(ui);
     let radius = CornerRadius {
-        nw: 4,
-        ne: 4,
+        nw: spacing::RADIUS,
+        ne: spacing::RADIUS,
         sw: 0,
         se: 0,
     };
@@ -248,8 +252,8 @@ fn view_tab(
         v.text_color()
     };
     let badge = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + 8.0, rect.center().y - 7.0),
-        Vec2::new(badge_w, 14.0),
+        egui::pos2(rect.left() + 10.0, rect.center().y - 8.0),
+        Vec2::new(badge_w, 16.0),
     );
     ui.painter().rect(
         badge,

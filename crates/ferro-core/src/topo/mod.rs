@@ -9,6 +9,7 @@
 mod body;
 mod curve_edge;
 mod error;
+mod fold;
 mod ids;
 mod lineage;
 

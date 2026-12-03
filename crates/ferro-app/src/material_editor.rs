@@ -214,9 +214,9 @@ impl MaterialDraft {
     pub fn ui(&mut self, ui: &mut egui::Ui) -> DraftAction {
         let mut action = DraftAction::None;
         let num_row = |ui: &mut egui::Ui, label: &str, unit: &str, s: &mut String| {
-            ui.label(label);
+            crate::ui::panel::label(ui, label);
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(s).desired_width(80.0));
+                ui.add(egui::TextEdit::singleline(s).desired_width(64.0));
                 ui.label(egui::RichText::new(unit).weak());
             });
             ui.end_row();
@@ -235,59 +235,67 @@ impl MaterialDraft {
                     }
                 });
         };
-        egui::Grid::new("material_editor")
-            .num_columns(2)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.label("Name");
+        use crate::ui::panel;
+        let title = format!("Edit material: {}", self.name.trim());
+        panel::section(ui, "material_editor", &title, None, true, |ui| {
+            panel::table(ui, "material_identity", |ui| {
+                panel::label(ui, "Name");
                 ui.text_edit_singleline(&mut self.name);
                 ui.end_row();
-                ui.label("Colour");
+                panel::label(ui, "Colour");
                 ui.color_edit_button_rgb(&mut self.color);
                 ui.end_row();
-                ui.label("Roughness");
+                panel::label(ui, "Roughness");
                 ui.add(egui::Slider::new(&mut self.roughness, 0.0..=1.0));
                 ui.end_row();
-
-                ui.label(egui::RichText::new("Thermal").strong());
-                ui.end_row();
-                for (f, s) in THERMAL.iter().zip(self.thermal.iter_mut()) {
-                    num_row(ui, f.label, f.unit, s);
-                }
-                ui.label(egui::RichText::new("Physical").strong());
-                ui.end_row();
-                for (f, s) in PHYSICAL.iter().zip(self.physical.iter_mut()) {
-                    num_row(ui, f.label, f.unit, s);
-                }
-                ui.label(egui::RichText::new("Environmental").strong());
-                ui.end_row();
-                ui.label("GWP A1–A3");
-                ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.gwp_a1_a3).desired_width(80.0));
-                    ui.label(egui::RichText::new("kg CO₂e").weak());
-                    unit_combo(ui, "gwp_unit", &mut self.gwp_unit);
-                });
-                ui.end_row();
-                ui.label("EPD source");
-                ui.text_edit_singleline(&mut self.epd_source);
-                ui.end_row();
-                ui.label(egui::RichText::new("Cost").strong());
-                ui.end_row();
-                ui.label("Unit price");
-                ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.price).desired_width(80.0));
-                    ui.add(egui::TextEdit::singleline(&mut self.currency).desired_width(36.0));
-                    unit_combo(ui, "price_unit", &mut self.price_unit);
-                });
-                ui.end_row();
             });
-        ui.horizontal(|ui| {
-            if ui.button("Apply").clicked() {
-                action = DraftAction::Apply;
-            }
-            if ui.button("Close").clicked() {
-                action = DraftAction::Close;
-            }
+            panel::section(ui, "material_thermal", "Thermal", None, false, |ui| {
+                panel::table(ui, "material_thermal_rows", |ui| {
+                    for (f, s) in THERMAL.iter().zip(self.thermal.iter_mut()) {
+                        num_row(ui, f.label, f.unit, s);
+                    }
+                });
+            });
+            panel::section(ui, "material_physical", "Physical", None, false, |ui| {
+                panel::table(ui, "material_physical_rows", |ui| {
+                    for (f, s) in PHYSICAL.iter().zip(self.physical.iter_mut()) {
+                        num_row(ui, f.label, f.unit, s);
+                    }
+                });
+            });
+            panel::section(ui, "material_env", "Environmental", None, false, |ui| {
+                panel::table(ui, "material_env_rows", |ui| {
+                    panel::label(ui, "GWP A1–A3");
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut self.gwp_a1_a3).desired_width(64.0));
+                        ui.label(egui::RichText::new("kg CO₂e").weak());
+                        unit_combo(ui, "gwp_unit", &mut self.gwp_unit);
+                    });
+                    ui.end_row();
+                    panel::label(ui, "EPD source");
+                    ui.text_edit_singleline(&mut self.epd_source);
+                    ui.end_row();
+                });
+            });
+            panel::section(ui, "material_cost", "Cost", None, false, |ui| {
+                panel::table(ui, "material_cost_rows", |ui| {
+                    panel::label(ui, "Unit price");
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut self.price).desired_width(64.0));
+                        ui.add(egui::TextEdit::singleline(&mut self.currency).desired_width(36.0));
+                        unit_combo(ui, "price_unit", &mut self.price_unit);
+                    });
+                    ui.end_row();
+                });
+            });
+            panel::toolbar(ui, |ui| {
+                if ui.button("Apply").clicked() {
+                    action = DraftAction::Apply;
+                }
+                if ui.button("Close").clicked() {
+                    action = DraftAction::Close;
+                }
+            });
         });
         action
     }

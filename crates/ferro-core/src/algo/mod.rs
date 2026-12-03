@@ -30,7 +30,9 @@ pub use error::AlgoError;
 pub use extrude::{extrude_profile, ExtrudeFaces};
 pub use imprint::{imprint_curves, imprint_face, Imprinted};
 pub use kernel::{BooleanOp, FaceSource, Kernel, KernelError, KernelResult};
-pub use kernel_result::{assemble_kernel_result, KernelFace};
+pub use kernel_result::{
+    assemble_kernel_result, outer_shell_of, shell_nesting, KernelFace, NestedShell,
+};
 pub use mesh::{body_mesh, triangulate_face, Mesh};
 pub use push_pull::{
     push_pull_face, push_pull_face_new_start, PushPullMode, NEW_START_INTO_NEIGHBOUR,

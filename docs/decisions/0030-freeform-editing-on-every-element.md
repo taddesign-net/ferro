@@ -310,3 +310,64 @@ core-geometry:
 5. **References.** An `EdgeReference` (ADR 0027) to an edge of a `CurveEdge` resolves to
    the `CurveEdge`. `snap_body` in the kernel snaps to the exact arc (later kernel leaf).
 
+
+## Amendment 3 (2026-12-03, coordinator, solid tool verbs, from bim-model for M7-24.11.1.1)
+
+§8 accepted the names; this fixes their arguments before the first one is released, and
+withdraws one name that duplicates an existing command. Every verb is one transaction, its
+MCP tool has the same name, failures are `ferro.kernel.*` from the kernel call plus the
+codes the sibling commands already use (`ferro.ops.same_element`, an unknown element, face
+or edge). Lengths are mm inside, user units at the MCP edge. Ids of faces and edges are
+those of `push_pull_face` / `erase_edges`.
+
+1. **`trim_forms` withdrawn.** SketchUp *Trim* is target − cutter with the cutter kept,
+   which is `subtract_forms {target, cutter, keep_cutter: true}`; the Trim tool runs that.
+   A second command name for the same change would be a synonym (05 §5.5).
+2. **`outer_shell {target, other?, keep_other?: false}`**: the target Form's body becomes the
+   outer shell of target ∪ other (void shells and solids inside voids dropped; ids of
+   target kept); `other` deleted unless `keep_other`. Without `other`, the target alone is
+   cleaned the same way (`Kernel::outer_shell_of`). Output as `unite_forms`.
+3. **`split_forms {target, other}`**: target becomes target − other, other becomes
+   other − target, and a new Form holds target ∩ other (category, phase, workset, design
+   option and material of target). A side piece that comes out empty deletes its element.
+   No overlap: `ferro.kernel.empty_result`. Output: `element`, `other`, `common`,
+   `deleted`, `lineage`.
+4. **`intersect_faces {target, other}`**: imprints the face-face intersection lines on both
+   bodies, no volume change (SketchUp *Intersect Faces*). Not a boolean: the boolean is
+   `intersect_forms`. No intersection: `ferro.kernel.empty_result`. Output: `edges` per
+   element, `lineage`.
+5. **`chamfer_edges {element, edges, distance, second_distance?}`** and
+   **`fillet_edges {element, edges, radius}`**: as `chamfer_curves` / `fillet_curves`, on
+   solid edges of one Form. Output: `element`, `lineage`, `faces`.
+6. **`thicken_faces {element, faces, distance}`**: the faces move together along their
+   normals by `distance` (signed, + outward) as one joined set, side faces made at the set's
+   boundary (SketchUp Joint Push Pull). Output: `element`, `lineage`, `faces`.
+7. **`follow_me {element, face, path}`**: `path` is `{edges: [...]}` (edges of the same Form)
+   or `{curve: id}` (a model curve); the face's profile is swept along the path and the
+   result united into the same Form (SketchUp *Follow Me*). Output: `element`, `lineage`,
+   `faces`.
+8. **Names without a noun.** `outer_shell` and `follow_me` keep SketchUp's tool names (§8);
+   the glossary lists both as whole names, not as new verbs to reuse.
+9. **Files.** bim-model puts these commands in its own `ops/solid_commands.rs` and
+   `ops/solid_commands_tests.rs` (not in core-geometry's `form_commands.rs`), registered in
+   `ops/commands.rs`.
+10. **Selection Toys row of §8** (2026-12-03, HQ): *select by type in editing* means select
+    faces, edges or corners of the edited element (M7-24.13); *select by material* waits for
+    per-face materials (M6-3); *layer* is dropped, Ferro has no layer concept (worksets and
+    categories cover it).
+11. **Family freeform editing through the Form commands** (2026-12-03, director; from
+    drawing-tools' pre-read of M7-24.16, option (a)): `push_pull_face`, `offset_face`,
+    `move_geometry`, `imprint_face`, `erase_edges`, `erase_faces` (and `rotate_geometry` /
+    `scale_geometry` once M7-24.7 lands) accept a `FamilyInstance` whose `Family` is Direct
+    as `element`. The command maps its picks and vectors into the family's frame, edits the
+    family's Direct form, and regenerates every instance, as **one undo step per command**,
+    so Undo and amend-after-commit keep working; *Finish* only leaves editing (it no longer
+    saves, §1 is amended). Face and edge ids are the family form's. No new verb.
+    **Which instances** (wording amended 2026-12-03, Brain, from bim-model's M7-24.25.3
+    question): an instance of a Direct family edits the family form as above; `push_pull_face`
+    on a parametric door or window instance keeps the existing parameter push / pull
+    (`semantic_push_pull`, M5: width, height, sill); any other instance of a family that is not
+    Direct is refused with `ferro.family.not_direct`.
+    **Warning** (§1 made exact): once per family; editing an instance of a family that is
+    already Direct starts without asking.
+

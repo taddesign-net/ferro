@@ -1,0 +1,27 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "run_command", "command": {"command": "create_level", "name": "Level 2", "elevation": 3000}},
+  {"do": "wait_idle"},
+  {"do": "key", "name": "Escape"},
+  {"do": "click", "at": [600, 500]},
+  {"do": "wait_frames", "n": 10},
+  {"do": "assert", "selection_count": 1},
+  {"do": "screenshot", "name": "01-wall-on-ground"},
+  {"do": "click_registry", "id": "prop:base_constraint"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "02-levels-listed"},
+  {"do": "click_registry", "id": "prop:base_constraint:level_2"},
+  {"do": "wait_idle"},
+  {"do": "assert", "undo_label": "Set wall", "selection_count": 1},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "03-wall-on-level-2"},
+  {"do": "key", "name": "z", "mods": ["cmd"]},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "04-undone"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

@@ -100,18 +100,18 @@ pub struct DockLayout {
 }
 
 /// Version of [`default_layout`]; a saved layout of another version is replaced once.
-pub const LAYOUT_VERSION: u32 = 2;
+pub const LAYOUT_VERSION: u32 = 3;
 
 /// The default layout: panels column left, viewport centre, AI Console over Messages right.
 pub fn default_layout() -> DockState<DockPanel> {
     let mut state = DockState::new(vec![DockPanel::Viewport]);
     let tree = state.main_surface_mut();
     let [centre, right] = tree.split_right(NodeIndex::root(), 0.79, vec![DockPanel::AiConsole]);
-    tree.split_below(right, 0.75, vec![DockPanel::Messages]);
+    tree.split_below(right, 0.86, vec![DockPanel::Messages]);
     let [_, left] = tree.split_left(centre, 0.24, vec![DockPanel::Properties, DockPanel::Type]);
     tree.split_below(
         left,
-        0.5,
+        0.6,
         vec![DockPanel::ProjectBrowser, DockPanel::Materials],
     );
     state
@@ -196,6 +196,13 @@ impl DockLayout {
                         }
                     }
                 }
+            }
+        }
+        // The View tabs are the viewport's own tab bar (Revit's document
+        // tabs), so its dock tab bar shows only when other panels share it.
+        if let Some(path) = state.find_tab(&DockPanel::Viewport) {
+            if let Ok(leaf) = state.leaf_mut(path.node_path()) {
+                leaf.tab_bar_hidden = leaf.tabs.len() == 1;
             }
         }
     }
@@ -296,7 +303,25 @@ impl TabViewer for Viewer<'_> {
                 let dim = super::options_bar::dim_now(app);
                 app.dimmed.panels = dim;
                 ui.add_enabled_ui(!dim, |ui| match tab {
-                    DockPanel::Properties => app.properties_ui(ui),
+                    // Revit's palette always shows its scroll bar: a short dock
+                    // never looks cut off.
+                    DockPanel::Properties => {
+                        ui.spacing_mut().scroll = egui::style::ScrollStyle {
+                            bar_width: 8.0,
+                            foreground_color: true,
+                            dormant_handle_opacity: 0.3,
+                            active_handle_opacity: 0.45,
+                            interact_handle_opacity: 0.6,
+                            ..egui::style::ScrollStyle::solid()
+                        };
+                        egui::ScrollArea::vertical()
+                            .id_salt("ferro_properties_scroll")
+                            .auto_shrink(false)
+                            .scroll_bar_visibility(
+                                egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
+                            )
+                            .show(ui, |ui| app.properties_ui(ui));
+                    }
                     DockPanel::Type => super::type_edit::type_panel(app, ui),
                     DockPanel::ProjectBrowser => app.project_browser(ui),
                     _ => app.materials_ui(ui),
@@ -321,7 +346,10 @@ impl TabViewer for Viewer<'_> {
 
     fn scroll_bars(&self, tab: &DockPanel) -> [bool; 2] {
         match tab {
-            DockPanel::Viewport | DockPanel::AiConsole | DockPanel::Messages => [false, false],
+            DockPanel::Viewport
+            | DockPanel::AiConsole
+            | DockPanel::Messages
+            | DockPanel::Properties => [false, false],
             _ => [false, true],
         }
     }
@@ -334,20 +362,91 @@ impl TabViewer for Viewer<'_> {
         (*tab == DockPanel::Viewport).then(|| {
             let mut s = global.clone();
             s.tab_body.inner_margin = Margin::ZERO;
+            s.tab_body.stroke = egui::Stroke::NONE;
             s
         })
     }
 }
 
-/// The dock style: compact tabs, thin separators, panel colours.
+/// The dock style (VS-like tool windows): each leaf is a card on the
+/// panel colour, its tab bar on the surface, the active tab merged into a
+/// field-coloured body, the others weak text until hovered.
 fn style(ui: &egui::Ui) -> Style {
+    use crate::theme::spacing;
+    let t = crate::theme::of(ui);
     let mut s = Style::from_egui(ui.style().as_ref());
-    s.tab_bar.height = 24.0;
-    s.separator.width = 2.0;
-    s.separator.extra_interact_width = 4.0;
-    s.tab.tab_body.inner_margin = Margin::symmetric(8, 6);
-    s.tab.minimum_width = Some(64.0);
-    s.dock_area_padding = None;
+    // The gutter between cards also runs under the options bar and above
+    // the status bar.
+    let gutter = 4;
+    s.dock_area_padding = Some(Margin {
+        left: 0,
+        right: 0,
+        top: gutter,
+        bottom: gutter,
+    });
+    s.main_surface_border_stroke = egui::Stroke::NONE;
+
+    s.separator.width = f32::from(gutter);
+    s.separator.extra_interact_width = 2.0;
+    // The smallest a panel may be dragged or laid out to (egui_dock's 175
+    // kept Messages from its default share under the AI Console).
+    s.separator.extra = 96.0;
+    s.separator.color_idle = t.surface;
+    s.separator.color_hovered = t.line;
+    s.separator.color_dragged = t.primary;
+
+    s.tab_bar.height = spacing::TAB_BAR;
+    s.tab_bar.bg_fill = t.surface;
+    s.tab_bar.hline_color = t.line;
+    s.tab_bar.corner_radius = egui::CornerRadius::ZERO;
+    s.tab_bar.inner_margin = Margin {
+        left: 2,
+        right: 2,
+        top: 4,
+        bottom: 0,
+    };
+
+    let top = egui::CornerRadius {
+        nw: spacing::RADIUS,
+        ne: spacing::RADIUS,
+        sw: 0,
+        se: 0,
+    };
+    let look = |fill: egui::Color32, outline: egui::Color32, text: egui::Color32| {
+        egui_dock::TabInteractionStyle {
+            outline_color: outline,
+            corner_radius: top,
+            bg_fill: fill,
+            text_color: text,
+        }
+    };
+    let active = look(t.bg, t.line, t.text);
+    let idle = look(t.surface, egui::Color32::TRANSPARENT, t.text_weak);
+    let hover = look(t.primary_tint, egui::Color32::TRANSPARENT, t.text);
+    s.tab.active = active.clone();
+    s.tab.focused = active.clone();
+    s.tab.active_with_kb_focus = active.clone();
+    s.tab.focused_with_kb_focus = active;
+    s.tab.inactive = idle.clone();
+    s.tab.inactive_with_kb_focus = idle;
+    s.tab.hovered = hover;
+    s.tab.hline_below_active_tab_name = false;
+    s.tab.spacing = 1.0;
+    s.tab.minimum_width = Some(72.0);
+    s.tab.tab_body.bg_fill = t.bg;
+    s.tab.tab_body.stroke = egui::Stroke::new(1.0, t.line);
+    s.tab.tab_body.corner_radius = egui::CornerRadius::ZERO;
+    let pad = spacing::PANEL_PAD as i8;
+    s.tab.tab_body.inner_margin = Margin::symmetric(pad, pad - 2);
+
+    s.buttons.close_tab_color = t.text_weak;
+    s.buttons.close_tab_active_color = t.text;
+    s.buttons.close_tab_bg_fill = t.primary_tint;
+    // A hidden tab bar (the viewport's) leaves no "show" triangle behind.
+    s.buttons.show_tab_bar_size = 0.0;
+    s.buttons.show_tab_bar_hover_expand = 0.0;
+    s.buttons.show_tab_bar_color = egui::Color32::TRANSPARENT;
+    s.buttons.show_tab_bar_active_color = egui::Color32::TRANSPARENT;
     s
 }
 
@@ -364,6 +463,7 @@ pub fn show(app: &mut FerroApp, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         .show_leaf_collapse_buttons(false)
         .show_leaf_close_all_buttons(false)
         .show_add_buttons(false)
+        .hidable_tab_bars(true)
         .show_inside(ui, &mut Viewer { app, frame });
     app.dock.state = Some(state);
     // A layout change ends with a release (drag, close, split).
@@ -397,6 +497,47 @@ mod tests {
         let l = DockLayout::from_settings(&settings);
         assert!(DockPanel::ALL.iter().all(|p| l.is_open(*p)));
         assert!(!l.saved.is_empty());
+    }
+
+    #[test]
+    fn a_version_2_layout_opens_as_version_3_once() {
+        // A user's v2 layout, moved around (Messages beside the AI Console).
+        let mut v2 = DockState::new(vec![DockPanel::Viewport]);
+        let tree = v2.main_surface_mut();
+        let [_, right] = tree.split_right(NodeIndex::root(), 0.7, vec![DockPanel::AiConsole]);
+        tree.split_right(right, 0.5, vec![DockPanel::Messages]);
+        let mut settings = AppSettings {
+            dock_layout: serde_json::to_value(&v2).ok(),
+            dock_layout_version: 2,
+            ..Default::default()
+        };
+        let mut first = DockLayout::from_settings(&settings);
+        assert!(first.saved.is_empty(), "v2 is replaced by the default");
+        assert!(DockPanel::ALL.iter().all(|p| first.is_open(*p)));
+        // The default's viewport shows the View tabs, not a dock tab bar.
+        first.apply();
+        let state = first.state.as_mut().expect("layout");
+        let path = state.find_tab(&DockPanel::Viewport).expect("viewport");
+        assert!(
+            state
+                .leaf_mut(path.node_path())
+                .expect("leaf")
+                .tab_bar_hidden
+        );
+        // Saved as v3, it is loaded as saved next time, not replaced again.
+        settings.dock_layout = serde_json::to_value(&*state).ok();
+        settings.dock_layout_version = LAYOUT_VERSION;
+        assert_eq!(LAYOUT_VERSION, 3);
+        let second = DockLayout::from_settings(&settings);
+        assert!(!second.saved.is_empty(), "a v3 layout is loaded as saved");
+        assert_eq!(
+            second.saved,
+            settings
+                .dock_layout
+                .as_ref()
+                .map(|v| v.to_string())
+                .unwrap_or_default()
+        );
     }
 
     #[test]

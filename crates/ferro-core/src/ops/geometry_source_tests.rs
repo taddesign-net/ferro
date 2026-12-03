@@ -272,7 +272,7 @@ fn l_shaped_slab_becomes_a_parametric_floor() {
 }
 
 #[test]
-fn reclassifying_drops_a_type_that_no_longer_fits_and_openings_cannot_freeze_alone() {
+fn reclassifying_drops_a_type_that_no_longer_fits_and_a_door_edits_its_family() {
     let mut s = session();
     let w = wall(&mut s);
     let door = id(&run(
@@ -280,12 +280,17 @@ fn reclassifying_drops_a_type_that_no_longer_fits_and_openings_cannot_freeze_alo
         "create_opening",
         json!({"wall": w, "kind": "door", "position": 1500}),
     ));
-    let c = code(try_run(
+    // A door family instance edits its family freely (ADR 0030 §1): the
+    // family becomes Direct, the door stays its instance.
+    run(
         &mut s,
         "set_geometry_source",
         json!({"element": door, "source": "direct"}),
-    ));
-    assert_eq!(c, "ferro.model.hosted_opening");
+    );
+    let e = s.doc().get(door).unwrap();
+    assert!(e.as_family_instance().is_some());
+    let def = crate::model::family_type::definition_of(s.doc(), e).unwrap();
+    assert!(def.is_direct());
     run(
         &mut s,
         "set_geometry_source",
@@ -563,4 +568,61 @@ fn freezing_a_floor_takes_its_edge_railing_along() {
     assert_eq!(o.output["changed"], json!([fl, r]));
     assert!(o.warnings.is_empty(), "{:?}", o.warnings);
     assert!((volume(&s, r) - v).abs() < 1e-3);
+}
+
+#[test]
+fn can_convert_to_direct_agrees_with_set_geometry_source() {
+    use crate::ops::geometry_source::can_convert_to_direct;
+    let mut s = session();
+    let (l1, l2) = levels(&mut s);
+    let w = wall(&mut s);
+    let door = id(&run(
+        &mut s,
+        "create_opening",
+        json!({"wall": w, "kind": "door", "position": 1500}),
+    ));
+    let column = id(&run(
+        &mut s,
+        "create_column",
+        json!({"location": pt(0.0, 0.0), "level": l1, "top_level": l2,
+               "category": "structural_columns"}),
+    ));
+    let o = run(
+        &mut s,
+        "create_pipe",
+        json!({"level": l1, "points": [{"x": 0, "y": 0, "z": 2500}, {"x": 4000, "y": 0, "z": 2500}]}),
+    );
+    let pipe: ElementId = serde_json::from_value(o.output["curves"][0].clone()).unwrap();
+    let form = boxed(&mut s, 1000.0, 1000.0, 1000.0);
+    let missing = ElementId(9_999);
+    let cases = [
+        (w, None),
+        (column, None),
+        (form, None),
+        // A door edits its family freely (ADR 0030 §1, M7-24.15).
+        (door, None),
+        (pipe, Some("ferro.model.no_geometry")),
+        (l1, Some("ferro.model.no_geometry")),
+        (missing, Some("ferro.model.not_found")),
+    ];
+    for (e, want) in cases {
+        let before = s.doc().clone();
+        let query = can_convert_to_direct(s.doc(), e).err().map(|f| f.code);
+        assert_eq!(query.as_deref(), want, "query on {e}");
+        assert_eq!(s.doc(), &before, "the query changes nothing");
+        let ran = try_run(
+            &mut s,
+            "set_geometry_source",
+            json!({"element": e, "source": "direct"}),
+        );
+        match ran {
+            Ok(o) => {
+                assert_eq!(want, None, "{e} converted");
+                if o.output["changed"] != json!([]) {
+                    s.undo().expect("undo");
+                }
+            }
+            Err(f) => assert_eq!(Some(f[0].code.as_str()), want, "{e}"),
+        }
+    }
 }

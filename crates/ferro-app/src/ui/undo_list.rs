@@ -5,7 +5,7 @@
 
 use crate::app::FerroApp;
 use crate::ui::registry::RegistryEntry;
-use eframe::egui::{self, Align2, FontId, PopupCloseBehavior, RichText, Sense, Shape, Vec2};
+use eframe::egui::{self, Align2, PopupCloseBehavior, RichText, Sense, Shape, Vec2};
 
 /// Rows shown at most; older steps are reached by undoing further.
 pub const MAX_ROWS: usize = 30;
@@ -119,7 +119,7 @@ fn list_widget(app: &mut FerroApp, ui: &mut egui::Ui, e: &RegistryEntry, which: 
                 rect.left_center(),
                 Align2::LEFT_CENTER,
                 footer(verb, now),
-                FontId::proportional(12.0),
+                crate::theme::typography::body(),
                 t.text_weak,
             );
         });

@@ -224,14 +224,18 @@ impl FerroApp {
         let sets = doc.option_sets();
         let mut cmds: Vec<AnyCommand> = Vec::new();
         if sets.is_empty() {
-            ui.label("No option sets. Add one to compare alternatives.");
+            crate::ui::panel::empty(
+                ui,
+                "No option sets.",
+                Some("Add one to compare alternatives."),
+            );
         }
         let combo = combination_of(&doc, &self.options.picks, self.options.editing);
         let shown = combo.chosen(&doc).unwrap_or_default();
         let mut pick: Option<ElementId> = None;
         let mut edit: Option<Option<ElementId>> = None;
         for set in &sets {
-            ui.label(RichText::new(set.label()).strong());
+            ui.label(RichText::new(set.label()).font(crate::theme::typography::strong()));
             for o in doc.design_options(set.id) {
                 let Some(d) = o.as_design_option() else {
                     continue;

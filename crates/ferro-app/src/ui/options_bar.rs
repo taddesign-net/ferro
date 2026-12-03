@@ -9,6 +9,7 @@
 //! View Cube, Undo, this bar and Esc stay live.
 
 use crate::app::FerroApp;
+use crate::theme::{spacing, typography};
 use crate::tools::{CurveOptions, MepTool, SlopeMode, ToolKind, ToolOption};
 use crate::ui::type_edit::{types_of, EditState};
 use crate::units;
@@ -24,7 +25,7 @@ use ferro_core::ops::mep_commands::CreateMepSystemType;
 use ferro_core::ElementId;
 
 /// Height of the Options Bar, points.
-pub const HEIGHT: f32 = 30.0;
+pub const HEIGHT: f32 = 32.0;
 
 /// Which parts of the window the last frame drew dimmed (a command was
 /// running). Read by tests.
@@ -48,8 +49,8 @@ pub fn dim_now(app: &FerroApp) -> bool {
 /// Frame of the bar: the panel colour with small side margins.
 pub fn frame(style: &egui::Style) -> egui::Frame {
     egui::Frame::new()
-        .fill(style.visuals.faint_bg_color)
-        .inner_margin(Margin::symmetric(8, 0))
+        .fill(style.visuals.panel_fill)
+        .inner_margin(Margin::symmetric(10, 0))
 }
 
 fn location_label(l: LocationLine) -> &'static str {
@@ -675,7 +676,7 @@ fn mep_option_ui(
 pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
     let theme = crate::theme::of(ui);
     ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-    ui.spacing_mut().interact_size.y = 20.0;
+    ui.spacing_mut().interact_size.y = spacing::ROW;
     let rect = ui.max_rect();
     app.options_bar_rect = Some(rect);
     let mut child = ui.new_child(
@@ -695,7 +696,7 @@ pub fn options_bar(app: &mut FerroApp, ui: &mut egui::Ui) {
             Some(EditState::Element(_)) => "Editing element",
             None => "Modify",
         };
-        ui.label(RichText::new(what).strong().color(theme.primary));
+        ui.label(typography::strong_text(what).color(theme.primary));
         ui.separator();
         let hint = if app.editing.is_some() {
             "Only what is edited can be picked · Push/Pull or a drawing tool on it edits it freely · \

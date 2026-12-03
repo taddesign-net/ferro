@@ -3,7 +3,10 @@
 //! unit conversion of their arguments, and the summary fields of a model
 //! curve.
 
+use ferro_core::geom::CurveChain;
 use ferro_core::model::ModelCurve;
+use ferro_core::ops::curve_commands::CurvePoints;
+use ferro_core::ops::{CommandError, Failure};
 use serde_json::{json, Map, Value};
 
 use crate::{id, ids, length, parse_length, parse_point, point, tool};
@@ -12,11 +15,16 @@ fn points(desc: &str) -> Value {
     json!({"type": "array", "items": point("Point"), "description": desc})
 }
 
+/// The `curves` argument: lines and arcs by their points, end to end.
+pub(crate) fn curves_prop() -> Value {
+    json!({"type": "array", "description": "Exact curves end to end (each end within 0.01 mm of the next start): a line {start, end} or the arc {start, mid, end} through mid.",
+        "items": {"type": "object", "properties": {"start": point("Start"), "end": point("End"), "mid": point("A point on the arc (omit for a line)")}, "required": ["start", "end"]}})
+}
+
 /// The chain arguments shared by both tools.
 fn chain_props(mut extra: Value) -> Value {
     let common = json!({
-        "curves": {"type": "array", "description": "Exact curves end to end (each end within 0.01 mm of the next start): a line {start, end} or the arc {start, mid, end} through mid.",
-            "items": {"type": "object", "properties": {"start": point("Start"), "end": point("End"), "mid": point("A point on the arc (omit for a line)")}, "required": ["start", "end"]}},
+        "curves": curves_prop(),
         "through_points": points("Points the curve passes through (interpolated, Rhino InterpCrv)"),
         "control_points": points("Control points (Rhino Curve)"),
         "degree": {"type": "integer", "minimum": 1, "maximum": 11, "description": "Degree for through_points / control_points, default 3. Degree 1 is the polyline through the points; degree 2 and up give one NURBS curve (lowered to fit when there are few points)."},
@@ -111,6 +119,34 @@ pub(crate) fn normalize(obj: &mut Map<String, Value>) -> Result<(), String> {
         obj.insert("curves".into(), Value::Array(conv));
     }
     Ok(())
+}
+
+/// `imprint_face` `curves` given as `{start, end, mid?}` (mm) become the
+/// exact `CurveChain` the command reads; a chain already in core form
+/// passes through.
+///
+/// # Errors
+/// The failure of the bad curve or gap: `ferro.geom.short_curve`,
+/// `ferro.geom.degenerate`, `ferro.geom.loop_not_connected`.
+pub(crate) fn imprint_curves(args: &mut Value) -> Result<(), Failure> {
+    let Some(Value::Array(given)) = args.get("curves").cloned() else {
+        return Ok(());
+    };
+    let bad = |m: String| Failure::error("ferro.model.invalid_curve_input", m, Vec::new());
+    let mut curves = Vec::new();
+    for c in given {
+        let p: CurvePoints = serde_json::from_value(c)
+            .map_err(|e| bad(format!("each curve must be {{start, end, mid?}}: {e}")))?;
+        curves.push(p.curve().map_err(|e| failure(&e))?);
+    }
+    let chain = CurveChain::from_curves(curves).map_err(|e| failure(&CommandError::from(e)))?;
+    let wire = serde_json::to_value(chain).map_err(|e| bad(e.to_string()))?;
+    args["curves"] = wire;
+    Ok(())
+}
+
+fn failure(e: &CommandError) -> Failure {
+    Failure::error(&e.code, e.message.clone(), e.elements.clone())
 }
 
 /// Summary fields of a model curve: its curves as stored, length, whether

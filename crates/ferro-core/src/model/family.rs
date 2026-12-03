@@ -13,7 +13,7 @@ use super::{Category, ElementId, ParamValue, ParameterDataType, ParameterGroup, 
 use crate::algo::{BooleanOp, Kernel};
 use crate::geom::{polygon, predicates};
 use crate::math::{tol, Angle, Point2, Point3, QuantitySpec, Transform, UnitVec3, Vec3};
-use crate::topo::{Body, FaceSpec, VertexId};
+use crate::topo::{Body, EdgeId, FaceId, FaceSpec, VertexId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -74,6 +74,8 @@ pub mod codes {
     pub const NOT_A_FAMILY: &str = "ferro.family.not_a_family";
     /// A value of a parameter the reloaded family no longer has.
     pub const PARAMETER_DROPPED: &str = "ferro.family.parameter_dropped";
+    /// A Form command on an instance of a family that is not Direct.
+    pub const NOT_DIRECT: &str = "ferro.family.not_direct";
 }
 
 /// A family regeneration or definition problem with its stable code.
@@ -1583,7 +1585,11 @@ pub fn regenerate_family(
             solids.push(m);
         }
     }
-    let mut body = body_of(&solids)?;
+    // A Direct family's form is used as is, so its instances share its face and edge ids.
+    let mut body = match def.direct_body() {
+        Some(b) if solids.len() == 1 => b.clone(),
+        _ => body_of(&solids)?,
+    };
     let mut warnings = Vec::new();
     let host_cut_forms: Vec<&str> = match &def.host_cut {
         Some(HostCut::Forms { forms }) => forms.iter().map(String::as_str).collect(),
@@ -1700,6 +1706,332 @@ impl FamilyCache {
     pub fn hits(&self) -> u64 {
         self.hits.lock().map(|h| *h).unwrap_or(0)
     }
+}
+
+// ------------------------------------------------------ direct geometry
+
+/// Name of the fixed form that holds a Direct family's solids.
+pub const DIRECT_FORM: &str = "Direct";
+/// Name of the fixed void form that holds a Direct family's `forms` host cut.
+pub const DIRECT_CUT_FORM: &str = "Direct cut";
+
+/// A family whose geometry became Direct ([`make_direct`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DirectFamily {
+    /// The definition and catalog, with only fixed forms.
+    pub family: Family,
+    /// Names of the parameters that drove geometry and were dropped.
+    pub dropped: Vec<String>,
+}
+
+/// Built-in keys a Direct family keeps even when its forms read them: the
+/// placement offset and the material are not shape.
+const KEPT_KEYS: [&str; 2] = [keys::OFFSET, keys::MATERIAL];
+
+fn expr_names(e: &Expr, out: &mut BTreeSet<String>) {
+    if let Expr::Text(t) = e {
+        if let Ok(f) = Formula::parse(t) {
+            out.extend(f.names());
+        } else {
+            out.insert(t.clone());
+        }
+    }
+}
+
+fn form_names(f: &FamilyForm, out: &mut BTreeSet<String>) {
+    for v in f.profile.iter().chain(&f.top_profile) {
+        for e in v.at() {
+            expr_names(e, out);
+        }
+        if let ProfileVertex::Arc { through, .. } = v {
+            for e in through {
+                expr_names(e, out);
+            }
+        }
+    }
+    for e in [&f.start, &f.end, &f.start_angle, &f.end_angle]
+        .into_iter()
+        .flatten()
+    {
+        expr_names(e, out);
+    }
+    for p in &f.path {
+        for e in p {
+            expr_names(e, out);
+        }
+    }
+    if let Some(r) = &f.rotate {
+        expr_names(&r.angle, out);
+    }
+    if let Some(v) = &f.visible {
+        out.insert(v.clone());
+    }
+}
+
+fn mep_names(def: &FamilyDefinition, out: &mut BTreeSet<String>) {
+    let Some(m) = &def.mep else { return };
+    if let Some(a) = &m.angle {
+        out.insert(a.clone());
+    }
+    for c in &m.connectors {
+        for e in &c.origin {
+            expr_names(e, out);
+        }
+        if let super::mep::fitting::ConnectorDirection::InPlane { angle, .. } = &c.direction {
+            expr_names(angle, out);
+        }
+        for s in [&c.size.diameter, &c.size.width, &c.size.height]
+            .into_iter()
+            .flatten()
+        {
+            expr_names(&Expr::Text(s.clone()), out);
+        }
+    }
+}
+
+/// `names` and every parameter their formulas read, transitively.
+fn with_formula_inputs(def: &FamilyDefinition, names: &mut BTreeSet<String>) {
+    let mut todo: Vec<String> = names.iter().cloned().collect();
+    while let Some(n) = todo.pop() {
+        let Some(f) = def.parameter(&n).and_then(|p| p.formula.as_deref()) else {
+            continue;
+        };
+        for m in Formula::parse(f).map(|f| f.names()).unwrap_or_default() {
+            if names.insert(m.clone()) {
+                todo.push(m);
+            }
+        }
+    }
+}
+
+impl FamilyDefinition {
+    /// `true` when the geometry is Direct: every form is a fixed body.
+    pub fn is_direct(&self) -> bool {
+        !self.forms.is_empty() && self.forms.iter().all(|f| f.kind == FormKind::Fixed)
+    }
+
+    /// Width (x) and height (z) of a Direct family's host cut, else of its
+    /// solids (mm): the size of a Direct door or window.
+    pub fn direct_opening_size(&self) -> Option<(f64, f64)> {
+        if !self.is_direct() {
+            return None;
+        }
+        if let Some(HostCut::Rectangle {
+            left,
+            right,
+            bottom,
+            top,
+        }) = &self.host_cut
+        {
+            let planes = place_planes(self, &BTreeMap::new()).ok()?;
+            let at = |n: &str| planes.get(n).map(|p| p.1);
+            let (l, r, b, t) = (at(left)?, at(right)?, at(bottom)?, at(top)?);
+            return Some(((r - l).abs(), (t - b).abs()));
+        }
+        let body = self
+            .forms
+            .iter()
+            .find(|f| f.name == DIRECT_CUT_FORM && f.void)
+            .and_then(|f| f.body.as_ref())
+            .or_else(|| self.direct_body())?;
+        let bb = body.bounding_box()?;
+        Some((bb.max.x - bb.min.x, bb.max.z - bb.min.z))
+    }
+
+    /// The solids of a Direct family (family frame, mm).
+    pub fn direct_body(&self) -> Option<&Body> {
+        if !self.is_direct() {
+            return None;
+        }
+        self.forms
+            .iter()
+            .find(|f| f.name == DIRECT_FORM && !f.void)
+            .and_then(|f| f.body.as_ref())
+    }
+
+    /// The face of the Direct form an instance face id names: instances of
+    /// a Direct family share its form's face ids.
+    pub fn direct_face(&self, face: FaceId) -> Option<FaceId> {
+        self.direct_body()?.face(face).ok().map(|_| face)
+    }
+
+    /// The edge of the Direct form an instance edge id names.
+    pub fn direct_edge(&self, edge: EdgeId) -> Option<EdgeId> {
+        self.direct_body()?.edge_vertices(edge).map(|_| edge)
+    }
+
+    /// Run `edit` on the Direct form's solids (family frame, mm): this
+    /// definition with the edited solids and its version raised, and what
+    /// `edit` returned. Every instance takes the shape at regeneration.
+    ///
+    /// # Errors
+    /// `ferro.family.not_direct` when the family is not Direct, an empty
+    /// result as `ferro.family.invalid_definition`, or `edit`'s own error.
+    pub fn edit_direct<T, E: From<FamilyError>>(
+        &self,
+        edit: impl FnOnce(&mut Body) -> Result<T, E>,
+    ) -> Result<(FamilyDefinition, T), E> {
+        let mut body = self
+            .direct_body()
+            .ok_or_else(|| {
+                FamilyError::new(codes::NOT_DIRECT, format!("{} is not Direct", self.name))
+            })?
+            .clone();
+        let out = edit(&mut body)?;
+        Ok((self.with_direct_body(body)?, out))
+    }
+
+    /// This Direct definition with its solids replaced by `body` (family
+    /// frame, mm) and its version raised: what Finish saves.
+    ///
+    /// # Errors
+    /// `ferro.family.invalid_definition` when the family is not Direct or
+    /// `body` has no face.
+    pub fn with_direct_body(&self, body: Body) -> Result<FamilyDefinition, FamilyError> {
+        if self.direct_body().is_none() {
+            return Err(FamilyError::new(
+                codes::INVALID_DEFINITION,
+                format!("{} is not a Direct family", self.name),
+            ));
+        }
+        if body.face_count() == 0 {
+            return Err(FamilyError::new(
+                codes::INVALID_DEFINITION,
+                format!("the edited body of {} has no face", self.name),
+            ));
+        }
+        let mut def = self.clone();
+        for f in &mut def.forms {
+            if f.name == DIRECT_FORM && !f.void {
+                f.body = Some(body.clone());
+            }
+        }
+        def.version = def.version.saturating_add(1);
+        Ok(def)
+    }
+}
+
+fn fixed_form(name: &str, body: Body, void: bool) -> FamilyForm {
+    FamilyForm {
+        name: name.to_string(),
+        kind: FormKind::Fixed,
+        void,
+        normal: None,
+        profile: Vec::new(),
+        top_profile: Vec::new(),
+        start: None,
+        end: None,
+        axis: None,
+        start_angle: None,
+        end_angle: None,
+        path: Vec::new(),
+        body: Some(body),
+        material: None,
+        visible: None,
+        detail: Vec::new(),
+        rotate: None,
+    }
+}
+
+/// Make a family's geometry Direct (ADR 0030 §1, family freeform editing):
+/// the shape regenerated for `inputs` (the edited instance's values) at
+/// fine detail becomes one fixed form, reference planes keep their
+/// positions as constants, and parameters that only drive geometry are
+/// dropped from the definition and the catalog. Identity, data parameters,
+/// the placement offset and material, and parameters MEP connectors read
+/// are kept. A Direct family is
+/// returned unchanged.
+///
+/// # Errors
+/// Any regeneration code; `ferro.kernel.unavailable` when the family has
+/// voids and no `kernel` is given (they would be lost).
+pub fn make_direct(
+    family: &Family,
+    inputs: &FamilyInputs,
+    kernel: Option<&dyn Kernel>,
+) -> Result<DirectFamily, FamilyError> {
+    let def = &family.family;
+    if def.is_direct() {
+        return Ok(DirectFamily {
+            family: family.clone(),
+            dropped: Vec::new(),
+        });
+    }
+    let regen = regenerate_family(def, inputs, DetailLevel::Fine, kernel)?;
+    if let Some(w) = regen.warnings.into_iter().next() {
+        return Err(w);
+    }
+    if regen.body.face_count() == 0 {
+        return Err(FamilyError::new(
+            codes::EMPTY_FORM,
+            format!("{} has no geometry to keep", def.name),
+        ));
+    }
+    let mut geometry = BTreeSet::new();
+    for p in &def.reference_planes {
+        expr_names(&p.value, &mut geometry);
+    }
+    for f in &def.forms {
+        form_names(f, &mut geometry);
+    }
+    with_formula_inputs(def, &mut geometry);
+    let mut kept: BTreeSet<String> = def
+        .parameters
+        .iter()
+        .filter(|p| !geometry.contains(&p.name) || KEPT_KEYS.contains(&p.key.as_str()))
+        .map(|p| p.name.clone())
+        .collect();
+    mep_names(def, &mut kept);
+    with_formula_inputs(def, &mut kept);
+    let dropped: Vec<String> = def
+        .parameters
+        .iter()
+        .filter(|p| !kept.contains(&p.name))
+        .map(|p| p.name.clone())
+        .collect();
+
+    let mut out = def.clone();
+    out.parameters.retain(|p| kept.contains(&p.name));
+    for p in &mut out.reference_planes {
+        let (axis, pos) = regen
+            .planes
+            .get(&p.name)
+            .copied()
+            .unwrap_or((p.normal, 0.0));
+        p.from = axis.origin_plane().to_string();
+        p.value = Expr::Number(pos);
+        p.equal = None;
+    }
+    let mut forms = vec![fixed_form(DIRECT_FORM, regen.body, false)];
+    if let Some(cut) = regen.cut_body {
+        forms.push(fixed_form(DIRECT_CUT_FORM, cut, true));
+        out.host_cut = Some(HostCut::Forms {
+            forms: vec![DIRECT_CUT_FORM.to_string()],
+        });
+    }
+    out.forms = forms;
+    out.version = out.version.saturating_add(1);
+    out.validate()?;
+    let catalog = family
+        .catalog
+        .iter()
+        .map(|t| CatalogType {
+            name: t.name.clone(),
+            values: t
+                .values
+                .iter()
+                .filter(|(k, _)| kept.contains(*k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        })
+        .collect();
+    Ok(DirectFamily {
+        family: Family {
+            family: out,
+            catalog,
+        },
+        dropped,
+    })
 }
 
 // ----------------------------------------------------------- built-ins

@@ -153,6 +153,9 @@ pub struct ConsoleState {
     /// Scroll the chat to the top on the next frame, so the setup's first
     /// screen shows its greeting.
     pub scroll_top: bool,
+    /// Scroll the chat to its end on the next frame (a setup screen after
+    /// the choices, which a taller first screen left scrolled to the top).
+    pub scroll_bottom: bool,
     jobs_tx: Sender<Job>,
     jobs_rx: Receiver<Job>,
     textures: HashMap<u64, egui::TextureHandle>,
@@ -187,6 +190,7 @@ impl Default for ConsoleState {
             pending: 0,
             notice: None,
             scroll_top: true,
+            scroll_bottom: false,
             jobs_tx,
             jobs_rx,
             textures: HashMap::new(),
@@ -567,6 +571,9 @@ fn setup_event(app: &mut FerroApp, ctx: &egui::Context, ev: Event) {
     app.console.setup = after.clone();
     if after == Step::Choose && before != Step::Choose {
         app.console.scroll_top = true;
+    }
+    if before == Step::Choose && after != Step::Choose {
+        app.console.scroll_bottom = true;
     }
     let spawn = |app: &FerroApp, f: Box<dyn FnOnce() -> Job + Send>| {
         let (tx, repaint) = (app.console.jobs_tx.clone(), ctx.clone());

@@ -5,7 +5,7 @@
 
 use crate::ai::{self, AiSettings, ChatEvent};
 use crate::app_settings::AppSettings;
-use crate::camera::OrbitCamera;
+use crate::camera::{CameraTools, OrbitCamera};
 use crate::keymap::{KeyResolver, KeyScheme, Keymap, KeymapFile, Target};
 use crate::link::{self, LinkServer};
 use crate::material_editor::MaterialDraft;
@@ -13,7 +13,7 @@ use crate::render::Renderer;
 use crate::scene::{self, SceneCache};
 use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions, ToolState};
 use crate::ui::type_edit::EditState;
-use eframe::egui::{self, Key, Pos2, Rect, Vec2};
+use eframe::egui::{self, Key, Pos2, Rect};
 use ferro_core::model::keys;
 use ferro_core::ops::commands::*;
 use ferro_core::ops::Actor;
@@ -316,6 +316,8 @@ pub struct FerroApp {
     pub(crate) saved: Document,
     pub(crate) tool: ToolState,
     pub(crate) camera: OrbitCamera,
+    /// The running camera tool and the views Previous goes back to.
+    pub(crate) camera_tools: CameraTools,
     pub(crate) renderer: Option<Renderer>,
     pub(crate) texture: Option<egui::TextureId>,
     pub(crate) scene: SceneCache,
@@ -442,6 +444,8 @@ pub struct FerroApp {
     /// Undo and redo depths when editing was entered: undo stops there,
     /// Finish merges the steps after it, Cancel undoes them.
     pub(crate) edit_base: history::EditBase,
+    /// The warning up before a family becomes Direct (family freeform editing).
+    pub(crate) family_warning: Option<crate::tools::family_edit::FamilyEditWarning>,
     /// The selection around each undo step, restored by undo and redo.
     pub(crate) sel_steps: history::SelectionSteps,
     /// The edited element was converted to Direct while editing (banner note).
@@ -488,7 +492,6 @@ impl FerroApp {
     /// UI tests), opening `open` if given (else the Start screen shows).
     pub(crate) fn with_context(ctx: &egui::Context, open: Option<PathBuf>) -> Self {
         crate::theme::install(ctx);
-        ctx.all_styles_mut(|style| style.spacing.item_spacing = Vec2::new(8.0, 6.0));
         let doc = Document::new("Untitled");
         let settings = AppSettings::load();
         let mut app = FerroApp {
@@ -499,6 +502,7 @@ impl FerroApp {
             saved: doc,
             tool: ToolState::new(ToolKind::Select),
             camera: OrbitCamera::default(),
+            camera_tools: CameraTools::default(),
             renderer: None,
             texture: None,
             scene: SceneCache::default(),
@@ -572,6 +576,7 @@ impl FerroApp {
             tool_options: ToolOptions::default(),
             search: Default::default(),
             edit_base: Default::default(),
+            family_warning: None,
             sel_steps: Default::default(),
             converted_direct: None,
             ghost: Default::default(),
@@ -840,6 +845,7 @@ impl FerroApp {
     /// Start command `k` (or go back to the idle selection for
     /// `ToolKind::Select`), with the Options Bar values.
     pub(crate) fn set_tool(&mut self, k: ToolKind) {
+        self.camera_tools.tool = None;
         self.tool = ToolState::new(k);
         self.tool.opts = self.tool_options.clone();
         if let Some(key) = self.settings.tool_methods.get(k.label()) {
@@ -873,6 +879,7 @@ impl FerroApp {
     /// the idle selection. Picks in progress are dropped.
     pub(crate) fn end_command(&mut self) {
         if self.command_active() {
+            self.drop_drawn_selection();
             self.set_tool(ToolKind::Select);
         } else {
             self.tool.cancel();
@@ -908,6 +915,7 @@ impl FerroApp {
     /// After a command finished one use: it ends, unless its Chain or
     /// Multiple option is ticked (Revit).
     pub(crate) fn command_finished(&mut self) {
+        self.tool.committed(self.session.undo_depth());
         if !self.tool.kind.repeats(&self.tool.opts) {
             self.set_tool(ToolKind::Select);
         }
@@ -1132,8 +1140,7 @@ impl FerroApp {
         self.active_level = None;
         self.camera = OrbitCamera::default();
         self.reset_views();
-        self.set_tool(ToolKind::Select);
-        crate::ui::type_edit::leave(self);
+        self.end_tools_for_new_document();
         self.show_start = false;
     }
 
@@ -1184,7 +1191,7 @@ impl FerroApp {
                 // A file with views opens in its first view.
                 self.reset_views();
                 self.suggest_level_name();
-                self.editing = None;
+                self.end_tools_for_new_document();
                 self.show_start = false;
                 if !is_json {
                     self.note_recent(&p);
@@ -1341,6 +1348,20 @@ impl FerroApp {
         let (cmd, shift) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift));
         let pressed = |k: Key| ctx.input(|i| i.key_pressed(k));
         if self.escape_closes_dialog(ctx) {
+            return;
+        }
+        // The family edit warning is modal: Enter continues, Esc cancels,
+        // no other key acts.
+        if self.family_warning.is_some() {
+            if pressed(Key::Escape) {
+                self.family_edit_cancel();
+            } else if pressed(Key::Enter) {
+                self.family_edit_continue();
+            }
+            ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, Key::Escape);
+                i.consume_key(egui::Modifiers::NONE, Key::Enter);
+            });
             return;
         }
         // Esc twice within a second stops a running script (even in a text
@@ -1516,6 +1537,7 @@ impl FerroApp {
         if pressed(Key::Escape)
             && !egui::Popup::is_any_open(ctx)
             && !crate::ui::handles::cancel(self)
+            && self.camera_tools.tool.take().is_none()
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()
         {
@@ -1732,6 +1754,7 @@ impl FerroApp {
                 self.set_section(Some(p));
                 self.command_finished();
             }
+            Ok(ToolEvent::Amend(c)) => self.amend_last(*c),
             Ok(ToolEvent::Message(m)) => self.say(m, true),
             Ok(_) => {}
             Err(e) => self.say(e, true),

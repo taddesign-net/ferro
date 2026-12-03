@@ -529,6 +529,9 @@ pub static DIMENSION: [DrawingMethod; 2] = [
     ),
 ];
 
+mod foundations;
+pub use foundations::FOUNDATION;
+
 /// The methods of `kind` in Tab order (empty for tools without methods).
 pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
     match kind {
@@ -536,6 +539,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Floor => &FLOOR,
         ToolKind::Level => &LEVEL,
         ToolKind::Column => &COLUMN,
+        ToolKind::Foundation => &FOUNDATION,
         ToolKind::Beam => &BEAM,
         ToolKind::Grid => &GRID,
         ToolKind::ReferencePlane => &REFERENCE_PLANE,
@@ -661,7 +665,7 @@ fn rect_corners(a: Point3, b: Point3) -> Result<Vec<Point3>, String> {
 }
 
 /// The edge of an element's geometry through the pick (within 0.5 mm).
-fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
+pub(super) fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
     let body = doc.get(p.element?)?.geometry()?;
     body.edges()
         .find(|(_, a, b)| {

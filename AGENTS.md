@@ -78,6 +78,8 @@ The exact globs are in each team doc. The hot shared files and their owners are 
 - Run `scripts/ferro-check` (or `--quick` while iterating) and paste its result in the
   PR; fill in `.github/pull_request_template.md`. That covers `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
+- One full workspace test at a time across all teams. To see whether one is running, use
+  `pgrep -x cargo`: `pgrep -f 'cargo test'` also matches its own shell (core-geometry lesson).
 - Verify your work with `ferro-cli check`: `ferro-cli run <script.json> --out m.fro`,
   then `ferro-cli check m.fro` (see `crates/ferro-cli/README.md`).
 - If you added or changed public items, regenerate the API map: `python3 scripts/api_tree.py`.

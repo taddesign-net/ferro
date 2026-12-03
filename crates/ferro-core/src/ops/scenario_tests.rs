@@ -499,7 +499,7 @@ impl Fx {
 #[test]
 fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
     let mut f = Fx::new();
-    let (wall, door, floor, bx, sheet, arc) = (f.wall, f.door, f.floor, f.bx, f.sheet, f.arc);
+    let (wall, floor, bx, sheet, arc) = (f.wall, f.floor, f.bx, f.sheet, f.arc);
     let (l1, l2, mat, wt, ft) = (f.l1, f.l2, f.mat, f.wt, f.ft);
     let bx_top = f.top(bx);
     let floor_side = f.side(floor, Vec3::X);
@@ -798,11 +798,6 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "set_geometry_source",
             json!({"element": l1, "source": "direct"}),
             "ferro.model.no_geometry",
-        ),
-        (
-            "set_geometry_source",
-            json!({"element": door, "source": "direct"}),
-            "ferro.model.hosted_opening",
         ),
         (
             "set_geometry_source",
@@ -1302,6 +1297,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.model.not_a_form",
         ),
         (
+            "rotate_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0), "axis": p(0.0,0.0,0.0), "angle": 0.5}),
+            "ferro.geom.degenerate",
+        ),
+        (
+            "rotate_geometry",
+            json!({"element": bx, "center": p(0.0,0.0,0.0), "angle": 0.5}),
+            "ferro.ops.nothing_selected",
+        ),
+        (
+            "scale_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0), "factor": 0.0}),
+            "ferro.ops.invalid_scale",
+        ),
+        (
+            "scale_geometry",
+            json!({"element": bx, "faces": [bx_top], "center": p(0.0,0.0,0.0)}),
+            "ferro.ops.invalid_scale",
+        ),
+        (
             "scale_elements",
             json!({"elements": [bx], "center": p(0.0,0.0,0.0)}),
             "ferro.ops.invalid_scale",
@@ -1437,6 +1452,41 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "subtract_forms",
             json!({"target": bx, "cutter": 9999}),
             "ferro.model.not_found",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "outer_shell",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "outer_shell",
+            json!({"target": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "outer_shell",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "outer_shell",
+            json!({"target": sheet}),
+            "ferro.kernel.not_solid",
         ),
         (
             "unite_forms",
@@ -1881,6 +1931,13 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
     let bx_top = f.top(f.bx);
     let wall_top = f.top(f.wall);
     let bx_edge = geometry(&f.s, f.bx).edges().next().expect("edge").0;
+    let top_pts = geometry(&f.s, f.bx).face_points(bx_top).expect("top");
+    let n = top_pts.len() as f64;
+    let top_mid = p(
+        top_pts.iter().map(|q| q.x).sum::<f64>() / n,
+        top_pts.iter().map(|q| q.y).sum::<f64>() / n,
+        top_pts[0].z,
+    );
     let (stair_t, railing_t) = (type_of(f, f.stair), type_of(f, f.railing));
     vec![
         (
@@ -2011,6 +2068,14 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"element": f.bx, "faces": [bx_top], "vector": p(0.0, 0.0, 100.0)}),
         ),
         (
+            "rotate_geometry",
+            json!({"element": f.bx, "faces": [bx_top], "center": top_mid, "angle": 0.1}),
+        ),
+        (
+            "scale_geometry",
+            json!({"element": f.bx, "faces": [bx_top], "center": top_mid, "factor": 1.1}),
+        ),
+        (
             "scale_elements",
             json!({"elements": [f.bx, f.sheet], "center": p(0.0, 0.0, 0.0), "factors": [1.5, 1.0, 0.5]}),
         ),
@@ -2028,6 +2093,11 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "intersect_forms",
             json!({"target": f.bx, "other": f.inner, "keep_other": true}),
         ),
+        (
+            "outer_shell",
+            json!({"target": f.bx, "other": f.cut, "keep_other": true}),
+        ),
+        ("split_forms", json!({"target": f.bx, "other": f.inner})),
         (
             "set_geometry_source",
             json!({"element": f.wall, "source": "direct"}),
@@ -2619,7 +2689,8 @@ fn pinned_fixture_refuses_moves_and_deletes_only() {
 /// `valid_calls` (parameters, types, phases, shape edits, copies, option
 /// layers that do not move or delete) passes.
 /// (`erase_faces` erases the sheet's only face, which deletes it;
-/// `subtract_forms` deletes its cutter; this `set_wall` drags an end;
+/// `subtract_forms` deletes its cutter; `split_forms` deletes the inner box,
+/// whose own piece comes out empty; this `set_wall` drags an end;
 /// `regenerate_mep_fittings` replaces the pinned elbow.)
 const PINNED_REFUSED: &[&str] = &[
     "align_elements",
@@ -2637,6 +2708,7 @@ const PINNED_REFUSED: &[&str] = &[
     "rotate_elements",
     "set_level_elevation",
     "set_wall",
+    "split_forms",
     "subtract_forms",
 ];
 

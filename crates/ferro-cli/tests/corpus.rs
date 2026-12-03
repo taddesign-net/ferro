@@ -152,5 +152,31 @@ fn oracle_quantities() {
         serde_json::json!([{"kind": "join", "elements": [1, 2]}])
     );
     assert!(f["elements"].get("3").is_none());
+
+    let f = fingerprint("outer-shell.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    // A 3 m cube hollowed by a 2 m void: the outer shell is the full cube.
+    assert!(close(vol("1"), 27.0e9), "hollow {}", vol("1"));
+    // A 3 m cup closed by a 3 × 3 × 0.5 m lid: the enclosed cavity is dropped.
+    assert!(close(vol("2"), 31.5e9), "cup {}", vol("2"));
+    // Two 1 m cubes overlapping 0.5 × 0.5 × 1 m; the other is kept.
+    assert!(close(vol("3"), 1.75e9), "pair {}", vol("3"));
+    assert!(close(vol("4"), 1.0e9), "kept other {}", vol("4"));
+
+    let f = fingerprint("split-forms.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    // Two 2 × 1 × 1 m boxes overlapping 0.5 m: 1.5 + 0.5 (new Form) + 1.5.
+    for (id, v) in [("1", 1.5e9), ("2", 1.5e9), ("3", 0.5e9)] {
+        assert!(close(vol(id), v), "pair {id} {}", vol(id));
+    }
+    // 2 × 2 × 1 m boxes overlapping 1 × 1 × 0.5 m.
+    for (id, v) in [("4", 3.5e9), ("5", 3.5e9), ("6", 0.5e9)] {
+        assert!(close(vol(id), v), "corner {id} {}", vol(id));
+    }
+    // A 1 m cube inside the end of a 3 m bar: the cube's side is empty and
+    // it is deleted; the bar keeps 2 m, the new Form holds the cube.
+    assert!(close(vol("7"), 2.0e9), "bar {}", vol("7"));
+    assert!(close(vol("8"), 1.0e9), "cube {}", vol("8"));
+    assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(8));
     let _ = std::fs::remove_dir_all(&dir);
 }

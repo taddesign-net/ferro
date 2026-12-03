@@ -1,0 +1,176 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "rotate_elements",
+    "elements": [
+     2
+    ],
+    "center": {
+     "x": 1500,
+     "y": 1500,
+     "z": 0
+    },
+    "angle": 0.5235987755982988
+   }
+  },
+  {
+   "do": "select",
+   "category": ""
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "pinch",
+   "factor": 2.4,
+   "at": [
+    677,
+    510
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    675,
+    470
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "selection_count": 1,
+   "undo_label": "Rotate"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-shape-handles-30deg"
+  },
+  {
+   "do": "move",
+   "at": [
+    677,
+    571
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "press",
+   "at": [
+    677,
+    571
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    677,
+    610
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "200"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Rotate"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-held-typed-200-ghost"
+  },
+  {
+   "do": "release",
+   "at": [
+    677,
+    610
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "03-released-face-moved"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
