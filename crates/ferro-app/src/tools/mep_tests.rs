@@ -1178,6 +1178,34 @@ fn end_grips_move_one_end_and_plus_glyphs_draw_on_from_open_ends() {
     h.pt(&mut t, Point3::new(6000.0, 3000.0, 2700.0));
     let v = cmd_json(&h.finish(&mut t));
     assert_eq!(v["start"]["element"], json!(second));
+    // A riser's end moves along its axis: its length changes, it stays
+    // plumb; through its foot it is refused.
+    let riser = h.pipe(
+        Point3::new(8000.0, 0.0, 0.0),
+        Point3::new(8000.0, 0.0, 3000.0),
+        80.0,
+    );
+    assert!(super::mep::riser_axis(h.s.doc(), riser, false).is_some());
+    assert!(super::mep::riser_axis(h.s.doc(), first, true).is_none());
+    let cmd =
+        end_moved(h.s.doc(), riser, false, Point3::new(8500.0, 300.0, 4000.0)).expect("longer");
+    h.exec(ToolEvent::Commit(cmd));
+    let (a, b) = curve_ends(h.s.doc(), riser).expect("ends");
+    assert!(
+        near(a, Point3::new(8000.0, 0.0, 0.0)) && near(b, Point3::new(8000.0, 0.0, 4000.0)),
+        "{a:?} {b:?}"
+    );
+    assert!(end_moved(h.s.doc(), riser, false, Point3::new(8000.0, 0.0, -500.0)).is_none());
+    // A sloped pipe keeps its slope: 1 % down over 4 m, dragged to 6 m.
+    let sloped = h.pipe(
+        Point3::new(0.0, 5000.0, 3000.0),
+        Point3::new(4000.0, 5000.0, 2960.0),
+        80.0,
+    );
+    let cmd = end_moved(h.s.doc(), sloped, false, Point3::new(6000.0, 5000.0, 0.0)).expect("moved");
+    h.exec(ToolEvent::Commit(cmd));
+    let (_, b) = curve_ends(h.s.doc(), sloped).expect("ends");
+    assert!(near(b, Point3::new(6000.0, 5000.0, 2940.0)), "{b:?}");
     // 5 km out: an end drag keeps its height and length exactly.
     let far = Vec3::new(5_000_000.0, -5_000_000.0, 0.0);
     let p = h.pipe(

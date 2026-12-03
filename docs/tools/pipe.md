@@ -43,9 +43,12 @@ Pipes*: a run, then its side).
 ## Edit grips (selected pipe)
 A selected straight pipe shows a square grip at each end and a `+` 24 points
 beyond each open end (ADR 0019 §12.4; also ducts, cable trays, conduits).
-Dragging an end grip moves that end in plan at its height (snaps; one
-`set_pipe`, connected fittings follow); a drag that would leave the pipe
-shorter than the fittings allow changes nothing. Clicking or dragging a
+Dragging an end grip moves that end (snaps; one `set_pipe`, connected
+fittings follow): a riser's end along the riser, so it gets longer or
+shorter and stays plumb; any other end in plan, its height keeping the
+pipe's slope (a level pipe stays level). A drag that would leave the pipe
+shorter than `SHORT_CURVE_TOL`, or pull a riser end through its foot,
+changes nothing. Clicking or dragging a
 `+` starts Pipe on `pipe.from_connector` with that end picked: click on
 and finish as usual. Grips live in `ui/handles.rs` (`GripKind::MepEnd`,
 `MepPlus`); the commands come from `tools/mep.rs` (`end_moved`,

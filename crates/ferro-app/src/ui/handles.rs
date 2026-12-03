@@ -930,6 +930,12 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
         .drag
         .as_ref()
         .and_then(|d| shape_normal(app.doc(), &d.grip));
+    let riser = app.handles.drag.as_ref().and_then(|d| match d.grip.kind {
+        GripKind::MepEnd { at_start } => {
+            crate::tools::mep::riser_axis(app.doc(), d.grip.element, at_start)
+        }
+        _ => None,
+    });
     let Some(d) = app.handles.drag.as_mut() else {
         return;
     };
@@ -939,6 +945,16 @@ fn update_drag(app: &mut FerroApp, fc: &crate::camera::FrameCamera, pointer: Opt
         frame,
         ..Default::default()
     };
+    if let Some(u) = riser {
+        let s = d
+            .scene
+            .as_ref()
+            .and_then(|sc| snap(sc, &ray, [p.x, p.y], fc, None, &settings));
+        if let Some(t) = crate::tools::distance_along(d.grip.at, u, s, &ray) {
+            d.current = d.grip.at + u.as_vec() * t;
+        }
+        return;
+    }
     match d.grip.kind {
         GripKind::ShapeFace(_) => {
             let Some(n) = normal.and_then(|n| n.normalize()) else {
@@ -1206,7 +1222,8 @@ fn preview_segments(doc: &Document, d: &Drag) -> Vec<(Point3, Point3)> {
         (ElementBody::MepCurve(_), GripKind::MepEnd { at_start }) => {
             crate::tools::mep::curve_ends(doc, e.id)
                 .map(|(a, b)| {
-                    let to = Point3::new(d.current.x, d.current.y, d.grip.at.z);
+                    let to = crate::tools::mep::end_moved_to(doc, e.id, at_start, d.current)
+                        .unwrap_or(d.grip.at);
                     vec![if at_start { (to, b) } else { (a, to) }]
                 })
                 .unwrap_or_default()
