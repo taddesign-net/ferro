@@ -964,7 +964,13 @@ impl FerroApp {
             .normalize()
             .map(|u| u.as_vec())
             .unwrap_or(ferro_core::Vec3::Y);
-        let mut olines: Vec<Vertex> = self.scene.cut.clone();
+        let mut olines: Vec<Vertex> = match self.shown_crop() {
+            Some((f, r)) => super::section_grip::clip_lines(
+                &self.scene.cut,
+                &super::section_grip::crop_clip(&f, &r, origin),
+            ),
+            None => self.scene.cut.clone(),
+        };
         for (a, b, c) in &scene_text.lines {
             olines.push(line_vertex(rel(*a), *c));
             olines.push(line_vertex(rel(*b), *c));
@@ -1123,6 +1129,9 @@ impl FerroApp {
             (rect.width() * ppp).round().max(1.0) as u32,
             (rect.height() * ppp).round().max(1.0) as u32,
         ];
+        let crop = self
+            .shown_crop()
+            .map(|(f, r)| super::section_grip::crop_clip(&f, &r, origin));
         if let Some(rs) = frame.wgpu_render_state() {
             let r = self
                 .renderer
@@ -1144,6 +1153,7 @@ impl FerroApp {
                         [n.x as f32, n.y as f32, n.z as f32, n.dot(p - origin) as f32]
                     }),
                     clip_box: self.scene.section_box.map(|b| (rel(b.min), rel(b.max))),
+                    crop,
                     hidden_line: self.hidden_line,
                     overlay_lines: &olines,
                     text_tris: &text_tris,

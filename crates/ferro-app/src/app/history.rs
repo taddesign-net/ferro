@@ -25,6 +25,7 @@ use super::{design_options, python, FerroApp};
 use crate::tools::ToolKind;
 use crate::ui::registry;
 use eframe::egui::{self, Event, Key};
+use ferro_core::ops::view_commands::ViewTypeName;
 use ferro_core::ElementId;
 use std::collections::HashSet;
 
@@ -81,6 +82,10 @@ pub fn step_label(name: &str) -> String {
     if !is_code {
         return name.to_string();
     }
+    // Without its arguments the view type is unknown (agents' steps).
+    if name == "create_view" {
+        return "New view".to_string();
+    }
     let hits: Vec<&str> = registry::ENTRIES
         .iter()
         .filter(|e| {
@@ -109,6 +114,25 @@ pub fn step_label(name: &str) -> String {
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
         None => words,
+    }
+}
+
+/// The step name of a new view of type `kind`: "New 3D view", "New Plan",
+/// "New Section".
+pub fn create_view_label(kind: ViewTypeName) -> &'static str {
+    match kind {
+        ViewTypeName::View3D => "New 3D view",
+        ViewTypeName::PlanView => "New Plan",
+        ViewTypeName::SectionView => "New Section",
+    }
+}
+
+/// The step name `cmd`'s arguments give when its name alone would mislead
+/// (`create_view` names the view type); `None` otherwise.
+pub fn command_step_label(cmd: &ferro_core::AnyCommand) -> Option<&'static str> {
+    match cmd {
+        ferro_core::AnyCommand::CreateView(c) => Some(create_view_label(c.view_type)),
+        _ => None,
     }
 }
 
@@ -481,6 +505,36 @@ mod tests {
     use super::*;
     use eframe::egui::Modifiers;
 
+    fn create_view_of(kind: ViewTypeName) -> ferro_core::AnyCommand {
+        let mut c = ferro_core::ops::view_commands::CreateView::view_3d(
+            "V",
+            ferro_core::model::ViewCamera::default_3d(),
+        );
+        c.view_type = kind;
+        c.into()
+    }
+
+    #[test]
+    fn a_new_3d_view_step_says_3d_view() {
+        let c = create_view_of(ViewTypeName::View3D);
+        assert_eq!(command_step_label(&c), Some("New 3D view"));
+    }
+
+    #[test]
+    fn a_new_plan_step_says_plan() {
+        let c = create_view_of(ViewTypeName::PlanView);
+        assert_eq!(command_step_label(&c), Some("New Plan"));
+    }
+
+    #[test]
+    fn a_new_section_step_says_section() {
+        let c = create_view_of(ViewTypeName::SectionView);
+        assert_eq!(command_step_label(&c), Some("New Section"));
+        let other: ferro_core::AnyCommand =
+            ferro_core::ops::view_commands::SetView::new(ElementId(1)).into();
+        assert_eq!(command_step_label(&other), None);
+    }
+
     fn press(key: Key, modifiers: Modifiers) -> Event {
         Event::Key {
             key,
@@ -599,6 +653,7 @@ mod tests {
         assert_eq!(step_label("align_elements"), "Align");
         assert_eq!(step_label("delete_elements"), "Delete");
         assert_eq!(step_label("set_view"), "Set view");
+        assert_eq!(step_label("create_view"), "New view");
         assert_eq!(step_label("AI proposal (Wall)"), "AI proposal (Wall)");
         assert_eq!(step_label("Edit Form Box"), "Edit Form Box");
         assert_eq!(step_label(""), "");

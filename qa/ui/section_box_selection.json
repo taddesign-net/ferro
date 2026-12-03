@@ -1,0 +1,27 @@
+{
+ "steps": [
+  {"do": "resize", "size": [1440, 900]},
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "tab:view"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "section_box"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "zoom_extents"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "00-box-on-selected"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "01-esc-clips-without-frame"},
+  {"do": "click_registry", "id": "section"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "02-section-tool-shows-box"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "03-tool-off-frame-hidden"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

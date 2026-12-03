@@ -344,7 +344,9 @@ impl FerroApp {
                 cmd.display_style = Some(DisplayStyle::HiddenLine);
             }
         }
-        let opened = self.session.begin_group("create_view", self.ctx());
+        let opened = self
+            .session
+            .begin_group(super::history::create_view_label(kind), self.ctx());
         let made = self
             .exec_view(cmd.into())
             .and_then(|o| o.output["element"].as_u64())

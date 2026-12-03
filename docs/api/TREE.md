@@ -101,6 +101,8 @@ Undo and redo in the app (ADR 0010, 2026-11-25 amendment "Undo and redo", Revit 
 - fn `history_key` — The undo / redo shortcut among `events`, if one was pressed: Z with the
 - fn `take_history_key` — Take the undo / redo shortcut of this frame out of the input, unless a
 - fn `step_label` — The name of an undo step as people read it: the label of the Ribbon
+- fn `create_view_label` — The step name of a new view of type `kind`: "New 3D view", "New Plan",
+- fn `command_step_label` — The step name `cmd`'s arguments give when its name alone would mislead
 - fn `tool_step_label` — The step name for command `name` run by drawing tool `tool` on drawing
 - struct `EditBase` — Undo and redo depths when editing started: undo stops there.
 - struct `SelectionSteps` — The selection before and after each undo step, by undo depth, so undo
@@ -188,7 +190,7 @@ State behind the View Control Bar (ADR 0021): the app state of each View tab (te
 - fn `is_hideable` — `true` for elements a view can hide (`set_view` `hide`): drawn in the
 - enum `HiddenBy` — Why an element is hidden in a view (reveal mode's label and actions).
 - struct `ViewControlState` — The View Control Bar's app state.
-- fn `auto_crop` — The crop region the app proposes: the view's elements plus 5 % per
+- fn `auto_crop` — The crop region the app proposes for `view`: what it draws plus 5 % per
 
 ### `ferro_app::app::views`
 
@@ -1289,6 +1291,11 @@ The routing preferences editor of an MEP curve type in the Type panel (ADR 0019 
 The active 3D view's section plane and section box in the viewport, drawn the way SketchUp and Revit draw them so a cut is never hidden.
 
 - struct `SectionGripState` — Viewport state of the section plane and section box (app state).
+- struct `CropDrag` — A crop region edge drag in progress.
+- struct `ViewCrop` — The active plan or section view's crop region (ADR 0021 §3.1).
+- fn `crop_release` — The region after a crop grip drag from `start` to `now`: `Some` (one
+- fn `crop_clip` — Crop planes (normal, offset) relative to `origin`, for the renderer.
+- fn `clip_lines` — Line-list vertices (pairs) clipped to the keep side of `planes`
 - struct `BoxDrag` — A section box face drag in progress.
 - struct `SectionDrag` — A grip drag in progress.
 - struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
@@ -4262,6 +4269,25 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+
+### `ferro_scene::crop`
+
+Crop regions of plan and section views (ADR 0021 §3.1, §9): the frame a region is measured in, its corners and clip planes in the model, a region round some bounds, and a region with one edge moved.
+
+- enum `CropEdge` — Edge of a crop region: the side of `min[0]`, `max[0]`, `min[1]`, `max[1]`.
+- fn `CropEdge::name` — Stable name for UI script keys (`left`, `right`, `bottom`, `top`).
+- struct `CropFrame` — The plane a view's crop region is measured in: a plan's model x / y at
+- fn `CropFrame::of` — The frame of `view`, `None` for a 3D view. `level_elevation_mm`
+- fn `CropFrame::to_world` — The model point at region coordinates (`u`, `v`), mm.
+- fn `CropFrame::to_local` — Region coordinates of model point `p` (projected on the frame), mm.
+- fn `CropFrame::normal` — Normal of the frame's plane (towards the viewer of a section).
+- fn `CropFrame::corners` — Corners of `r` in the model, counter-clockwise from (min, min).
+- fn `CropFrame::clip_planes` — The four half-spaces `r` keeps, one per edge in [`CropEdge::ALL`]
+- fn `CropFrame::keeps` — `true` if model point `p` lies inside `r` (seen along the normal).
+- fn `CropFrame::region_round` — A region round `b` seen in this frame, padded by `share` of its size
+- fn `crop_with_edge` — `r` with edge `e` moved to region coordinate `at`, mm. The edge stops
+- fn `crop_edge_at` — Region coordinate of edge `e` of `r`, mm.
+- fn `crop_edge_handle` — Middle of edge `e` of `r` and the outward direction there, model.
 
 ### `ferro_scene::datum`
 

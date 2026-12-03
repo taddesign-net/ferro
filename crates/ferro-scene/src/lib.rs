@@ -48,6 +48,7 @@ mod layers;
 mod section;
 
 pub mod annotation;
+pub mod crop;
 pub mod datum;
 pub mod workset;
 

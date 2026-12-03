@@ -45,11 +45,13 @@ struct Globals {
     eye: [f32; 4],
     /// Section plane (normal, offset): fragments with n·p > offset are cut.
     clip: [f32; 4],
-    /// x: 1 for flat white faces (Hidden line style).
+    /// x: 1 for flat white faces (Hidden line style); y: 1 with a crop.
     style: [f32; 4],
     /// Section box corners (w = 1 when on): fragments outside are cut.
     box_min: [f32; 4],
     box_max: [f32; 4],
+    /// Crop region planes (normal, offset), used when `style[1]` is 1.
+    crop: [[f32; 4]; 4],
 }
 
 /// Geometry for one frame. `scene_*` change rarely (keyed by `scene_version`);
@@ -68,6 +70,9 @@ pub struct FrameData<'a> {
     pub clip: Option<[f32; 4]>,
     /// Section box for scene geometry (min, max), relative coords.
     pub clip_box: Option<([f32; 3], [f32; 3])>,
+    /// Crop region planes for scene geometry (normal, offset), relative
+    /// coords: a fragment beyond any of them is cut.
+    pub crop: Option<[[f32; 4]; 4]>,
     /// Hidden line style.
     pub hidden_line: bool,
     pub overlay_lines: &'a [Vertex],
@@ -421,7 +426,12 @@ impl Renderer {
             eye: [f.eye[0], f.eye[1], f.eye[2], 1.0],
             // n = 0, offset 1: nothing is cut.
             clip: f.clip.unwrap_or([0.0, 0.0, 0.0, 1.0]),
-            style: [if f.hidden_line { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            style: [
+                if f.hidden_line { 1.0 } else { 0.0 },
+                if f.crop.is_some() { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+            ],
             box_min: f
                 .clip_box
                 .map(|(a, _)| [a[0], a[1], a[2], 1.0])
@@ -430,6 +440,7 @@ impl Renderer {
                 .clip_box
                 .map(|(_, b)| [b[0], b[1], b[2], 1.0])
                 .unwrap_or([0.0; 4]),
+            crop: f.crop.unwrap_or([[0.0; 4]; 4]),
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
         let og = Globals {

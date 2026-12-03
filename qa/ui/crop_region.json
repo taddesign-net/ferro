@@ -1,0 +1,26 @@
+{
+ "steps": [
+  {"do": "resize", "size": [1440, 900]},
+  {"do": "open", "path": "fixtures/two_rooms.fro"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "tab:view"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "zoom_extents"},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "00-plan-frame-shown"},
+  {"do": "click_registry", "id": "vcb:crop_view"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "01-crop-on"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "drag", "from": {"drawn": "crop:grip:right"}, "to": {"drawn": "crop:grip:right", "offset": [-300, 0]}},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "02-cropped-to-one-room"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "click_registry", "id": "vcb:show_crop_region"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "03-frame-hidden"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}
