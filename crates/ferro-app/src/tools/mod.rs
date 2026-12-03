@@ -27,6 +27,7 @@ mod method;
 mod shapes;
 mod solid;
 pub mod sub;
+pub mod work_plane;
 
 pub use axes::ViewAxes;
 pub use curves::CurveOptions;
@@ -100,6 +101,34 @@ impl crate::app::FerroApp {
         if self.axes.reset(view) {
             self.say("Axes reset to the model axes".to_string(), false);
         }
+    }
+
+    /// *Clear Work Plane* (ADR 0037 §5): the active view draws on its
+    /// level again; one `set_view` in a saved view.
+    pub(crate) fn clear_work_plane(&mut self) {
+        let doc = self.session.doc();
+        match self.active_view() {
+            Some(v) if doc.get(v).and_then(|e| e.as_view()).is_some() => {
+                let args = serde_json::json!({"view": v, "work_plane": null});
+                if let Ok(c) = AnyCommand::from_tool("set_view", &args) {
+                    self.run(c);
+                }
+            }
+            _ => {
+                self.tool_options.work_plane = None;
+                self.tool.opts.work_plane = None;
+            }
+        }
+    }
+
+    /// Whether the active view has a work plane (*Clear* is available).
+    pub(crate) fn has_work_plane(&self) -> bool {
+        work_plane::active(
+            self.session.doc(),
+            self.active_view(),
+            self.tool_options.work_plane.as_ref(),
+        )
+        .is_some()
     }
 
     /// A click on the running tool's own button: start it again at its
@@ -246,6 +275,8 @@ pub enum ToolKind {
     Beam,
     Grid,
     ReferencePlane,
+    /// Set Work Plane (ADR 0037 §5): the active view's work plane.
+    WorkPlane,
     Roof,
     Ceiling,
     Stair,
@@ -278,7 +309,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 64] = [
+    pub const ALL: [ToolKind; 65] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -319,6 +350,7 @@ impl ToolKind {
         ToolKind::Beam,
         ToolKind::Grid,
         ToolKind::ReferencePlane,
+        ToolKind::WorkPlane,
         ToolKind::Roof,
         ToolKind::Ceiling,
         ToolKind::Stair,
@@ -442,6 +474,7 @@ impl ToolKind {
             ToolKind::Beam => "Beam",
             ToolKind::Grid => "Grid",
             ToolKind::ReferencePlane => "Reference Plane",
+            ToolKind::WorkPlane => "Set",
             ToolKind::Roof => "Roof",
             ToolKind::Ceiling => "Ceiling",
             ToolKind::Stair => "Stair",
@@ -602,6 +635,9 @@ pub struct ToolOptions {
     pub curve: CurveOptions,
     /// The MEP tools' values, by [`MepTool::index`].
     pub mep: [MepOptions; 6],
+    /// The work plane of the unsaved default 3D view, by its host (saved
+    /// views keep theirs in `View.work_plane`, ADR 0037 §3).
+    pub work_plane: Option<ferro_core::ops::work_plane_commands::WorkPlaneHostArgs>,
 }
 
 impl Default for ToolOptions {
@@ -623,6 +659,7 @@ impl Default for ToolOptions {
             mirror_draw: false,
             curve: CurveOptions::default(),
             mep: mep::default_options(),
+            work_plane: None,
         }
     }
 }
@@ -704,6 +741,7 @@ impl ToolKind {
         self == ToolKind::Select
             || self.stays_active()
             || MepTool::of(self).is_some()
+            || self == ToolKind::WorkPlane
             || (opts.contains(&ToolOption::Chain) && o.chain)
             || (opts.contains(&ToolOption::Multiple) && o.multiple)
     }
@@ -826,6 +864,11 @@ pub struct ToolState {
     reference: Option<Point3>,
     /// Last push / pull distance (double-click repeats it, as in SketchUp).
     pub last_push: Option<f64>,
+    /// The active view element: view-scope text notes belong to it
+    /// (`None`: the in-memory default 3D view).
+    pub view: Option<ElementId>,
+    /// Set Work Plane has set the work plane: the tool ends next frame.
+    pub work_plane_set: bool,
     /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
     /// toggles it, as in SketchUp.
     pub new_start: bool,
@@ -1164,6 +1207,8 @@ impl ToolState {
             shift_face: None,
             amend: None,
             amend_depth: None,
+            view: None,
+            work_plane_set: false,
         }
     }
 
@@ -1402,7 +1447,7 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let (last, new_start) = (self.last_push, self.new_start);
+        let (last, new_start, view) = (self.last_push, self.new_start, self.view);
         let (ctrl_down, ctrl_toggled) = (self.ctrl_down, self.ctrl_toggled);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
@@ -1410,6 +1455,7 @@ impl ToolState {
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.new_start = new_start;
+        self.view = view;
         self.ctrl_down = ctrl_down;
         self.ctrl_toggled = ctrl_toggled;
         self.opts = opts;
