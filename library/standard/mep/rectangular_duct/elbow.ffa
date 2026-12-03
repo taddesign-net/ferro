@@ -7,8 +7,8 @@
     "name": "Ferro Rectangular Duct Elbow",
     "category": "duct_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -198,5 +198,6 @@
     {
       "name": "Standard"
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACw0lEQVR42u2bP27bMBxGczNvOkSQJYM6uIBQdC+EGnCRKYAXI+iSST1AUSBT4MnIETL1LL9SpijJVqy/pE2q731bEjP8nqjEoZibGwAAAAAAAAAAAAAAAAAAAAAAAICeRItoEfL4Uye3i0Rl52aSrse3MLm17CWT2MEk9fixGn2vvotnEqryJnYl1MubeCOhWb4hIZ00ftos742E8+UrCYdJiqqxGDF6mr92/WH5q0swk9v3SGammfZbDfnXabVZr/GNZC/L16dZTLRQcciivNapqa3HHj76hSSMK3+6HkwKIbWPZBNGdi5henn3cSYhhPLOJIRU3rqEEMtbkxBy+ckS8vJx4OUrCfEwCbp8NovyJ2/M0/+y/CAJ+R0zcwHSIeBFPstcb4FbWXUL+KvyIpsZSdDlE1V+q9JLgM4cJJjy2zIDBBgJYb8RqpcfISDPoywlrHcF6+KOPy0/UsC7ym+loXt/xoclb6776oPyEwS8Fxp8Xgvr8if9tiWTBOiYWyLz7pdc0lrdmoD6LRGP2L6yec2L9/ktS96RAJ1f8kMlurCKqnZevH91BwLeyrhXMa22cwFtKoZveGZHr7NR+4IC6iq+y7cy9+UecHMveN343J18LfPFQu2rCHiTV/lzNk+FGF3yQZ7P5qfF+h4JMHnuDAIQgIBLCtjMWkDSKeDwLGAzSwFJ32cEpxLmICAZ+oCkLiF0AcmUp0O5hJAFJJOfDx7OAS3Vn7+hCVjJra3zQ+a40mNDg58CVuV1t3p4Sp/gWSoNPgtIzHV3dVDmeC34JGA1/X4ffkv4IsDJku93S0Ty6bABcg0BiVnwLpd8r9WQ6k2MpgoXAmq1pTpr6MeR6YYKewK8rd2lIpL72rZYnqdWAQ+1rbA8d9U2me+1W0/+pqeHYVuyO34F/2IDAAAAAAAAAAAAAAAAAAAAAAAAMJp/LdSlJxI+2cEAAAAASUVORK5CYII="
 }

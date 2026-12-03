@@ -11,8 +11,9 @@ in, so the library and core copies are one file.
 
 Each family's uid is Uid::from_name("ferro.mep.fitting.<set>.<part>"): the
 128-bit FNV-1a hash of the name with the UUID version 8 bits, as in
-ferro-core. Fittings are face-based families placed without a host, so they
-keep their 3D point and orientation.
+ferro-core. Fittings are work-plane families placed without a host; their
+explicit up keeps their 3D point and orientation (ADR 0019 amendment 7).
+A file's `preview` (written by scripts/gen_family_previews.py) is kept.
 """
 
 import json
@@ -241,8 +242,8 @@ def family(set_name, part):
             "name": f"Ferro {label} {part.capitalize()}",
             "category": category,
             "kind": "model",
-            "host": "face",
-            "version": 1,
+            "host": "work_plane",
+            "version": 2,
             "parameters": params,
             "forms": forms,
             "mep": mep,
@@ -257,7 +258,12 @@ def main():
     for set_name in SETS:
         for part in PARTS:
             path = OUT / set_name / f"{part}.ffa"
-            text = json.dumps(family(set_name, part), indent=2, ensure_ascii=False) + "\n"
+            doc = family(set_name, part)
+            if path.exists():
+                kept = json.loads(path.read_text(encoding="utf-8")).get("preview")
+                if kept is not None:
+                    doc["preview"] = kept
+            text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
             if check:
                 if not path.exists() or path.read_text(encoding="utf-8") != text:
                     stale.append(str(path.relative_to(ROOT)))

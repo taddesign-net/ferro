@@ -147,8 +147,8 @@ pub fn library_sources() -> Vec<LibraryRoot> {
 }
 
 /// The families compiled into `ferro-core` (Basic Door, Basic Window, the
-/// MEP fittings) with their `library` ids under `standard/`.
-fn compiled_in() -> Vec<(String, FamilyPackage)> {
+/// MEP fittings) with their `library` ids under `standard/` and previews.
+fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
     use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
     let mut out: Vec<(String, &str)> = vec![
         ("standard/doors/basic_door".into(), fam::BASIC_DOOR_FFA),
@@ -163,7 +163,10 @@ fn compiled_in() -> Vec<(String, FamilyPackage)> {
             .map(|(d, p, t)| (format!("standard/mep/{d}/{p}"), *t)),
     );
     out.into_iter()
-        .filter_map(|(id, t)| fam::builtin(t).map(|p| (id, p)))
+        .filter_map(|(id, t)| {
+            let preview = crate::ffa::read_ffa(t).ok().and_then(|f| f.preview);
+            fam::builtin(t).map(|p| (id, p, preview))
+        })
         .collect()
 }
 
@@ -171,8 +174,8 @@ fn compiled_in() -> Vec<(String, FamilyPackage)> {
 pub(crate) fn compiled_in_family(id: &str) -> Option<FamilyPackage> {
     compiled_in()
         .into_iter()
-        .find(|(i, _)| i == id)
-        .map(|(_, p)| p)
+        .find(|(i, _, _)| i == id)
+        .map(|(_, p, _)| p)
 }
 
 /// A length parameter value of a catalog type (or the parameter default) in mm.
@@ -359,8 +362,11 @@ pub fn scan_library(roots: &[LibraryRoot]) -> LibraryIndex {
         Some(_) => {}
         None => index.families.push(e),
     };
-    for (id, pkg) in compiled_in() {
-        add(entry(&id, &pkg, None, LibrarySource::Bundled), &mut index);
+    for (id, pkg, preview) in compiled_in() {
+        add(
+            entry(&id, &pkg, preview, LibrarySource::Bundled),
+            &mut index,
+        );
     }
     for root in roots {
         let user = root.source == LibrarySource::User;
@@ -710,6 +716,43 @@ mod tests {
     }
 
     #[test]
+    fn library_bundled_families_carry_their_png_preview() {
+        let b64 = |c: u8| {
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                .iter()
+                .position(|&x| x == c)
+                .expect("base64") as u32
+        };
+        let index = scan_library(&[]);
+        assert_eq!(index.families.len(), 32);
+        for f in &index.families {
+            let url = f
+                .preview
+                .as_deref()
+                .unwrap_or_else(|| panic!("{} has no preview", f.id));
+            let data = url
+                .strip_prefix("data:image/png;base64,")
+                .expect("PNG data URL");
+            assert!(url.len() <= 64 * 1024, "{}", f.id);
+            let head: Vec<u8> = data.as_bytes()[..44]
+                .chunks(4)
+                .flat_map(|q| {
+                    let n = q.iter().fold(0, |n, &c| n << 6 | b64(c));
+                    [(n >> 16) as u8, (n >> 8) as u8, n as u8]
+                })
+                .collect();
+            assert_eq!(&head[..8], b"\x89PNG\r\n\x1a\n", "{}", f.id);
+            let w = u32::from_be_bytes([head[16], head[17], head[18], head[19]]);
+            let h = u32::from_be_bytes([head[20], head[21], head[22], head[23]]);
+            assert!(
+                (1..=256).contains(&w) && (1..=256).contains(&h),
+                "{}: {w} x {h}",
+                f.id
+            );
+        }
+    }
+
+    #[test]
     fn library_entries_carry_types_key_sizes_and_the_repo_library_matches_compiled_in() {
         let repo = vec![LibraryRoot {
             path: repo_library(),
@@ -763,6 +806,67 @@ mod tests {
         assert_eq!(b["family"]["family"]["name"], "Basic Window");
         let e = crate::resolve_load_family(&json!({"library": "standard/none"}), &[]);
         assert_eq!(e.unwrap_err().code, "ferro.io.file");
+    }
+
+    #[test]
+    fn library_version_1_fittings_report_an_update_and_keep_their_place_until_and_after_it() {
+        use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
+        let run = |s: &mut Session, tool: &str, args: Value| {
+            let cmd = AnyCommand::from_tool(tool, &args).unwrap();
+            s.execute(cmd, &ExecContext::user()).unwrap().output
+        };
+        let (_, _, text) = BUILTIN_FITTINGS
+            .iter()
+            .find(|(d, p, _)| *d == "pipe" && *p == "elbow")
+            .unwrap();
+        let mut old: Value = serde_json::from_str(text).unwrap();
+        old["family"]["version"] = json!(1);
+        old["family"]["host"] = json!("face");
+        let mut s = Session::new(Document::new("P"), Box::new(SequentialIds::new(1)));
+        run(&mut s, "load_family", json!({ "family": old }));
+        let o = run(
+            &mut s,
+            "create_pipe",
+            json!({"points": [[0, 0, 500], [2000, 0, 500], [2000, 0, 3000]], "size": {"diameter": 50}}),
+        );
+        let elbow: ferro_core::ElementId =
+            serde_json::from_value(o["fittings"][0].clone()).unwrap();
+        let placed = |s: &Session| {
+            let e = s.doc().get(elbow).unwrap();
+            let fi = e.as_family_instance().unwrap();
+            (fi.point, fi.up, e.geometry().cloned())
+        };
+        let at_first = placed(&s);
+        assert!(at_first.1.is_some(), "a riser elbow has an explicit up");
+        let index = scan_library(&[]);
+        let before = document_json(s.doc());
+        let e = list_library_families(&index, s.doc(), &LibraryQuery::default())
+            .into_iter()
+            .find(|f| f.id == "standard/mep/pipe/elbow")
+            .unwrap();
+        assert_eq!(
+            (e.version, e.project_version, e.update_available),
+            (2, Some(1), true)
+        );
+        assert_eq!(document_json(s.doc()), before, "listing changes nothing");
+        assert!(ferro_core::model::generate::regenerate(s.doc())
+            .updates
+            .is_empty());
+        let args = crate::resolve_load_family(
+            &json!({"library": "standard/mep/pipe/elbow"}),
+            &crate::library_roots(),
+        )
+        .unwrap();
+        run(&mut s, "load_family", args);
+        let fam = s.doc().elements().find_map(|e| e.as_family()).unwrap();
+        assert_eq!(
+            (fam.family.version, fam.family.host),
+            (2, FamilyHost::WorkPlane)
+        );
+        assert_eq!(placed(&s), at_first, "the update keeps point, up and body");
+        assert!(ferro_core::model::generate::regenerate(s.doc())
+            .updates
+            .is_empty());
     }
 
     fn document_json(doc: &Document) -> String {
