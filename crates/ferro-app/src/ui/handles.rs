@@ -702,8 +702,8 @@ fn apply(app: &mut FerroApp, a: MenuAction, corner: Point3) {
 /// `set_wall` changing nothing yet.
 fn set_wall(wall: ElementId) -> SetWall {
     SetWall {
-        wall,
         level: None,
+        wall,
         start: None,
         end: None,
         mid: None,
@@ -1038,8 +1038,8 @@ fn curve_point_moved(
 /// `set_floor` with a new outline.
 fn set_floor(floor: ElementId, points: Vec<Point2>) -> AnyCommand {
     SetFloor {
-        floor,
         level: None,
+        floor,
         points: Some(points),
         holes: None,
         offset: None,

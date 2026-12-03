@@ -60,6 +60,9 @@ enum Read {
     Name,
     /// The element's type id.
     TypeId,
+    /// The element's level (Revit Base Constraint / Level); no row for an
+    /// element that takes its level from a host.
+    Level,
     /// The total thickness of a layered type.
     Thickness,
     /// Nothing (an action).
@@ -139,6 +142,22 @@ const fn note(mut f: Field, id: &'static str) -> Field {
     f
 }
 
+/// The level row `label` of a level-hosted element (`level` of its
+/// `set_<noun>`).
+const fn level(label: &'static str) -> Field {
+    Field {
+        label,
+        read: Read::Level,
+        arg: "level",
+        kind: RowValue::Level,
+        when: When::Always,
+        keep: &[],
+        fixed: &[],
+        group: Constraints,
+        note: None,
+    }
+}
+
 const fn when(mut f: Field, w: When) -> Field {
     f.when = w;
     f
@@ -174,6 +193,7 @@ const LOCATION_LINES: &[&str] = &[
 ];
 
 const WALL: &[Field] = &[
+    level("Base Constraint"),
     g(
         Constraints,
         b(
@@ -204,13 +224,16 @@ const WALL: &[Field] = &[
     ),
 ];
 
-const FLOOR: &[Field] = &[note(
-    g(
-        Constraints,
-        b("Height Offset From Level", "/offset", "offset", LEN),
+const FLOOR: &[Field] = &[
+    level("Level"),
+    note(
+        g(
+            Constraints,
+            b("Height Offset From Level", "/offset", "offset", LEN),
+        ),
+        "height_offset",
     ),
-    "height_offset",
-)];
+];
 
 const OPENING: &[Field] = &[
     g(Constraints, b("Position", "/position", "position", LEN)),
@@ -223,6 +246,7 @@ const OPENING: &[Field] = &[
 ];
 
 const COLUMN: &[Field] = &[
+    level("Base Level"),
     g(
         Constraints,
         b("Base Offset", "/base_offset", "base_offset", LEN),
@@ -246,6 +270,7 @@ const COLUMN: &[Field] = &[
 ];
 
 const BEAM: &[Field] = &[
+    level("Reference Level"),
     g(
         Constraints,
         b(
@@ -268,6 +293,7 @@ const BEAM: &[Field] = &[
 ];
 
 const FOUNDATION: &[Field] = &[
+    level("Level"),
     g(Constraints, b("Offset", "/offset", "offset", LEN)),
     g(
         Constraints,
@@ -303,6 +329,7 @@ const REFERENCE_PLANE: &[Field] = &[
 ];
 
 const ROOF: &[Field] = &[
+    level("Base Level"),
     g(
         Constraints,
         b("Base Offset", "/base_offset", "base_offset", LEN),
@@ -326,9 +353,13 @@ const ROOF: &[Field] = &[
     ),
 ];
 
-const CEILING: &[Field] = &[g(Constraints, b("Offset", "/offset", "offset", LEN))];
+const CEILING: &[Field] = &[
+    level("Level"),
+    g(Constraints, b("Offset", "/offset", "offset", LEN)),
+];
 
 const STAIR: &[Field] = &[
+    level("Base Level"),
     g(
         Constraints,
         b("Base Offset", "/base_offset", "base_offset", LEN),
@@ -367,6 +398,7 @@ const STAIR: &[Field] = &[
 ];
 
 const RAILING: &[Field] = &[
+    level("Base Level"),
     g(
         Constraints,
         b("Side", "/side", "side", RowValue::Choice(LR)),
@@ -375,6 +407,7 @@ const RAILING: &[Field] = &[
 ];
 
 const ROOM: &[Field] = &[
+    level("Level"),
     g(
         IdentityData,
         b("Number", "/number", "number", RowValue::Text),
@@ -962,6 +995,11 @@ impl Row {
         AnyCommand::from_tool(self.command, &Value::Object(args))
     }
 
+    /// Whether the edited argument is the element's level.
+    pub fn is_level(&self) -> bool {
+        self.slot.len() == 1 && self.slot[0] == "level"
+    }
+
     /// Whether the edited argument is the type name.
     pub fn is_name(&self) -> bool {
         self.slot.len() == 1 && self.slot[0] == "name"
@@ -1019,6 +1057,10 @@ pub fn rows(doc: &Document, e: &Element) -> Vec<Row> {
         let value = match f.read {
             Read::Body(p) => body.pointer(p).cloned(),
             Read::Name => Some(e.name.clone().map(Value::String).unwrap_or(Value::Null)),
+            Read::Level => match (e.host_id, e.level_id) {
+                (None, Some(l)) => Some(json!(l)),
+                _ => continue,
+            },
             Read::TypeId => Some(json!(e.type_id)),
             Read::Thickness => match &e.body {
                 ElementBody::RoofType(t) => Some(json!(t.structure.thickness())),
@@ -1498,13 +1540,20 @@ impl FerroApp {
                             _ => "—".into(),
                         });
                     let mut chosen = current;
-                    egui::ComboBox::from_id_salt(key)
+                    let r = egui::ComboBox::from_id_salt(key)
                         .selected_text(shown)
                         .show_ui(ui, |ui| {
                             for (id, n) in &list {
-                                ui.selectable_value(&mut chosen, Some(id.0), n);
+                                let r = ui.selectable_value(&mut chosen, Some(id.0), n);
+                                crate::ui::drawn::note(
+                                    ui,
+                                    &format!("{note_id}:{}", self::note_id(n)),
+                                    n,
+                                    r.rect,
+                                );
                             }
                         });
+                    note(ui, &r.response);
                     (chosen != current).then(|| json!(chosen))
                 }
                 RowValue::Action => ui

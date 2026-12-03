@@ -1137,6 +1137,7 @@ The property grid (ADR 0022 amendment 3): Properties rows generated from a schem
 - enum `RowValue` — What a row holds and how it is edited.
 - struct `Row` — One generated Properties row.
 - fn `Row::command_for` — The command setting this row to `new` (internal units), or why the
+- fn `Row::is_level` — Whether the edited argument is the element's level.
 - fn `Row::is_name` — Whether the edited argument is the type name.
 - fn `note_id` — The UI script id of a row labelled `label`: `Base Offset` → `base_offset`.
 - fn `rows` — The rows of `e`: its schema rows, then its family parameter values
