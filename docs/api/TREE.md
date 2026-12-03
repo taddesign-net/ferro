@@ -3872,9 +3872,10 @@ Ferro's kernel seam (ADR 0007, D-78): [`SolidcoreKernel`] implements `ferro_core
 
 ### `ferro_kernel::blend`
 
-Edge blends on solidcore: chamfers of planar bodies (M7-24.11.4), with solidcore's face history read back as Ferro lineage.
+Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of planar bodies, with solidcore's face history read back as Ferro lineage.
 
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
+- fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
 
 ### `ferro_kernel::record`
 
