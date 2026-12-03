@@ -1,0 +1,136 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/worksets_two.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    60,
+    813
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "00-3d-a-both-boxes"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_view",
+    "view": 5,
+    "workset_visibility": [
+     {
+      "workset": 4,
+      "shown": false
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-3d-a-facade-hidden"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "click",
+   "at": [
+    60,
+    839
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-3d-b-unchanged"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_view",
+    "view": 6,
+    "worksharing_display": "worksets"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "03-3d-b-worksets-colours"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

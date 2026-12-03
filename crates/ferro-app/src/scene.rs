@@ -66,6 +66,8 @@ struct Chunk {
     /// Ghost opacity bits (`f32::to_bits`), if ghosted.
     ghost: Option<u32>,
     revealed: bool,
+    /// Display colour bits replacing the element's own, if any.
+    tint: Option<[u32; 4]>,
     tris: Vec<Vertex>,
     lines: Vec<Vertex>,
 }
@@ -82,6 +84,7 @@ struct ListKey {
     voids: Vec<ElementId>,
     ghost: Vec<(ElementId, u32)>,
     revealed: Vec<ElementId>,
+    tint: Vec<(ElementId, [u32; 4])>,
 }
 
 /// What the cut lines were built for: scene revision, origin, hidden,
@@ -131,6 +134,13 @@ pub struct SceneCache {
     /// Hidden elements drawn magenta while Reveal Hidden Elements is on
     /// (ADR 0021 §5). View state.
     pub revealed: HashSet<ElementId>,
+    /// Display colours replacing elements' own (worksharing display
+    /// *Worksets*, ADR 0020 §2.8). View state only.
+    pub tint: HashMap<ElementId, [f32; 4]>,
+    /// Closed worksets (per user, ADR 0020 §2.7): their elements are left
+    /// out of every view and of picking. App state, set by the Worksets
+    /// dialog.
+    pub closed_worksets: HashSet<ElementId>,
     /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
     pub emphasis: HashSet<ElementId>,
 }
@@ -183,6 +193,12 @@ impl SceneCache {
                 v
             },
             revealed: sorted(&self.revealed),
+            tint: {
+                let mut v: Vec<(ElementId, [u32; 4])> =
+                    self.tint.iter().map(|(k, c)| (*k, bits(*c))).collect();
+                v.sort();
+                v
+            },
         };
         if self.list_key.as_ref() == Some(&key) {
             return;
@@ -206,6 +222,7 @@ impl SceneCache {
                 .get(&r.element)
                 .map(|a| a.clamp(0.0, 1.0).to_bits());
             let revealed = self.revealed.contains(&r.element);
+            let tint = self.tint.get(&r.element).copied();
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
                     && c.selected == selected
@@ -214,6 +231,7 @@ impl SceneCache {
                     && c.void == void
                     && c.ghost == ghost
                     && c.revealed == revealed
+                    && c.tint == tint.map(bits)
             });
             if !fresh {
                 if let Some(m) = scene.shared_mesh(r.mesh) {
@@ -229,6 +247,7 @@ impl SceneCache {
                             void,
                             ghost.map(f32::from_bits),
                             revealed,
+                            tint,
                         ),
                     );
                     self.rebuilt += 1;
@@ -375,6 +394,11 @@ pub fn wide_lines(
 
 /// Vertices of one element: faces (unless wireframe) and visible edges,
 /// camera-relative to `origin` (D-05).
+/// A colour's bits, for cache keys.
+fn bits(c: [f32; 4]) -> [u32; 4] {
+    c.map(f32::to_bits)
+}
+
 #[allow(clippy::too_many_arguments)] // one flag per look; a struct would only rename them
 fn chunk(
     r: &DrawRecord,
@@ -386,6 +410,7 @@ fn chunk(
     void: bool,
     ghost: Option<f32>,
     revealed: bool,
+    tint: Option<[f32; 4]>,
 ) -> Chunk {
     // Local → camera-relative: add the record's offset, subtract the origin.
     let shift = r.offset - (origin - Point3::ORIGIN);
@@ -397,6 +422,7 @@ fn chunk(
         phase,
         Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
     );
+    let own = tint.unwrap_or(r.color);
     let c = match phase {
         _ if revealed => REVEALED,
         _ if void => VOID,
@@ -405,13 +431,13 @@ fn chunk(
             let g = EXISTING_GREY;
             let k = 0.25;
             [
-                r.color[0] * k + g[0] * (1.0 - k),
-                r.color[1] * k + g[1] * (1.0 - k),
-                r.color[2] * k + g[2] * (1.0 - k),
-                r.color[3],
+                own[0] * k + g[0] * (1.0 - k),
+                own[1] * k + g[1] * (1.0 - k),
+                own[2] * k + g[2] * (1.0 - k),
+                own[3],
             ]
         }
-        _ => r.color,
+        _ => own,
     };
     let color = if selected {
         let k = if emphasis { EMPHASIS_TINT } else { SELECT_TINT };
@@ -497,6 +523,7 @@ fn chunk(
         void,
         ghost: ghost.map(f32::to_bits),
         revealed,
+        tint: tint.map(bits),
         tris,
         lines,
     }
@@ -720,6 +747,26 @@ mod tests {
             ids.push(serde_json::from_value(out["element"].clone()).unwrap());
         }
         (s, ids)
+    }
+
+    #[test]
+    fn scene_tint_recolours_only_the_tinted_element_and_clears() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let own: Vec<[f32; 4]> = c.tris.iter().map(|v| v.color).collect();
+        let red = [0.9, 0.1, 0.1, 1.0];
+        c.tint.insert(ids[0], red);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.rebuilt, 1, "only the tinted chunk");
+        let first = c.chunks[&ids[0]].tris.len();
+        assert!(first > 0);
+        assert!(c.chunks[&ids[0]].tris.iter().all(|v| v.color == red));
+        assert!(c.chunks[&ids[1]].tris.iter().all(|v| v.color != red));
+        c.tint.clear();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.tris.iter().map(|v| v.color).collect::<Vec<_>>(), own);
     }
 
     #[test]

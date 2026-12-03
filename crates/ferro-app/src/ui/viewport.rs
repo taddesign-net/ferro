@@ -309,6 +309,26 @@ impl FerroApp {
         let phased = self.phase_display();
         hidden.extend(phased.hidden.iter().copied());
         self.scene.phase = phased.looks;
+        hidden.extend(ferro_scene::workset::closed_elements(
+            self.doc(),
+            &self.scene.closed_worksets,
+        ));
+        self.scene.tint =
+            if self.worksharing_display() == ferro_core::model::WorksharingDisplay::Worksets {
+                let colors = ferro_scene::workset::workset_colors(self.doc());
+                self.doc()
+                    .elements()
+                    .filter_map(|e| {
+                        let w = e.workset?;
+                        colors
+                            .iter()
+                            .find(|(id, _)| *id == w)
+                            .map(|(_, c)| (e.id, *c))
+                    })
+                    .collect()
+            } else {
+                std::collections::HashMap::new()
+            };
         self.scene.voids = phases::voids(self.doc());
         hidden.extend(phases::hidden_voids(
             self.doc(),
