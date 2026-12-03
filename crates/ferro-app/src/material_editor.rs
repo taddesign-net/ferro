@@ -246,7 +246,7 @@ impl MaterialDraft {
                 ui.color_edit_button_rgb(&mut self.color);
                 ui.end_row();
                 panel::label(ui, "Roughness");
-                ui.add(egui::Slider::new(&mut self.roughness, 0.0..=1.0));
+                crate::theme::slider(ui, egui::Slider::new(&mut self.roughness, 0.0..=1.0));
                 ui.end_row();
             });
             panel::section(ui, "material_thermal", "Thermal", None, false, |ui| {

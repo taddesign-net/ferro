@@ -297,14 +297,11 @@ pub fn view_cube_section(ui: &mut egui::Ui, s: &mut ViewCubeSettings) -> bool {
             ui.end_row();
             ui.label("Opacity when idle");
             let mut pct = (s.idle_opacity.clamp(0.0, 1.0) * 100.0).round();
-            if ui
-                .add(
-                    egui::Slider::new(&mut pct, 0.0..=100.0)
-                        .step_by(1.0)
-                        .suffix(" %"),
-                )
-                .changed()
-            {
+            let slider = egui::Slider::new(&mut pct, 0.0..=100.0)
+                .step_by(1.0)
+                .fixed_decimals(0)
+                .suffix(" %");
+            if crate::theme::slider(ui, slider).changed() {
                 s.idle_opacity = pct / 100.0;
             }
             ui.end_row();
