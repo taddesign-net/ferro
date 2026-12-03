@@ -131,6 +131,9 @@ pub struct SceneCache {
     /// Hidden elements drawn magenta while Reveal Hidden Elements is on
     /// (ADR 0021 §5). View state.
     pub revealed: HashSet<ElementId>,
+    /// Open views (`None` = the default 3D view) showing their work plane
+    /// grid (*Show Work Plane*, ADR 0037 §1). View state, not saved.
+    pub show_work_plane: HashSet<Option<ElementId>>,
     /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
     pub emphasis: HashSet<ElementId>,
 }
@@ -595,6 +598,48 @@ pub fn guide_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
     }
 }
 
+/// Colour of the work plane grid: light, so the model reads over it.
+pub const WORK_PLANE_GRID: [f32; 4] = [0.35, 0.50, 0.85, 0.35];
+
+/// The *Show Work Plane* grid of `plane` for this frame, relative to
+/// `fc.origin`: lines over what the view's corners and centre see, pushed
+/// behind the model like the ground grid; overlay lines only, so never
+/// picked or snapped.
+pub fn work_plane_lines(
+    plane: &ferro_core::geom::Plane,
+    fc: &crate::camera::FrameCamera,
+    far: f64,
+) -> Vec<Vertex> {
+    let [x, y, w, h] = fc.rect;
+    let rays: Vec<(Point3, UnitVec3)> = [
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+        [x + w * 0.5, y + h * 0.5],
+    ]
+    .into_iter()
+    .map(|p| {
+        let r = fc.ray(p);
+        (r.origin, r.dir)
+    })
+    .collect();
+    let region = ferro_scene::work_plane::visible_region(plane, &rays, far);
+    let rel = |p: Point3| {
+        let v = p - fc.origin;
+        [v.x as f32, v.y as f32, v.z as f32]
+    };
+    ferro_scene::work_plane::plane_grid(plane, &region)
+        .into_iter()
+        .flat_map(|[a, b]| {
+            [
+                guide_vertex(rel(a), WORK_PLANE_GRID),
+                guide_vertex(rel(b), WORK_PLANE_GRID),
+            ]
+        })
+        .collect()
+}
+
 /// Grid (major every 5 cells) in the XY plane of `frame` (the active
 /// view's Axes frame, `Plane::XY` for the model axes) and the red / green /
 /// blue axes along its X, Y and normal from its origin.
@@ -903,6 +948,21 @@ mod tests {
     fn test_camera() -> crate::camera::FrameCamera {
         let cam = crate::camera::OrbitCamera::default();
         crate::camera::FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0])
+    }
+
+    #[test]
+    fn work_plane_lines_lie_on_the_plane_behind_the_model() {
+        let fc = test_camera();
+        let plane = ferro_core::geom::Plane::horizontal(1200.0);
+        let v = work_plane_lines(&plane, &fc, 1e6);
+        assert!(!v.is_empty() && v.len() % 2 == 0);
+        for x in &v {
+            let z = f64::from(x.pos[2]) + fc.origin.z;
+            assert!((z - 1200.0).abs() < 1e-2, "{z}");
+            // Guide lines: pushed behind faces like the ground grid.
+            assert_eq!(x.normal, [-1.0, 0.0, 0.0]);
+            assert_eq!(x.color, WORK_PLANE_GRID);
+        }
     }
 
     #[test]

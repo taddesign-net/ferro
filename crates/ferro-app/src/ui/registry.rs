@@ -46,6 +46,15 @@ impl StandardView {
     }
 }
 
+/// What the Work Plane panel does to the active view's work plane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkPlaneAction {
+    /// *Clear Work Plane* (ADR 0037 §5): the view draws on its level again.
+    Clear,
+    /// *Show Work Plane* (ADR 0037 §1): toggle its grid in this open view.
+    Show,
+}
+
 /// An app function that is neither a tool nor a keymap target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
@@ -112,8 +121,8 @@ pub enum AppCommand {
     FlipAlong(u8),
     /// *Reset Axes*: the active view's axis frame back to the model axes.
     ResetAxes,
-    /// *Clear Work Plane* (ADR 0037 §5): the active view draws on its level.
-    ClearWorkPlane,
+    /// The active view's work plane (ADR 0037): *Clear* or *Show*.
+    WorkPlane(WorkPlaneAction),
     /// A SketchUp camera tool (ADR 0030 §8).
     Camera(CameraTool),
     /// *Previous*: the view before the last orbit, pan, zoom or camera tool.
@@ -223,7 +232,7 @@ impl AppCommand {
             C::Camera(_) => 50,
             C::PreviousView => 51,
             C::SelectSub(_) => 52,
-            C::ClearWorkPlane => 53,
+            C::WorkPlane(_) => 53,
         }
     }
 
@@ -276,7 +285,8 @@ impl AppCommand {
             C::ProjectParameters,
             C::Marketplace,
             C::ResetAxes,
-            C::ClearWorkPlane,
+            C::WorkPlane(WorkPlaneAction::Clear),
+            C::WorkPlane(WorkPlaneAction::Show),
             C::PreviousView,
         ];
         v.extend(
@@ -329,7 +339,12 @@ impl AppCommand {
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
-            C::ClearWorkPlane => ok_if(app.has_work_plane(), "This view draws on its level"),
+            C::WorkPlane(WorkPlaneAction::Clear) => {
+                ok_if(app.has_work_plane(), "This view draws on its level")
+            }
+            C::WorkPlane(WorkPlaneAction::Show) => {
+                ok_if(app.has_work_plane(), "No work plane in this view")
+            }
             C::SelectSub(_) => ok_if(
                 app.sub_editing().is_some(),
                 "Edit an element first (double-click it)",
@@ -363,6 +378,7 @@ impl AppCommand {
             C::Orbit(s) => app.settings.orbit_style == s,
             C::KeyScheme(s) => app.keymap.scheme == s,
             C::Camera(t) => app.camera_tools.tool == Some(t),
+            C::WorkPlane(WorkPlaneAction::Show) => app.show_work_plane(),
             _ => false,
         }
     }
@@ -743,7 +759,8 @@ impl FerroApp {
                 }
             }
             C::ResetAxes => self.reset_axes(),
-            C::ClearWorkPlane => self.clear_work_plane(),
+            C::WorkPlane(WorkPlaneAction::Clear) => self.clear_work_plane(),
+            C::WorkPlane(WorkPlaneAction::Show) => self.toggle_show_work_plane(),
             C::Camera(t) => self.camera_tools.tool = Some(t),
             C::PreviousView => {
                 self.camera_tools.previous(&mut self.camera);
@@ -2380,15 +2397,18 @@ pub const ENTRIES: &[RegistryEntry] = &[
         long: "Clear Work Plane",
         icon: Icon::WorkPlane,
         tip: "Forget this view's work plane; tools draw on the active level again",
-        run: App(A::ClearWorkPlane),
+        run: App(A::WorkPlane(WorkPlaneAction::Clear)),
         ..E
     },
-    pending(
-        "work_plane_show",
-        "Show",
-        Icon::WorkPlane,
-        "Showing the work plane grid needs a viewport-render leaf (ADR 0037)",
-    ),
+    RegistryEntry {
+        id: "work_plane_show",
+        label: "Show",
+        long: "Show Work Plane",
+        icon: Icon::WorkPlane,
+        tip: "Show the work plane grid in this view",
+        run: App(A::WorkPlane(WorkPlaneAction::Show)),
+        ..E
+    },
     pending("truss", "Truss", Icon::Truss, FRAMING),
     pending("brace", "Brace", Icon::Brace, FRAMING),
     pending("rebar", "Rebar", Icon::Rebar, REINFORCEMENT),
