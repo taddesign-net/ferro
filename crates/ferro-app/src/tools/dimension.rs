@@ -45,7 +45,7 @@ fn reference(doc: &Document, p: &Pick) -> Option<Reference> {
                 ("face_interior", int)
             };
             Some(Reference {
-                json: json!({"kind": "element", "element": id, "anchor": anchor}),
+                json: json!({"kind": "element", "element": id, "anchor": anchor, "at": at}),
                 at,
                 across: Some(n),
             })
@@ -93,10 +93,11 @@ pub(super) fn references(i: &MethodInput) -> Built {
         return Ok(None);
     }
     for (k, a) in refs.iter().enumerate() {
-        if refs[k + 1..]
-            .iter()
-            .any(|b| b.json == a.json && a.json["kind"] == "element")
-        {
+        if refs[k + 1..].iter().any(|b| {
+            a.json["kind"] == "element"
+                && b.json["element"] == a.json["element"]
+                && b.json["anchor"] == a.json["anchor"]
+        }) {
             return Err("That reference is picked already.".into());
         }
     }

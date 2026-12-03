@@ -220,6 +220,13 @@ fn dimension_record(doc: &Document, e: &Element, d: &Dimension) -> AnnotationRec
         }
         _ => {
             let segs = d.segments();
+            if let Some(x) = segs.first().and_then(|s| (s[1] - s[0]).normalize()) {
+                let x_dir = x.as_vec();
+                r.facing = TextFacing::Plane {
+                    x_dir,
+                    up: n.cross(x_dir),
+                };
+            }
             for (i, s) in segs.iter().enumerate() {
                 let dir = s[1] - s[0];
                 r.polylines.push(vec![s[0], s[1]]);

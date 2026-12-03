@@ -1695,3 +1695,65 @@ fn foundation_slabs_by_sketch_and_pick_walls() {
     let mut t = tool(ToolKind::Foundation, "foundation.slab_pick_walls");
     assert!(refused(h.ground(&mut t, 30_000.0, 0.0)).contains("not inside"));
 }
+
+#[test]
+fn dimension_offset_is_measured_from_the_clicked_witness_points() {
+    let mut h = h();
+    let mut ids = vec![];
+    for y in [0.0, 4000.0] {
+        let c = AnyCommand::from_tool(
+            "create_wall",
+            &json!({"start": [0, y, 0], "end": [6000, y, 0], "height": 3000}),
+        )
+        .expect("args");
+        ids.push(id(&h.exec(c)));
+    }
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    for (w, x, y) in [(ids[0], 3000.0, 100.0), (ids[1], 2000.0, 3900.0)] {
+        let mut s = snap_at(Point3::new(x, y, 1000.0), SnapKind::OnFace);
+        s.element = Some(w);
+        t.click(&h.ctx(Some(s)), false);
+    }
+    // The line 1 m past the walls' end, 4 m from the first click.
+    h.ground(&mut t, 7000.0, 2000.0);
+    let ToolEvent::Commit(cmd) = h.finish(&mut t) else {
+        panic!("nothing committed")
+    };
+    let out = h.exec(cmd);
+    let dim = id(&out);
+    let d = |h: &H| {
+        h.s.doc()
+            .get(dim)
+            .and_then(|e| match &e.body {
+                ferro_core::model::ElementBody::Dimension(d) => Some(d.clone()),
+                _ => None,
+            })
+            .expect("dimension")
+    };
+    let first = d(&h);
+    assert!(near(first.offset.mm().abs(), 4000.0), "{:?}", first.offset);
+    let p = first.points();
+    assert!(near(p[0].x, 3000.0) && near(p[1].x, 2000.0), "{p:?}");
+    let seg = first.segments()[0];
+    assert!(near(seg[0].x, 7000.0) && near(seg[1].x, 7000.0), "{seg:?}");
+    // Moving the second wall keeps the witness points along the walls.
+    h.exec(
+        AnyCommand::from_tool(
+            "move_elements",
+            &json!({"elements": [ids[1]], "vector": [0, 500, 0]}),
+        )
+        .expect("args"),
+    );
+    let moved = d(&h);
+    assert!(near(moved.values()[0], 4300.0), "{:?}", moved.values());
+    assert!(near(moved.points()[1].x, 2000.0));
+    // Past the wall's end the witness point stays on the wall.
+    h.exec(
+        AnyCommand::from_tool(
+            "set_wall",
+            &json!({"wall": ids[1], "start": [0, 4500, 0], "end": [1500, 4500, 0]}),
+        )
+        .expect("args"),
+    );
+    assert!(near(d(&h).points()[1].x, 1500.0), "{:?}", d(&h).points());
+}

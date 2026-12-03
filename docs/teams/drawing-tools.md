@@ -28,6 +28,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+
+- **Dimension witness points sit where the faces were clicked** (2026-12-03, kernel verify of M7-7.13.8.2): wall face anchors resolved at the wall's start section, so Offset was measured from x = 0 (9689 mm for a line about 1 m off the walls). The tool now sends the click as `at`; core keeps that position along the wall (clamped to it). Duplicate-reference checks compare element and anchor, never the whole JSON. Assert dimension values in qa scripts with `annotation_text` (display text, with the unit), not only by screenshot.
 - M7-7.13.8.3: ferro-check failed `every_command_has_a_tool_with_the_same_name` ("missing tool for split_forms") on a branch with no `split_forms` at all. Two worktrees share `target-drawing-tools`; cargo hashes workspace crates by their workspace-relative path, so the other worktree's newer ferro-core build looked fresh and was linked. After switching worktrees or branches on a shared target, `touch crates/ferro-core/src/lib.rs` (or the crate that differs) before a check, and treat an impossible failure as a stale build first.
 - M7-7.13.8.2: a dimension reference on a thin wall took its back face: the snap point landed nearer the far face than the clicked one. Take the side from the clicked face's normal (`tools::dimension::reference`) and the nearest face only for edge or corner clicks. Test: `dimension_between_two_walls_references`.
 - M7-20.6: a qa/ui script clicked the SketchUp Line tool in a project and nothing ran: free drawing is gated outside a Form (`tool_strip::tool_drawable`). Draw lines in project scripts with Model Line (`model_curve`).

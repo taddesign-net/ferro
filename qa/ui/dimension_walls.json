@@ -167,6 +167,10 @@
    "undo_label": "Dimension"
   },
   {
+   "do": "assert",
+   "annotation_text": "4000 mm"
+  },
+  {
    "do": "wait_frames",
    "n": 6
   },
@@ -198,6 +202,10 @@
   },
   {
    "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "annotation_text": "4500 mm"
   },
   {
    "do": "wait_frames",

@@ -18,8 +18,9 @@ if not CAL:
           {"do": "assert", "tool_active": "dimension"},
           {"do": "click", "at": A}, W(4), {"do": "click", "at": B}, W(4), {"do": "move", "at": PLACE}, W(6)] + shot("01-ghost")
     S += [{"do": "click", "at": PLACE}, W(4), {"do": "key", "name": "Enter"}, {"do": "wait_idle"},
-          {"do": "assert", "undo_label": "Dimension"}] + shot("02-dimension-4000")
+          {"do": "assert", "undo_label": "Dimension"}, {"do": "assert", "annotation_text": "4000 mm"}] + shot("02-dimension-4000")
     S += [{"do": "key", "name": "Escape"}, W(2),
-          {"do": "run_command", "command": {"command": "move_elements", "elements": [4], "vector": [0, 500, 0]}}, {"do": "wait_idle"}] + shot("03-wall-moved-4500")
+          {"do": "run_command", "command": {"command": "move_elements", "elements": [4], "vector": [0, 500, 0]}}, {"do": "wait_idle"},
+          {"do": "assert", "annotation_text": "4500 mm"}] + shot("03-wall-moved-4500")
 S += [{"do": "assert", "no_panic": True}, {"do": "quit"}]
 json.dump({"steps": S}, open(sys.argv[1], "w"), indent=1)
