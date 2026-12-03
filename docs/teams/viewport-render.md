@@ -19,6 +19,7 @@ Scene, renderer, camera, view cube.
 - Semantic colours (axes, snap markers, demolished parts, errors) are not theme colours.
 - Agents read the document, not the scene.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
+- Crop region and section box (ADR 0021 §3, §9): both clip in the shader (crop: four planes from `ferro_scene::crop::CropFrame`, a plan's x / y or a section's right / up). Cut outlines go through the unclipped overlay pass, so the crop trims them on the CPU (`clip_lines`). The crop frame and its four edge grips draw while `show_crop_region` is on. The section box always clips, but its frame and six face grips draw only while it is selected (click where an edge runs; turning it on selects it) or the Section tool is active. A grip drag writes one `set_view` on release.
 
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).

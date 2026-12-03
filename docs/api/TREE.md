@@ -1273,6 +1273,11 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 The active 3D view's section plane and section box in the viewport, drawn the way SketchUp and Revit draw them so a cut is never hidden.
 
 - struct `SectionGripState` — Viewport state of the section plane and section box (app state).
+- struct `CropDrag` — A crop region edge drag in progress.
+- struct `ViewCrop` — The active plan or section view's crop region (ADR 0021 §3.1).
+- fn `crop_release` — The region after a crop grip drag from `start` to `now`: `Some` (one
+- fn `crop_clip` — Crop planes (normal, offset) relative to `origin`, for the renderer.
+- fn `clip_lines` — Line-list vertices (pairs) clipped to the keep side of `planes`
 - struct `BoxDrag` — A section box face drag in progress.
 - struct `SectionDrag` — A grip drag in progress.
 - struct `PlaneOutline` — The outline of a section plane: a rectangle on the plane covering the
@@ -4181,6 +4186,25 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 Display colour of an element (the compiled material, for now a colour).
 
 - fn `element_color` — Display colour (sRGB + alpha, 0–1): the element's material parameter, else
+
+### `ferro_scene::crop`
+
+Crop regions of plan and section views (ADR 0021 §3.1, §9): the frame a region is measured in, its corners and clip planes in the model, a region round some bounds, and a region with one edge moved.
+
+- enum `CropEdge` — Edge of a crop region: the side of `min[0]`, `max[0]`, `min[1]`, `max[1]`.
+- fn `CropEdge::name` — Stable name for UI script keys (`left`, `right`, `bottom`, `top`).
+- struct `CropFrame` — The plane a view's crop region is measured in: a plan's model x / y at
+- fn `CropFrame::of` — The frame of `view`, `None` for a 3D view. `level_elevation_mm`
+- fn `CropFrame::to_world` — The model point at region coordinates (`u`, `v`), mm.
+- fn `CropFrame::to_local` — Region coordinates of model point `p` (projected on the frame), mm.
+- fn `CropFrame::normal` — Normal of the frame's plane (towards the viewer of a section).
+- fn `CropFrame::corners` — Corners of `r` in the model, counter-clockwise from (min, min).
+- fn `CropFrame::clip_planes` — The four half-spaces `r` keeps, one per edge in [`CropEdge::ALL`]
+- fn `CropFrame::keeps` — `true` if model point `p` lies inside `r` (seen along the normal).
+- fn `CropFrame::region_round` — A region round `b` seen in this frame, padded by `share` of its size
+- fn `crop_with_edge` — `r` with edge `e` moved to region coordinate `at`, mm. The edge stops
+- fn `crop_edge_at` — Region coordinate of edge `e` of `r`, mm.
+- fn `crop_edge_handle` — Middle of edge `e` of `r` and the outward direction there, model.
 
 ### `ferro_scene::datum`
 

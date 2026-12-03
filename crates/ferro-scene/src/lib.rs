@@ -47,6 +47,7 @@ mod edges;
 mod section;
 
 pub mod annotation;
+pub mod crop;
 pub mod datum;
 
 pub use color::element_color;
