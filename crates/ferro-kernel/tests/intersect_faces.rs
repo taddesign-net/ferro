@@ -178,3 +178,48 @@ fn intersect_faces_is_deterministic() {
     let (b, _) = cuboid([500.0, 250.0, 250.0], [1500.0, 750.0, 750.0], pl);
     assert_eq!(intersect(&a, &b, "1"), intersect(&a, &b, "2"));
 }
+
+/// A 1 m box with one top corner raised 50 mm: its top is one warped
+/// face. Ferro bodies are planar faceted (a curved surface is carried as flat
+/// facets), so a warped face fails `validate_solid`: `not_solid`.
+fn warped() -> Body {
+    let mut p: Vec<Point3> = [
+        [0.0, 0.0, 0.0],
+        [1000.0, 0.0, 0.0],
+        [1000.0, 1000.0, 0.0],
+        [0.0, 1000.0, 0.0],
+        [0.0, 0.0, 1000.0],
+        [1000.0, 0.0, 1000.0],
+        [1000.0, 1000.0, 1000.0],
+        [0.0, 1000.0, 1000.0],
+    ]
+    .iter()
+    .map(|c| Point3::new(c[0], c[1], c[2]))
+    .collect();
+    p[6] = Point3::new(1000.0, 1000.0, 1050.0);
+    let faces = vec![
+        vec![0, 3, 2, 1],
+        vec![4, 5, 6, 7],
+        vec![0, 1, 5, 4],
+        vec![1, 2, 6, 5],
+        vec![2, 3, 7, 6],
+        vec![3, 0, 4, 7],
+    ];
+    Body::from_polygons(&p, &faces).expect("warped box").0
+}
+
+#[test]
+fn intersect_faces_refuses_a_warped_face() {
+    let (a, _) = cuboid(
+        [500.0, 250.0, 250.0],
+        [1500.0, 750.0, 750.0],
+        (0.0, [0.0; 3]),
+    );
+    let w = warped();
+    let k = SolidcoreKernel::new();
+    for (x, y) in [(&a, &w), (&w, &a)] {
+        let e = k.intersect_faces(x, y).unwrap_err();
+        assert_eq!(e.code, KernelError::NOT_SOLID, "{}", e.message);
+        assert!(e.message.contains("not planar"), "{}", e.message);
+    }
+}

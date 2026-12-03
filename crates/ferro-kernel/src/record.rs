@@ -38,10 +38,12 @@ fn not_solid(e: impl std::fmt::Display) -> KernelError {
     )
 }
 
-/// A record of `body` and, for each record face, the Ferro face it is.
+/// A record of `body` and, for each record face and edge, the Ferro face
+/// it is and the Ferro vertices the edge runs between.
 pub(crate) struct Record {
     pub(crate) brep: Brep,
     pub(crate) faces: Vec<FaceId>,
+    pub(crate) edges: Vec<(VertexId, VertexId)>,
 }
 
 /// The shells of `body` in canonical order (first appearance walking the
@@ -233,6 +235,7 @@ pub(crate) fn body_to_record(body: &Body) -> Result<Record, KernelError> {
             }
         }
     }
+    let edge_ends: Vec<(VertexId, VertexId)> = edges.iter().map(|(a, b, _)| (*a, *b)).collect();
     let mut rec_edges = Vec::with_capacity(edges.len());
     for (a, b, uses) in edges {
         rec_edges.push(Edge {
@@ -267,6 +270,7 @@ pub(crate) fn body_to_record(body: &Body) -> Result<Record, KernelError> {
             vertices: verts,
         },
         faces: face_ids,
+        edges: edge_ends,
     })
 }
 
@@ -275,6 +279,42 @@ fn bad(what: &str) -> KernelError {
         KernelError::INVALID_RESULT,
         format!("the kernel's result record is inconsistent ({what})"),
     )
+}
+
+/// Whether record edge `e` is a straight segment between its vertices: a
+/// line, a polyline or spline whose control points all lie on the segment
+/// (within `VERTEX_TOL`, so the curve does too), or the intersection of two
+/// planes. A chamfer writes its straight edges in these other forms.
+fn straight(rec: &Brep, e: &Edge) -> bool {
+    let ends = (
+        rec.vertices.get(e.vertices[0] as usize),
+        rec.vertices.get(e.vertices[1] as usize),
+    );
+    let (Some(a), Some(b)) = ends else {
+        return false;
+    };
+    let (a, b) = (pt(a.point), pt(b.point));
+    let ab = b - a;
+    let len2 = ab.length_squared();
+    let on = |q: [f64; 3]| {
+        let q = pt(q);
+        let t = if len2 > 0.0 {
+            ((q - a).dot(ab) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        (a + ab * t).distance_to(q) <= tol::VERTEX_TOL
+    };
+    let flat = |s: &Surface| matches!(s, Surface::Plane { .. } | Surface::PlaneThrough { .. });
+    match &e.curve {
+        Curve::Line { .. } => true,
+        Curve::Polyline { points } | Curve::Spline { points, .. } => points.iter().all(|q| on(*q)),
+        Curve::RationalSpline { homogeneous, .. } => homogeneous
+            .iter()
+            .all(|h| h[3] > 0.0 && on([h[0] / h[3], h[1] / h[3], h[2] / h[3]])),
+        Curve::SurfaceIntersection { surfaces, .. } => surfaces.iter().all(|s| flat(s)),
+        Curve::Circle { .. } | Curve::Ellipse { .. } => false,
+    }
 }
 
 /// The loops of every face of a planar result record (outer loop first,
@@ -333,7 +373,7 @@ pub(crate) fn record_faces(rec: &Brep) -> Result<Vec<Vec<Vec<Point3>>>, KernelEr
             let mut pts = Vec::with_capacity(edges.len());
             for u in edges {
                 let e = rec.edges.get(u.edge as usize).ok_or_else(|| bad("edge"))?;
-                if !matches!(e.curve, Curve::Line { .. }) {
+                if !straight(rec, e) {
                     return Err(KernelError::new(
                         KernelError::UNSUPPORTED,
                         "the result has a curved edge; the kernel seam carries straight edges only",
