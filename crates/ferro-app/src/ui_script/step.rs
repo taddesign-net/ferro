@@ -254,7 +254,13 @@ pub enum Step {
     Text { text: String },
     /// Click the drawn button of registry entry `id`, or Ribbon tab `tab:<name>`.
     /// Fails when a window or popup is drawn over it (the click would land there).
-    ClickRegistry { id: String },
+    /// With `unless_shown`, does nothing when that drawn id is already on
+    /// screen (a folded Ribbon group whose slide-out is still open).
+    ClickRegistry {
+        id: String,
+        #[serde(default)]
+        unless_shown: Option<String>,
+    },
     /// Click the one drawn registry button or Ribbon tab labelled `label`.
     ClickLabel { label: String },
     /// Move the pointer over registry entry `id` and keep it there for its

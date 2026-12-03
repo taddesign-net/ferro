@@ -617,3 +617,25 @@ fn a_top_level_profile_is_for_ui_run_and_the_driver_ignores_it() {
     let steps = step::parse(r#"{"profile": "release", "steps": [{"do": "quit"}]}"#).unwrap();
     assert_eq!(steps, vec![Step::Quit]);
 }
+
+#[test]
+fn click_registry_parses_unless_shown() {
+    let steps = step::parse(
+        r#"[{"do": "click_registry", "id": "group:datum", "unless_shown": "ribbon:grid"},
+            {"do": "click_registry", "id": "ribbon:grid"}]"#,
+    )
+    .unwrap();
+    assert_eq!(
+        steps,
+        vec![
+            Step::ClickRegistry {
+                id: "group:datum".into(),
+                unless_shown: Some("ribbon:grid".into()),
+            },
+            Step::ClickRegistry {
+                id: "ribbon:grid".into(),
+                unless_shown: None,
+            },
+        ]
+    );
+}

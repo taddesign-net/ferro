@@ -425,7 +425,15 @@ impl ScriptRun {
             Step::Hold { mods: m } => mods(m).and_then(|m| self.hold.hold_keys(i, m)),
             Step::Unhold {} => self.hold.unhold_keys(),
             Step::Text { text } => Ok(step::text(text)),
-            Step::ClickRegistry { id } => {
+            Step::ClickRegistry { id, unless_shown } => {
+                let shown = unless_shown
+                    .as_deref()
+                    .filter(|u| crate::ui::drawn::rect_of(ctx, u).is_some())
+                    .map(str::to_string);
+                if let Some(u) = shown {
+                    self.result(i, kind, Ok(format!("{id} skipped: `{u}` is shown")));
+                    return true;
+                }
                 self.invoked = None;
                 match crate::ui::drawn::covered_by(ctx, id) {
                     Some(over) => Err(format!("`{id}` is covered by window {over:?}")),
@@ -745,7 +753,7 @@ fn describe(s: &Step) -> String {
         Step::Key { name, .. } => name.clone(),
         Step::Hold { mods } => mods.join("+"),
         Step::Text { text } => format!("{text:?}"),
-        Step::ClickRegistry { id } | Step::Hover { id } => id.clone(),
+        Step::ClickRegistry { id, .. } | Step::Hover { id } => id.clone(),
         Step::ClickLabel { label } => label.clone(),
         _ => String::new(),
     }

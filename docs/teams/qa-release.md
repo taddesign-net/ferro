@@ -43,7 +43,9 @@ scripts/ui-run --release --out /tmp/ui qa/ui/zoom.json
 - Debug is the default build: one target per team, not a second ~4 GB release one.
   A script that needs release timings asks for it with a top-level
   `"profile": "release"` (`perf_house.json`, `perf_stress.json`); `--debug` / `--release`
-  override the script. A debug run gets `FERRO_UI_TIMEOUT=1500` unless you set it.
+  override the script. A long script sets its own whole-run limit with a top-level
+  `"timeout_s": N` (`ribbon_exercise.json`: 900); `FERRO_UI_TIMEOUT` overrides it, and a
+  debug run with neither gets 1500.
 
 - The out dir (default `ui-out/<script>/`) holds `log.txt` (one line per step,
   then `PASS` or `FAIL`) and one PNG per `screenshot` step. Exit status 0 means
@@ -74,7 +76,8 @@ scripts/ui-run --release --out /tmp/ui qa/ui/zoom.json
   `text "..."` (`\n` is Enter), `click_registry id` (a registry id such as
   `wall`, a place-prefixed copy `ribbon:wall` / `tool_strip:move` /
   `quick_access:undo`, a split head `walls` or its arrow `walls:arrow`, a
-  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; fails when
+  collapsed group `group:curves`, or a Ribbon tab `tab:structure`; with
+  `unless_shown id2` it does nothing when `id2` is already drawn; fails when
   a window covers it), `click_label label`, `hover id` (rests for the tooltip
   delay in real time), `select category` (every placed element of a stable
   category name, `""` clears), `resize size [w, h]`, `exercise place [skip]
@@ -149,6 +152,7 @@ scripts/ui-run --release --out /tmp/ui qa/ui/zoom.json
 - M7-24.23: every `--debug` ui-run exited 101 right after `PASS`: `raw_input` returned before adding the script's click clock once the script was finished, so egui's time jumped back ("Time shouldn't move backwards", a debug assert). The clock now applies after the end too, tested by `time_never_goes_back_after_the_last_step`. A non-zero exit after `PASS` means a panic after `quit`: read stderr. Release-only runs hide debug asserts, so run a `--debug` smoke after driver changes.
 - PR #38 (Windows CI): CRLF checkouts broke byte-for-byte tests one at a time (brand SVGs, then `ffa::tests::every_library_family_reads_and_writes_back_byte_identical` on `basic_door.ffa`), because only a few generated files had `eol=lf`. The root `.gitattributes` now sets `* text=auto eol=lf` and marks binaries (png, ttf, icns, fro, ...); `brand/.gitattributes` was folded into it. Fix line endings repo-wide, not per failing file. To check without Windows: `git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=<tmp>/`, then `grep -rlI $'\r' <tmp>` must find nothing. Python generators write with `newline="\n"`. Add new binary types to `.gitattributes`.
 - 2026-12-03 disk alerts: `ui-run` built release by default, so every team kept a second ~4 GB target next to its debug one and the shared disk fell under 15 GB again. Debug is now the default; only scripts that measure time (`perf_*`) ask for release with `"profile": "release"`. A new build profile or target in a shared script costs every team's disk: default to the one the team already builds.
+- 2026-12-03 app-ui `ribbon_exercise.json`: in debug it was cut at the 180 s default (step 711 of 745), and it failed now and then with "`ribbon:grid` is not on screen" right after Level. A folded Ribbon group's button toggles its slide-out; when the slide-out was still open after the previous entry, the driver's group click closed it. The exercise now clicks a folded group with `unless_shown` (skipped when the entry is already drawn), and long scripts carry `"timeout_s"`. A step that toggles UI state must check that state first, not assume it.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.
