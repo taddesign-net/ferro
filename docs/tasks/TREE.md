@@ -559,6 +559,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
     - [ ] M7-7.7.8 Loadable categories: casework, plumbing, equipment, entourage… (ADR 0015 §2 wave C rows; placement by ADR 0013) · wave C · ADR 0015 §5
       - accept: `Category::ALL` has them with Revit / IFC mapping tests; one library family of each places on its host
+      - [ ] M7-7.7.8.1 bim-model: `Category::Casework` only (ADR 0015 table row: key `casework`, `OST_Casework`, `IfcFurniture`, loadable, wave C), with its stable key and the Revit / IFC mapping rows, so M7-7.12.6 can start (HQ 2026-12-03, from families) · verify: families
+        - accept: `cargo test -p ferro-core category` (`Category::ALL` has `Casework`, key `casework` round-trips, Revit `OST_Casework` and IFC `IfcFurniture` mapping tests); a family of category casework places as a family instance
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
     - [x] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: generator tests per shape incl. degenerate (zero flange) and tolerance edges
@@ -710,12 +712,14 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - plan (families, 2026-12-03): Fixed, Casement and Sliding Window from a generator, plus the plan's catalog sizes as types on Basic Window (version 4); coarse / medium / fine; flex all in tests; compiled in
       - accept: as M7-7.12.3, and the default sill is 900
       - status (families audit, 2026-12-03): PARTIAL, one family: Basic Window (sill = `ferro.family.offset` default 900, as the accept asks; frame and glass M7-7.12.13, handle M7-7.12.16), one type 1200 × 1200; no starter set
-    - [ ] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6)
+    - [~] M7-7.12.5 Furniture starter set (M7-7.3.6 done) @families · branch `m7/families-furniture` (base `m7/families-door-window-sets` c8f21b7) · verify: bim-model (coordinator's pick, as M7-7.12.3 / .4)
+      - plan (families, 2026-12-03): generator `scripts/gen_furniture.py`; six level-hosted families (bed, sofa, dining table, desk, wardrobe, bookcase), nominal sizes from the plan (labelled *nominal*), coarse / medium / fine; flex and place-on-floor tests; compiled in
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
       - status (families audit, 2026-12-03): NOT STARTED
-    - [ ] M7-7.12.6 Casework starter set (blocked: ADR 0015 category)
+    - [ ] M7-7.12.6 Casework starter set (blocked: M7-7.7.8.1)
       - accept: base cabinets place along a wall; `*n` fills a typed run length
       - status (families audit, 2026-12-03): NOT STARTED
+      - note (families 2026-12-03): the `*n` run fill in the accept is the placement tool's (drawing-tools), not family content; families checks only that base cabinets place along a wall
     - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: ADR 0015 category)
       - accept: a wall-hung WC hosts on a wall, a floor WC on a floor; both pass flex all
       - status (families audit, 2026-12-03): NOT STARTED
