@@ -3587,6 +3587,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
 - struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
+- struct `ThickenFaces` — Move faces of one Form together along their normals (SketchUp Joint
 
 ### `ferro_core::ops::stair_commands`
 
@@ -3888,6 +3889,12 @@ Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of plan
 
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
 - fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
+
+### `ferro_kernel::offset`
+
+Face offsets on solidcore: faces of a solid moved along their normals as one joined set (M7-24.11.6), with solidcore's face history read back as Ferro lineage.
+
+- fn `thicken_faces` — `body` with `faces` moved `distance` mm along their outward normals as
 
 ### `ferro_kernel::record`
 

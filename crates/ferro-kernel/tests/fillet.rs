@@ -217,6 +217,11 @@ fn fillet_edges_at_tolerance_edges() {
             .fillet_edges(&b, &[e], 1.0)
             .unwrap_err();
         assert_eq!(err.code, KernelError::FAILED, "{what}: {}", err.message);
+        assert!(
+            err.message.contains("1.17 mm"),
+            "{what}: names the least radius: {}",
+            err.message
+        );
     }
 }
 

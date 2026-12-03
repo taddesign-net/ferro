@@ -248,8 +248,9 @@ pub trait Kernel: Send + Sync {
     /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
     /// (a warped face included); `ferro.kernel.failed` for no edges, an edge
     /// not in `body`, a radius not a finite number large enough for its
-    /// facets to stay apart at `VERTEX_TOL` (above about 1.2 mm), or one the
-    /// faces have no room for; `ferro.kernel.invalid_result` when the result
+    /// facets to stay apart at `VERTEX_TOL` (above about 1.2 mm, the figure
+    /// for a 90° edge; on a shallow edge a round that small can come back as
+    /// one flat face, within tolerance), or one the faces have no room for; `ferro.kernel.invalid_result` when the result
     /// fails `Body::validate_solid`.
     fn fillet_edges(
         &self,
@@ -259,6 +260,30 @@ pub trait Kernel: Send + Sync {
     ) -> Result<KernelResult, KernelError> {
         let _ = (body, edges, radius);
         Err(KernelError::not_implemented(self.name(), "fillet_edges"))
+    }
+
+    /// `body` with `faces` moved `distance` (mm, signed, + outward) along
+    /// their normals as one joined set (SketchUp Joint Push Pull, the
+    /// `thicken_faces` command, ADR 0030): the faces around the set are
+    /// extended or trimmed to meet it, planar in gives exact planar out. The
+    /// result is in `body`'s id space: every face that survives keeps its id.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
+    /// (a warped face included); `ferro.kernel.failed` for no faces, a face
+    /// not in `body`, a distance not a finite number more than `VERTEX_TOL`
+    /// either way, or one moving faces in past the material behind them;
+    /// `ferro.kernel.invalid_result` when the result fails
+    /// `Body::validate_solid`.
+    fn thicken_faces(
+        &self,
+        body: &Body,
+        faces: &[FaceId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (body, faces, distance);
+        Err(KernelError::not_implemented(self.name(), "thicken_faces"))
     }
 
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014

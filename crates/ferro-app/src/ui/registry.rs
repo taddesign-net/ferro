@@ -1480,6 +1480,15 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
+        id: "thicken_faces",
+        label: "Thicken Faces",
+        icon: Icon::FaceThicken,
+        tip: "Move several faces together along their normals, out or in; the faces around them follow (SketchUp Joint Push Pull)",
+        mcp: &["thicken_faces"],
+        run: Pending("The Thicken Faces tool is coming; AI agents can already run thicken_faces"),
+        ..E
+    },
+    RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
         mcp: &["create_relationship"],
         ..tool("cut_geometry", "Cut (keep cutter)", Icon::Cut, Target::CutGeometry)
@@ -2947,6 +2956,7 @@ pub const RIBBON: &[TabLayout] = &[
                 "Edit",
                 &[
                     Large("push_pull"),
+                    Stack(&["thicken_faces"]),
                     Stack(&["offset", "move", "eraser"]),
                     Stack(&["flip_red", "flip_green", "flip_blue"]),
                 ],

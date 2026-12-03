@@ -3483,6 +3483,45 @@
       "name": "fillet_edges"
     },
     {
+      "description": "Move faces of a Form together along their normals (SketchUp Joint Push Pull): `distance` is signed (+ outward, - inward), the faces move as one set and the faces around them are extended or trimmed to meet them. Every face that survives keeps its id. Closed solids with flat faces only; get face ids from get_element. Returns element, lineage and faces (new faces, if any). Fails with ferro.model.invalid_parameter_value (no faces, or a distance within 0.01 mm of 0), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a face not in the body, or a distance moving faces in past the material behind them).",
+      "inputSchema": {
+        "properties": {
+          "distance": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "faces": {
+            "description": "Face ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element",
+          "faces",
+          "distance"
+        ],
+        "type": "object"
+      },
+      "name": "thicken_faces"
+    },
+    {
       "description": "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
       "inputSchema": {
         "properties": {
