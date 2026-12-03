@@ -340,7 +340,7 @@ fn built_in_door_and_window_add_a_frame_at_medium_and_a_handle_at_fine() {
         (basic_door().expect("door"), 10 + 6, 2 * 8),
         (basic_window().expect("window"), 10 + 6 + 6, 8),
     ] {
-        assert_eq!(pkg.family.version, 3);
+        assert_eq!(pkg.family.version, 4);
         for (w, h) in [
             (900.0, 2100.0),
             (60.0, 60.0),
@@ -434,6 +434,70 @@ fn bundled_accessories_are_valid_solids_at_every_level_for_every_type() {
                 "{} {}: each level adds parts {faces:?}",
                 def.name,
                 t.name
+            );
+        }
+    }
+}
+
+#[test]
+fn bundled_doors_and_windows_flex_all_types_and_extremes_at_every_level() {
+    for (_, _, text) in BUILTIN_DOORS_WINDOWS {
+        let pkg = builtin(text).expect("door or window parses");
+        let def = &pkg.family;
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert_eq!(def.host, FamilyHost::Wall, "{}", def.name);
+        assert!(matches!(def.category, Category::Doors | Category::Windows));
+        assert!(def.standards.is_empty(), "{}: nominal sizes", def.name);
+        let mut cases: Vec<(String, FamilyInputs)> = pkg
+            .types
+            .iter()
+            .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+            .collect();
+        let range = |n: &str| {
+            let p = def.parameter(n).expect("size parameter");
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            Some((mm(p.min.as_ref()?)?, mm(p.max.as_ref()?)?))
+        };
+        if let (Some((w0, w1)), Some((h0, h1))) = (range("Width"), range("Height")) {
+            for (w, h) in [(w0, h0), (w0, h1), (w1, h0), (w1, h1)] {
+                let mut i = with_type("ferro.family.width", w);
+                i.type_values
+                    .extend(with_type("ferro.family.height", h).type_values);
+                cases.push((format!("extreme {w} × {h}"), i));
+            }
+        }
+        for (case, inputs) in &cases {
+            let size = |k: &str| {
+                inputs.type_values.get(k).and_then(|v| match v {
+                    ParamValue::Quantity { value, .. } => Some(*value),
+                    _ => None,
+                })
+            };
+            let (w, h) = (
+                size("ferro.family.width").expect("width"),
+                size("ferro.family.height").expect("height"),
+            );
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {case} {detail:?}", def.name);
+                let r = regenerate_family(def, inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening is Width × Height"
+                );
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {case}: each level adds parts {faces:?}",
+                def.name
             );
         }
     }

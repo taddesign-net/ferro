@@ -8,7 +8,7 @@
     "category": "windows",
     "kind": "model",
     "host": "wall",
-    "version": 3,
+    "version": 4,
     "parameters": [
       {
         "name": "Width",
@@ -383,6 +383,41 @@
       "values": {
         "Height": 1200.0,
         "Width": 1200.0
+      }
+    },
+    {
+      "name": "600 × 600",
+      "values": {
+        "Height": 600.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "1200 × 1500",
+      "values": {
+        "Height": 1500.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1400 × 1600",
+      "values": {
+        "Height": 1600.0,
+        "Width": 1400.0
+      }
+    },
+    {
+      "name": "1800 × 1600",
+      "values": {
+        "Height": 1600.0,
+        "Width": 1800.0
+      }
+    },
+    {
+      "name": "2400 × 1800",
+      "values": {
+        "Height": 1800.0,
+        "Width": 2400.0
       }
     }
   ],

@@ -829,3 +829,38 @@ fn bundled_accessories_have_two_connectors_on_one_axis_of_their_type_size() {
         }
     }
 }
+
+#[test]
+fn bundled_doors_and_windows_place_in_a_wall_and_cut_width_by_height() {
+    use crate::model::family::{builtin, value_of, BUILTIN_DOORS_WINDOWS};
+    for (_, _, text) in BUILTIN_DOORS_WINDOWS {
+        let pkg = builtin(text).expect("door or window parses");
+        for (j, t) in pkg.types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, t.name);
+            let (mut s, _, wall) = fixture();
+            let volume = |s: &Session| geometry(s, wall).volume();
+            let full = volume(&s);
+            let thickness = full / (6000.0 * 3000.0);
+            let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": types[j], "point": p(3000.0, 0.0, 0.0), "host": {"element": wall}}),
+            ));
+            assert!(
+                s.doc().get(e).and_then(|e| e.geometry()).is_some(),
+                "{what}"
+            );
+            let mm = |n: &str| {
+                let p = pkg.family.parameter(n).unwrap();
+                value_of(p, &t.values[n]).ok().and_then(|e| e.mm()).unwrap()
+            };
+            let cut = mm("Width") * mm("Height") * thickness;
+            assert!(
+                (full - volume(&s) - cut).abs() < 1.0,
+                "{what}: the wall loses Width × Height ({} of {cut} mm³)",
+                full - volume(&s)
+            );
+        }
+    }
+}

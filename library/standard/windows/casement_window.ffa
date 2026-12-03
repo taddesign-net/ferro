@@ -1,0 +1,382 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "3525f7f3-f4a5-8132-8250-fb7c71eb1dbd",
+    "name": "Casement Window",
+    "category": "windows",
+    "kind": "model",
+    "host": "wall",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1400.0,
+        "min": 400.0,
+        "max": 3000.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 1600.0,
+        "min": 400.0,
+        "max": 2400.0
+      },
+      {
+        "name": "Sill",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0
+      },
+      {
+        "name": "Pane thickness",
+        "key": "family.pane_thickness",
+        "uid": "297372ca-b125-87fb-bd40-19c68cdab5f2",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 20.0
+      },
+      {
+        "name": "Inset",
+        "key": "family.inset",
+        "uid": "354050a6-1e89-8553-afba-a649b59f5a92",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "formula": "if(Width > 200mm and Height > 200mm, 50mm, 0mm)"
+      }
+    ],
+    "reference_planes": [
+      {
+        "name": "left",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "-Width / 2",
+        "equal": "w"
+      },
+      {
+        "name": "right",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "Width / 2",
+        "equal": "w"
+      },
+      {
+        "name": "top",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "Height"
+      }
+    ],
+    "forms": [
+      {
+        "name": "panel",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + Inset",
+            "if([Sill] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "Width / 2 - Inset",
+            "if([Sill] < 0.5mm, 0mm, Inset)"
+          ],
+          [
+            "Width / 2 - Inset",
+            "Height - Inset"
+          ],
+          [
+            "-Width / 2 + Inset",
+            "Height - Inset"
+          ]
+        ],
+        "start": "-[Pane thickness] / 2",
+        "end": "[Pane thickness] / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4)",
+            0.0
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4)",
+            "Height - min(50mm, Width / 4, Height / 4)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4)",
+            "Height - min(50mm, Width / 4, Height / 4)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4)",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Height"
+          ],
+          [
+            "-Width / 2",
+            "Height"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "sill_rail",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(1mm, Width / 20, Height / 20)",
+            0.0
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(1mm, Width / 20, Height / 20)",
+            0.0
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(1mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4)"
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(1mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4)"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "mullion",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-min(50mm, Width / 4, Height / 4) / 2",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "min(50mm, Width / 4, Height / 4) / 2",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "min(50mm, Width / 4, Height / 4) / 2",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "-min(50mm, Width / 4, Height / 4) / 2",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass_left",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "-Width / 2 + min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "start": "-4mm",
+        "end": "4mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass_right",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "min(50mm, Width / 4, Height / 4) + min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "Width / 2 - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ],
+          [
+            "min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)",
+            "Height - min(50mm, Width / 4, Height / 4) - min(3mm, Width / 20, Height / 20)"
+          ]
+        ],
+        "start": "-4mm",
+        "end": "4mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)) - (min(40mm, Width / 16) + min(15mm, Width / 40))",
+            "-5mm"
+          ],
+          [
+            "(-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)) - min(40mm, Width / 16)",
+            "-5mm"
+          ],
+          [
+            "(-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)) - min(40mm, Width / 16)",
+            "-65mm"
+          ],
+          [
+            "(-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)) - (min(40mm, Width / 16) + min(100mm, Width / 8))",
+            "-65mm"
+          ],
+          [
+            "(-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)) - (min(40mm, Width / 16) + min(100mm, Width / 8))",
+            "-45mm"
+          ],
+          [
+            "(-min(50mm, Width / 4, Height / 4) / 2 - min(3mm, Width / 20, Height / 20)) - (min(40mm, Width / 16) + min(15mm, Width / 40))",
+            "-45mm"
+          ]
+        ],
+        "start": "Height / 2 - min(10mm, Height / 40)",
+        "end": "Height / 2 + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "(min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)) + (min(40mm, Width / 16) + min(15mm, Width / 40))",
+            "-5mm"
+          ],
+          [
+            "(min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)) + min(40mm, Width / 16)",
+            "-5mm"
+          ],
+          [
+            "(min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)) + min(40mm, Width / 16)",
+            "-65mm"
+          ],
+          [
+            "(min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)) + (min(40mm, Width / 16) + min(100mm, Width / 8))",
+            "-65mm"
+          ],
+          [
+            "(min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)) + (min(40mm, Width / 16) + min(100mm, Width / 8))",
+            "-45mm"
+          ],
+          [
+            "(min(50mm, Width / 4, Height / 4) / 2 + min(3mm, Width / 20, Height / 20)) + (min(40mm, Width / 16) + min(15mm, Width / 40))",
+            "-45mm"
+          ]
+        ],
+        "start": "Height / 2 - min(10mm, Height / 40)",
+        "end": "Height / 2 + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "host_cut": {
+      "kind": "rectangle",
+      "left": "left",
+      "right": "right",
+      "bottom": "ref_level",
+      "top": "top"
+    }
+  },
+  "types": [
+    {
+      "name": "1200 × 1500",
+      "values": {
+        "Height": 1500.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1400 × 1600",
+      "values": {
+        "Height": 1600.0,
+        "Width": 1400.0
+      }
+    },
+    {
+      "name": "1800 × 1600",
+      "values": {
+        "Height": 1600.0,
+        "Width": 1800.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACaUlEQVR42u3dO7KDIBgF4OwsHYuwt3LmbsGZO5MF0GQHWYNlqizDtXA1+MAXGDV35D/nUFPwjaAg4uXCMAzDMMz+qFwZlQM3PjU3UxE81RW0+Q/zqgokgsq10WaCkEMBlFWZIKCMCRYAGMEC1I0FRWgBElSEFuDH2MEQDsEFsA3PRgg32QhjgLoUIwQlGWEOAAphCcCH8Kg6hhgEHwAEQghAPMIaABehkIawFqBHyGQhfAIgEuFTAIugOgQLMkSIakVhC0D5Hg28CPEsq2wFsHUEIOwFcMeEKBH2AowHxugQjgCwCDpOhKMAyu45cYjwODvCsQBz3SE9N8LRANEhfAPAh/A623rCtwCW7g7KLsBiAEwR6jr3uh4OQH+LtHXuiABuHQIQgAAEIAABCEAAAhCAAAQgAAEIQAACEIAABCDA+QF0t00OFEA1e0H0+0VHhgrgFrgxQMsHCDdGN93AHQPs3lEQgHFjku5qAAVQBGiLxu4C664CoU+CBTpA2X13yrkAAQhAAAIQgAAEIAABCEAAAhCAAAQgAAEIEBNA0nzZBQugnLMAgAHWIogCsMdh9O9/0xUIggAqgqt6Do9JSoMIogC2IIgD6BHcE4KWEUQCTBGyRQSxAGOEYgFBNMAaBPEAIQQIAB8CDMASAhRAg5APEbJmi0yBAdA/NrsIWyZQUQPsQxACsB1BEMAcgv1JR3gCJQagR9DOMUm34ARKFECLoAYI/gmUOID57pDObKAVDLAOQThAGAEAwI8AAuBDgAGYuzukaABjBI0IMEQABegRWoDfcx2p+d8IiQH/syFs4xmGYRjm2PwB0A3NSyV64nMAAAAASUVORK5CYII="
+}

@@ -59,6 +59,7 @@ cargo test -p ferro-io --test roundtrip
 cargo test -p ferro-kernel --test family
 python3 scripts/gen_family_previews.py --check   # bundled previews are current
 python3 scripts/gen_mep_accessories.py --check    # bundled valves and dampers are current
+python3 scripts/gen_doors_windows.py --check      # bundled doors and windows are current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 ```

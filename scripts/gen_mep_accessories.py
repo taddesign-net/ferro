@@ -17,7 +17,8 @@ other sizes are new types. Coarse is one body, medium adds the ends,
 fine adds the stem and handle. Parts stand 1 mm apart: a family body is not
 unioned, and touching shells are not a valid solid. Files are written in
 ferro-io's canonical form (floats, sorted value keys), so the .ffa round
-trip is byte-identical.
+trip is byte-identical (ferro-io test
+every_library_family_reads_and_writes_back_byte_identical).
 Each family's uid is Uid::from_name("ferro.mep.accessory.<name>"), as in
 gen_mep_fittings.py. A file's `preview` (written by
 scripts/gen_family_previews.py) is kept.
@@ -27,6 +28,8 @@ import json
 import pathlib
 import sys
 
+from family_uid import uid
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "library" / "standard" / "mep"
 VERSION = 1
@@ -34,19 +37,6 @@ GAP = "1mm"
 VALVE_DN = [15, 20, 25, 32, 40, 50, 65, 80, 100]
 ROUND_DUCTS = [100, 125, 150, 200, 250, 300, 400]
 RECT_DUCTS = [(200, 100), (300, 150), (400, 200), (500, 250), (600, 300), (800, 400)]
-
-
-def uid(name):
-    h = 0x6C62272E07BB014262B821756295C58D
-    prime = 0x0000000001000000000000000000013B
-    for b in name.encode("utf-8"):
-        h = ((h ^ b) * prime) & ((1 << 128) - 1)
-    h &= ~(0xF << 76)
-    h &= ~(0b11 << 62)
-    h |= 0x8 << 76
-    h |= 0b10 << 62
-    x = f"{h:032x}"
-    return f"{x[0:8]}-{x[8:12]}-{x[12:16]}-{x[16:20]}-{x[20:32]}"
 
 
 def size_param(name, key, default):

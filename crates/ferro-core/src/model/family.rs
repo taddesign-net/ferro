@@ -1720,6 +1720,38 @@ pub const BASIC_DOOR_FFA: &str = include_str!("../../../../library/standard/door
 pub const BASIC_WINDOW_FFA: &str =
     include_str!("../../../../library/standard/windows/basic_window.ffa");
 
+/// The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
+/// of `library/standard/<folder>/<name>.ffa`.
+pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
+    ("doors", "basic_door", BASIC_DOOR_FFA),
+    (
+        "doors",
+        "double_swing_door",
+        include_str!("../../../../library/standard/doors/double_swing_door.ffa"),
+    ),
+    (
+        "doors",
+        "sliding_door",
+        include_str!("../../../../library/standard/doors/sliding_door.ffa"),
+    ),
+    ("windows", "basic_window", BASIC_WINDOW_FFA),
+    (
+        "windows",
+        "fixed_window",
+        include_str!("../../../../library/standard/windows/fixed_window.ffa"),
+    ),
+    (
+        "windows",
+        "casement_window",
+        include_str!("../../../../library/standard/windows/casement_window.ffa"),
+    ),
+    (
+        "windows",
+        "sliding_window",
+        include_str!("../../../../library/standard/windows/sliding_window.ffa"),
+    ),
+];
+
 /// The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 /// of `library/standard/mep/<folder>/<name>.ffa`.
 pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [

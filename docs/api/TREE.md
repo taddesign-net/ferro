@@ -2318,6 +2318,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - fn `FamilyCache::hits` — How many calls were answered from the cache.
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
 - const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
+- const `BUILTIN_DOORS_WINDOWS` — The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
 - const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
 - fn `basic_door` — The built-in Basic Door.

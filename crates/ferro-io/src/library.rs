@@ -146,17 +146,14 @@ pub fn library_sources() -> Vec<LibraryRoot> {
     out
 }
 
-/// The families compiled into `ferro-core` (Basic Door, Basic Window, the
-/// MEP fittings and accessories) with their `library` ids under `standard/` and previews.
+/// The families compiled into `ferro-core` (the doors and windows, the MEP
+/// fittings and accessories) with their `library` ids under `standard/` and previews.
 fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
     use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
-    let mut out: Vec<(String, &str)> = vec![
-        ("standard/doors/basic_door".into(), fam::BASIC_DOOR_FFA),
-        (
-            "standard/windows/basic_window".into(),
-            fam::BASIC_WINDOW_FFA,
-        ),
-    ];
+    let mut out: Vec<(String, &str)> = fam::BUILTIN_DOORS_WINDOWS
+        .iter()
+        .map(|(d, n, t)| (format!("standard/{d}/{n}"), *t))
+        .collect();
     out.extend(
         BUILTIN_FITTINGS
             .iter()
@@ -584,7 +581,8 @@ mod tests {
     fn library_equal_or_lower_versions_and_unloaded_families_report_no_update() {
         let empty = tempfile::tempdir().unwrap();
         let index = scan_library(&roots(empty.path(), empty.path()));
-        for (project, update) in [(3, false), (4, false)] {
+        let bundled = fam::basic_door().expect("door").family.version;
+        for (project, update) in [(bundled, false), (bundled + 1, false)] {
             let s = project_with_door(project);
             let d = door(&list_library_families(
                 &index,
@@ -592,7 +590,7 @@ mod tests {
                 &LibraryQuery::default(),
             ))
             .clone();
-            assert_eq!(d.version, 3);
+            assert_eq!(d.version, bundled);
             assert_eq!(d.project_version, Some(project));
             assert_eq!(d.update_available, update, "project version {project}");
         }
@@ -706,15 +704,18 @@ mod tests {
                 .collect()
         };
         assert_eq!(names(q(Some("BASIC door"), None, None)), ["Basic Door"]);
-        assert_eq!(
-            names(q(None, Some(Category::Windows), None)),
-            ["Basic Window"]
-        );
+        let windows = [
+            "Basic Window",
+            "Casement Window",
+            "Fixed Window",
+            "Sliding Window",
+        ];
+        assert_eq!(names(q(None, Some(Category::Windows), None)), windows);
         assert!(names(q(None, None, Some(FamilyHost::Wall))).len() >= 2);
         assert!(names(q(Some("zzz"), None, None)).is_empty());
         assert_eq!(
             names(q(Some("windows"), None, Some(FamilyHost::Wall))),
-            ["Basic Window"]
+            windows
         );
         let all = list_library_families(&index, &doc, &LibraryQuery::default());
         assert!(all.len() > 2, "door, window and the MEP fittings");
@@ -729,7 +730,7 @@ mod tests {
                 .expect("base64") as u32
         };
         let index = scan_library(&[]);
-        let compiled = 2
+        let compiled = fam::BUILTIN_DOORS_WINDOWS.len()
             + ferro_core::model::mep::fitting::BUILTIN_FITTINGS.len()
             + fam::BUILTIN_ACCESSORIES.len();
         assert_eq!(index.families.len(), compiled);

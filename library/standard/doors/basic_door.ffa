@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 3,
+    "version": 4,
     "parameters": [
       {
         "name": "Width",
@@ -383,6 +383,27 @@
       "name": "900 × 2100",
       "values": {
         "Height": 2100.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "700 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 700.0
+      }
+    },
+    {
+      "name": "800 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "900 × 2200",
+      "values": {
+        "Height": 2200.0,
         "Width": 900.0
       }
     }
