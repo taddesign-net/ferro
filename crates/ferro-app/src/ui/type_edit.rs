@@ -301,6 +301,9 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
         );
         return;
     }
+    if app.family_edit_entry(element) {
+        return;
+    }
     let target = edit_target(app.doc(), element);
     if target.is_some() {
         app.end_command();
@@ -613,6 +616,18 @@ pub fn auto_edit_freely(app: &mut FerroApp, snap: Option<ferro_snap::SnapResult>
 
 /// Banner *Edit freely*: `set_geometry_source` direct (D-76), then Form editing of the element.
 pub fn edit_freely(app: &mut FerroApp, element: ElementId) {
+    if app.family_edit_entry(element) {
+        return;
+    }
+    // A family instance is edited as an element: its family is shared.
+    if app
+        .doc()
+        .get(element)
+        .is_some_and(|e| e.as_family_instance().is_some())
+    {
+        on_double_click(app, element);
+        return;
+    }
     let cmd = ferro_core::ops::geometry_source::SetGeometrySource {
         element,
         source: ferro_core::model::GeometrySource::Direct,

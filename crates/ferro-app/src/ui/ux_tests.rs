@@ -2483,3 +2483,139 @@ fn ux_one_esc_after_a_commit_ends_the_tool_and_its_button_restarts_it() {
         h.key(Key::Escape);
     }
 }
+
+/// Two Basic Door instances in a wall; returns (family, a, b).
+fn two_doors(h: &mut Harness) -> (ElementId, ElementId, ElementId) {
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [8000, 0, 0], "height": 3000}),
+    ));
+    let wall = *h.app.selection.iter().next().expect("the wall");
+    let pkg =
+        serde_json::to_value(ferro_core::model::family::basic_door().expect("door")).expect("json");
+    assert!(h.run("load_family", json!({ "family": pkg })));
+    let doc = h.app.doc();
+    let ty = doc
+        .elements()
+        .find(|e| matches!(e.body, ferro_core::model::ElementBody::FamilyType(_)))
+        .map(|e| e.id)
+        .expect("a door type");
+    for x in [2000, 5000] {
+        assert!(h.run(
+            "place_family_instance",
+            json!({"type": ty, "point": [x, 0, 0], "host": {"element": wall}}),
+        ));
+    }
+    let doc = h.app.doc();
+    let ids: Vec<ElementId> = doc
+        .elements()
+        .filter(|e| e.as_family_instance().is_some())
+        .map(|e| e.id)
+        .collect();
+    assert_eq!(ids.len(), 2);
+    let family = ferro_core::model::family_type::family_of(doc, doc.get(ids[0]).expect("a"))
+        .expect("its family");
+    h.app.selection.clear();
+    h.frames(2);
+    (family, ids[0], ids[1])
+}
+
+fn direct(h: &Harness, family: ElementId) -> bool {
+    h.app
+        .doc()
+        .get(family)
+        .and_then(|f| f.as_family())
+        .is_some_and(|f| f.family.is_direct())
+}
+
+#[test]
+#[ignore]
+fn ux_family_edit_warns_once_then_edits() {
+    use super::type_edit::{finish, on_double_click};
+    let mut h = Harness::new("family-edit");
+    let (family, a, b) = two_doors(&mut h);
+
+    // A parametric family warns first, with the count; nothing changes yet.
+    let depth = h.app.session.undo_depth();
+    on_double_click(&mut h.app, a);
+    let w = h.app.family_warning.clone().expect("the warning");
+    assert_eq!((w.instance, w.family, w.count), (a, family, 2));
+    assert_eq!(w.count_text(), "2 instances of Basic Door will change");
+    assert_eq!(h.app.editing, None);
+    assert_eq!(h.app.session.undo_depth(), depth);
+    // While it is up, another double-click does not replace it.
+    on_double_click(&mut h.app, b);
+    assert_eq!(h.app.family_warning.as_ref().map(|w| w.instance), Some(a));
+
+    // Continue: the family is Direct and the instance is edited; Esc
+    // cancels the edit and the conversion with it.
+    h.app.family_edit_continue();
+    h.frames(1);
+    assert!(h.app.family_warning.is_none() && direct(&h, family));
+    assert_eq!(h.app.editing, Some(EditState::Element(a)));
+    assert_eq!(h.app.edit_steps(), 1, "the conversion is part of the edit");
+    h.key(Key::Escape);
+    assert_eq!(h.app.editing, None);
+    assert!(!direct(&h, family), "Esc undid the conversion");
+
+    // Warned again (nothing was converted), Enter continues, Finish keeps it.
+    on_double_click(&mut h.app, a);
+    assert!(h.app.family_warning.is_some());
+    h.key(Key::Enter);
+    assert_eq!(h.app.editing, Some(EditState::Element(a)));
+    finish(&mut h.app);
+    assert!(h.app.editing.is_none() && direct(&h, family));
+
+    // Once per family: a Direct family's other instance edits without asking.
+    on_double_click(&mut h.app, b);
+    assert!(h.app.family_warning.is_none());
+    assert_eq!(h.app.editing, Some(EditState::Element(b)));
+    assert!(h.app.sub_editing() == Some(b), "faces and edges pick");
+}
+
+/// The banner's *Edit freely* on a family instance warns like a double-click
+/// and, once the family is Direct, edits it as an element (never Form).
+#[test]
+#[ignore]
+fn ux_edit_freely_on_a_family_instance_edits_the_element() {
+    use super::type_edit::{edit_freely, finish};
+    let mut h = Harness::new("family-edit-freely");
+    let (family, a, b) = two_doors(&mut h);
+    edit_freely(&mut h.app, a);
+    assert!(h.app.family_warning.is_some(), "a parametric family warns");
+    assert_eq!(h.app.editing, None);
+    h.app.family_edit_continue();
+    finish(&mut h.app);
+    assert!(direct(&h, family));
+    edit_freely(&mut h.app, b);
+    assert!(h.app.family_warning.is_none());
+    assert_eq!(h.app.editing, Some(EditState::Element(b)));
+}
+
+#[test]
+#[ignore]
+fn ux_cancel_on_warning_changes_nothing() {
+    use super::type_edit::on_double_click;
+    let mut h = Harness::new("family-cancel");
+    let (family, a, _) = two_doors(&mut h);
+    h.app.selection = std::iter::once(a).collect();
+    let before = h.app.doc().clone();
+    let depth = h.app.session.undo_depth();
+
+    on_double_click(&mut h.app, a);
+    assert!(h.app.family_warning.is_some());
+    // Esc cancels the warning only: the selection stays.
+    h.key(Key::Escape);
+    assert!(h.app.family_warning.is_none());
+    assert_eq!(h.app.editing, None);
+    assert!(h.app.selection.contains(&a), "one Esc, not two");
+    assert_eq!(h.app.doc(), &before);
+    assert_eq!(h.app.session.undo_depth(), depth);
+    assert!(!direct(&h, family));
+
+    // The Cancel button does the same.
+    on_double_click(&mut h.app, a);
+    h.app.family_edit_cancel();
+    assert!(h.app.family_warning.is_none() && h.app.editing.is_none());
+    assert_eq!(h.app.doc(), &before);
+}

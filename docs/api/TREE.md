@@ -673,6 +673,14 @@ The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, 
 Foundation drawing methods (ADR 0015 §5): isolated footings by a click or at grid intersections, wall foundations by picking walls, foundation slabs by a sketch or by clicking inside walls; each builds `create_foundation`.
 
 
+### `ferro_app::tools::family_edit`
+
+Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once, then makes the family Direct and edits the instance; a Direct family edits without asking.
+
+- struct `FamilyEditWarning` — The pending warning before a family becomes Direct: what the dialog shows.
+- fn `FamilyEditWarning::of` — The warning for editing `instance`, or `None` when it is not an
+- fn `FamilyEditWarning::count_text` — "3 instances of Basic Door will change" ("1 instance" for one).
+
 ### `ferro_app::tools::geometry`
 
 Pure geometry helpers of the drawing tools (mm, radians).
