@@ -19,6 +19,7 @@ Scene, renderer, camera, view cube.
 - Semantic colours (axes, snap markers, demolished parts, errors) are not theme colours.
 - Agents read the document, not the scene.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
+- View scale (ADR 0021 §3, ADR 0016 §3.3): paper-basis annotation (text, arrowheads, ticks, dots, tag frame margin) is paper mm × the view's scale in parallel views (plan, section, parallel 3D; the default 3D view counts as 1 : 100) and a constant screen size in perspective. The rule is `ferro_scene::annotation::paper_scale`; the overlay turns it into points per paper mm at each anchor.
 
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).
