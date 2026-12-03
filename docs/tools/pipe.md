@@ -14,7 +14,45 @@ command `create_flex_pipe`, tangent to the connectors it starts or ends on.
 `pipe.chain` (plan at the middle elevation, Revit), `pipe.points_3d` (every
 pick keeps its height), `pipe.riser` (a foot, then the top by a click,
 `o=` or a length), `pipe.from_connector` (the first pick must be an open `+`
-connector).
+connector), `pipe.to_connector` (*Connect into*: a `+` connector or a curve,
+then the `+` connector or curve to end on), `pipe.pick_lines` (straight
+edges or model lines, multi-pick, then finish), `pipe.parallel` (*Parallel
+Pipes*: a run, then its side).
+
+## Connect into, Pick lines, Parallel runs
+- Connect into: the run goes across at the start's height, then up or down
+  onto the target; a family connector at either end is left along its axis
+  as far as the other end (the stub at least). It ends in one `create_pipe`
+  with `start` and `end`; a curve body is split with a tee met square.
+  Tab cycles the methods, so the route has no flip key (ADR 0019 §12 says
+  "Tab flips"; to settle with coordinator).
+- Pick lines: each chain of picked segments that touch end to end (in any
+  order) is one `create_pipe` at the segments' height; arcs are refused
+  ("draw along an arc with Flex").
+- Parallel runs: the first pick takes the run through the picked pipe (the
+  pipes joined end to end through elbows or couplings; a tee stops it).
+  The second pick sets the side and the spacing (its distance across the
+  picked leg; in plan for a riser), or type the spacing (across the leg,
+  on the cursor's side); `*n` typed first makes n copies (at most 100), one
+  `create_pipe` each in one undo step. Corners are mitred; both ends of a
+  riser take the mitre of the horizontal legs before and after it, so it
+  stays plumb (a riser at a run's end moves with the leg next to it). The
+  copies keep the run's type, size, system type, justification and roll,
+  and connect to nothing.
+
+## Edit grips (selected pipe)
+A selected straight pipe shows a square grip at each end and a `+` 24 points
+beyond each open end (ADR 0019 §12.4; also ducts, cable trays, conduits).
+Dragging an end grip moves that end (snaps; one `set_pipe`, connected
+fittings follow): a riser's end along the riser, so it gets longer or
+shorter and stays plumb; any other end in plan, its height keeping the
+pipe's slope (a level pipe stays level). A drag that would leave the pipe
+shorter than `SHORT_CURVE_TOL`, or pull a riser end through its foot,
+changes nothing. Clicking or dragging a
+`+` starts Pipe on `pipe.from_connector` with that end picked: click on
+and finish as usual. Grips live in `ui/handles.rs` (`GripKind::MepEnd`,
+`MepPlus`); the commands come from `tools/mep.rs` (`end_moved`,
+`from_open_end`).
 
 ## Click sequence
 Click the points of the run; finish with Enter, the ✓, a double-click or
@@ -80,10 +118,16 @@ committed; `+` glyphs on open connectors.
 
 ## Tests / acceptance
 `cargo test -p ferro-app mep_tests`; `cargo test -p ferro-snap connector`;
-`cargo test -p ferro-app ux_pipe_tool_riser_finish_and_connector -- --ignored`.
+`cargo test -p ferro-app ux_pipe_tool_riser_finish_and_connector -- --ignored`;
+`cargo test -p ferro-app ux_parallel_pipes_and_connect_into -- --ignored`
+(`*3`, `300` → three copies in one step; Connect into → `start` and `end`);
+`qa/ui/mep_parallel_connect.json` (the same on screen, with screenshots);
+`cargo test -p ferro-app ux_pipe_end_grip_and_plus_glyph -- --ignored`;
+`qa/ui/mep_grips.json` (end grip drag, `+` click, run drawn on).
 
 ## Gaps vs free-3D principle
-Methods 4–6 of ADR 0019 §12 (Connect Into, pick lines, parallel runs);
-accessory snap-into-curve (§12.3); end grips and `+` drags on selected
-curves (§12.4); a sloped run ending on a connector keeps its slope and may
+Accessory snap-into-curve (§12.3, blocked on `place_family_instance`
+`connect`, M7-14.8); the `+` / `−` glyphs that turn an elbow into a tee and back
+(§12.4: needs a core command, none yet); the ghost of `*n` parallel runs shows the first copy
+only (method previews show their first command; the commit makes all); a sloped run ending on a connector keeps its slope and may
 be refused.

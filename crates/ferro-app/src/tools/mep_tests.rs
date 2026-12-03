@@ -137,6 +137,14 @@ impl H {
             _ => panic!("nothing committed"),
         }
     }
+    fn exec_all(&mut self, ev: ToolEvent) {
+        let ToolEvent::CommitAll(cs) = ev else {
+            panic!("no CommitAll")
+        };
+        for c in cs {
+            self.s.execute(c, &ExecContext::user()).expect("commits");
+        }
+    }
     fn open(&self, element: ElementId, index: u32) -> OpenConnector {
         *ConnectorScene::from_document(self.s.doc(), &[])
             .connectors
@@ -184,6 +192,19 @@ fn cmd_json(ev: &ToolEvent) -> Value {
     }
 }
 
+/// The committed commands, as JSON.
+fn all_json(ev: &ToolEvent) -> Vec<Value> {
+    match ev {
+        ToolEvent::CommitAll(c) => c
+            .iter()
+            .map(|c| serde_json::to_value(c).expect("json"))
+            .collect(),
+        ToolEvent::Commit(c) => vec![serde_json::to_value(c).expect("json")],
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    }
+}
+
 fn points(v: &Value) -> Vec<Point3> {
     serde_json::from_value(v["points"].clone()).expect("points")
 }
@@ -221,7 +242,10 @@ fn every_mep_tool_has_methods_options_and_stays_after_a_run() {
             "pipe.chain",
             "pipe.points_3d",
             "pipe.riser",
-            "pipe.from_connector"
+            "pipe.from_connector",
+            "pipe.to_connector",
+            "pipe.pick_lines",
+            "pipe.parallel"
         ]
     );
 }
@@ -755,4 +779,442 @@ fn connector_picks_ignore_other_domains_and_typed_points_are_plain() {
     );
     t.cancel();
     assert_eq!(Pick::at(Point3::ORIGIN).connector, None);
+}
+
+#[test]
+fn connect_into_routes_across_then_down_onto_the_target() {
+    let mut h = h();
+    let a = h.pipe(
+        Point3::new(0.0, 0.0, 2700.0),
+        Point3::new(3000.0, 0.0, 2700.0),
+        80.0,
+    );
+    let riser = h.pipe(
+        Point3::new(6000.0, 3000.0, 0.0),
+        Point3::new(6000.0, 3000.0, 1000.0),
+        80.0,
+    );
+    let (from, into) = (h.open(a, 1), h.open(riser, 1));
+    let mut t = tool(ToolKind::Pipe, "pipe.to_connector");
+    // Empty space is no start, and no target either.
+    h.ground(&mut t, 100.0, 100.0);
+    assert!(t.refusal(&h.ctx(None, None)).is_some());
+    t.cancel();
+    h.conn(&mut t, from);
+    let preview = t.preview(&h.ctx(None, Some(into))).expect("preview");
+    let refused = t.preview(&h.ctx(
+        Some(snap(
+            Point3::new(5000.0, 5000.0, 0.0),
+            SnapKind::Ground,
+            None,
+        )),
+        None,
+    ));
+    assert!(
+        refused.is_none()
+            || t.refusal(&h.ctx(
+                Some(snap(
+                    Point3::new(5000.0, 5000.0, 0.0),
+                    SnapKind::Ground,
+                    None
+                )),
+                None
+            ))
+            .is_some()
+    );
+    let ev = h.conn(&mut t, into);
+    let v = cmd_json(&ev);
+    assert_eq!(
+        serde_json::to_value(&preview).expect("json"),
+        v,
+        "preview = execute"
+    );
+    assert_eq!(v["command"], "create_pipe");
+    assert_eq!(v["start"]["element"], json!(a));
+    assert_eq!(v["end"]["element"], json!(riser));
+    let pts = points(&v);
+    assert_eq!(pts.len(), 3, "{pts:?}");
+    assert!(
+        near(pts[1], Point3::new(6000.0, 3000.0, 2700.0)),
+        "across first"
+    );
+    assert!(
+        near(pts[2], Point3::new(6000.0, 3000.0, 1000.0)),
+        "then down"
+    );
+    let out = h.exec(ev);
+    assert_eq!(ids(&out["curves"]).len(), 2);
+    assert!(
+        h.s.doc()
+            .relationships()
+            .filter(|r| r.connectors.is_some())
+            .count()
+            >= 4,
+        "both ends connect, through fittings"
+    );
+}
+
+#[test]
+fn connect_into_a_pipe_body_tees_square_and_leaves_a_family_connector_on_its_axis() {
+    let mut h = h();
+    let main = h.pipe(
+        Point3::new(0.0, 9000.0, 1000.0),
+        Point3::new(6000.0, 9000.0, 1000.0),
+        50.0,
+    );
+    // An elbow with an open connector facing +y at (3000, 5000, 2700).
+    let o = run(
+        &mut h.s,
+        "create_pipe",
+        json!({"points": [[0.0, 5000.0, 2700.0], [3000.0, 5000.0, 2700.0], [3000.0, 7000.0, 2700.0]],
+            "size": {"diameter": 50.0}, "level": h.l1}),
+    );
+    run(
+        &mut h.s,
+        "delete_elements",
+        json!({"elements": [ids(&o["curves"])[1]]}),
+    );
+    let (elbow, _) = h.fittings()[0];
+    let c = ConnectorScene::from_document(h.s.doc(), &[])
+        .connectors
+        .into_iter()
+        .find(|c| c.element == elbow)
+        .expect("open elbow connector");
+    let mut t = tool(ToolKind::Pipe, "pipe.to_connector");
+    h.conn(&mut t, c);
+    let ev = h.on(&mut t, main, Point3::new(2000.0, 9025.0, 1025.0));
+    let v = cmd_json(&ev);
+    assert_eq!(v["end"]["element"], json!(main));
+    let pts = points(&v);
+    let out_dir = (pts[1] - pts[0]).normalize().expect("dir").as_vec();
+    assert!(
+        out_dir.dot(c.direction.as_vec()) > 1.0 - 1e-9,
+        "out along the axis: {pts:?}"
+    );
+    let n = pts.len();
+    let last_leg = (pts[n - 1] - pts[n - 2]).normalize().expect("dir").as_vec();
+    assert!(
+        last_leg.dot(Vec3::X).abs() < 1e-9,
+        "the tee branch is square to the main: {pts:?}"
+    );
+    assert!(
+        near(pts[1], Point3::new(3000.0, 9000.0, 2700.0)),
+        "out as far as the target: {pts:?}"
+    );
+    h.exec(ev);
+    assert_eq!(
+        h.curves(Category::PipeCurves),
+        1 + 2 + 3,
+        "the main is split"
+    );
+    assert!(h.fittings().iter().any(|f| f.1 == FittingPartType::Tee));
+}
+
+#[test]
+fn pick_lines_makes_one_run_per_chain_of_straight_edges() {
+    let mut h = h();
+    let o = run(
+        &mut h.s,
+        "create_box",
+        json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 4000, "depth": 3000, "height": 2700}),
+    );
+    let bx: ElementId = serde_json::from_value(o["element"].clone()).expect("box");
+    let mut t = tool(ToolKind::Pipe, "pipe.pick_lines");
+    let edge = |p: Point3| snap(p, SnapKind::OnEdge, Some(bx));
+    // Two top edges meeting at (4000, 0) in either order, and a bottom edge apart.
+    for p in [
+        Point3::new(4000.0, 1500.0, 2700.0),
+        Point3::new(2000.0, 0.0, 2700.0),
+        Point3::new(2000.0, 3000.0, 0.0),
+    ] {
+        t.click(&h.ctx(Some(edge(p)), None), false);
+    }
+    let ev = h.finish(&mut t);
+    let cmds = all_json(&ev);
+    assert_eq!(cmds.len(), 2);
+    let p0 = points(&cmds[0]);
+    assert_eq!(p0.len(), 3, "the two top edges are one run: {p0:?}");
+    assert!(p0.iter().all(|p| (p.z - 2700.0).abs() <= VERTEX_TOL));
+    assert!(near(p0[1], Point3::new(4000.0, 0.0, 2700.0)));
+    assert_eq!(points(&cmds[1]).len(), 2);
+    h.exec_all(ev);
+    assert_eq!(h.curves(Category::PipeCurves), 3);
+    assert_eq!(h.fittings().len(), 1, "an elbow at the corner");
+    // Empty space is not a line.
+    let mut t = tool(ToolKind::Pipe, "pipe.pick_lines");
+    t.click(
+        &h.ctx(
+            Some(snap(
+                Point3::new(9000.0, 9000.0, 0.0),
+                SnapKind::Ground,
+                None,
+            )),
+            None,
+        ),
+        false,
+    );
+    assert!(t.picks().is_empty(), "only edges are picked");
+}
+
+#[test]
+fn parallel_runs_copy_an_l_run_at_the_spacing_with_mitred_corners() {
+    let mut h = h();
+    let o = run(
+        &mut h.s,
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 50.0}, "level": h.l1}),
+    );
+    let first = ids(&o["curves"])[0];
+    let mut t = tool(ToolKind::Pipe, "pipe.parallel");
+    h.typed(&mut t, "*3").expect("count");
+    h.on(&mut t, first, Point3::new(1000.0, 25.0, 2725.0));
+    // The inside of the L (+y of the first leg), 300 mm across it, typed
+    // with the cursor off square.
+    let cursor = snap(Point3::new(1600.0, 800.0, 2700.0), SnapKind::Ground, None);
+    let ev = t.typed("300", &h.ctx(Some(cursor), None)).expect("spacing");
+    let cmds = all_json(&ev);
+    assert_eq!(cmds.len(), 3);
+    for (k, cmd) in cmds.iter().enumerate() {
+        let d = 300.0 * (k + 1) as f64;
+        let p = points(cmd);
+        assert_eq!(p.len(), 3, "{p:?}");
+        assert!(near(p[0], Point3::new(0.0, d, 2700.0)), "{p:?}");
+        assert!(
+            near(p[1], Point3::new(4000.0 - d, d, 2700.0)),
+            "mitred: {p:?}"
+        );
+        assert!(near(p[2], Point3::new(4000.0 - d, 3000.0, 2700.0)), "{p:?}");
+        assert_eq!(cmd["size"]["diameter"], 50.0);
+        assert!(cmd.get("start").is_none_or(|s| s.is_null()));
+    }
+    h.exec_all(ev);
+    assert_eq!(h.curves(Category::PipeCurves), 2 * 4);
+    // A pick on nothing is refused; *101 is too many.
+    let mut t = tool(ToolKind::Pipe, "pipe.parallel");
+    h.ground(&mut t, 100.0, 100.0);
+    assert!(t.refusal(&h.ctx(None, None)).is_some());
+}
+
+#[test]
+fn chains_corners_and_offsets_degenerate_tolerance_and_5_km() {
+    use super::mep::{chains, corner_of, offset_run};
+    let p = |x: f64, y: f64| Point3::new(x, y, 0.0);
+    // A gap within VERTEX_TOL joins; just beyond it starts a new chain.
+    let joined = chains(vec![
+        (p(0.0, 0.0), p(1000.0, 0.0)),
+        (p(1000.0, VERTEX_TOL * 0.5), p(1000.0, 800.0)),
+    ]);
+    assert_eq!(joined.len(), 1);
+    let apart = chains(vec![
+        (p(0.0, 0.0), p(1000.0, 0.0)),
+        (p(1000.0, VERTEX_TOL * 2.0), p(1000.0, 800.0)),
+    ]);
+    assert_eq!(apart.len(), 2);
+    // Picked backwards and before the first: one chain in order.
+    let c = chains(vec![
+        (p(1000.0, 0.0), p(2000.0, 0.0)),
+        (p(0.0, 0.0), p(1000.0, 0.0)),
+        (p(2000.0, 500.0), p(2000.0, 0.0)),
+    ]);
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].len(), 4, "{:?}", c[0]);
+    assert!(chains(Vec::new()).is_empty());
+    // Parallel centre lines have no corner; crossing ones meet.
+    assert!(corner_of(p(0.0, 0.0), p(1.0, 0.0), p(0.0, 5.0), p(1.0, 5.0)).is_none());
+    let k = corner_of(
+        p(0.0, 0.0),
+        p(1000.0, 0.0),
+        p(500.0, -300.0),
+        p(500.0, 900.0),
+    )
+    .expect("corner");
+    assert!(near(k, p(500.0, 0.0)));
+    // 5 km out: an L with a riser in it keeps its mitre and moves the riser
+    // with the leg beside it.
+    let o = Vec3::new(5_000_000.0, -5_000_000.0, 0.0);
+    let pts = [
+        Point3::new(0.0, 0.0, 2700.0) + o,
+        Point3::new(4000.0, 0.0, 2700.0) + o,
+        Point3::new(4000.0, 0.0, 4000.0) + o,
+        Point3::new(4000.0, 3000.0, 4000.0) + o,
+    ];
+    let n = |a: Point3, b: Point3| {
+        let v = Vec3::Z.cross(b - a);
+        let v = Vec3::new(v.x, v.y, 0.0);
+        (v.length() > VERTEX_TOL).then(|| v * (1.0 / v.length()))
+    };
+    let normals: Vec<Option<Vec3>> = pts.windows(2).map(|w| n(w[0], w[1])).collect();
+    assert!(normals[1].is_none(), "the riser has no horizontal side");
+    let moved = offset_run(&pts, Vec3::Y, &normals, 300.0);
+    assert!(near(moved[0], Point3::new(0.0, 300.0, 2700.0) + o));
+    // The riser's foot and top both take the mitre of the legs beside it:
+    // it stays plumb.
+    assert!(
+        near(moved[1], Point3::new(3700.0, 300.0, 2700.0) + o),
+        "{moved:?}"
+    );
+    assert!(
+        near(moved[2], Point3::new(3700.0, 300.0, 4000.0) + o),
+        "{moved:?}"
+    );
+    assert!(
+        near(moved[3], Point3::new(3700.0, 3000.0, 4000.0) + o),
+        "{moved:?}"
+    );
+    // A riser at either end of a run moves with the leg next to it, not
+    // along the cursor side.
+    let ends = [
+        Point3::new(0.0, 0.0, 0.0) + o,
+        Point3::new(0.0, 0.0, 2700.0) + o,
+        Point3::new(4000.0, 0.0, 2700.0) + o,
+        Point3::new(4000.0, 0.0, 5000.0) + o,
+    ];
+    let normals: Vec<Option<Vec3>> = ends.windows(2).map(|w| n(w[0], w[1])).collect();
+    let diagonal = Vec3::new(1.0, 1.0, 0.0) * 0.5f64.sqrt();
+    let moved = offset_run(&ends, diagonal, &normals, 300.0);
+    for (k, q) in moved.iter().enumerate() {
+        assert!(near(*q, ends[k] + Vec3::Y * 300.0), "{k}: {moved:?}");
+    }
+    // A run that is only a riser goes along the picked side.
+    let up = [
+        Point3::new(0.0, 0.0, 0.0) + o,
+        Point3::new(0.0, 0.0, 3000.0) + o,
+    ];
+    let moved = offset_run(&up, Vec3::X, &[None], 250.0);
+    assert!(near(moved[1], Point3::new(250.0, 0.0, 3000.0) + o));
+}
+
+#[test]
+fn parallel_refuses_no_spacing_and_too_many_and_keeps_a_duct_size() {
+    let mut h = h();
+    let o = run(
+        &mut h.s,
+        "create_duct",
+        json!({"points": [[0.0, 0.0, 3000.0], [5000.0, 0.0, 3000.0]],
+            "size": {"width": 400.0, "height": 250.0}, "level": h.l1}),
+    );
+    let duct = ids(&o["curves"])[0];
+    let mut t = tool(ToolKind::Duct, "duct.parallel");
+    h.on(&mut t, duct, Point3::new(2500.0, 200.0, 3000.0));
+    // The cursor straight above the pick: no horizontal spacing.
+    let above = snap(Point3::new(2500.0, 0.0, 3500.0), SnapKind::Ground, None);
+    assert!(!matches!(
+        t.click(&h.ctx(Some(above), None), false),
+        ToolEvent::Commit(_) | ToolEvent::CommitAll(_)
+    ));
+    let side = snap(Point3::new(2500.0, -800.0, 3000.0), SnapKind::Ground, None);
+    let ev = t.click(&h.ctx(Some(side), None), false);
+    let cmds = all_json(&ev);
+    assert_eq!(cmds.len(), 1);
+    assert_eq!(cmds[0]["command"], "create_duct");
+    assert_eq!(cmds[0]["size"]["width"], 400.0);
+    let p = points(&cmds[0]);
+    assert!(near(p[0], Point3::new(0.0, -800.0, 3000.0)), "{p:?}");
+    // An oblique cursor: the spacing is the distance across the duct.
+    let mut t = tool(ToolKind::Duct, "duct.parallel");
+    h.on(&mut t, duct, Point3::new(2500.0, 200.0, 3000.0));
+    let oblique = snap(Point3::new(3100.0, -800.0, 3000.0), SnapKind::Ground, None);
+    let p = points(&all_json(&t.click(&h.ctx(Some(oblique), None), false))[0]);
+    assert!(
+        near(p[0], Point3::new(0.0, -800.0, 3000.0)),
+        "across, not 1000: {p:?}"
+    );
+    let mut t = tool(ToolKind::Duct, "duct.parallel");
+    h.typed(&mut t, "*101").expect("count");
+    h.on(&mut t, duct, Point3::new(2500.0, 200.0, 3000.0));
+    assert!(t.refusal(&h.ctx(Some(side), None)).is_some(), "at most 100");
+}
+
+#[test]
+fn end_grips_move_one_end_and_plus_glyphs_draw_on_from_open_ends() {
+    use super::mep::{curve_ends, end_moved, from_open_end, open_ends};
+    let mut h = h();
+    let o = run(
+        &mut h.s,
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 50.0}, "level": h.l1}),
+    );
+    let c = ids(&o["curves"]);
+    let (first, second) = (c[0], c[1]);
+    // Each curve has one open end: the run's ends.
+    let open: Vec<u32> = open_ends(h.s.doc(), first).iter().map(|e| e.0).collect();
+    assert_eq!(open, [0], "the elbow uses the first pipe's end");
+    assert_eq!(open_ends(h.s.doc(), second).len(), 1);
+    // Dragging the open start (to another height: kept) is one set_pipe.
+    let cmd = end_moved(h.s.doc(), first, true, Point3::new(-1000.0, 0.0, 0.0)).expect("moved");
+    let v = serde_json::to_value(&cmd).expect("json");
+    assert_eq!(v["command"], "set_pipe");
+    assert!(near(
+        serde_json::from_value(v["start"].clone()).expect("start"),
+        Point3::new(-1000.0, 0.0, 2700.0)
+    ));
+    h.exec(ToolEvent::Commit(cmd));
+    let (a, _) = curve_ends(h.s.doc(), first).expect("ends");
+    assert!(near(a, Point3::new(-1000.0, 0.0, 2700.0)));
+    assert_eq!(h.fittings().len(), 1, "the elbow stays");
+    // Nothing moved, or too short: no command.
+    assert!(end_moved(h.s.doc(), first, true, a).is_none());
+    let (_, b) = curve_ends(h.s.doc(), first).expect("ends");
+    assert!(end_moved(
+        h.s.doc(),
+        first,
+        true,
+        b + Vec3::X * (SHORT_CURVE_TOL * -0.5)
+    )
+    .is_none());
+    // Not an MEP curve: nothing.
+    assert!(curve_ends(h.s.doc(), h.l1).is_none());
+    assert!(open_ends(h.s.doc(), h.l1).is_empty());
+    // The + of the open end: the Pipe tool on From connector, end picked.
+    let (kind, key, pick) =
+        from_open_end(h.s.doc(), second, open_ends(h.s.doc(), second)[0].0).expect("plus");
+    assert_eq!(kind, ToolKind::Pipe);
+    assert_eq!(key, "pipe.from_connector");
+    let mut t = ToolState::new(kind);
+    assert!(t.set_method_key(&key));
+    t.seed_pick(pick);
+    h.pt(&mut t, Point3::new(6000.0, 3000.0, 2700.0));
+    let v = cmd_json(&h.finish(&mut t));
+    assert_eq!(v["start"]["element"], json!(second));
+    // A riser's end moves along its axis: its length changes, it stays
+    // plumb; through its foot it is refused.
+    let riser = h.pipe(
+        Point3::new(8000.0, 0.0, 0.0),
+        Point3::new(8000.0, 0.0, 3000.0),
+        80.0,
+    );
+    assert!(super::mep::riser_axis(h.s.doc(), riser, false).is_some());
+    assert!(super::mep::riser_axis(h.s.doc(), first, true).is_none());
+    let cmd =
+        end_moved(h.s.doc(), riser, false, Point3::new(8500.0, 300.0, 4000.0)).expect("longer");
+    h.exec(ToolEvent::Commit(cmd));
+    let (a, b) = curve_ends(h.s.doc(), riser).expect("ends");
+    assert!(
+        near(a, Point3::new(8000.0, 0.0, 0.0)) && near(b, Point3::new(8000.0, 0.0, 4000.0)),
+        "{a:?} {b:?}"
+    );
+    assert!(end_moved(h.s.doc(), riser, false, Point3::new(8000.0, 0.0, -500.0)).is_none());
+    // A sloped pipe keeps its slope: 1 % down over 4 m, dragged to 6 m.
+    let sloped = h.pipe(
+        Point3::new(0.0, 5000.0, 3000.0),
+        Point3::new(4000.0, 5000.0, 2960.0),
+        80.0,
+    );
+    let cmd = end_moved(h.s.doc(), sloped, false, Point3::new(6000.0, 5000.0, 0.0)).expect("moved");
+    h.exec(ToolEvent::Commit(cmd));
+    let (_, b) = curve_ends(h.s.doc(), sloped).expect("ends");
+    assert!(near(b, Point3::new(6000.0, 5000.0, 2940.0)), "{b:?}");
+    // 5 km out: an end drag keeps its height and length exactly.
+    let far = Vec3::new(5_000_000.0, -5_000_000.0, 0.0);
+    let p = h.pipe(
+        Point3::new(0.0, 0.0, 2700.0) + far,
+        Point3::new(3000.0, 0.0, 2700.0) + far,
+        80.0,
+    );
+    let cmd = end_moved(h.s.doc(), p, false, Point3::new(3500.0, 0.0, 0.0) + far).expect("moved");
+    h.exec(ToolEvent::Commit(cmd));
+    let (_, b) = curve_ends(h.s.doc(), p).expect("ends");
+    assert!(near(b, Point3::new(3500.0, 0.0, 2700.0) + far), "{b:?}");
 }

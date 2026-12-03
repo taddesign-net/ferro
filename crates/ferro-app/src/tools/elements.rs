@@ -665,7 +665,7 @@ fn rect_corners(a: Point3, b: Point3) -> Result<Vec<Point3>, String> {
 }
 
 /// The edge of an element's geometry through the pick (within 0.5 mm).
-fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
+pub(super) fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
     let body = doc.get(p.element?)?.geometry()?;
     body.edges()
         .find(|(_, a, b)| {
