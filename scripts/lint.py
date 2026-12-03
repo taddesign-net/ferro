@@ -12,6 +12,8 @@
 5. api       — docs/api/TREE.md is up to date (scripts/api_tree.py --check).
 6. python    — python/ferro/_tools.py matches python/ferro/tools.json
                (scripts/gen_python.py --check, ADR 0005).
+6b. library  — library/index.json is up to date
+               (scripts/library_index.py --check, ADR 0013 §12).
 7. secrets   — no private keys or payment secrets in tracked files (ADR 0010:
                service code and keys live only in the closed repository).
 
@@ -166,6 +168,13 @@ def check_python():
         problems.append(r.stdout.strip() or "python/ferro/_tools.py is out of date")
 
 
+def check_library_index():
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "library_index.py"), "--check"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        problems.append(r.stdout.strip() or "library/index.json is out of date")
+
+
 SECRET_PATTERNS = [
     (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"), "a private key"),
     (re.compile(r"(?i)vnp_?hash_?secret[\"']?\s*[:=]\s*[\"'][A-Za-z0-9]{16,}[\"']"), "a VNPay hash secret"),
@@ -199,6 +208,7 @@ def main():
     check_tasks()
     check_api()
     check_python()
+    check_library_index()
     check_secrets()
     for p in problems:
         print(p)

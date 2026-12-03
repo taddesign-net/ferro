@@ -1,0 +1,1150 @@
+{
+  "families": [
+    {
+      "category": "casework",
+      "host": "level",
+      "id": "standard/casework/base_cabinet",
+      "name": "Base Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACyklEQVR42u3dPY6rMBSG4ewsnReRPlWkbCESEgugyQ5mDSlTZRmshUkAE5sfYyDmHB9/x81c6TbvExDMSHYOBwwGg8FgMJxG3VSlbinHV3l1rhJE0PGvev2lhWDHv2yEpzqKjz+/Y1+jSziCO144gl+8UITxez4RhHXxQhC2xUeOsOyen195TAi/jo8KIVR8FO+L4eNP78UUYI/4rLpXV34A6rhXfPb5/HkBvOOfoeOvRjyrW2Cf+LsRz+gW2C/+Wsc3V8GdB8Ce8ar7+c4DgDaeGCBsfO4RTwjQxOfB4pVXPBlA85x/kceTAoS4+JfGEwIU1aO6/BRhTTwhwOUNUP4MYW088S3wG4Qt8QxuAY1QrELI6xfa9fGkAGX36TcI5UKEvHubXx9PDrAWYetlzwTgE2teCfpfboRvfPvb/IZ4UgDVLvtKcCP0P/nTxnhigEv9CZbGciEM47PN8cQARR1S9tYQQQWLZwkwjpAFiWcL0Ef4AISIZw1gIqhA8ewBNMJp88MuYoCy/X8AAAAApAEM3wSTAjBfdZIEKL0XAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABYsdptV8ckAfSeswPFUANk3Q6EBAEya/tFYgDXwd6ThADGt9gmAjC9vzgBAPfmauEA8zvLBQPMxbfvAU+RAL7xZIdpfs4QKQIBsI//Evgi+APMnSnAJH4pgh/A3OZqZvFLEOYBIo3vEJ5uBDdA5PH6mfBw7CKcBhAQbz4UiwmEcQAh8f23gjGEPkDmG3+L6OTwwgq2EUwA8zxYd/whpmnOl5xC0ABC46cRmhNEihagWULjbQR9rph9jMqlflIIjnch6OtCSY+fRhgHEBnvQlCDP3AK/zKtPoKyfuVN5JvETASVWrz9stQdq5X0twmmGo/BYDAYDLf5B18P+I7V2e3bAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 850.0,
+          "name": "300 × 600 × 850",
+          "width": 300.0
+        },
+        {
+          "height": 850.0,
+          "name": "450 × 600 × 850",
+          "width": 450.0
+        },
+        {
+          "height": 850.0,
+          "name": "600 × 600 × 850",
+          "width": 600.0
+        },
+        {
+          "height": 850.0,
+          "name": "750 × 600 × 850",
+          "width": 750.0
+        },
+        {
+          "height": 850.0,
+          "name": "900 × 600 × 850",
+          "width": 900.0
+        },
+        {
+          "height": 850.0,
+          "name": "1050 × 600 × 850",
+          "width": 1050.0
+        },
+        {
+          "height": 850.0,
+          "name": "1200 × 600 × 850",
+          "width": 1200.0
+        }
+      ],
+      "uid": "05e0a2e8-9ccc-8cef-a365-43829f615868",
+      "version": 1
+    },
+    {
+      "category": "casework",
+      "host": "level",
+      "id": "standard/casework/drawer_base",
+      "name": "Drawer Base",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADxElEQVR42u3du7HrIBAGYHd2Mopw7kgztOAZz7gAEndwa1B4IpfhWri2MDp6IFgktKBdUOD4/2QeXiR8OtVWW2211VZbbbmbuAotrpzD67u+aIYINvyzu/7xQhiHf44RfsUP+fCXd9in8yKO4A9PHAEWnihCXHhSCOJnXXgSCO/wv1vCTxCuh0JIFf6Q34TU4Q+FsFf4QyDsHb5oBKzwRSKY8He08EUh2PDPTFdWhNzhzXX/AOD/kMbu877w8n2hApQV/qFv+owHUGR4rC6Qa7SfDnvj8Of3J0oXMGWsZ1F3/hP+8b6QABrtquTlDo8IoPRLqywIvvCIAEI3ukVHCIVHBfhcmAiQ8KhdoP0Gx0CAhkceA159cIPQ6mYHhJjwGQD2Rbj3gWHhMwHMEVJ0hzXhMwJMEbaNCWvDZwZIgzANL8HRiwDYhrA1fCEAc4TwwGiqOVvDFwQQMzukC18YAARhGF72M/6DDoAPIX34QgHcCHuELxjg1Q+Gf4ul9OELB3j1d7/pANKHzw6gtOruLwRBdF3gkfzKCCC+PbsBIXziS3oAHwIYgtnEIAgARSAIYCc78V3/370IJAGG47yd6xVNAP8X3CIIugDNYGUXmvHJdgEViMhiFmhXIxAaBNchEJsF4hEIToNxCETXAXAEsgshKAJhABgCcYAwAgOAYfFDcQVYRmAE4EZgBjBHYAgwLJooijVBc4fhu4aCYk3w4i2CsCiKXoAIBAGaSVXYj0ByEGxHCOY0iJZqTdA/xDU9BdmqsP8LruhXhRsNQVCUx4AWgMBgEFQrEUjNAmsQyE2DsQiEd4cV56owHIH0z2EIAvl6QAiBRUHEh8CmIqQWniRgVRJzIbCrCU4RWBZFhwhsq8LDB6iIAajgg1PTypHcI37uqvAl2/MBEvH8CO+jsjCEtADy+/qF0KdTNgAV9bRwOgA5eLUyK4AbYd+aoJy8V4oG4Lu3StvnSPctikrHS7VYAN0ZMuEHZfcDkAtvFCMBQBHULmOA9LxOjQgAQ0g7C4TeJb9hA2xBiAUIhz/nOpHcbpPEIcQAFBx+uk0CR4ACFB5+vCpov3uCbSKAA4S3W6VqtjG69bW5g4QfDoRxCD6AQ4Vfi7AEcMjwaxBcAPb8iNviEuhc/p9vLCGoAEDo8AyZ58DUVIuj+Q7BEIBUeCiCBSAZHoIguh5NOHwIwZ5IKCmHnyLMz5pQTgBS4Zdnh5cTgGR43xQpuYR3jwl/ANKcDM/jH8b+EAyA5PC/Ym4EYRa33MKPELiGr6222mqrrbYy2n/rTcKtajBYIQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 850.0,
+          "name": "450 × 600 × 850",
+          "width": 450.0
+        },
+        {
+          "height": 850.0,
+          "name": "600 × 600 × 850",
+          "width": 600.0
+        },
+        {
+          "height": 850.0,
+          "name": "900 × 600 × 850",
+          "width": 900.0
+        }
+      ],
+      "uid": "d7de7252-624a-82e2-b900-c4979ff973f9",
+      "version": 1
+    },
+    {
+      "category": "casework",
+      "host": "level",
+      "id": "standard/casework/sink_base",
+      "name": "Sink Base",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADRklEQVR42u3dzW2DMBjG8WyWm4fIvSckVkBCygBcukFn4MgpY2QWGj7MV4ixHez3tf04l0hVpf5/jQmkxr1cMDAwMDAwMNwPUYhWFAnH/7T3VrQJIgzxf+2jfySFIK6iWcY/UkL4FC8ff6+vRYtwFB81gm58lNPBND4qBNv4KBC+jQ8aYYi/fx0/IwR0YJTxj5MfQbw7uIoPAsF1PGsEX/EsEV6XNV7jtwjiSn01TxC/QWhIEKjjSRG4xBMh8IonQOgAfk47ywsQQbTPtkoZoXsFVCMCx8ngHEGM6bwRxutIFwjdFHimjDAAJIwwAySKsAZIEOEdIDiEwgHAFiFj+xbZ/YyOANYINTuE4fwgdwuwRKgZIcj4Xx8AM0LGAmEdL/wAcEHYxnfPvAFQI+zF//oG2EPwcR15n5LX8SQAvhFU8QQAWf9D1K9nwgPCUTwBgJjODITjV4JOPBFAPgG4mg668cQA9TQdhpPlcxBM4okB5unwnE6Wv0MwjWcAkE8AawTzj1q7+FtbGsWzA7BFsI1nCbBEqDSmg4wvLeLZAswIQnlMmONv/TPTeNYARwfGbXxpEU98InQMsI9wPy2eAKDq5/XTAGCLUJ0YT3YxZAqwRhCnxTMAuGkDLA+MZ8UTA1SL80ATBNvjPTsA++/MAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wDZ+OfuRAGGu8dtEKIBsEWICsAGIToAeR+xLkKUAHLxc6ax8CFKgPrtdrm0AJrlBDhCiBBAbqKkhxAlwIhQ6CBEC7D3priHwAGgX17dXFwNNQI1QN4vt3P0+9dBoAMox/jS3QRQI2TjIkkKgO0iWy8A7wj1iOAXYG+FsTcAvQOjO4BPy6u9AkiEOdsOwRRAtbbcO8A7gvl0MAFQxZc+3gVcIOgCHMcTb8Rpi6ADwD7+G4QjgGDibRFUAENgHk68DcInABm/f+J7C2Av6mL/ZmodAHW8CG03cjXCFiCaeF2EJUB08ToIEiDa+CME0R/SIo9XIcj9Z/LY4z8hVOPmCnkK8VuEenEbdp5K/P6H7jNAfsbOkOEhVPNuMQ3p/xWgQhg+000ufoWQajwGBgYGBoav8Q++r0FkGyOuUwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 850.0,
+          "name": "900 × 600 × 850",
+          "width": 900.0
+        },
+        {
+          "height": 850.0,
+          "name": "1200 × 600 × 850",
+          "width": 1200.0
+        }
+      ],
+      "uid": "dff1d148-8f25-85c7-8f0a-ec98e05546ff",
+      "version": 1
+    },
+    {
+      "category": "casework",
+      "host": "level",
+      "id": "standard/casework/tall_cabinet",
+      "name": "Tall Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAB+0lEQVR42u3dS66CMBSAYXfmrItw7oiELZCYsIBO2IFrYMjIZbiW3mIxPG6LiCb39pz/dOL0/4iAhsfhwDAMwzDM342pjDOV5nhXu7NTiODjuz7+9ljXAcEcVW3522wNCJ1whHi8EoT1eOEI2+KFIrwXLwxhX/y46gdCxvFnvyVvn+X7pTi+dE2OAGG71V+Ib3IFKNxehHl8tgB31+5A6ONPs/iMAe5vIoT4yyI+c4CtCOl4AQCvENbjhQDEEa4b4gUBLBHOm+KFAUwRtsULBOiXXRzpAQAAAAAAAAAAAAAAAAAAAJAB0PpI1QD9sgAAAAAAAAAAAAAAqDwVbvkxpBrAagdQvw8IkSkENfuAFIKqnWAMQd1RYImgcic4RVB7FHgiqD4M2uEyKdXnAQUnQgAAAAAAAMj+P8DyjxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8HJd3EkvQIjP88Haq3cNbgEI8Zk+WNsDdOaDy+TG+CZXAE9wXENIA8zjG/8pU4AHQpW6XjQOUEbis34Bj6mK4Rmy9iVAubiLJPv46dfgidAmAETGxxGKAWEEEB2fRggAKuLjCObXnWOi45cI1iP0q5zGd0petxYQwtegHON1vGRtjmDCmb62+BmC1niGYRiG+Q/zA1gEhqUy2UlRAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2100.0,
+          "name": "450 × 600 × 2100",
+          "width": 450.0
+        },
+        {
+          "height": 2100.0,
+          "name": "600 × 600 × 2100",
+          "width": 600.0
+        }
+      ],
+      "uid": "c6202240-347c-8c05-8e5f-d33793717bda",
+      "version": 1
+    },
+    {
+      "category": "casework",
+      "host": "level",
+      "id": "standard/casework/wall_cabinet",
+      "name": "Wall Cabinet",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACQklEQVR42u3dQa6CMBDGcW/mjkO4d0XSK5iQeAA23MAzuHwrj+FZ+qCFBwgiIOVN2/9MXLn6fmoRE2cOB4qiKIqi/q+SS6KTS8Thz/qqEx0hgg1/0w/TUSEkx374R0wIZfifsfBN38rngkX4FD5ohLnhg0RYGj4ohLXhg0D4NrzXCFuF9/ISacNfNwvv1TuhCf9w1KIRXIcXjbBX+BeEY5Th/+LLeBeY+/kNz/t54U8600oCgI1vL1LuEdrwRdlCAFKdGgLXCDa8qsMLAsj1U9914hShCV/0WhBA1bkjhPHwAgFcILwPLxRgS4Tp8IIBnuZM+O5gbE77YrIFA/QRznr5b0GnzmnvKUAXofnmdl18qfMcYAnC58+8pwDDj8MQYXl4zwBahPMAYV14DwHGEdaG9xSgi2AJ1ob3GKBFOJWPIk6AqqtXHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAxALcy44WwP4FqupIAfI6fsQAqYkSMUAOAAAAAAAAAAAAAAAAOwFkZv6EgJGaLUC2G0AdXsZQ1WqiZHMznO4AoCSFrwnMSNVkhx9ElNzp0hYhdwig5I/WXoowH0D5M1d8CcI8AOXf3pG5CJ8BlL9LVyxCOnkwTgNk8k77rRHeAwQQfg7COIAKb9fQO4QhgAp30dIYQh9Ahb9l6hWhBVDx7BmzW8YsggVQMW6a695ARbtrMOo1ixRFURQlo34BsHqSKFGZ6IIAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 700.0,
+          "name": "300 × 350 × 700",
+          "width": 300.0
+        },
+        {
+          "height": 700.0,
+          "name": "450 × 350 × 700",
+          "width": 450.0
+        },
+        {
+          "height": 700.0,
+          "name": "600 × 350 × 700",
+          "width": 600.0
+        },
+        {
+          "height": 700.0,
+          "name": "750 × 350 × 700",
+          "width": 750.0
+        },
+        {
+          "height": 700.0,
+          "name": "900 × 350 × 700",
+          "width": 900.0
+        },
+        {
+          "height": 700.0,
+          "name": "1050 × 350 × 700",
+          "width": 1050.0
+        },
+        {
+          "height": 700.0,
+          "name": "1200 × 350 × 700",
+          "width": 1200.0
+        }
+      ],
+      "uid": "1a15f608-1c2e-82a4-83a4-32a8fb9b25e5",
+      "version": 1
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "standard/doors/basic_door",
+      "name": "Basic Door",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABtklEQVR42u3dzW3CQBCGYTrjNkVw52QpLSBFooC90AE1+MgpZbiWidf/GEzsRImU+d5vKphH412tZHt3O0IIIYT8VuxkbifN1ve5+aOf3VwSIbd99o+mJBHMk+cJuKoimFd1zRGOOggZIE9BOUO4qiC0ALkKTYQeoKwB8iRUagg9QF4J7hHG3SE0whRAEmEOsAbB9sEBRoR+YXxAuIVBWAKQQXgFIIHwFUB4hDUAoRHWAswRiicI4QFahNQhlANCd4J0CYBqOD2OCOZvftECmCJY3fxFESBX0TAIAyQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCAJRNy8IAqXsxPg0YchNgsxJcA5I6wPRbAXYBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4N8AlOIAt/HH2pIA3RULub6BEAJgQrEZIRjAdoSAANsQggKsRwgMMCIkXYAewRYRBABeI4gALCMIATxHEAN4RBAEuEcQBehOEDeL8GfpnyK0AO9+UAToH4ZDvLtnNhJoXtVICCGE/E0+AT/pEU7Qn9czAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2100.0,
+          "name": "900 × 2100",
+          "width": 900.0
+        },
+        {
+          "height": 2200.0,
+          "name": "700 × 2200",
+          "width": 700.0
+        },
+        {
+          "height": 2200.0,
+          "name": "800 × 2200",
+          "width": 800.0
+        },
+        {
+          "height": 2200.0,
+          "name": "900 × 2200",
+          "width": 900.0
+        }
+      ],
+      "uid": "f5c239c6-02ae-861f-ba90-564075bb4bd4",
+      "version": 5
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "standard/doors/double_swing_door",
+      "name": "Double Swing Door",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAB9ElEQVR42u3dO47CMBSFYXZGdxcx/VSRZguRkFiAG3bAGlJSsQzW4omJLSeTF4+hiM9/LFCKNP6Uh21uwm5HCCGEkP+O1eatVu68P/rwLYgQuv/tz/7aNkkEqytfeWEEq51vvBsgnNstGYQA4NruVqoICcBUERJAOBGqiOCUEDLArW0JodFBGAIIIowBVhEuti8eQAhhHkAEYRlgjBBmDUUhrAMUjvAYQGguDpYKQ3gOoInD5oIQngPIW2OE4zYRXgGYQ7huEeFVgGIQ3gGYR9jQosq7APn+kOaT3ZrSlxLAEMH8wZ/8jxpA2iN8TqoAt7iYAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADANgBCyVOo/5IF6D9K5WLX5I4A6zXJa0BGqOJeTu8i2Nyr//IpIX0XSE8MSAPYwt4C4wCnDtBdExgJAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALBBAIuvyhMFaAn2drm31eKHQgEGEIs/fBYOkBGmSyAkAJYQZADmEKQAphDkAP4iSAL0ESpVgIxgCwVyhQOs3SIlAB5BKB4gItTzgyUBgP4kqtEFmEYQAxgjCAJkBKcLkBDSYxWSAAmhAzhs583SnzgORP+4r0eg2nlCCCHkk/kFSwCjglUnNeIAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1200 × 2200",
+          "width": 1200.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1400 × 2200",
+          "width": 1400.0
+        },
+        {
+          "height": 2400.0,
+          "name": "1600 × 2400",
+          "width": 1600.0
+        }
+      ],
+      "uid": "60df3513-9ab8-84f7-8113-32e2c6dcb30d",
+      "version": 1
+    },
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "standard/doors/sliding_door",
+      "name": "Sliding Door",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACBElEQVR42u3dO47CMBSFYXZG50XQU0ViC5GQZgFpZgesISUVy2AtHufBxETkBUGK7/mPi6Rx4U83jp3C2e0IIYQQskbc3l1D2+sO3h/9j3deEsHl1fAv/haaJILLM5/5HoJ3uRBAEQAKXYQKoBquLEIDUPhCFeEBcA9NEiEGkEToA3QIZX01j/AK4IHwmBtMIwwBDCFcwp0phDEACYQpAPMIcwBMI8wF6CO4MCWaQFgCMIWQ5D5yKcAEQnqb6XcA7qHHwQrCuwCn0KesF8yJI3wCUN0lj/ApQPIIawA8I2RpIawFECOUKSGsCTCEsOnvzWsDdAjZ0+Nw2+qK8RsAryrhuNVvCd8C6E+MB38OfcQAYoST/9UEuNcVAAAAAAAAAAAAAAAAAAAAAAAAmwQoFiGYA2gaAAAAAAAAAAAAAAAAAKAGkNWN7TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAZoDNWUB6pOFc7ewCkwBxJVQ6AIsQzAKMB/BMECLcB1HMA7QTo0jCAIA4wgiAMMIQgAxQqkK0CFkLYIgwDOCKECH4LxbcBSrKYD/3cPsHYRBgGXrRtMAcxDMA0whSACMrRtlAIYQpABeIcgB9BEkAeJ1Y6YKEFeCLEDzimwAztWB7JoArj5XVPR3fi2B7g8dCSGEkPXzB4wjfERBpTwuAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1600 × 2200",
+          "width": 1600.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1800 × 2200",
+          "width": 1800.0
+        },
+        {
+          "height": 2200.0,
+          "name": "2400 × 2200",
+          "width": 2400.0
+        }
+      ],
+      "uid": "37551889-c989-85ab-b4aa-fd9649a572d7",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/bed",
+      "name": "Bed",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEG0lEQVR42u3cS27DIBAG4N6sOw6RfVaRuEKkSjkAG98gZ8iyqxyjZ3Hj2I5fGM/gAQ8wg1SpUhvl/5wAxthfX1JSUlJSUlJSUlJSUlJSbEp9q19Vq2up8a+qPte3WtWFIjQADcG9VAR1NfWjNuUiNAB/71YowgBQKMIUoECEJUBhCHaAMcL99TNjhHWAQhDcAAPCLVeEbYAeQeWJAAPIGAEOkCkCDiBDBDyABeFXfRcGkBGCP0AmCPsAEkfoFsPqvQQNwiU1BHVtwt/qZ3fCsx/hkQ5CuwzWhO8bNcKboE4k/IBwJkTQHAHWw/ftToJgXvErbgDb4ekQ2AHAw9Mg8ANAxt+LwBCgn6zEQWAIMJ6xhUdgCuCL0E1sEAiMAbAIffhhYdSkBfCa7b9HgMtreoJFGIfHfR2YALSnOsOxwyDYwsMRGAAM4adve47Qz92fi/MCe3gYwsEAy/BwBEj4OcKDE8B6+OkRtiPAw7tJDwKAhHchmC6+3zxh/GoHAGDCryGY9+/9osYehMgA7VB3Rr/pOYLpurX263D2RogK4HPk1xDMqF/3Q2i70GgAFOHnQ59ZdIzQ129e4VT/xAKgDO9aEoMhtOGb0FUMgBDhXYujboT+yFddCwwQMjweYR6+BWhGkiAAMcLDEWzh9WcyRQ4QM/w2grKE//lE19QAbfhb1PDuCyZqEf70Oe4VLUAf/nlgWyKo1fCkABzC209/1SfqPDwZAKfwSwQ16vCm4UkAOIZfLpDaw+8G4By+b+fRvI8UYLhiz7fZRv/KMhyiAfBX73iGP/lMhPIK3/yVhgPkF77tBUAArw4vw/AYANZH/+4ZHgVgrBcmuIz2fuGRANPtZamE1ytnhJ4AfztWYvmF9wQ4HoEq/A6A4xAw4bUz+m6A+Ai4I1+BGhTg12zstgyNQPmxnwNs7hTd3nUTFqENr8nDN+0E2SytPsuLbgQTAKEPXwUIr6E7xdVkjdUAbl28Mw//Aw8/3rn1AH4SKL4OmPAaGf6EvUdAWVfbwyHgwldhwy/37oVFYBfeBhAK4cYx/BrA0O/TINwAsQ4J7wIYb1jaMzpsh5+u4EUNvw0wRrhYduK5EdiHhwFMEaCfhODhqW6WVsg7M2Ffh9BHPtgWdhqEi/N8jcHHfn4u8CBGMKvRmIUfrgLSItgBGIanQnhsAjAOT4Mw/b8pwLBw7dfbR7z5mQphAHCt2kcc6mIjtAAJhqdCaIbBZMNPrxn6IiQffi9CFuH9EQyqv9cpPCsQhwAH0Ck9KBGOYIAXrhJ8SiQMYRtAp/yIzG0EN4DO4fmg7bYagwbQOT0cdR3BDqBzfDKsHWEJ0F2syvOJsEuEKYBO/Ul/eIQBoIjwS4QWoKjwU4RLvHUctgilhpeSkpKSkpKSkpKSkpJiWv+YS7lxPuEURwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 1000.0,
+          "name": "1200 × 2000",
+          "width": 1200.0
+        },
+        {
+          "height": 1000.0,
+          "name": "1600 × 2000",
+          "width": 1600.0
+        },
+        {
+          "height": 1000.0,
+          "name": "1800 × 2000",
+          "width": 1800.0
+        }
+      ],
+      "uid": "318899dc-cd50-8cf6-8e69-84e830eb783c",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/bookcase",
+      "name": "Bookcase",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADEUlEQVR42u3dvW3DMBAF4GzmzkO4d2WAKwgQoAHUeAPPkFKVx9AsjAT9WLTI458V+N7xBKRIEeR9iWXymU5+fsqUKVOmTJkyx8/5dO6Gq5IbXq9XJTT8VT90IwvBDP+cLyEI9vBCEOjwL4QrIkJY+OV6YCHEhQdDSAsPhJAeHgRhAWiSAZgjbFZ6MhHGb7nWF7kI47d7Hy6xCAvAUQjnEyOAgxC6r0Z4BxCHYAM4CoEVwKcQ1vjDxQ4gF2HdPGs1fCWmAOOlEhZLZvg7d4BW/+pbMMI+PGuA6eff6j4IwR6eLYAyStEJoXUiuMOzBFDWUnRE6C0IdHhmAPUuvA/BF54RwPS0R5eiNgQ6PBMAf3hzebNFUN7nki8HCA+/Rxg/sgaID/++0GUOkFuKCgd4IgDk7fhA7gHpCOwBcre9EAA5CDAAqQhQACkIcACxCJAAMQiwAKEI0AAhpagAALoUhQcYHwQ9UYpCAyy//rchvgsBFkBtYjYbhPdSFBJAWR7tLoTxs1AAinjSsyMAAaiAtZ8NAQJARWyBtggQ9wCVUIwtrxCwB1AZrWCD0QrnHYKBKEVzemGYVjgVAeAmqLIQQFaC6QhAS+E0BLC9QDwC4GYoDgF0OxyOAFyIqLUSpRDAK7HaiyCiFb5p99urRABQ50RFPAR6ohcGBliOT13JXhgUYArfGOfB7AiAAGb4pxcBqhW2h6cRYADo8C4EEICw8DYEiELkktAMLggQlVje2+JKK4xQijZyAXLfHwpwE6w39UcjtRW+JyNALYVTEOD2ArG9MPARmTAE8ENSfgQRx+QoBBEHJSkEEaVoSyCIKUVdCEJK0daJAF6KPnYFyDuCyFJ0iwAGEF6Kxvz1ANhStMVphUWXonUpRUspKrYU7YSXouZ/EWgkAuQjAADMCJXAUnTHUAkrRX0ID4kAJgJ4KfoJBFiAUIQQAMUVIASBBphfd+y+/o9spyO4AeZzxtzD+xDsAGDhKYQ9AGh4F4IJAB7ehvACALnhxSOMpaiQnzyFIC78BqETG75MmTJlypT57/kDCcY/nlS6ri8AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 1200.0,
+          "name": "600 × 300 × 1200",
+          "width": 600.0
+        },
+        {
+          "height": 1800.0,
+          "name": "800 × 300 × 1800",
+          "width": 800.0
+        },
+        {
+          "height": 2000.0,
+          "name": "1000 × 350 × 2000",
+          "width": 1000.0
+        }
+      ],
+      "uid": "b82922ce-c1ef-8527-aa42-d4441539f1dc",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/desk",
+      "name": "Desk",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAC30lEQVR42u3cO3LCMBSF4eyMTotwn4oZb8EznmEBNOyANaSkYl1OQDgW5iVb0tW5j+siZfg/iCeWjL++bGxsbGxsbHKP69zgOsXx38NucINCBB9/HM7XQxWC27hTGH/WhPAqfkL4lovwKX48jhIRYuNFIiyNF4WwNl4EQmo8awQfv0uOZ4kwxp8zHyOC2yiMnyGcIBFKx0MjUMVDIlDHQyFcr+YrxEMg1I6vivD3sYeIr4Zwv5yhEMF122E/4CHcllXKI/i//71eBNft/QKWVgQPcBjaAAHppFgcYQQ4aEUIAVQizAHUITwDYIKQZ1nlFYBHaOQjvAO4HL10hE8A4hFiAO4RtrIQYgFChB9JCEsARCIsBRCHsAZgQtjCnhOit1/WAuAjRO5BpQDgI0QQpAI8QzgCnQsaCoBHhNrLKj6+9Vc0NAA4CHfxdJ+A/2vI02V3qRbCfXzrXxExQDdusVEj7K7vdxh/qAUw7TNSIfj4fhZfFWBadC+NEMZffr5/RcQApRHCj/1jPAhAKYQxvnkZDwQwIfxk2H45RsaDAeRB8P/hx8UDAqQhLI0HBQjPCfEIa+KBAZbtS6+NBweIQ0iJZwDwHiE1ngnAHMEvq+SIZwTwiHD5j75PjGcGECK4W3ybFM8Q4PqKTu7hmo4NQJMDgPYtyffr2kw3LjAE6LPFMwTwJ6uc9+0wAsgfzwigTDwTgHLxDADKxoMDlI8HBqCJBwW4xRN92xMMgDYeDIA+HgigTjwIQL14AIC68ZUBxvi63+OtBFD/na8GsPV30sA81YF8kQ7tIWh4q5QGYAAGYAAGYAAGYAAGYAAGYAAGYAAGYACsABrNAP4bRNBPLi0H0PJ9wHs6QMv76fZpAC3us2rLAwiIXw8gJH4dgKD45QDC4pcA9BLjYwHobtkCBBAd/wlAfPw7ABXxrwDUxD8DUBU/B1AXHwL0UDfukAI4sLuW6hBojbexsbGxsSk5v0pBe7c11aQMAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 750.0,
+          "name": "1200 × 600",
+          "width": 1200.0
+        },
+        {
+          "height": 750.0,
+          "name": "1400 × 700",
+          "width": 1400.0
+        },
+        {
+          "height": 750.0,
+          "name": "1600 × 800",
+          "width": 1600.0
+        }
+      ],
+      "uid": "db18895a-5544-83af-bbd6-89a608396210",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/dining_table",
+      "name": "Dining Table",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADB0lEQVR42u3cy42DMBQF0HSWnYvIflZItGBppBTAZjpIDbPMaspILQzGOHb4BHD8eQ/fh6JIWSS5BwO2+ZxOKBQKhUKhUCgUKlaJs7iLtnvJYsNf27/uJdQiiwv/1YU3S0EIJvzNiV8MwnL4AhDWwx8YYXv4AyKYvf328AdCsIc63+XWtRumCJ+HZ4wQLjxDhPDhGSHEC88AQUi1z44ZnjBCuvAjhLs4FxieEEK+8AQQ8ofPiEAnfAYEeuETIqjwXx7DmkMg0A8fFYFqs18ZTIdDEG3VcmkBURAUwG/JCHqY03RL8QhVz1AuQt8LUJtDoQhCNsO+gDWC/2BaATy6pf+SEhEsQKEtwQVQ78UhjAHmEK5HRnD3ASqyRWgcBJbd5nYnwHd7GSE8mCKo+Jf9AD/dUk9aAi8EPW68dCuz9gaQpn/IDeE1/Obu0RTA7SRzQfAMvwwwIEgOCKPwe3sCywB2rDBFEMMAKjfCa/jhPSzAGkKVDWGy5t8k+BDgPcJvBgQTvu4PdwYhKgAdBB2+HvotKrw5gEcHyI8wHz4pQD6E5fCmA5cMwM4kNYkQ1sKr1ZEYYBvCLWp4/Yn5BxkA5hF0+CbIpPt1LfxdddeyAsRD0ENaE752Gr0NHyBBCIDwCFvDEwIw5xs/R9gTnhyA3Q36IewNTxDg0f9xHwSf8EQB1DddFhCq2bORJny9MzxhADu3NI9gJ91teDEfXr6f3iAM4J6FfixMuq+Fj54g9FGgec4vv8wtLSKI5W1eJkkQEsD0Bua22TGC2hNUzxYgPMOTAxgQzu8vytAATd8S9O8Kz/AkAbZemeL+rvAMzxBg3BIMgPigE84OYPq7G8/iAAAAAAAAAAAAAAAAAAAAAEA4AD0uE+Yca2kAzixO0ju4CQEMI3SZ9vZ1YgDpCwAAAAAAAAAAAAAgBECVpTNPBsBcuSp4PawvJMBzRMPq+XSBAdgVAAAAAAAAAAAAAAAAAAAAAACgTIDqCfBdJMDZ3F2gb4k5lVjDeWkKj9NGoVAoFAqFQqGOW/+TsOI4Lu8ExQAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 750.0,
+          "name": "1200 × 800",
+          "width": 1200.0
+        },
+        {
+          "height": 750.0,
+          "name": "1600 × 900",
+          "width": 1600.0
+        },
+        {
+          "height": 750.0,
+          "name": "2000 × 1000",
+          "width": 2000.0
+        }
+      ],
+      "uid": "99007ccc-9bde-8734-a677-5362bb665b97",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/sofa",
+      "name": "Sofa",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEG0lEQVR42u3czY3zIBAG4O0sN4rIPadItBBpJQrgkg5SQ457ShmphY3jOP7DwOAZDGbGh0/6pN34fTaxYUz4+eHi4uLi4uLi4uLi4iIucRAXcag3/J8wJyPM699DpeFv5vE6VF0I77f9N3x3VIIw/stPj90j2P7yVSGIy9n4Cb4Ilx0CaPM0OhzB7AyhBXjWi9AD9AiqJoQxQIcg6kGYA1SGYAeoBqEZBSwB7ByhG/+dnAA7RRgOfpUXIBzh1s4jL8WEfwQD7ATBNu0JBygcYWnOBwNojrs5l4bgmvDCAQpD8M/2zxEAhSD4wx9fh44EgCMk7SiEhP81VyNXAYAR0rRV2vDKMWRpw19RADJDgITHAxgi3LZDgIbHBegRTlsgxITHB9gIITb89fW/RyPQCZIiuMK3L+AOrz7zuCIR4sPLT/jxZHYbhMihUtPKiA1v/8ktELozPcIA8MOPfzoNwvBMJRBgIcS68PTvhP7Jw/RMwQDzkRdO+DQfh+aQk+EYEGA8/MQNT48gbOcIBxiKYoenRUAEaNtUkiQ8HUICABn0oBOCgHl3IAbADo9/iyQEoAqPi0AEQB0eD4EAIFX4HkG826n3PADShu/uC+2FMQaBAADjdgcLP/w4QBGsAH8rAHRgUxI3/CMaQVj6EqBny3OA8M4sbvg4BGEdrKnwvoAdgA5BAR6JhiCIxZFqYHNkCjB+UVwEBbzChCAI5zC9fUUgQPOiGtyjxw4f9k5wXbS7eS0QQH9/rQY3JXHD+xBCwjfz2giAJyKCQrmxThFCw1/jATAQFOqookOAhF8JsAZBBS2UhR4nb/j5dH4lQAyCIhlQq4jwSAAQBLrwS7/VFR4RwI9wyzA8MsASgv6Mv/MLTwBgR3gSAGCEJwKwIYiVgyWa8IQAUwSB1lJRnvsLJDwxQD970Eag9JWwwycA6O8F51XNtfaNjR0+EUCPoKMQ6MInBIhHoAyfGGCIcA/+At3SABcj/AYAw2vCPWj2bluhgBV+IwAYwnSFAmb4IIDhSWqCtZ4+hPkKBbzwIQDv5XHdSWqitZ4uBOF50EEMMEbQBMtYfAgZAPQIggTAjZAJwPzjkA4hG4BtEDIDSI+QIUBahEwBPggXWgSd10VweTk1HcIzfwBqhCIAKBGKAaBCKAqAAqE4AGyEIgH6L9vozAF+6QCwEOgAPovmqL9uvxaBBiBReAwEfIDE4dci4AJsFH4NAh7AxuFjEXAAZF67T0EQ1gPIPLfeajsKmhhA5r3vWAhCPIAsY9M1H0IcgCxr2z0XAhxAlrnx4hICDEAWvuukBSEcQO5j89UO4Q4CkPvag3jYdPcDyH3uR94huAHkvneknz9+EfWEtyOIusLPEUR94acrFKoMP3oaWWt4Li4uLi4uLi4uLi7S+gc0CUwugcMr+wAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "height": 850.0,
+          "name": "1500 × 850",
+          "width": 1500.0
+        },
+        {
+          "height": 850.0,
+          "name": "2100 × 850",
+          "width": 2100.0
+        }
+      ],
+      "uid": "dbb605ab-d544-83af-bbd6-89d69454cade",
+      "version": 1
+    },
+    {
+      "category": "furniture",
+      "host": "level",
+      "id": "standard/furniture/wardrobe",
+      "name": "Wardrobe",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAB/UlEQVR42u3dT46CMBzFcW/GroeYvSsSr0BiMgdgww3mDCxdcQzPUmGw4Y9YEJ0J/N73devC94GWpBJ7OBBCCCHk7+My512mXN5/+6MXRAjlq9/xo4UwLF8NES4uMV/+WJetJodxhHh54wjLyhtFeK28MYR15Y0guKRZ7deWN4DQPu4eH3gyCC7Lfe6FERqAaz1kEQKALEIfQBJhDCCHMAXQRzhaf0Q+A5BBiAF8FqGqp9QGEeYAPomwyS2VJQDX+mu/i9CW/6rHTgHeuRNC+bMv/GnPAGsQ+uULCwDNKH26CGFc3gzAEoRQvhgNMwAxhKkrbxJgCiFW3iTAECFe3ixAhxAvbxqg/dRppj4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABsHCD3pTJAfn85Qh7A+VQdwAEAAAAAAAAAAAAAAAAAAAAgA1DeN0RkAUI1eQA2RQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAGQigMk7tL8+CULsAzBOMA8ggBAHEEE4DmCEECHkPpSFeARQRBgiCAK0CG43nQQA5heE9YBnJt/FN3rOTVLEGIA9/L7PotiDuEZQLjyJk4jiSFMAez6tn8VYQxgsnwMoQ8Q5vzBcmqErI8QAEwseK9sqQSEBkCs/BChfZ/UyGq/DkH2WEZCCCHkf3MD6kqK2LgnLrQAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 2200.0,
+          "name": "1200 × 600 × 2200",
+          "width": 1200.0
+        },
+        {
+          "height": 2200.0,
+          "name": "1600 × 600 × 2200",
+          "width": 1600.0
+        },
+        {
+          "height": 2200.0,
+          "name": "2000 × 600 × 2200",
+          "width": 2000.0
+        }
+      ],
+      "uid": "a973e480-6cef-8561-a923-7f63eed564f5",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/cable_tray/cap",
+      "name": "Ferro Cable Tray Cap",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACpElEQVR42u3cy43qQBCFYTJj5yDYzwrJKVhCIgA2ZEAMs2Q1YUwsPW0eAjN+tO2uqlPVdTqB+3+a63vtwWw2Pp/P5/P5fD6fz+fz+Xw+Xau2VVM15cZfq/AVTxUiw7bI+Ev4iedyR7gWFX+8pb/OA6EpMr4QhPF44whp8Z8IRi6M8+I/EK7KEZbFG0GIP8Ir4pUjxPiwPl4pQt74T4Qi49tzbPPjKTi+DmdcAI74MyoAVzwkAGc8HAB3PBRAG/+8m+eKhwGgjd8NxkMAUMcfRuLFAaTjRQEQ4sUAUOIFALrPbqXjmQHw4hkB6OLvN7XL4pkAcOMZALDjiQHw4wkBdMQTAeiJJwB4PrXXEZ8ZYN2vLCTiMwJQx9ck8ZkA6OPPhGclgO74lQD641cA2IhfCED37JY7fgEA5YNr/viZABJP7WEAbMYnAtiNTwCwHZ8CEChubVDikwC+wz7kvLlFik8C+I0nFwJafDJADgTE+HP88yQDrEE4kt3Nr42f/AxxF2AJguL4foA7wikJQXn8MMD9jCMYiJ8CGEYwEp8C0J7uNcFQfCrA68IIHL/0Y9FpAE8EY/HzANrrQW0rXjNAnettAI0Adc5XIbQB1LnfA9EDcMgfrwfgEP/9IXoDCB+AMB4fgDgeG4AhHheAKR4TgDEeD4A5HgtAIB4H4BEv8RUI8gCC8fIAwvGyAADxcgAg8TIAQPH8AIuf3VoAAIznAwCN5wEAjqcHAI9/fkSGBkBB/A3gWoV9IkI6gJL4949FpyCkAaiKn4cwDfB4cK3zi+2mEcYBajvf5DaEMAxgIv4NoelH6AcwFf/G0IPwH8Bo/BBCF8B4fB/CC6CQ+M//LJ1urzfuyop/vzA+Tmnxnb8OTbHxPp/P5/P5fD6fz+fz+Xx69wcnE+g3Feu69AAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8a6ec80c-803b-85c5-93d2-ad36b3ff85c2",
+      "version": 2
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/cable_tray/cross",
+      "name": "Ferro Cable Tray Cross",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAD7UlEQVR42u3czXGrMBQF4HSW3S3C+7dixi14xjMqQBt3QA1ZZuUyUgsPG8sI0M/VD0Lgc9hmeD7fs4l0wfn6QhAEQRAEQRAEQRAEQRAEQRAEQRAESQhdqKNLXWcqD9ClvvQ8Z9kIQHY/XZPw8ofyp+7anfcK8NcfcQhj+Vt/7BogHGFa/hAAwyEZCEP587v6oQB8CObyBwOwIdjLHxBgjuAuf1AADcFT/sAAj6P5dIDHu2B4J+i/9j4MYPw42BA+AMCN8CEAdoQdAtA3/TYRAGaEU0e/9L2r8tT964/HBS4cYIrQ/++/zrULBFW+7e790b4QfoIB9HWC0M61OkK/KrvkKa+O4YU3FgQXwIgwBU1B8PaLnb+Yy/sRfADjZjodQU2XPABN8ADDXd6NwAHIgaBmDCc/gAwaYPDK2xG4ACkI+oDlzAMY/jnfACOsvBkhBCAGQe00r+OKggvgHmDElV8ihAKEIJi22cEAJoS08lMEigDgINhmDFEAOkKe8iOCeJ5XJiAs1wmuAUs0gL4wuWc+8iHcvQOWJIARQVSK4B+uJAPoC9S2QgTGbCkFQG1RaLZErQOBGAgJAPomlQzr9O0RiPFOiASY79DJslnZFoEYH4cIANOMhhw7tu0QiHFNCASQ3XQhaQaoBYEWF0a5QGAAqHW6dHyWiLF3L4/gelWPHtfn5dsDoD2T4biaEnOAURaBGPegGJt8/526W9AUJz/CTzAA9+b86yPgW0zcgqc4uRHMAzZizaC91wB//VvUFGd9BGKO4YsBrIuwHLBVCbAmwnzAVi1AKYSqAUogFAM4Zxxg5EWQ6wMMd+rEa563P4QkgPPkDdzuEiESYFhFLz+9qQi0IoJ5sRQBYCufiqCtzwsiBAL4ysfu3ccZw7C2b4ohBADwy4chTAcs6udLITABwsvzEJbTJf1nSyAwAE7R5d0I5gGL7efWQmg4E6Eca7Upgn265BrCroPgA7jkG2YoBNeMwfdxEdnrs2dC+d4HZ+euQha4ERdQPh9Cy7pVxf2t0ZYsnwdB9BdTzr6S90y5KF0+HUEwN9a8B2rFFuXTELYEyFg+HmErgBXKxyFsAbBi+XAEDsDV8RBtKECB8mEIPgB1p44YCD6AguX5j8q5AN7lta/NNc5nyoWv/BaP0isEEQQwLT99V9mfKReO2yObfo9gQDAtV00A5vJ+BGk8P9XyJQozwhzAXd6NIBfnptq+QbJE0AF45e0IcnJeqvXrMwqhnQCElTcjyPfjsFT7d4fG3w7i+WzRKflPaAzPlIstr/ax74Ssf0RlL+VnCPn+jM6eyiMIgiAIgiAIgiAIgiAIgiAIgiAIUmH+A71toCqYRYl+AAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "d40738da-dbac-818c-94c3-37ef4e439032",
+      "version": 2
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/cable_tray/elbow",
+      "name": "Ferro Cable Tray Elbow",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADSUlEQVR42u2aMYvbMBiG88+y+UeEW25whwTMcfthLuBwdChkCaVLpusPOAqdSqdwY8dAIb/lq2RZlpTElmRLF6u8zzf26vh9LMufZM9mAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4kFH2O5tHO/qcHZ2mLoBqCWXwI5c8PK+JC9jST1oJDWXA8Ox4C1pTkYKAE6twElT4HatkBBgSBs4K4o5X4ZMTcKK/dKQvtGzGgrsGFr257kUbPVkBvN6YhkxW2aWijl3Kvyu06568AF5/6J02dWU9VdS166zEBcj60dRXeqJHeqF9Uztr/WcCeO21ggAIgIC0BfCH2Io1QLEErFlnELLFDh4+o4pyUhJCChDhc/YL2fQk8PA5vdKhrtf6JLmEUAJE+Er7hTyWBN/eXfTrKvzBOMUl6wHHCpBX/vov+J+rZQ7JPBYwXeEPxkjIWBv8NkiAWPzqV/4wWIJaWFkF8Fl8a5VgC6+qasbCZy8BRXvH245vlyDDFy5PEfUY65PgGl7XIHr9T/VqoEtA0QQX19396FJCf/idnwAhYXUhwZzw/IrfFFXvYqjqGfBOEsrz8OaS2lOA2NZYqmXsiPBdpx32aLl2puZWymABp3oOl+v5PODpxqm8XVgP6iS7BOjbGmHHQPDr37GVEkDAsRkLS8vD6RbRxcyy6N1MCSTgaNwS1U1F6JNq4bCUCihA3BIb9ljT5++PCq4/Sxa9Qz6qgGPb2Gw0FXk0FVXTVMnYhXPs6ALee1RUg4Wo/z02tpeASwU+AkwVz/R0td3R1VzGNOuRHkbH1uPbBDSt43a0AF6/jKZX7gPrdU93LKJeL0ZzzOtbwPBOq0cpQW5rhBRwWXtrjRWwlusLn1d08uUUl5CygDZ8Oej9pJCwZE/9FAW0K8sywF6f3NZIQ4DcSgm2bSZnhexsLExRQBs9/Kc68iMVdUtMS0ChJrt4e8ZychS3xFQE6EM+3idaV28J3u58v5mAdd0iRRvy7t9tdamII8CIHXvIO4roUBFSwLXYk3tJdq7iWWt6fQWo5vhh6rFdVJzXfStGxrzr2y1OJbb1+aHXeUjzX+czAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABG8Q9KUenPB21wUwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "1a5f05cc-1aac-818c-94c3-4957af3da719",
+      "version": 2
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/cable_tray/tee",
+      "name": "Ferro Cable Tray Tee",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADAUlEQVR42u3azXGDMBAF4HTmm4rwPSdm3IJnPOMCuKQDavAxJ5eRWgg2wQjQz0paOSvxnu6E9xk7aOHjA0EQBEEQBEEQBEEQBEEQBEEQBEEQJCHqrHp1lnWk9wP0qafOc5R/Amj7W98knP5Y/thf+lOpAD/DikOYy38Nq2iAcIRl+SoAxtUSEMbyp1f1qgB8CObylQHYEOzlKwRYI7jLVwqgIXjKVwzwWM3eAR5XwXgl6P/2dgYwfx1sCDsAcCPsBMCOUCCAOqjvJgLAjHDs1bc6FFVe9Z/DevzAhQMsEYZP/+9YRSBM5bv+PqzuD+EWDKDfJ1y1Y2VHGO7KzjzlpzWeeGNBcAHMCEvQFARvv9j5i7m8H8EHMG+m0xGm6ZIHoAkeYLjLuxEoABwI04zh6AdogwYYtPJ2BCpACoI+YDnRAMY/5xtghJU3I4QAxCBMO83LfEdBBXAPMOLKbxFCAUIQTNvsYAATQlr5JYKKAKAg2GYMUQA6Ak/5GeH6PG6bgLC9T3ANWKIB9BuTO/PiQ7h7ByxJADPCVSiCf7iSDKAjdAIRCLOldIDtLaoMBEVAYAOQiKAIVwIrgDQERfg6sANIQlCE34QsAFIQ1OaHsd0gEADse3fpCK7Z0gPh8twLegCmm8gSERThGRRxky8b4RYMQH04z4iw3KxwI5jPShE/muAhUikIinh1Rk3S5CFsB2yZAOQirAdsGQHKQMgMoA+WW5EIbwDgQuCfKHSkB3EsAGUjMAGUi8AIIB3B/HPNDDAPyUtByABQFkImgHIQMgKUgZAZIB0h15OHCaHJDyAd4S0AEhFeD2Pf+cKdFIR/Kc+L0JVZfosQt5luIq8CEeXXCDEThTYCQFT5VIRQAJHlUxBCAESXj0WgAhRRPmbKSAEorHwYgg+g0PJ0BBdAV86r9PEINoBrHeX9CCaA8QFZNeXdCGuASsvbEXSAysubEdrX67C7KL9FaJ+vZX7uqfz6yYPaY/kFwl7LIwiCIAiCIAiCIAiCIAiCIAiCIAjClF9LgWIf+QB/VwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8a6e96c1-d63b-85c5-93d2-ad369feb0e80",
+      "version": 2
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/cable_tray/transition",
+      "name": "Ferro Cable Tray Transition",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACGklEQVR42u3dy3GDMBRGYXfmnTph5SJYUUCKcA1eskoZrkWBEA/IQ4ywJXR17/nZZ+Z8zuTBwz6dGGOMMcYYY4wxVXNn17qzZYDW+eHozSK49uIv3jCCa7/83d8eCN61JgHudhFmgCWCWYDxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUAfSGAf7uEvUXf7MHMMV3/ns4ugDBAMAy/nHMCMoB1uKXCE4zwKv46bjqBYiJb7TeKzzGN0Mg8Wnihy9ZyUMmmV55V8XzFRm/7Z34Rwu24+dfeG8UONHPV2SOnwGeEM5S4l3e+BBggdBW9Mp/+tPLPf37eC8OcGC8PICD42UBFIiXA1AoXgZAwfjSAL/PepeMLwkwxPfF40sBiIkvASAq/mgAcfFHAmzHX4+PPwogJr7xhc5M5AYQHZ8bYIrv5MbnBHjEx53EKngGIgfAvvjSpx4SA1QVnxqguviUAFXGpwKoNj4FQPWXKT8BUHGN9l0ANReo3wFQdXV+L4C6WxP2AGzHJ7lYJRNAZXwsgNr4GIDpxHXMvViV3pHzCsDE7Uj/AeyI76u+F2sVoN8RX/t7t64BbJ24bjS9ce0aQCfnrL0kAIXx8QBK4+MAFMdPAOEjJiGA8vj5z9wlwvLREyNvUx4ijACG4sMTmyOCsxcfIlj/iALrH1LBGGOMMcYYY0zlfgB7I7xqOkO5wwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "c2b14895-f4e8-8618-b7f2-f5cef6017959",
+      "version": 2
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/cable_tray/union",
+      "name": "Ferro Cable Tray Union",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACWklEQVR42u3cu5XCMBCFYTojUydELsKRC3AR1EBItGVQixZWB3v91Fua0dzrAvb8X2ZZy+WCYRiGYRiGYRiGYRiGYRjVqV71sgH039MLBujej2AEpUf90g+5CAbgJRdhBlggPNVVJIBAhC2AMIR9AEEIxwBCEM4BBCDYAcwztorgCtAsgg9Akwi+AM0hhAA0hRAK0AxCDMCMIBjAEAAAAAAAAAAAAAAAAAAAAAAAAADAJ/6qnp+3+VEigIkf9I++65uOPRdiG/99YhCYAWzjYxEYARzHxyAwAbDHhyJYAepfRHOPXyM8kgBUPT1/83vGLxE6K4IDQFfpA/M7XofF+yA4AIwVvrLHx7siOAKUvGqQLt4FwQOgBEL6eBuCJ0BOhHzxZwgBADm+reaPP0IIBkiHUC5+foYJIQogHuETfyscv0ToYgHCEUz8vUr891H2+wF5LqJRiB+0079bpL+Ixig+5NTtHIFZfOix47j7JxjGx5y7LhGYxscePE8IXONTnLwbBKbx6T49MI3nDTCkeVvhCTCke1XjBnBPGc8NwLzqJj6p4AKQJZ4LQLZ4DgBZ46kDZI+nDFAknipAsXiKAEXjqQEUj6cEUCWeCsAU31f4SK+cvrLnA5jjK9/GC0cIB6genwYhDIBMfDyCP0CCcxxKCH4AZOPDEdwByMeHIbgBsIn3R7ADsIv3QzgHYBvvjnAMwD7eDWEfoJn4NcL23WEL0Fz8OcISoNn49a2vGWEGEBC/h2AABMWvEbrploDE3/zsBcf/Q5D948cYhmEYhmEYhmEYhmEYRnu/Wj+LYEeTaSIAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "5f5199bc-f0ac-818c-94c3-1b15c784f149",
+      "version": 2
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/conduit/cap",
+      "name": "Ferro Conduit Cap",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAE2UlEQVR42u2dsW7bMBCG+2be7iE0ZvNgZetoARoLD11sGB76CM1QoFlsqAG6ZfOQpUM7xIULPwRLWlEkyxRFS0fySImHAkWBovg/8v6fUUXqw4dxjGMc4xjHOMbhcsAEEsh4JcMUzoDNeX1nG/aR/57/2WRgwqv1lX1icagYVMIvIXxhaXgYhHS18DqE1TuGEOaeTdme109NACUEgSHyG4KY+8VZ/n54EPjcc/kPFfmDglAufVkFD0E+9wOBIJb+tFV+AWHXKl7kB7xVxLOBOASe34qlL6vnBgil8JjX6lyxEM9/RVQh6Cz9Nggy4ZeVYwBq+4Tc9rrILyC0Ca9jIAVBLP1FZ/F7Dk4s7VRDeLXSAsOEgPxvPeQvzvO+6li8ITLni3/LXtlv9tJJ/pTLTzvLF+W4EYDNuPy8boXwwOVHPeWLVnDYBpCV8m+FsDh3/gqhhBc46/5tDYAuhP5L37kTFN0vLxWEbq7f2gaJw+6/BUI/1yfjBNfdrwcBd+nX2oBZlK9a/k0QHtBsz7ETqLu/CcLUyNJ30AZd5L/yv2Fq6dcREDA/V/Kt7At1ze+yZkZ7v7YpShxsfajINwyAcvdb2RbT7v7SBQba/RUbnBia/x/sQF7+ytQjU0ju2YnXvxsg2F/+Bm0Q2NMZgD4EN/LPADIj8Xe6qHYI4GD5G9sNQrauAWiDMHMk30gOiPw/NZQcwtLR8jeUA/L5b4awdSrfgA1WDbAdwtZZ9xsCUATgSRPCzLF89BzQmf+y1s7lI9vgdQCqy/RTH/sAWgzwsp74P70KCYAqAGV1T2L+EbdCfs4/ogn6aICIMagfgIUBpoEBYGsP5x9tK+xnACJmgJ8GiAnAwwBEDEHRAH/57t6/+UeyQEiW/EebA4dw9MoA0QHkdfQkABGfCkNWBaCGsCbUAHghWJOvgkAnAFEz4NBQR8IGiAZA/BR4UNSRZAAi/iAEyUwJoITwRMoADWWACgKlAHQA4EDMANFekQG20wawCs8CVRlAGwDasyBdADtyEYjTABNdAEtqEYjUANoWSAtAhPcs0EcAqA/D9UMwDc8AfQ1BxLcCfAxB1P8R1s8ACC0ACwB79ssrC0R+MQqy/CDsC/vjCYAI+52Q8iSwCsKMCAD0F+OqAFQQIEQDLLbC9cNuMggQXgBWbXDfCgHCnP8cQNNlCCWEJZFnQUZOCRU5oIKwDO11GJUNyiB8JgHA2OmAqcbx9zjU+ZfnAEUABg/LgtbVJ87lmzwh1n4pDjhf/gZPCrfb4N7p4xDjVyboAJg6dAHjR+XFKzJ0bTCyc0r8uRVAFGL3l1F4x3ZKCG5ywOJtIZDN2aMSAriRb+/KHGAbjqAZgv0csHxjkNgRPr6VDIJtG4zs3xkFyd07gmsIdgE4ujUsdwI5BJs5kLq7N65wAhkECLX764H4eFU5BAi3+5udoArBzjtCqfurMyHbSBHMLayBlML1qSIQ51IEd4aNMKZ1e6wMgrnD0ml+izClzy3IIGwM7Qgtb3v7QDCBIKL9lYk6BFwnOC/9jPyXRi4h4DkB2aWvhoDVBuRsTx/CvDeCfO69/MhODqGfE8Q+Lf0mCN2dwMOlr4IQ3zTz3s/91bZZC0NcfCEgC/cbY1IMgQtvxjAo4RJvyAYpfBzjGMc4xjEOauM/SZ+/o6k1NZMAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "a35ac563-8c20-8f09-87c6-83496635d4ee",
+      "version": 2
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/conduit/cross",
+      "name": "Ferro Conduit Cross",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "7b9dbbf9-ad3e-85d9-be1c-6c83dbe192e6",
+      "version": 2
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/conduit/elbow",
+      "name": "Ferro Conduit Elbow",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "642a429b-343e-85d9-be1c-66b60a88d565",
+      "version": 2
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/conduit/tee",
+      "name": "Ferro Conduit Tee",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFV0lEQVR42u2cv0/bQBTH+c+y3R/hoUMYqijCbB0T1VIHJEBlSIoyZOjAUqlRF9IBZJAYKlUdilQWVJUh9If4I17v7DiY2LHf/fS5fd8nolagON/P3Xt3eb5ka4tEIpFIJBKJRCKRSCQSiUQikZBiHTZkMQP+M3R+7dWVWac549CFAUzglD8GzjCIa/dgD77AO/74HMTrcApCWM+M5+MEQoFhaBd8Dw7gKzefjxWI2MXYQw9mcA1Xa/YzCBHHwBF1LFw5PoAPBfNpXMEZTGFbQOjYnXywz81nsQnC2DCE1Py3CvNZvBQIhhan/ixn3w0EvPk0pnZSQbyMXsF8Fp/h3AqEKvOf4KJgPott00mYZv51ZZiGoGp+hcBcNRD2z+AH3NQgMAdBz/wZv+Y7ODSHgMU7sEjCBQRhnqVrO1/a9pTMnyTxzEwteLRvH0Jmvg9H8B3m/LGfgNjjIWfeGIJ0+i/Wwg4Eca3U+tPIQEylzIvQTgPxkkYF+/oQpiUQxLXmBfOPIRC8lDCfxgs9BOvT3xyE9wUILO5X2E9nAuPVHW9eOw1EPi5qwwyEevuP82CKNp+G4sZIbHsXyDAAoXL65+NomQo48ysEQ4XxP4Y/cO8MQh+NQKTCM7T5t/xdayg/B0RJekjCJQRWsgaUB+PlDWd+nIR0KRTj/7AK/yCIWXCIND9eLr1yAOAyB8A1hAABQZRDnHkREf9rqQK4u2ZfHsICbjUgRAgI/dJKUDSfhlSvisFxKQC/IMwLlWCT+WUSgHQBdAWhvK1SDyFfCarMSxbCqvH3DYJIg0OEeYk5UD/+fkHo89+MkYGaA2z4Bg3ABwgiDbAAQkwhZMMRt/S7RRD63JhJACAAiPjJjbUBwhF6DqCqAFva9xnCyRoEhp4D0gB8hXD6BMIRuhDWAhBrwH1J+A6B8X8ZWQfYcKcUgAqEXw4hYJOgdkOcrgH3hiA8OIUQIGZBqAug7RDqAUA9gDZDqF0IWfwa7lAI/IUwTjoK0SYAcU0KiPv/N15AwLRVZCEgakB2F/iGj0JbIQygy6d6kPxEkqsA3wfkn7wtENK2yoAHS2yHSQTL/0Uy7wdZ4cnbAaG3NB4VJn1+l4DaCs9Knt5vCLPE/ubaHy1/i2qNpmXwukUQZsnY1+4A8f2A/YqJ5h+EHnIbHCQJggHAy+BVZbbhIfy2DEFM/QD5NihKT510UHcFujA3BOHeIoSPiKlfQIDsC8cDjsB3CPg2iMLNEQaTBIG/EHakRl+iJ5g/sDJvGMLmtspIoheseIdQVIJJ4xDKe0tn6A6QQk/w6aE1PyHIZ/9Y+ZxAcnJv4BUEppD9SveI/YSwo2Ffqgz6CeFCOfsVT4roQbgzDmFXOfulTwmYgXBjFMKl5vhrpIAfEI618t8YgOYg6I7/2PSn2sRp0jyEc/hsEcKx0u5Pcx/gEwTdAii9E/QBwh+j428NgE0IWW/JxPiHNgHYhXBhZPxDcPDpZjsQRtoLoDMAdiCMDCTA2PYni21CGLWhAtiEoL8Fcjz+piGwNo7/OoSJBgR9AAG4/5qPAoSuIoSRNoCoyfFXh3BrrASGLr5ewwaEtLekD6ChAojtN9dBeK3fB4q3fJMMhH1NAKzpAqh750EPAPNx/OUg7GusAoHf9rEQmMb2x6vypwqBKa/+LbFfB6GnVAVaMf1xEFTKYCvtb4LwSroh0rrpXw1hInlLPGi7/SKEiURPILDyfXaNQ+ii0iDyfeOjA6EeQejvttfM3cjqE8H/SObXvZkungmPsqPx8db/oOwLXfOfCWjo22U9wPD/GSeRSCQSiUQikUgkEolEIpFIWvoLj6YjcPQFHq4AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "a35a6e74-2220-8f09-87c6-8349426c62e4",
+      "version": 2
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/conduit/transition",
+      "name": "Ferro Conduit Transition",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEd0lEQVR42u3dvW7iQBAAYN6Mbh6Cko4C5w2whHRditNJthDFlSmPLjRBvkjp6CjSpLgrjtxFPMSc1wYcg7H3b3bX9s506ebb2V17bZPBwIcPHz58+PDhw4cPHz58+PChEjCEEBLALEMY9rDwMc5wiY9pfsMA07+F3S89K3yW5uNVPuC82wzpuOMEt7ipKL5AiFOGEXYQgZW/wl2WvUPIW/9Ufu8Q0vLT1t9V5kv3EdjY398oXwShldska/3JResrICQtQ6hrfXGE721DYOVH+CYA0ITwo10IkEzxT5a6EeL8cmnYkvJ7icDa/6kE0CuE6vJ7hHDZ/j1DaCq/4wh17d8DBJHyO4nA1/6dRYBQpvw8f+Fr+xEAn/ED964hhMbGH/CQpVmETTOCmRMFwMURwDTC1gWEYvx7igDJ4grALYQHSgS2/x9upisIj0cEglPGW+PvKoL2o1a2AR4as7MIEN5xlH9C+Ns9hPIGyJPuIMzV14SqDdB9hCXOcIzHR/OMQB6heQF0CYEVnhcdpBlnGeQAsgiQzuuDQppD+HJReDnPDENhgD2+4z/HEVY4SYubV5ZeZhAkYLfA+2O6i7DK5nnMlawPhACiM4BNhLpjlUnW+DF3smdP0gCuIbDWH3G0/ueci0wDSK4B3EG4F2h9yZUAKst3A4Fv2VOcBnUAdhFAuPXLCTwE7DZ435g2EKZSrX+5Eghtgi4hRArNX+qBocQeYB/hSUv5Mc9NkhiAKQRQbv/zXtAIgKIA9AhTTeXnTxUarwK+4m8JAlWE22dLbPbHmpJjGYSQvQH46gyCrtlfLINcADtnEMSu+TXsA+w6oLjwtI2gb/YLLYPlmw95hA9FBJ2zXwjg+kVYWYR3JQS9s19gH6h+Edo0wkJ7+5/uCrmXQbsIFOPPNwXC+tehzSAsCOY/L8AQGg8k6RHuNG9/AncD1/uAeYRnovGP+c6F2CcRW6sIVOMf854PQ7LEjUUEmgVQBCBdB5a45kbY4ZtGBJoNkPMqoCAYpwBrKwhANgECkWeFkMyOBGYRFmQLoCAA2w2WZwJzCHQLYCz63gBbCdal3OALMcJPwvGPxZ4RnghmFwhrUoSIbAGUAji9L2IOISKcAIHII1JbCFNCAFB/c4gegXQHwIFq0COAKztAPcK4tEHqQ9iQAcx1jD89QuTCRbBNhIjwLpDkYxvdCFQABONPg0B1G2zk6xIdCODuBkiNkB+rQDvHv4SQqCCA+xsg1w2UNAK4fAFkAgEoyk8GduIWwrYWINDe/ra/Pa9AuH22dK8VwHr54gh6ASy2vyzCSuMq4FD5IgjQrfYXR4Aul18gXB+rnBAmWlYB59qfH0HHMuh8+XUIM+UjkcDl9udBULsYGrWp/GqEpfSpQCt/ovGM8Om8eSZFEPB9EeI0wxlhLLwStLD16xFECLJdP+nQL5nnZ0u802Bu8sTHLALPfjDqZvnFARv7WCaoXPKC/MvwpPM/4v+ZYV58Ep/07/8X9LFwHz58+PDhw4cPHz58+PDhgyb+A9uRmOsC2234AAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "49812bd8-b671-869b-95aa-e4a3346c63a5",
+      "version": 2
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/conduit/union",
+      "name": "Ferro Conduit Union",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFE0lEQVR42u2dvXIaMRDH/Wbu9BCUdC44upTcDPW1MAxFypShi1PYYZhx586FmxRJYWJ7eAhFQhzc90mrlVZ3nHZ4gP3t7n8lnSRuboYxjGEMYxjDGIbvwWJhXPxur9NxYTNhP8RvxNmWxVfneNa+8ai/GFLHxxWO5yEs+4hBuMMTvm5wvAjhjKH72sBuGb/jL0d70kSQQpgLDB2HoGL/kjFTCMvuQhCxF+5vcu5fEYRs6r9cHwSp+UmD+z2HUJf6VwGhLfV7DqGs+i4gfA0TQr3q40P4Hh4ESOr3CgLbTvgb/42AQB/CjH8R7kchQJDJ/3Yy9xDkgkqtKSO1ZhC/iBKCTP+HMwBMCI+Vjo9Ocb+YwnA0/+vIsvuYEJ4FhHzEl7WWwRB7r/5qs4ewEdLa5ng1hgDct4ewOSb8EmByN4Ew/XEgyNjPQe5L81AIuu6nEF6NYw93X26nCAS3xOlftD+aEBJw6nssA3P3dSHYpb4nBGbprw9hgxJ752Vg5349BNXylogWuUAg3V9Yul+GsEFMfcdlAK3+Jgi4qe+0IeK6r+ynk9jnlCBGTP9fyO4/OHU/RYC23zvlB/7J94gA3CV/tgywAPCdAHA4QnhHcX/iwf0lVi+Q+/2HnNlCWDhP/3M7jFHivyoAsIPw4Ml9JABSAA819h5s9V++JCA0wFUtAAiEiTf3kWTwIoAYEBbe0h8JgGqAOvYeVPWjzQd14q8PAXvR41wGyw3QBoLf6scB0CKAJhBk9S8pAHAnDdAUgv/qR5BBaPyrIPivfgwARgLYBIGi+jNbI7HjBthmK5Lqt5ZBnPhLm5KlvwUASAOsth1p/OEArAXwEv8RKQCgBjD+j3+iAKBqf5ZdgPG9MHsIK+L4AwHIKdD+ZHYQGKkAwgHEizMAGwgrYgEEb4kUAUAhTMnjD+4BZQDmEHbk8YcD4I+VAMwgTMkFELwhwmrdN4FA3QCtm6AdhFUA8Qf3AB0Ayj6Cjv8cpwlCIKwCEEDUJmgKgX4C5KAJ6kPYBRF/iya4B9tHIBMgq6/DNgAUhBAE0HETbLJFIAUAboITawBRKArgqweECQA6DbYGMAkCAPiIFIsT/sr/WgAIQwEsvgeoi3BwCKzL8VddID3ICoPQ4UlwEQAEwiKQVaDFAbnyTWATCCH0AMvDUVIGy2f6dSGEAIDZngupuwuuA4F+HWh9RlhuiNRfbWmDwLrbAOtk0AwC63r8dQDUQ3js6qeQ4paI3osQZQiLAD6FIZwQr5fBNgjUACKcOwImAPIQqAEgXZORX4dN7/wqCLR7QZiXZEAXn1+JJXCEeE0K+DIMZQag3hhl8Zg/AQAkhBqAfFlSIrg3hkAHwMld0bVAYAYhIVoMO7strBDcixnes7YKdLz68wjGJwD6EFh/3FdlMMsg0IHgfzns/M2IdQ5BGwTfMuj85RipBPclq4fgF4CHR1PShqgLIfGoAl7cr1KCZgisP+mfnRqP+VoTAuuf++lOoR6EOy8q4C39CxC27RB8yCCJ++eu0AIh8fI2hNf0N4Owdq4CI1r32yGMnebAiC79dSGsnU2I5+oBzdBeFi5DWDvZG4qoa98EAn4ZBJT6ehDG2C/EbW9CH3kIeEoQ+X4zFgsCjhIEnvrNEGaWc4IAVd8Ugo0SRN2o/GYIDKwEHUz9Zghzg8TvfOyr1pHtGKLLS+FxX/99rBJDpCLeX8frMFyZ4yVtiK/S8WEMYxjDGMYwQhj/AQaOihD0kH1IAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "aeb15765-0a3e-85d9-be1c-3a2b555b66f5",
+      "version": 2
+    },
+    {
+      "category": "duct_accessories",
+      "host": "work_plane",
+      "id": "standard/mep/duct_accessories/rectangular_volume_damper",
+      "name": "Ferro Rectangular Volume Damper",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADcElEQVR42u3czXGzMBCA4XSWm4rg7hMzasEznqEALu7ANeToU8pwLQQQRPxICEm7EpJ2uSZf8j6fQwRB/vqioaGhoaGhoaGhoaGhiT/szu4lx3e3/mBdgQgi/tX9ds0A0BUcX3WPkgD28c/+KARAHV8IgD4+ewD2zd4i/qWMzxpgGX/TxGcLcDY+SwCb+OwAbOOzArCJ57n9GrSLZ+ORzULINl6sCOTHJg0g4pv/IK6Nfyzi50N8Tn98ZxL/1MZXu/gNwjsxBJh4eTReCIHvKEDH+yEM1xnj592TjndDkBdZLMSdJex4O4TtFWaFCyBeaM345TDjz5wY+/8IxeU1xwNYxjP0+GME/ZoDCcA2vgFI1yEcL7gQAOLG784JhtUmMMBV4uXrwLTUBgRILx4QIM14IIDz8fxi8QAA2z9WccPV/LXiPQGO79rHiD9zeQ0EcO34p8XhAJBPvCvA+JOWQ7wzwKers4j3AGi1XzKleHAADnZNd7i+P3V5bQFgez9JDRA2noHEi+/7Znt7dQ+Qarz43uuO2SHsARgqAF68AGjHHjb/rcF8TlAB/EyOr6TiJcBnQpgPa4DhH4BGwI9fA8wIlSuAQGhBEMLEz+evNQH3AZCO7gjh4ieAN1sggAC4IzTd+joDN14uhMQ9jRYSwB5hG/9Aj1+vBAVC7X4S9EGIE79fCo8IptWAHYAZIV482LWACUAiNJeKDwoglxrNZeKDAywRRH7c+CgAEqFePfNVFMBnvKc0/NZlUeOjArQEQAAEQAAEQAAEQAAEQAAEQAAEQAAEEOuoSgbgbjuO8gDg7tut0gfgfhvu1M8HpALA/Xcb7gGq8R7vz8UBxHPqAFstVQ9JPawRwgKAxR89JmeHEA4ANN70oOR5hDAA4PEmgGmP/9uMgA+AEn8EwBcPmYmtakcIuABo8ToArnzCbnjcQIeAB4AarwLgh7uwdQg4AOjxWwB+esPyFgEeYIrH3w4/xNR9Orfesr5EgAUIFi93Ybu+acGMAAcQNH6B4Py2FQIBBiBKPNQ+U1+AROP/Ed4+AInHi1eBKwAP884f1wTIJN4NIKN4e4DM4u0AMow/D5Bp/DmAjOPNAJnHHwPwFN8mDwqgkHg1QEHxe4DC4gVAPQEUGC/vG7My4xf3Be7FxtPQ0NDQ0NDQ0NDQ0Fx9/gBpd+kE1jxbvwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "200 × 100"
+        },
+        {
+          "name": "300 × 150"
+        },
+        {
+          "name": "400 × 200"
+        },
+        {
+          "name": "500 × 250"
+        },
+        {
+          "name": "600 × 300"
+        },
+        {
+          "name": "800 × 400"
+        }
+      ],
+      "uid": "9e979a43-30e5-8784-a022-5a65865b6e42",
+      "version": 1
+    },
+    {
+      "category": "duct_accessories",
+      "host": "work_plane",
+      "id": "standard/mep/duct_accessories/round_volume_damper",
+      "name": "Ferro Round Volume Damper",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAGiUlEQVR42u2cvY7bRhDH783U7UOwFJDiEIjqUpIAAXcs7ILng7oUCVJFhYFzijsLAq5zp8KNYTiFFCfQQ0z2g1+idknucpbgUjsD+ADDMG5+u/Of4eySd3fevHnz5s2bN2/evHnz5s2bNwwjMfUdAfrn4vYCB+YR9SfYwC9wExiagT/x4CNYAql8vhjYZk8lgYfUH6gn9GcOYUfiuQW/YOFv4UA9ysMsAr/0GoZ4TuHDPQ/+QH8SaeBSDIvZbH2x9lsaVECDe+jlDMFM1l6En/Za+7oHVA1cV/1862/51k+0wmfutBI0t/6DgSeuKoG+7LWkATi5+iv4mocfGGx9x5WAbf4j9Wct1W9Ng9ix7f/MAaw6Mz/kxS7sSJHQpT3Aws/y8ElH4IQ2wxFtiv+kfwb0b5KWauAOABp4sf0TpayJwJ8u/HeKIFDsBWcAMPErwleFIhqj10b4BYRECsGRYsgan2NL9idQFcdDJ4TkUgVip8SPKLZ+Wgu/G0JVQdwAkIufLPtZOMUzwcEAggMPRm3Z39z6JhAmDqAt+9kvn8F3+NKB4ACf4UUBYfLTAQKflNkf5IXxOAiCaIcmCoHEazjDfxTCdfYz6TvWfFwIfAy7GGH9HymAM6yl2f98AWAcCPl5A2+4WJfJQFjNfxb+/mr7i+w/St0OhGLwXu80o3IMa2naTHaq9a+y3z4EMXeWBS6aqpAno4WTB9b+nLk3878rfEwIxQCG/cvLwJsPYUGxFxZo67/m4T82yp88+y1BKHvMrSJwKYYFkgDuFev/SOvCqScCcwibWo+pM3tE6ixEAWTrT67WX4DRgXDMx2j9IURgPntEmTaqCmAI61wZbEJgZ4vbAWP3wdNGdQEs1t8ehD+AGG191KF7VQCDq/w6SxwPQlp7tDY7ckFAUBTAvVQAzwrHgMBW/C+D00bkNGgrgOcO/zEAwrbsLz8Ynzg1xm07QwH8pCyA5x5uCuEeuuaOBmlgMnEidDOf4P3VGlwLICaEFNrnjmZ74A38pA9BAMiuCuCK5vlZw3UgfID2uaP5+eMb+E0PAiuBcgAZ/dt/LEEosj8boPyyrvBn6poQSJxxAM1fRAAQ/i8yhFXnoYs5gG/wUQ9CBaC5nSoAuBCyMvtxxO9SBb5xFxA4AOhUADkAchE+HoQM+h+5mgMQEEifw7hCAfoAGA7huQw/QxS/+m/9roZAC0B4VVNPSjeHQCxlf6UCmgBYG6wqgqdWN4GwKmdL+NlfPb280wIQi0BX0iJ4QobAWqsflrK/Nh4pIfQC0F0EsSA8gnzogq0CordhEEj3sERVBEPaqn6Bv1EhqE8dsAEUDV6PoamqCIb5gAoPwh5UQxdM1z58Jbu3NMRMkpOkfGrDgbAG+dAFXQN2msOwlD+ZhS0AMCDsQXXqgA4gNgJAJACat0CGQKgE0Ob6mwBYiJUmkv8qlQyxTCFUpw6hVQAGAxE9AGYQivW3K4CG1/DERP7+amXChgoMgTBOATQFsFPJYAC/wmcECC+jFECjItheB9h/t6G//lAIq3z9bQug4V1kEt/nI2oZ0SV9qv44CMLLSAVwwC1ElQyKNBAImL8aQcjoDhhn/flQdAgA1ZXoTYmgHcIBvkoBZFwKiXUBNL6JrKoD1d3Q5QAIK8XTxkRqgGiGljSotGWFhkAgpRI82FcA03sCZMfCaxcpUwjyidNEusA6gg0NL+iss/oQxgIw8BYyeybog0AXQgrykdtkKkC9H+hOA30I6UgSiPJiJlOCqHe7kvB5W9QBYSwASO+j9VMCHQiE6v8YAJBuCzIliLRua+SXEpQQCgkMploA5cflfdMgzEuPuN8rgzBODUB/I1VAUF9UrV1ZblxyvoSwHQWApddwaEBx8wshSf2SsuSudhNCVEpgOOUC2AdD0Bq4CkIEb/lTInFBADsxaNzOF9gi3lewR2Uy/QJo6w2UtlnDZBogu28htc0aUPJ/2i/kq0euWNfipv4eamwPgBMfZhEj19TSfSBH3kS3I4POfJLFDgCHPs8lRq64vaBTH2jDrwOOfZUKvw4Qtz7IxGTwVXH0divfo4qX/N5ucmvZbz5qa+v8HP06Zd+he9f80dmPc7Ljt83Q9wJd/yqlztB9Nlv/WgmI0drP4ru0/Y/fGqq/u5uLiXlh/7Y4mM83iZsQgg4IydzWXjIvlGKoDd7j2X2XXDo7zjGEtxS4fDfcYODevHnz5s2bN2/evHnz5s3bWPY/i9Eu2HFsLfIAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Ø100"
+        },
+        {
+          "name": "Ø125"
+        },
+        {
+          "name": "Ø150"
+        },
+        {
+          "name": "Ø200"
+        },
+        {
+          "name": "Ø250"
+        },
+        {
+          "name": "Ø300"
+        },
+        {
+          "name": "Ø400"
+        }
+      ],
+      "uid": "765f3f0c-0eb2-89fa-b04d-380b3d5f5d22",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/pipe/cap",
+      "name": "Ferro Pipe Cap",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAE2UlEQVR42u2dsW7bMBCG+2be7iE0ZvNgZetoARoLD11sGB76CM1QoFlsqAG6ZfOQpUM7xIULPwRLWlEkyxRFS0fySImHAkWBovg/8v6fUUXqw4dxjGMc4xjHOMbhcsAEEsh4JcMUzoDNeX1nG/aR/57/2WRgwqv1lX1icagYVMIvIXxhaXgYhHS18DqE1TuGEOaeTdme109NACUEgSHyG4KY+8VZ/n54EPjcc/kPFfmDglAufVkFD0E+9wOBIJb+tFV+AWHXKl7kB7xVxLOBOASe34qlL6vnBgil8JjX6lyxEM9/RVQh6Cz9Nggy4ZeVYwBq+4Tc9rrILyC0Ca9jIAVBLP1FZ/F7Dk4s7VRDeLXSAsOEgPxvPeQvzvO+6li8ITLni3/LXtlv9tJJ/pTLTzvLF+W4EYDNuPy8boXwwOVHPeWLVnDYBpCV8m+FsDh3/gqhhBc46/5tDYAuhP5L37kTFN0vLxWEbq7f2gaJw+6/BUI/1yfjBNfdrwcBd+nX2oBZlK9a/k0QHtBsz7ETqLu/CcLUyNJ30AZd5L/yv2Fq6dcREDA/V/Kt7At1ze+yZkZ7v7YpShxsfajINwyAcvdb2RbT7v7SBQba/RUbnBia/x/sQF7+ytQjU0ju2YnXvxsg2F/+Bm0Q2NMZgD4EN/LPADIj8Xe6qHYI4GD5G9sNQrauAWiDMHMk30gOiPw/NZQcwtLR8jeUA/L5b4awdSrfgA1WDbAdwtZZ9xsCUATgSRPCzLF89BzQmf+y1s7lI9vgdQCqy/RTH/sAWgzwsp74P70KCYAqAGV1T2L+EbdCfs4/ogn6aICIMagfgIUBpoEBYGsP5x9tK+xnACJmgJ8GiAnAwwBEDEHRAH/57t6/+UeyQEiW/EebA4dw9MoA0QHkdfQkABGfCkNWBaCGsCbUAHghWJOvgkAnAFEz4NBQR8IGiAZA/BR4UNSRZAAi/iAEyUwJoITwRMoADWWACgKlAHQA4EDMANFekQG20wawCs8CVRlAGwDasyBdADtyEYjTABNdAEtqEYjUANoWSAtAhPcs0EcAqA/D9UMwDc8AfQ1BxLcCfAxB1P8R1s8ACC0ACwB79ssrC0R+MQqy/CDsC/vjCYAI+52Q8iSwCsKMCAD0F+OqAFQQIEQDLLbC9cNuMggQXgBWbXDfCgHCnP8cQNNlCCWEJZFnQUZOCRU5oIKwDO11GJUNyiB8JgHA2OmAqcbx9zjU+ZfnAEUABg/LgtbVJ87lmzwh1n4pDjhf/gZPCrfb4N7p4xDjVyboAJg6dAHjR+XFKzJ0bTCyc0r8uRVAFGL3l1F4x3ZKCG5ywOJtIZDN2aMSAriRb+/KHGAbjqAZgv0csHxjkNgRPr6VDIJtG4zs3xkFyd07gmsIdgE4ujUsdwI5BJs5kLq7N65wAhkECLX764H4eFU5BAi3+5udoArBzjtCqfurMyHbSBHMLayBlML1qSIQ51IEd4aNMKZ1e6wMgrnD0ml+izClzy3IIGwM7Qgtb3v7QDCBIKL9lYk6BFwnOC/9jPyXRi4h4DkB2aWvhoDVBuRsTx/CvDeCfO69/MhODqGfE8Q+Lf0mCN2dwMOlr4IQ3zTz3s/91bZZC0NcfCEgC/cbY1IMgQtvxjAo4RJvyAYpfBzjGMc4xjEOauM/SZ+/o6k1NZMAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "59e3812a-7d7b-830e-bf7d-3844bb9a0298",
+      "version": 2
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/pipe/cross",
+      "name": "Ferro Pipe Cross",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "cb7764cb-e744-8030-bde6-88da0e87c5d8",
+      "version": 2
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/pipe/elbow",
+      "name": "Ferro Pipe Elbow",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "e3602558-1a44-8030-bde6-8ecbc02322af",
+      "version": 2
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/pipe/tee",
+      "name": "Ferro Pipe Tee",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFXElEQVR42u2cPW/bSBCG/c/U7Y9gkUIuAkEw010pIQRSBHCCpJDOUKEihRsDEdLEKRzQAVwcEFxxBs5NYFwKKR/wj5jskKJMixJ39otcXuYd2PAXJL/P7swuhysdHLBYLBaLxWKxWCwWi8VisVgsFlGiJ8YiFSA/xo0/9+aZRa8949CHEczgvfwcNYYBn3sAz+FvOJOfHwP+H42CQOuF8XKcQowYxn7BD+AF/CPNl2MDIm1i7GEAC7iGqy37BYREYpCIeh6eOX0B7yrm87iCC5jDIULo+Z18cCzNF7EPwtQxhNz8vzXmi3iKCMYep/6iZL8ZCHTzecz9pAL+G4OK+SI+w0cvEOrM/wWXFfNFHLpOwjzzr2vDNQRT8xsE7qoB2r+A/+BGgcAdBDvzF/I5z+ClOwQiPYJlFk1AQPM433ClPzM0f5rFIze14N6+fwi5eQFDeJ0Ffv14DULPvDME+fRfboUfCGgerd8+iALEXNM8hnUaoP1Jxb49hPkOCLjHuN0bCOFQy3wef9gh2J7+7iC83YKAqM9rANzK3yKCuYZ56zTAKblUhhsIojL1d8VwKxVU5vMw3BjhlFwSwxqCtHZLivtUoJnfIBgbjP8J/IRVYxCGihS4T4WhREA3/0Zetcb6cwBz8i6LJiHQEgFT4RHZ/DQL7VKI43+3ifAgCFnfqean66VXDwB8KgFoGkKkhIBrwkuieYxE/r1WAXyyZV8fwhK+WEBIlBBwRaCZz0OrVyXgZCeAsCBUK8E+8+skAO0C2BSE3W0VFYTzB5WgzrxmIawb/7AgFJVAbV5jDqjHPyQImAYU8xpzQIz/JAMIAYKQI0sFEFMKoRhPpKUfnYGAm2O3AAABYHyTxroAQcifkAEAAcCqFGFCOH0A4bX8ml4FNAGECuF9CcK5RhIoAeAasNoRYUMYkguhch0Q46OdAEwgfG8QArUOKDfE+RqwcgThrlEIEQFCbAug6xDUAEANoMsQlAuhSF/BVxKCcCFMs45Csg9AqkgBvP9/EwQESltFFwKhBhR3gW/kKHQVwgj6cqpH2UeiuQrIfUD5wbsCIW+rjGSIzHacRbT+LtG5HhSVB+8GhMHaeFKZ9FHpipG0FV7sePiwISwy+/trf7L+Lak1mpfB6w5BWGRjr9wB0vsBxzUTLTwIA2JLJMoShAJAlsGr2myjQ/jhGQJO/Yh4FZDkJ0p7pLsCfXmJ6QbCyiOED4SpX0FA7AunI4kgdAg63UDtmyMCZhmCcCEcaY2+Rk+wfGLjvGUI+9sqE40ukOEdQqwEs9Yh7O4tXWg0QrV7gg8PrYUJQT/7p8bnBLKTe6OgIAiD7De6RxwmhCML+1plMEwIl8bZb3hSxA7CV+cQnhhnv/YpATcQbpxC+GQ5/hYpEAaEE6v8dwagPQi24z91/ao2PE1ahvARPnuEcGK0+7PcB4QEwbYAau8EQ4Dw0+n4ewPgE0LRW3Ix/rFPAH4hXDoZ/xgaeHWzHwgT6wWwMQB+IEwcJMDU9yuLfUKYdKEC+IRgvwVqePxdQxBdHP9tCDMLCPYAImj+bT4qEPqGECbWAJI2x98cwhdnJTBu4u01fEDIe0v2AFoqgNR+swrCK/s+UHoQmnQgHFsCEG0XQNs7D3YARIjjrwfh2GIViMK2T4UgLLY/QZU/UwjCePXviH0VhIFRFejE9KdBMCmDnbS/D8Iz7YZI56Z/PYSZ5i3xqOv2qxBmGj2ByMv72bUOoU9KgyT0jY8NBDWCONxtr5u7kfUngv8nma+6mK6eCU+Ko/Hpwe+g4g1dy68JaOndZQPA8PsZZ7FYLBaLxWKxWCwWi8VisVhW+gUuvSPjPyByRgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "59e3cefa-9f7b-830e-bf7d-3844dba3ba7a",
+      "version": 2
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/pipe/transition",
+      "name": "Ferro Pipe Transition",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFKUlEQVR42u2dvW7jMAzH+2bZ+BAes2Vw8gYxYKBb1xhBhhtvvAwFrkt6RoFu3Tp06XA3NNce+hA6K04aO/6IRVKiHVtEHoA/kn9KsqRcXQ1jGMMYxjCGMQx3A4LEFMQQ9NPxxOaJ/Ux+Xj8wnDqete9qerkYYFTteB5ClGCYXhoG7fxEXdc4fgohUqHOhsuAkERTrdVzYk/q3hxCDKNup34S++eM9QqCjv1Nzn0chChVhVHXYv+V+s/9g1BM/V5BqEr9XkDQqT+pSX0ahB/qW7shNEv9i4VQL3sXDwFiX90S3D/YYzch6OnuRr2p3+qljxB07Wv3U+shBFD+l/vCECSWULr630rMDYRVssAeq3Sx7aWLabcQDtX/5hjC0XHtdLhbOE33GMAdhHz1u4CQdzwq2AGDIwjF6rcJoc7xSgyBQPVX2SvB+fUuuSMj22MYiVQ/L4TJLvIRwjQCserngbDeuR+i3Nem95QEq58KAZP6p2ZBCUyrHwsBn/p5LWBWAu3+hgFAPQSd+h4h9a0pAaX6m0PgSH1LSgDqF6v7ZRBosldZBgFT8/tU/9TWGoQ09rzuMyoBxMsEwKc1CLfMqX9SBoqh/j8zxg+BQ/VrEQTE+M9yALgh+Naif9xUJwrgQwEAH4RFEv/IqoW0IoBgVuo+D4QNu/KXzwpJ8V/WAKBB2Fiu/sy0eERqgOcNBwEsV39GBQJyA+SH4DtynwDgtAFyQlg4qX5iHyhrgDwQNg7dJ8hgVQOkQwBn6U8AUN8AKRB8x+4jt0fON8AmEN5Fq58gg+YCWG3vgtWPBxAv2QBkIYDz9EdNhznjn4Xgi7iPkEGqAJbbg0j6IwEs1N9EwngBzMTibw5A3SdNbMsMQS7+CADbL+OCsBSMPwkAFwQ3S1+WbwR6EbwtGA3C0vrOD+M8QEvgttTwEGaC8WcEgIXwIBp/451hiOsAYCDMRAWQLIF0CJIN0BqA5hCWwvG3CKAZBBAVQOMtMQh8IwDnIEgLIHMPMIcwE46/MwDlEOTjb7whBgoPIIXw0SoBtCyBVfYhvgMgDCCF0Ib4h3IAtuINELUhCuqVEUAkbp45AH1s6fViABh/HD9ehKNCuG8BAMSHUQiyl2ApEBataIHGhyPyAFIIf5AAWjAHNP8sqjfEisdYXxAQ5AEgj8hBxVFmUwjSk6AQfy6g+jC7CQSQjz/2ZEj9WwBNIUD3BLBKBjEQFsIACCdEmwA4D0FaAglH5fXH8abXm6ohLKS/BNDOh5rc8SqH4IsCIJ4RN38XoghBsgmG1FsC5/pAEwjQxQZ4lMFr5HXXIwToYgPMFsFKPRIgSC6Ephy3xXQnuEsMC+FGUALZ7oqNdwhwENZiJRDyXZiEeL5HgIEAYu4zXpnVSnCHhAAi7jPfG4fROAPADMJEQAUsXJs/KoEpBPcy6Nl5OAHiVQFBEwg3jhthaO/pjLwSNIXgtg+ENh9P0UpQjqAeAnS7+k83Ss0huFsOebaeTaFBcNUHQpsP51AguOkDocRLYs0guOkDlqufAsFFH3BS/ZXrxbgawr16ctAHHFY/DoLdPhDKPKZoAmFuMQdCmeo3hTC2JIS76LfF/XoINs4JedK1bwJhxawErf//gSIETiWYti/1m0DgUoLWpn4VBP0fM1xKkMpeJ/91Ys6gBB1J/ToIY4ISdCr1qyHgrs6H3Y192RIK9m9CN018rx3TXVYI8XkM08wjyZ1O/fMYahzvxT/RxYeHs3vleCmG/jk+jGEMYxjDGIbs+A+JWXdY1nuiJgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "ce387cfb-6a2d-862c-b07b-28324e2d913b",
+      "version": 2
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/pipe/union",
+      "name": "Ferro Pipe Union",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFE0lEQVR42u2dvXIaMRDH/Wbu9BCUdC44upTcDPW1MAxFypShi1PYYZhx586FmxRJYWJ7eAhFQhzc90mrlVZ3nHZ4gP3t7n8lnSRuboYxjGEMYxjDGIbvwWJhXPxur9NxYTNhP8RvxNmWxVfneNa+8ai/GFLHxxWO5yEs+4hBuMMTvm5wvAjhjKH72sBuGb/jL0d70kSQQpgLDB2HoGL/kjFTCMvuQhCxF+5vcu5fEYRs6r9cHwSp+UmD+z2HUJf6VwGhLfV7DqGs+i4gfA0TQr3q40P4Hh4ESOr3CgLbTvgb/42AQB/CjH8R7kchQJDJ/3Yy9xDkgkqtKSO1ZhC/iBKCTP+HMwBMCI+Vjo9Ocb+YwnA0/+vIsvuYEJ4FhHzEl7WWwRB7r/5qs4ewEdLa5ng1hgDct4ewOSb8EmByN4Ew/XEgyNjPQe5L81AIuu6nEF6NYw93X26nCAS3xOlftD+aEBJw6nssA3P3dSHYpb4nBGbprw9hgxJ752Vg5349BNXylogWuUAg3V9Yul+GsEFMfcdlAK3+Jgi4qe+0IeK6r+ynk9jnlCBGTP9fyO4/OHU/RYC23zvlB/7J94gA3CV/tgywAPCdAHA4QnhHcX/iwf0lVi+Q+/2HnNlCWDhP/3M7jFHivyoAsIPw4Ml9JABSAA819h5s9V++JCA0wFUtAAiEiTf3kWTwIoAYEBbe0h8JgGqAOvYeVPWjzQd14q8PAXvR41wGyw3QBoLf6scB0CKAJhBk9S8pAHAnDdAUgv/qR5BBaPyrIPivfgwARgLYBIGi+jNbI7HjBthmK5Lqt5ZBnPhLm5KlvwUASAOsth1p/OEArAXwEv8RKQCgBjD+j3+iAKBqf5ZdgPG9MHsIK+L4AwHIKdD+ZHYQGKkAwgHEizMAGwgrYgEEb4kUAUAhTMnjD+4BZQDmEHbk8YcD4I+VAMwgTMkFELwhwmrdN4FA3QCtm6AdhFUA8Qf3AB0Ayj6Cjv8cpwlCIKwCEEDUJmgKgX4C5KAJ6kPYBRF/iya4B9tHIBMgq6/DNgAUhBAE0HETbLJFIAUAboITawBRKArgqweECQA6DbYGMAkCAPiIFIsT/sr/WgAIQwEsvgeoi3BwCKzL8VddID3ICoPQ4UlwEQAEwiKQVaDFAbnyTWATCCH0AMvDUVIGy2f6dSGEAIDZngupuwuuA4F+HWh9RlhuiNRfbWmDwLrbAOtk0AwC63r8dQDUQ3js6qeQ4paI3osQZQiLAD6FIZwQr5fBNgjUACKcOwImAPIQqAEgXZORX4dN7/wqCLR7QZiXZEAXn1+JJXCEeE0K+DIMZQag3hhl8Zg/AQAkhBqAfFlSIrg3hkAHwMld0bVAYAYhIVoMO7strBDcixnes7YKdLz68wjGJwD6EFh/3FdlMMsg0IHgfzns/M2IdQ5BGwTfMuj85RipBPclq4fgF4CHR1PShqgLIfGoAl7cr1KCZgisP+mfnRqP+VoTAuuf++lOoR6EOy8q4C39CxC27RB8yCCJ++eu0AIh8fI2hNf0N4Owdq4CI1r32yGMnebAiC79dSGsnU2I5+oBzdBeFi5DWDvZG4qoa98EAn4ZBJT6ehDG2C/EbW9CH3kIeEoQ+X4zFgsCjhIEnvrNEGaWc4IAVd8Ugo0SRN2o/GYIDKwEHUz9Zghzg8TvfOyr1pHtGKLLS+FxX/99rBJDpCLeX8frMFyZ4yVtiK/S8WEMYxjDGMYwQhj/AQaOihD0kH1IAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "96faaccc-b444-8030-bde6-bac3254f734f",
+      "version": 2
+    },
+    {
+      "category": "pipe_accessories",
+      "host": "work_plane",
+      "id": "standard/mep/pipe_accessories/ball_valve",
+      "name": "Ferro Ball Valve",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "DN 15"
+        },
+        {
+          "name": "DN 20"
+        },
+        {
+          "name": "DN 25"
+        },
+        {
+          "name": "DN 32"
+        },
+        {
+          "name": "DN 40"
+        },
+        {
+          "name": "DN 50"
+        },
+        {
+          "name": "DN 65"
+        },
+        {
+          "name": "DN 80"
+        },
+        {
+          "name": "DN 100"
+        }
+      ],
+      "uid": "3451d747-37b9-801b-b55a-cbb3eac8a20d",
+      "version": 1
+    },
+    {
+      "category": "pipe_accessories",
+      "host": "work_plane",
+      "id": "standard/mep/pipe_accessories/gate_valve",
+      "name": "Ferro Gate Valve",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "DN 15"
+        },
+        {
+          "name": "DN 20"
+        },
+        {
+          "name": "DN 25"
+        },
+        {
+          "name": "DN 32"
+        },
+        {
+          "name": "DN 40"
+        },
+        {
+          "name": "DN 50"
+        },
+        {
+          "name": "DN 65"
+        },
+        {
+          "name": "DN 80"
+        },
+        {
+          "name": "DN 100"
+        }
+      ],
+      "uid": "73e4f2a3-1092-8560-aa40-e1245c6d5557",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/rectangular_duct/cap",
+      "name": "Ferro Rectangular Duct Cap",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACxklEQVR42u3dzXHCQAyG4XTGzUXkzokZtcCMZyiACx2khhw5pQxqcQiGEMKP17uS9pNWcgXvQ8aMN2Px9hYTExMTExMTY3S6dTd0+27RbvywOV4nhHWT8V/n64ywaCZ++Se+KYQx/uMuvgmEqXjXCKnx/xDWTcbfIAzGEXLjHSB0i9J4wwjH+D1PvEEE/vjLtTwhNBr/ccp/RwaQj++HHSqATvwOE0AvHhBANx4MQD8eCGCM37Cnv44HAagXDwAgHU8v0qsD1I+vCIARXwkAJ74CwPGBFiheGeD/wXX9eEUAufjxuT4vXgkAN14BADteGAA/XhDARrwQgJ14AYBn/6bEjGcG4Dq114tnBJCNfxeKZwKQju/F4hkAbMcXAtiPLwDwEZ8FIHd2qx8/G8Bb/CyAOqf2IABe45MAPMcnAPiOTwEY+B9ucOKTAA7DduB7vMWKTwQ4MCHgxc8AKEXAjJ8JkItQcmoPBzAXATs+E2BEWE0i4McXAPxcny8QbMQXAjxDsBPPADAiXO8JtuKZAK43RmvxjAA/1+r4Pb8zdzECbM19+gEQAAEQAAEQAAEQAA0D9C0D9KeX5rp9kwCX+MlX6j0CJMd7BJgV7w1gdrwngKx4LwDn+LwX5a0DFMVbByiOtwzAEm8VgC3eIgBrvDUA4o63BEBSO2EsAJDkQhx0AJLeBoQMQBqrkFABSGsPFCIAaS7BQgMg7Q1gSABUYyUiCgDVWoqJAEA1N4LWBqDa61BrAhDCLthaAISyCLcGACFtAdYFyD679QAAGK8HABqvAwAcLw8AHi8LYCD+8trclh3ASPz1Rfk0hDQAU/HzEKYBLqf2Jn/qYBrhNUAvcWqPhfAcwEX8H4T9Y4THAK7ifxEWjxDuAVzGP0e4BXAd/xjhCkAtxN8jjADk4Zdc8m6Mq/Fzby3+9i+h0fiYmJiYmJgYF/MNe1lKlv59qpwAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "67fcf12a-ce4d-8b95-b021-3b47b630d491",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/rectangular_duct/cross",
+      "name": "Ferro Rectangular Duct Cross",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADo0lEQVR42u2cTY7jIBCFc7Pe5RDZZxWJK0SK5AOw6Rv4DL2cVY4xZ/HYcRgbYpsCCly43/MyEqr3hZ+ibDidIAiCIAiCIAiCIAiCIAiCIAiCknT+Ov/pny9pbZUz3127pjt3qYGPbTV9a+ltlbL/Mt92z9eTAsGYH1tq3xBkm7/PzT8TINjmnzaEu8xuv2g+BsKyeReCoOFgxvyaeQfC3dOHNsw7ECTMCVTzFoSVTjz0Ib95QRBCzW9BCDMvAEKs+SUIceZ3hJBq3oGQYH4HCFzmbQgNQ0sFIJjlict8DghNLgjbazMfhJarLU4Iuc1PgQ+d+MoHlANCKfP2SG5kQChtXhQEWkpaFYR7iPluT/PZIFD2kVLMuxDaUhBk2Z9D4Ei+RgQeAD/d7ZAQBvOX7uEH8Ld/jgbBmP/uHxKAI0GYmw8CMEG4smf/ZSC0H+aDAdQLYfzdNR8FoD4I6+ajAdQDYdt8EgDJEJpufBPlM58MYHj0K5mQBsEkOWrTPFMPaBhzM34I2XqAmxfUCiFhFWgyZunlIETmAU2BrUoZCEEANDEdNvOwTAgqDoAOLlY3VawOJAA6ulIvH4IXgE5+TSEbghcAzxbY5GYSIXgA3JgLkY2wKZEwB/wcEMK0KBJXAc5tz74Q3P1hQB5QP4SlzXFgJlgvhLXKQMReoD4IW2WRyN1gPRB8NaGEeoB8CC2hJpRYEZILoSUVxBhKYmavIO8rMX85jA1AOgSTmKi+nbTEK8Q8K4B4CPNSxQAg/kVcqHl2AOEQ3DqNARAOIcZ8FgBUCMtv6uYA7LpzDvPZAPiKKOsztAvAv9JQ6//FAUwQ2oDlaQnAOoQ20Xx2AO5w8K/NawA+IaR0+6IAJgiUxGQLwBwCj/liAIbnRsjK/AAMhAuL+aIANOkfowCgtgUAAMACQB8agP+9wOtTWX1IACrse2F9KABk8/bn8voQAFTo5/L2gQldNQDFc2pEVwlA8Z4b0lUBUHlOjukqAKi8ZweHGp5UAI985m0INwIEWtCXvi0eAI/Xq++C54d9EPxBq/9lcZ0IoKB5OoTtoNXH8XkdCWAH8zQI60Gr1QsUdCCAHc37ISwHrbxXaGgiAAHmtyF8Bq3Il6hoDwBB5u1rdOYQ7KBV8DU6egXA2/xd5K1ScwhT0Cr6IiXtADDmT5JlhsMYtEq+Sku/AZhuf5KvMfAzyzg188u5nsvUZoH/1uv0IAiCIAiCIAiCIAiCIAiCIAgSqn+uj5WC7U84nAAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "019be359-5b41-83ec-8079-d66f29f37099",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/rectangular_duct/elbow",
+      "name": "Ferro Rectangular Duct Elbow",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACw0lEQVR42u2bP27bMBxGczNvOkSQJYM6uIBQdC+EGnCRKYAXI+iSST1AUSBT4MnIETL1LL9SpijJVqy/pE2q731bEjP8nqjEoZibGwAAAAAAAAAAAAAAAAAAAAAAAICeRItoEfL4Uye3i0Rl52aSrse3MLm17CWT2MEk9fixGn2vvotnEqryJnYl1MubeCOhWb4hIZ00ftos742E8+UrCYdJiqqxGDF6mr92/WH5q0swk9v3SGammfZbDfnXabVZr/GNZC/L16dZTLRQcciivNapqa3HHj76hSSMK3+6HkwKIbWPZBNGdi5henn3cSYhhPLOJIRU3rqEEMtbkxBy+ckS8vJx4OUrCfEwCbp8NovyJ2/M0/+y/CAJ+R0zcwHSIeBFPstcb4FbWXUL+KvyIpsZSdDlE1V+q9JLgM4cJJjy2zIDBBgJYb8RqpcfISDPoywlrHcF6+KOPy0/UsC7ym+loXt/xoclb6776oPyEwS8Fxp8Xgvr8if9tiWTBOiYWyLz7pdc0lrdmoD6LRGP2L6yec2L9/ktS96RAJ1f8kMlurCKqnZevH91BwLeyrhXMa22cwFtKoZveGZHr7NR+4IC6iq+y7cy9+UecHMveN343J18LfPFQu2rCHiTV/lzNk+FGF3yQZ7P5qfF+h4JMHnuDAIQgIBLCtjMWkDSKeDwLGAzSwFJ32cEpxLmICAZ+oCkLiF0AcmUp0O5hJAFJJOfDx7OAS3Vn7+hCVjJra3zQ+a40mNDg58CVuV1t3p4Sp/gWSoNPgtIzHV3dVDmeC34JGA1/X4ffkv4IsDJku93S0Ty6bABcg0BiVnwLpd8r9WQ6k2MpgoXAmq1pTpr6MeR6YYKewK8rd2lIpL72rZYnqdWAQ+1rbA8d9U2me+1W0/+pqeHYVuyO34F/2IDAAAAAAAAAAAAAAAAAAAAAAAAMJp/LdSlJxI+2cEAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "479b8207-1041-83ec-8079-e7bc8b623b36",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/rectangular_duct/tee",
+      "name": "Ferro Rectangular Duct Tee",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADCklEQVR42u3cTY6jMBAF4Nysdxyi91m1xBWQInGAbOYGPkMvZ5Vj9FkYEtoyMID/qoqy8x7Llqy8r00gdsLlgiAIgiAIgiAIgiAIgiAIgiAIkpXmo/k7Hh/axpIrP1yHfmiG3Bc+jdWPo+WPJVX/Vd4Mj9eRg2DLTyOZXwTd5bt5+UcGwrL8Y4nQ6Zz2m+VTELbLrxEUnQ72nN8rv0LoPHPooPwKQcN7Qmj5BcLOJH7OIX95RQix5Y8Q4sorQEgtv4WQVv5EhNzyK4SM8icgUJVfIvQEIwkg2MsTVXkOhJ4L4fjaTIdgqMaiROAu7174cxJf6UApEKTKL8/kXgeCdHlVCGG3pEUhdDHlhzPLsyGEfI7UUn6NYKQQdNWfI1DcfE0EHoDv4atKhGf5z+HmB/gZj9oQbPk/4xEEUBPCvHwUgEO4kt/9yyCY/8pHA5SLMP19XT4JoDyE/fLJAOUgHJfPAtCM0A/TTpSvfDaAXgR7k9MelicB0I7APgNKRyADmI57cQjEAOUhMABoR2glAHQjzK8OjABlIDAD6EcQAHAIvUoEEQCLoGlFYXpLFATQhOAuisIA5yOsPx+eAHAewtaHYy9AM77YGhD2VgY8AHZrpGyEo2URL0DpCL41oSAACQSORXcTsCYUDOD2iLkQaHceTNCCWCSA+5aAboSpvH85LAlAO0JM+WQArQix5bMAtCGklM8GkEMwLOVJAOYI34wIeysKoev/rAAO4UsUwWSWJwWQRsiZ9mwAcgg05VkAZBA+ScqzAXAj3In++6wAnAjFAHAhFAXgfkVIh0AH0MoAuBUFGgQagDb0+8L6EPIBTilPh5AH0MZ+XV4fQjpAq+ln9+kIaQCtxmcOTAh3doBW8wMX4teb4wDaEp42EYcQCnAro3w8QgjA7bX1XdTDVsIRfACFlg9HOAIovHwYwh5AJeX9CFsAlZU/3o1cA1Rafn/nYQ7wW76rtPw2ggWw5S/vEYfwBLDT/vJesQtsTc3nfBDCu5ZHEARBEARBEARBEARBEARBEIQw/wCQuTfmk7GI7wAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "67fcc8d8-7c4d-8b95-b021-3b47a5c467b7",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/rectangular_duct/transition",
+      "name": "Ferro Rectangular Duct Transition",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACfklEQVR42u3czW3CQBCGYTrjtkVwzynStoBkyQVwcQfUkRNlUMvGwTgKEQZ7d+fnm53xmcP7CAnJg2a38/Hx8fHx8bE34RhSODYc/5H6FFKDCFP8OV1uT1MIYf8Yf3lAsB//9Sz+9zuQGo6PabALsCZ+sAqwNt4kwJZ4cwBb400BvI4/PI03A/AuvluINwEwxfdZ8fAAc/wlMx4aoEY8LECteEiAmvFwAEvx5/EXICceCoAiHgbg9hKLIB4CgDJePQB1vGoAjni1AFzxKgE449UBvI6P1eNVAbyLH4geFQDzvoY7XgXA85UFT7w4gHS8KICGeDEALfEiAEvxvUA8O8ByfBCJZwRYWlDLxjMB5OxrzADojicG0B9PCIARTwSAE08AgBVfGaBkRwsPgBlfCaD2sgoKADu+EAA/vgDARnwmgJ34DACqHS0OwPiBs5n4LIBT+vt7jx2fBXAdnwmhh4/PBpgR0OOLAK7jRwcDjwM4gAM4gAM4gAM4gAM4QJMAsWWAn/jwFfZNAmTFWwHIjrcAUBSPDlAcjwxQJR4ToEuHWvF4AJXjsQAI4nEAiOIxAAjj9QMQx+sGYIjXC8AUrxPgHn9kiNcHMMdz/uNfDYBAvB4AoXgdAILx8gDC8bIACuLlAKKOeBmAqOv4KS9A1Hf5lQ8g6jx7ywMQ9d78pQeIug8e0wJE/dee6QAixqlrGoCIc+e7PkDkepWhEQAsvi4AYHw9AND4OgDA8eUA4PElAJ2F+FwAxrf2+gBMxW8FMBe/BcBk/FoAs/FrAEzHvwMwH/8KoIn4CeAznf4BMC+oxQlux09Pd4BOz8qCHyG0Gf+A0Gq8j4+Pj4+P7fkGA1CGy3mXxb4AAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8160f71a-676e-85a5-9053-3f782717cec4",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/rectangular_duct/union",
+      "name": "Ferro Rectangular Duct Union",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACsklEQVR42u3czW3CQBCGYTrj5iJyzwlpW0BCcgFc0gE1cOREGdSysQUO5i/ev9n5ZnY+V/A+BxKDdlcrm81ms9lsNpvNhr5uOzzrduP99/B0vjs1h3CNP/jz8BzaQujWQ+pf/PQ0gvA+/v70mhGW4lUjhMarRIiNV4WQGq8CITf+CWHbZPwDgheCUDpeFAJVvAgE6nhohFrxkAi146EQuOIhEK7xPVv87B3Ss8Wf2eO//K42AFb8z/BUBMCLrwiAGV8JADe+AkC3RY4nBhi/u8WId2/TSQFkxBMByIknAJAVXxhAXnxBAIT4Pjq+EABGfJcQXwBg/jOlvPhMAPnxGQA64hMB9MQnAOiKjwTQFx8MwP315T3+0zsdIYDm+AAA3fEhAJ4XgDY+CODi90wI9PGBABcGhDrxEQB3hL7KC22d+EiACYHuza92fAIAHQJHfCIABULPEp8BUBKBLz4ToAQCb3wBgHSEA0B8IYB4BK4PPEKA8Tn6TQACUnxhgGUEtHgCgM8IiPFEAK8IqPGEAHME3HhigAkBN74CwPgH0gHnG4ABGIABGIABGEC7ALuWAXbD/6jjscomAab4xYO1GgGC4zUC3OLDD0ppAoiO1wSQFK8FIDleA0BWvHSA7HjJAK7UsViJAK7kmWBpAK70gWhJAI7iNLgUAEd1FF4CgKO8BwAdwFFfgoAM4GpckoQK4Gpdk4UI4GreEYYG4GpfkIYE4Dhuh0MBcFxX43X+yAyw44u/H4vdMwFEfX2JipAKABKfj5ACABafhxALABqfjhADAB6fhhAKICQ+HiEEQFj8DOG0jLAEIDT+8WDtPhFAeHwYwicAJfHLCO8AlMX/j/AMoDT+M8IcQHn8I8Lm9h45ATQS/4owAhT5mVIqQifpbncShG2z8TabzWaz2Ww2m6T9AuPcQRhG+q81AAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8c6bc515-0e41-83ec-8079-b96f9edf0962",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/round_duct/cap",
+      "name": "Ferro Round Duct Cap",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAE2UlEQVR42u2dsW7bMBCG+2be7iE0ZvNgZetoARoLD11sGB76CM1QoFlsqAG6ZfOQpUM7xIULPwRLWlEkyxRFS0fySImHAkWBovg/8v6fUUXqw4dxjGMc4xjHOMbhcsAEEsh4JcMUzoDNeX1nG/aR/57/2WRgwqv1lX1icagYVMIvIXxhaXgYhHS18DqE1TuGEOaeTdme109NACUEgSHyG4KY+8VZ/n54EPjcc/kPFfmDglAufVkFD0E+9wOBIJb+tFV+AWHXKl7kB7xVxLOBOASe34qlL6vnBgil8JjX6lyxEM9/RVQh6Cz9Nggy4ZeVYwBq+4Tc9rrILyC0Ca9jIAVBLP1FZ/F7Dk4s7VRDeLXSAsOEgPxvPeQvzvO+6li8ITLni3/LXtlv9tJJ/pTLTzvLF+W4EYDNuPy8boXwwOVHPeWLVnDYBpCV8m+FsDh3/gqhhBc46/5tDYAuhP5L37kTFN0vLxWEbq7f2gaJw+6/BUI/1yfjBNfdrwcBd+nX2oBZlK9a/k0QHtBsz7ETqLu/CcLUyNJ30AZd5L/yv2Fq6dcREDA/V/Kt7At1ze+yZkZ7v7YpShxsfajINwyAcvdb2RbT7v7SBQba/RUbnBia/x/sQF7+ytQjU0ju2YnXvxsg2F/+Bm0Q2NMZgD4EN/LPADIj8Xe6qHYI4GD5G9sNQrauAWiDMHMk30gOiPw/NZQcwtLR8jeUA/L5b4awdSrfgA1WDbAdwtZZ9xsCUATgSRPCzLF89BzQmf+y1s7lI9vgdQCqy/RTH/sAWgzwsp74P70KCYAqAGV1T2L+EbdCfs4/ogn6aICIMagfgIUBpoEBYGsP5x9tK+xnACJmgJ8GiAnAwwBEDEHRAH/57t6/+UeyQEiW/EebA4dw9MoA0QHkdfQkABGfCkNWBaCGsCbUAHghWJOvgkAnAFEz4NBQR8IGiAZA/BR4UNSRZAAi/iAEyUwJoITwRMoADWWACgKlAHQA4EDMANFekQG20wawCs8CVRlAGwDasyBdADtyEYjTABNdAEtqEYjUANoWSAtAhPcs0EcAqA/D9UMwDc8AfQ1BxLcCfAxB1P8R1s8ACC0ACwB79ssrC0R+MQqy/CDsC/vjCYAI+52Q8iSwCsKMCAD0F+OqAFQQIEQDLLbC9cNuMggQXgBWbXDfCgHCnP8cQNNlCCWEJZFnQUZOCRU5oIKwDO11GJUNyiB8JgHA2OmAqcbx9zjU+ZfnAEUABg/LgtbVJ87lmzwh1n4pDjhf/gZPCrfb4N7p4xDjVyboAJg6dAHjR+XFKzJ0bTCyc0r8uRVAFGL3l1F4x3ZKCG5ywOJtIZDN2aMSAriRb+/KHGAbjqAZgv0csHxjkNgRPr6VDIJtG4zs3xkFyd07gmsIdgE4ujUsdwI5BJs5kLq7N65wAhkECLX764H4eFU5BAi3+5udoArBzjtCqfurMyHbSBHMLayBlML1qSIQ51IEd4aNMKZ1e6wMgrnD0ml+izClzy3IIGwM7Qgtb3v7QDCBIKL9lYk6BFwnOC/9jPyXRi4h4DkB2aWvhoDVBuRsTx/CvDeCfO69/MhODqGfE8Q+Lf0mCN2dwMOlr4IQ3zTz3s/91bZZC0NcfCEgC/cbY1IMgQtvxjAo4RJvyAYpfBzjGMc4xjEOauM/SZ+/o6k1NZMAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "308c908f-4c26-8315-b3da-39c1edd10ae5",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/round_duct/cross",
+      "name": "Ferro Round Duct Cross",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "c15b5051-9681-87c1-a2bc-af479c163845",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/round_duct/elbow",
+      "name": "Ferro Round Duct Elbow",
+      "pack": "standard",
+      "preview": "data:image/png;base64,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",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "b08992a6-2381-87c1-a2bc-ab83e852e86a",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/round_duct/tee",
+      "name": "Ferro Round Duct Tee",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFXElEQVR42u2cPW/bSBCG/c/U7Y9gkUIuAkEwA1yRJoCEELgigB1EhRRDhYsUbgJESBNf4YAO4OKA4IozcG4C41LI+YB/xGSXFBValLgz+0Euk3kHdmAEFv0+OzO7Wq64t8disVgsFovFYrFYLBaLxWKxWEiJnhiLVID8Gjd+7fWVRa8949CHEczhnfweNYZBXXsAz+AfeC2/PwT1dzQKQlkvjJfjFGKFYezX/ACO4F9pvhxrEGkTYw8DWMAVXG7YLyAkEoNE1PNw5fQI3lbM53EJ53AC+wpCz2/ywaE0X8QuCDPHEHLz/9WYL+KpQjD2mPqLkv1mIODN53HipxTUnzGomC/iI7z3AqHO/N9wUTFfxL7rIswr/6o2XEMwNb9G4K4bKPvn8D9caxC4g2Bn/lxe8zU8d4dApAewzKIJCMq8kFPdkTRhav40iwduesFP+/4h5OYFDGEiI1vgyBn+mYF5Zwjy9F9uhB8IufkJnMHNOgoQ+2TzKqzLQNmfVuzbQzjZAkGkw3vWy3Emc0LI36KYz+OxHYLN9HcH4c0GBIV6l/0iF4Rc5lDMW5eBSsmlNlxA0NvP82CzFHTm8zBcGKll7xIZ1hBkit+g4mcp4MyvEYwNxv8YvsNtYxCGiBwoSuEJwfwr+a41pueASsq7LJqEoOaAG1QpPEebn2VBboVq/O/WERoElQV487PV1EsDAB9KAJqGEGkhDGV3x5pXkUhkpAb4aMM+HcISPllASLQQhJzjcebzIO1VCTjeCiAkCNs6wS7zqyIAcgNsCsL2bRUdhMk9BHXmiY2wbvzDglB0Ar15Qg7oxz8kCEP4A2WekANi/BINoH0IqhPM0BFjGqEYT6Wlb52BMJS23AIABUDFF2ksfAgTQg6guoBY2Q8Zwuk9CEL+hO8CRAChQnhXgjCR/zoDoOaA2y0RMoQhIQe084AYH2wFYALha4MQIiQC7YI4nwNuHUG4Cw5CbAug6xD0AEAPoMsQtBOhSF/AZxSCcCHMsh2FZBeAVFMC6v7/dRAQMNsqVAiIHlDcBb6Wo9BVCCPoy1SPsq+EOAvIdUD5xbsCId9WGckQme04i2j1U0J5PygqL94NCIOV8aSS9ApDTFkKL7a8fNgQFpn93b0/Wf0vams0b4NXHYKwyMZeuwLE7wcc1iRaeBAGpQSvRxAhAcg2eFlbbXgI3zxDUKmPfReQ5Acueqi7An04cwTh1iOEvxCpX0GA3BdORxJB6BAEYTOMfHNEwDxDEC6EA9LoE/YEyyc2zlqGsHtbZUraDTa6Q6g6wbx1CNv3ls5J+4DEPcH7h9bChECv/pnxOYHs5N4oKAjCoPqN7hGHCeHAwj6pDYYJ4cK4+g1PithB+OwcwiPj6iefEnAD4dophA+W429RAmFAOLaqf2cA2oNgO/4z159qU6dJyxDew0ePEI6NVn+W64CQINg2QPJKMAQI352OvzcAPiEUe0suxj/2CcAvhAsn4x9DA59u9gNhaj0BNgbAD4SpgwKY+f5ksU8I0y50AJ8Q7JdADY+/awiii+O/CWFuAcEeQATNP+ajAqFvCGFqDSBpc/zNIXxy1gLjJh6v4QNCvrdkD6ClBojdb9ZBeGG/D5TuhSYKhENLAKLtBmh758EOgAhx/GkQDi1mgShs+1gIwmL5E1T7M4UgjGf/jtjXQRgYdYFOpD8Ogkkb7KT9XRD+JG+IdC796yHMibfEo67br0KYE/YEIi/Ps2sdQh9VBknoCx8bCHoEcbjLXjd3I+tPBP8ila97M109E54UR+PTvd9BxQNdy58JaOnpsgFg+P2Ms1gsFovFYrFYLBaLxWKxWCwr/QCtHSL43heTDwAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "308c4535-2a26-8315-b3da-39c1cf4aec03",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/round_duct/transition",
+      "name": "Ferro Round Duct Transition",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEdUlEQVR42u2dsW7iQBCGeTO6fQiX6Sgw3ZVYck0LQhT3CKG7axJZka67Li0tSe6Uh5jz2IDX9hq44Fn/y+6OdEp3+r+Z+QdsPB6NwgknnHDCCSccjKPGKlGZovzfsW/SkzxI0QPNaUOP9I0iHzAUGdeE/9Dikb5TfK8YTqVuEN6EsLo3DLn4i8LbEO4GAxf8hF7pNz1fJZ9jnjuCygGkBYa8ctyFwGW/zeWXcQnCPA+uliiXzVH97SQELv3JSfw5CLrwtCj/Y6QnDMo1CCx/0ZJfh9AtfGXE4BCEeumbYnKF8A4M6BDK0j8nf1uIX30pUm6HzAHXP5/7+Ivyy1C4CC6V/raQn94kn6uAvz044vp9lb4BwRgu94uLpZ/2Ip+DByNS7i+WPue+P/kHBBlM9qe0OyN/0VvpQ7YBZ39fxM5C6cMhYOt7OgBoQ9iK5B6oDVj+UpNfhyAtHwABd//eGDvB0odpg275e5r27vpdEQ81EJvdr8fSSva1j8ZjKPlPVuUXNZBAlb+89Q0O4FL3r2wDyDzt/soFPO3+YQAAdb82BxIvu9+6DeJ1v1UAiN1v9dMgYvdbtEGVzAC73yYAWtMnfYB1v/a1OBHv/89DfAB1vzUbVNn6BKAO4dbbHE4A0POvQ3gD6P7qwoho/mcGAJ/0kv+3K5AQBMD5fzECmEGUvzyABD//sgA68r8G6X9hAHzDuyv/KYx8wYsizQGImX+xMWgegBxI+ZcE0Jl/JAMUvCTiwgAUtEA3BqAkAEfyL/RBuGsAohmg2BB0YwCKzQBXBqAcgI5vgGs4AxS6P+yKAQrNAG6AP/TXgQEoBSCZ0lse7w0IMzgDFBqCKlkWAJoQ8AxQygI1ABWENWD+pQDQcw1ACUEBGqDQPQHVks+BaIBiQ7At/xkSQCo1BNsAlpAOIPJb0aYFHgHE3jSAMwDEvgcujRaYIuZf4lKYaQgizoBU7kqQG0MwkrsU6sIQlMt/opywQLG7Qa7MALGfyZsBTMEAiN4NdGEICv481oUZkMr+HgAfgOjP4swzQIHlX/A5IUWvtIOeAcJPCx4fhN7BAhB+Tkwl1YPwu5MDxD4MwDaAIwTlT/4ZQHsThELKv41fhrcBpD4MwG4AExAPsPS0eHsfyAICgLVnxZs2yAAif+SbACDYoMVlCXxJBA2A5V0RaHPA+qYIZViGE/sjny+KIM2BAValmOaA8kc+0hxIh9sRggBgwDU57fVoQ3wlHnBRkho/0E/6NagNDr4nihFUEGwDiIdflqayTYGghLC16gIwu+KOCBiCTQAgq1NLJziGvTUJUPsiKwQbexvikNYn620wF0cQ4+0NrjvBg/SOSAJcna2SuhPEgqU/wjzyThBh7os2fSYonaDf3IOWfsMJ8irYCDgBdOl3Qdj09pkgxs+9GUI/ThC5Jl+HcOtnAodKvwvCLSvT4V3/SgjFi7P+910hUfm2kDt6l9QVGDTh2f2+T8yAQROe+PI+udMboirhI7/OAUPm4YsUwwknnHDCCQf3/AN1Sir4hvpvmgAAAABJRU5ErkJggg==",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "68daef0c-790b-8e00-acf5-6c893889b3c8",
+      "version": 2
+    },
+    {
+      "category": "duct_fittings",
+      "host": "work_plane",
+      "id": "standard/mep/round_duct/union",
+      "name": "Ferro Round Duct Union",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAFE0lEQVR42u2dvXIaMRDH/Wbu9BCUdC44upTcDPW1MAxFypShi1PYYZhx586FmxRJYWJ7eAhFQhzc90mrlVZ3nHZ4gP3t7n8lnSRuboYxjGEMYxjDGIbvwWJhXPxur9NxYTNhP8RvxNmWxVfneNa+8ai/GFLHxxWO5yEs+4hBuMMTvm5wvAjhjKH72sBuGb/jL0d70kSQQpgLDB2HoGL/kjFTCMvuQhCxF+5vcu5fEYRs6r9cHwSp+UmD+z2HUJf6VwGhLfV7DqGs+i4gfA0TQr3q40P4Hh4ESOr3CgLbTvgb/42AQB/CjH8R7kchQJDJ/3Yy9xDkgkqtKSO1ZhC/iBKCTP+HMwBMCI+Vjo9Ocb+YwnA0/+vIsvuYEJ4FhHzEl7WWwRB7r/5qs4ewEdLa5ng1hgDct4ewOSb8EmByN4Ew/XEgyNjPQe5L81AIuu6nEF6NYw93X26nCAS3xOlftD+aEBJw6nssA3P3dSHYpb4nBGbprw9hgxJ752Vg5349BNXylogWuUAg3V9Yul+GsEFMfcdlAK3+Jgi4qe+0IeK6r+ynk9jnlCBGTP9fyO4/OHU/RYC23zvlB/7J94gA3CV/tgywAPCdAHA4QnhHcX/iwf0lVi+Q+/2HnNlCWDhP/3M7jFHivyoAsIPw4Ml9JABSAA819h5s9V++JCA0wFUtAAiEiTf3kWTwIoAYEBbe0h8JgGqAOvYeVPWjzQd14q8PAXvR41wGyw3QBoLf6scB0CKAJhBk9S8pAHAnDdAUgv/qR5BBaPyrIPivfgwARgLYBIGi+jNbI7HjBthmK5Lqt5ZBnPhLm5KlvwUASAOsth1p/OEArAXwEv8RKQCgBjD+j3+iAKBqf5ZdgPG9MHsIK+L4AwHIKdD+ZHYQGKkAwgHEizMAGwgrYgEEb4kUAUAhTMnjD+4BZQDmEHbk8YcD4I+VAMwgTMkFELwhwmrdN4FA3QCtm6AdhFUA8Qf3AB0Ayj6Cjv8cpwlCIKwCEEDUJmgKgX4C5KAJ6kPYBRF/iya4B9tHIBMgq6/DNgAUhBAE0HETbLJFIAUAboITawBRKArgqweECQA6DbYGMAkCAPiIFIsT/sr/WgAIQwEsvgeoi3BwCKzL8VddID3ICoPQ4UlwEQAEwiKQVaDFAbnyTWATCCH0AMvDUVIGy2f6dSGEAIDZngupuwuuA4F+HWh9RlhuiNRfbWmDwLrbAOtk0AwC63r8dQDUQ3js6qeQ4paI3osQZQiLAD6FIZwQr5fBNgjUACKcOwImAPIQqAEgXZORX4dN7/wqCLR7QZiXZEAXn1+JJXCEeE0K+DIMZQag3hhl8Zg/AQAkhBqAfFlSIrg3hkAHwMld0bVAYAYhIVoMO7strBDcixnes7YKdLz68wjGJwD6EFh/3FdlMMsg0IHgfzns/M2IdQ5BGwTfMuj85RipBPclq4fgF4CHR1PShqgLIfGoAl7cr1KCZgisP+mfnRqP+VoTAuuf++lOoR6EOy8q4C39CxC27RB8yCCJ++eu0AIh8fI2hNf0N4Owdq4CI1r32yGMnebAiC79dSGsnU2I5+oBzdBeFi5DWDvZG4qoa98EAn4ZBJT6ehDG2C/EbW9CH3kIeEoQ+X4zFgsCjhIEnvrNEGaWc4IAVd8Ugo0SRN2o/GYIDKwEHUz9Zghzg8TvfOyr1pHtGKLLS+FxX/99rBJDpCLeX8frMFyZ4yVtiK/S8WEMYxjDGMYwQhj/AQaOihD0kH1IAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "f55d3f07-f181-87c1-a2bc-7d3862442686",
+      "version": 2
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "standard/windows/basic_window",
+      "name": "Basic Window",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACi0lEQVR42u3dvY2DMBwF8GxG5yGup0K6FZAiZQA3t0FmoKTKGMziAwzhw0AIMY7t954ViVTo/xMGbIG5XBiGYRiGORqRCCVy1OLzunh1U6mCRGjKT9WjbXdEBJFnqiG4TRFKkcAASFUpqXQ3AETQABUuQn8EFKgIGqApGxShB7i2ZWd4CD3AX/0rVIaHMAZoyoZDmAOYCPpfj/Cot6JCWAKAQlgDgEHYAoBAeAUQPcIegOFWeY5wnyLkUQMsI6RThPAG0+8BRIjwPkBkCMcAIkI4DhAJwmcAESB8DjAMmmSICHYATAQ5QfB4vtkewByhCgPBLkCACPYBAkM4ByAghPMA9iJ8eRx5LsAyglezjOcD6LIzXxHcAAw3SMsIXzwjuANYQ2iK/6kbBMAywrXe+y8OwByh2TccgEYQ7RgSFqDq9kgAAhCAAAQgAAEIQAACEIAABCAAAQhAAAIQgAAEIAABCEAAAhCAAARwC1CgA0gCEODUNn6zABJAdK1H0HsEBNAI2XMb6BwgJwiAACZChnkV6BEKXgYJ4AvAte2PwACie79PogLo9QBukxsVEICsfWx5WBTBHYIfAIkoxXMo7BbBC4COoTSXxzgfwSMA3RnMt8DTUxE8A3CP4CHAGoJectU2gqcA7hA8BnCD4DnA+QgBAPQI8+Ux7CAEAmAiSEsIAQHMESorCIEB2EcIEMAuQqAA9hACBrCDEDhAh1DOEdLdCBEADDMK80UR9iBEAnAcISKANQQ9rbKGEBnANsLSfHOEAO8hRAowRig2ESIGGBCyDYTIAUyE6XyzRAB4hQABsI4ABLCGUCABmAhgR4CJAAowHkz3XeAX90t3z6cFob92mFwYhmEYhjmaf6uPgbvzQF9KAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1200.0,
+          "name": "1200 × 1200",
+          "width": 1200.0
+        },
+        {
+          "height": 600.0,
+          "name": "600 × 600",
+          "width": 600.0
+        },
+        {
+          "height": 1500.0,
+          "name": "1200 × 1500",
+          "width": 1200.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1400 × 1600",
+          "width": 1400.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1800 × 1600",
+          "width": 1800.0
+        },
+        {
+          "height": 1800.0,
+          "name": "2400 × 1800",
+          "width": 2400.0
+        }
+      ],
+      "uid": "c2e32740-46bc-8ffe-b279-c9c91089f1b8",
+      "version": 4
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "standard/windows/casement_window",
+      "name": "Casement Window",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACaUlEQVR42u3dO7KDIBgF4OwsHYuwt3LmbsGZO5MF0GQHWYNlqizDtXA1+MAXGDV35D/nUFPwjaAg4uXCMAzDMMz+qFwZlQM3PjU3UxE81RW0+Q/zqgokgsq10WaCkEMBlFWZIKCMCRYAGMEC1I0FRWgBElSEFuDH2MEQDsEFsA3PRgg32QhjgLoUIwQlGWEOAAphCcCH8Kg6hhgEHwAEQghAPMIaABehkIawFqBHyGQhfAIgEuFTAIugOgQLMkSIakVhC0D5Hg28CPEsq2wFsHUEIOwFcMeEKBH2AowHxugQjgCwCDpOhKMAyu45cYjwODvCsQBz3SE9N8LRANEhfAPAh/A623rCtwCW7g7KLsBiAEwR6jr3uh4OQH+LtHXuiABuHQIQgAAEIAABCEAAAhCAAAQgAAEIQAACEIAABCDA+QF0t00OFEA1e0H0+0VHhgrgFrgxQMsHCDdGN93AHQPs3lEQgHFjku5qAAVQBGiLxu4C664CoU+CBTpA2X13yrkAAQhAAAIQgAAEIAABCEAAAhCAAAQgAAEIEBNA0nzZBQugnLMAgAHWIogCsMdh9O9/0xUIggAqgqt6Do9JSoMIogC2IIgD6BHcE4KWEUQCTBGyRQSxAGOEYgFBNMAaBPEAIQQIAB8CDMASAhRAg5APEbJmi0yBAdA/NrsIWyZQUQPsQxACsB1BEMAcgv1JR3gCJQagR9DOMUm34ARKFECLoAYI/gmUOID57pDObKAVDLAOQThAGAEAwI8AAuBDgAGYuzukaABjBI0IMEQABegRWoDfcx2p+d8IiQH/syFs4xmGYRjm2PwB0A3NSyV64nMAAAAASUVORK5CYII=",
+      "types": [
+        {
+          "height": 1500.0,
+          "name": "1200 × 1500",
+          "width": 1200.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1400 × 1600",
+          "width": 1400.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1800 × 1600",
+          "width": 1800.0
+        }
+      ],
+      "uid": "3525f7f3-f4a5-8132-8250-fb7c71eb1dbd",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "standard/windows/fixed_window",
+      "name": "Fixed Window",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACtUlEQVR42u3dPdKCMBAGYG9ml0PQWzHjFZxxhgOk8QacgdLqO4ZnycdPgKD8BAi62X03jaPVPgZIdpJwOiEQCAQCgdgT6qyeZTvLTd5cTGaUEYfQJp+bv7qJQmiSz2zqfasRjLrxBzBj6QtCUEYb0QjKvMomGKEBEIzQA1StMOkSArenwxDAG+HGGMATgcvlMA4gCGEaQAjC8CmgZxByngguQFInM41w4YjgAlzLlkpDeAeoLgRRPWEMoOoHW3tCXv4SFcI4gO4SZY8wDfCSgTAPIABhGWAJoRlBRIvgB+AipOWnbQgk55H+AEEQ6E2m1wEwRFgPwAxhG4BbRJtDyOgj7AHwQyDeE/YCRI8QAmAfwo9LraEA9iD8tN4cEiAEQvQAWxFsLcGwAPBBcEutTfJX8+AE4IuQ1RWoKvkHPwAfhMTcbfJMAeYRdPffswZwEbRUgB7BLasIA+gRCrkAVVOSewAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAEyv7BMAkFqAIxHIAiRd4vpQBLIAzTruzK7lOw6BLEDabYQ9FoEsgB7sBj4OgRhAMQB4fQGBFsCzSrAYALwjXAIjkAJoTxRMP1ZyuzfGPCgCMQAXYW6XT4tQdGOFrQgEAeYR+sshDAJRgO8hEAb4DgJxgOMRIgCwDDffG6NehRANwBqE1EFQC/WEqADawVJIhOgA1owTfBAiBAiLECmAH0LmgRAxgM+NUS0iRA+wF4EFwB4ENgB+CM0BCUMERgDrEAr7DTOAFmH8uf+JwBJgCSF1ENgCzCP0p1SzBvBBYA+whEDqAIVfIIjoAXMIogAswpPdXGDbPFLLBXARpgAS7gDvPcEFuMp7v5m2APdmZYrMN9zZ+aHodxxKTR6BQCAQiHDxD1ZkRblxEPdbAAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 600.0,
+          "name": "600 × 600",
+          "width": 600.0
+        },
+        {
+          "height": 1500.0,
+          "name": "1200 × 1500",
+          "width": 1200.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1400 × 1600",
+          "width": 1400.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1800 × 1600",
+          "width": 1800.0
+        },
+        {
+          "height": 1800.0,
+          "name": "2400 × 1800",
+          "width": 2400.0
+        }
+      ],
+      "uid": "2989a8ed-e11a-881a-bcff-d44aceb5e28f",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "standard/windows/sliding_window",
+      "name": "Sliding Window",
+      "pack": "standard",
+      "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACOklEQVR42u3dS66CMBiGYXfmrItw7ojkbIHkJCygE3fgGhg6chmupQcFU661BTyB/3+/xsQZ6RN6TVMOB0IIIYQsj8mNM7niyp9d4SqCmzkqrf7V3auiEsHk1lk3QMhVATyqMkDQ0ifUAIoRaoBnZZUieAClCO03wGpEGDaBrIdQyEboAzxL2UMwkhHGAFQhTAGEEK5VwxCDEAJQgfAJQDxCDEAboZSGEAvgETJZCCkAIhFSAfoI9f8uwq52FOYARCDsZ1tlLkDdAAQgLAMQ8CYsBdh9c1gDoEaw+0TwAOUigHa/0Ea4bh3BAzxWABhrDudtI6wNsDuEbwCEEO5b20/4FsDU6PB80kkLwBDBuB93qX6KAPwQaV7PuWgEqAsAAAAAAAAAAAAAAFsFSN0UEQlgAQAAAAAAAAAAADQClM0JINYCAAAAAAAAAAAAAAAAAMBaAOoPSAAAAAAAAAAAAAAongpb1gIAAAAAAAAAAAAAGz4foP6obMZR2RQEMQCmqYpNRBACUBEcza17TVIcghiAuQiiADxC+4agMII4gCFCFkQQCdBHKAMIYgFiEUQDxCCIB/iEoAIghJAlrh92C9Ag5EOEtKnzrgH8tLl7L0zxuhgnDkEAwDIEIQDzEQQBjCEUzT1R0wjCADyCjUQQCPBGMD2EYhRBKMB4nzCGIBgg3DFaHQAhhLqJKAAIIygBCCGoARgbHdQB9BGsRoAuglIAj/AG+N3WlZr/jXByyr9sqLbyhBBCyLr5A/jWOnOIT0X1AAAAAElFTkSuQmCC",
+      "types": [
+        {
+          "height": 1500.0,
+          "name": "1200 × 1500",
+          "width": 1200.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1400 × 1600",
+          "width": 1400.0
+        },
+        {
+          "height": 1600.0,
+          "name": "1800 × 1600",
+          "width": 1800.0
+        },
+        {
+          "height": 1800.0,
+          "name": "2400 × 1800",
+          "width": 2400.0
+        }
+      ],
+      "uid": "6ec2dc73-1bef-8ec8-a745-d54622efe59b",
+      "version": 1
+    }
+  ],
+  "packs": [
+    {
+      "id": "standard",
+      "licence": "CC0-1.0",
+      "name": "Ferro Standard",
+      "standards": [],
+      "version": 1
+    }
+  ]
+}
