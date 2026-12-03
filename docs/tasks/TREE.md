@@ -431,7 +431,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 
 ## M7 Workspace UI: Revit + SketchUp shell (ADR 0010)
 
-- [x] **M7-1 Shell** @lead
+- [ ] **M7-1 Shell** @lead · reopened (HQ rule 2026-12-03): retro ✗ on M7-1.3; closes when M7-1.4 is verified
   - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-1-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout @lead
     - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
@@ -440,7 +440,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - ✓ verified @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): `tabs_follow_revit_order` passes (the tab set has grown since: Architecture … Add-ins, Modify); `qa/ui/ribbon_contextual.json` steps 8–60 click *Modify | Walls / Floors / Pipes / Model Lines* at 1440 and 1024 wide, all ok (the script later hits ui-run's 180 s budget at step 277 of 337, see M7-8.2)
   - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection @lead
     - ✗ @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): no test covers the off half of the accept. `ux_edited_element_is_emphasised_and_edits_freely` and `ux_editing_a_wall_converts_it_on_the_first_push` (--ignored, pass) show drawing tools on while editing; nothing asserts `tool_drawable` is false for a drawing tool with a selection and no edit. `ribbon_exercise.json`'s `tool_strip` step is never reached (timeout). Fix leaf proposed to the coordinator for drawing-tools (owner of the Tool Strip behaviour): a unit test that a selection without an edit disables Line / Rectangle and leaves the modify tools on
-- [x] **M7-2 Logo and Start screen** @lead @agent-workspace-ui · branch `m7/workspace-ui`
+  - [ ] M7-1.4 drawing-tools: unit test that a selection without an edit disables the drawing tools (`tool_drawable` false for Line / Rectangle) and leaves the modify tools on; today only the "on" half is tested (viewport-render's retro ✗ on M7-1.3, 2026-12-03; low priority) · verify: viewport-render
+- [ ] **M7-2 Logo and Start screen** @lead @agent-workspace-ui · branch `m7/workspace-ui` · reopened (HQ rule 2026-12-03): retro ✗ on M7-2.2; closes when M7-2.4 is verified
   - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-2-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns` (F-01 block with 26, ADR 0011) @lead
     - accept: `cargo test -p ferro-app logo` passes; the app window / Dock shows the green tile with the F-01 block and 26; `brand/make_icons.sh` leaves `git status` clean
@@ -451,6 +452,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-2.3 Theme (ADR 0011): `brand/tokens.json`, `ferro-app/src/theme`, egui visuals for light and dark, accent in ribbon / Tool Strip / icons; light mode by default @lead
     - accept: `cargo test -p ferro-app theme` passes (tokens equal, contrast ≥ 4.5); with macOS in dark mode the app still opens light
     - ✓ verified @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): `cargo test -p ferro-app theme::` 7 passed: `constants_match_brand_tokens`, `text_and_accent_are_readable_in_both_modes` (contrast), and `install_sets_both_modes`, which starts from a dark context and asserts "light is the default"
+  - [ ] M7-2.4 app-ui: a test or qa/ui step that File → Home (registry `home`) reopens the start screen; templates, Open and recent are already covered by `start_screen_smoke` (viewport-render's retro ✗ on M7-2.2, 2026-12-03; low priority) · verify: viewport-render
 - [x] **M7-3 View Cube and orbit style** @agent-workspace-ui · branch `m7/workspace-ui`
   - retro-verify (HQ 2026-12-03, rule-4 sweep): drawing-tools (after Follow Me); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-3-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-3.1 Clickable faces / edges / corners with animation, home @agent-workspace-ui
@@ -883,7 +885,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.13.12 viewport-render: scene-drawn plane-facing text (M7-7.13.10 `SceneText`) writes its screen placement, so the in-place editor (M7-7.13.9.2) opens over the text, not at the viewport centre (HQ 2026-12-03, from viewport-render's verify of M7-7.13.9.2) (blocked: M7-7.13.10 and M7-7.13.9.2 integrated) · verify: app-ui
       - accept: a test that a plane-facing model-basis text note's editor rect lies over its projected text (within a few px); ui-run: double-click such a note in 3D, the editor opens over it (screenshot)
 
-- [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
+- [ ] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2` · reopened (HQ rule 2026-12-03): retro ✗ on M7-8.2; closes when M7-8.5 is verified
   - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-8-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout
     - accept: `cargo test -p ferro-app dock` passes; with a `settings.json` from the old default the app opens in the new layout
@@ -900,6 +902,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
     - ✓ verified @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): `view_tabs_open_switch_and_close -- --ignored` passes
+  - [ ] M7-8.5 qa-release: `ribbon_exercise.json` and `ribbon_contextual.json` run to their end in the debug build, so the Quick Access exercise (the only "buttons work" check) runs; viewport-render saw both stop on a 180 s budget at 354 / 396 and 277 / 337 with every step ok; likely fixed by M7-20.14's 3b01b9e (the 1500 s debug default now applies; `ribbon_contextual` already passes there, 1788 steps): confirm `ribbon_exercise` in the M7-20.14 full run, no timeout raised to hide a hang (viewport-render's retro ✗ on M7-8.2, 2026-12-03) · verify: viewport-render
 
 - [x] **M7-9 Section visibility** (ADR 0010, 2026-11-24 amendment §5) @agent-fix-render · branch `m7/fix-render`
   - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-9-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
