@@ -1520,13 +1520,9 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
-        id: "follow_me",
-        label: "Follow Me",
-        icon: Icon::FollowMe,
         tip: "Sweep a flat face along a path of edges or a model curve (SketchUp Follow Me)",
         mcp: &["follow_me"],
-        run: Pending("The Follow Me tool is coming; AI agents can already run follow_me"),
-        ..E
+        ..tool("follow_me", "Follow Me", Icon::FollowMe, Target::FollowMe)
     },
     RegistryEntry {
         tip: "Cut one element with another; the cutter stays",

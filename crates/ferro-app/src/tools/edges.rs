@@ -1,10 +1,13 @@
-//! The part picks of Chamfer Edges and Fillet Edges (edges) and Thicken
-//! Faces (faces): click parts of one Form, then type or drag the value.
+//! The part picks of Chamfer Edges and Fillet Edges (edges), Thicken
+//! Faces (faces) and Follow Me (a face, then path edges or a model curve).
 
 use super::{sub, RefMark, SubPick, ToolCtx, ToolKind};
+use ferro_core::geom::Surface;
 use ferro_core::math::Length;
-use ferro_core::model::ElementId;
-use ferro_core::ops::solid_commands::{ChamferEdges, FilletEdges, ThickenFaces};
+use ferro_core::model::{ElementBody, ElementId};
+use ferro_core::ops::solid_commands::{
+    ChamferEdges, FilletEdges, FollowMe, FollowPath, ThickenFaces,
+};
 use ferro_core::topo::{EdgeId, FaceId};
 use ferro_core::AnyCommand;
 
@@ -110,4 +113,30 @@ pub fn face_marks(ctx: &ToolCtx, pick: Option<&(ElementId, Vec<FaceId>)>) -> Vec
         }
     }
     v
+}
+
+/// Whether face `f` of Form `element` is flat (a Follow Me profile).
+pub fn is_flat(ctx: &ToolCtx, element: ElementId, f: FaceId) -> bool {
+    ctx.doc
+        .get(element)
+        .and_then(|x| x.geometry())
+        .and_then(|b| b.face(f).ok())
+        .is_some_and(|face| matches!(face.surface, Surface::Plane(_)))
+}
+
+/// Whether `element` is a model curve (a Follow Me path).
+pub fn is_model_curve(ctx: &ToolCtx, element: ElementId) -> bool {
+    ctx.doc
+        .get(element)
+        .is_some_and(|x| matches!(x.body, ElementBody::ModelCurve(_)))
+}
+
+/// The `follow_me` command sweeping `face` of `element` along `path`.
+pub fn follow_me(element: ElementId, face: FaceId, path: FollowPath) -> AnyCommand {
+    FollowMe {
+        element,
+        face,
+        path,
+    }
+    .into()
 }

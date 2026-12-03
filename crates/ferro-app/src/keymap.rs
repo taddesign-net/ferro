@@ -78,6 +78,7 @@ pub enum Target {
     ChamferEdges,
     FilletEdges,
     ThickenFaces,
+    FollowMe,
     Trim,
     Split,
     CutGeometry,
@@ -135,7 +136,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 82] = [
+    pub const ALL: [Target; 83] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -181,6 +182,7 @@ impl Target {
         Target::ChamferEdges,
         Target::FilletEdges,
         Target::ThickenFaces,
+        Target::FollowMe,
         Target::Trim,
         Target::Split,
         Target::CutGeometry,
@@ -255,6 +257,7 @@ impl Target {
             Target::ChamferEdges => ToolKind::ChamferEdges,
             Target::FilletEdges => ToolKind::FilletEdges,
             Target::ThickenFaces => ToolKind::ThickenFaces,
+            Target::FollowMe => ToolKind::FollowMe,
             Target::Trim => ToolKind::Trim,
             Target::Split => ToolKind::Split,
             Target::CutGeometry => ToolKind::CutGeometry,
@@ -427,6 +430,7 @@ const REVIT: &[(&str, Target)] = &[
     ("EC", Target::ChamferEdges),
     ("EF", Target::FilletEdges),
     ("TF", Target::ThickenFaces),
+    ("FM", Target::FollowMe),
     // SketchUp's Trim and Split have no codes; TM and SP are free.
     ("TM", Target::Trim),
     ("SP", Target::Split),
