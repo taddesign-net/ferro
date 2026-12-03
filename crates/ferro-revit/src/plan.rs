@@ -829,6 +829,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Worksets are mapped by the worksharing export (ADR 0020 §10),
             // not as Revit elements.
             ElementBody::Workset(_) => continue,
+            // Work planes (ADR 0037) map to `SketchPlane.Create` in
+            // M7-7.4.3.4 (interop); not sent until then.
+            ElementBody::WorkPlane(_) => continue,
             ElementBody::Material(m) => (
                 0,
                 RevitOp::Material {

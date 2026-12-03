@@ -75,7 +75,8 @@ impl Change {
 /// Call `f` on every place in an element's JSON that holds an element
 /// reference: the [`REF_FIELDS`], a wall's top level, the materials of a
 /// type's layers, a column or beam type's material, a view's phase,
-/// hidden elements and design options, an annotation's owner view, tagged
+/// hidden elements, design options and work plane, a work plane's host, an
+/// annotation's owner view, tagged
 /// element and dimension references, and
 /// `element_ref` parameters. Null slots are skipped.
 /// The flag passed to `f` is `true` for `element_ref` parameters: those may
@@ -176,8 +177,10 @@ pub fn visit_element_refs<E>(
         // Views (M5-22): the view phase, hidden elements, the reserved
         // design-option combination and the workset overrides.
         if body.get("kind").and_then(Value::as_str) == Some("view") {
-            if let Some(v) = body.get_mut("phase").filter(|v| !v.is_null()) {
-                f(v, false)?;
+            for k in ["phase", "work_plane"] {
+                if let Some(v) = body.get_mut(k).filter(|v| !v.is_null()) {
+                    f(v, false)?;
+                }
             }
             if let Some(items) = body
                 .get_mut("workset_visibility")
@@ -194,6 +197,23 @@ pub fn visit_element_refs<E>(
                     for v in items.iter_mut().filter(|v| !v.is_null()) {
                         f(v, false)?;
                     }
+                }
+            }
+        }
+        // Work planes (ADR 0037): a level, reference plane or face host.
+        if body.get("kind").and_then(Value::as_str) == Some("work_plane") {
+            if let Some(h) = body.get_mut("host").and_then(Value::as_object_mut) {
+                for k in ["level", "reference_plane"] {
+                    if let Some(v) = h.get_mut(k).filter(|v| !v.is_null()) {
+                        f(v, false)?;
+                    }
+                }
+                if let Some(v) = h
+                    .get_mut("face")
+                    .and_then(|r| r.get_mut("element"))
+                    .filter(|v| !v.is_null())
+                {
+                    f(v, false)?;
                 }
             }
         }

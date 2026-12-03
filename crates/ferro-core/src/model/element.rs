@@ -90,6 +90,8 @@ pub enum ElementBody {
     Grid(super::grid::Grid),
     /// A reference plane datum (ADR 0015 §5).
     ReferencePlane(super::reference_plane::ReferencePlane),
+    /// A work plane (category `WorkPlanes`, ADR 0037).
+    WorkPlane(super::work_plane::WorkPlane),
     /// An infinite alignment line (category `ReferencePlanes`, ADR 0003 §1).
     ReferenceLine(super::reference_line::ReferenceLine),
     /// An alignment point (category `ReferencePlanes`, ADR 0003 §1).
@@ -175,6 +177,7 @@ impl ElementBody {
             ElementBody::Beam(_) => "beam",
             ElementBody::Grid(_) => "grid",
             ElementBody::ReferencePlane(_) => "reference_plane",
+            ElementBody::WorkPlane(_) => "work_plane",
             ElementBody::ReferenceLine(_) => "reference_line",
             ElementBody::ReferencePoint(_) => "reference_point",
             ElementBody::Roof(_) => "roof",

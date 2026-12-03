@@ -97,6 +97,10 @@ pub enum Category {
     /// Cabinets, counters and built-in storage (ADR 0015 §2, wave C):
     /// loadable families placed with `place_family_instance`.
     Casework,
+    /// Work planes (ADR 0037): the plane Revit-classic methods draw on in a
+    /// view. Revit has no user category (the `SketchPlane` class); not
+    /// exported to IFC and not drawn.
+    WorkPlanes,
 }
 
 impl Category {
@@ -148,6 +152,7 @@ impl Category {
         Category::ElectricalSystems,
         Category::Worksets,
         Category::Casework,
+        Category::WorkPlanes,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -202,6 +207,7 @@ impl Category {
             Category::ElectricalSystems => "OST_ElectricalCircuit",
             Category::Worksets => "WorksetTable",
             Category::Casework => "OST_Casework",
+            Category::WorkPlanes => "SketchPlane",
         }
     }
 
@@ -260,6 +266,7 @@ impl Category {
             Category::ElectricalSystems => "IfcDistributionCircuit",
             Category::Worksets => "IfcGroup",
             Category::Casework => "IfcFurniture",
+            Category::WorkPlanes => "IfcVirtualElement",
         }
     }
 
@@ -281,6 +288,7 @@ impl Category {
                 | Category::DuctSystems
                 | Category::ElectricalSystems
                 | Category::Worksets
+                | Category::WorkPlanes
         ) && !self.is_annotation()
     }
 
@@ -322,12 +330,13 @@ impl Category {
                 | Category::DuctSystems
                 | Category::ElectricalSystems
                 | Category::Worksets
+                | Category::WorkPlanes
         )
     }
 
     /// `true` for categories whose elements are drawn, so a view can hide
     /// them (ADR 0021 §3): not materials, phases, views, design options,
-    /// MEP systems or worksets.
+    /// MEP systems, worksets or work planes.
     pub fn is_hideable(&self) -> bool {
         !matches!(
             self,
@@ -339,6 +348,7 @@ impl Category {
                 | Category::DuctSystems
                 | Category::ElectricalSystems
                 | Category::Worksets
+                | Category::WorkPlanes
         )
     }
 }
@@ -367,7 +377,8 @@ mod tests {
             assert!(!s.is_empty() && s.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'));
             let back: Category = serde_json::from_value(serde_json::json!(s)).unwrap();
             assert_eq!(back, c);
-            if c != Category::Worksets {
+            // No Revit category: `WorksetTable`, the `SketchPlane` class.
+            if !matches!(c, Category::Worksets | Category::WorkPlanes) {
                 assert!(c.revit_builtin().starts_with("OST_"), "{s}");
             }
             assert!(c.ifc_class().starts_with("Ifc"), "{s}");

@@ -476,6 +476,10 @@ pub struct View {
         skip_serializing_if = "super::workset::WorksharingDisplay::is_off"
     )]
     pub worksharing_display: super::workset::WorksharingDisplay,
+    /// The view's work plane (ADR 0037 §3): Revit-classic methods draw on
+    /// it, else on the active level. Omitted when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_plane: Option<ElementId>,
 }
 
 impl View {
@@ -504,6 +508,7 @@ impl View {
             hidden_categories: Vec::new(),
             workset_visibility: Vec::new(),
             worksharing_display: super::workset::WorksharingDisplay::Off,
+            work_plane: None,
         }
     }
 
