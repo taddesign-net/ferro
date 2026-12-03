@@ -28,6 +28,7 @@ Check, corpus, CI, toolchain, packaging, the API map.
 - Corpus fingerprints are re-blessed (`FERRO_BLESS=1`) only when the PR states why the change is intended.
 - Verification is done by a non-author.
 - `ferro-cli` errors exit with status 2 and a code. Never a panic.
+- Dev builds carry `debug = "line-tables-only"` (root `Cargo.toml`): backtraces keep file:line, but a debugger shows no variables. For one debugging session: `CARGO_PROFILE_DEV_DEBUG=true cargo build -p <crate>`; never commit full debug back.
 - The comment rule (AGENTS.md Hard rules) is enforced in review. A future comment lint (`TODO`, `M\d-`) may only warn.
 
 ## Verifying UI (ADR 0023)
@@ -142,6 +143,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - M7-24.18: ADR 0023 amendment 2 was rewritten after the first build (`modifiers`, `release at`, no new asserts): re-read the leaf and the ADR on the coordinator branch right before marking a leaf done. Wall grips record no drawn id, so `hold_grip.json` presses window points at the default window size (it resizes to 1440 × 900 first). A value typed while a grip is held goes to type-to-search until the tool takes typed values (M7-24.5).
 - M7-24.23: every `--debug` ui-run exited 101 right after `PASS`: `raw_input` returned before adding the script's click clock once the script was finished, so egui's time jumped back ("Time shouldn't move backwards", a debug assert). The clock now applies after the end too, tested by `time_never_goes_back_after_the_last_step`. A non-zero exit after `PASS` means a panic after `quit`: read stderr. Release-only runs hide debug asserts, so run a `--debug` smoke after driver changes.
 - PR #38 (Windows CI): CRLF checkouts broke byte-for-byte tests one at a time (brand SVGs, then `ffa::tests::every_library_family_reads_and_writes_back_byte_identical` on `basic_door.ffa`), because only a few generated files had `eol=lf`. The root `.gitattributes` now sets `* text=auto eol=lf` and marks binaries (png, ttf, icns, fro, ...); `brand/.gitattributes` was folded into it. Fix line endings repo-wide, not per failing file. To check without Windows: `git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=<tmp>/`, then `grep -rlI $'\r' <tmp>` must find nothing. Python generators write with `newline="\n"`. Add new binary types to `.gitattributes`.
+- M7-20.15 (disk): on macOS, dev builds leave their debug info in loose `debug/deps/*.rcgu.o` (split-debuginfo `unpacked`), and each rebuild adds a new set, up to 17.6 of 20 GB in one team's target. Deleting them keeps builds passing but loses file:line in backtraces until the next rebuild. `debug = "line-tables-only"` on a clean `cargo build -p ferro-app`: `.rcgu.o` 0.99 → 0.53 GiB, target 4.18 → 3.34 GiB, cargo time 2 min 26 s → 1 min 38 s. `packed` (dsymutil after every link) and `off` (no file:line on macOS) were rejected.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.
