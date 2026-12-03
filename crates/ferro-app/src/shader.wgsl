@@ -96,3 +96,41 @@ fn fs_line(i: VOut) -> @location(0) vec4<f32> {
     if (cut(i.world)) { discard; }
     return i.color;
 }
+
+// Scene text (ADR 0016 §8 wave 2): glyph quads painted on their plane.
+// Depth tested, pulled 0.1 % towards the camera like overlay faces so
+// they win against the face they lie on, and cut like the model.
+@group(1) @binding(0) var glyph_tex: texture_2d<f32>;
+@group(1) @binding(1) var glyph_samp: sampler;
+
+struct TIn {
+    @location(0) pos: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+};
+
+struct TOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) world: vec3<f32>,
+};
+
+@vertex
+fn vs_text(v: TIn) -> TOut {
+    var o: TOut;
+    let p = g.eye.xyz + (v.pos - g.eye.xyz) * 0.999;
+    o.clip = g.view_proj * vec4<f32>(p, 1.0);
+    o.uv = v.uv;
+    o.color = v.color;
+    o.world = v.pos;
+    return o;
+}
+
+@fragment
+fn fs_text(i: TOut) -> @location(0) vec4<f32> {
+    if (cut(i.world)) { discard; }
+    let a = textureSample(glyph_tex, glyph_samp, i.uv).a * i.color.a;
+    if (a < 0.02) { discard; }
+    return vec4<f32>(i.color.rgb, a);
+}

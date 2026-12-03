@@ -137,6 +137,8 @@ pub struct SceneCache {
     /// Hidden elements drawn magenta while Reveal Hidden Elements is on
     /// (ADR 0021 §5). View state.
     pub revealed: HashSet<ElementId>,
+    /// Glyph atlas key last sent to the renderer for scene text.
+    pub text_atlas: Option<u64>,
     /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
     pub emphasis: HashSet<ElementId>,
 }

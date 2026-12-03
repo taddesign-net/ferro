@@ -284,6 +284,8 @@ impl FerroApp {
         let mut overlay_hits = self.datum_overlay(ui, rect);
         overlay_hits.extend(self.reference_overlay(ui, rect));
         overlay_hits.extend(self.annotation_overlay(ui, rect));
+        let scene_text = self.scene_text(ui, rect);
+        overlay_hits.extend(scene_text.hits);
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first
@@ -1081,6 +1083,17 @@ impl FerroApp {
             ));
         }
 
+        let text_tris: Vec<crate::render::TextVertex> = scene_text
+            .quads
+            .iter()
+            .map(|(p, uv, color)| crate::render::TextVertex {
+                pos: rel(*p),
+                uv: *uv,
+                color: *color,
+            })
+            .collect();
+        let glyphs = scene_text.atlas;
+
         // Render offscreen and show as an image.
         let size = [
             (rect.width() * ppp).round().max(1.0) as u32,
@@ -1109,6 +1122,14 @@ impl FerroApp {
                     clip_box: self.scene.section_box.map(|b| (rel(b.min), rel(b.max))),
                     hidden_line: self.hidden_line,
                     overlay_lines: &olines,
+                    text_tris: &text_tris,
+                    glyphs: glyphs
+                        .as_ref()
+                        .map(|(v, size, rgba)| crate::render::GlyphAtlas {
+                            version: *v,
+                            size: *size,
+                            rgba,
+                        }),
                     clear: [0.93, 0.94, 0.96],
                 },
             );
@@ -2110,5 +2131,256 @@ mod camera_tool_tests {
             max: Point3::new(3000.0, 3000.0, 3000.0),
         }));
         cam
+    }
+}
+
+/// Raster size (points) scene text is laid out at; its glyph quads are then
+/// scaled to the text height in mm.
+const SCENE_TEXT_POINTS: f32 = 48.0;
+
+/// Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
+/// screen boxes for picking, and the glyph atlas when it changed (version,
+/// size, RGBA pixels).
+#[derive(Default)]
+pub(crate) struct SceneText {
+    pub quads: Vec<(Point3, [f32; 2], [f32; 4])>,
+    pub hits: Vec<OverlayHit>,
+    pub atlas: Option<(u64, [u32; 2], Vec<u8>)>,
+}
+
+/// The model point of text-block point (`u`, `v`) (points, `v` down) on a
+/// plane through `anchor` with unit axes `x_dir` and `up`, `k` mm per point.
+pub(crate) fn plane_point(anchor: Point3, x_dir: Vec3, up: Vec3, k: f64, u: f32, v: f32) -> Point3 {
+    anchor + x_dir * (f64::from(u) * k) - up * (f64::from(v) * k)
+}
+
+/// Offset (points) from the anchor to a galley's origin for `align`, and
+/// the block's top-left corner relative to the anchor, as the overlay
+/// places text.
+fn block_offset(size: Vec2, align: ferro_core::model::text_note::TextAlign) -> (Vec2, Vec2) {
+    use ferro_core::model::text_note::{HorizontalAlign, VerticalAlign};
+    let dx = match align.horizontal {
+        HorizontalAlign::Left => 0.0,
+        HorizontalAlign::Center => size.x * 0.5,
+        HorizontalAlign::Right => size.x,
+    };
+    let dy = match align.vertical {
+        VerticalAlign::Top => 0.0,
+        VerticalAlign::Middle => size.y * 0.5,
+        VerticalAlign::Bottom => size.y,
+    };
+    // Rows of centred / right text already sit around x = 0, so only the
+    // vertical offset moves the galley; the block's box starts at -dx.
+    (Vec2::new(0.0, -dy), Vec2::new(-dx, -dy))
+}
+
+impl FerroApp {
+    /// Scene text (ADR 0016 §8 wave 2) of the visible annotation: glyph
+    /// quads on each text's plane for the 3D pass, plus their screen boxes
+    /// for picking and scripts.
+    fn scene_text(&mut self, ui: &egui::Ui, rect: Rect) -> SceneText {
+        use ferro_core::model::text_note::TextFacing;
+        let mut out = SceneText::default();
+        let doc = self.doc();
+        let records: Vec<_> = ferro_scene::annotation::annotation_records(doc)
+            .into_iter()
+            .filter(ferro_scene::annotation::is_scene_text)
+            .collect();
+        if records.is_empty() {
+            return out;
+        }
+        let ctx = ui.ctx().clone();
+        super::annotation_overlay::install_fonts(&ctx);
+        let fc = self.frame_camera(rect);
+        let theme = crate::theme::of_painter(ui.painter());
+        let hidden = self.hidden_elements();
+        let view = self.active_view();
+        let mut key = std::collections::hash_map::DefaultHasher::new();
+        for r in &records {
+            if hidden.contains(&r.element) || r.view.is_some_and(|v| Some(v) != view) {
+                continue;
+            }
+            let TextFacing::Plane { x_dir, up } = r.facing else {
+                continue;
+            };
+            let (Some(x_dir), Some(up)) = (x_dir.normalize(), up.normalize()) else {
+                continue;
+            };
+            let (x_dir, up) = (x_dir.as_vec(), up.as_vec());
+            let c = if self.selection.contains(&r.element) {
+                theme.primary
+            } else {
+                theme.text
+            };
+            let color = [
+                f32::from(c.r()) / 255.0,
+                f32::from(c.g()) / 255.0,
+                f32::from(c.b()) / 255.0,
+                f32::from(c.a()) / 255.0,
+            ];
+            let k = r.height.max(1e-6) / f64::from(SCENE_TEXT_POINTS);
+            let mut hit = OverlayHit::new(r.element, false);
+            for t in &r.texts {
+                let galley = layout_scene_text(&ctx, r, t, c);
+                let size = galley.size();
+                let (origin, top_left) = block_offset(size, t.align);
+                let atlas = ctx.fonts(|f| f.font_image_size());
+                let (aw, ah) = (atlas[0].max(1) as f32, atlas[1].max(1) as f32);
+                for placed in &galley.rows {
+                    let mesh = &placed.row.visuals.mesh;
+                    for tri in mesh.indices.chunks_exact(3) {
+                        for &i in tri {
+                            let Some(v) = mesh.vertices.get(i as usize) else {
+                                continue;
+                            };
+                            let p = origin + placed.pos.to_vec2() + v.pos.to_vec2();
+                            out.quads.push((
+                                plane_point(t.anchor, x_dir, up, k, p.x, p.y),
+                                [v.uv.x / aw, v.uv.y / ah],
+                                color,
+                            ));
+                        }
+                    }
+                }
+                // Screen box of the block's four corners, for picking.
+                let corners = [
+                    top_left,
+                    top_left + Vec2::new(size.x, 0.0),
+                    top_left + size,
+                    top_left + Vec2::new(0.0, size.y),
+                ]
+                .map(|q| fc.project(plane_point(t.anchor, x_dir, up, k, q.x, q.y)));
+                let pts: Vec<Pos2> = corners
+                    .iter()
+                    .flatten()
+                    .map(|p| Pos2::new(p[0], p[1]))
+                    .collect();
+                if pts.len() == 4 {
+                    let bb = Rect::from_points(&pts);
+                    if bb.intersects(rect) {
+                        hit.rects.push(bb);
+                        let first = t.lines.first().map_or("", String::as_str);
+                        super::drawn::note(ui, &format!("annotation:{first}"), "", bb);
+                    }
+                }
+            }
+            if !hit.is_empty() {
+                out.hits.push(hit);
+            }
+        }
+        // The atlas is re-sent when the glyph places used change (egui
+        // rebuilds its atlas when fonts are added, at the same size).
+        for (_, uv, _) in &out.quads {
+            std::hash::Hash::hash(&uv.map(f32::to_bits), &mut key);
+        }
+        let size = ctx.fonts(|f| f.font_image_size());
+        std::hash::Hash::hash(&size, &mut key);
+        std::hash::Hash::hash(&ctx.pixels_per_point().to_bits(), &mut key);
+        let key = std::hash::Hasher::finish(&key);
+        if self.scene.text_atlas != Some(key) && !out.quads.is_empty() {
+            let img = ctx.fonts(|f| f.image());
+            let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+            out.atlas = Some((key, [img.size[0] as u32, img.size[1] as u32], rgba));
+            self.scene.text_atlas = Some(key);
+        }
+        out
+    }
+}
+
+/// Lay out one text block of `r` at the scene text raster size.
+fn layout_scene_text(
+    ctx: &egui::Context,
+    r: &ferro_scene::annotation::AnnotationRecord,
+    t: &ferro_scene::annotation::AnnotationText,
+    color: Color32,
+) -> std::sync::Arc<egui::Galley> {
+    use ferro_core::model::text_note::HorizontalAlign;
+    let size = SCENE_TEXT_POINTS;
+    let mut job = egui::text::LayoutJob::default();
+    let underline = if r.format.underline {
+        egui::Stroke::new((size / 14.0).max(1.0), color)
+    } else {
+        egui::Stroke::NONE
+    };
+    job.append(
+        &t.lines.join("\n"),
+        0.0,
+        egui::TextFormat {
+            font_id: egui::FontId::new(
+                size,
+                super::annotation_overlay::face(r.format.bold, r.format.italic),
+            ),
+            color,
+            underline,
+            ..Default::default()
+        },
+    );
+    if let Some(w) = r.width {
+        job.wrap.max_width = (w as f32 * size / r.height.max(1e-6) as f32).max(size);
+    }
+    job.halign = match t.align.horizontal {
+        HorizontalAlign::Left => egui::Align::LEFT,
+        HorizontalAlign::Center => egui::Align::Center,
+        HorizontalAlign::Right => egui::Align::RIGHT,
+    };
+    ctx.fonts_mut(|f| f.layout_job(job))
+}
+
+#[cfg(test)]
+mod scene_text_tests {
+    use super::*;
+    use ferro_core::model::text_note::{HorizontalAlign, TextAlign, VerticalAlign};
+
+    #[test]
+    fn scene_text_points_land_on_their_plane_at_the_text_height() {
+        let anchor = Point3::new(2000.0, 0.0, 1000.0);
+        let k = 400.0 / f64::from(SCENE_TEXT_POINTS);
+        // One raster height across and down: 400 mm along x, 400 mm down z.
+        let p = plane_point(
+            anchor,
+            Vec3::X,
+            Vec3::Z,
+            k,
+            SCENE_TEXT_POINTS,
+            SCENE_TEXT_POINTS,
+        );
+        assert!(
+            p.distance_to(Point3::new(2400.0, 0.0, 600.0)) < 1e-9,
+            "{p:?}"
+        );
+        assert!(plane_point(anchor, Vec3::X, Vec3::Z, k, 0.0, 0.0).distance_to(anchor) < 1e-12);
+        // Every point stays in the plane y = 0.
+        let q = plane_point(anchor, Vec3::X, Vec3::Z, k, -123.0, 77.0);
+        assert!(q.y.abs() < 1e-12);
+    }
+
+    #[test]
+    fn scene_text_block_is_placed_like_the_overlay_text() {
+        let size = Vec2::new(200.0, 50.0);
+        let at = |h, v| {
+            block_offset(
+                size,
+                TextAlign {
+                    horizontal: h,
+                    vertical: v,
+                },
+            )
+        };
+        let near = |a: Vec2, b: Vec2| (a - b).length() < 1e-4;
+        let (o, tl) = at(HorizontalAlign::Left, VerticalAlign::Top);
+        assert!(near(o, Vec2::ZERO) && near(tl, Vec2::ZERO));
+        let (o, tl) = at(HorizontalAlign::Center, VerticalAlign::Middle);
+        assert!(near(o, Vec2::new(0.0, -25.0)) && near(tl, Vec2::new(-100.0, -25.0)));
+        let (o, tl) = at(HorizontalAlign::Right, VerticalAlign::Bottom);
+        assert!(near(o, Vec2::new(0.0, -50.0)) && near(tl, Vec2::new(-200.0, -50.0)));
+        // Degenerate: an empty block sits on its anchor.
+        let (o, tl) = block_offset(
+            Vec2::ZERO,
+            TextAlign {
+                horizontal: HorizontalAlign::Center,
+                vertical: VerticalAlign::Middle,
+            },
+        );
+        assert!(near(o, Vec2::ZERO) && near(tl, Vec2::ZERO));
     }
 }

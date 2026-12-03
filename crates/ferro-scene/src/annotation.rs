@@ -256,6 +256,13 @@ fn dimension_record(doc: &Document, e: &Element, d: &Dimension) -> AnnotationRec
 /// 1 : 100, the `View.scale` default.
 pub const DEFAULT_VIEW_SCALE: u32 = 100;
 
+/// Whether `r`'s text is scene text (ADR 0016 §8 wave 2): `plane` facing
+/// with `model` basis is painted on its plane in the 3D pass, depth tested;
+/// everything else is overlay text.
+pub fn is_scene_text(r: &AnnotationRecord) -> bool {
+    matches!(r.facing, TextFacing::Plane { .. }) && r.basis == TextSizeBasis::Model
+}
+
 /// Model mm per paper mm for paper-basis annotation in a view (ADR 0021
 /// §3, ADR 0016 §3.3): the view's scale *n* in a parallel view (plan,
 /// section, parallel 3D), `None` in a perspective view, which keeps paper
@@ -353,6 +360,34 @@ mod tests {
         assert_eq!(g.polylines[0].len(), 25);
         assert!(g.texts[0].lines[0].contains("30"), "{:?}", g.texts);
         assert!(annotation_record(&doc, doc.get(bx).expect("box")).is_none());
+    }
+
+    #[test]
+    fn scene_text_is_plane_facing_model_text_only() {
+        let mut r = AnnotationRecord {
+            element: ElementId(1),
+            category: Category::TextNotes,
+            view: None,
+            facing: TextFacing::Plane {
+                x_dir: Vec3::X,
+                up: Vec3::Z,
+            },
+            texts: Vec::new(),
+            format: TextFormat::default(),
+            height: 400.0,
+            basis: TextSizeBasis::Model,
+            width: None,
+            font: DEFAULT_FONT.into(),
+            polylines: Vec::new(),
+            marks: Vec::new(),
+            frame: TagFrame::None,
+        };
+        assert!(is_scene_text(&r));
+        r.basis = TextSizeBasis::Paper;
+        assert!(!is_scene_text(&r), "paper text stays overlay");
+        r.basis = TextSizeBasis::Model;
+        r.facing = TextFacing::Camera;
+        assert!(!is_scene_text(&r), "camera facing stays overlay");
     }
 
     #[test]
