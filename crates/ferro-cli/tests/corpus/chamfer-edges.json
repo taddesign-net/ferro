@@ -1,0 +1,9 @@
+[
+  {"id": "a", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "One edge"}},
+  {"tool": "chamfer_edges", "args": {"element": {"$ref": "a.result.element"}, "edges": [53], "distance": 100}},
+  {"id": "b", "tool": "create_box", "args": {"origin": ["3m", 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Two edges"}},
+  {"tool": "chamfer_edges", "args": {"element": {"$ref": "b.result.element"}, "edges": [53, 56], "distance": "10cm"}},
+  {"id": "c", "tool": "create_box", "args": {"origin": [5000000, 5000000, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Far rotated"}},
+  {"tool": "rotate_elements", "args": {"elements": [{"$ref": "c.result.element"}], "angle": 30, "center": [5000000, 5000000, 0]}},
+  {"tool": "chamfer_edges", "args": {"element": {"$ref": "c.result.element"}, "edges": [53], "distance": 50}}
+]

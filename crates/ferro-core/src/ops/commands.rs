@@ -979,6 +979,7 @@ any_command!(
     OuterShell,
     SplitForms,
     IntersectFaces,
+    ChamferEdges,
     SetGeometrySource,
     SetProjectUnits,
     SetSiteLocation,

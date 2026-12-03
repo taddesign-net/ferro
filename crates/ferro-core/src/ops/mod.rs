@@ -50,6 +50,8 @@ pub use transaction::{IdSource, SequentialIds, Transaction};
 #[cfg(test)]
 mod bim_tests;
 #[cfg(test)]
+mod chamfer_edges_tests;
+#[cfg(test)]
 mod change_tests;
 #[cfg(test)]
 mod cut_tests;

@@ -65,6 +65,7 @@ fn solid_tools_pick_the_target_then_the_other() {
         );
     }
     assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 11);
+    assert!(!ToolKind::ChamferEdges.is_solid());
     let t = ToolState::new(ToolKind::Unite);
     assert!(!t.is_active());
     assert!(t.hint().contains("keep"));
@@ -1069,4 +1070,50 @@ fn intersect_faces_tool_picks_two_forms_and_imprints_both() {
     let out = s.execute(cmd, &ExecContext::user()).expect("imprints");
     assert!(faces(&s, a) > fa && faces(&s, b) > fb, "{}", out.output);
     assert_eq!(s.undo_name(), Some("intersect_faces"));
+}
+
+#[test]
+fn chamfer_edges_tool_picks_edges_then_takes_the_typed_distance() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Chamfer"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let args =
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+    let out = s
+        .execute(
+            AnyCommand::from_tool("create_box", &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap();
+    let e: ElementId = serde_json::from_value(out.output["element"].clone()).unwrap();
+    let sel = HashSet::new();
+    let mut t = ToolState::new(ToolKind::ChamferEdges);
+    assert!(t.hint().contains("edges"));
+    let on = |p: Point3| snap(p, SnapKind::OnEdge, Some(e));
+    // Two parallel top edges; the second clicked twice drops and re-adds it.
+    let front = Point3::new(500.0, 0.0, 1000.0);
+    let back = Point3::new(500.0, 1000.0, 1000.0);
+    for p in [front, back, back, back] {
+        assert!(matches!(
+            t.click(&ctx_at(s.doc(), &sel, on(p), false), false),
+            ToolEvent::None
+        ));
+    }
+    assert!(t.is_active() && t.hint().contains("distance"));
+    let c = ctx_at(s.doc(), &sel, on(back), false);
+    assert_eq!(t.marks(&c).iter().filter(|(_, picked)| *picked).count(), 2);
+    let ToolEvent::Commit(cmd) = t.typed("100", &c).expect("typed") else {
+        panic!("no command")
+    };
+    assert!(!t.is_active());
+    s.execute(cmd, &ExecContext::user()).expect("chamfers");
+    let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+    assert_eq!(b.face_count(), 8);
+    assert!((b.volume() - (1e9 - 1e7)).abs() < 1.0, "{}", b.volume());
+    assert_eq!(s.undo_name(), Some("chamfer_edges"));
+    // Typed with nothing picked: a message, nothing committed.
+    let mut t = ToolState::new(ToolKind::ChamferEdges);
+    assert!(t
+        .typed("100", &ctx_at(s.doc(), &sel, on(front), false))
+        .is_err());
 }

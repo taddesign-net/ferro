@@ -244,3 +244,65 @@ impl Command for IntersectFaces {
         }))
     }
 }
+
+/// Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
+/// becomes a planar face `distance` back along both of its faces, corners
+/// where chamfered edges meet are bevelled. Faces cut back keep their ids;
+/// chamfer faces are new. Closed solids with flat faces (mm).
+///
+/// Output: `element`, `lineage` and `faces` (the new chamfer faces). Fails
+/// with `ferro.model.not_found`, `ferro.model.not_a_form`,
+/// `ferro.model.invalid_parameter_value` (no edges, a distance not finite
+/// or not above `VERTEX_TOL`), `ferro.kernel.unavailable`, or the kernel's
+/// codes (`ferro.kernel.failed` for an edge not in the body or a distance
+/// the faces have no room for).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChamferEdges {
+    pub element: ElementId,
+    pub edges: Vec<crate::topo::EdgeId>,
+    pub distance: crate::math::Length,
+}
+
+impl Command for ChamferEdges {
+    const NAME: &'static str = "chamfer_edges";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let id = self.element;
+        let d = self.distance.mm();
+        if self.edges.is_empty() {
+            return Err(CommandError::new(
+                "ferro.model.invalid_parameter_value",
+                "give at least one edge",
+            )
+            .on(id));
+        }
+        if !d.is_finite() || d <= tol::VERTEX_TOL {
+            return Err(CommandError::new(
+                "ferro.model.invalid_parameter_value",
+                "the chamfer distance must be a finite length above 0.01 mm",
+            )
+            .on(id));
+        }
+        let body = form_body(tx, id)?;
+        let r = tx
+            .kernel()?
+            .chamfer_edges(&body, &self.edges, d)
+            .map_err(|e| CommandError::from(e).on(id))?;
+        let faces: Vec<_> = r
+            .lineage
+            .created
+            .iter()
+            .filter(|(_, from)| from.is_none())
+            .map(|(f, _)| *f)
+            .collect();
+        let new = r.body.clone();
+        tx.modify(id, |e| {
+            e.body = ElementBody::Form(Form::new(new));
+            Ok(())
+        })?;
+        Ok(json!({
+            "element": id,
+            "lineage": r.lineage,
+            "faces": faces,
+        }))
+    }
+}

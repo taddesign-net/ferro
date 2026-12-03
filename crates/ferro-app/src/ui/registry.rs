@@ -1503,6 +1503,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
+        tip: "Cut solid edges back to a flat face a distance along both faces",
+        mcp: &["chamfer_edges"],
+        ..tool(
+            "chamfer_edges",
+            "Chamfer Edges",
+            Icon::EdgeChamfer,
+            Target::ChamferEdges,
+        )
+    },
+    RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
         mcp: &["create_relationship"],
         ..tool("cut_geometry", "Cut (keep cutter)", Icon::Cut, Target::CutGeometry)
@@ -2744,7 +2754,7 @@ const GEOMETRY: RibbonGroup = group(
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
-        Stack(&["intersect_faces"]),
+        Stack(&["intersect_faces", "chamfer_edges"]),
     ],
 );
 
@@ -3000,7 +3010,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Stack(&["subtract", "unite", "intersect"]),
                     Stack(&["trim", "split_forms", "outer_shell"]),
-                    Stack(&["intersect_faces"]),
+                    Stack(&["intersect_faces", "chamfer_edges"]),
                 ],
             ),
             group(

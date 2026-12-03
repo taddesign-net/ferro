@@ -19,6 +19,7 @@ mod arcs;
 mod axes;
 mod curves;
 mod draw_plane;
+mod edges;
 mod elements;
 pub mod family_edit;
 pub mod family_place;
@@ -256,6 +257,7 @@ pub enum ToolKind {
     /// Outer Shell (ADR 0030): the outer skin of a Form, or of two Forms united.
     OuterShell,
     IntersectFaces,
+    ChamferEdges,
     /// Trim (SketchUp): subtract the second Form from the first and keep it.
     Trim,
     /// Split (SketchUp): two Forms into their differences and their overlap.
@@ -308,7 +310,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 65] = [
+    pub const ALL: [ToolKind; 66] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -338,6 +340,7 @@ impl ToolKind {
         ToolKind::Intersect,
         ToolKind::OuterShell,
         ToolKind::IntersectFaces,
+        ToolKind::ChamferEdges,
         ToolKind::Trim,
         ToolKind::Split,
         ToolKind::CutGeometry,
@@ -464,6 +467,7 @@ impl ToolKind {
             ToolKind::Intersect => "Intersect",
             ToolKind::OuterShell => "Outer Shell",
             ToolKind::IntersectFaces => "Intersect Faces",
+            ToolKind::ChamferEdges => "Chamfer Edges",
             ToolKind::Trim => "Trim",
             ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
@@ -866,6 +870,8 @@ pub struct ToolState {
     poly: Vec<Point3>,
     drag: Option<PushPullDrag>,
     offset: Option<OffsetPick>,
+    /// The Form and its edges picked by Chamfer Edges.
+    edge_pick: Option<(ElementId, Vec<EdgeId>)>,
     move_base: Option<Point3>,
     move_elems: Vec<ElementId>,
     pivot: Option<Point3>,
@@ -1176,6 +1182,7 @@ impl ToolState {
             poly: Vec::new(),
             drag: None,
             offset: None,
+            edge_pick: None,
             move_base: None,
             move_elems: Vec::new(),
             pivot: None,
@@ -1353,6 +1360,7 @@ impl ToolState {
             || !self.poly.is_empty()
             || self.drag.is_some()
             || self.offset.is_some()
+            || self.edge_pick.is_some()
             || self.move_base.is_some()
             || self.pivot.is_some()
             || self.solid_target.is_some()
@@ -1415,6 +1423,7 @@ impl ToolState {
                     }
                 }
             }
+            ToolKind::ChamferEdges => v.extend(edges::marks(ctx, self.edge_pick.as_ref())),
             ToolKind::Mirror => {
                 if let Some((a, b, _)) = self.mirror_set {
                     v.push((RefMark::Edge(a, b), true));
@@ -2195,7 +2204,9 @@ impl ToolState {
             ToolKind::Section => "Depth",
             k if curves::value_label(k).is_some() => curves::value_label(k).unwrap_or("Value"),
             k if k.is_chain() => "Length",
-            ToolKind::PushPull | ToolKind::Move | ToolKind::Offset => "Distance",
+            ToolKind::PushPull | ToolKind::Move | ToolKind::Offset | ToolKind::ChamferEdges => {
+                "Distance"
+            }
             ToolKind::Rotate | ToolKind::Protractor => "Angle",
             ToolKind::Scale => "Scale",
             ToolKind::Mirror => "Angle",
@@ -2282,6 +2293,8 @@ impl ToolState {
             ToolKind::Split => "Click the other Form: each keeps what the other does not cover, and the overlap becomes a new Form.",
             ToolKind::IntersectFaces if self.solid_target.is_none() => "Click the first Form.",
             ToolKind::IntersectFaces => "Click the other Form: the lines where their faces cross are imprinted on both; no volume changes.",
+            ToolKind::ChamferEdges if self.edge_pick.is_none() => "Click the edges to chamfer (a face picks all its edges); click one again to drop it.",
+            ToolKind::ChamferEdges => "Type the chamfer distance and press Enter, or click more edges.",
             ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
             ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
@@ -2468,6 +2481,22 @@ impl ToolState {
                 Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
                 None => ToolEvent::None,
             },
+            ToolKind::ChamferEdges => {
+                if let Some(e) = s.element.filter(|e| is_form(ctx.doc, *e)) {
+                    let picks = match pick_sub(ctx.doc, e, &s) {
+                        Some(p @ SubPick::Edge(_)) => edges::expanded(ctx, e, &[p]),
+                        Some(SubPick::Face(f)) => ctx
+                            .doc
+                            .get(e)
+                            .and_then(|x| x.geometry())
+                            .map(|b| sub::face_edges(b, f))
+                            .unwrap_or_default(),
+                        _ => Vec::new(),
+                    };
+                    edges::toggle(&mut self.edge_pick, e, &picks);
+                }
+                ToolEvent::None
+            }
             ToolKind::OuterShell => {
                 let Some(e) = s.element else {
                     return ToolEvent::None;
@@ -3417,6 +3446,10 @@ impl ToolState {
                     }
                     .into(),
                 ))
+            }
+            ToolKind::ChamferEdges => {
+                let (element, edges) = self.edge_pick.take().ok_or("click the edges first")?;
+                Ok(ToolEvent::Commit(edges::chamfer(element, edges, vals[0])))
             }
             ToolKind::Offset => {
                 let o = self.offset.take().ok_or("click a face first")?;
