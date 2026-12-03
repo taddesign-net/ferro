@@ -6592,12 +6592,13 @@ def create_work_plane(
     {element, face}} (a planar face; it follows the face), {plane: {origin, x_axis,
     y_axis}} (an explicit frame) or {points: [a, b, c]} (through three points, x along a
     to b). `offset` moves it along its normal. With `view`, it also becomes that view's
-    work plane in the same undo step. A blank name defaults to the host's name. Returns
+    work plane in the same undo step. Without `name` it takes the host's name, made
+    unique (L1, then L1 2); a blank name fails with ferro.model.invalid_name. Returns
     {element, plane {origin, x_axis, y_axis}}. Fails with ferro.work_plane.degenerate
     (collinear points, a zero or parallel axis), ferro.work_plane.host_not_planar (a
-    curved face), ferro.work_plane.name_taken, ferro.reference.invalid (a face not in
-    the element), ferro.model.not_found, ferro.model.not_a_level,
-    ferro.model.wrong_type, ferro.model.not_a_view.
+    curved face), ferro.work_plane.name_taken, ferro.model.invalid_name,
+    ferro.reference.invalid (a face not in the element), ferro.model.not_found,
+    ferro.model.not_a_level, ferro.model.wrong_type, ferro.model.not_a_view.
 
     Args:
         host: Exactly one of level, reference_plane, face, plane, points.
@@ -6640,8 +6641,9 @@ def set_work_plane(
 ) -> Dict[str, Any]:
     """Change a work plane: name, host (as create_work_plane) or offset; omitted fields
     keep their value. The plane is resolved again from the host (a face host becomes
-    exact again). Returns {element, plane}. Fails as create_work_plane, and with
-    ferro.model.wrong_type when work_plane is not a work plane.
+    exact again). Returns {element, plane}. Fails as create_work_plane (a blank name:
+    ferro.model.invalid_name), and with ferro.model.wrong_type when work_plane is not a
+    work plane.
 
     Args:
         work_plane: Work plane id.
