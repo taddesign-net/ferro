@@ -1,0 +1,9 @@
+[
+  {"id": "a", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Top out"}},
+  {"tool": "thicken_faces", "args": {"element": {"$ref": "a.result.element"}, "faces": [5], "distance": 200}},
+  {"id": "b", "tool": "create_box", "args": {"origin": ["3m", 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Top and front in"}},
+  {"tool": "thicken_faces", "args": {"element": {"$ref": "b.result.element"}, "faces": [5, 29], "distance": "-10cm"}},
+  {"id": "c", "tool": "create_box", "args": {"origin": [5000000, 5000000, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Far rotated"}},
+  {"tool": "rotate_elements", "args": {"elements": [{"$ref": "c.result.element"}], "angle": 30, "center": [5000000, 5000000, 0]}},
+  {"tool": "thicken_faces", "args": {"element": {"$ref": "c.result.element"}, "faces": [5, 34], "distance": 250}}
+]

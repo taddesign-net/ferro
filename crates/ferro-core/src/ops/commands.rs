@@ -981,6 +981,7 @@ any_command!(
     IntersectFaces,
     ChamferEdges,
     FilletEdges,
+    ThickenFaces,
     SetGeometrySource,
     SetProjectUnits,
     SetSiteLocation,

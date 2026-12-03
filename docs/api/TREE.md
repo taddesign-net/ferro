@@ -3578,6 +3578,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
 - struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
+- struct `ThickenFaces` — Move faces of one Form together along their normals (SketchUp Joint
 
 ### `ferro_core::ops::stair_commands`
 

@@ -228,7 +228,26 @@ fn oracle_quantities() {
             chamfer(r, n)
         );
     }
-    assert!(faces("1") > 7 && faces("3") > 7, "{} {}", faces("1"), faces("3"));
+    assert!(
+        faces("1") > 7 && faces("3") > 7,
+        "{} {}",
+        faces("1"),
+        faces("3")
+    );
     assert!(faces("2") > faces("1"));
+
+    let f = fingerprint("thicken-faces.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A 1 m cube with its top moved out 200 mm: 1 × 1 × 1.2 m, still six
+    // faces (the sides extend, ids kept).
+    assert!(close(vol("1"), 1.2e9), "top out {}", vol("1"));
+    // Top and front moved in 100 mm together: 1 × 0.9 × 0.9 m.
+    assert!(close(vol("2"), 0.81e9), "top and front in {}", vol("2"));
+    // Rotated 30° 5 km out, top and +x side out 250 mm: 1.25 × 1 × 1.25 m.
+    assert!(close(vol("3"), 1.5625e9), "far {}", vol("3"));
+    for id in ["1", "2", "3"] {
+        assert_eq!(faces(id), 6, "thicken {id}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

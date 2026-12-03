@@ -1524,6 +1524,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.kernel.failed",
         ),
         (
+            "thicken_faces",
+            json!({"element": bx, "faces": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [5], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": wall, "faces": [5], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
             "outer_shell",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -2161,6 +2181,10 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "fillet_edges",
             json!({"element": f.bx, "edges": [53], "radius": 50}),
+        ),
+        (
+            "thicken_faces",
+            json!({"element": f.bx, "faces": [5], "distance": 50}),
         ),
         (
             "set_geometry_source",

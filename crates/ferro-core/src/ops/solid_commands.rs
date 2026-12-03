@@ -312,7 +312,7 @@ fn edge_args(
     Ok(len)
 }
 
-/// Replace Form `id`'s body by `r` and give the edge command output:
+/// Replace Form `id`'s body by `r` and give the edge / face command output:
 /// `element`, `lineage` and `faces` (the new faces without a source).
 fn edge_result(
     tx: &mut Transaction,
@@ -367,5 +367,51 @@ impl Command for FilletEdges {
             .fillet_edges(&body, &self.edges, r)
             .map_err(|e| CommandError::from(e).on(id))?;
         edge_result(tx, id, out)
+    }
+}
+
+/// Move faces of one Form together along their normals (SketchUp Joint
+/// Push Pull, ADR 0030 amendment 3): `distance` mm, signed (+ outward), the
+/// set moved as one, the faces around it extended or trimmed to meet it.
+/// Every face that survives keeps its id. Closed solids with flat faces.
+///
+/// Output: `element`, `lineage` and `faces` (new faces, if any). Fails
+/// with `ferro.model.not_found`, `ferro.model.not_a_form`,
+/// `ferro.model.invalid_parameter_value` (no faces, a distance not finite
+/// or within `VERTEX_TOL` of 0), `ferro.kernel.unavailable`, or the
+/// kernel's codes (`ferro.kernel.failed` for a face not in the body or a
+/// distance moving faces in past the material behind them).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ThickenFaces {
+    pub element: ElementId,
+    pub faces: Vec<crate::topo::FaceId>,
+    pub distance: crate::math::Length,
+}
+
+impl Command for ThickenFaces {
+    const NAME: &'static str = "thicken_faces";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let id = self.element;
+        let d = self.distance.mm();
+        if self.faces.is_empty() {
+            return Err(CommandError::new(
+                "ferro.model.invalid_parameter_value",
+                "give at least one face",
+            )
+            .on(id));
+        }
+        if !d.is_finite() || d.abs() <= tol::VERTEX_TOL {
+            return Err(CommandError::new(
+                "ferro.model.invalid_parameter_value",
+                "the distance must be a finite length more than 0.01 mm either way",
+            )
+            .on(id));
+        }
+        let body = form_body(tx, id)?;
+        let r = tx
+            .kernel()?
+            .thicken_faces(&body, &self.faces, d)
+            .map_err(|e| CommandError::from(e).on(id))?;
+        edge_result(tx, id, r)
     }
 }

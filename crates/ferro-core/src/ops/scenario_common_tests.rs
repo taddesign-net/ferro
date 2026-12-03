@@ -274,6 +274,23 @@ impl crate::algo::Kernel for DisjointKernel {
     fn name(&self) -> &'static str {
         "disjoint-test"
     }
+    /// Stand-in thicken: checks the faces, then splits the top face like
+    /// the imprint stand-in.
+    fn thicken_faces(
+        &self,
+        body: &Body,
+        faces: &[FaceId],
+        _distance: f64,
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::KernelError;
+        if let Some(f) = faces.iter().find(|f| body.face(**f).is_err()) {
+            return Err(KernelError::new(
+                KernelError::FAILED,
+                format!("{f:?} is not a face"),
+            ));
+        }
+        Self::across_top(body)
+    }
     /// Stand-in fillet: as the stand-in chamfer.
     fn fillet_edges(
         &self,
