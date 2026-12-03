@@ -286,7 +286,12 @@ mod tests {
         let mut mine: Value =
             serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
         mine["family"]["name"] = json!("My Door");
-        mine["family"]["version"] = json!(mine["family"]["version"].as_u64().unwrap_or(0) + 1);
+        mine["family"]["version"] = json!(
+            mine["family"]["version"]
+                .as_u64()
+                .expect("bundled door version")
+                + 1
+        );
         std::fs::write(user.path().join("my_door.ffa"), mine.to_string()).unwrap();
         let r = call(&mut s, "list_library_families", json!({"query": "door"}));
         let door = &r["body"]["families"][0];

@@ -1633,7 +1633,9 @@ mod tests {
         let user = tempfile::tempdir().unwrap();
         let mut door: Value =
             serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
-        let bundled = door["family"]["version"].as_u64().unwrap_or(0);
+        let bundled = door["family"]["version"]
+            .as_u64()
+            .expect("bundled door version");
         door["family"]["version"] = json!(bundled + 1);
         door["family"]["name"] = json!("My Door");
         std::fs::create_dir_all(user.path().join("doors")).unwrap();
