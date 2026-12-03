@@ -1032,6 +1032,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-15.1.4 interop: format bump with migration fixture; `.fro.json` keys; Revit export / import of user worksets (`ferro.revit.worksets_not_sent`); IFC `IfcGroup` "Workset" + `IfcRelAssignsToGroup` (ADR 0020 §10) (blocked: M7-15.1.1)
       - accept: `cargo test -p ferro-io workset` (round trip, older file loads without worksets, newer refused) and `cargo test -p ferro-revit worksets` pass; IfcOpenShell validates an export with two worksets
       - status: format 9 with the round trip test done on `m7/w3-views` (`view_fields_and_worksets_round_trip_and_format_8_opens`); Revit and IFC mapping open
+      - order (HQ 2026-12-03): interop takes this before M7-15.2.2; it gates M7-15.1.7 and the close of M7-15.1
     - [x] M7-15.1.5 viewport-render: `ferro-scene` filters hidden and closed worksets; worksharing display `worksets` colours per workset from the theme (M7-15.1.2 done) @agent-viewport-render · branch `m7/viewport-worksets` (from `m7/integrate-1203` db715ad), done 27382ab (TREE mark 827d34c on the branch); `scripts/ferro-check` passed at 27382ab ("all checks passed (27382ab)") · verify: app-ui (consumer of the scene filter)
       - accept: `cargo test -p ferro-scene workset` passes; on screen: hide a workset in the view → its elements vanish, other views unchanged
       - status: hidden worksets are filtered by the app's view hidden set (`ux_worksets_active_workset_and_visibility`); closed worksets and *Worksets* colours open
