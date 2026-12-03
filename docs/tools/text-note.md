@@ -1,6 +1,6 @@
 # Text
 
-Purpose: place a `TextNote`. Team: drawing-tools. Shortcut: TX. Status: methods 1–4 and editor done; grips in M7-7.13.8.4.
+Purpose: place a `TextNote`. Team: drawing-tools. Shortcut: TX. Status: methods 1–4, editor and grips done.
 Code: `ferro-app/src/tools/text_note.rs` (`TEXT_NOTE` methods), engine in
 `tools/method.rs`, in-place editor in `ui/handles.rs` (`note_editor`);
 Ribbon *Annotate*. Shared mechanics:
@@ -71,6 +71,17 @@ note is not ghosted while typing).
 `cargo test -p ferro-app -- --ignored ux_text_note_in_place_editor`
 (and `ux_esc_cancels_while_fe_and_enter_finish`); ui-run
 `qa/ui/text_note_methods.json` (the four methods, the editor, screenshots).
+
+## Grips (selected note, `ui/handles.rs`)
+- Move (round, at the origin): `set_text_note {origin}`; leaders keep
+  their ends.
+- Leader end (square, one per leader): `set_text_note {leaders}`.
+- Width (dot at the right edge, wrapped notes lying in a plane):
+  `set_text_note {width}`, measured along the text direction; zero or
+  negative is no change.
+- Each drag is one undo step ("Set text note"); grips drag on the
+  horizontal plane through the grip. Tests: `handles` `text_note_grips`;
+  ui-run `qa/ui/annotation_grips.json`.
 
 ## Gaps vs free-3D principle
 Shift does not lock the baseline yet on a face (ADR 0016 §9 method 4);

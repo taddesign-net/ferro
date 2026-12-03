@@ -1,6 +1,6 @@
 # Dimension
 
-Purpose: place a `Dimension`. Team: drawing-tools. Shortcut: DM. Status: references on walls and openings done; grips in M7-7.13.8.4.
+Purpose: place a `Dimension`. Team: drawing-tools. Shortcut: DM. Status: references on walls and openings, and the line grip, done.
 Code: `ferro-app/src/tools/elements.rs` (`DIMENSION` methods),
 `tools/dimension.rs` (references on walls and openings), engine in
 `tools/method.rs`; Ribbon *Annotate* › Dimension (and *Modify* › Measure). Shared mechanics:
@@ -58,6 +58,15 @@ The method's command each frame; refusals in red at the bottom left.
 `cargo test -p ferro-app method_tests`: `dimension_between_two_walls_references`,
 `text_notes_take_the_typed_text_and_dimensions_two_references`; ui-run
 `qa/ui/dimension_walls.json` (two walls, 4000, a wall moved: 4500).
+
+## Grips (selected dimension, `ui/handles.rs`)
+- Line (square, mid line): `set_dimension {offset}`; the offset changes by
+  the drag across the line (plane normal × measured direction, as
+  `Dimension::segments`), so it can cross the witness points (negative).
+  A drag along the line is no change. Preview: the moved line and its
+  witness lines. One undo step ("Set dimension"). Tests: `handles`
+  `dimension_grips`; ui-run `qa/ui/annotation_grips.json`.
+- Not yet: witness-end and text grips (Revit drags them too).
 
 ## Gaps vs free-3D principle
 Levels and grids (`datum`) are not picked yet; angular, radial and

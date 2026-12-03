@@ -1,0 +1,259 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Grip me",
+    "scope": "model",
+    "origin": {
+     "x": 1000,
+     "y": 3000,
+     "z": 0
+    },
+    "facing": {
+     "kind": "plane",
+     "x_dir": {
+      "x": 1,
+      "y": 0,
+      "z": 0
+     },
+     "up": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+     }
+    },
+    "width": 3000,
+    "height": 300,
+    "leaders": [
+     {
+      "end": {
+       "x": 0,
+       "y": 1000,
+       "z": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_dimension",
+    "scope": "model",
+    "offset": 800,
+    "references": [
+     {
+      "kind": "point",
+      "at": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     },
+     {
+      "kind": "point",
+      "at": {
+       "x": 4000,
+       "y": 0,
+       "z": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "select",
+   "category": "text_notes"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "00-note-grips"
+  },
+  {
+   "do": "drag",
+   "from": [
+    642,
+    533
+   ],
+   "to": [
+    590,
+    610
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set text note"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-leader-end-dragged"
+  },
+  {
+   "do": "drag",
+   "from": [
+    810,
+    539
+   ],
+   "to": [
+    887,
+    564
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set text note"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-width-dragged"
+  },
+  {
+   "do": "drag",
+   "from": [
+    712,
+    512
+   ],
+   "to": [
+    770,
+    470
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set text note"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-note-moved"
+  },
+  {
+   "do": "select",
+   "category": "dimensions"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "drag",
+   "from": [
+    702,
+    556
+   ],
+   "to": [
+    665,
+    610
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set dimension"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "04-dimension-line-dragged"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
