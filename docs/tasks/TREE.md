@@ -559,7 +559,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
     - [ ] M7-7.7.8 Loadable categories: casework, plumbing, equipment, entourage… (ADR 0015 §2 wave C rows; placement by ADR 0013) · wave C · ADR 0015 §5
       - accept: `Category::ALL` has them with Revit / IFC mapping tests; one library family of each places on its host
-      - [ ] M7-7.7.8.1 bim-model: `Category::Casework` only (ADR 0015 table row: key `casework`, `OST_Casework`, `IfcFurniture`, loadable, wave C), with its stable key and the Revit / IFC mapping rows, so M7-7.12.6 can start (HQ 2026-12-03, from families) · verify: families
+      - [~] M7-7.7.8.1 bim-model: `Category::Casework` only (ADR 0015 table row: key `casework`, `OST_Casework`, `IfcFurniture`, loadable, wave C), with its stable key and the Revit / IFC mapping rows, so M7-7.12.6 can start (HQ 2026-12-03, from families; no ADR needed: the row is in accepted ADR 0015) @bim-model · branch `m7/bim-casework-category` (from `m7/integrate-1203`) · verify: families
         - accept: `cargo test -p ferro-core category` (`Category::ALL` has `Casework`, key `casework` round-trips, Revit `OST_Casework` and IFC `IfcFurniture` mapping tests); a family of category casework places as a family instance
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
     - [x] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
