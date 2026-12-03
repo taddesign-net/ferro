@@ -4160,6 +4160,14 @@ Ferro → Revit: the operations that make a Revit model match a document.
 - fn `signed_area`
 - fn `plan` — Operations that bring a Revit model holding `state` up to date with
 
+### `ferro_revit::work_plane`
+
+Work planes → Revit `SketchPlane` (ADR 0037 §6). A work plane is sent as a sketch plane made from its resolved plane; the views that use it get it as `View.SketchPlane`. Lengths in feet.
+
+- struct `OpViewRef` — A Revit view, found by name and `ViewType` member (`"FloorPlan"`,
+- struct `OpSketchPlane` — `SketchPlane.Create(doc, Plane.CreateByOriginAndBasis(origin, x_axis,
+- fn `sketch_plane_ops` — `sketch_plane` ops for every work plane, in document order, each with the
+
 ## `ferro-scene`
 
 ### `ferro_scene`

@@ -107,7 +107,7 @@ Rules:
 | `Family` / `FamilyType` / `FamilyInstance` | Mapped Revit family (`revit.family_name`) or a family built by the add-in; `FamilySymbol`; `FamilyInstance` on its host (ADR 0013 §10) |
 | `Parameter` (built-in) | `BuiltInParameter` where one exists, otherwise shared parameter |
 | `Level`, `Grid`, `ReferencePlane` | same |
-| `WorkPlane` | `SketchPlane` |
+| `WorkPlane` (ADR 0037) | `SketchPlane.Create` from its resolved plane; each view whose `work_plane` it is gets `View.SketchPlane` on the Revit view of the same name and type (`sketch_plane`). Revit cannot move a sketch plane, so a changed plane makes a new one; one with elements drawn on it is kept. IFC: not exported |
 | `Form` (unclassified) | `DirectShape` (category Generic Models / Mass) |
 | `Form` classified as Walls / Floors | `DirectShape` with that category, or a native element after `convert` |
 | `Location::Point / Curve` | `LocationPoint / LocationCurve` |
