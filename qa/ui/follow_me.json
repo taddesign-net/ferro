@@ -1,0 +1,228 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 1000
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_model_curve",
+    "curves": [
+     {
+      "start": [
+       500,
+       0,
+       500
+      ],
+      "end": [
+       500,
+       -2000,
+       500
+      ]
+     },
+     {
+      "start": [
+       500,
+       -2000,
+       500
+      ],
+      "end": [
+       2500,
+       -2000,
+       500
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "assert",
+   "element_count": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-cube-and-path"
+  },
+  {
+   "do": "click_registry",
+   "id": "tool_strip:follow_me"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "follow_me"
+  },
+  {
+   "do": "move",
+   "at": [
+    580,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    580,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "move",
+   "at": [
+    450,
+    757
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "screenshot",
+   "name": "02-face-marked-curve-preview"
+  },
+  {
+   "do": "click",
+   "at": [
+    450,
+    757
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "Follow Me"
+  },
+  {
+   "do": "move",
+   "at": [
+    1200,
+    800
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "screenshot",
+   "name": "03-swept"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -670,7 +670,7 @@ The plane a drawing tool draws on, with an in-plane frame.
 
 ### `ferro_app::tools::edges`
 
-The part picks of Chamfer Edges and Fillet Edges (edges) and Thicken Faces (faces): click parts of one Form, then type or drag the value.
+The part picks of Chamfer Edges and Fillet Edges (edges), Thicken Faces (faces) and Follow Me (a face, then path edges or a model curve).
 
 - fn `toggle` — Add `picks` of `element` to a part pick (another Form restarts it), or drop them if all are picked.
 - fn `expanded` — The edges a click on `element` picks: a whole curve for one of its facets.
@@ -678,6 +678,9 @@ The part picks of Chamfer Edges and Fillet Edges (edges) and Thicken Faces (face
 - fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
 - fn `thicken` — The `thicken_faces` command for the face pick, `distance` in mm (+ outward).
 - fn `face_marks` — Picked faces (`true`) and the face under the cursor (`false`).
+- fn `is_flat` — Whether face `f` of Form `element` is flat (a Follow Me profile).
+- fn `is_model_curve` — Whether `element` is a model curve (a Follow Me path).
+- fn `follow_me` — The `follow_me` command sweeping `face` of `element` along `path`.
 
 ### `ferro_app::tools::elements`
 

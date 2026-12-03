@@ -10,6 +10,7 @@ use ferro_core::model::{keys, Document, ElementId, ParamValue};
 use ferro_core::ops::commands::*;
 use ferro_core::ops::form_commands::*;
 use ferro_core::ops::mirror_align_commands::*;
+use ferro_core::ops::solid_commands::FollowPath;
 use ferro_core::topo::{EdgeId, FaceId, VertexId};
 use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
@@ -305,6 +306,7 @@ pub enum ToolKind {
     ChamferEdges,
     FilletEdges,
     ThickenFaces,
+    FollowMe,
     /// Trim (SketchUp): subtract the second Form from the first and keep it.
     Trim,
     /// Split (SketchUp): two Forms into their differences and their overlap.
@@ -359,7 +361,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 69] = [
+    pub const ALL: [ToolKind; 71] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -392,6 +394,7 @@ impl ToolKind {
         ToolKind::ChamferEdges,
         ToolKind::FilletEdges,
         ToolKind::ThickenFaces,
+        ToolKind::FollowMe,
         ToolKind::Trim,
         ToolKind::Split,
         ToolKind::CutGeometry,
@@ -522,6 +525,7 @@ impl ToolKind {
             ToolKind::ChamferEdges => "Chamfer Edges",
             ToolKind::FilletEdges => "Fillet Edges",
             ToolKind::ThickenFaces => "Thicken Faces",
+            ToolKind::FollowMe => "Follow Me",
             ToolKind::Trim => "Trim",
             ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
@@ -931,6 +935,8 @@ pub struct ToolState {
     edge_pick: Option<(ElementId, Vec<EdgeId>)>,
     /// The Form and its faces picked by Thicken Faces, and the last face's point and normal.
     face_pick: Option<(ElementId, Vec<FaceId>)>,
+    /// Follow Me: the flat face (profile) picked first.
+    follow_face: Option<(ElementId, FaceId)>,
     face_ref: Option<(Point3, UnitVec3)>,
     move_base: Option<Point3>,
     move_elems: Vec<ElementId>,
@@ -1252,6 +1258,7 @@ impl ToolState {
             offset: None,
             edge_pick: None,
             face_pick: None,
+            follow_face: None,
             face_ref: None,
             move_base: None,
             move_elems: Vec::new(),
@@ -1435,6 +1442,7 @@ impl ToolState {
             || self.offset.is_some()
             || self.edge_pick.is_some()
             || self.face_pick.is_some()
+            || self.follow_face.is_some()
             || self.move_base.is_some()
             || self.pivot.is_some()
             || self.solid_target.is_some()
@@ -1501,6 +1509,13 @@ impl ToolState {
                 v.extend(edges::marks(ctx, self.edge_pick.as_ref()))
             }
             ToolKind::ThickenFaces => v.extend(edges::face_marks(ctx, self.face_pick.as_ref())),
+            ToolKind::FollowMe => match self.follow_face {
+                None => v.extend(edges::face_marks(ctx, None)),
+                Some((e, f)) => {
+                    v.push((RefMark::Face(e, f), true));
+                    v.extend(edges::marks(ctx, self.edge_pick.as_ref()));
+                }
+            },
             ToolKind::Mirror => {
                 if let Some((a, b, _)) = self.mirror_set {
                     v.push((RefMark::Edge(a, b), true));
@@ -1822,6 +1837,79 @@ impl ToolState {
             .filter(|d| d.abs() >= 1.0)
     }
 
+    /// Follow Me's path: the picked edges, else the model curve under the cursor.
+    fn follow_path(&self, ctx: &ToolCtx) -> Option<FollowPath> {
+        let (element, _) = self.follow_face?;
+        match &self.edge_pick {
+            Some((e, edges)) if *e == element => Some(FollowPath::Edges {
+                edges: edges.clone(),
+            }),
+            _ => ctx
+                .snap
+                .and_then(|s| s.element)
+                .filter(|c| edges::is_model_curve(ctx, *c))
+                .map(|curve| FollowPath::Curve { curve }),
+        }
+    }
+
+    /// Follow Me's click: the profile face first, then a model curve (sweeps
+    /// at once) or path edges of the same Form (a face adds its edges).
+    fn follow_click(&mut self, ctx: &ToolCtx, s: &SnapResult) -> ToolEvent {
+        let Some(e) = s.element else {
+            return ToolEvent::None;
+        };
+        let Some((element, face)) = self.follow_face else {
+            return match s
+                .face
+                .filter(|f| is_form(ctx.doc, e) && edges::is_flat(ctx, e, *f))
+            {
+                Some(f) => {
+                    self.follow_face = Some((e, f));
+                    self.edge_pick = None;
+                    ToolEvent::None
+                }
+                None if is_form(ctx.doc, e) => {
+                    ToolEvent::Message("Follow Me sweeps a flat face; pick a flat one".into())
+                }
+                None => ToolEvent::None,
+            };
+        };
+        if edges::is_model_curve(ctx, e) {
+            self.follow_face = None;
+            self.edge_pick = None;
+            return ToolEvent::Commit(edges::follow_me(
+                element,
+                face,
+                FollowPath::Curve { curve: e },
+            ));
+        }
+        if e != element {
+            return ToolEvent::Message(
+                "The path is edges of the same Form or a model curve".into(),
+            );
+        }
+        let picks = match pick_sub(ctx.doc, e, s) {
+            Some(p @ SubPick::Edge(_)) => edges::expanded(ctx, e, &[p]),
+            _ => Vec::new(),
+        };
+        edges::toggle(&mut self.edge_pick, e, &picks);
+        ToolEvent::None
+    }
+
+    /// Follow Me with the picked path edges; `None` event if there are none.
+    fn follow_commit(&mut self) -> ToolEvent {
+        let (Some((element, face)), Some((e, edges))) = (self.follow_face, self.edge_pick.clone())
+        else {
+            return ToolEvent::None;
+        };
+        if e != element {
+            return ToolEvent::None;
+        }
+        self.follow_face = None;
+        self.edge_pick = None;
+        ToolEvent::Commit(edges::follow_me(element, face, FollowPath::Edges { edges }))
+    }
+
     /// Thicken Faces' click after the pick: commit the dragged distance (nothing under 1 mm).
     fn thicken_commit(&mut self, ctx: &ToolCtx) -> ToolEvent {
         let Some(d) = self.thicken_distance(ctx) else {
@@ -2066,6 +2154,11 @@ impl ToolState {
                 let (element, faces) = self.face_pick.clone()?;
                 let d = self.thicken_distance(ctx)?;
                 Some(edges::thicken(element, faces, d))
+            }
+            ToolKind::FollowMe => {
+                let (element, face) = self.follow_face?;
+                let path = self.follow_path(ctx)?;
+                Some(edges::follow_me(element, face, path))
             }
             ToolKind::Offset => {
                 let o = self.offset.as_ref()?;
@@ -2404,6 +2497,9 @@ impl ToolState {
             ToolKind::FilletEdges => "Type the fillet radius and press Enter, or click more edges.",
             ToolKind::ThickenFaces if self.face_pick.is_none() => "Click a face of a Form to thicken; Shift+click adds or drops more faces.",
             ToolKind::ThickenFaces => "Move along the face to set the distance (out or in), click, or type it and press Enter. Shift+click adds or drops a face.",
+            ToolKind::FollowMe if self.follow_face.is_none() => "Click the flat face of a Form to sweep.",
+            ToolKind::FollowMe if self.edge_pick.is_none() => "Click a model curve to follow, or click the path edges of the same Form (click one again to drop it).",
+            ToolKind::FollowMe => "Click more path edges, then press Enter or click empty space to sweep.",
             ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
             ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
@@ -2579,6 +2675,9 @@ impl ToolState {
         if self.kind == ToolKind::ThickenFaces && self.face_pick.is_some() && !shift {
             return self.thicken_commit(ctx);
         }
+        if self.kind == ToolKind::FollowMe && ctx.snap.and_then(|s| s.element).is_none() {
+            return self.follow_commit();
+        }
         let Some(s) = ctx.snap else {
             return ToolEvent::None;
         };
@@ -2605,6 +2704,7 @@ impl ToolState {
                 }
                 ToolEvent::None
             }
+            ToolKind::FollowMe => self.follow_click(ctx, &s),
             ToolKind::ChamferEdges | ToolKind::FilletEdges => {
                 if let Some(e) = s.element.filter(|e| is_form(ctx.doc, *e)) {
                     let picks = match pick_sub(ctx.doc, e, &s) {
@@ -3331,6 +3431,12 @@ impl ToolState {
     fn typed_value(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
+        }
+        if self.kind == ToolKind::FollowMe && text.trim().is_empty() {
+            return match self.follow_commit() {
+                ToolEvent::None => Err("click the path edges or a model curve first".into()),
+                ev => Ok(ev),
+            };
         }
         if self.kind == ToolKind::OuterShell && text.trim().is_empty() {
             if let Some(t) = self.solid_target.take() {
