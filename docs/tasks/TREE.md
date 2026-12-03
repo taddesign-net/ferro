@@ -892,6 +892,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app ux_mirror_shows_a_ghost_until_confirmed -- --ignored` passes (no document change before Enter)
     - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `ux_mirror_shows_a_ghost_until_confirmed` (--ignored) 1 passed
   - [x] M7-11.10 Undo / redo like Revit (owner wave 4 item c; ADR 0010 2026-11-25 amendment "Undo and redo") @agent-app-ui · branch `m7/w4-undo`
+    - retro (HQ 2026-12-03): no accept of its own; closed on its children .10.1–.10.5, all ✓ @bim-model (retro, db715ad)
     - [x] M7-11.10.1 Keys: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Cmd on macOS and Ctrl there too, read from the key event; a focused text box keeps them; plain Z never undoes; "Cmd+Z" shown on macOS @agent-app-ui
       - accept: `cargo test -p ferro-app history::` and `cargo test -p ferro-app undo_ux_keys_on_mac_and_elsewhere undo_ux_text_box_keeps_ctrl_z -- --ignored` pass
       - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `cargo test -p ferro-app history::` 9 passed; `undo_ux_keys_on_mac_and_elsewhere` + `undo_ux_text_box_keeps_ctrl_z` (--ignored) 2 passed
