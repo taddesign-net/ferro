@@ -24,7 +24,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 
 ## M5 Foundation 2 (ADR 0004)
 
-- [x] **M5-1 Geometry source** @lead
+- [ ] **M5-1 Geometry source** @lead · reopened (HQ rule 2026-12-03): core-geometry's retro mapping finds no covering test for M5-1.3 (frozen wall), M5-1.4 (*Make parametric* in the UI) and M5-1.5; closes when M5-1.6 and M5-1.7 are verified
   - retro-verify (HQ 2026-12-03, rule-4 sweep): core-geometry (after its two queued verifies); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-1-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M5-1.1 `GeometrySource` (Parametric / Direct) on `Element` · PR #11 @lead
     - accept: `cargo test -p ferro-core geometry_source` (7 tests) passes
@@ -34,6 +34,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: select a wall, "Edit freely" → Geometry shows Direct, Push/Pull on its faces edits the solid; "Make parametric" on a plain box wall returns it
   - [x] M5-1.5 Type selector and type data shown for direct walls / floors in the properties panel @lead
     - accept: select a frozen wall: the Properties panel shows a Type combo listing wall types; picking one runs `set_element_type`
+  - [ ] M5-1.6 bim-model: tests in `geometry_source_tests.rs`: `set_element_type` on a frozen wall and on a frozen floor keeps the solid, sets `type_id`, undoes in one step; a type of the wrong category is refused (from core-geometry's retro of M5-1.3, 2026-12-03; low priority) · verify: core-geometry
+  - [ ] M5-1.7 app-ui: a qa/ui script on a frozen plain wall: *Make parametric* (`prop:geometry_source`) gives undo "Set geometry source" and Geometry back to Parametric; freeze again, open `prop:type_selector`, pick another wall type: the `set_element_type` undo label, screenshot (from core-geometry's retro of M5-1.4 / M5-1.5, 2026-12-03; low priority, after M7-20.14.1 and M7-16.12) · verify: core-geometry
+    - accept: `scripts/ui-run` on the script passes on the integration head, screenshots in the PR
 - [ ] **M5-2 Representations and quantities**
   - audit 2026-12-02 (coordinator): no one is working on it: parent un-claimed; done children kept, open children are open leaves
   - [x] M5-2.1 Quantities from the body for every category: volume, surface area, footprint area, height (read-only computed parameters) @lead
@@ -207,7 +210,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M5-24.3 Exports read settings: IFC `IfcSite` RefLatitude / RefLongitude / RefElevation, Revit SiteLocation, cost currency @agent-settings · branch `m5/settings`
     - accept: `cargo test -p ferro-io -- site_location_fills_ifcsite compound_angles` (16.05° → `(16,3,0,0)`, 108.2° → `(108,12,0,0)`, −33.87° → `(-33,-52,-12,0)`, no location → `$`) and `cargo test -p ferro-revit site_location_op` (op first, radians / feet / hours, signature changes with latitude, never deleted) pass; the C# add-in (`Applier.SiteLocationOf`) builds in CI; type Cost shows `… VND/m²` and an orange `… USD/m² ≠ project VND` when the materials' currency differs ✓ verified @lead (IFCSITE (16,3,0,0),(108,12,0,0),5000.)
 - [ ] **M5-25 Family and component definition format** (D-43, D-71): `.ffa` = parameters + formulas + geometry (Forms / profiles / sweeps) + type catalog; components are instances of a definition; what M6-4, M6-8–M6-10 build on
-- [x] **M5-28 Open plugins** (ADR 0009, D-80): plugin folder + manifest + Python on the SDK, loader, template, hot reload, install screen @lead @agent-plugins · branch `m5/plugins`
+- [ ] **M5-28 Open plugins** (ADR 0009, D-80): plugin folder + manifest + Python on the SDK, loader, template, hot reload, install screen @lead @agent-plugins · branch `m5/plugins` · reopened (HQ 2026-12-03): the M5-28.8 retro verify is ✗; closes when M5-28.9 is verified
   - retro-verify (HQ 2026-12-03, rule-4 sweep): qa-release: child .8, docs check only; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-28-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - audit 2026-12-02 (coordinator): all children done; 27396b3, 054c1a1 and the `m5/plugins` follow-ups on main; no per-leaf ✓ (pre rule 4)
   - [x] M5-28.1 `run_python` allowed for plugins (they commit like the user) @lead
@@ -226,6 +229,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-mcp unzip`; `cargo test -p ferro-mcp install_from`; on screen: Install from file... shows the author and commands once, then the commands appear; disabling hides them ✓ verified @lead (plugin tests 13 + python 32 pass after merge; agent ran New plugin / run / hot reload / disable on screen; zip install screen not yet seen)
   - [x] M5-28.8 `docs/plugins/PROMOTE.md` (from plugin to built-in feature), glossary terms `Plugin`, `PluginManifest`, `PluginCommand` @agent-plugins
     - ✗ not verified @agent-qa-release (2026-12-03, retro, docs only, at audit 10dfdb2): covered: `docs/plugins/PROMOTE.md` exists; its links and names resolve (CONTRIBUTING.md, ADR 0009, `scripts/gen_python.py --refresh`, `ferro_mcp::plugins::run_command_blocking`, `scripts/ferro-check`, the corpus test); the glossary (05-naming-conventions.md:128-130) has `Plugin`, `PluginManifest`, `PluginCommand`. Not today's flow: the port path says only "UI in `ferro-app`", with no registry entry shipped with the function (ADR 0022, hard rule) and no qa/ui script with screenshots for the UI (ADR 0023); step 4 says "tries it on screen" instead. Fix leaf proposed to the coordinator (ai-agents, `docs/plugins/PROMOTE.md`)
+  - [ ] M5-28.9 ai-agents: `docs/plugins/PROMOTE.md` §2 / §4 brought to today's flow: a ported feature ships its registry entry (ADR 0022, the registry test) and proves its UI with a qa/ui script and screenshots (`scripts/ui-run`, ADR 0023) instead of "tries it on screen" (HQ 2026-12-03, from qa-release's ✗ on M5-28.8; low priority, after M7-16.22) · verify: qa-release
+    - accept: both named in PROMOTE.md with links; `python3 scripts/lint.py` clean
 - [x] **M5-27 Pin** (ADR 0008, D-79, as Revit): `pinned` field, delete / move refused, auto-pin links (datums by setting), UI, Revit round trip @agent-pin · branch `m5/pin`
   - audit 2026-12-02 (coordinator): all children done; merge c3bcc90 (`m5/pin`); no per-leaf ✓ (pre rule 4)
   - [x] M5-27.1 Core: `Element.pinned`; the `Transaction` refuses deleting and moving (`Element::pin_moved`) elements pinned when it began, deleting the host of a pinned element, and option layers that move / remove one, with `ferro.model.pinned`; copies are not pinned @agent-pin
