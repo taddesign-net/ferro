@@ -104,31 +104,47 @@ impl crate::app::FerroApp {
     }
 
     /// *Clear Work Plane* (ADR 0037 §5): the active view draws on its
-    /// level again; one `set_view` in a saved view.
+    /// level again (one `set_view`).
     pub(crate) fn clear_work_plane(&mut self) {
-        let doc = self.session.doc();
-        match self.active_view() {
-            Some(v) if doc.get(v).and_then(|e| e.as_view()).is_some() => {
-                let args = serde_json::json!({"view": v, "work_plane": null});
-                if let Ok(c) = AnyCommand::from_tool("set_view", &args) {
-                    self.run(c);
-                }
-            }
-            _ => {
-                self.tool_options.work_plane = None;
-                self.tool.opts.work_plane = None;
-            }
+        if self.has_work_plane() {
+            self.edit_view(|c| c.settings.work_plane = Some(None));
         }
     }
 
     /// Whether the active view has a work plane (*Clear* is available).
     pub(crate) fn has_work_plane(&self) -> bool {
-        work_plane::active(
-            self.session.doc(),
-            self.active_view(),
-            self.tool_options.work_plane.as_ref(),
-        )
-        .is_some()
+        work_plane::active(self.session.doc(), self.active_view()).is_some()
+    }
+
+    /// Set Work Plane in the unsaved default 3D view (HQ 2026-12-03): one
+    /// undo step creates the work plane for `host` (or reuses a match),
+    /// creates the view "3D View" and sets its `work_plane`.
+    pub(crate) fn set_work_plane_host(
+        &mut self,
+        host: ferro_core::ops::work_plane_commands::WorkPlaneHostArgs,
+    ) -> bool {
+        let opened = self.session.begin_group("create_work_plane", self.ctx());
+        let found = work_plane::matching(self.session.doc(), &host).or_else(|| {
+            let args = serde_json::json!({ "host": host });
+            let cmd = AnyCommand::from_tool("create_work_plane", &args).ok()?;
+            self.run(cmd)
+                .then(|| work_plane::matching(self.session.doc(), &host))
+                .flatten()
+        });
+        let ok = found.is_some_and(|id| self.edit_view(|c| c.settings.work_plane = Some(Some(id))));
+        if opened {
+            if ok {
+                self.end_group();
+            } else {
+                self.session.cancel_group();
+            }
+        }
+        let doc = self.session.doc();
+        self.selection.retain(|id| {
+            !doc.get(*id)
+                .is_some_and(ferro_core::model::work_plane::is_work_plane)
+        });
+        ok
     }
 
     /// A click on the running tool's own button: start it again at its
@@ -635,9 +651,6 @@ pub struct ToolOptions {
     pub curve: CurveOptions,
     /// The MEP tools' values, by [`MepTool::index`].
     pub mep: [MepOptions; 6],
-    /// The work plane of the unsaved default 3D view, by its host (saved
-    /// views keep theirs in `View.work_plane`, ADR 0037 §3).
-    pub work_plane: Option<ferro_core::ops::work_plane_commands::WorkPlaneHostArgs>,
 }
 
 impl Default for ToolOptions {
@@ -659,7 +672,6 @@ impl Default for ToolOptions {
             mirror_draw: false,
             curve: CurveOptions::default(),
             mep: mep::default_options(),
-            work_plane: None,
         }
     }
 }
@@ -869,6 +881,9 @@ pub struct ToolState {
     pub view: Option<ElementId>,
     /// Set Work Plane has set the work plane: the tool ends next frame.
     pub work_plane_set: bool,
+    /// Set Work Plane picked this host in the unsaved default 3D view: the
+    /// app creates the view with it next frame ([`FerroApp::set_work_plane_host`]).
+    pub work_plane_pending: Option<ferro_core::ops::work_plane_commands::WorkPlaneHostArgs>,
     /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
     /// toggles it, as in SketchUp.
     pub new_start: bool,
@@ -1209,6 +1224,7 @@ impl ToolState {
             amend_depth: None,
             view: None,
             work_plane_set: false,
+            work_plane_pending: None,
         }
     }
 
@@ -3518,3 +3534,5 @@ mod mep_tests;
 mod method_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod work_plane_ux_tests;

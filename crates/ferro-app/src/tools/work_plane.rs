@@ -116,7 +116,7 @@ fn points(i: &MethodInput) -> Result<WorkPlaneHostArgs, String> {
 
 /// The command that makes `host` the active view's work plane: `set_view`
 /// to a matching work plane, else `create_work_plane`. Without a saved
-/// view a match needs no command (the tool keeps the host).
+/// view nothing commits here: the app creates the view with it.
 fn set(i: &MethodInput, host: WorkPlaneHostArgs) -> Built {
     let view = i
         .view
@@ -128,8 +128,7 @@ fn set(i: &MethodInput, host: WorkPlaneHostArgs) -> Built {
         }
         (Some((v, _)), Some(id)) => ("set_view", json!({"view": v, "work_plane": id})),
         (Some((v, _)), None) => ("create_work_plane", json!({"host": host, "view": v})),
-        (None, Some(_)) => return Ok(Some(Vec::new())),
-        (None, None) => ("create_work_plane", json!({"host": host})),
+        (None, _) => return Ok(Some(Vec::new())),
     };
     AnyCommand::from_tool(args.0, &args.1).map(|c| Some(vec![c]))
 }
@@ -171,17 +170,9 @@ fn same_plane(a: &Plane, b: &Plane) -> bool {
         && a.signed_distance_to(b.origin()).abs() <= VERTEX_TOL
 }
 
-/// The work plane rule 3 draws on: the saved view's `work_plane`, else
-/// (the unsaved default view) the work plane matching `unsaved`.
-pub fn active(
-    doc: &Document,
-    view: Option<ElementId>,
-    unsaved: Option<&WorkPlaneHostArgs>,
-) -> Option<(ElementId, Plane)> {
-    let id = match view.and_then(|v| doc.get(v)?.as_view()) {
-        Some(v) => v.work_plane?,
-        None => matching(doc, unsaved?)?,
-    };
+/// The work plane rule 3 draws on: the active view's `work_plane`.
+pub fn active(doc: &Document, view: Option<ElementId>) -> Option<(ElementId, Plane)> {
+    let id = doc.get(view?)?.as_view()?.work_plane?;
     match &doc.get(id)?.body {
         ElementBody::WorkPlane(w) => Some((id, w.plane)),
         _ => None,

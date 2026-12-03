@@ -133,7 +133,7 @@
   {
    "do": "assert",
    "undo_label": "Set Work Plane",
-   "element_count": 4
+   "element_count": 5
   },
   {
    "do": "wait_frames",
@@ -229,7 +229,7 @@
   {
    "do": "assert",
    "undo_label": "Floor",
-   "element_count": 5
+   "element_count": 6
   },
   {
    "do": "wait_frames",
@@ -352,7 +352,7 @@
   {
    "do": "assert",
    "undo_label": "Floor",
-   "element_count": 6
+   "element_count": 7
   },
   {
    "do": "wait_frames",

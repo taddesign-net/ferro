@@ -311,7 +311,7 @@ impl ToolState {
         let level_z = ctx.level.map(|l| l.1).unwrap_or(0.0);
         let work_plane = match super::mep::work_z(self, level_z) {
             Some(z) => Plane::horizontal(z),
-            None => super::work_plane::active(ctx.doc, self.view, self.opts.work_plane.as_ref())
+            None => super::work_plane::active(ctx.doc, self.view)
                 .map_or(Plane::horizontal(level_z), |(_, p)| p),
         };
         Some(draw_plane::infer(&PlaneInput {
@@ -446,7 +446,7 @@ impl ToolState {
         let built = (m.build)(&self.input(ctx, &picks));
         if self.kind == ToolKind::WorkPlane && matches!(built, Ok(Some(_))) {
             if self.view.is_none() {
-                self.opts.work_plane = super::work_plane::host(m.key, &self.input(ctx, &picks));
+                self.work_plane_pending = super::work_plane::host(m.key, &self.input(ctx, &picks));
             }
             self.work_plane_set = true;
             self.run.picks.clear();

@@ -1476,13 +1476,8 @@ fn click_face(
     t.click(&h.ctx(Some(s)), false)
 }
 
-fn sketch_floor(
-    h: &H,
-    wp: Option<&ferro_core::ops::work_plane_commands::WorkPlaneHostArgs>,
-    view: Option<ElementId>,
-) -> Value {
+fn sketch_floor(h: &H, view: Option<ElementId>) -> Value {
     let mut t = tool(ToolKind::Floor, "floor.sketch");
-    t.opts.work_plane = wp.cloned();
     t.view = view;
     for (x, y) in [
         (500.0, 500.0),
@@ -1495,35 +1490,60 @@ fn sketch_floor(
     one(h.typed(&mut t, "").expect("finish"))
 }
 
+fn new_view(h: &mut H, name: &str) -> ElementId {
+    id(&h.exec(
+        AnyCommand::from_tool(
+            "create_view",
+            &json!({"view_type": "view_3d", "name": name}),
+        )
+        .expect("args"),
+    ))
+}
+
 #[test]
 fn work_plane_on_a_30_degree_face_carries_the_floor_sketch() {
     let mut h = h();
     let (f, top, n) = sloped_floor(&mut h);
+    let on_top = Point3::new(2000.0, 1500.0, 1500.0 * 30f64.to_radians().tan());
     // Inferred planes (a sketch on the level) never create a work plane.
-    let flat = sketch_floor(&h, None, None);
+    let flat = sketch_floor(&h, None);
     assert!(
         flat["slope"].is_null() && near(mm(&flat["offset"]), 0.0),
         "{flat}"
     );
     assert!(work_planes(&h).is_empty());
-    // Set Work Plane › Face, in the unsaved default view.
+    // The unsaved default view: nothing commits here, the app creates the
+    // view with the picked host (work_plane_ux_tests).
     let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
-    let on_top = Point3::new(2000.0, 1500.0, 1500.0 * 30f64.to_radians().tan());
+    assert!(matches!(
+        click_face(&h, &mut t, f, top, n, on_top),
+        ToolEvent::None
+    ));
+    assert!(t.work_plane_set);
+    assert_eq!(
+        t.work_plane_pending,
+        Some(
+            ferro_core::ops::work_plane_commands::WorkPlaneHostArgs::Face {
+                element: f,
+                face: top
+            }
+        )
+    );
+    assert!(work_planes(&h).is_empty());
+    // A saved view: create_work_plane with the view.
+    let view = new_view(&mut h, "3D");
+    let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
+    t.view = Some(view);
     let v = one(click_face(&h, &mut t, f, top, n, on_top));
     assert_eq!(v["command"], "create_work_plane");
-    assert!(v.get("view").is_none(), "{v}");
-    assert!(t.work_plane_set);
-    let host = t
-        .opts
-        .work_plane
-        .clone()
-        .expect("host kept for the unsaved view");
+    assert_eq!(eid(&v["view"]), Some(view), "{v}");
+    assert!(t.work_plane_set && t.work_plane_pending.is_none());
     h.exec(serde_json::from_value(v).expect("command"));
     let wps = work_planes(&h);
     assert_eq!(wps.len(), 1);
-    let (_, plane) = work_plane::active(h.s.doc(), None, Some(&host)).expect("active");
+    let (_, plane) = work_plane::active(h.s.doc(), Some(view)).expect("active");
     // floor.sketch draws on it: a 30° floor whose top lies in the face plane.
-    let v = sketch_floor(&h, Some(&host), None);
+    let v = sketch_floor(&h, Some(view));
     assert!(near(mm(&v["slope"]["angle"]).to_degrees(), 30.0), "{v}");
     let floor = id(&h.exec(serde_json::from_value(v).expect("command")));
     let body =
@@ -1536,45 +1556,34 @@ fn work_plane_on_a_30_degree_face_carries_the_floor_sketch() {
         .filter(|(_, p)| plane.signed_distance_to(*p).abs() <= 1e-6)
         .count();
     assert_eq!(on, 4, "the sketch's 4 corners lie in the face plane");
-    // The same face again reuses the work plane (nothing to commit).
-    let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
-    assert!(matches!(
-        click_face(&h, &mut t, f, top, n, on_top),
-        ToolEvent::None
-    ));
-    assert!(t.work_plane_set);
-    assert_eq!(work_planes(&h), wps);
-    // A saved view: set_view to the matching work plane, then rule 3 reads it.
-    let view = id(&h.exec(
-        AnyCommand::from_tool(
-            "create_view",
-            &json!({"view_type": "view_3d", "name": "3D"}),
-        )
-        .expect("args"),
-    ));
+    // The same face again in that view is refused; nothing new.
     let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
     t.view = Some(view);
+    assert!(refused(click_face(&h, &mut t, f, top, n, on_top)).contains("already"));
+    // Another view reuses the work plane: set_view.
+    let view2 = new_view(&mut h, "3D 2");
+    let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
+    t.view = Some(view2);
     let v = one(click_face(&h, &mut t, f, top, n, on_top));
     assert_eq!(v["command"], "set_view");
     assert_eq!(eid(&v["work_plane"]), Some(wps[0]));
     h.exec(serde_json::from_value(v).expect("command"));
-    let v = sketch_floor(&h, None, Some(view));
+    assert_eq!(work_planes(&h), wps);
+    let v = sketch_floor(&h, Some(view2));
     assert!(near(mm(&v["slope"]["angle"]).to_degrees(), 30.0), "{v}");
-    let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
-    t.view = Some(view);
-    assert!(refused(click_face(&h, &mut t, f, top, n, on_top)).contains("already"));
     // Clear (`set_view` work_plane null) returns the view to its level.
     h.exec(
-        AnyCommand::from_tool("set_view", &json!({"view": view, "work_plane": null}))
+        AnyCommand::from_tool("set_view", &json!({"view": view2, "work_plane": null}))
             .expect("args"),
     );
-    let v = sketch_floor(&h, None, Some(view));
+    let v = sketch_floor(&h, Some(view2));
     assert!(v["slope"].is_null() && near(mm(&v["offset"]), 0.0), "{v}");
 }
 
 #[test]
 fn work_plane_three_points_level_and_reference_plane() {
     let mut h = h();
+    let view = new_view(&mut h, "3D");
     let keys: Vec<&str> = ToolKind::WorkPlane
         .methods()
         .iter()
@@ -1591,6 +1600,7 @@ fn work_plane_three_points_level_and_reference_plane() {
     );
     // Tab reaches 3 points after Face.
     let mut t = tool(ToolKind::WorkPlane, "work_plane.face");
+    t.view = Some(view);
     assert_eq!(t.cycle_method(false), Some("work_plane.points"));
     // Three points on a 45° slope: a Free work plane in that plane.
     let (a, b, c) = (
@@ -1622,6 +1632,7 @@ fn work_plane_three_points_level_and_reference_plane() {
     }
     // Three collinear picks are refused in the preview; nothing is created.
     let mut t = tool(ToolKind::WorkPlane, "work_plane.points");
+    t.view = Some(view);
     h.pt(&mut t, 0.0, 5000.0, 0.0);
     h.pt(&mut t, 1000.0, 5000.0, 0.0);
     assert!(refused(h.pt(&mut t, 2000.0, 5000.0, 0.0)).contains("ferro.work_plane.degenerate"));
@@ -1629,6 +1640,7 @@ fn work_plane_three_points_level_and_reference_plane() {
     assert_eq!(work_planes(&h).len(), 1);
     // Level: the level at or below the click.
     let mut t = tool(ToolKind::WorkPlane, "work_plane.level");
+    t.view = Some(view);
     let v = one(h.pt(&mut t, 100.0, 100.0, 3200.0));
     assert_eq!(eid(&v["host"]["level"]), Some(h.l2), "{v}");
     // Reference plane: a click on one; elsewhere is refused.
@@ -1640,6 +1652,7 @@ fn work_plane_three_points_level_and_reference_plane() {
         .expect("args"),
     ));
     let mut t = tool(ToolKind::WorkPlane, "work_plane.reference_plane");
+    t.view = Some(view);
     assert!(refused(h.ground(&mut t, 50.0, 50.0)).contains("reference plane"));
     let mut s = snap_at(Point3::new(1000.0, -2000.0, 0.0), SnapKind::OnEdge);
     s.element = Some(rp);

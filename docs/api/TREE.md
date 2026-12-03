@@ -811,7 +811,7 @@ Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under t
 
 Set Work Plane (ADR 0037 §5): pick a level, a reference plane, a planar face or three points; a matching work plane is reused, else created. Rule 3 of ADR 0012 reads the result through [`active`].
 
-- fn `active` — The work plane rule 3 draws on: the saved view's `work_plane`, else
+- fn `active` — The work plane rule 3 draws on: the active view's `work_plane`.
 
 ### `ferro_app::ui`
 

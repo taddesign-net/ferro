@@ -3,7 +3,8 @@ import json, math, sys
 #   python3 qa/ui/work_plane_tool.py qa/ui/work_plane_tool.json
 # A floor sloped 30°. Set Work Plane (WP), Tab twice to Face, click its top
 # face; Floor › Sketch then draws a floor in that face's plane. Clear: the
-# next sketch lies on the level again. A Right view shows both.
+# next sketch lies on the level again. A Right view shows both. The first
+# Set in a document without views also creates "3D View" (one undo step).
 CAL = len(sys.argv) > 2
 def W(n=8): return {"do": "wait_frames", "n": n}
 def shot(n): return [W(6), {"do": "screenshot", "name": n}]
@@ -23,7 +24,7 @@ if not CAL:
     S += [GROUP, W(6), {"do": "click_registry", "id": "work_plane_set"}, W(4), {"do": "assert", "tool_active": "work_plane_set"},
           {"do": "key", "name": "Tab"}, W(2), {"do": "key", "name": "Tab"}, W(4),
           {"do": "click", "at": FACE}, {"do": "wait_idle"}, W(4),
-          {"do": "assert", "undo_label": "Set Work Plane", "element_count": N + 1}] + shot("01-work-plane-on-face")
+          {"do": "assert", "undo_label": "Set Work Plane", "element_count": N + 2}] + shot("01-work-plane-on-face")
     def sketch(pts, tab, count):
         s = [{"do": "key", "name": "Escape"}, W(2), {"do": "click_registry", "id": "tab:architecture"}, W(4),
              {"do": "click_registry", "id": "floors"}, W(4)] + ([{"do": "key", "name": "Tab"}, W(4)] if tab else [])
@@ -31,9 +32,9 @@ if not CAL:
             s += [{"do": "click", "at": p}, W(4)]
         return s + [{"do": "key", "name": "Enter"}, {"do": "wait_idle"}, {"do": "assert", "undo_label": "Floor", "element_count": count}]
     # Floor remembers its method: Tab once to Sketch the first time only.
-    S += sketch(SKETCH, True, N + 2) + shot("02-floor-on-the-work-plane")
+    S += sketch(SKETCH, True, N + 3) + shot("02-floor-on-the-work-plane")
     S += [{"do": "key", "name": "Escape"}, W(2), {"do": "click_registry", "id": "tab:architecture"}, W(4),
-          GROUP, W(6), {"do": "click_registry", "id": "work_plane_clear"}, W(4)] + sketch(FLAT, False, N + 3) + shot("03-cleared-floor-on-the-level")
+          GROUP, W(6), {"do": "click_registry", "id": "work_plane_clear"}, W(4)] + sketch(FLAT, False, N + 4) + shot("03-cleared-floor-on-the-level")
     S += [{"do": "key", "name": "Escape"}, W(2), {"do": "click_registry", "id": "tab:view"}, W(4), {"do": "click_registry", "id": "view_right"}, W(20)] + shot("04-right-floors-in-their-planes")
 S += [{"do": "assert", "no_panic": True}, {"do": "quit"}]
 json.dump({"steps": S}, open(sys.argv[1], "w"), indent=1)

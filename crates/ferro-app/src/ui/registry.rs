@@ -223,7 +223,7 @@ impl AppCommand {
             C::Camera(_) => 50,
             C::PreviousView => 51,
             C::SelectSub(_) => 52,
-            C::ClearWorkPlane => 53,
+            C::ClearWorkPlane => 55,
         }
     }
 

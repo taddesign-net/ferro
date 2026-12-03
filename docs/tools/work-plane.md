@@ -22,17 +22,16 @@ left selected.
 - A work plane with the same host and no offset (for 3 points: the same
   plane within tolerance) is reused: `set_view {view, work_plane}`.
 - Otherwise `create_work_plane {host, view}`; one undo step.
-- The unsaved default 3D view has no view element: `create_work_plane
-  {host}`, and the host is kept in the Options values
-  (`ToolOptions.work_plane`); rule 3 finds the matching work plane each
-  time, so undo stays right.
-- *Clear*: `set_view {view, work_plane: null}`; in the unsaved view it
-  only forgets the host.
+- A document without a 3D view element (the in-memory default view):
+  one undo step creates the work plane (or reuses a match), creates the
+  view "3D View" and sets its `work_plane` (HQ 2026-12-03, as the view
+  edits of `edit_view` do); `FerroApp::set_work_plane_host`.
+- *Clear*: `set_view {view, work_plane: null}`, one step; disabled when
+  the view has none.
 
 ## Rule 3 (ADR 0012 §3)
 Methods with `PlaneRule::WorkPlane` draw on `work_plane::active` (the
-saved view's `work_plane`, else the unsaved view's host), else the active
-level. MEP elevations still win. Inferred planes never create a work
+active view's `work_plane`), else the active level. MEP elevations still win. Inferred planes never create a work
 plane. `floor.sketch` on a sloped work plane gives a sloped floor: one
 outline edge must be level (the core `Slope` keeps one edge level).
 
@@ -44,12 +43,15 @@ sloped work plane, draw one edge level (along the slope)."
 
 ## Never / pitfalls
 - Never write a work plane for an inferred draw plane (ADR 0037 §2.3).
-- Don't keep tool state only in `tool.opts`: a tool switch rebuilds it.
+- Don't keep tool state in `ToolState` past a commit: a tool switch
+  rebuilds it. App-level steps run from `edit_handles` the next frame.
 
 ## Tests / acceptance
 `cargo test -p ferro-app work_plane` (a 30° face carries `floor.sketch`;
 reuse; saved view `set_view`; Clear back to the level; 3 points on a 45°
 slope; Tab order; collinear refusal; level and reference plane picks);
+`cargo test -p ferro-app work_plane_ux -- --ignored` (the first Set
+creates "3D View" in one undo step; undo, redo, reuse, Clear);
 ui-run `qa/ui/work_plane_tool.json`.
 
 ## Gaps vs free-3D principle
