@@ -61,6 +61,7 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
    name. Rule 3 is the only place tools read it; inferred `DrawPlane`s never create one (§2.3).
 6. **Format.** New body and view field are additive (old files load with none); interop decides
    note or bump. Revit add-in: `SketchPlane.Create(doc, plane)` and `View.SketchPlane`.
+   Format version 12 (interop daa5855).
 
 ## Alternatives considered
 
