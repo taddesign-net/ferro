@@ -68,7 +68,8 @@ AI / MCP driving tools as a user does.
 
 ### 2. Crate and layer direction
 
-- A new crate, **`ferro-interaction`**, depends on `ferro-core` and `ferro-snap` only. It
+- A new crate, **`ferro-interaction`**, has normal dependencies on `ferro-core` and
+  `ferro-snap` only (dev-dependencies may add `ferro-kernel` for the solid-tool tests). It
   does not depend on `egui`, `eframe`, `wgpu`, `ferro-scene`, `ferro-tools`, `ferro-mcp`,
   `ferro-io` or the clock.
 - It is deterministic: the same document plus the same inputs give the same outputs.
@@ -97,26 +98,33 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 
 | Input | Carries |
 |---|---|
-| `Pointer` | The cursor as a `Ray` (world, mm) plus the cursor position and a `Projection` (§3.1), for snapping. |
+| `Pointer` | The cursor as a `Ray` (world, mm), the cursor position, a `Projection` (§3.1) and the held modifiers (`shift` locks the inferred direction, `ctrl` copies while moving; the host maps macOS Cmd to `ctrl`), so a held key changes the preview before any click. |
 | `Click` / `DoubleClick` | The button and the modifiers (`shift`, `ctrl`, `alt`). |
 | `DragStart` / `DragTo` / `DragEnd` | The button and the modifiers. Position comes from the last `Pointer`. |
 | `Key` | `Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`, plus the modifiers. |
 | `Text` | Typed VCB text (`"3000"`, `"3m"`, `"*4"`). Units are converted at this edge, as today. |
 | `StartTool` | `{ tool, method }`: a tool kind plus an optional `DrawingMethod` key (`wall.chain`). This is what Ribbon, Tool Strip, keymap and MCP send. |
 | `SetOption` | `{ option, value }`: an Options Bar value (`chain`, `height`, `type`, `multiple`…). |
-| `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP. |
+| `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP, and for box select: the host computes the box hits (it needs the scene meshes, the hidden set and the annotation overlay rects) and sends them as `Select { ids, op }`. A sub-pick box needs only `Projection` and stays inside. |
 | `Edit` | Enter or leave Form, Element or Type editing (`Finish`, `Cancel`). |
 | `View` | Activate, open or close a view; temporary hide / isolate / reset; reveal hidden. |
 
 #### 3.1 `Projection`
 
-- `Projection` is a small value type: a 4×4 view-projection matrix and the viewport size
-  in points. It implements `ferro_snap::Projector`.
+- `Projection` is a small value type: `{ origin: Point3 (f64), view_proj, rect }`.
+  - `view_proj` is relative to `origin`, as `FrameCamera` keeps it (D-05), so a 5 km
+    model keeps sub-millimetre picks. A plain f32 world matrix gives ~0.5 mm steps at 5 km.
+  - `rect` is `[x, y, w, h]` of the viewport in **points**, not pixels. The cursor,
+    `tolerance_px` and `near_first_px` are in the same points; `pixels_per_point` stays
+    host-side.
+  - It implements `ferro_snap::Projector`. A matrix plus rect is enough: ortho vs
+    perspective and the near plane are in the matrix (viewport-render review, 2026-12-04).
+- Derived methods: `ray(cursor)`, `mm_per_point(p)`, `is_parallel()`.
+  `Pointer::at(point, projection)` uses `ray()`, so headless and app rays match, and an
+  agent can "click at (3000, 0, 0)" and still get the user's snapping.
 - The host builds it from its camera, which stays viewport-render's. Tests and MCP build
-  it from a fixed plan or iso camera through `Projection::plan(level, mm_per_px)` and
-  `Projection::looking(eye, target, …)`.
-- `Pointer::at(point, projection)` aims a ray through a world point, so an agent can
-  "click at (3000, 0, 0)" and still get the user's snapping.
+  it with `Projection::plan(level, mm_per_point, rect)` or
+  `Projection::looking(eye, target, …, rect)`.
 
 ### 4. Output (`Output`)
 
@@ -133,8 +141,10 @@ One `Interaction::input(&mut self, doc: &Document, input: Input) -> Output`, whe
   active view, temporary hide, section, axis frame, material, active workset. The host
   redraws from these and never keeps its own copy.
 - **`status`**: the prompt, the hint, the measurement, the value label, the reference
-  marks and the rubber band. Each is today's `ToolState` method (`prompt`, `hint`,
-  `measurement`, `marks`, `rubber_band`) as data.
+  marks, the rubber band, the hovered face (the face highlight), the live section box and
+  the push / pull direction arrow. Each is today's `ToolState` method (`prompt`, `hint`,
+  `measurement`, `marks`, `rubber_band`, `hover_face`, `section_preview`, `align_arrow`)
+  as data. That is everything `ui/viewport.rs` draws from the tool today.
 - **`message`**: `Option<Message>`, for the status bar and the Messages panel.
 - **`refusal`**: `Option<Failure>`. This is an input that is not valid now (an unknown
   method, or text that does not parse), with a stable code (§7).
@@ -153,7 +163,19 @@ The host loop is three steps: translate the event, call `input`, run `commit` th
 - the active view id, the open View tabs and the section-indicator hide (from
   `app/views.rs`);
 - `TemporaryView` and the active workset (from `app/view_control.rs`);
-- the active level, the axis frames and the current material.
+- the active level, the axis frames and the current material;
+- the snap inputs, so a headless `click_at` snaps exactly as the app does
+  (viewport-render review, 2026-12-04): the `SnapScene` cache (excluding moving elements,
+  rebuilt per document), the last hovered edge direction (`ref_dir`), the axis,
+  Shift and edge locks (`axis_lock`, `shift_lock`, `edge_lock`), the connector snap and the editing filter on a pressed pick (today in
+  `ui/viewport.rs` and `app.rs`). `Interaction` runs `ferro_snap::snap` and the lock
+  projection itself from `Pointer`. This lands in step 3, before Wall (step 4);
+- the parse / format half of `units.rs` (`parse_length`, `parse_lengths`, `parse_angle`,
+  length and angle formatting), which the tools call. `units.rs` is app-ui's and imports
+  `eframe` for its drag widget, so only the parse / format half moves, in step 1a; the
+  widget stays;
+- the grip-drag logic of `ui/handles.rs` (drawing-tools), in its own step after Wall; the
+  grip widgets stay in the app.
 
 **Stays in `ferro-app`:**
 
@@ -161,7 +183,9 @@ The host loop is three steps: translate the event, call `input`, run `commit` th
 - every widget, including the Options Bar's drawing (it reads `ToolOptions` from
   `Interaction`);
 - the camera and the view cube;
-- the scene, ghosts and rendering;
+- the scene, ghosts and rendering: preview evaluation (start / rollback on a copy) and its
+  tessellation into the ghost mesh stay in `scene.rs`, so `ferro-interaction` never
+  depends on `ferro-scene`;
 - the dock, the Ribbon, the registry's placement data, chat, settings, plugins and the
   Ferro Link server.
 
@@ -180,26 +204,61 @@ tool on one drawing method. It sends `Input::StartTool { tool, method: Some(key)
 
 ### 7. AI and MCP
 
-Three MCP tools drive an `Interaction` as a user does:
+Three MCP tools drive an `Interaction` as a user does. These are query / drive tools,
+not Commands: their commits run existing commands, so undo and the journal stay per
+command. The hard rule's registry test checks command → tool only, as for
+`get_element`, `list_elements`, `link_status` and `run_python`.
 
-- `start_tool`: `{tool, method?, options?}`;
-- `send_tool_input`: `{inputs: [...]}`, the §3 enum with points in the MCP units, e.g.
-  `{"click_at": [3000, 0, 0]}` or `{"text": "3000"}`, plus `{"key": "tab"}`;
-- `get_tool_state`: the prompt, the picks, a preview summary, the selection, the editing
-  state and the active view.
+- `start_tool`: `{tool, method?, options?}`. Its description says "a Ferro tool (Ribbon /
+  Tool Strip), not an MCP tool".
+- `send_interaction_input`: `{inputs: [...], projection?}`, the §3 enum with points in
+  the MCP form (`[x, y, z]` in mm, or strings with units, as `point()`), e.g.
+  `{"click_at": [3000, 0, 0]}`, `{"text": "3000"}`, `{"key": "tab"}`. It also carries
+  `select`, `edit`, `view` and `set_option`.
+- `get_interaction_state`: the prompt, the picks, a preview summary, the selection, the
+  editing state and the active view.
+
+The `interaction` names follow the glossary term: these tools carry selection, editing
+and view inputs as well as tool inputs (ai-agents review, 2026-12-04).
+
+**Result of `send_interaction_input`.** One compact entry per input: `{index, commit?:
+{label, created}, refusal?, message?, prompt}`.
+
+- It stops at the first refusal and returns the entries so far plus the refusal with its
+  input index. Inputs before it keep their commits, each its own undo step, as in the UI.
+- The full preview summary and the state come only on the last entry (or from
+  `get_interaction_state`), to keep payloads small.
+
+**Projection.**
+
+- The default is `Projection::plan(active level, fixed mm_per_point, fixed rect)`, in linked and
+  headless mode alike, so a run is reproducible.
+- An optional `projection`, `{"plan": {...}}` or `{"looking": {eye, target}}`, lets a
+  run reproduce a user's view.
+- The live app camera is never used implicitly, so snaps do not change with the user's
+  zoom.
 
 How they run:
 
 - **Linked** (Ferro Link to the open app): they drive the app's live `Interaction`, so
   the user sees the ghost, and commits are recorded with the agent's client name as now.
-- **Headless** (`ferro-mcp` tool host, `ferro-cli run`): they drive an `Interaction` owned
-  by the tool host, on its `Session`.
+  - `start_tool` cancels the user's running tool, as if the user pressed Esc and then the
+    Ribbon button, and posts a status message that the agent took over.
+  - A `send_interaction_input` batch runs whole on the UI thread in one frame
+    (`link.rs`), so user input never interleaves with it.
+- **Headless** (`ferro-mcp` tool host, `ferro-cli run`): the tool host keeps one
+  `Interaction` per `Session`.
+  - `new_document` and `open_document` reset it.
+  - `undo` / `redo` while a tool runs cancel the tool first, as in the app.
 - Plain commands (`create_wall` …) stay the main path for agents. Tool driving is for
   reproducing user steps, demos and tests.
+- The command registry (ADR 0022) gets `ELSEWHERE` rows for the three tools (not
+  `Gaps`), so `every_user_verb_mcp_tool_has_an_entry_or_a_documented_place` passes;
+  app-ui adds them in step 6.
 
 New stable strings (proposed, never renamed once released):
 
-- the tool names `start_tool`, `send_tool_input`, `get_tool_state`;
+- the tool names `start_tool`, `send_interaction_input`, `get_interaction_state`;
 - the codes `ferro.interaction.unknown_tool`, `ferro.interaction.unknown_method`,
   `ferro.interaction.bad_input` (text that does not parse, or an input with no meaning in
   the current step);
@@ -230,20 +289,22 @@ Wall**:
 
 | Step | Team | What |
 |---|---|---|
-| 1 | drawing-tools | Crate skeleton: `Interaction`, `Input`, `Output`, `Projection`, the harness. Mechanical move of `tools/**`, without the `impl FerroApp` blocks, plus `EditState` (app-ui reviews) and selection. Select through `Interaction::input`; the other tools keep their current call path inside the crate. Tests: Select set / toggle / box / double-click into editing / Esc out. |
+| 1a | drawing-tools | Crate skeleton (`Interaction`, `Input`, `Output`, `Projection`) and the pure move of `tools/**`, about 16.3k lines, without the two `impl FerroApp` blocks (`tools/mod.rs`, `family_edit.rs`), plus the parse / format half of `units.rs` (app-ui reviews). No behaviour change; the diff is mostly renames. `tools/tests.rs` (egui and `ferro-io`) stays in `ferro-app`. A short freeze of `tools/**` is announced while it lands, since every open branch touching it conflicts. |
+| 1b | drawing-tools | `EditState` (app-ui reviews), selection and sub-selection, Select through `Interaction::input`, the harness. Tests: click select, Shift toggle, box hits from the host, double-click into editing, Esc out. |
 | 2 | app-ui | `ferro-app` adapter: egui → `Input`, `Output` → run / ghost / status / messages. `Run::ToolMethod` (§6). `entry_method` removed. Every existing ui test and qa/ui script still passes. |
-| 3 | viewport-render | `Projection` from the camera, `Pointer` from the cursor, ghosts from `Output.preview`. No camera code in the crate. |
+| 3 | viewport-render | `Projection` from the camera (`camera.rs`: `Projection::from(FrameCamera)`, or `FrameCamera` wraps one), `Pointer` from the cursor (`ui/viewport.rs`), ghosts from `Output.preview` (`scene.rs`). The snap pipeline (§5) moves with drawing-tools writing the crate side. No camera code in the crate. `section_grip.rs` and `view_cube.rs` keep `FrameCamera`; they are not interaction. |
 | 4 | drawing-tools | Wall through `Interaction::input`, with harness tests for every Wall method (basic, degenerate, a 0° / 30° / 45° edge, 5 km). qa-release then drops the covered steps of the Wall scripts. |
 | 5 | app-ui | Active view, View tabs and temporary hide / isolate into `Interaction` (`views.rs`, `view_control.rs` state), with harness tests. |
-| 6 | ai-agents | `start_tool`, `send_tool_input`, `get_tool_state` (§7), linked and headless, plus `gen_python`. |
+| 6 | ai-agents | `start_tool`, `send_interaction_input`, `get_interaction_state` (§7), linked and headless, plus `gen_python`; app-ui adds the three `ELSEWHERE` registry rows. |
+| 4b | drawing-tools | Grip drags: the drag logic of `ui/handles.rs` through `Interaction::input`; the grip widgets stay in the app. |
 | 7 | qa-release | CI runs the crate's tests on every PR. Script steps covered by steps 1–6 are removed. The ADR 0023 team rule says behaviour goes to the harness. |
 | 8+ | drawing-tools | The remaining tools, one tool family per PR (shapes, curves, solid, MEP, annotation…), each with harness tests. Filed as leaves once step 4 lands. |
 
 Order:
 
-- Step 1 blocks the rest.
-- Steps 2 and 3 follow step 1, in parallel.
-- Steps 4 and 5 follow step 2.
+- Step 1a blocks the rest; 1b follows 1a.
+- Steps 2 and 3 follow step 1b, in parallel.
+- Steps 4 and 5 follow steps 2 and 3 (Wall needs the snap pipeline from step 3); 4b follows 4.
 - Step 6 follows steps 4 and 5.
 - Step 7 runs alongside steps 4–6.
 
@@ -301,11 +362,17 @@ The team docs get these globs when this ADR is accepted.
   - AGENTS.md team map (drawing-tools: + `ferro-interaction`).
 - **Stable strings:** §7's three tool names, three codes and the `Input` serde tags.
 - **Open questions for the reviewers:**
-  - (a) drawing-tools: is the crate-level split by module (§10) workable, or should app-ui's
-    modules be a second crate?
-  - (b) viewport-render: is a matrix plus viewport size enough for `Projector`, or does
-    snapping need more of the camera?
-  - (c) ai-agents: are the tool names and the linked / headless split right, and should
-    `send_tool_input` return an `Output` per input or only the last?
+  - (a) drawing-tools: answered 2026-12-04: one crate (tools read editing and sub-picks on the
+    hot path; a second crate would force a trait boundary there), on condition that the
+    team-doc globs give `editing.rs` and `view_state.rs` to app-ui and tools use only their
+    pub API. Their other findings are folded into §2, §3, §5 and §9 (modifiers on
+    `Pointer`, the snap pipeline and locks, box hits from the host, grip drags, the units
+    split, steps 1a / 1b and the freeze).
+  - (b) viewport-render: answered 2026-12-04 and folded into §3.1, §4, §5 and §9 step 3
+    (origin-relative matrix and rect in points; snap inputs move; three more status
+    items; ghost evaluation stays in `scene.rs`).
+  - (c) ai-agents: answered 2026-12-04 and folded into §7 (no hard-rule conflict;
+    registry rows; linked concurrency; MCP projection; headless lifetime; `interaction`
+    names; one result entry per input).
   - (d) app-ui: does the Options Bar read `ToolOptions` from `Interaction` cleanly, or must
     some options stay app-side?
