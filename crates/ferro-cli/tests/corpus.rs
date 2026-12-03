@@ -209,6 +209,30 @@ fn oracle_quantities() {
     // Rotated 30° 5 km out, 50 mm.
     assert!(close(vol("3"), 1.0e9 - 1.25e6), "far {}", vol("3"));
     assert_eq!(faces("3"), 7, "far");
+
+    let f = fingerprint("fillet-edges.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A faceted round of radius r along an edge of length L removes at
+    // least the exact round, r² (1 − π/4) L, and at most 1 % more (the
+    // facet preset); its facets are new faces.
+    let removed = |id: &str| 1.0e9 - vol(id);
+    let round = |r: f64, edges: f64| r * r * (1.0 - std::f64::consts::FRAC_PI_4) * 1000.0 * edges;
+    for (id, r, n) in [("1", 100.0, 1.0), ("2", 100.0, 2.0), ("3", 50.0, 1.0)] {
+        let exact = round(r, n);
+        assert!(
+            removed(id) >= exact - 1.0 && removed(id) <= exact * 1.01,
+            "fillet {id}: removed {} not within exact {exact} + 1 %",
+            removed(id)
+        );
+    }
+    assert!(
+        faces("1") > 7 && faces("3") > 7,
+        "{} {}",
+        faces("1"),
+        faces("3")
+    );
+    assert!(faces("2") > faces("1"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

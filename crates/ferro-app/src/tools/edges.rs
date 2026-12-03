@@ -1,10 +1,10 @@
-//! The edge pick of Chamfer Edges: click edges of one Form, then type the
-//! distance.
+//! The edge pick of Chamfer Edges and Fillet Edges: click edges of one
+//! Form, then type the distance or radius.
 
-use super::{sub, RefMark, SubPick, ToolCtx};
+use super::{sub, RefMark, SubPick, ToolCtx, ToolKind};
 use ferro_core::math::Length;
 use ferro_core::model::ElementId;
-use ferro_core::ops::solid_commands::ChamferEdges;
+use ferro_core::ops::solid_commands::{ChamferEdges, FilletEdges};
 use ferro_core::topo::EdgeId;
 use ferro_core::AnyCommand;
 
@@ -43,14 +43,25 @@ pub fn expanded(ctx: &ToolCtx, element: ElementId, picks: &[SubPick]) -> Vec<Edg
         .collect()
 }
 
-/// The `chamfer_edges` command for the pick, `distance` in mm.
-pub fn chamfer(element: ElementId, edges: Vec<EdgeId>, distance: f64) -> AnyCommand {
-    ChamferEdges {
-        element,
-        edges,
-        distance: Length::from_mm(distance),
+/// The `fillet_edges` (Fillet Edges) or `chamfer_edges` command for the pick, `value` in mm.
+pub fn command(kind: ToolKind, element: ElementId, edges: Vec<EdgeId>, value: f64) -> AnyCommand {
+    let v = Length::from_mm(value);
+    if kind == ToolKind::FilletEdges {
+        FilletEdges {
+            element,
+            edges,
+            radius: v,
+        }
+        .into()
+    } else {
+        ChamferEdges {
+            element,
+            edges,
+            distance: v,
+            second_distance: None,
+        }
+        .into()
     }
-    .into()
 }
 
 /// Picked edges (`true`) and the edge under the cursor (`false`).

@@ -141,8 +141,7 @@ pub trait Kernel: Send + Sync {
     ///
     /// # Errors
     /// `ferro.kernel.not_solid` for an operand that is not a closed valid
-    /// solid; `ferro.kernel.unsupported` for curved faces;
-    /// `ferro.kernel.empty_result` for an empty intersection or difference;
+    /// solid (a warped face included); `ferro.kernel.empty_result` for an empty intersection or difference;
     /// `ferro.kernel.non_manifold_result` for solids that touch only along an
     /// edge or at a vertex; `ferro.kernel.invalid_result` when the result
     /// fails `Body::validate_solid`; `ferro.kernel.failed` when the kernel
@@ -223,8 +222,8 @@ pub trait Kernel: Send + Sync {
     /// `ferro.kernel.unsupported` when not implemented (the default);
     /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
     /// (a warped face included); `ferro.kernel.failed` for no edges, an edge not in
-    /// `body`, a distance not finite and above `VERTEX_TOL`, or one the faces
-    /// have no room for; `ferro.kernel.invalid_result` when the result fails
+    /// `body`, a distance not a finite number above `VERTEX_TOL`, or one the
+    /// faces have no room for; `ferro.kernel.invalid_result` when the result fails
     /// `Body::validate_solid`.
     fn chamfer_edges(
         &self,
@@ -234,6 +233,32 @@ pub trait Kernel: Send + Sync {
     ) -> Result<KernelResult, KernelError> {
         let _ = (body, edges, distance);
         Err(KernelError::not_implemented(self.name(), "chamfer_edges"))
+    }
+
+    /// `body` with each of `edges` rounded at `radius` (mm) between its two
+    /// faces (SketchUp / Revit fillet, the `fillet_edges` command, ADR 0030):
+    /// the exact round faceted at the facet preset (ADR 0014 §2), its facets
+    /// one smooth group (D-39); where rounds meet the kernel fills the corner
+    /// as one more smooth group. The result is in `body`'s id space: a face
+    /// cut back keeps its id, round and corner facets are new without a
+    /// source.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
+    /// (a warped face included); `ferro.kernel.failed` for no edges, an edge
+    /// not in `body`, a radius not a finite number large enough for its
+    /// facets to stay apart at `VERTEX_TOL` (above about 1.2 mm), or one the
+    /// faces have no room for; `ferro.kernel.invalid_result` when the result
+    /// fails `Body::validate_solid`.
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        radius: f64,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (body, edges, radius);
+        Err(KernelError::not_implemented(self.name(), "fillet_edges"))
     }
 
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014

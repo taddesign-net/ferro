@@ -253,7 +253,8 @@ impl Command for IntersectFaces {
 /// Output: `element`, `lineage` and `faces` (the new chamfer faces). Fails
 /// with `ferro.model.not_found`, `ferro.model.not_a_form`,
 /// `ferro.model.invalid_parameter_value` (no edges, a distance not finite
-/// or not above `VERTEX_TOL`), `ferro.kernel.unavailable`, or the kernel's
+/// or not above `VERTEX_TOL`, any `second_distance` until the kernel takes
+/// two), `ferro.kernel.unavailable`, or the kernel's
 /// codes (`ferro.kernel.failed` for an edge not in the body or a distance
 /// the faces have no room for).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -261,24 +262,19 @@ pub struct ChamferEdges {
     pub element: ElementId,
     pub edges: Vec<crate::topo::EdgeId>,
     pub distance: crate::math::Length,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_distance: Option<crate::math::Length>,
 }
 
 impl Command for ChamferEdges {
     const NAME: &'static str = "chamfer_edges";
     fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
         let id = self.element;
-        let d = self.distance.mm();
-        if self.edges.is_empty() {
+        let d = edge_args(id, &self.edges, self.distance.mm(), "chamfer distance")?;
+        if self.second_distance.is_some() {
             return Err(CommandError::new(
                 "ferro.model.invalid_parameter_value",
-                "give at least one edge",
-            )
-            .on(id));
-        }
-        if !d.is_finite() || d <= tol::VERTEX_TOL {
-            return Err(CommandError::new(
-                "ferro.model.invalid_parameter_value",
-                "the chamfer distance must be a finite length above 0.01 mm",
+                "unequal chamfer distances (second_distance) are not supported yet",
             )
             .on(id));
         }
@@ -287,22 +283,89 @@ impl Command for ChamferEdges {
             .kernel()?
             .chamfer_edges(&body, &self.edges, d)
             .map_err(|e| CommandError::from(e).on(id))?;
-        let faces: Vec<_> = r
-            .lineage
-            .created
-            .iter()
-            .filter(|(_, from)| from.is_none())
-            .map(|(f, _)| *f)
-            .collect();
-        let new = r.body.clone();
-        tx.modify(id, |e| {
-            e.body = ElementBody::Form(Form::new(new));
-            Ok(())
-        })?;
-        Ok(json!({
-            "element": id,
-            "lineage": r.lineage,
-            "faces": faces,
-        }))
+        edge_result(tx, id, r)
+    }
+}
+
+/// Check the arguments of an edge command: at least one edge and a finite
+/// `len` (mm) above `VERTEX_TOL`, named `what` in the message.
+fn edge_args(
+    id: ElementId,
+    edges: &[crate::topo::EdgeId],
+    len: f64,
+    what: &str,
+) -> Result<f64, CommandError> {
+    if edges.is_empty() {
+        return Err(CommandError::new(
+            "ferro.model.invalid_parameter_value",
+            "give at least one edge",
+        )
+        .on(id));
+    }
+    if !len.is_finite() || len <= tol::VERTEX_TOL {
+        return Err(CommandError::new(
+            "ferro.model.invalid_parameter_value",
+            format!("the {what} must be a finite length above 0.01 mm"),
+        )
+        .on(id));
+    }
+    Ok(len)
+}
+
+/// Replace Form `id`'s body by `r` and give the edge command output:
+/// `element`, `lineage` and `faces` (the new faces without a source).
+fn edge_result(
+    tx: &mut Transaction,
+    id: ElementId,
+    r: crate::algo::KernelResult,
+) -> Result<CommandOutput, CommandError> {
+    let faces: Vec<_> = r
+        .lineage
+        .created
+        .iter()
+        .filter(|(_, from)| from.is_none())
+        .map(|(f, _)| *f)
+        .collect();
+    tx.modify(id, |e| {
+        e.body = ElementBody::Form(Form::new(r.body.clone()));
+        Ok(())
+    })?;
+    Ok(json!({
+        "element": id,
+        "lineage": r.lineage,
+        "faces": faces,
+    }))
+}
+
+/// Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
+/// a round of `radius` between its two faces, faceted at the facet preset
+/// with its facets one smooth group; where rounds meet the corner is filled
+/// as one more. Faces cut back keep their ids; round and corner facets are
+/// new. Closed solids with flat faces (mm).
+///
+/// Output: `element`, `lineage` and `faces` (the new round and corner
+/// facets). Fails with `ferro.model.not_found`, `ferro.model.not_a_form`,
+/// `ferro.model.invalid_parameter_value` (no edges, a radius not finite or
+/// not above `VERTEX_TOL`), `ferro.kernel.unavailable`, or the kernel's
+/// codes (`ferro.kernel.failed` for an edge not in the body, a radius too
+/// small for its facets or one the faces have no room for).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FilletEdges {
+    pub element: ElementId,
+    pub edges: Vec<crate::topo::EdgeId>,
+    pub radius: crate::math::Length,
+}
+
+impl Command for FilletEdges {
+    const NAME: &'static str = "fillet_edges";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let id = self.element;
+        let r = edge_args(id, &self.edges, self.radius.mm(), "fillet radius")?;
+        let body = form_body(tx, id)?;
+        let out = tx
+            .kernel()?
+            .fillet_edges(&body, &self.edges, r)
+            .map_err(|e| CommandError::from(e).on(id))?;
+        edge_result(tx, id, out)
     }
 }

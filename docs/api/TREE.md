@@ -668,11 +668,11 @@ The plane a drawing tool draws on, with an in-plane frame.
 
 ### `ferro_app::tools::edges`
 
-The edge pick of Chamfer Edges: click edges of one Form, then type the distance.
+The edge pick of Chamfer Edges and Fillet Edges: click edges of one Form, then type the distance or radius.
 
 - fn `toggle` — Add `picks` of `element` to the edge pick (another Form restarts it), or drop them if all are picked.
 - fn `expanded` — The edges a click on `element` picks: a whole curve for one of its facets.
-- fn `chamfer` — The `chamfer_edges` command for the pick, `distance` in mm.
+- fn `command` — The `fillet_edges` (Fillet Edges) or `chamfer_edges` command for the pick, `value` in mm.
 - fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
 
 ### `ferro_app::tools::elements`
@@ -3662,6 +3662,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
+- struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
 
 ### `ferro_core::ops::stair_commands`
 
@@ -3964,9 +3965,10 @@ Ferro's kernel seam (ADR 0007, D-78): [`SolidcoreKernel`] implements `ferro_core
 
 ### `ferro_kernel::blend`
 
-Edge blends on solidcore: chamfers of planar bodies (M7-24.11.4), with solidcore's face history read back as Ferro lineage.
+Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of planar bodies, with solidcore's face history read back as Ferro lineage.
 
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
+- fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
 
 ### `ferro_kernel::record`
 
