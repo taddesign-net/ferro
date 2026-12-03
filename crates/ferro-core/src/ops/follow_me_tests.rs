@@ -208,3 +208,28 @@ fn bad_faces_and_paths_are_refused_before_the_kernel_and_change_nothing() {
     }
     assert!(asked(&k).is_empty(), "nothing reached the kernel");
 }
+
+#[test]
+fn a_model_curve_drawn_from_the_far_end_is_followed_from_the_face() {
+    let (mut s, k, a) = setup();
+    let b = geometry(&s, a);
+    let mc = id(&run(
+        &mut s,
+        "create_model_curve",
+        json!({"curves": [
+            {"start": p(2500.0, -2000.0, 500.0), "end": p(500.0, -2000.0, 500.0)},
+            {"start": p(500.0, -2000.0, 500.0), "end": p(500.0, 0.0, 500.0)}]}),
+    ));
+    run(
+        &mut s,
+        "follow_me",
+        json!({"element": a, "face": front(&b), "path": {"curve": mc}}),
+    );
+    assert_eq!(
+        asked(&k)[0].2,
+        vec![
+            (pt(500.0, 0.0, 500.0), pt(500.0, -2000.0, 500.0)),
+            (pt(500.0, -2000.0, 500.0), pt(2500.0, -2000.0, 500.0)),
+        ]
+    );
+}
