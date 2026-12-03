@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-24, owner asked to proceed; review at wave build)
 - **Date:** 2026-11-24
+- **Amended:** 2026-12-03 (§12: undo / redo, `project_settings`)
 - **Affects:** D-89 (this ADR), D-21, D-29, D-34 (amended), D-55, D-74, D-77, ADR 0006 (option
   layers), ADR 0008 (pins), ADR 0021 (View Control Bar),
   Foundation 03 §3.9 (worksets were reserved), 05 §5.1 / §5.5 / §5.6, 06 §6.1,
@@ -413,6 +414,25 @@ broken change set).
 - **Not in this step:** open / closed worksets (§2.7, needs the local
   copy table), the Worksets dialog and Properties › Workset combo, IFC /
   Revit mapping (§10), worksharing display colours in the viewport.
+
+### 12. Amendment 1 (2026-12-03, HQ decision): undo / redo and project settings
+
+Two points bim-model raised while building the §3.4 seam (M7-15.2.1):
+
+1. **Undo and redo do not ask the ownership check.** Every uid an undo or
+   redo touches was granted when its transaction first committed, and a
+   sync or a reload clears the local undo stack (§4.4), so a granted edit
+   never outlives its grant. `Transaction` commit asks `OwnershipCheck`
+   for new commits only.
+2. **Project settings are asked under one fixed lock key,
+   `project_settings`** (Revit *Project Standards*). A transaction that
+   changes a document-level setting (project units, project information,
+   the phases table, the worksets table) asks the check for that key besides
+   its element uids; owned by someone else gives
+   `ferro.worksharing.owned_by_other` with the owner, as in §3.5. The key is
+   a stable string (05 §5.6), its own key beside the element, row and
+   workset keys of §3.1. Delivered as a bim-model
+   follow-up of M7-15.2.1.
 
 ## Alternatives considered
 

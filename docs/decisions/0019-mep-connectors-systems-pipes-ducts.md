@@ -793,9 +793,56 @@ not change a fitting's part type.
   different values takes the larger thickness. Removing the covering from
   the curve removes it from those fittings too. `set_parameter` on a
   fitting still edits that one fitting.
+- **Every node resolve applies it** (from kernel's verify of M7-14.22).
+  The same rule runs whenever a node is resolved: `create_<noun>` joining
+  a covered run, `connect_mep`, `regenerate_mep_fittings`, and a type
+  default given at creation. A new or replaced fitting therefore always
+  carries its curves' covering.
 - **The scene reads the fitting's own values.** The shell of a fitting is
   drawn from its stored parameters, never inferred from a neighbour, so
   the drawing, the Revit link and IFC agree.
 - No new term, key, command or format.
 - Approved by HQ (2026-12-03): the fitting stores the values because
   schedules and quantities read them.
+
+## Amendment 6 (2026-12-03, M7-14.24 inline split on place)
+
+Amendment 2 listed accessory snap-into-curve as "not yet", and §12.3's
+`connect` argument (M7-14.8) only joins connectors or moves an open curve
+end, as `connect_mep` does. Brain approved the inline split:
+
+- When a `place_family_instance` `connect` pair names a family connector
+  and a **line** curve's body as its target, and the connector point lies
+  on the curve's axis within `VERTEX_TOL` and more than `SHORT_CURVE_TOL`
+  from both ends, the curve is split at the connector points.
+- With two connectors on the curve (an inline valve or damper), the piece
+  between them is dropped. The far half keeps the old far-end connection
+  rows (as the split of §7.5 does), and each half connects to its nearer
+  connector. Everything happens in one transaction.
+- A flex curve target, or a connector point off the axis, fails with
+  `ferro.mep.cannot_connect`, and nothing changes.
+- A single connector on the body (no target connector) is refused with
+  `ferro.mep.cannot_connect`, because an inline split needs two; taps and
+  branches are outside this amendment. Spec 04 says the same.
+- No new term, key, code or format.
+
+## Amendment 7 (2026-12-03, M7-14.25 fitting families hosted by a work plane)
+
+Brain decided this; it is not urgent.
+
+- **Host kind.** The built-in fitting families change from `host: face`
+  (amendment 1) to `host: work_plane`. Placement still keeps `point` and
+  `up`, so a fitting can sit in any 3D orientation, and routing (§7.3,
+  §7.5) is unchanged.
+- **Explicit `up` kept** (HQ, 2026-12-03, from families' finding that
+  today's regeneration drops it). A hostless work-plane instance with an
+  explicit `up` keeps its `point` and `up` on regeneration. Without an
+  `up` it is placed on its level, as today.
+- **Placed by hand.** Users can place a fitting freely, unhosted, as in
+  Revit, where fittings are work-plane based.
+- **Update, never silent.** `scripts/gen_mep_fittings.py` emits the new
+  host and bumps the 30 family files to `version` 2. Open projects see
+  *Update available* (ADR 0013); nothing reloads silently.
+- **Revit.** interop checks that the export still maps fittings correctly
+  (work-plane based rather than face based).
+- No new term, key, code or format.

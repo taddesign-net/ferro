@@ -261,6 +261,17 @@ An `AnnotationTag` (category `AnnotationTags`, Revit `IndependentTag` /
 | `Dimension` with point references only | Not sent, `ferro.revit.dimension_not_sent` (Revit needs references) |
 | `AnnotationTag` | `IndependentTag.Create` (rooms: `NewRoomTag`) with the first loaded tag family of that category |
 
+*Amendment (accepted 2026-12-03 by the director; proposed by coordinator from interop's M7-7.13.6, with the new code chosen over folding):*
+- **Mapped view.** Ferro views are not sent to Revit (M5-22), so the *mapped view* of a
+  view-scope annotation is the Revit plan view of its Ferro plan view's level. The add-in
+  finds it, as it already does for room separation lines.
+- **New code `ferro.revit.annotation_not_sent`** (one warning with a count), for
+  annotation Revit cannot take:
+  - (a) a text note or tag scoped to a section or 3D view, until views are mapped;
+  - (b) a tag whose tagged element is not sent (a model curve, a void, a reference line).
+- The two existing codes keep their meaning: `model_text_not_sent` for model-scope text
+  and `dimension_not_sent` for point-only dimensions. Nothing is skipped silently.
+
 Import from Revit brings `TextNote`s of imported views as view text notes;
 tags and dimensions are imported when their references resolve.
 
@@ -274,7 +285,9 @@ in its storey (`IfcRelContainedInSpatialStructure`), representation
   `RIGHT`, `BoxAlignment` from `align`, extent measured with the bundled
   font's metrics at export), styled by `IfcTextStyle` with
   `IfcTextStyleFontModel` (`FontFamily`, `FontStyle` `italic`, `FontWeight`
-  `bold`, `FontSize` = height in mm) and `IfcTextStyleTextModel`
+  `700` for bold, `FontSize` = height in mm; *correction 2026-12-03, from
+  interop's M7-7.13.6: IFC4 rule `IfcFontWeight.WR1` allows only `normal`,
+  `small-caps` and `100`–`900`, so the earlier `bold` was invalid*) and `IfcTextStyleTextModel`
   (`TextAlign`, `TextDecoration` `underline`, `TextTransform` `uppercase` /
   `lowercase` / `capitalize`);
 - leaders and dimension lines: `IfcGeometricCurveSet` of `IfcPolyline`s;
