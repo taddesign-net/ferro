@@ -73,6 +73,8 @@ pub enum Icon {
     Subtract,
     Unite,
     Intersect,
+    /// Intersect Faces: lines imprinted where two Forms' faces cross.
+    IntersectFaces,
     Cut,
     Join,
     Unjoin,
@@ -838,6 +840,15 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                     pen.edges(o, &[hole[0], hole[1], hole[2], hole[3], hole[0]], 1.0, ln);
                     pen.box_lines(o, [t0, t0, h + 1.5], [t1, t1, th + 1.5], 1.4, md);
                 }
+            }
+        }
+        Icon::IntersectFaces => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 10.0);
+            pen.box_lines(o, [0.0, 0.0, 3.0], [12.0, 12.0, 6.0], 1.0, ln);
+            pen.box_lines(o, [4.5, 0.0, 0.0], [7.5, 12.0, 10.0], 1.0, ln);
+            for x in [4.5, 7.5] {
+                pen.edges(o, &[[x, 0.0, 6.0], [x, 12.0, 6.0]], 2.0, md);
+                pen.edges(o, &[[x, 0.0, 3.0], [x, 0.0, 6.0]], 2.0, md);
             }
         }
         Icon::Cut => {
@@ -2346,7 +2357,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 178] = [
+pub(crate) const ALL: [Icon; 179] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2380,6 +2391,7 @@ pub(crate) const ALL: [Icon; 178] = [
     Icon::Subtract,
     Icon::Unite,
     Icon::Intersect,
+    Icon::IntersectFaces,
     Icon::Cut,
     Icon::Join,
     Icon::Unjoin,

@@ -1452,7 +1452,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
     RegistryEntry {
         id: "intersect_faces",
         label: "Intersect Faces",
-        icon: Icon::Intersect,
+        icon: Icon::IntersectFaces,
         tip: "Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect Faces); no volume changes",
         mcp: &["intersect_faces"],
         run: Pending(
