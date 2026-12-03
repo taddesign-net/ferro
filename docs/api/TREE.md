@@ -3586,6 +3586,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
+- struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
 
 ### `ferro_core::ops::stair_commands`
 
@@ -3883,9 +3884,10 @@ Ferro's kernel seam (ADR 0007, D-78): [`SolidcoreKernel`] implements `ferro_core
 
 ### `ferro_kernel::blend`
 
-Edge blends on solidcore: chamfers of planar bodies (M7-24.11.4), with solidcore's face history read back as Ferro lineage.
+Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of planar bodies, with solidcore's face history read back as Ferro lineage.
 
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
+- fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
 
 ### `ferro_kernel::record`
 

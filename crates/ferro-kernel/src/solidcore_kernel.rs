@@ -221,6 +221,15 @@ impl Kernel for SolidcoreKernel {
         crate::blend::chamfer_edges(body, edges, distance)
     }
 
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        radius: f64,
+    ) -> Result<KernelResult, KernelError> {
+        crate::blend::fillet_edges(body, edges, radius)
+    }
+
     fn sweep_profile_rail(
         &self,
         profile: &Profile,

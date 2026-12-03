@@ -77,6 +77,8 @@ pub enum Icon {
     IntersectFaces,
     /// Chamfer Edges: a solid edge cut back to a flat face.
     EdgeChamfer,
+    /// Fillet Edges: a solid edge rounded to a radius.
+    EdgeFillet,
     Cut,
     Join,
     Unjoin,
@@ -895,6 +897,48 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             let mut ring = bevel.to_vec();
             ring.push(bevel[0]);
             pen.edges(o, &ring, 1.4, md);
+        }
+        Icon::EdgeFillet => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 8.0);
+            let [top, left, right] = pen.faces();
+            // A quarter round of radius 4 about (8, ·, 4), from the lid to the side.
+            let arc = |y: f32| -> Vec<[f32; 3]> {
+                (0..=6)
+                    .map(|i| {
+                        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 6.0;
+                        [8.0 + 4.0 * a.sin(), y, 4.0 + 4.0 * a.cos()]
+                    })
+                    .collect()
+            };
+            let lid = [
+                [0.0, 0.0, 8.0],
+                [8.0, 0.0, 8.0],
+                [8.0, 12.0, 8.0],
+                [0.0, 12.0, 8.0],
+            ];
+            let mut back = vec![[0.0, 12.0, 0.0], [12.0, 12.0, 0.0]];
+            back.extend(arc(12.0).into_iter().rev());
+            back.push([0.0, 12.0, 8.0]);
+            let side = [
+                [12.0, 0.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [12.0, 12.0, 4.0],
+                [12.0, 0.0, 4.0],
+            ];
+            let (front, rear) = (arc(0.0), arc(12.0));
+            pen.face(o, &lid, top);
+            pen.face(o, &back, left);
+            pen.face(o, &side, right);
+            for i in 0..front.len() - 1 {
+                let strip = [front[i], front[i + 1], rear[i + 1], rear[i]];
+                pen.face(o, &strip, md);
+            }
+            for f in [&lid[..], &back[..], &side[..]] {
+                let mut ring = f.to_vec();
+                ring.push(f[0]);
+                pen.edges(o, &ring, 1.0, ln);
+            }
+            pen.edges(o, &front, 1.4, md);
         }
         Icon::Cut => {
             let o = Pen::fit((12.0, 12.0), 14.0, 7.0, 10.0);
@@ -2402,7 +2446,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 180] = [
+pub(crate) const ALL: [Icon; 181] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2438,6 +2482,7 @@ pub(crate) const ALL: [Icon; 180] = [
     Icon::Intersect,
     Icon::IntersectFaces,
     Icon::EdgeChamfer,
+    Icon::EdgeFillet,
     Icon::Cut,
     Icon::Join,
     Icon::Unjoin,

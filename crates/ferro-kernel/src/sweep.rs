@@ -145,9 +145,9 @@ fn record_size(rec: &Brep) -> f64 {
 
 /// The facets of a solidcore result, each triangle with its record face.
 pub(crate) struct Facets {
-    triangles: Vec<[Point3; 3]>,
-    tri_face: Vec<u32>,
-    curved: Vec<bool>,
+    pub(crate) triangles: Vec<[Point3; 3]>,
+    pub(crate) tri_face: Vec<u32>,
+    pub(crate) curved: Vec<bool>,
 }
 
 /// Mesh `body` at the facet preset.

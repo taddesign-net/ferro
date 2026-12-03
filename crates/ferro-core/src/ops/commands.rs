@@ -980,6 +980,7 @@ any_command!(
     SplitForms,
     IntersectFaces,
     ChamferEdges,
+    FilletEdges,
     SetGeometrySource,
     SetProjectUnits,
     SetSiteLocation,

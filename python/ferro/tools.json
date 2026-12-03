@@ -3444,6 +3444,45 @@
       "name": "chamfer_edges"
     },
     {
+      "description": "Round solid edges of a Form (SketchUp / Revit fillet): each edge becomes a round of `radius` between its two faces, faceted and smooth (one smooth group); where rounds meet, the corner is filled too. Faces cut back keep their ids; round and corner facets are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new round and corner facets). Fails with ferro.model.invalid_parameter_value (no edges, or a radius not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, a radius too small for its facets, or one the faces have no room for).",
+      "inputSchema": {
+        "properties": {
+          "edges": {
+            "description": "Edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "radius": {
+            "description": "Length: number = millimetres, or a string with units such as \"3m\", \"300cm\", \"10'\".",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element",
+          "edges",
+          "radius"
+        ],
+        "type": "object"
+      },
+      "name": "fillet_edges"
+    },
+    {
       "description": "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
       "inputSchema": {
         "properties": {
