@@ -549,6 +549,13 @@
   {
    "do": "screenshot",
    "name": "05-line-ends-on-reference-plane"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
   }
  ]
 }

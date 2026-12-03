@@ -75,5 +75,7 @@ do(do="click", at=[760, 708]); do(do="wait_frames", n=5)
 do(do="key", name="Enter"); do(do="wait_frames", n=10)
 do(do="assert", element_count=24)
 shot("05-line-ends-on-reference-plane")
+do(do="assert", no_panic=True)
+do(do="quit")
 
 json.dump({"steps": S}, open(os.path.join(os.path.dirname(__file__), "foundation_methods.json"), "w"), indent=1)
