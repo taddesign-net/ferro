@@ -778,7 +778,18 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [x] M7-7.13.3 bim-model: `Dimension` body with `DimensionKind`, `DimensionReference` (points, element anchors), `DimensionType`; `create_dimension` (back-compatible), `set_dimension`; `dimension_reference_lost` (ADR 0016 §5; supersedes the body of M6-2) @bim-model-wp7 · branch `m7/w2-annotation`
     - [x] M7-7.13.4 bim-model: `AnnotationTag` + `AnnotationTagType`, derived label, built-in Mark keys, `create_annotation_tag`, `create_annotation_tags`, `set_annotation_tag` (ADR 0016 §6) @bim-model-wp7 · branch `m7/w2-annotation`
     - [x] M7-7.13.5 ai-agents: MCP schemas for the commands of .2–.4, `gen_python` (blocked: M7-7.13.2) @bim-model-wp7 · branch `m7/w2-annotation`
-    - [ ] M7-7.13.6 interop: format bump; Revit `TextNote` / `TextNoteType` / dimensions / tags; IFC `IfcAnnotation` with `IfcTextLiteralWithExtent` and `IfcTextStyle` (ADR 0016 §7) (blocked: M7-7.13.2)
+    - [ ] M7-7.13.6 interop: (format part done: annotations shipped in format 8, wave 1; no bump) Revit `TextNote` / `TextNoteType` / dimensions / tags; IFC `IfcAnnotation` with `IfcTextLiteralWithExtent` and `IfcTextStyle` (ADR 0016 §7) (M7-7.13.2 done) · dispatched to interop while M7-15.2.4 waits on M7-15.2.10 (HQ 2026-12-03) · verify: drawing-tools (verified M7-7.13.10 annotation; not the author)
+      - scope note (coordinator 2026-12-03): today `ferro-revit/src/plan.rs` skips `TextNote`, `TextNoteType`, `Dimension`, `DimensionType`, `AnnotationTag` ("Annotation has no Revit operation yet (ADR 0016 §7)") and `ferro-io` writes no `IfcAnnotation`
+      ```
+      Task: M7-7.13.6 annotation to Revit and IFC   Team: interop   Owner: (claim)
+      ADR / spec: ADR 0016 §7   New term/code/verb/format? no (stable strings only if ADR 0016 §7 names them)
+      Scope (may touch): crates/ferro-revit/**, revit-addin/**, crates/ferro-io/src/ifc*, docs/teams/interop.md (lesson)
+      Must not touch: ferro-core (if a query on annotation bodies is missing, stop and ask the coordinator for a bim-model leaf)
+      Inputs from: M7-7.13.2 (bodies), M7-7.13.10 (scene text, for the plane / model basis)
+      Outputs to: drawing-tools (verify)
+      Acceptance: `cargo test -p ferro-revit` with plan tests for text notes, dimensions and tags; `cargo test -p ferro-io ifc` with `IfcAnnotation` + `IfcTextLiteralWithExtent` + `IfcTextStyle`; IfcOpenShell validates an export with a text note, a dimension and a tag; `dotnet build` of the add-in clean
+      Stable strings added: per ADR 0016 §7 only
+      ```
     - [x] M7-7.13.7 viewport-render: annotation `DrawRecord`; egui overlay for text, leaders, dimension lines and tag frames; bundled font with bold / italic faces (ADR 0016 §8, wave 1) @bim-model-wp7 · branch `m7/w2-annotation` (records, overlay, fonts and the screen-size unit test done; the on-screen check is open)
       - audit 2026-12-02 (coordinator): on-screen check and fixes in M7-20.2 (45d63cd) ✓ verified @agent-app-ui
           - wave 5 (2026-11-28): on-screen check and fixes → M7-20.2
