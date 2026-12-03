@@ -1460,6 +1460,15 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
+        id: "chamfer_edges",
+        label: "Chamfer Edges",
+        icon: Icon::EdgeChamfer,
+        tip: "Cut solid edges back to a flat face a distance along both faces",
+        mcp: &["chamfer_edges"],
+        run: Pending("The Chamfer Edges tool is coming; AI agents can already run chamfer_edges"),
+        ..E
+    },
+    RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
         mcp: &["create_relationship"],
         ..tool("cut_geometry", "Cut (keep cutter)", Icon::Cut, Target::CutGeometry)
@@ -2697,7 +2706,7 @@ const GEOMETRY: RibbonGroup = group(
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
-        Stack(&["intersect_faces"]),
+        Stack(&["intersect_faces", "chamfer_edges"]),
     ],
 );
 
@@ -2944,7 +2953,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Stack(&["subtract", "unite", "intersect"]),
                     Stack(&["trim", "split_forms", "outer_shell"]),
-                    Stack(&["intersect_faces"]),
+                    Stack(&["intersect_faces", "chamfer_edges"]),
                 ],
             ),
             group(

@@ -1394,7 +1394,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - [ ] M7-24.11.3.1 bim-model: command `intersect_faces` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.3) · verify: kernel
       - [ ] M7-24.11.3.2 drawing-tools: the intersect_faces tool (blocked: M7-24.11.3.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.3.3 ai-agents: `intersect_faces` schema and `gen_python` (blocked: M7-24.11.3.1) · verify: bim-model
-    - [ ] M7-24.11.4 kernel: chamfer_edges: solidcore chamfer: planar in → exact planar out; history → lineage; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km · verify: core-geometry
+    - [~] M7-24.11.4 kernel: chamfer_edges: solidcore chamfer: planar in → exact planar out; history → lineage; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km @kernel · branch `m7/kernel-chamfer-edges` (from `m7/integrate-1203` db715ad) · done 3d9eadc · verify: core-geometry
       - [ ] M7-24.11.4.1 bim-model: command `chamfer_edges` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.4) · verify: kernel
       - [ ] M7-24.11.4.2 drawing-tools: the chamfer_edges tool (blocked: M7-24.11.4.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.4.3 ai-agents: `chamfer_edges` schema and `gen_python` (blocked: M7-24.11.4.1) · verify: bim-model

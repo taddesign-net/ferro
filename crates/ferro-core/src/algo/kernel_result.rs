@@ -431,23 +431,25 @@ fn assemble(
         }
     }
     let mut uf = UnionFind((0..work.len()).collect());
-    for (fi, w) in work.iter().enumerate().filter(|_| merge_coplanar) {
-        for l in &w.loops {
-            for i in 0..l.len() {
-                let Some(&gi) = owner.get(&(l[(i + 1) % l.len()], l[i])) else {
-                    continue;
-                };
-                if gi <= fi {
-                    continue;
-                }
-                let (Some(pf), Some(pg)) = (&planes[fi], &planes[gi]) else {
-                    continue;
-                };
-                if pf.normal().dot(pg.normal()) > 0.0
-                    && on_plane(pf, &pts, &work[gi].loops)
-                    && on_plane(pg, &pts, &work[fi].loops)
-                {
-                    uf.union(fi, gi);
+    if merge_coplanar {
+        for (fi, w) in work.iter().enumerate() {
+            for l in &w.loops {
+                for i in 0..l.len() {
+                    let Some(&gi) = owner.get(&(l[(i + 1) % l.len()], l[i])) else {
+                        continue;
+                    };
+                    if gi <= fi {
+                        continue;
+                    }
+                    let (Some(pf), Some(pg)) = (&planes[fi], &planes[gi]) else {
+                        continue;
+                    };
+                    if pf.normal().dot(pg.normal()) > 0.0
+                        && on_plane(pf, &pts, &work[gi].loops)
+                        && on_plane(pg, &pts, &work[fi].loops)
+                    {
+                        uf.union(fi, gi);
+                    }
                 }
             }
         }

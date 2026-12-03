@@ -3576,6 +3576,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `OuterShell` — Keep only the outer shell of a Form (SketchUp Outer Shell, ADR 0030).
 - struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
+- struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
 
 ### `ferro_core::ops::stair_commands`
 
@@ -3871,11 +3872,17 @@ Format 9 → 10: `opening` elements become instances of the built-in Basic Door 
 Ferro's kernel seam (ADR 0007, D-78): [`SolidcoreKernel`] implements `ferro_core::algo::Kernel` on solidcore. This is the only crate that depends on solidcore; everything above sees only the `Kernel` trait, so the kernel can change here without touching the rest of Ferro.
 
 
+### `ferro_kernel::blend`
+
+Edge blends on solidcore: chamfers of planar bodies (M7-24.11.4), with solidcore's face history read back as Ferro lineage.
+
+- fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
+
 ### `ferro_kernel::record`
 
 Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies: every face a plane, every edge a straight segment. The record is written in its canonical order (regions → shells → faces → edges → vertices by first appearance), so the kernel takes it as it is.
 
-- struct `Record` — A record of `body` and, for each record face, the Ferro face it is.
+- struct `Record` — A record of `body` and, for each record face and edge, the Ferro face
 - fn `body_to_record` — `body` as a solidcore record.
 - fn `record_faces` — The loops of every face of a planar result record (outer loop first,
 
@@ -3887,7 +3894,9 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 - struct `SolidcoreKernel` — Ferro's B-rep kernel on solidcore (tangency-labs, safe-Rust SMLib port,
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
 - fn `failed`
+- fn `from_solidcore`
 - fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
+- fn `sources` — Origins of each result face in one operand's history, as Ferro faces.
 
 ### `ferro_kernel::sweep`
 
@@ -4530,6 +4539,7 @@ Roofs, ceilings and floor slopes at the tool edge (ADR 0015 §4): slopes arrive 
 
 - fn `slope_radians` — A slope in user units → radians: a number is degrees; text is degrees
 - fn `normalize` — Converts the envelope arguments of `obj` in place: `cut_off` (`null`
+- fn `roof_edges_to_core` — Converts the roof edge settings of `create_roof` / `set_roof` in place:
 - fn `slope` — Schema of a slope angle in user units.
 - fn `edge_slope` — Schema of a floor / ceiling slope (Revit slope arrow on an edge).
 - fn `roof_edges` — Schema of the per-edge settings of a roof footprint.

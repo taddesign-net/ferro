@@ -195,5 +195,19 @@ fn oracle_quantities() {
     assert_eq!(faces("3"), 14, "bar");
     assert!(close(vol("4"), 2.8e9), "post {}", vol("4"));
     assert_eq!(faces("4"), 8, "post");
+
+    let f = fingerprint("chamfer-edges.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A 1 m cube less a 100 mm chamfer along one top edge (a 100 × 100 / 2
+    // prism 1 m long), one face more.
+    assert!(close(vol("1"), 1.0e9 - 5.0e6), "one edge {}", vol("1"));
+    assert_eq!(faces("1"), 7, "one edge");
+    // Two parallel top edges.
+    assert!(close(vol("2"), 1.0e9 - 1.0e7), "two edges {}", vol("2"));
+    assert_eq!(faces("2"), 8, "two edges");
+    // Rotated 30° 5 km out, 50 mm.
+    assert!(close(vol("3"), 1.0e9 - 1.25e6), "far {}", vol("3"));
+    assert_eq!(faces("3"), 7, "far");
     let _ = std::fs::remove_dir_all(&dir);
 }

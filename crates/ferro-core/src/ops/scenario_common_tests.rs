@@ -274,6 +274,23 @@ impl crate::algo::Kernel for DisjointKernel {
     fn name(&self) -> &'static str {
         "disjoint-test"
     }
+    /// Stand-in chamfer: checks the edges, then splits the top face like
+    /// the imprint stand-in (the real chamfer is `ferro-kernel`'s).
+    fn chamfer_edges(
+        &self,
+        body: &Body,
+        edges: &[crate::topo::EdgeId],
+        _distance: f64,
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::KernelError;
+        if let Some(e) = edges.iter().find(|e| body.edge_vertices(**e).is_none()) {
+            return Err(KernelError::new(
+                KernelError::FAILED,
+                format!("{e:?} is not an edge"),
+            ));
+        }
+        Self::across_top(body)
+    }
     /// Stand-in imprint: a line across the top face of each operand along
     /// its bounding box's middle (the real imprint is `ferro-kernel`'s).
     fn intersect_faces(

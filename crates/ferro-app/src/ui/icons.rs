@@ -75,6 +75,8 @@ pub enum Icon {
     Intersect,
     /// Intersect Faces: lines imprinted where two Forms' faces cross.
     IntersectFaces,
+    /// Chamfer Edges: a solid edge cut back to a flat face.
+    EdgeChamfer,
     Cut,
     Join,
     Unjoin,
@@ -851,6 +853,47 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                 pen.edges(o, &[[x, 0.0, 6.0], [x, 12.0, 6.0]], 2.0, md);
                 pen.edges(o, &[[x, 0.0, 3.0], [x, 0.0, 6.0]], 2.0, md);
             }
+        }
+        Icon::EdgeChamfer => {
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 8.0);
+            let [top, left, right] = pen.faces();
+            let lid = [
+                [0.0, 0.0, 8.0],
+                [9.0, 0.0, 8.0],
+                [9.0, 12.0, 8.0],
+                [0.0, 12.0, 8.0],
+            ];
+            let back = [
+                [0.0, 12.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [12.0, 12.0, 5.0],
+                [9.0, 12.0, 8.0],
+                [0.0, 12.0, 8.0],
+            ];
+            let side = [
+                [12.0, 0.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [12.0, 12.0, 5.0],
+                [12.0, 0.0, 5.0],
+            ];
+            let bevel = [
+                [9.0, 0.0, 8.0],
+                [12.0, 0.0, 5.0],
+                [12.0, 12.0, 5.0],
+                [9.0, 12.0, 8.0],
+            ];
+            pen.face(o, &lid, top);
+            pen.face(o, &back, left);
+            pen.face(o, &side, right);
+            pen.face(o, &bevel, md);
+            for f in [&lid[..], &back[..], &side[..]] {
+                let mut ring = f.to_vec();
+                ring.push(f[0]);
+                pen.edges(o, &ring, 1.0, ln);
+            }
+            let mut ring = bevel.to_vec();
+            ring.push(bevel[0]);
+            pen.edges(o, &ring, 1.4, md);
         }
         Icon::Cut => {
             let o = Pen::fit((12.0, 12.0), 14.0, 7.0, 10.0);
@@ -2358,7 +2401,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 179] = [
+pub(crate) const ALL: [Icon; 180] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2393,6 +2436,7 @@ pub(crate) const ALL: [Icon; 179] = [
     Icon::Unite,
     Icon::Intersect,
     Icon::IntersectFaces,
+    Icon::EdgeChamfer,
     Icon::Cut,
     Icon::Join,
     Icon::Unjoin,
