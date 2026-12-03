@@ -50,9 +50,20 @@ namespace Ferro.Revit
         /// <summary>The Revit model for revit_import.</summary>
         public static JsonObject Build(Document doc)
         {
+            // User worksets by id; empty when the model is not workshared (ADR 0020 §10).
+            var userWorksets = doc.IsWorkshared
+                ? new FilteredWorksetCollector(doc).OfKind(WorksetKind.UserWorkset).ToList()
+                : new List<Workset>();
+            var worksetName = userWorksets.ToDictionary(w => w.Id.IntegerValue, w => w.Name);
+            JsonNode? WorksetOf(Element e) =>
+                worksetName.TryGetValue(e.WorksetId.IntegerValue, out var n) ? JsonValue.Create(n) : null;
+            var worksets = new JsonArray();
+            foreach (var w in userWorksets)
+                worksets.Add(new JsonObject { ["name"] = w.Name, ["visible_by_default"] = w.IsVisibleByDefault });
+
             var levels = new JsonArray();
             foreach (var l in new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => l.Elevation))
-                levels.Add(new JsonObject { ["unique_id"] = l.UniqueId, ["ferro_uid"] = Uid(l), ["name"] = l.Name, ["elevation"] = l.Elevation, ["pinned"] = l.Pinned });
+                levels.Add(new JsonObject { ["unique_id"] = l.UniqueId, ["ferro_uid"] = Uid(l), ["name"] = l.Name, ["elevation"] = l.Elevation, ["pinned"] = l.Pinned, ["workset"] = WorksetOf(l) });
 
             var wallTypes = new Dictionary<ElementId, JsonObject>();
             var floorTypes = new Dictionary<ElementId, JsonObject>();
@@ -78,6 +89,7 @@ namespace Ferro.Revit
                     ["top_offset"] = Num(w, BuiltInParameter.WALL_TOP_OFFSET),
                     ["location_line"] = w.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM)?.AsInteger() ?? 0,
                     ["pinned"] = w.Pinned,
+                    ["workset"] = WorksetOf(w),
                 };
                 if (top != ElementId.InvalidElementId && doc.GetElement(top) is Level tl) j["top_level_unique_id"] = tl.UniqueId;
                 walls.Add(j);
@@ -109,6 +121,7 @@ namespace Ferro.Revit
                     ["loops"] = loops,
                     ["offset"] = Num(f, BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM),
                     ["pinned"] = f.Pinned,
+                    ["workset"] = WorksetOf(f),
                 });
                 if (!floorTypes.ContainsKey(f.FloorType.Id)) floorTypes[f.FloorType.Id] = HostType(doc, f.FloorType);
             }
@@ -133,6 +146,7 @@ namespace Ferro.Revit
                     ["height"] = door ? Size(BuiltInParameter.DOOR_HEIGHT, BuiltInParameter.FAMILY_HEIGHT_PARAM, "Height") : Size(BuiltInParameter.WINDOW_HEIGHT, BuiltInParameter.FAMILY_HEIGHT_PARAM, "Height"),
                     ["sill"] = Num(fi, BuiltInParameter.INSTANCE_SILL_HEIGHT_PARAM),
                     ["pinned"] = fi.Pinned,
+                    ["workset"] = WorksetOf(fi),
                 });
             }
 
@@ -147,6 +161,7 @@ namespace Ferro.Revit
                 ["walls"] = walls,
                 ["floors"] = floors,
                 ["openings"] = openings,
+                ["worksets"] = worksets,
             };
         }
 

@@ -116,6 +116,8 @@ Rules:
 | MEP fitting | Mapped family, else `NewElbowFitting` / `NewTeeFitting` / `NewCrossFitting` / `NewTransitionFitting` / `NewUnionFitting` on the connected curves (`ferro.revit.fitting_substituted`) (`mep_fitting`) |
 | MEP connection row | `Connector.ConnectTo` (`mep_connection`) |
 | `MepSystemType` / `MepSystem` | `PipingSystemType` / `MechanicalSystemType` by name or created; `NewPipingSystem` / `NewMechanicalSystem` (`mep_system_type`, `mep_system`) |
+| `Workset` (user, ADR 0020 §10) | User `Workset` of a workshared model: found by the uid map on Project Information (`FerroWorksets`), else by name, else `Workset.Create`; renamed with `WorksetTable.RenameWorkset`; *Visible in all views* = `visible_by_default` (`workset`). Never deleted. A model that is not workshared gets no worksets and one `ferro.revit.worksets_not_sent` warning |
+| `Element.workset` | `ELEM_PARTITION_PARAM` on every sent element (`workset_assignments`, after all elements); import reads each element's user workset by name. Revit ownership is never imported; view / family / standards worksets are not imported |
 | Length mm | feet (convert at the C# / FFI edge only) |
 
 Rules (ADR 0002):
@@ -149,6 +151,7 @@ Rules (ADR 0002):
 | `CableTrayFittings` / `ConduitFittings` | `IfcCableCarrierFitting` (`BEND`, `TEE`, `CROSS`, `REDUCER`, `USERDEFINED`) |
 | Connectors / MEP connections | `IfcDistributionPort` nested by `IfcRelNests` (GlobalId from element uid + index) / `IfcRelConnectsPorts` (row uid) |
 | `PipingSystems` / `DuctSystems` / `ElectricalSystems` | `IfcDistributionSystem` / `IfcDistributionCircuit` with members by `IfcRelAssignsToGroup`, served building by `IfcRelServicesBuildings` |
+| `Worksets` (user worksets) | `IfcGroup` with `ObjectType` `'Workset'` (GlobalId = workset uid) and an `IfcRelAssignsToGroup` of its exported elements; derived worksets and ownership are not exported |
 | `StructuralColumns`, `StructuralFraming` | `IfcColumn`, `IfcBeam` (braces `IfcMember`, ADR 0015 §3) |
 | `RoomSeparationLines`, `ModelLines` | not exported (model lines optionally `IfcAnnotation`, ADR 0014 §4.1) |
 | `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation`, only when asked (ADR 0016 §7) |

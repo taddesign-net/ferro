@@ -27,6 +27,8 @@ namespace Ferro.Revit
         private readonly Document _doc;
         private readonly Dictionary<string, Element> _byUid;
         private readonly ApplyReport _report = new();
+        private Dictionary<string, int>? _worksetIds;
+        private bool _worksetsWarned;
 
         public Applier(Document doc)
         {
@@ -66,6 +68,8 @@ namespace Ferro.Revit
                         case "join_geometry": JoinGeometry(op); break;
                         case "room": RoomOp(op); break;
                         case "room_separation_line": RoomSeparationLineOp(op); break;
+                        case "workset": WorksetOp(op); break;
+                        case "workset_assignments": WorksetAssignmentsOp(op); break;
                         case "warning": _report.Problems.Add(Str(op, "message")); break;
                         default: _report.Problems.Add($"unknown operation {kind}"); break;
                     }
@@ -76,6 +80,7 @@ namespace Ferro.Revit
                 }
             }
             Tags.SaveKnownUids(_doc);
+            if (_worksetIds != null) Tags.SaveWorksetIds(_doc, _worksetIds);
             tx.Commit();
             return _report;
         }
@@ -323,6 +328,73 @@ namespace Ferro.Revit
 
         /// <summary>The Revit API cannot create phases: find the phase by name,
         /// else rename the phase at the same position, else report.</summary>
+        /// <summary>Worksets are sent only to a workshared model; otherwise one
+        /// warning (ADR 0020 §10).</summary>
+        private bool WorksetsOff()
+        {
+            if (_doc.IsWorkshared) return false;
+            if (!_worksetsWarned)
+                _report.Problems.Add("ferro.revit.worksets_not_sent: this Revit model is not workshared, so Ferro worksets and element worksets are not sent");
+            _worksetsWarned = true;
+            return true;
+        }
+
+        /// <summary>A user workset: the one sent before (by uid), else one with
+        /// the same name, else a new one; renamed and its visibility set.</summary>
+        private void WorksetOp(JsonObject op)
+        {
+            if (WorksetsOff()) return;
+            _worksetIds ??= Tags.WorksetIds(_doc);
+            var uid = Str(op, "uid");
+            var name = Str(op, "name");
+            var user = new FilteredWorksetCollector(_doc).OfKind(WorksetKind.UserWorkset).ToList();
+            var ws = _worksetIds.TryGetValue(uid, out var known) ? user.FirstOrDefault(w => w.Id.IntegerValue == known) : null;
+            ws ??= user.FirstOrDefault(w => w.Name == name);
+            if (ws == null)
+            {
+                ws = Workset.Create(_doc, name);
+                _report.Created++;
+            }
+            else if (ws.Name != name)
+            {
+                if (WorksetTable.IsWorksetNameUnique(_doc, name))
+                {
+                    WorksetTable.RenameWorkset(_doc, ws.Id, name);
+                    _report.Updated++;
+                }
+                else _report.Problems.Add($"workset {name}: another workset has this name; kept {ws.Name}");
+            }
+            var visible = op["visible_by_default"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : true;
+            var defaults = WorksetDefaultVisibilitySettings.GetWorksetDefaultVisibilitySettings(_doc);
+            if (defaults.IsWorksetVisible(ws.Id) != visible) defaults.SetWorksetVisibility(ws.Id, visible);
+            _worksetIds[uid] = ws.Id.IntegerValue;
+        }
+
+        /// <summary>Each element's workset (`ELEM_PARTITION_PARAM`); elements
+        /// that Revit will not move are counted in one problem.</summary>
+        private void WorksetAssignmentsOp(JsonObject op)
+        {
+            if (WorksetsOff()) return;
+            _worksetIds ??= Tags.WorksetIds(_doc);
+            var kept = 0;
+            foreach (var a in op["assignments"]?.AsArray().OfType<JsonObject>() ?? Enumerable.Empty<JsonObject>())
+            {
+                if (!_byUid.TryGetValue(Str(a, "element"), out var e) || !e.IsValidObject) continue;
+                if (!_worksetIds.TryGetValue(Str(a, "workset"), out var ws)) { kept++; continue; }
+                if (e.WorksetId.IntegerValue == ws) continue;
+                var p = e.get_Parameter(BuiltInParameter.ELEM_PARTITION_PARAM);
+                try
+                {
+                    if (p == null || p.IsReadOnly) { kept++; continue; }
+                    p.Set(ws);
+                    _report.Updated++;
+                }
+                catch (Exception) { kept++; }
+            }
+            if (kept > 0)
+                _report.Problems.Add($"worksets: {kept} element(s) kept their Revit workset (read-only, owned by someone else, or the workset was not created)");
+        }
+
         private void PhaseOp(JsonObject op)
         {
             var name = Str(op, "name");

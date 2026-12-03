@@ -462,6 +462,10 @@ pub enum RevitOp {
     MepConnection(crate::mep::OpMepConnection),
     /// An MEP system (ADR 0019 §11).
     MepSystem(crate::mep::OpMepSystem),
+    /// A user workset of a workshared Revit document (ADR 0020 §10).
+    Workset(crate::worksets::OpWorkset),
+    /// The workset of each sent element (ADR 0020 §10).
+    WorksetAssignments(crate::worksets::OpWorksetAssignments),
 }
 
 impl RevitOp {
@@ -495,6 +499,8 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.uid,
             RevitOp::MepConnection(o) => &o.uid,
             RevitOp::MepSystem(o) => &o.uid,
+            RevitOp::Workset(o) => &o.uid,
+            RevitOp::WorksetAssignments(o) => &o.uid,
         }
     }
 
@@ -527,6 +533,8 @@ impl RevitOp {
             RevitOp::MepFitting(o) => Some(&mut o.signature),
             RevitOp::MepConnection(o) => Some(&mut o.signature),
             RevitOp::MepSystem(o) => Some(&mut o.signature),
+            RevitOp::Workset(o) => Some(&mut o.signature),
+            RevitOp::WorksetAssignments(o) => Some(&mut o.signature),
         }
     }
 
@@ -571,6 +579,8 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.signature,
             RevitOp::MepConnection(o) => &o.signature,
             RevitOp::MepSystem(o) => &o.signature,
+            RevitOp::Workset(o) => &o.signature,
+            RevitOp::WorksetAssignments(o) => &o.signature,
         }
     }
 }
@@ -1335,6 +1345,14 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     groups[7] = joins;
     // MEP after every element its rows name (ADR 0019 §11).
     groups[7].extend(crate::mep::mep_ops(doc, &level_uid));
+    // Worksets before every element; assignments after all of them.
+    let sent: std::collections::HashSet<String> = groups
+        .iter()
+        .flatten()
+        .map(|op| op.uid().to_string())
+        .collect();
+    groups[0].extend(crate::worksets::workset_ops(doc));
+    groups[7].extend(crate::worksets::assignment_op(doc, &sent));
 
     let records: HashMap<&str, &RevitRecord> = state
         .elements
@@ -1789,6 +1807,8 @@ mod tests {
                 | RevitOp::MepFitting(_)
                 | RevitOp::MepConnection(_)
                 | RevitOp::MepSystem(_) => "direct_shape",
+                RevitOp::Workset(_) => "material",
+                RevitOp::WorksetAssignments(_) => "direct_shape",
             })
             .collect();
         let mut sorted = kinds.clone();

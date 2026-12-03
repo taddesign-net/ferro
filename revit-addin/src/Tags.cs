@@ -14,6 +14,7 @@ namespace Ferro.Revit
     {
         private static readonly Guid ElementSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d11");
         private static readonly Guid ProjectSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d12");
+        private static readonly Guid WorksetSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d13");
 
         private static Schema ElementSchema()
         {
@@ -40,6 +41,40 @@ namespace Ferro.Revit
             b.SetVendorId("FERRO");
             b.AddSimpleField("KnownUids", typeof(string));
             return b.Finish();
+        }
+
+        // Revit worksets are not elements and cannot carry a tag, so the
+        // Ferro uid -> WorksetId map lives on Project Information.
+        private static Schema WorksetSchema()
+        {
+            var s = Schema.Lookup(WorksetSchemaId);
+            if (s != null) return s;
+            var b = new SchemaBuilder(WorksetSchemaId);
+            b.SetSchemaName("FerroWorksets");
+            b.SetReadAccessLevel(AccessLevel.Public);
+            b.SetWriteAccessLevel(AccessLevel.Public);
+            b.SetVendorId("FERRO");
+            b.AddSimpleField("WorksetIds", typeof(string));
+            return b.Finish();
+        }
+
+        /// <summary>Revit workset id of each Ferro workset uid sent before.</summary>
+        public static Dictionary<string, int> WorksetIds(Document doc)
+        {
+            var s = Schema.Lookup(WorksetSchemaId);
+            if (s == null) return new Dictionary<string, int>();
+            var ent = doc.ProjectInformation.GetEntity(s);
+            if (!ent.IsValid()) return new Dictionary<string, int>();
+            try { return JsonSerializer.Deserialize<Dictionary<string, int>>(ent.Get<string>("WorksetIds") ?? "{}") ?? new Dictionary<string, int>(); }
+            catch (JsonException) { return new Dictionary<string, int>(); }
+        }
+
+        /// <summary>Remember the workset ids (inside a transaction).</summary>
+        public static void SaveWorksetIds(Document doc, Dictionary<string, int> ids)
+        {
+            var ent = new Entity(WorksetSchema());
+            ent.Set("WorksetIds", JsonSerializer.Serialize(new SortedDictionary<string, int>(ids)));
+            doc.ProjectInformation.SetEntity(ent);
         }
 
         /// <summary>Ferro uid of an element, or null.</summary>
