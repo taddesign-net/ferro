@@ -10,6 +10,7 @@ use ferro_core::math::format_number;
 use ferro_core::math::tol::VERTEX_TOL;
 use ferro_core::model::family::FamilyDefinition;
 use ferro_core::model::family::{size_type_name, FamilyHost};
+use ferro_core::model::family_instance;
 use ferro_core::model::family_type::{definition_of, length_by_key, types_of};
 use ferro_core::model::generate;
 use ferro_core::model::{Category, Document, ElementBody, ElementId};
@@ -262,8 +263,11 @@ fn snap_into(i: &MethodInput, t: ElementId, def: &FamilyDefinition, p: &Pick) ->
         return Some(Err("An accessory snaps into straight runs only.".into()));
     };
     let d = l.direction().as_vec();
-    if d.z.abs() > 1e-6 {
-        return Some(Err("An accessory snaps into level runs only.".into()));
+    let sloped = d.z.abs() > 1e-6;
+    if sloped && def.host != FamilyHost::WorkPlane {
+        return Some(Err(
+            "Make this family work-plane based to place it on a sloped run.".into(),
+        ));
     }
     let v = c1.0 - c0.0;
     if v.x.hypot(v.y) <= VERTEX_TOL || v.z.abs() > VERTEX_TOL {
@@ -271,20 +275,28 @@ fn snap_into(i: &MethodInput, t: ElementId, def: &FamilyDefinition, p: &Pick) ->
             "This family's first two connectors are not side by side.".into(),
         ));
     }
-    let r = d.y.atan2(d.x) - v.y.atan2(v.x) + i.opts.family_rotation;
+    let z = ferro_core::Vec3::Z;
+    let square = z - d * d.dot(z);
+    let up = if !sloped {
+        z
+    } else if square.length() > 1e-6 {
+        square * (1.0 / square.length())
+    } else {
+        ferro_core::Vec3::X
+    };
+    let r = family_instance::rotation_of(up, d).rad() - v.y.atan2(v.x) + i.opts.family_rotation;
     let foot = l.point_at(l.closest_param(p.point));
-    let mid = ferro_core::Vec3::new(
-        (c0.0.x + c1.0.x) * 0.5,
-        (c0.0.y + c1.0.y) * 0.5,
-        (c0.0.z + c1.0.z) * 0.5,
-    );
-    let (sin, cos) = r.sin_cos();
-    let turned = ferro_core::Vec3::new(mid.x * cos - mid.y * sin, mid.x * sin + mid.y * cos, mid.z);
-    let point = foot - turned;
+    let mid = Point3::midpoint(c0.0, c1.0).to_vec();
+    let hand = family_instance::hand_of(up, ferro_core::math::Angle::from_rad(r));
+    let side = up.cross(hand);
+    let point = foot - (hand * mid.x + side * mid.y + up * mid.z);
     let mut args = match placement(i, def, p, point, r) {
         Ok(a) => a,
         Err(e) => return Some(Err(e)),
     };
+    if sloped {
+        args["up"] = json!([up.x, up.y, up.z]);
+    }
     args["connect"] = json!([
         {"connector": 0, "target": {"element": curve}},
         {"connector": 1, "target": {"element": curve}},
