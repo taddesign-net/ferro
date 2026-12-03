@@ -438,6 +438,34 @@ pub fn diff(a: &Document, b: &Document) -> Result<Vec<Change>, ChangeError> {
     Ok(out)
 }
 
+/// [`diff`] without derived data ([`is_derived_path`]): the results a
+/// change set or an option layer carries (ADR 0020 §5, D-34). Applying
+/// them with `apply_changes` regenerates the derived data.
+pub fn diff_results(a: &Document, b: &Document) -> Result<Vec<Change>, ChangeError> {
+    let mut out = diff(a, b)?;
+    out.retain(|c| !is_derived_path(c.path()));
+    Ok(out)
+}
+
+/// `true` for a path of derived data inside an element: regenerated
+/// geometry (`body/geometry` of walls, floors, openings…), a Form's
+/// `body/cut_body`, and computed (read-only) parameters.
+pub fn is_derived_path(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/elements/") else {
+        return false;
+    };
+    let mut parts = rest.split('/');
+    if parts.next().is_none_or(str::is_empty) {
+        return false;
+    }
+    let rest: Vec<&str> = parts.collect();
+    match rest.as_slice() {
+        ["body", "geometry", ..] | ["body", "cut_body", ..] => true,
+        ["params", key, ..] => super::keys::is_read_only(&unescape(key)),
+        _ => false,
+    }
+}
+
 fn apply_value(root: &mut Value, change: &Change) -> Result<(), ChangeError> {
     let segs = segments(change.path())?;
     let (last, parents) = segs
