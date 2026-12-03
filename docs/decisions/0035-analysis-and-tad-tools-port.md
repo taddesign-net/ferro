@@ -107,4 +107,4 @@ The director accepted this ADR in full and said yes to each owner question:
 - Revit `.rcp` / `.rcs` point clouds are not supported (proprietary format).
 - Owner record: rotating the old secrets in the tad-tools repository history is the owner's own task, outside Ferro. It **blocks any port of tad-tools code** (this ADR and ADR 0034's tad-sitemap): no leaf copies or translates tad-tools code until the owner confirms the rotation. Reading the inventory, research, and spikes that do not copy its code are not blocked.
 
-Still open (not an owner question in this acceptance): which team owns `ferro-analysis`. TREE M8-4 names it *analysis team*; the coordinator proposes core-geometry for the CPU part and viewport-render for `ferro-analysis::gpu`.
+Team ownership (director, 2026-12-03): core-geometry owns the CPU part of `ferro-analysis`, and viewport-render owns `ferro-analysis::gpu`. TREE M8-4 names the teams on each leaf.
