@@ -2,8 +2,8 @@
 
 use crate::record::{body_to_record, record_faces};
 use ferro_core::algo::{
-    assemble_kernel_result, snap_body_to_body, BooleanOp, FaceSource, Kernel, KernelError,
-    KernelFace, KernelResult,
+    assemble_imprint_result, assemble_kernel_result, snap_body_to_body, BooleanOp, FaceSource,
+    Kernel, KernelError, KernelFace, KernelResult,
 };
 use ferro_core::geom::{Curve, Profile};
 use ferro_core::math::{Angle, Point3, UnitVec3, Vec3};
@@ -143,6 +143,32 @@ fn run_boolean(
         .collect())
 }
 
+/// `tool`'s face crossings imprinted on `body` on solidcore: the result
+/// faces with their sources in `body` (as `FromA`).
+fn run_imprint(
+    body: solidcore_record::brep::Brep,
+    tool: solidcore_record::brep::Brep,
+    ids: Vec<FaceId>,
+) -> Result<Vec<KernelFace>, KernelError> {
+    use solidcore_ops::Body as ScBody;
+    let (sb, ob) = ScBody::from_record(&body, false).map_err(|e| failed(format!("body: {e}")))?;
+    let (st, _) = ScBody::from_record(&tool, false).map_err(|e| failed(format!("tool: {e}")))?;
+    let run = || -> solidcore_ops::Result<ScBody> {
+        solidcore_ops::boolean::imprint(sb.copy()?, st.copy()?).map(|(b, _)| b)
+    };
+    let (out, h) = recorded_into(&sb, &ob, Made::Plain, run).map_err(from_solidcore)?;
+    let (rec, _) = out.to_record().map_err(from_solidcore)?;
+    if h.faces.len() != rec.faces.len() {
+        return Err(failed("the imprint history does not match its result"));
+    }
+    let loops = record_faces(&rec)?;
+    Ok(loops
+        .into_iter()
+        .zip(sources(&h, &ids, FaceSource::FromA))
+        .map(|(loops, sources)| KernelFace { loops, sources })
+        .collect())
+}
+
 impl Kernel for SolidcoreKernel {
     fn name(&self) -> &'static str {
         "solidcore"
@@ -161,6 +187,25 @@ impl Kernel for SolidcoreKernel {
         let mut result = assemble_kernel_result(a, &faces)?;
         result.keep_tool_curve_edges(b, &snapped);
         Ok(result)
+    }
+
+    fn intersect_faces(&self, a: &Body, b: &Body) -> Result<[KernelResult; 2], KernelError> {
+        if let Err(e) = fixes() {
+            return Err(failed(format!("upstream fixes refused: {e}")));
+        }
+        let snapped = snap_body_to_body(b, a)
+            .map_err(|e| KernelError::new(KernelError::NOT_SOLID, e.to_string()))?;
+        let ra = body_to_record(a)?;
+        let rb = body_to_record(&snapped)?;
+        let (fa, fb) = on_kernel_thread(move || {
+            let fa = run_imprint(ra.brep.clone(), rb.brep.clone(), ra.faces)?;
+            let fb = run_imprint(rb.brep, ra.brep, rb.faces)?;
+            Ok((fa, fb))
+        })?;
+        Ok([
+            assemble_imprint_result(a, &fa)?,
+            assemble_imprint_result(&snapped, &fb)?,
+        ])
     }
 
     fn sweep_profile_rail(
