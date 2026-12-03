@@ -684,9 +684,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: the index script regenerates `library/index.json` with no diff; the packaged app lists the bundled packs
     - [ ] M7-7.12.2 Family templates: generic level / face / work plane / wall, door, window, furniture, casework, plumbing fixture, column, structural framing (blocked: M7-7.3.14)
       - accept: File > New > Family offers each template and each passes flex all
-    - [~] M7-7.12.3 Doors starter set with types per the plan; sizes checked against the cited TCVN (blocked: M7-7.3.7) · claimed @families · branch `m7/families-door-window-sets` (on `m7/families-mep-accessories` 759dc77)
+    - [x] M7-7.12.3 Doors starter set with types per the plan; sizes checked against the cited TCVN (blocked: M7-7.3.7) · done @families · branch `m7/families-door-window-sets` (on `m7/families-mep-accessories` 759dc77) · commits 24f6ea7, 880aa96, 83d1069 · `scripts/ferro-check` all checks passed (83d1069) · nominal sizes, no `standards` (TCVN moved to M7-7.12.12, HQ) · verify: bim-model
       - accept: every door family places in a wall, cuts it and passes flex all
-    - [~] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (blocked: M7-7.3.7) · claimed @families · branch `m7/families-door-window-sets` (on `m7/families-mep-accessories` 759dc77)
+    - [x] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (blocked: M7-7.3.7) · done @families · branch `m7/families-door-window-sets` (on `m7/families-mep-accessories` 759dc77) · commits 24f6ea7, 880aa96, 83d1069 · `scripts/ferro-check` all checks passed (83d1069) · nominal sizes, no `standards` (TCVN moved to M7-7.12.12, HQ) · verify: bim-model
       - accept: as M7-7.12.3, and the default sill is 900
     - [ ] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6)
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
