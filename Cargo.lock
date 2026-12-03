@@ -1101,6 +1101,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferro-worksharing"
+version = "0.2.0"
+dependencies = [
+ "ferro-core",
+ "ferro-io",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "fiat-crypto"
 version = "0.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
