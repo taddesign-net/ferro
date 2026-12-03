@@ -232,6 +232,30 @@ mod tests {
     }
 
     #[test]
+    fn format_12_files_open_as_plain_and_fro_json_never_carries_the_table() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.fro");
+        let s = sample();
+        save_fro(&path, s.doc(), s.journal()).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        conn.execute(
+            "UPDATE meta SET value = '12' WHERE key = 'format_version'",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        let (doc, _) = load_fro(&path).expect("format 12 opens");
+        assert_eq!(doc.len(), s.doc().len());
+        assert!(load_local_copy(&path).unwrap().is_none());
+
+        let lc_path = dir.path().join("local.fro");
+        save_local_copy(&lc_path, s.doc(), s.journal(), &local(s.doc())).unwrap();
+        let (lc_doc, _) = load_fro(&lc_path).unwrap();
+        let text = document_to_json(&lc_doc).unwrap();
+        assert!(!text.contains("worksharing") && !text.contains("sync_base"));
+    }
+
+    #[test]
     fn plain_files_are_not_local_copies_and_a_half_table_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("plain.fro");

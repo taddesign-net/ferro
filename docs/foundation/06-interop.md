@@ -12,6 +12,12 @@
 - A `.fro` file is a **SQLite database** holding one `Document`: element table,
   geometry blobs, command journal (D-29), snapshots and embedded assets.
   Saves are incremental and crash-safe.
+- A **local copy** (ADR 0020 §4.3, format 13) is a `.fro` with a `worksharing`
+  table: central folder, local copy uid, user name, last synced seq, closed
+  worksets and the sync base (the central state at that seq, as `.fro.json`
+  text). Full saves keep the table; *Detach* drops it. `.fro.json` never
+  carries it. The central itself is a folder, never a `.fro` (ADR 0020 §4.1,
+  `ferro-worksharing`).
 - The **JSON interchange form** (`.fro.json`) carries the same logical schema
   for AI agents, git diffs and external tools. Its top-level keys:
 
