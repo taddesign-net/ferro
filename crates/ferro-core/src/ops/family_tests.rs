@@ -664,3 +664,79 @@ fn routed_riser_and_tilted_fittings_keep_point_and_up_on_regeneration() {
         .collect();
     assert_eq!(before, after);
 }
+
+#[test]
+fn instance_bodies_per_detail_level_are_cached_and_fine_is_the_model() {
+    use crate::model::family::{DetailLevel, FamilyCache};
+    use crate::model::family_instance::{
+        instance_body_at, regenerate_instance_at, varies_by_detail,
+    };
+    let (mut s, _, wall) = fixture();
+    let (_, t) = door(&mut s);
+    let d = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(1500.0, 0.0, 0.0), "host": {"element": wall}}),
+    ));
+    let cache = FamilyCache::new();
+    let at = |s: &Session, level| {
+        let e = s.doc().get(d).expect("door");
+        let (b, issues) = instance_body_at(s.doc(), e, level, None, &cache);
+        assert!(issues.is_empty(), "{issues:?}");
+        b.expect("a body")
+    };
+    let e = s.doc().get(d).expect("door");
+    assert!(varies_by_detail(s.doc(), e));
+    let coarse = at(&s, DetailLevel::Coarse);
+    let medium = at(&s, DetailLevel::Medium);
+    let fine = at(&s, DetailLevel::Fine);
+    assert_eq!(coarse.face_ids().count(), 6, "the panel only");
+    assert_eq!(medium.face_ids().count(), 16, "frame and leaf");
+    assert_eq!(fine, medium);
+    assert_eq!(
+        Some(&fine),
+        s.doc().get(d).and_then(|e| e.geometry()),
+        "fine is the stored model body"
+    );
+    let hits = cache.hits();
+    assert_eq!(at(&s, DetailLevel::Coarse), coarse, "bit-identical");
+    assert_eq!(
+        cache.hits(),
+        hits + 1,
+        "the second coarse comes from the cache"
+    );
+    let cuts: Vec<_> = [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine]
+        .into_iter()
+        .map(|level| {
+            let none = |_: ElementId| None;
+            let e = s.doc().get(d).expect("door");
+            regenerate_instance_at(s.doc(), e, &none, None, &cache, level)
+                .0
+                .expect("regenerates")
+                .wall_cut
+        })
+        .collect();
+    assert!(
+        cuts[0].is_some() && cuts.iter().all(|c| *c == cuts[0]),
+        "{cuts:?}"
+    );
+    run(
+        &mut s,
+        "set_family_type",
+        json!({"type": t, "values": {"Width": 1000}}),
+    );
+    let hits = cache.hits();
+    let wider = at(&s, DetailLevel::Coarse);
+    assert_eq!(cache.hits(), hits, "a type change regenerates");
+    assert_ne!(wider, coarse);
+    let (_, types) = load(&mut s, table_json(1, false));
+    let table = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(0.0, 9000.0, 0.0)}),
+    ));
+    assert!(!varies_by_detail(
+        s.doc(),
+        s.doc().get(table).expect("table")
+    ));
+}

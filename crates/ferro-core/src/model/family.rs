@@ -525,6 +525,14 @@ pub struct FamilyPackage {
 }
 
 impl FamilyDefinition {
+    /// Whether some form shows at only some detail levels.
+    pub fn varies_by_detail(&self) -> bool {
+        let levels = [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine];
+        self.forms
+            .iter()
+            .any(|f| !f.detail.is_empty() && levels.iter().any(|d| !f.detail.contains(d)))
+    }
+
     /// The parameter with this name.
     pub fn parameter(&self, name: &str) -> Option<&FamilyParameter> {
         self.parameters.iter().find(|p| p.name == name)

@@ -322,6 +322,18 @@ pub fn regenerate_instance(
     kernel: Option<&dyn crate::algo::Kernel>,
     cache: &family::FamilyCache,
 ) -> (Option<InstanceRegen>, Vec<GenIssue>) {
+    regenerate_instance_at(doc, e, host_body, kernel, cache, family::DetailLevel::Fine)
+}
+
+/// [`regenerate_instance`] at a detail level; the model keeps Fine.
+pub fn regenerate_instance_at(
+    doc: &Document,
+    e: &Element,
+    host_body: &dyn Fn(ElementId) -> Option<Body>,
+    kernel: Option<&dyn crate::algo::Kernel>,
+    cache: &family::FamilyCache,
+    detail: family::DetailLevel,
+) -> (Option<InstanceRegen>, Vec<GenIssue>) {
     let Some(fi) = e.as_family_instance() else {
         return (None, Vec::new());
     };
@@ -336,7 +348,7 @@ pub fn regenerate_instance(
         );
     };
     let inputs = super::family_type::inputs_of(doc, e);
-    let local = match cache.regenerate(def, &inputs, family::DetailLevel::Fine, kernel) {
+    let local = match cache.regenerate(def, &inputs, detail, kernel) {
         Ok(b) => b,
         Err(err) => return (None, vec![GenIssue::error(err.code, err.message, e.id)]),
     };
@@ -383,6 +395,33 @@ pub fn regenerate_instance(
         }),
         issues,
     )
+}
+
+/// The body of instance `e` at `detail`, placed in the model, with hosts
+/// read from the document's current geometry; `None` when it does not
+/// regenerate (the issues say why).
+pub fn instance_body_at(
+    doc: &Document,
+    e: &Element,
+    detail: family::DetailLevel,
+    kernel: Option<&dyn crate::algo::Kernel>,
+    cache: &family::FamilyCache,
+) -> (Option<Body>, Vec<GenIssue>) {
+    let host_body = |id: ElementId| {
+        let h = doc.get(id)?;
+        match &h.body {
+            ElementBody::Form(f) => Some(f.body.clone()),
+            _ => h.geometry().cloned(),
+        }
+    };
+    let (r, issues) = regenerate_instance_at(doc, e, &host_body, kernel, cache, detail);
+    (r.map(|r| r.body), issues)
+}
+
+/// Whether instance `e`'s family shows different forms at different
+/// detail levels (so a view needs a body per level).
+pub fn varies_by_detail(doc: &Document, e: &Element) -> bool {
+    super::family_type::definition_of(doc, e).is_some_and(FamilyDefinition::varies_by_detail)
 }
 
 /// `true` when one of `ids` hosts a family instance by reference (face and
