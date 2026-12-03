@@ -573,7 +573,9 @@ fn resolve_host(
 /// `point`, `offset` above the base), `floor` / `ceiling` / `roof`
 /// (`host`). Fails with `ferro.family.not_a_family`,
 /// `category_not_loadable`, `host_required`, `wrong_host`, the
-/// regeneration codes and, for host cuts, `ferro.opening.*`.
+/// regeneration codes and, for host cuts, `ferro.opening.*`. `connect`
+/// joins its connectors to others by the `connect_mep` rules in the same
+/// transaction (ADR 0019 §12.3), failing with its `ferro.mep.*` codes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceFamilyInstance {
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
@@ -599,6 +601,17 @@ pub struct PlaceFamilyInstance {
     pub flip_hand: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connect: Vec<PlaceConnect>,
+}
+
+/// One connection made by `place_family_instance` (ADR 0019 §12.3): the new
+/// instance's connector `connector` joined to `target` by the
+/// `connect_mep` rules.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlaceConnect {
+    pub connector: u32,
+    pub target: super::mep_commands::ConnectorRef,
 }
 
 fn type_for(
@@ -711,6 +724,16 @@ impl Command for PlaceFamilyInstance {
             Ok(())
         })?;
         apply_params(tx, id, params)?;
+        for c in &self.connect {
+            super::mep_commands::ConnectMep {
+                a: super::mep_commands::ConnectorRef {
+                    element: id,
+                    connector: Some(c.connector),
+                },
+                b: c.target,
+            }
+            .execute(tx)?;
+        }
         Ok(json!({ "element": id, "type": t }))
     }
 }
@@ -953,6 +976,7 @@ pub fn builtin_placement(
             flip_facing: false,
             flip_hand: false,
             name: None,
+            connect: Vec::new(),
         }
         .into(),
     )

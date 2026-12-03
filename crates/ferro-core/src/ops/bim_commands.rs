@@ -1046,6 +1046,7 @@ impl Command for CreateOpening {
             flip_facing: false,
             flip_hand: false,
             name: self.name.clone(),
+            connect: Vec::new(),
         }
         .execute(tx)?;
         let id = id_in(&out, "element")?;

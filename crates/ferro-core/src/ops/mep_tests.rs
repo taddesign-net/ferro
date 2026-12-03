@@ -777,3 +777,124 @@ fn rectangular_runs_turning_down_get_an_elbow() {
         assert_eq!(ids(&o.output["fittings"]).len(), 1, "{tool}");
     }
 }
+
+// ------------------------------------- place_family_instance `connect`
+
+fn fixture_type(s: &mut Session, l: ElementId) -> ElementId {
+    let probe = place_fixture(s, l, -50_000.0);
+    s.doc()
+        .get(probe)
+        .and_then(|e| e.type_id)
+        .expect("fixture type")
+}
+
+#[test]
+fn place_family_instance_connects_its_connectors_in_one_step() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = fixture_type(&mut s, l);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, -1000.0)], "size": {"diameter": 50}}),
+    );
+    let rows = |s: &Session| {
+        s.doc()
+            .relationships()
+            .filter(|r| r.connectors.is_some())
+            .count()
+    };
+    let (before, n) = (snapshot(&s), rows(&s));
+    let o = run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(0.0, 0.0, 0.0), "level": l,
+               "connect": [{"connector": 0, "target": {"element": c[0], "connector": 0}}]}),
+    );
+    let f = id(&o);
+    assert_eq!(rows(&s), n + 1);
+    assert!(mep::resolve::connected_to(s.doc(), c[0], 0)
+        .iter()
+        .any(|(e, i)| *e == f && *i == 0));
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "one undo step, byte-equal");
+    // `connector` omitted on the target: its nearest open connector.
+    let f = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(0.0, 0.0, 0.0), "level": l,
+               "connect": [{"connector": 0, "target": {"element": c[0]}}]}),
+    ));
+    assert!(mep::resolve::connected_to(s.doc(), c[0], 0)
+        .iter()
+        .any(|(e, _)| *e == f));
+    // A curve end on the connector's axis moves onto it (connect_mep rule).
+    let (d, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(5000.0, 0.0, -300.0), p(5000.0, 0.0, -1500.0)], "size": {"diameter": 50}}),
+    );
+    let g = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(5000.0, 0.0, 0.0), "level": l,
+               "connect": [{"connector": 0, "target": {"element": d[0], "connector": 0}}]}),
+    ));
+    let at = Point3::new(5000.0, 0.0, 0.0);
+    assert!(curve(&s, d[0]).curve.start().distance_to(at) < tol::VERTEX_TOL);
+    assert!(mep::resolve::connected_to(s.doc(), d[0], 0)
+        .iter()
+        .any(|(e, _)| *e == g));
+}
+
+#[test]
+fn place_family_instance_connect_refusals_roll_back_the_placement() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = fixture_type(&mut s, l);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, -1000.0)], "size": {"diameter": 50}}),
+    );
+    let bx = id(&run(
+        &mut s,
+        "create_box",
+        json!({"origin": p(9000.0, 0.0, 0.0), "width": 100, "depth": 100, "height": 100}),
+    ));
+    for (connect, code) in [
+        (
+            json!([{"connector": 3, "target": {"element": c[0], "connector": 0}}]),
+            "ferro.mep.not_a_connector",
+        ),
+        (
+            json!([{"connector": 0, "target": {"element": bx}}]),
+            "ferro.mep.not_a_connector",
+        ),
+        (
+            json!([{"connector": 0, "target": {"element": c[0], "connector": 1}}]),
+            "ferro.mep.curve_too_short",
+        ),
+    ] {
+        let before = snapshot(&s);
+        let e = try_run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": p(0.0, 0.0, 0.0), "level": l, "connect": connect}),
+        )
+        .expect_err("refused");
+        assert_eq!(e[0].code, code, "{connect}: {}", e[0].message);
+        assert_eq!(snapshot(&s), before, "nothing placed");
+    }
+    // Two pairs on one connector: the second finds it in use.
+    let (d, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(0.0, 0.0, 1000.0)], "size": {"diameter": 50}}),
+    );
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(0.0, 0.0, 0.0), "level": l, "connect": [
+            {"connector": 0, "target": {"element": c[0], "connector": 0}},
+            {"connector": 0, "target": {"element": d[0], "connector": 0}}]}),
+    )
+    .expect_err("refused");
+    assert!(e[0].code.starts_with("ferro.mep."), "{}", e[0].code);
+}
