@@ -1449,6 +1449,7 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - fn `OverlayHit::in_selection_rect` — Window (fully inside `r`) or crossing (touching `r`) selection.
 - fn `overlay_pick` — The overlay element nearest to `p` within the pick distance; the last
 - struct `SceneText` — Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
+- fn `frame_outline` — The closed outline (block points) of tag frame `frame` around a block at
 - fn `plane_point` — The model point of text-block point (`u`, `v`) (points, `v` down) on a
 
 ### `ferro_app::ui::windows`

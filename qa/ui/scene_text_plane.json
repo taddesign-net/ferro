@@ -72,6 +72,10 @@
    "n": 40
   },
   {
+   "do": "screenshot",
+   "name": "02a-from-east-framed-tag"
+  },
+  {
    "do": "click_registry",
    "id": "view_cube:compass:n"
   },

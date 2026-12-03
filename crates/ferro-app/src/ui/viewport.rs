@@ -945,6 +945,10 @@ impl FerroApp {
             .map(|u| u.as_vec())
             .unwrap_or(ferro_core::Vec3::Y);
         let mut olines: Vec<Vertex> = self.scene.cut.clone();
+        for (a, b, c) in &scene_text.lines {
+            olines.push(line_vertex(rel(*a), *c));
+            olines.push(line_vertex(rel(*b), *c));
+        }
         olines.extend(scene::grid_lines(
             origin,
             &axes.unwrap_or(ferro_core::geom::Plane::XY),
@@ -2146,6 +2150,46 @@ pub(crate) struct SceneText {
     pub quads: Vec<(Point3, [f32; 2], [f32; 4])>,
     pub hits: Vec<OverlayHit>,
     pub atlas: Option<(u64, [u32; 2], Vec<u8>)>,
+    /// Tag frames on the text plane: segments (model mm) and colour.
+    pub lines: Vec<(Point3, Point3, [f32; 4])>,
+}
+
+/// Padding (points at the raster size) between scene text and its tag
+/// frame.
+const SCENE_FRAME_PAD: f32 = 6.0;
+
+/// The closed outline (block points) of tag frame `frame` around a block at
+/// `top_left` of `size`, as the overlay draws it: a box, a circle or an
+/// ellipse; empty for none.
+pub(crate) fn frame_outline(
+    frame: ferro_core::model::annotation_tag::TagFrame,
+    top_left: Vec2,
+    size: Vec2,
+) -> Vec<Vec2> {
+    use ferro_core::model::annotation_tag::TagFrame;
+    let pad = Vec2::splat(SCENE_FRAME_PAD);
+    let (a, b) = (top_left - pad, top_left + size + pad);
+    let c = top_left + size * 0.5;
+    let ring = |rx: f32, ry: f32| -> Vec<Vec2> {
+        (0..=48)
+            .map(|i| {
+                let t = i as f32 / 48.0 * std::f32::consts::TAU;
+                c + Vec2::new(rx * t.cos(), ry * t.sin())
+            })
+            .collect()
+    };
+    match frame {
+        TagFrame::None => Vec::new(),
+        TagFrame::Box => vec![a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y), a],
+        TagFrame::Circle => {
+            let r = (b - a).max_elem() * 0.5;
+            ring(r, r)
+        }
+        TagFrame::Ellipse => {
+            let r = (b - a) * 0.6;
+            ring(r.x, r.y)
+        }
+    }
 }
 
 /// The model point of text-block point (`u`, `v`) (points, `v` down) on a
@@ -2241,6 +2285,14 @@ impl FerroApp {
                             ));
                         }
                     }
+                }
+                let ring = frame_outline(r.frame, top_left, size);
+                for w in ring.windows(2) {
+                    out.lines.push((
+                        plane_point(t.anchor, x_dir, up, k, w[0].x, w[0].y),
+                        plane_point(t.anchor, x_dir, up, k, w[1].x, w[1].y),
+                        color,
+                    ));
                 }
                 // Screen box of the block's four corners, for picking.
                 let corners = [
@@ -2373,6 +2425,27 @@ mod scene_text_tests {
         assert!(near(o, Vec2::new(0.0, -25.0)) && near(tl, Vec2::new(-100.0, -25.0)));
         let (o, tl) = at(HorizontalAlign::Right, VerticalAlign::Bottom);
         assert!(near(o, Vec2::new(0.0, -50.0)) && near(tl, Vec2::new(-200.0, -50.0)));
+        // Tag frames: a closed box around the padded block; a circle and an
+        // ellipse centred on it; none for no frame.
+        use ferro_core::model::annotation_tag::TagFrame;
+        let tl = Vec2::new(-100.0, -25.0);
+        let boxed = frame_outline(TagFrame::Box, tl, size);
+        assert_eq!(boxed.len(), 5);
+        assert!(near(boxed[0], boxed[4]), "closed");
+        assert!(near(boxed[0], tl - Vec2::splat(SCENE_FRAME_PAD)));
+        assert!(near(boxed[2], tl + size + Vec2::splat(SCENE_FRAME_PAD)));
+        let circle = frame_outline(TagFrame::Circle, tl, size);
+        let r = 100.0 + SCENE_FRAME_PAD;
+        assert!(
+            circle.iter().all(|p| (p.length() - r).abs() < 1e-3),
+            "centred on the block"
+        );
+        let ellipse = frame_outline(TagFrame::Ellipse, tl, size);
+        assert!(near(
+            ellipse[0],
+            Vec2::new((200.0 + 2.0 * SCENE_FRAME_PAD) * 0.6, 0.0)
+        ));
+        assert!(frame_outline(TagFrame::None, tl, size).is_empty());
         // Degenerate: an empty block sits on its anchor.
         let (o, tl) = block_offset(
             Vec2::ZERO,
