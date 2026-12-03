@@ -778,10 +778,10 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [x] M7-7.13.3 bim-model: `Dimension` body with `DimensionKind`, `DimensionReference` (points, element anchors), `DimensionType`; `create_dimension` (back-compatible), `set_dimension`; `dimension_reference_lost` (ADR 0016 §5; supersedes the body of M6-2) @bim-model-wp7 · branch `m7/w2-annotation`
     - [x] M7-7.13.4 bim-model: `AnnotationTag` + `AnnotationTagType`, derived label, built-in Mark keys, `create_annotation_tag`, `create_annotation_tags`, `set_annotation_tag` (ADR 0016 §6) @bim-model-wp7 · branch `m7/w2-annotation`
     - [x] M7-7.13.5 ai-agents: MCP schemas for the commands of .2–.4, `gen_python` (blocked: M7-7.13.2) @bim-model-wp7 · branch `m7/w2-annotation`
-    - [ ] M7-7.13.6 interop: (format part done: annotations shipped in format 8, wave 1; no bump) Revit `TextNote` / `TextNoteType` / dimensions / tags; IFC `IfcAnnotation` with `IfcTextLiteralWithExtent` and `IfcTextStyle` (ADR 0016 §7) (M7-7.13.2 done) · dispatched to interop while M7-15.2.4 waits on M7-15.2.10 (HQ 2026-12-03) · verify: drawing-tools (verified M7-7.13.10 annotation; not the author)
+    - [~] M7-7.13.6 interop: (format part done: annotations shipped in format 8, wave 1; no bump) Revit `TextNote` / `TextNoteType` / dimensions / tags; IFC `IfcAnnotation` with `IfcTextLiteralWithExtent` and `IfcTextStyle` (ADR 0016 §7) (M7-7.13.2 done) · dispatched to interop while M7-15.2.4 waits on M7-15.2.10 (HQ 2026-12-03) @agent-interop · branch `m7/interop-annotation` (from `m7/integrate-1203` db715ad) · verify: drawing-tools (verified M7-7.13.10 annotation; not the author)
       - scope note (coordinator 2026-12-03): today `ferro-revit/src/plan.rs` skips `TextNote`, `TextNoteType`, `Dimension`, `DimensionType`, `AnnotationTag` ("Annotation has no Revit operation yet (ADR 0016 §7)") and `ferro-io` writes no `IfcAnnotation`
       ```
-      Task: M7-7.13.6 annotation to Revit and IFC   Team: interop   Owner: (claim)
+      Task: M7-7.13.6 annotation to Revit and IFC   Team: interop   Owner: @agent-interop
       ADR / spec: ADR 0016 §7   New term/code/verb/format? no (stable strings only if ADR 0016 §7 names them)
       Scope (may touch): crates/ferro-revit/**, revit-addin/**, crates/ferro-io/src/ifc*, docs/teams/interop.md (lesson)
       Must not touch: ferro-core (if a query on annotation bodies is missing, stop and ask the coordinator for a bim-model leaf)
