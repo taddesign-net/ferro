@@ -1,0 +1,175 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1400,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 500,
+     "z": 0
+    },
+    "width": 2000,
+    "depth": 2000,
+    "height": 1000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 1500,
+     "y": 500,
+     "z": 500
+    },
+    "width": 2000,
+    "depth": 2000,
+    "height": 1000
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "assert",
+   "element_count": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-two-boxes"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:massing"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "intersect_faces"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "intersect_faces"
+  },
+  {
+   "do": "click",
+   "at": [
+    520,
+    470
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-first-picked-prompt-other"
+  },
+  {
+   "do": "click",
+   "at": [
+    850,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "element_count": 3,
+   "undo_label": "Intersect Faces"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "03-lines-imprinted-on-both"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -178,6 +178,23 @@ fn oracle_quantities() {
     assert!(close(vol("7"), 2.0e9), "bar {}", vol("7"));
     assert!(close(vol("8"), 1.0e9), "cube {}", vol("8"));
     assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(8));
+
+    let f = fingerprint("intersect-faces.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // Imprints keep every volume. Two 1 m cubes overlapping at a corner:
+    // the three faces of each inside the other split in two (6 + 3).
+    for id in ["1", "2"] {
+        assert!(close(vol(id), 1.0e9), "corner {id} {}", vol(id));
+        assert_eq!(faces(id), 9, "corner {id}");
+    }
+    // 5 km out, a 1 × 1.4 × 2 m post through a 2 × 1 × 1 m bar: the bar's
+    // top, bottom, front and back split in three (6 + 8); the post's two
+    // pierced faces get the bar's section as a face of their own (6 + 2).
+    assert!(close(vol("3"), 2.0e9), "bar {}", vol("3"));
+    assert_eq!(faces("3"), 14, "bar");
+    assert!(close(vol("4"), 2.8e9), "post {}", vol("4"));
+    assert_eq!(faces("4"), 8, "post");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

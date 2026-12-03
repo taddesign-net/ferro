@@ -65,6 +65,9 @@ pub fn solid_command(kind: ToolKind, target: ElementId, other: ElementId) -> Any
         }
         .into(),
         ToolKind::Split => ferro_core::ops::solid_commands::SplitForms { target, other }.into(),
+        ToolKind::IntersectFaces => {
+            ferro_core::ops::solid_commands::IntersectFaces { target, other }.into()
+        }
         ToolKind::CutGeometry => CreateRelationship {
             kind: RelationshipKind::Cut,
             elements: vec![other, target],

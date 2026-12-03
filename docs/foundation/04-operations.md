@@ -307,6 +307,7 @@ Commands using the kernel:
 | `intersect_forms {target, other, keep_other?: false}` | The target Form's body becomes target ∩ other (`ferro.kernel.empty_result` when they do not overlap); `other` is deleted unless `keep_other`. Output as `unite_forms` |
 | `outer_shell {target, other?, keep_other?: false}` | SketchUp Outer Shell (ADR 0030): the target Form's body becomes the outer shell of target ∪ other, or of the target alone without `other` (needs no kernel); void shells and solids inside a void are dropped, the target's surviving faces keep their ids; `other` is deleted unless `keep_other`. Output as `unite_forms` |
 | `split_forms {target, other}` | SketchUp Split (ADR 0030 amendment 3): the target Form becomes target − other, the other becomes other − target, and a new Form holds target ∩ other (the target's category, level, phase, workset, design option and material); a side piece that comes out empty deletes its element; no overlap: `ferro.kernel.empty_result`. Output: `element`, `other`, `common`, `deleted`, `lineage` (`element`, `common`, `other`; `null` for a deleted piece) |
+| `intersect_faces {target, other}` | SketchUp Intersect Faces (ADR 0030 amendment 3): the lines where the two Forms' faces cross are imprinted on both, each in its own id space; no volume change, not a boolean (that is `intersect_forms`); no crossing: `ferro.kernel.empty_result`. Output: `element`, `other`, `edges` (`element`, `other`: the imprinted edges only, not the pieces of split edges), `lineage` (`element`, `other`) |
 | `create_relationship {kind: "cut", elements: [cutter, cut], phase?}` | The non-destructive cut (M5-5.3, Foundation §3.8): regenerated through the kernel; kernel problems are warnings, never errors |
 
 Kernel failure codes:
@@ -320,7 +321,7 @@ Kernel failure codes:
 | `ferro.kernel.non_manifold_result` | The solids touch only along an edge or at a vertex |
 | `ferro.kernel.invalid_result` | The result fails `Body::validate_solid` |
 | `ferro.kernel.failed` | The kernel refused or failed (its message says why) |
-| `ferro.ops.same_element` | `subtract_forms`, `unite_forms`, `intersect_forms`, `outer_shell` or `split_forms` was given the same Form twice |
+| `ferro.ops.same_element` | `subtract_forms`, `unite_forms`, `intersect_forms`, `outer_shell`, `split_forms` or `intersect_faces` was given the same Form twice |
 
 ## 4.10 Mirror and align (ADR 0017)
 

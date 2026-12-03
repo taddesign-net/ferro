@@ -362,6 +362,27 @@ fn drop_collinear(pts: &[Point3], faces: &mut [Work]) {
 /// faces; `ferro.kernel.invalid_result` for non-finite points, loops the
 /// merge cannot close, or a body that fails [`Body::validate_solid`].
 pub fn assemble_kernel_result(a: &Body, faces: &[KernelFace]) -> Result<KernelResult, KernelError> {
+    assemble(a, faces, true)
+}
+
+/// [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
+/// coplanar neighbouring faces stay separate, so the imprinted lines stay
+/// edges; everything else is the same.
+///
+/// # Errors
+/// As [`assemble_kernel_result`].
+pub fn assemble_imprint_result(
+    a: &Body,
+    faces: &[KernelFace],
+) -> Result<KernelResult, KernelError> {
+    assemble(a, faces, false)
+}
+
+fn assemble(
+    a: &Body,
+    faces: &[KernelFace],
+    merge_coplanar: bool,
+) -> Result<KernelResult, KernelError> {
     let mut points = Points {
         pts: Vec::new(),
         grid: HashMap::new(),
@@ -410,7 +431,7 @@ pub fn assemble_kernel_result(a: &Body, faces: &[KernelFace]) -> Result<KernelRe
         }
     }
     let mut uf = UnionFind((0..work.len()).collect());
-    for (fi, w) in work.iter().enumerate() {
+    for (fi, w) in work.iter().enumerate().filter(|_| merge_coplanar) {
         for l in &w.loops {
             for i in 0..l.len() {
                 let Some(&gi) = owner.get(&(l[(i + 1) % l.len()], l[i])) else {
@@ -896,6 +917,23 @@ mod tests {
         assert_eq!(r.faces[&top].len(), 2);
         assert_eq!(r.lineage.created.len(), 1);
         assert_eq!(r.lineage.created[0].1, None);
+    }
+
+    #[test]
+    fn assemble_imprint_result_keeps_coplanar_pieces_apart() {
+        // The same faces as the union above: the imprint assembly keeps the
+        // four split faces in two pieces each (10 faces), every face of A
+        // but its east face keeping its id, the volume unchanged.
+        let (a, _, faces) = union_faces(0.0);
+        let r = assemble_imprint_result(&a, &faces).unwrap();
+        r.body.validate_solid().unwrap();
+        assert_eq!(r.body.face_count(), 10);
+        assert!((r.body.volume() - 2e9).abs() < 1e-3);
+        let (_, fa) = box_body(1000.0, 1000.0, 1000.0);
+        assert_eq!(r.lineage.deleted, vec![fa[3]]);
+        assert_eq!(r.lineage.kept.len(), 5);
+        assert_eq!(r.lineage.created.len(), 5);
+        assert_eq!(r, assemble_imprint_result(&a, &faces).unwrap());
     }
 
     #[test]

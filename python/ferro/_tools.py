@@ -2215,6 +2215,38 @@ def split_forms(
     return _call("split_forms", args)
 
 
+def intersect_faces(
+    *,
+    target: int,
+    other: int,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect
+    Faces): each Form's faces split along the other's, in its own face ids. Not a
+    boolean, no volume changes (for the common part use intersect_forms). Closed solids
+    with flat faces only. Returns element (target), other, edges {element, other} (the
+    new imprinted edges of each, not the pieces of split edges) and lineage {element,
+    other}. Fails with ferro.kernel.empty_result when no faces cross,
+    ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the
+    kernel's codes.
+
+    Args:
+        target: First Form.
+        other: Second Form.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"target": target, "other": other}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("intersect_faces", args)
+
+
 def create_workset(
     *,
     name: str,
@@ -9602,6 +9634,7 @@ TOOL_NAMES = (
     "intersect_forms",
     "outer_shell",
     "split_forms",
+    "intersect_faces",
     "create_workset",
     "set_workset",
     "delete_workset",

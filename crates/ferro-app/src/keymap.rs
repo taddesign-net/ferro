@@ -76,6 +76,7 @@ pub enum Target {
     Unite,
     Intersect,
     OuterShell,
+    IntersectFaces,
     Trim,
     Split,
     CutGeometry,
@@ -177,6 +178,7 @@ impl Target {
         Target::Unite,
         Target::Intersect,
         Target::OuterShell,
+        Target::IntersectFaces,
         Target::Trim,
         Target::Split,
         Target::CutGeometry,
@@ -248,6 +250,7 @@ impl Target {
             Target::Unite => ToolKind::Unite,
             Target::Intersect => ToolKind::Intersect,
             Target::OuterShell => ToolKind::OuterShell,
+            Target::IntersectFaces => ToolKind::IntersectFaces,
             Target::Trim => ToolKind::Trim,
             Target::Split => ToolKind::Split,
             Target::CutGeometry => ToolKind::CutGeometry,
@@ -420,6 +423,7 @@ const REVIT: &[(&str, Target)] = &[
     ("IN", Target::Intersect),
     // Outer Shell has no SketchUp or Revit code; OS is free.
     ("OS", Target::OuterShell),
+    ("IF", Target::IntersectFaces),
     // SketchUp's Trim and Split have no codes; TM and SP are free.
     ("TM", Target::Trim),
     ("SP", Target::Split),

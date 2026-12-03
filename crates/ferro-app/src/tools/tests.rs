@@ -50,14 +50,21 @@ fn solid_tools_pick_the_target_then_the_other() {
             other: ElementId(2)
         })
     ));
-    for k in [ToolKind::Trim, ToolKind::Split] {
+    assert!(matches!(
+        solid_command(ToolKind::IntersectFaces, ElementId(1), ElementId(2)),
+        AnyCommand::IntersectFaces(ferro_core::ops::solid_commands::IntersectFaces {
+            target: ElementId(1),
+            other: ElementId(2)
+        })
+    ));
+    for k in [ToolKind::Trim, ToolKind::Split, ToolKind::IntersectFaces] {
         let t = ToolState::new(k);
         assert!(
             t.hint().contains("first") || t.hint().contains("target"),
             "{k:?}"
         );
     }
-    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 10);
+    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 11);
     let t = ToolState::new(ToolKind::Unite);
     assert!(!t.is_active());
     assert!(t.hint().contains("keep"));
@@ -1020,4 +1027,46 @@ fn rotate_and_scale_act_on_the_picked_sub_elements_in_editing() {
         t.typed("90", &whole),
         Ok(ToolEvent::Commit(AnyCommand::RotateElements(_)))
     ));
+}
+
+#[test]
+fn intersect_faces_tool_picks_two_forms_and_imprints_both() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Imprint"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let mut boxed = |o: [f64; 3]| {
+        let args = serde_json::json!({"origin": o, "width": 1000, "depth": 1000, "height": 1000});
+        let cmd = AnyCommand::from_tool("create_box", &args).unwrap();
+        let out = s.execute(cmd, &ExecContext::user()).unwrap();
+        serde_json::from_value::<ElementId>(out.output["element"].clone()).unwrap()
+    };
+    // Corner cubes: each pokes into the other.
+    let (a, b) = (boxed([0.0, 0.0, 0.0]), boxed([500.0, 500.0, 500.0]));
+    let faces = |s: &ferro_core::Session, e: ElementId| {
+        s.doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .map(|g| g.face_ids().count())
+            .unwrap_or(0)
+    };
+    let (fa, fb) = (faces(&s, a), faces(&s, b));
+    let sel = HashSet::new();
+    let mut t = ToolState::new(ToolKind::IntersectFaces);
+    let on = |e| snap(Point3::new(0.0, 0.0, 0.0), SnapKind::OnFace, Some(e));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, on(a), false), false),
+        ToolEvent::None
+    ));
+    assert!(t.hint().contains("other"));
+    // The same Form again restarts with it as the first pick.
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, on(a), false), false),
+        ToolEvent::None
+    ));
+    let ToolEvent::Commit(cmd) = t.click(&ctx_at(s.doc(), &sel, on(b), false), false) else {
+        panic!("no command")
+    };
+    let out = s.execute(cmd, &ExecContext::user()).expect("imprints");
+    assert!(faces(&s, a) > fa && faces(&s, b) > fb, "{}", out.output);
+    assert_eq!(s.undo_name(), Some("intersect_faces"));
 }

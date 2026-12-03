@@ -1815,6 +1815,7 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 
 - struct `KernelFace` — One planar face of a kernel result, before merging.
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
+- fn `assemble_imprint_result` — [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
 - fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
 - struct `NestedShell` — One shell of a body and where it sits (see [`shell_nesting`]).
 - fn `shell_nesting` — The shells of `body`, in order of their smallest face id, with their
@@ -3650,6 +3651,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 
 - struct `OuterShell` — Keep only the outer shell of a Form (SketchUp Outer Shell, ADR 0030).
 - struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
+- struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 
 ### `ferro_core::ops::stair_commands`
 
