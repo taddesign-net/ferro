@@ -6442,6 +6442,7 @@ def set_view(
     unhide_all: Optional[bool] = None,
     unhide_categories: Optional[Sequence[str]] = None,
     view_range: Optional[Dict[str, Any]] = None,
+    work_plane: Optional[int] = None,
     workset_visibility: Optional[Sequence[Dict[str, Any]]] = None,
     worksharing_display: Optional[Literal["off", "worksets", "checkout_status", "owners", "model_updates"]] = None,
 ) -> Dict[str, Any]:
@@ -6449,7 +6450,9 @@ def set_view(
     `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add
     / remove elements from the view's hidden list (`unhide_all` empties it first);
     `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it
-    from every view.
+    from every view. `work_plane` sets the view's work plane (a work plane id; null
+    clears it, ferro.model.wrong_type for another element); deleting the work plane
+    clears it from every view.
 
     Args:
         view: View id.
@@ -6492,6 +6495,7 @@ def set_view(
         unhide_categories: Categories to show again. Optional.
         view_range: Plan views (Revit View Range), offsets from the level; view_depth ≤
             bottom ≤ cut_height ≤ top. Optional.
+        work_plane: Work plane id for this view (null clears it). Optional.
         workset_visibility: Replaces the view's workset overrides: [{workset, shown}]; a
             workset left out uses its visible_by_default. Each item: {shown: bool,
             workset: ElementId}. Optional.
@@ -6546,6 +6550,8 @@ def set_view(
         args["unhide_categories"] = unhide_categories
     if view_range is not None:
         args["view_range"] = view_range
+    if work_plane is not None:
+        args["work_plane"] = work_plane
     if workset_visibility is not None:
         args["workset_visibility"] = workset_visibility
     if worksharing_display is not None:
@@ -6570,6 +6576,97 @@ def delete_view(*, view: ElementId, in_design_option: Optional[Any] = None) -> D
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     return _call("delete_view", args)
+
+
+def create_work_plane(
+    *,
+    host: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+    view: Optional[int] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Create a work plane (Revit Set Work Plane / SketchPlane): the plane new elements
+    are drawn on. `host` is exactly one of {level: id}, {reference_plane: id}, {face:
+    {element, face}} (a planar face; it follows the face), {plane: {origin, x_axis,
+    y_axis}} (an explicit frame) or {points: [a, b, c]} (through three points, x along a
+    to b). `offset` moves it along its normal. With `view`, it also becomes that view's
+    work plane in the same undo step. A blank name defaults to the host's name. Returns
+    {element, plane {origin, x_axis, y_axis}}. Fails with ferro.work_plane.degenerate
+    (collinear points, a zero or parallel axis), ferro.work_plane.host_not_planar (a
+    curved face), ferro.work_plane.name_taken, ferro.reference.invalid (a face not in
+    the element), ferro.model.not_found, ferro.model.not_a_level,
+    ferro.model.wrong_type, ferro.model.not_a_view.
+
+    Args:
+        host: Exactly one of level, reference_plane, face, plane, points.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+        view: Optional view: make this its work plane. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"host": host}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    if view is not None:
+        args["view"] = view
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_work_plane", args)
+
+
+def set_work_plane(
+    *,
+    work_plane: ElementId,
+    host: Optional[Dict[str, Any]] = None,
+    in_design_option: Optional[Any] = None,
+    name: Optional[str] = None,
+    offset: Optional[Length] = None,
+) -> Dict[str, Any]:
+    """Change a work plane: name, host (as create_work_plane) or offset; omitted fields
+    keep their value. The plane is resolved again from the host (a face host becomes
+    exact again). Returns {element, plane}. Fails as create_work_plane, and with
+    ferro.model.wrong_type when work_plane is not a work plane.
+
+    Args:
+        work_plane: Work plane id.
+        host: Exactly one of level, reference_plane, face, plane, points. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        name: Text. Optional.
+        offset: Length: number = millimetres, or a string with units ("3m", "300cm").
+            Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"work_plane": work_plane}
+    if host is not None:
+        args["host"] = host
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if name is not None:
+        args["name"] = name
+    if offset is not None:
+        args["offset"] = offset
+    return _call("set_work_plane", args)
 
 
 def load_family(
@@ -9855,6 +9952,8 @@ TOOL_NAMES = (
     "create_view",
     "set_view",
     "delete_view",
+    "create_work_plane",
+    "set_work_plane",
     "load_family",
     "create_family_type",
     "set_family_type",

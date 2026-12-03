@@ -1,0 +1,15 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/empty.fro"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "tab:architecture"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "click_registry", "id": "group:work plane"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "hover", "id": "work_plane_set"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "screenshot", "name": "01-set-work-plane-pending"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

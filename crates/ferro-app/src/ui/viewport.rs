@@ -227,6 +227,19 @@ pub fn overlay_pick(hits: &[OverlayHit], p: Pos2) -> Option<ElementId> {
 }
 
 impl FerroApp {
+    /// Toggle *Show Work Plane* in the active open view (app state).
+    pub(crate) fn toggle_show_work_plane(&mut self) {
+        let v = self.active_view();
+        if !self.scene.show_work_plane.remove(&v) {
+            self.scene.show_work_plane.insert(v);
+        }
+    }
+
+    /// Whether the active open view shows its work plane grid.
+    pub(crate) fn show_work_plane(&self) -> bool {
+        self.scene.show_work_plane.contains(&self.active_view())
+    }
+
     /// Model point the camera-relative render coordinates are taken from
     /// (D-05): the camera target rounded to 10 m, on the ground.
     pub(crate) fn view_origin(&self) -> Point3 {
@@ -984,6 +997,15 @@ impl FerroApp {
             forward,
             (cam.distance * 0.01).max(50.0),
         ));
+        // Show Work Plane (ADR 0037 §1): the active view's work plane grid.
+        if self.show_work_plane() {
+            if let Some(plane) =
+                ferro_scene::work_plane::view_work_plane(self.doc(), self.active_view())
+            {
+                let far = (cam.distance * 20.0).clamp(50_000.0, 2_000_000.0);
+                olines.extend(scene::work_plane_lines(&plane, &fc, far));
+            }
+        }
         // Planar mode (ADR 0012 §3): the fixed plane, translucent, around
         // the picks.
         if let Some(pl) = self.tool.planar() {

@@ -468,6 +468,8 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
 - fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
+- const `WORK_PLANE_GRID` — Colour of the work plane grid: light, so the model reads over it.
+- fn `work_plane_lines` — The *Show Work Plane* grid of `plane` for this frame, relative to
 - fn `grid_lines` — Grid (major every 5 cells) in the XY plane of `frame` (the active
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
 - fn `doc_bounds` — Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
@@ -830,6 +832,12 @@ Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under t
 - fn `mark` — What to highlight for sub-element `p`.
 - fn `name_in` — The name of a candidate for the status bar: "Arc" for a facet of a
 - fn `name` — The name of a candidate for the status bar.
+
+### `ferro_app::tools::work_plane`
+
+Set Work Plane (ADR 0037 §5): pick a level, a reference plane, a planar face or three points; a matching work plane is reused, else created. Rule 3 of ADR 0012 reads the result through [`active`].
+
+- fn `active` — The work plane rule 3 draws on: the active view's `work_plane`.
 
 ### `ferro_app::ui`
 
@@ -1215,6 +1223,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
+- enum `WorkPlaneAction` — What the Work Plane panel does to the active view's work plane.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
@@ -4407,6 +4416,15 @@ Workset display (ADR 0020 §2.6–§2.8): which elements a view leaves out becau
 - fn `hidden_in_view` — The elements `view` hides through its workset visibility (not the
 - fn `workset_color` — The colour of user workset `ws`: its place among the document's
 - fn `workset_colors` — Each user workset and its colour, in order.
+### `ferro_scene::work_plane`
+
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+
+- const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
+- const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
+- fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
+- fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
+- fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
 
 ## `ferro-services`
 

@@ -29,6 +29,7 @@ mod method;
 mod shapes;
 mod solid;
 pub mod sub;
+pub mod work_plane;
 
 pub use axes::ViewAxes;
 pub use curves::CurveOptions;
@@ -102,6 +103,50 @@ impl crate::app::FerroApp {
         if self.axes.reset(view) {
             self.say("Axes reset to the model axes".to_string(), false);
         }
+    }
+
+    /// *Clear Work Plane* (ADR 0037 §5): the active view draws on its
+    /// level again (one `set_view`).
+    pub(crate) fn clear_work_plane(&mut self) {
+        if self.has_work_plane() {
+            self.edit_view(|c| c.settings.work_plane = Some(None));
+        }
+    }
+
+    /// Whether the active view has a work plane (*Clear* is available).
+    pub(crate) fn has_work_plane(&self) -> bool {
+        work_plane::active(self.session.doc(), self.active_view()).is_some()
+    }
+
+    /// Set Work Plane in the unsaved default 3D view (HQ 2026-12-03): one
+    /// undo step creates the work plane for `host` (or reuses a match),
+    /// creates the view "3D View" and sets its `work_plane`.
+    pub(crate) fn set_work_plane_host(
+        &mut self,
+        host: ferro_core::ops::work_plane_commands::WorkPlaneHostArgs,
+    ) -> bool {
+        let opened = self.session.begin_group("create_work_plane", self.ctx());
+        let found = work_plane::matching(self.session.doc(), &host).or_else(|| {
+            let args = serde_json::json!({ "host": host });
+            let cmd = AnyCommand::from_tool("create_work_plane", &args).ok()?;
+            self.run(cmd)
+                .then(|| work_plane::matching(self.session.doc(), &host))
+                .flatten()
+        });
+        let ok = found.is_some_and(|id| self.edit_view(|c| c.settings.work_plane = Some(Some(id))));
+        if opened {
+            if ok {
+                self.end_group();
+            } else {
+                self.session.cancel_group();
+            }
+        }
+        let doc = self.session.doc();
+        self.selection.retain(|id| {
+            !doc.get(*id)
+                .is_some_and(ferro_core::model::work_plane::is_work_plane)
+        });
+        ok
     }
 
     /// A click on the running tool's own button: start it again at its
@@ -279,6 +324,8 @@ pub enum ToolKind {
     Beam,
     Grid,
     ReferencePlane,
+    /// Set Work Plane (ADR 0037 §5): the active view's work plane.
+    WorkPlane,
     Roof,
     Ceiling,
     Stair,
@@ -312,7 +359,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 68] = [
+    pub const ALL: [ToolKind; 69] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -357,6 +404,7 @@ impl ToolKind {
         ToolKind::Beam,
         ToolKind::Grid,
         ToolKind::ReferencePlane,
+        ToolKind::WorkPlane,
         ToolKind::Roof,
         ToolKind::Ceiling,
         ToolKind::Stair,
@@ -486,6 +534,7 @@ impl ToolKind {
             ToolKind::Beam => "Beam",
             ToolKind::Grid => "Grid",
             ToolKind::ReferencePlane => "Reference Plane",
+            ToolKind::WorkPlane => "Set",
             ToolKind::Roof => "Roof",
             ToolKind::Ceiling => "Ceiling",
             ToolKind::Stair => "Stair",
@@ -761,6 +810,7 @@ impl ToolKind {
             || self.stays_active()
             || MepTool::of(self).is_some()
             || self == ToolKind::FamilyPlace
+            || self == ToolKind::WorkPlane
             || (opts.contains(&ToolOption::Chain) && o.chain)
             || (opts.contains(&ToolOption::Multiple) && o.multiple)
     }
@@ -888,6 +938,14 @@ pub struct ToolState {
     reference: Option<Point3>,
     /// Last push / pull distance (double-click repeats it, as in SketchUp).
     pub last_push: Option<f64>,
+    /// The active view element: view-scope text notes belong to it
+    /// (`None`: the in-memory default 3D view).
+    pub view: Option<ElementId>,
+    /// Set Work Plane has set the work plane: the tool ends next frame.
+    pub work_plane_set: bool,
+    /// Set Work Plane picked this host in the unsaved default 3D view: the
+    /// app creates the view with it next frame ([`FerroApp::set_work_plane_host`]).
+    pub work_plane_pending: Option<ferro_core::ops::work_plane_commands::WorkPlaneHostArgs>,
     /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
     /// toggles it, as in SketchUp.
     pub new_start: bool,
@@ -1229,6 +1287,9 @@ impl ToolState {
             shift_face: None,
             amend: None,
             amend_depth: None,
+            view: None,
+            work_plane_set: false,
+            work_plane_pending: None,
         }
     }
 
@@ -1473,7 +1534,7 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let (last, new_start) = (self.last_push, self.new_start);
+        let (last, new_start, view) = (self.last_push, self.new_start, self.view);
         let (ctrl_down, ctrl_toggled) = (self.ctrl_down, self.ctrl_toggled);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
@@ -1481,6 +1542,7 @@ impl ToolState {
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.new_start = new_start;
+        self.view = view;
         self.ctrl_down = ctrl_down;
         self.ctrl_toggled = ctrl_toggled;
         self.opts = opts;
@@ -3623,3 +3685,5 @@ mod mep_tests;
 mod method_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod work_plane_ux_tests;

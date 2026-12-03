@@ -70,6 +70,34 @@ fn length() -> Value {
 fn point(desc: &str) -> Value {
     json!({"type": "array", "items": {"type": ["number", "string"]}, "minItems": 2, "maxItems": 3, "description": format!("{desc} [x, y, z] (z optional): numbers in millimetres or strings with units (\"3m\"). Z is up, X east, Y north.")})
 }
+/// The `host` argument of the work plane tools: exactly one key.
+fn work_plane_host() -> Value {
+    json!({"type": "object", "description": "Exactly one of level, reference_plane, face, plane, points", "properties": {
+        "level": id("Level id: its plane, x along model X"),
+        "reference_plane": id("Reference plane id: its frame"),
+        "face": {"type": "object", "description": "A planar face of an element", "properties": {"element": id("Element id"), "face": id("Face id")}, "required": ["element", "face"]},
+        "plane": {"type": "object", "description": "An explicit frame", "properties": {"origin": point("Origin"), "x_axis": point("In-plane X direction"), "y_axis": point("In-plane Y direction (not parallel to x_axis)")}, "required": ["origin", "x_axis", "y_axis"]},
+        "points": {"type": "array", "items": point("Point"), "minItems": 3, "maxItems": 3, "description": "Three points on the plane; x along the first to the second"}},
+        "minProperties": 1, "maxProperties": 1})
+}
+
+/// The points of a work plane `host` in mm.
+fn work_plane_host_to_mm(host: &mut Value) -> Result<(), String> {
+    if let Some(Value::Object(p)) = host.get_mut("plane") {
+        for f in ["origin", "x_axis", "y_axis"] {
+            if let Some(v) = p.get(f).cloned() {
+                p.insert(f.into(), parse_point(&v, f)?);
+            }
+        }
+    }
+    if let Some(Value::Array(pts)) = host.get_mut("points") {
+        for v in pts.iter_mut() {
+            *v = parse_point(v, "points")?;
+        }
+    }
+    Ok(())
+}
+
 fn id(desc: &str) -> Value {
     json!({"type": "integer", "description": desc})
 }
@@ -371,10 +399,15 @@ pub fn list() -> Vec<Value> {
         // Views (D-33, M5-22).
         tool("create_view", "Create a view (Revit View): `view_3d` (camera, optional section plane / section box), `plan_view` (needs `level`; cut at view_range.cut_height above it, default 1200 mm) or `section_view` (needs `section_plane`; shows `depth` beyond it, default 10 m). View names are unique. A view keeps camera, display style, hidden elements / tags and its phase; the Ferro app shows the active view. Returns {element}.",
             view_props(json!({"name": {"type":"string"}, "view_type": {"type":"string","enum":["view_3d","plan_view","section_view"]}, "level": id("Level of a plan view")})), &["name", "view_type"]),
-        tool("set_view", "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it from every view.",
-            view_props(json!({"view": id("View id"), "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
+        tool("set_view", "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it from every view. `work_plane` sets the view's work plane (a work plane id; null clears it, ferro.model.wrong_type for another element); deleting the work plane clears it from every view.",
+            view_props(json!({"view": id("View id"), "work_plane": {"type":["integer","null"],"description":"Work plane id for this view (null clears it)"}, "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
         tool("delete_view", "Delete a view (deleting a level also deletes its plan views).",
             json!({"view": id("View id")}), &["view"]),
+        // Work planes (ADR 0037).
+        tool("create_work_plane", "Create a work plane (Revit Set Work Plane / SketchPlane): the plane new elements are drawn on. `host` is exactly one of {level: id}, {reference_plane: id}, {face: {element, face}} (a planar face; it follows the face), {plane: {origin, x_axis, y_axis}} (an explicit frame) or {points: [a, b, c]} (through three points, x along a to b). `offset` moves it along its normal. With `view`, it also becomes that view's work plane in the same undo step. A blank name defaults to the host's name. Returns {element, plane {origin, x_axis, y_axis}}. Fails with ferro.work_plane.degenerate (collinear points, a zero or parallel axis), ferro.work_plane.host_not_planar (a curved face), ferro.work_plane.name_taken, ferro.reference.invalid (a face not in the element), ferro.model.not_found, ferro.model.not_a_level, ferro.model.wrong_type, ferro.model.not_a_view.",
+            json!({"host": work_plane_host(), "offset": length(), "name": {"type":"string"}, "view": id("Optional view: make this its work plane")}), &["host"]),
+        tool("set_work_plane", "Change a work plane: name, host (as create_work_plane) or offset; omitted fields keep their value. The plane is resolved again from the host (a face host becomes exact again). Returns {element, plane}. Fails as create_work_plane, and with ferro.model.wrong_type when work_plane is not a work plane.",
+            json!({"work_plane": id("Work plane id"), "name": {"type":"string"}, "host": work_plane_host(), "offset": length()}), &["work_plane"]),
         tool("load_family", "Load a loadable family (ADR 0013) into the project, or reload one with the same uid. `family` is the .ffa content: {family: definition, types: catalog}; hosts that read files also take `path` (an .ffa file) or `library` (a library id) instead. `types` picks catalog types (default all). A reload keeps instance uids; `values`: keep (default, the project's type values) or overwrite (the file's). Values of removed parameters are dropped with warning ferro.family.parameter_dropped; if any instance fails to regenerate the load is rolled back. Doors, windows, furniture and generic models can be placed. Fails with ferro.family.category_not_loadable, invalid_definition, name_conflict (use as_name), duplicate_type_name, unknown_reference and the regeneration codes (formula_syntax, formula_units, formula_invalid, parameter_cycle, plane_cycle, invalid_profile, empty_form, value_out_of_range). Returns {family, types, reloaded}.",
             json!({"family": {"type":"object","description":"The .ffa content: {family: {uid, name, category, host, version, parameters, reference_planes, forms, host_cut}, types: [{name, values}]}"}, "path": {"type":"string","description":"An .ffa file (hosts that read files)"}, "library": {"type":"string","description":"A library id, e.g. standard/doors/basic_door (hosts that read files)"}, "types": {"type":"array","items":{"type":"string"},"description":"Catalog type names to load (default all)"}, "values": {"type":"string","enum":["keep","overwrite"]}, "as_name": {"type":"string","description":"Load under another name"}}), &[]),
         tool("create_family_type", "Create a type of a loaded family (Revit Duplicate): from `from_type` when given, else the catalog type of that name, else the defaults; then `values` by parameter name (lengths in mm or with units like \"0.9m\", angles in degrees). Fails with ferro.family.not_a_family, duplicate_type_name, unknown_reference, ferro.model.read_only_parameter (a parameter with a formula). Returns {element}.",
@@ -1445,6 +1478,13 @@ pub fn call(
                 ));
             }
         }
+        if matches!(name, "create_work_plane" | "set_work_plane") {
+            if let Some(h) = norm.get_mut("host") {
+                if let Err(m) = work_plane_host_to_mm(h) {
+                    return Some(err(m));
+                }
+            }
+        }
         // `axis` of `rotate_geometry` is a direction; `mirror_elements` uses
         // the same key for a line.
         if name == "rotate_geometry" {
@@ -2369,6 +2409,73 @@ mod tests {
         assert_eq!(
             fail(&mut s, json!({"edges": [edge]})),
             "ferro.kernel.unavailable"
+        );
+    }
+
+    /// Work planes through the tool surface: hosted by a level (offset in
+    /// metres), by three points, moved with `set_work_plane`, set on a view
+    /// and cleared; a degenerate host fails cleanly.
+    #[test]
+    fn work_plane_tools_create_set_and_attach_to_a_view() {
+        let mut s = session();
+        let l1 = ok(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let r = ok(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": l1}, "offset": "1m"}),
+        );
+        let wp = r["result"]["element"].clone();
+        assert_eq!(
+            r["result"]["plane"]["origin"]["z"].as_f64(),
+            Some(4000.0),
+            "{r}"
+        );
+        let r = ok(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"points": [[0, 0, 0], ["1m", 0, 0], [0, 0, "1m"]]}, "name": "Front"}),
+        );
+        assert_eq!(
+            r["result"]["plane"]["y_axis"]["z"].as_f64(),
+            Some(1.0),
+            "{r}"
+        );
+        let r = ok(
+            &mut s,
+            "set_work_plane",
+            json!({"work_plane": wp, "host": {"plane": {"origin": [0, 0, "2m"], "x_axis": [1, 0, 0], "y_axis": [0, 1, 0]}}, "offset": 0}),
+        );
+        assert_eq!(
+            r["result"]["plane"]["origin"]["z"].as_f64(),
+            Some(2000.0),
+            "{r}"
+        );
+        let summary = ok(&mut s, "get_element", json!({"element": wp}));
+        assert_eq!(summary["offset_mm"].as_f64(), Some(0.0), "{summary}");
+        let v = ok(
+            &mut s,
+            "create_view",
+            json!({"name": "3D", "view_type": "view_3d"}),
+        )["result"]["element"]
+            .clone();
+        ok(&mut s, "set_view", json!({"view": v, "work_plane": wp}));
+        ok(&mut s, "set_view", json!({"view": v, "work_plane": null}));
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "create_work_plane",
+            &json!({"host": {"points": [[0, 0, 0], ["1m", 0, 0], ["2m", 0, 0]]}}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.work_plane.degenerate",
+            "{e}"
         );
     }
 

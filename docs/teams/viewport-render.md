@@ -25,6 +25,8 @@ Scene, renderer, camera, view cube.
 - Layers in cut (ADR 0021 §3 `detail_level`): coarse cuts show the outline only; medium and fine add each layered wall's and floor's layer boundaries (`DisplayScene::layer_segments`: a ribbon per boundary, cut, then kept inside the element's own cut outline, so joins, slopes and openings trim it). Bodies stay one solid; the flag is `SceneCache::layers_in_cut` and is part of the cut cache key.
 - Crop region and section box (ADR 0021 §3, §9): both clip in the shader (crop: four planes from `ferro_scene::crop::CropFrame`, a plan's x / y or a section's right / up). Cut outlines go through the unclipped overlay pass, so the crop trims them on the CPU (`clip_lines`). The crop frame and its four edge grips draw while `show_crop_region` is on. The section box always clips, but its frame and six face grips draw only while it is selected (click where an edge runs; turning it on selects it) or the Section tool is active. A grip drag writes one `set_view` on release.
 
+- Show Work Plane (ADR 0037 §1, M7-7.4.3.8): the active open view's toggle (`SceneCache::show_work_plane`, app state, never saved) draws its `work_plane`'s 1 000 mm grid (`ferro_scene::work_plane`) each frame as guide overlay lines over what the view's corners and centre see (capped at 200 lines per direction), pushed behind the model like the ground grid. It is never a draw record, so never picked or snapped.
+
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).
 - Put GPU types in `ferro-scene`; it stays pure.

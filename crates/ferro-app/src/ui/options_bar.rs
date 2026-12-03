@@ -807,4 +807,19 @@ fn tool_row(app: &mut FerroApp, ui: &mut egui::Ui, kind: ToolKind) {
         app.vcb = format!("{}°", a.to_degrees());
         app.apply_vcb();
     }
+    if let Some(name) = work_plane_name(app) {
+        ui.separator();
+        let r = ui
+            .label(format!("Work plane: {name}"))
+            .on_hover_text("Tools draw on this plane in this view (Set Work Plane: WP; Clear)");
+        crate::ui::drawn::note(ui, "options:work_plane", "Work plane", r.rect);
+    }
+}
+
+/// Name of the work plane the active view draws on (ADR 0037 §5), if one
+/// is set.
+fn work_plane_name(app: &FerroApp) -> Option<String> {
+    let doc = app.doc();
+    let (id, _) = crate::tools::work_plane::active(doc, app.active_view())?;
+    doc.get(id).map(|e| e.label())
 }
