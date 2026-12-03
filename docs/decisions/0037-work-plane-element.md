@@ -51,7 +51,7 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
    becomes `Free` with its last frame, so views and tools never point at nothing.
 5. **Set Work Plane in the UI** (drawing-tools, Revit flow without the dialog's extra step):
    the *Set* button (keymap `WP`) asks for a pick: a level (in a plan or by name in the Options
-   Bar), a reference plane, or a planar face; Tab cycles. If a `WorkPlane` with the same host and
+   Bar), a reference plane, a planar face, or three points (a `Free` host through `points`; added by HQ 2026-12-03); Tab cycles in that order. If a `WorkPlane` with the same host and
    offset exists it is reused, else `create_work_plane` with `view`; both are one undo step.
    *Clear* runs `set_view` with `work_plane: null`. The Options Bar shows the current work plane
    name. Rule 3 is the only place tools read it; inferred `DrawPlane`s never create one (§2.3).
