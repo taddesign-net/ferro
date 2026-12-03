@@ -397,10 +397,11 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    (stable strings), `#[serde(default, skip_serializing_if = "BTreeSet::is_empty")]`. An edge
    is in at most one set. `Face.smooth_group` is derived: after any change to `soft_edges`,
    the faces connected through soft edges form one smooth group (connected components,
-   numbered deterministically from the lowest face id). fold and extrude record the soft
-   edges they make in `soft_edges`. Edge ids follow lineage as today: a command that keeps
+   numbered deterministically from the lowest face id). fold, extrude and sweep insert the
+   soft edges they make into `soft_edges`; `Body::rebuild` softens nothing new (a spec
+   `smooth_group` is not a reason to soften an edge). Edge ids follow lineage as today: a command that keeps
    an edge id keeps its flag, an erased edge leaves both sets, and an edge the kernel or a
-   rebuild makes anew is neither soft nor hidden: only fold and extrude record soft edges, a
+   rebuild makes anew is neither soft nor hidden: only fold, extrude and sweep record soft edges, a
    rebuild does not soften a new edge between two faces of one group, and an imprint line or a
    boolean cut across a softened surface is drawn, as in SketchUp (HQ 2026-12-03). A rebuild from face specs reuses edge ids by
    vertex pair, so it keeps flags; an edge gets a new id only when a command splits or joins
@@ -413,7 +414,9 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
 3. **Format** (interop): `FORMAT_VERSION` 12 → 13 (the number after ADR 0037's 12; interop
    takes the next free number if the order changes), for amendment 2's reason: an older build
    would drop the sets on save without a word. Migration 12 → 13 writes `soft_edges` from
-   today's edges between two faces of one smooth group, so old files draw unchanged.
+   today's edges between two faces of one smooth group, so old files draw unchanged. The
+   load path (`From<BodyFile>`) fills an empty `soft_edges` the same way, as a fallback for a
+   body with no key; both give the same set, and the migration is the canonical place.
 4. **Drawing** (viewport-render): `visible_edges` draws neither set in shaded and hidden-line
    styles; it draws soft edges dashed in wireframe and in editing, and hidden edges only in
    editing (dashed, pickable). Smooth normals come from `smooth_group` as today.
