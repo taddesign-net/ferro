@@ -14,10 +14,12 @@
 //!   bound under their group's `GroupTypeId`.
 //! * [`worksets`]: user worksets and element assignments to and from a
 //!   workshared Revit document (ADR 0020 §10).
+//! * `annotation`: text notes, dimensions and tags in plan views (ADR 0016 §7).
 //!
 //! This module is a unit edge (D-01): Revit works in decimal **feet** and
 //! radians; everything crossing to the add-in is in feet.
 
+mod annotation;
 mod envelope;
 mod import;
 mod mep;
@@ -26,6 +28,10 @@ mod plan;
 mod work_plane;
 mod worksets;
 
+pub use annotation::{
+    OpAnnotationTag, OpDimension, OpDimensionReference, OpDimensionType, OpLeader, OpTextNote,
+    OpTextNoteType, ANNOTATION_NOT_SENT, DIMENSION_NOT_SENT, MODEL_TEXT_NOT_SENT,
+};
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
     import, ImportReport, RevitCurve, RevitFloor, RevitLayer, RevitLevel, RevitOpening,

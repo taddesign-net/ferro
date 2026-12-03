@@ -58,6 +58,9 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
   - The `IFC4` schema is ADD2 TC1: `IfcCartesianPointList3D` has one attribute. The IFC4.3 `TagList` (`,$`) made every tessellated export fail schema validation.
   - A roof or stair whole is written without a body (its aggregated parts carry it), but its mesh shape was still written: an `IfcProductDefinitionShape` no product uses breaks the inverse `ShapeOfProduct [1:?]`.
   - Validate the whole file with IfcOpenShell both ways, `python -m ifcopenshell.validate f.ifc` and `--rules` (needs `pytest` in the venv), not only the entities a change adds. `crates/ferro-io/tests/ifc_schema.rs` checks attribute counts and unused shapes in `cargo test`, and its ignored `write_tessellated_ifc` writes the file to validate.
+- M7-7.13.6 (annotation to IFC and Revit):
+  - Only IfcOpenShell `--rules` (see M5-15.13) catches value rules such as `IfcFontWeight.WR1`: bold is `'700'`, never `'bold'`, even where an ADR names the word.
+  - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
 
 ## Interfaces
 - [bim-model](bim-model.md): every new field or element.

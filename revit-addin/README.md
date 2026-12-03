@@ -53,5 +53,9 @@ The project references Revit 2025 API reference assemblies from NuGet
       and element worksets set (`ELEM_PARTITION_PARAM`) in a workshared model;
       one `ferro.revit.worksets_not_sent` warning otherwise. Revit → Ferro: user
       worksets by name and element assignments. Not run inside Revit yet.
+- [x] Annotation (ADR 0016 §7): text note and dimension types, text notes,
+      dimensions from wall / grid / door / window references, tags; each in
+      the plan view of its level (the model needs one). Not run inside Revit yet.
+      Revit → Ferro annotation is not imported yet.
 - [ ] Revit 2024 and older (.NET Framework 4.8)
 - [ ] Roofs, rooms, grids, curved-wall openings, loadable families

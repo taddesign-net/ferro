@@ -121,6 +121,10 @@ Rules:
 | `MepCurve` + type (ADR 0019 §11) | `Pipe.Create` / `Duct.Create` / `CableTray.Create` / `Conduit.Create` / `FlexPipe.Create` / `FlexDuct.Create` with the type matched by name and the size parameters; insulation / lining via `PipeInsulation` / `DuctInsulation` / `DuctLining` (`mep_curve` operation) |
 | MEP fitting | Mapped family, else `NewElbowFitting` / `NewTeeFitting` / `NewCrossFitting` / `NewTransitionFitting` / `NewUnionFitting` on the connected curves (`ferro.revit.fitting_substituted`) (`mep_fitting`) |
 | MEP connection row | `Connector.ConnectTo` (`mep_connection`) |
+| `TextNoteType` / `DimensionType` (ADR 0016 §7) | Duplicated `TextNoteType` / linear `DimensionType` (font, paper size, bold / italic / underline, arrowhead or tick mark, background); a text height override gets its own type `<type> <n> mm` (`text_note_type`, `dimension_type`) |
+| `TextNote` | `TextNote.Create` in the Revit plan view of its level (a view-scope note: its Ferro plan view's level; Ferro views are not sent), alignment, rotation, wrap width, leaders, whole-text format; lower / title case sent transformed, content and case kept in `FerroText` storage (`text_note`) |
+| `Dimension` | `NewDimension` from the anchors' references: wall side faces, grid curves, door / window `Left` / `Right` / `CenterLeftRight`; prefix, suffix, text override (`dimension`). Point references, other anchors, angular and non-plan dimensions → `ferro.revit.dimension_not_sent` |
+| `AnnotationTag` | `IndependentTag.Create` by category (rooms `NewRoomTag`) with free leader end / elbow (`annotation_tag`). Annotation in a section or 3D view, or tagging an element that is not sent → `ferro.revit.annotation_not_sent`; model text without a level → `ferro.revit.model_text_not_sent` |
 | `MepSystemType` / `MepSystem` | `PipingSystemType` / `MechanicalSystemType` by name or created; `NewPipingSystem` / `NewMechanicalSystem` (`mep_system_type`, `mep_system`) |
 | `Workset` (user, ADR 0020 §10) | User `Workset` of a workshared model: found by the uid map on Project Information (`FerroWorksets`), else by name, else `Workset.Create`; renamed with `WorksetTable.RenameWorkset`; *Visible in all views* = `visible_by_default` (`workset`). Never deleted. A model that is not workshared gets no worksets and one `ferro.revit.worksets_not_sent` warning |
 | `Element.workset` | `ELEM_PARTITION_PARAM` on every sent element (`workset_assignments`, after all elements); import reads each element's user workset by name. Revit ownership is never imported; view / family / standards worksets are not imported |
@@ -160,7 +164,7 @@ Rules (ADR 0002):
 | `Worksets` (user worksets) | `IfcGroup` with `ObjectType` `'Workset'` (GlobalId = workset uid) and an `IfcRelAssignsToGroup` of its exported elements; derived worksets and ownership are not exported |
 | `StructuralColumns`, `StructuralFraming` | `IfcColumn`, `IfcBeam` (braces `IfcMember`, ADR 0015 §3) |
 | `RoomSeparationLines`, `ModelLines` | not exported (model lines optionally `IfcAnnotation`, ADR 0014 §4.1) |
-| `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation`, only when asked (ADR 0016 §7) |
+| `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation` (ObjectType `TextNote` / `Dimension` / `Tag`) in its storey, `Annotation` representation of `IfcTextLiteralWithExtent` styled by `IfcTextStyle` and `IfcGeometricCurveSet`s; model text notes and dimensions by default, view annotation and tags with `IfcOptions::view_annotation` (ADR 0016 §7). Bold is `FontWeight` `'700'` (IFC4 `IfcFontWeight` allows no `'bold'`); the extent is estimated (0.6 × height per character, 1.2 × height per line) |
 
 `Category::ifc_product_by_default` says which categories export as products.
 

@@ -468,6 +468,16 @@ pub enum RevitOp {
     WorksetAssignments(crate::worksets::OpWorksetAssignments),
     /// A work plane as a Revit `SketchPlane` (ADR 0037 §6).
     SketchPlane(crate::work_plane::OpSketchPlane),
+    /// A text note type (ADR 0016 §7).
+    TextNoteType(crate::annotation::OpTextNoteType),
+    /// A text note in the plan view of its level (ADR 0016 §7).
+    TextNote(crate::annotation::OpTextNote),
+    /// A dimension type (ADR 0016 §7).
+    DimensionType(crate::annotation::OpDimensionType),
+    /// A dimension from element references (ADR 0016 §7).
+    Dimension(crate::annotation::OpDimension),
+    /// A tag of a sent element (ADR 0016 §7).
+    AnnotationTag(crate::annotation::OpAnnotationTag),
 }
 
 impl RevitOp {
@@ -504,6 +514,11 @@ impl RevitOp {
             RevitOp::Workset(o) => &o.uid,
             RevitOp::WorksetAssignments(o) => &o.uid,
             RevitOp::SketchPlane(o) => &o.uid,
+            RevitOp::TextNoteType(o) => &o.uid,
+            RevitOp::TextNote(o) => &o.uid,
+            RevitOp::DimensionType(o) => &o.uid,
+            RevitOp::Dimension(o) => &o.uid,
+            RevitOp::AnnotationTag(o) => &o.uid,
         }
     }
 
@@ -539,6 +554,11 @@ impl RevitOp {
             RevitOp::Workset(o) => Some(&mut o.signature),
             RevitOp::WorksetAssignments(o) => Some(&mut o.signature),
             RevitOp::SketchPlane(o) => Some(&mut o.signature),
+            RevitOp::TextNoteType(o) => Some(&mut o.signature),
+            RevitOp::TextNote(o) => Some(&mut o.signature),
+            RevitOp::DimensionType(o) => Some(&mut o.signature),
+            RevitOp::Dimension(o) => Some(&mut o.signature),
+            RevitOp::AnnotationTag(o) => Some(&mut o.signature),
         }
     }
 
@@ -586,6 +606,11 @@ impl RevitOp {
             RevitOp::Workset(o) => &o.signature,
             RevitOp::WorksetAssignments(o) => &o.signature,
             RevitOp::SketchPlane(o) => &o.signature,
+            RevitOp::TextNoteType(o) => &o.signature,
+            RevitOp::TextNote(o) => &o.signature,
+            RevitOp::DimensionType(o) => &o.signature,
+            RevitOp::Dimension(o) => &o.signature,
+            RevitOp::AnnotationTag(o) => &o.signature,
         }
     }
 }
@@ -1300,7 +1325,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
-            // Annotation has no Revit operation yet (ADR 0016 §7).
+            // Planned by `annotation::annotation_ops` (ADR 0016 §7).
             ElementBody::TextNote(_)
             | ElementBody::TextNoteType(_)
             | ElementBody::Dimension(_)
@@ -1362,6 +1387,10 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         .collect();
     groups[0].extend(crate::worksets::workset_ops(doc));
     groups[7].extend(crate::worksets::assignment_op(doc, &sent));
+    let (annotation_types, annotation, annotation_warnings) =
+        crate::annotation::annotation_ops(doc, &sent);
+    groups[0].extend(annotation_types);
+    groups[7].extend(annotation);
 
     let records: HashMap<&str, &RevitRecord> = state
         .elements
@@ -1420,6 +1449,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 ),
             },
         );
+    }
+    for (i, w) in annotation_warnings.into_iter().enumerate() {
+        out.insert(i, w);
     }
     if natively_cut > 0 {
         out.insert(
@@ -1815,8 +1847,13 @@ mod tests {
                 | RevitOp::MepCurve(_)
                 | RevitOp::MepFitting(_)
                 | RevitOp::MepConnection(_)
-                | RevitOp::MepSystem(_) => "direct_shape",
-                RevitOp::Workset(_) => "material",
+                | RevitOp::MepSystem(_)
+                | RevitOp::TextNote(_)
+                | RevitOp::Dimension(_)
+                | RevitOp::AnnotationTag(_) => "direct_shape",
+                RevitOp::TextNoteType(_) | RevitOp::DimensionType(_) | RevitOp::Workset(_) => {
+                    "material"
+                }
                 RevitOp::WorksetAssignments(_) => "direct_shape",
                 RevitOp::SketchPlane(_) => "reference_plane",
             })
