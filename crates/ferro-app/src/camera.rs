@@ -119,6 +119,24 @@ impl OrbitCamera {
         self.pitch = (self.pitch + dy * 0.008).clamp(-1.55, 1.55);
     }
 
+    /// Turn freely by screen pixels about the screen up (`dx`) and screen
+    /// right (`dy`): unlike [`OrbitCamera::orbit`] the view may pass over
+    /// the top and end upside down (View Cube drag, *Keep scene upright* off).
+    pub fn tumble(&mut self, dx: f64, dy: f64) {
+        let rot = |v: Vec3, axis: Vec3, a: f64| {
+            let (s, c) = a.sin_cos();
+            v * c + axis.cross(v) * s + axis * (axis.dot(v) * (1.0 - c))
+        };
+        let (right, up, eye) = self.axes();
+        let (a, b) = (-dx * 0.008, -dy * 0.008);
+        let (eye, right) = (rot(eye, up, a), rot(right, up, a));
+        let (eye, up) = (rot(eye, right, b), rot(up, right, b));
+        self.yaw = eye.y.atan2(eye.x);
+        self.pitch = eye.z.clamp(-1.0, 1.0).asin();
+        self.roll = 0.0;
+        self.roll = self.roll_for_up(up);
+    }
+
     /// Pan by screen pixels.
     pub fn pan(&mut self, dx: f64, dy: f64, viewport_h: f64) {
         let world_per_px = 2.0 * self.distance * (self.fov_y * 0.5).tan() / viewport_h.max(1.0);
@@ -588,6 +606,28 @@ impl Projector for FrameCamera {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tumble_passes_over_the_top_and_keeps_the_view_turning_rigidly() {
+        let mut cam = OrbitCamera::default();
+        let (_, _, e0) = cam.axes();
+        // 120° up from a 30° view: over the top, upside down.
+        cam.tumble(0.0, 120f64.to_radians() / 0.008);
+        let (r, u, e) = cam.axes();
+        assert!(u.z < 0.0, "upside down: {u:?}");
+        assert!((e.dot(e0) - 120f64.to_radians().cos()).abs() < 1e-9);
+        assert!(r.dot(u).abs() < 1e-9 && e.dot(u).abs() < 1e-9);
+        // A sideways tumble turns about the screen up, which it keeps.
+        let mut cam = OrbitCamera::default();
+        let (_, u0, _) = cam.axes();
+        cam.tumble(50.0, 0.0);
+        let (_, u, _) = cam.axes();
+        assert!((u - u0).length() < 1e-9, "{u:?} {u0:?}");
+        // orbit still clamps short of the pole.
+        let mut cam = OrbitCamera::default();
+        cam.orbit(0.0, 1e4);
+        assert!(cam.axes().1.z > 0.0);
+    }
 
     #[test]
     fn ray_through_projected_point_hits_it() {

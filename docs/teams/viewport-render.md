@@ -19,6 +19,7 @@ Scene, renderer, camera, view cube.
 - Semantic colours (axes, snap markers, demolished parts, errors) are not theme colours.
 - Agents read the document, not the scene.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
+- The View Cube's size, corner and idle opacity come from `ViewCubeSettings` through one `Layout` (`ui/view_cube.rs`); `cube_box(rect, settings)` is the box other overlays keep clear of. The idle opacity is clamped on read. *Keep scene upright* off lets only cube drags tumble (`OrbitCamera::tumble`); viewport orbit keeps its clamp. *Snap to closest view* never fits; *Fit to view on view change* fits clicks and Home (`framed`).
 
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).

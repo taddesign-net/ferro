@@ -239,6 +239,7 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `OrbitCamera::roll_for_up` — The roll (radians) that makes `up` the screen up for this yaw and
 - fn `OrbitCamera::look_along` — Turn so the eye lies along `eye_dir` from the target (the view looks
 - fn `OrbitCamera::orbit`
+- fn `OrbitCamera::tumble` — Turn freely by screen pixels about the screen up (`dx`) and screen
 - fn `OrbitCamera::pan` — Pan by screen pixels.
 - fn `OrbitCamera::zoom` — Zoom by a factor (> 1 = closer), moving towards `focus` when given.
 - fn `OrbitCamera::zoom_extents`
@@ -1391,7 +1392,7 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 
 ### `ferro_app::ui::view_cube`
 
-The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
+The View Cube (glossary, ADR 0010 §6, ADR 0028), in a corner of the viewport sized and placed by `app.settings.view_cube`, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
 
 - type `CubeDir` — A cube direction: each component −1, 0 or 1, not all 0. A face has one
 - fn `target_view` — The camera yaw and pitch (radians, cube space) looking from cube
@@ -1424,7 +1425,7 @@ The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and
 - fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
 - fn `open_options` — *Options…*: the cube's options window.
 - fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
-- fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
+- fn `view_cube` — Draw the View Cube in its corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
 

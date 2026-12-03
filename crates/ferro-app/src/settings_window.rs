@@ -280,7 +280,6 @@ impl ProjectSettingsDraft {
 /// The View Cube section of the app settings (ADR 0028 §2): size, idle
 /// opacity, position, keep upright, snap to closest, fit on change.
 /// Returns `true` when a value changed (the caller saves).
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn view_cube_section(ui: &mut egui::Ui, s: &mut ViewCubeSettings) -> bool {
     let before = s.clone();
     egui::Grid::new("view_cube_settings")

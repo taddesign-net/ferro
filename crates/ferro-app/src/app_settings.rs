@@ -116,7 +116,6 @@ pub enum ViewCubeSize {
     Large,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 impl ViewCubeSize {
     /// Every size, smallest first.
     pub const ALL: [ViewCubeSize; 4] = [
@@ -158,7 +157,6 @@ pub enum ViewCubePosition {
     BottomLeft,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 impl ViewCubePosition {
     /// Every corner, in Revit's order.
     pub const ALL: [ViewCubePosition; 4] = [
