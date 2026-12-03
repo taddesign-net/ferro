@@ -1,42 +1,161 @@
 {
  "steps": [
-  {"do": "open", "path": "fixtures/house.fro"},
-  {"do": "wait_idle"},
-  {"do": "click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "assert", "selection_count": 1},
-  {"do": "double_click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "click_registry", "id": "edit:type"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "type"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none", "selection_count": 0},
-  {"do": "double_click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "click_registry", "id": "edit:type"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "type", "selection_count": 1},
-  {"do": "screenshot", "name": "01-reentered"},
-  {"do": "text", "text": "FE"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none", "undo_label": ""},
-  {"do": "screenshot", "name": "02-fe-finished"},
-  {"do": "double_click", "at": [760, 415]},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "double_click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "screenshot", "name": "03-ghosted-double-click-stays"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none"},
-  {"do": "assert", "no_panic": true},
-  {"do": "quit"}
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "double_click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:type"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "type"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none",
+   "selection_count": 0
+  },
+  {
+   "do": "double_click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:type"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "type",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "01-reentered"
+  },
+  {
+   "do": "text",
+   "text": "FE"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none",
+   "undo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "02-fe-finished"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    620,
+    405
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-ghosted-double-click-stays"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
  ]
 }

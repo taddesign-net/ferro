@@ -1,64 +1,301 @@
 {
  "steps": [
-  {"do": "open", "path": "fixtures/house.fro"},
-  {"do": "wait_idle"},
-  {"do": "double_click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "click_registry", "id": "edit:type"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "type", "selection_count": 1, "undo_label": ""},
-  {"do": "click_registry", "id": "push_pull"},
-  {"do": "assert", "tool_active": "push_pull"},
-  {"do": "move", "at": [600, 500]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "screenshot", "name": "01-push-pull-hover"},
-  {"do": "click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "move", "at": [640, 520]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "screenshot", "name": "02-auto-edit-freely"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "text", "text": "300\n"},
-  {"do": "wait_idle"},
-  {"do": "screenshot", "name": "03-pushed"},
-  {"do": "assert", "edit_state": "form", "tool_active": "modify"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none", "undo_label": ""},
-  {"do": "screenshot", "name": "04-cancelled-restored"},
-  {"do": "double_click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "click_registry", "id": "edit:free"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "screenshot", "name": "05-edit-freely-button"},
-  {"do": "click_registry", "id": "rectangle"},
-  {"do": "click", "at": [560, 480]},
-  {"do": "click", "at": [620, 540]},
-  {"do": "wait_idle"},
-  {"do": "screenshot", "name": "06-rectangle-on-face"},
-  {"do": "assert", "edit_state": "form", "undo_label": "Rectangle"},
-  {"do": "click_registry", "id": "edit:finish"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none", "undo_label": "Edit Walls #6"},
-  {"do": "screenshot", "name": "07-finished"},
-  {"do": "double_click", "at": [880, 620]},
-  {"do": "wait_idle"},
-  {"do": "click_registry", "id": "edit:type"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "type"},
-  {"do": "click_registry", "id": "rectangle"},
-  {"do": "click", "at": [880, 620]},
-  {"do": "click", "at": [920, 720]},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form", "undo_label": "Rectangle"},
-  {"do": "screenshot", "name": "08-rectangle-first-click-converts"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none"},
-  {"do": "assert", "no_panic": true},
-  {"do": "quit"}
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:type"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "type",
+   "selection_count": 1,
+   "undo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "assert",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "01-push-pull-hover"
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "move",
+   "at": [
+    640,
+    520
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "02-auto-edit-freely"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "text",
+   "text": "300\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-pushed"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form",
+   "tool_active": "modify"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none",
+   "undo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "04-cancelled-restored"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:free"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-edit-freely-button"
+  },
+  {
+   "do": "click_registry",
+   "id": "rectangle"
+  },
+  {
+   "do": "click",
+   "at": [
+    560,
+    480
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    620,
+    540
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-rectangle-on-face"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form",
+   "undo_label": "Rectangle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "edit_state": "form"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:finish"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none",
+   "undo_label": "Edit Walls #6"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "edit_state": "none"
+  },
+  {
+   "do": "screenshot",
+   "name": "07-finished"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    880,
+    620
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "edit:type"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "type"
+  },
+  {
+   "do": "click_registry",
+   "id": "rectangle"
+  },
+  {
+   "do": "click",
+   "at": [
+    880,
+    620
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    920,
+    720
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form",
+   "undo_label": "Rectangle"
+  },
+  {
+   "do": "screenshot",
+   "name": "08-rectangle-first-click-converts"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
  ]
 }

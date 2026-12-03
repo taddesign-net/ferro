@@ -1,162 +1,758 @@
 {
  "steps": [
-  {"do": "open", "path": "fixtures/house.fro"},
-  {"do": "wait_idle"},
-  {"do": "assert", "element_count": 17, "undo_label": "", "redo_label": ""},
-  {"do": "click", "at": [760, 415]},
-  {"do": "wait_idle"},
-  {"do": "assert", "selection_count": 1},
-  {"do": "click_registry", "id": "move"},
-  {"do": "assert", "tool_active": "move"},
-  {"do": "click", "at": [760, 415]},
-  {"do": "move", "at": [840, 340]},
-  {"do": "click", "at": [900, 300]},
-  {"do": "wait_frames", "n": 5},
-  {"do": "screenshot", "name": "19.1-a-move-ghost-waits"},
-  {"do": "assert", "undo_label": "", "element_count": 17, "tool_active": "move"},
-  {"do": "key", "name": "Escape"},
-  {"do": "move", "at": [820, 380]},
-  {"do": "wait_frames", "n": 5},
-  {"do": "screenshot", "name": "19.1-b-esc-ghost-follows-cursor"},
-  {"do": "assert", "undo_label": "", "tool_active": "move"},
-  {"do": "click", "at": [900, 300]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "assert", "undo_label": ""},
-  {"do": "text", "text": "fe"},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": "", "selection_count": 1, "element_count": 17},
-  {"do": "screenshot", "name": "19.1-c-fe-moved"},
-  {"do": "key", "name": "z", "mods": ["cmd"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "", "redo_label": "Move"},
-  {"do": "screenshot", "name": "19.1-d-one-undo-step"},
-  {"do": "key", "name": "z", "mods": ["cmd", "shift"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": ""},
-  {"do": "click_registry", "id": "move"},
-  {"do": "click", "at": [900, 300]},
-  {"do": "move", "at": [1000, 300]},
-  {"do": "text", "text": "1000\n"},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": "", "element_count": 17},
-  {"do": "screenshot", "name": "19.1-e-typed-value-commits"},
-  {"do": "key", "name": "Escape"},
-  {"do": "key", "name": "Escape"},
-  {"do": "key", "name": "z", "mods": ["ctrl"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": "Move"},
-  {"do": "screenshot", "name": "19.3-a-ctrl-z-undoes-one"},
-  {"do": "key", "name": "z", "mods": ["cmd"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "", "redo_label": "Move"},
-  {"do": "screenshot", "name": "19.3-b-cmd-z-undoes-one"},
-  {"do": "key", "name": "z", "mods": ["ctrl", "shift"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": "Move"},
-  {"do": "key", "name": "y", "mods": ["ctrl"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": ""},
-  {"do": "screenshot", "name": "19.3-c-redone"},
-  {"do": "key", "name": "z", "mods": ["cmd"]},
-  {"do": "key", "name": "z", "mods": ["cmd"]},
-  {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "", "redo_label": "Move"},
-  {"do": "key", "name": "Escape"},
-  {"do": "key", "name": "Escape"},
-  {"do": "click_registry", "id": "tab:architecture"},
-  {"do": "click_registry", "id": "walls"},
-  {"do": "assert", "tool_active": "wall"},
-  {"do": "click", "at": [330, 640]},
-  {"do": "click", "at": [420, 770]},
-  {"do": "move", "at": [560, 840]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "screenshot", "name": "19.2-a-two-segments-drawing"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "element_count": 17, "undo_label": ""},
-  {"do": "screenshot", "name": "19.2-b-esc-nothing-drawn"},
-  {"do": "click_registry", "id": "tab:architecture"},
-  {"do": "click_registry", "id": "walls"},
-  {"do": "click", "at": [330, 640]},
-  {"do": "click", "at": [420, 770]},
-  {"do": "click", "at": [560, 840]},
-  {"do": "move", "at": [600, 700]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "text", "text": "fe"},
-  {"do": "wait_idle"},
-  {"do": "assert", "element_count": 19},
-  {"do": "screenshot", "name": "19.2-c-fe-walls-drawn"},
-  {"do": "key", "name": "Escape"},
-  {"do": "key", "name": "Escape"},
-  {"do": "double_click", "at": [760, 415]},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "click_registry", "id": "push_pull"},
-  {"do": "move", "at": [620, 400]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "click", "at": [620, 400]},
-  {"do": "move", "at": [620, 340]},
-  {"do": "text", "text": "800\n"},
-  {"do": "wait_idle"},
-  {"do": "screenshot", "name": "19.2-d-pushed-in-edit-mode"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none", "element_count": 19},
-  {"do": "screenshot", "name": "19.2-e-esc-push-undone"},
-  {"do": "double_click", "at": [760, 415]},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "click_registry", "id": "push_pull"},
-  {"do": "move", "at": [620, 400]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "click", "at": [620, 400]},
-  {"do": "move", "at": [620, 340]},
-  {"do": "text", "text": "800\n"},
-  {"do": "wait_idle"},
-  {"do": "key", "name": "Enter"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none", "element_count": 19},
-  {"do": "screenshot", "name": "19.2-f-enter-push-kept"},
-  {"do": "key", "name": "Escape"},
-  {"do": "key", "name": "Escape"},
-  {"do": "double_click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "screenshot", "name": "19.4-a-wall-double-clicked"},
-  {"do": "click_registry", "id": "push_pull"},
-  {"do": "assert", "tool_active": "push_pull"},
-  {"do": "move", "at": [600, 500]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "form"},
-  {"do": "move", "at": [560, 530]},
-  {"do": "wait_frames", "n": 5},
-  {"do": "screenshot", "name": "19.4-b-converted-to-direct-banner"},
-  {"do": "text", "text": "300\n"},
-  {"do": "wait_idle"},
-  {"do": "wait_frames", "n": 5},
-  {"do": "screenshot", "name": "19.4-c-face-moved"},
-  {"do": "key", "name": "z", "mods": ["ctrl"]},
-  {"do": "wait_idle"},
-  {"do": "key", "name": "z", "mods": ["ctrl"]},
-  {"do": "wait_idle"},
-  {"do": "wait_frames", "n": 5},
-  {"do": "screenshot", "name": "19.4-d-two-undos-parametric-again"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "key", "name": "Escape"},
-  {"do": "wait_idle"},
-  {"do": "assert", "edit_state": "none"},
-  {"do": "screenshot", "name": "19.4-e-after-leaving-edit"},
-  {"do": "click", "at": [38, 187]},
-  {"do": "wait_frames", "n": 3},
-  {"do": "click", "at": [600, 500]},
-  {"do": "wait_idle"},
-  {"do": "assert", "selection_count": 1},
-  {"do": "screenshot", "name": "19.4-f-wall-properties-parametric"},
-  {"do": "assert", "no_panic": true},
-  {"do": "quit"}
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 17,
+   "undo_label": "",
+   "redo_label": ""
+  },
+  {
+   "do": "click",
+   "at": [
+    620,
+    405
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "assert",
+   "tool_active": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    620,
+    405
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    840,
+    340
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    900,
+    300
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "19.1-a-move-ghost-waits"
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "element_count": 17,
+   "tool_active": "move"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "move",
+   "at": [
+    820,
+    380
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "19.1-b-esc-ghost-follows-cursor"
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "tool_active": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    900,
+    300
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "undo_label": ""
+  },
+  {
+   "do": "text",
+   "text": "fe"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "redo_label": "",
+   "selection_count": 1,
+   "element_count": 17
+  },
+  {
+   "do": "screenshot",
+   "name": "19.1-c-fe-moved"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "redo_label": "Move"
+  },
+  {
+   "do": "screenshot",
+   "name": "19.1-d-one-undo-step"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd",
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "redo_label": ""
+  },
+  {
+   "do": "click_registry",
+   "id": "move"
+  },
+  {
+   "do": "click",
+   "at": [
+    900,
+    300
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    1000,
+    300
+   ]
+  },
+  {
+   "do": "text",
+   "text": "1000\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "redo_label": "",
+   "element_count": 17
+  },
+  {
+   "do": "screenshot",
+   "name": "19.1-e-typed-value-commits"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "ctrl"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "redo_label": "Move"
+  },
+  {
+   "do": "screenshot",
+   "name": "19.3-a-ctrl-z-undoes-one"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "redo_label": "Move"
+  },
+  {
+   "do": "screenshot",
+   "name": "19.3-b-cmd-z-undoes-one"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "ctrl",
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "redo_label": "Move"
+  },
+  {
+   "do": "key",
+   "name": "y",
+   "mods": [
+    "ctrl"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move",
+   "redo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "19.3-c-redone"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "",
+   "redo_label": "Move"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "click",
+   "at": [
+    330,
+    640
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    420,
+    770
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    560,
+    840
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "19.2-a-two-segments-drawing"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 17,
+   "undo_label": ""
+  },
+  {
+   "do": "screenshot",
+   "name": "19.2-b-esc-nothing-drawn"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "click",
+   "at": [
+    330,
+    640
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    420,
+    770
+   ]
+  },
+  {
+   "do": "click",
+   "at": [
+    560,
+    840
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    600,
+    700
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "text",
+   "text": "fe"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 19
+  },
+  {
+   "do": "screenshot",
+   "name": "19.2-c-fe-walls-drawn"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    620,
+    405
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    620,
+    400
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    620,
+    400
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    620,
+    340
+   ]
+  },
+  {
+   "do": "text",
+   "text": "800\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "19.2-d-pushed-in-edit-mode"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none",
+   "element_count": 19
+  },
+  {
+   "do": "screenshot",
+   "name": "19.2-e-esc-push-undone"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    620,
+    405
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    620,
+    400
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    620,
+    400
+   ]
+  },
+  {
+   "do": "move",
+   "at": [
+    620,
+    340
+   ]
+  },
+  {
+   "do": "text",
+   "text": "800\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Space"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify",
+   "edit_state": "form"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none",
+   "element_count": 19
+  },
+  {
+   "do": "screenshot",
+   "name": "19.2-f-enter-push-kept"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "double_click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "screenshot",
+   "name": "19.4-a-wall-double-clicked"
+  },
+  {
+   "do": "click_registry",
+   "id": "push_pull"
+  },
+  {
+   "do": "assert",
+   "tool_active": "push_pull"
+  },
+  {
+   "do": "move",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "form"
+  },
+  {
+   "do": "move",
+   "at": [
+    560,
+    530
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "19.4-b-converted-to-direct-banner"
+  },
+  {
+   "do": "text",
+   "text": "300\n"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "19.4-c-face-moved"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "ctrl"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "ctrl"
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "19.4-d-two-undos-parametric-again"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "edit_state": "none"
+  },
+  {
+   "do": "screenshot",
+   "name": "19.4-e-after-leaving-edit"
+  },
+  {
+   "do": "click",
+   "at": [
+    38,
+    187
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": [
+    600,
+    500
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "19.4-f-wall-properties-parametric"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
  ]
 }
