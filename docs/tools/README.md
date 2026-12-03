@@ -102,7 +102,12 @@ only that tool's gaps and links the row; it never re-lists the methods.
   section or a tape result) unless its *Chain* / *Multiple* option is
   ticked (`ToolKind::repeats`). Esc, right-click → *Cancel*, the Options
   Bar's *Cancel* and the Ribbon's *Modify* call `end_command`; a second
-  Esc clears the selection.
+  Esc clears the selection. Ending a Tool Strip drawing tool outside
+  editing also drops the selection its commits made, so one Esc after a
+  commit is enough to start a drawing tool again (they start only with
+  nothing selected; M7-24.24). A Ribbon or Tool Strip click on the running
+  tool's own button restarts it at its first pick (`restart_tool`); it
+  never ends it.
 - **Finish / Cancel** (ADR 0012 amendment 2): Finish (`FE`, the Ribbon's
   *Mode* group, the Options Bar's *Finish*; `FerroApp::finish_current`)
   and Enter confirm a waiting ghost, finish a chain, end the command
