@@ -1,6 +1,6 @@
 # Chamfer Edges
 
-**Tool:** `ChamferEdges` · Ribbon: Modify › Geometry and Massing & Site › Solid · key `EC` · registry `chamfer_edges`
+**Tool:** `ChamferEdges` · Ribbon: Modify › Geometry · key `EC` · registry `chamfer_edges`
 **Spec:** ADR 0030 amendment 3 (M7-24.11.4)
 **Command:** `chamfer_edges {element, edges, distance}`, one per use
 

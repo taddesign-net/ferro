@@ -267,6 +267,7 @@ impl Icon {
             ToolKind::OuterShell => Icon::Unite,
             ToolKind::IntersectFaces => Icon::IntersectFaces,
             ToolKind::ChamferEdges => Icon::EdgeChamfer,
+            ToolKind::FilletEdges => Icon::EdgeFillet,
             ToolKind::Trim => Icon::Subtract,
             ToolKind::Split => Icon::Split,
             ToolKind::CutGeometry => Icon::Cut,

@@ -1470,13 +1470,14 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
-        id: "fillet_edges",
-        label: "Fillet Edges",
-        icon: Icon::EdgeFillet,
         tip: "Round solid edges to a radius",
         mcp: &["fillet_edges"],
-        run: Pending("The Fillet Edges tool is coming; AI agents can already run fillet_edges"),
-        ..E
+        ..tool(
+            "fillet_edges",
+            "Fillet Edges",
+            Icon::EdgeFillet,
+            Target::FilletEdges,
+        )
     },
     RegistryEntry {
         tip: "Cut one element with another; the cutter stays",

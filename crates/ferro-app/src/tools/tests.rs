@@ -1117,3 +1117,48 @@ fn chamfer_edges_tool_picks_edges_then_takes_the_typed_distance() {
         .typed("100", &ctx_at(s.doc(), &sel, on(front), false))
         .is_err());
 }
+
+#[test]
+fn fillet_edges_tool_shares_the_edge_pick_and_takes_the_typed_radius() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Fillet"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let args =
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+    let out = s
+        .execute(
+            AnyCommand::from_tool("create_box", &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap();
+    let e: ElementId = serde_json::from_value(out.output["element"].clone()).unwrap();
+    let sel = HashSet::new();
+    let mut t = ToolState::new(ToolKind::FilletEdges);
+    assert!(t.hint().contains("round"));
+    let on = snap(Point3::new(500.0, 0.0, 1000.0), SnapKind::OnEdge, Some(e));
+    let c = ctx_at(s.doc(), &sel, on, false);
+    assert!(matches!(t.click(&c, false), ToolEvent::None));
+    assert!(t.hint().contains("radius"));
+    let ToolEvent::Commit(cmd) = t.typed("100", &c).expect("typed") else {
+        panic!("no command")
+    };
+    match &cmd {
+        AnyCommand::FilletEdges(f) => {
+            assert_eq!(f.element, e);
+            assert_eq!(f.edges.len(), 1);
+            assert!((f.radius.mm() - 100.0).abs() < 1e-9);
+        }
+        other => panic!("{other:?}"),
+    }
+    s.execute(cmd, &ExecContext::user()).expect("fillets");
+    let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+    b.validate_solid().expect("solid");
+    // A quarter round of 100 mm takes (1 - pi/4) * 100^2 * 1000 mm3.
+    let cut = (1.0 - std::f64::consts::FRAC_PI_4) * 1e4 * 1000.0;
+    assert!(
+        (b.volume() - (1e9 - cut)).abs() < 0.01 * cut,
+        "{}",
+        b.volume()
+    );
+    assert_eq!(s.undo_name(), Some("fillet_edges"));
+}

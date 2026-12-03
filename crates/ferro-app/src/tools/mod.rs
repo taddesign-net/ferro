@@ -230,6 +230,7 @@ pub enum ToolKind {
     OuterShell,
     IntersectFaces,
     ChamferEdges,
+    FilletEdges,
     /// Trim (SketchUp): subtract the second Form from the first and keep it.
     Trim,
     /// Split (SketchUp): two Forms into their differences and their overlap.
@@ -281,7 +282,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 66] = [
+    pub const ALL: [ToolKind; 67] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -312,6 +313,7 @@ impl ToolKind {
         ToolKind::OuterShell,
         ToolKind::IntersectFaces,
         ToolKind::ChamferEdges,
+        ToolKind::FilletEdges,
         ToolKind::Trim,
         ToolKind::Split,
         ToolKind::CutGeometry,
@@ -438,6 +440,7 @@ impl ToolKind {
             ToolKind::OuterShell => "Outer Shell",
             ToolKind::IntersectFaces => "Intersect Faces",
             ToolKind::ChamferEdges => "Chamfer Edges",
+            ToolKind::FilletEdges => "Fillet Edges",
             ToolKind::Trim => "Trim",
             ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
@@ -1381,7 +1384,9 @@ impl ToolState {
                     }
                 }
             }
-            ToolKind::ChamferEdges => v.extend(edges::marks(ctx, self.edge_pick.as_ref())),
+            ToolKind::ChamferEdges | ToolKind::FilletEdges => {
+                v.extend(edges::marks(ctx, self.edge_pick.as_ref()))
+            }
             ToolKind::Mirror => {
                 if let Some((a, b, _)) = self.mirror_set {
                     v.push((RefMark::Edge(a, b), true));
@@ -2156,7 +2161,7 @@ impl ToolState {
         match self.kind {
             ToolKind::Rectangle if self.rotated() => "Length",
             ToolKind::Rectangle => "Dimensions",
-            ToolKind::Circle => "Radius",
+            ToolKind::Circle | ToolKind::FilletEdges => "Radius",
             ToolKind::Polygon if self.regular().is_some() => "Radius",
             ToolKind::Tape => "Length",
             ToolKind::Section => "Depth",
@@ -2253,6 +2258,8 @@ impl ToolState {
             ToolKind::IntersectFaces => "Click the other Form: the lines where their faces cross are imprinted on both; no volume changes.",
             ToolKind::ChamferEdges if self.edge_pick.is_none() => "Click the edges to chamfer (a face picks all its edges); click one again to drop it.",
             ToolKind::ChamferEdges => "Type the chamfer distance and press Enter, or click more edges.",
+            ToolKind::FilletEdges if self.edge_pick.is_none() => "Click the edges to round (a face picks all its edges); click one again to drop it.",
+            ToolKind::FilletEdges => "Type the fillet radius and press Enter, or click more edges.",
             ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
             ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
@@ -2439,7 +2446,7 @@ impl ToolState {
                 Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
                 None => ToolEvent::None,
             },
-            ToolKind::ChamferEdges => {
+            ToolKind::ChamferEdges | ToolKind::FilletEdges => {
                 if let Some(e) = s.element.filter(|e| is_form(ctx.doc, *e)) {
                     let picks = match pick_sub(ctx.doc, e, &s) {
                         Some(p @ SubPick::Edge(_)) => edges::expanded(ctx, e, &[p]),
@@ -3405,9 +3412,11 @@ impl ToolState {
                     .into(),
                 ))
             }
-            ToolKind::ChamferEdges => {
+            k @ (ToolKind::ChamferEdges | ToolKind::FilletEdges) => {
                 let (element, edges) = self.edge_pick.take().ok_or("click the edges first")?;
-                Ok(ToolEvent::Commit(edges::chamfer(element, edges, vals[0])))
+                Ok(ToolEvent::Commit(edges::command(
+                    k, element, edges, vals[0],
+                )))
             }
             ToolKind::Offset => {
                 let o = self.offset.take().ok_or("click a face first")?;
