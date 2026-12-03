@@ -324,6 +324,53 @@ fn built_in_door_and_window_parse_and_cut_a_rectangle() {
 }
 
 #[test]
+fn built_in_door_and_window_add_a_frame_at_medium_and_a_handle_at_fine() {
+    let size = |w: f64, h: f64| {
+        let mut i = with_type("ferro.family.width", w);
+        i.type_values.insert(
+            "ferro.family.height".into(),
+            ParamValue::Quantity {
+                spec: QuantitySpec::Length,
+                value: h,
+            },
+        );
+        i
+    };
+    for (pkg, version, framed_faces, pull_faces, handle_faces) in [
+        (basic_door().expect("door"), 5, 10 + 6, 2 * 6, 2 * 8),
+        (basic_window().expect("window"), 4, 10 + 6 + 6, 0, 8),
+    ] {
+        assert_eq!(pkg.family.version, version);
+        for (w, h) in [
+            (900.0, 2100.0),
+            (60.0, 60.0),
+            (300.0, 2400.0),
+            (5000.0, 3500.0),
+        ] {
+            for (detail, faces) in [
+                (DetailLevel::Coarse, 6),
+                (DetailLevel::Medium, framed_faces + pull_faces),
+                (DetailLevel::Fine, framed_faces + handle_faces),
+            ] {
+                let what = format!("{} {w} × {h} {detail:?}", pkg.family.name);
+                let r = regenerate_family(&pkg.family, &size(w, h), detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert_eq!(r.body.face_ids().count(), faces, "{what}");
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening stays Width × Height"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn keys_and_loadable_categories() {
     assert!(valid_family_key("family.frame_width"));
     assert!(valid_family_key("ferro.family.width"));
@@ -379,6 +426,62 @@ fn family_direct_edit_maps_points_and_vectors_there_and_back() {
     }
 }
 
+/// A catalog type's values as regeneration inputs (by parameter key, mm).
+fn catalog_inputs(def: &FamilyDefinition, t: &CatalogType) -> FamilyInputs {
+    let mut i = FamilyInputs::default();
+    for (name, v) in &t.values {
+        let p = def.parameter(name).expect("catalog parameter");
+        let mm = value_of(p, v).ok().and_then(|e| e.mm()).expect("a length");
+        i.type_values.insert(
+            p.key.clone(),
+            ParamValue::Quantity {
+                spec: QuantitySpec::Length,
+                value: mm,
+            },
+        );
+    }
+    i
+}
+
+#[test]
+fn bundled_accessories_are_valid_solids_at_every_level_for_every_type() {
+    for (_, _, text) in BUILTIN_ACCESSORIES {
+        let pkg = builtin(text).expect("accessory parses");
+        let def = &pkg.family;
+        assert_eq!(def.host, FamilyHost::WorkPlane, "{}", def.name);
+        assert!(matches!(
+            def.category,
+            Category::PipeAccessories | Category::DuctAccessories
+        ));
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        crate::model::mep::fitting::validate_mep(def)
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert!(def.varies_by_detail(), "{}", def.name);
+        assert!(pkg.types.len() >= 6, "{}", def.name);
+        for t in &pkg.types {
+            let inputs = catalog_inputs(def, t);
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {} {detail:?}", def.name, t.name);
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {}: each level adds parts {faces:?}",
+                def.name,
+                t.name
+            );
+        }
+    }
+}
+
 #[test]
 fn family_direct_edit_refuses_a_family_that_is_not_direct() {
     let door = basic_door().unwrap();
@@ -388,4 +491,190 @@ fn family_direct_edit_refuses_a_family_that_is_not_direct() {
         .unwrap_err();
     assert_eq!(e.code, codes::NOT_DIRECT);
     assert_eq!(door.family.direct_face(crate::topo::FaceId(1)), None);
+}
+
+#[test]
+fn bundled_doors_and_windows_flex_all_types_and_extremes_at_every_level() {
+    for (_, _, text) in BUILTIN_DOORS_WINDOWS {
+        let pkg = builtin(text).expect("door or window parses");
+        let def = &pkg.family;
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert_eq!(def.host, FamilyHost::Wall, "{}", def.name);
+        assert!(matches!(def.category, Category::Doors | Category::Windows));
+        assert!(def.standards.is_empty(), "{}: nominal sizes", def.name);
+        let mut cases: Vec<(String, FamilyInputs)> = pkg
+            .types
+            .iter()
+            .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+            .collect();
+        let range = |n: &str| {
+            let p = def.parameter(n).expect("size parameter");
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            Some((mm(p.min.as_ref()?)?, mm(p.max.as_ref()?)?))
+        };
+        if let (Some((w0, w1)), Some((h0, h1))) = (range("Width"), range("Height")) {
+            for (w, h) in [(w0, h0), (w0, h1), (w1, h0), (w1, h1)] {
+                let mut i = with_type("ferro.family.width", w);
+                i.type_values
+                    .extend(with_type("ferro.family.height", h).type_values);
+                cases.push((format!("extreme {w} × {h}"), i));
+            }
+        }
+        for (case, inputs) in &cases {
+            let size = |k: &str| {
+                inputs.type_values.get(k).and_then(|v| match v {
+                    ParamValue::Quantity { value, .. } => Some(*value),
+                    _ => None,
+                })
+            };
+            let (w, h) = (
+                size("ferro.family.width").expect("width"),
+                size("ferro.family.height").expect("height"),
+            );
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {case} {detail:?}", def.name);
+                let r = regenerate_family(def, inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening is Width × Height"
+                );
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {case}: each level adds parts {faces:?}",
+                def.name
+            );
+        }
+    }
+}
+
+#[test]
+fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
+    let all = BUILTIN_FURNITURE
+        .iter()
+        .map(|f| (Category::Furniture, f.1))
+        .chain(BUILTIN_CASEWORK.iter().map(|f| (Category::Casework, f.1)));
+    for (category, text) in all {
+        let pkg = builtin(text).expect("bundled family parses");
+        let def = &pkg.family;
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert_eq!(def.host, FamilyHost::Level, "{}", def.name);
+        assert_eq!(def.category, category, "{}", def.name);
+        let lift = match def.parameter_by_key("family.mounting_height") {
+            Some(p) => p
+                .default
+                .as_ref()
+                .and_then(|v| value_of(p, v).ok())
+                .and_then(|e| e.mm())
+                .expect("mounting height"),
+            None => 0.0,
+        };
+        let keys = [
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ];
+        let range = |key: &str| {
+            let p = def.parameter_by_key(key).expect("size parameter");
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            let default = p.default.as_ref().and_then(mm).expect("default");
+            (
+                default,
+                mm(p.min.as_ref().expect("min")).expect("min"),
+                mm(p.max.as_ref().expect("max")).expect("max"),
+            )
+        };
+        let ranges: Vec<_> = keys.iter().map(|k| range(k)).collect();
+        let mut cases: Vec<(String, FamilyInputs)> = pkg
+            .types
+            .iter()
+            .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+            .collect();
+        for corner in 0..8 {
+            let mut i = FamilyInputs::default();
+            for (k, key) in keys.iter().enumerate() {
+                let (_, lo, hi) = ranges[k];
+                let v = if corner >> k & 1 == 0 { lo } else { hi };
+                i.type_values.extend(with_type(key, v).type_values);
+            }
+            cases.push((format!("extreme {corner:03b}"), i));
+        }
+        for (case, inputs) in &cases {
+            let size = |k: usize| match inputs.type_values.get(keys[k]) {
+                Some(ParamValue::Quantity { value, .. }) => *value,
+                _ => ranges[k].0,
+            };
+            let (w, d, h) = (size(0), size(1), size(2));
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {case} {detail:?}", def.name);
+                let r = regenerate_family(def, inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                if detail == DetailLevel::Medium {
+                    let b = r.body.bounding_box().expect("bounds");
+                    let ok = |a: f64, b: f64| tol::eq_len(a, b);
+                    assert!(
+                        ok(b.min.x, -w / 2.0)
+                            && ok(b.max.x, w / 2.0)
+                            && ok(b.min.y, 0.0)
+                            && ok(b.max.y, d)
+                            && ok(b.min.z, lift)
+                            && ok(b.max.z, lift + h),
+                        "{what}: back at y = 0, Width × Depth × Height: {b:?}"
+                    );
+                }
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {case}: each level adds parts {faces:?}",
+                def.name
+            );
+        }
+    }
+}
+
+#[test]
+fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
+    for name in ["base_cabinet", "wall_cabinet"] {
+        let text = BUILTIN_CASEWORK
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("bundled")
+            .1;
+        let def = builtin(text).expect("casework parses").family;
+        let faces = |w: f64| {
+            regenerate_family(
+                &def,
+                &with_type("ferro.family.width", w),
+                DetailLevel::Medium,
+                None,
+            )
+            .unwrap_or_else(|e| panic!("{name} {w}: {e:?}"))
+            .body
+            .face_ids()
+            .count()
+        };
+        assert_eq!(
+            faces(599.0) + 6,
+            faces(600.0),
+            "{name}: a second door at 600"
+        );
+        assert_eq!(faces(300.0), faces(599.0), "{name}: one door below 600");
+        assert_eq!(faces(600.0), faces(1200.0), "{name}: two doors from 600");
+    }
 }

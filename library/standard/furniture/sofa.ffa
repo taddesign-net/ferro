@@ -1,0 +1,276 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "dbb605ab-d544-83af-bbd6-89d69454cade",
+    "name": "Sofa",
+    "category": "furniture",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 2100.0,
+        "min": 1200.0,
+        "max": 3000.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 850.0,
+        "min": 700.0,
+        "max": 1100.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 850.0,
+        "min": 700.0,
+        "max": 1000.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "arm_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            0.0
+          ],
+          [
+            "-Width / 2 + 150mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "600mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "arm_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "Width / 2 - 150mm",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "Width / 2 - 150mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "600mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "200mm"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "200mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "seat",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "201mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "201mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "400mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "cushion_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "201mm"
+          ],
+          [
+            "-1mm",
+            "201mm"
+          ],
+          [
+            "-1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 150mm + 1mm",
+            "Depth"
+          ]
+        ],
+        "start": "401mm",
+        "end": "480mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "cushion_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "1mm",
+            "201mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "201mm"
+          ],
+          [
+            "Width / 2 - 150mm - 1mm",
+            "Depth"
+          ],
+          [
+            "1mm",
+            "Depth"
+          ]
+        ],
+        "start": "401mm",
+        "end": "480mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "1500 × 850",
+      "values": {
+        "Depth": 850.0,
+        "Width": 1500.0
+      }
+    },
+    {
+      "name": "2100 × 850",
+      "values": {
+        "Depth": 850.0,
+        "Width": 2100.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAEG0lEQVR42u3czY3zIBAG4O0sN4rIPadItBBpJQrgkg5SQ457ShmphY3jOP7DwOAZDGbGh0/6pN34fTaxYUz4+eHi4uLi4uLi4uLi4iIucRAXcag3/J8wJyPM699DpeFv5vE6VF0I77f9N3x3VIIw/stPj90j2P7yVSGIy9n4Cb4Ilx0CaPM0OhzB7AyhBXjWi9AD9AiqJoQxQIcg6kGYA1SGYAeoBqEZBSwB7ByhG/+dnAA7RRgOfpUXIBzh1s4jL8WEfwQD7ATBNu0JBygcYWnOBwNojrs5l4bgmvDCAQpD8M/2zxEAhSD4wx9fh44EgCMk7SiEhP81VyNXAYAR0rRV2vDKMWRpw19RADJDgITHAxgi3LZDgIbHBegRTlsgxITHB9gIITb89fW/RyPQCZIiuMK3L+AOrz7zuCIR4sPLT/jxZHYbhMihUtPKiA1v/8ktELozPcIA8MOPfzoNwvBMJRBgIcS68PTvhP7Jw/RMwQDzkRdO+DQfh+aQk+EYEGA8/MQNT48gbOcIBxiKYoenRUAEaNtUkiQ8HUICABn0oBOCgHl3IAbADo9/iyQEoAqPi0AEQB0eD4EAIFX4HkG826n3PADShu/uC+2FMQaBAADjdgcLP/w4QBGsAH8rAHRgUxI3/CMaQVj6EqBny3OA8M4sbvg4BGEdrKnwvoAdgA5BAR6JhiCIxZFqYHNkCjB+UVwEBbzChCAI5zC9fUUgQPOiGtyjxw4f9k5wXbS7eS0QQH9/rQY3JXHD+xBCwjfz2giAJyKCQrmxThFCw1/jATAQFOqookOAhF8JsAZBBS2UhR4nb/j5dH4lQAyCIhlQq4jwSAAQBLrwS7/VFR4RwI9wyzA8MsASgv6Mv/MLTwBgR3gSAGCEJwKwIYiVgyWa8IQAUwSB1lJRnvsLJDwxQD970Eag9JWwwycA6O8F51XNtfaNjR0+EUCPoKMQ6MInBIhHoAyfGGCIcA/+At3SABcj/AYAw2vCPWj2bluhgBV+IwAYwnSFAmb4IIDhSWqCtZ4+hPkKBbzwIQDv5XHdSWqitZ4uBOF50EEMMEbQBMtYfAgZAPQIggTAjZAJwPzjkA4hG4BtEDIDSI+QIUBahEwBPggXWgSd10VweTk1HcIzfwBqhCIAKBGKAaBCKAqAAqE4AGyEIgH6L9vozAF+6QCwEOgAPovmqL9uvxaBBiBReAwEfIDE4dci4AJsFH4NAh7AxuFjEXAAZF67T0EQ1gPIPLfeajsKmhhA5r3vWAhCPIAsY9M1H0IcgCxr2z0XAhxAlrnx4hICDEAWvuukBSEcQO5j89UO4Q4CkPvag3jYdPcDyH3uR94huAHkvneknz9+EfWEtyOIusLPEUR94acrFKoMP3oaWWt4Li4uLi4uLi4uLi7S+gc0CUwugcMr+wAAAABJRU5ErkJggg=="
+}

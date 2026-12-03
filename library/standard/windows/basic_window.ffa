@@ -8,7 +8,7 @@
     "category": "windows",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 4,
     "parameters": [
       {
         "name": "Width",
@@ -102,6 +102,102 @@
         "normal": "z",
         "from": "top",
         "value": "-Inset"
+      },
+      {
+        "name": "frame_left",
+        "normal": "x",
+        "from": "left",
+        "value": "min(50mm, Width / 4, Height / 4)"
+      },
+      {
+        "name": "frame_right",
+        "normal": "x",
+        "from": "right",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "frame_head",
+        "normal": "z",
+        "from": "top",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "frame_sill",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "min(50mm, Width / 4, Height / 4)"
+      },
+      {
+        "name": "rail_left",
+        "normal": "x",
+        "from": "frame_left",
+        "value": "min(1mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "rail_right",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "-(min(1mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "glass_left",
+        "normal": "x",
+        "from": "frame_left",
+        "value": "min(3mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "glass_right",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "glass_bottom",
+        "normal": "z",
+        "from": "frame_sill",
+        "value": "min(3mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "glass_top",
+        "normal": "z",
+        "from": "frame_head",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "handle_x_outer",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "(min(50mm, Width / 4, Height / 4)) * 3 / 4"
+      },
+      {
+        "name": "handle_x_neck",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "(min(50mm, Width / 4, Height / 4)) / 4"
+      },
+      {
+        "name": "handle_x_end",
+        "normal": "x",
+        "from": "handle_x_neck",
+        "value": "-min(100mm, Width / 4)"
+      },
+      {
+        "name": "handle_rose",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-36mm"
+      },
+      {
+        "name": "handle_lever",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-75mm"
+      },
+      {
+        "name": "handle_out",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-95mm"
       }
     ],
     "forms": [
@@ -128,7 +224,149 @@
           ]
         ],
         "start": "-[Pane thickness] / 2",
-        "end": "[Pane thickness] / 2"
+        "end": "[Pane thickness] / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "top"
+          ],
+          [
+            "left",
+            "top"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "sill_rail",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "rail_left",
+            "ref_level"
+          ],
+          [
+            "rail_right",
+            "ref_level"
+          ],
+          [
+            "rail_right",
+            "frame_sill"
+          ],
+          [
+            "rail_left",
+            "frame_sill"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "glass_left",
+            "glass_bottom"
+          ],
+          [
+            "glass_right",
+            "glass_bottom"
+          ],
+          [
+            "glass_right",
+            "glass_top"
+          ],
+          [
+            "glass_left",
+            "glass_top"
+          ]
+        ],
+        "start": "-4mm",
+        "end": "4mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_lever"
+          ]
+        ],
+        "start": "Height / 2 - min(10mm, Height / 40)",
+        "end": "Height / 2 + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
       }
     ],
     "host_cut": {
@@ -146,6 +384,42 @@
         "Height": 1200.0,
         "Width": 1200.0
       }
+    },
+    {
+      "name": "600 × 600",
+      "values": {
+        "Height": 600.0,
+        "Width": 600.0
+      }
+    },
+    {
+      "name": "1200 × 1500",
+      "values": {
+        "Height": 1500.0,
+        "Width": 1200.0
+      }
+    },
+    {
+      "name": "1400 × 1600",
+      "values": {
+        "Height": 1600.0,
+        "Width": 1400.0
+      }
+    },
+    {
+      "name": "1800 × 1600",
+      "values": {
+        "Height": 1600.0,
+        "Width": 1800.0
+      }
+    },
+    {
+      "name": "2400 × 1800",
+      "values": {
+        "Height": 1800.0,
+        "Width": 2400.0
+      }
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACi0lEQVR42u3dvY2DMBwF8GxG5yGup0K6FZAiZQA3t0FmoKTKGMziAwzhw0AIMY7t954ViVTo/xMGbIG5XBiGYRiGORqRCCVy1OLzunh1U6mCRGjKT9WjbXdEBJFnqiG4TRFKkcAASFUpqXQ3AETQABUuQn8EFKgIGqApGxShB7i2ZWd4CD3AX/0rVIaHMAZoyoZDmAOYCPpfj/Cot6JCWAKAQlgDgEHYAoBAeAUQPcIegOFWeY5wnyLkUQMsI6RThPAG0+8BRIjwPkBkCMcAIkI4DhAJwmcAESB8DjAMmmSICHYATAQ5QfB4vtkewByhCgPBLkCACPYBAkM4ByAghPMA9iJ8eRx5LsAyglezjOcD6LIzXxHcAAw3SMsIXzwjuANYQ2iK/6kbBMAywrXe+y8OwByh2TccgEYQ7RgSFqDq9kgAAhCAAAQgAAEIQAACEIAABCAAAQhAAAIQgAAEIAABCEAAAhCAAARwC1CgA0gCEODUNn6zABJAdK1H0HsEBNAI2XMb6BwgJwiAACZChnkV6BEKXgYJ4AvAte2PwACie79PogLo9QBukxsVEICsfWx5WBTBHYIfAIkoxXMo7BbBC4COoTSXxzgfwSMA3RnMt8DTUxE8A3CP4CHAGoJectU2gqcA7hA8BnCD4DnA+QgBAPQI8+Ux7CAEAmAiSEsIAQHMESorCIEB2EcIEMAuQqAA9hACBrCDEDhAh1DOEdLdCBEADDMK80UR9iBEAnAcISKANQQ9rbKGEBnANsLSfHOEAO8hRAowRig2ESIGGBCyDYTIAUyE6XyzRAB4hQABsI4ABLCGUCABmAhgR4CJAAowHkz3XeAX90t3z6cFob92mFwYhmEYhjmaf6uPgbvzQF9KAAAAAElFTkSuQmCC"
 }

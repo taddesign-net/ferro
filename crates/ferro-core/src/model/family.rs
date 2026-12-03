@@ -531,6 +531,14 @@ pub struct FamilyPackage {
 }
 
 impl FamilyDefinition {
+    /// Whether some form shows at only some detail levels.
+    pub fn varies_by_detail(&self) -> bool {
+        let levels = [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine];
+        self.forms
+            .iter()
+            .any(|f| !f.detail.is_empty() && levels.iter().any(|d| !f.detail.contains(d)))
+    }
+
     /// The parameter with this name.
     pub fn parameter(&self, name: &str) -> Option<&FamilyParameter> {
         self.parameters.iter().find(|p| p.name == name)
@@ -2047,6 +2055,119 @@ pub const BASIC_DOOR_FFA: &str = include_str!("../../../../library/standard/door
 /// `library/standard/windows/basic_window.ffa`.
 pub const BASIC_WINDOW_FFA: &str =
     include_str!("../../../../library/standard/windows/basic_window.ffa");
+
+/// The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
+/// of `library/standard/<folder>/<name>.ffa`.
+pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
+    ("doors", "basic_door", BASIC_DOOR_FFA),
+    (
+        "doors",
+        "double_swing_door",
+        include_str!("../../../../library/standard/doors/double_swing_door.ffa"),
+    ),
+    (
+        "doors",
+        "sliding_door",
+        include_str!("../../../../library/standard/doors/sliding_door.ffa"),
+    ),
+    ("windows", "basic_window", BASIC_WINDOW_FFA),
+    (
+        "windows",
+        "fixed_window",
+        include_str!("../../../../library/standard/windows/fixed_window.ffa"),
+    ),
+    (
+        "windows",
+        "casement_window",
+        include_str!("../../../../library/standard/windows/casement_window.ffa"),
+    ),
+    (
+        "windows",
+        "sliding_window",
+        include_str!("../../../../library/standard/windows/sliding_window.ffa"),
+    ),
+];
+
+/// The bundled furniture compiled in, as `(name, .ffa text)` of
+/// `library/standard/furniture/<name>.ffa`.
+pub const BUILTIN_FURNITURE: [(&str, &str); 6] = [
+    (
+        "bed",
+        include_str!("../../../../library/standard/furniture/bed.ffa"),
+    ),
+    (
+        "sofa",
+        include_str!("../../../../library/standard/furniture/sofa.ffa"),
+    ),
+    (
+        "dining_table",
+        include_str!("../../../../library/standard/furniture/dining_table.ffa"),
+    ),
+    (
+        "desk",
+        include_str!("../../../../library/standard/furniture/desk.ffa"),
+    ),
+    (
+        "wardrobe",
+        include_str!("../../../../library/standard/furniture/wardrobe.ffa"),
+    ),
+    (
+        "bookcase",
+        include_str!("../../../../library/standard/furniture/bookcase.ffa"),
+    ),
+];
+
+/// The bundled casework compiled in, as `(name, .ffa text)` of
+/// `library/standard/casework/<name>.ffa`.
+pub const BUILTIN_CASEWORK: [(&str, &str); 5] = [
+    (
+        "base_cabinet",
+        include_str!("../../../../library/standard/casework/base_cabinet.ffa"),
+    ),
+    (
+        "wall_cabinet",
+        include_str!("../../../../library/standard/casework/wall_cabinet.ffa"),
+    ),
+    (
+        "tall_cabinet",
+        include_str!("../../../../library/standard/casework/tall_cabinet.ffa"),
+    ),
+    (
+        "drawer_base",
+        include_str!("../../../../library/standard/casework/drawer_base.ffa"),
+    ),
+    (
+        "sink_base",
+        include_str!("../../../../library/standard/casework/sink_base.ffa"),
+    ),
+];
+
+/// The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
+/// of `library/standard/mep/<folder>/<name>.ffa`.
+pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [
+    (
+        "pipe_accessories",
+        "gate_valve",
+        include_str!("../../../../library/standard/mep/pipe_accessories/gate_valve.ffa"),
+    ),
+    (
+        "pipe_accessories",
+        "ball_valve",
+        include_str!("../../../../library/standard/mep/pipe_accessories/ball_valve.ffa"),
+    ),
+    (
+        "duct_accessories",
+        "round_volume_damper",
+        include_str!("../../../../library/standard/mep/duct_accessories/round_volume_damper.ffa"),
+    ),
+    (
+        "duct_accessories",
+        "rectangular_volume_damper",
+        include_str!(
+            "../../../../library/standard/mep/duct_accessories/rectangular_volume_damper.ffa"
+        ),
+    ),
+];
 
 /// A built-in family package parsed from its `.ffa` text; `None` only if
 /// the compiled-in text is broken (a test guards it).

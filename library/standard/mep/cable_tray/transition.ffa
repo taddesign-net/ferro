@@ -7,8 +7,8 @@
     "name": "Ferro Cable Tray Transition",
     "category": "cable_tray_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -178,5 +178,6 @@
     {
       "name": "Standard"
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACGklEQVR42u3dy3GDMBRGYXfmnTph5SJYUUCKcA1eskoZrkWBEA/IQ4ywJXR17/nZZ+Z8zuTBwz6dGGOMMcYYY4wxVXNn17qzZYDW+eHozSK49uIv3jCCa7/83d8eCN61JgHudhFmgCWCWYDxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUAfSGAf7uEvUXf7MHMMV3/ns4ugDBAMAy/nHMCMoB1uKXCE4zwKv46bjqBYiJb7TeKzzGN0Mg8Wnihy9ZyUMmmV55V8XzFRm/7Z34Rwu24+dfeG8UONHPV2SOnwGeEM5S4l3e+BBggdBW9Mp/+tPLPf37eC8OcGC8PICD42UBFIiXA1AoXgZAwfjSAL/PepeMLwkwxPfF40sBiIkvASAq/mgAcfFHAmzHX4+PPwogJr7xhc5M5AYQHZ8bYIrv5MbnBHjEx53EKngGIgfAvvjSpx4SA1QVnxqguviUAFXGpwKoNj4FQPWXKT8BUHGN9l0ANReo3wFQdXV+L4C6WxP2AGzHJ7lYJRNAZXwsgNr4GIDpxHXMvViV3pHzCsDE7Uj/AeyI76u+F2sVoN8RX/t7t64BbJ24bjS9ce0aQCfnrL0kAIXx8QBK4+MAFMdPAOEjJiGA8vj5z9wlwvLREyNvUx4ijACG4sMTmyOCsxcfIlj/iALrH1LBGGOMMcYYY0zlfgB7I7xqOkO5wwAAAABJRU5ErkJggg=="
 }

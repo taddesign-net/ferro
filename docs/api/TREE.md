@@ -2567,6 +2567,7 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - struct `CatalogType` — A named type of the type catalog with its type parameter values, keyed
 - struct `Family` — The `Family` element body: the definition and its type catalog, so a
 - struct `FamilyPackage` — A family and its catalog as one value: the `load_family` argument and
+- fn `FamilyDefinition::varies_by_detail` — Whether some form shows at only some detail levels.
 - fn `FamilyDefinition::parameter` — The parameter with this name.
 - fn `FamilyDefinition::parameter_by_key` — The parameter stored under this key.
 - fn `FamilyDefinition::validate` — Check the schema rules that regeneration does not: unique parameter,
@@ -2602,6 +2603,10 @@ Loadable families (ADR 0013): the `Family` body that holds a family definition, 
 - fn `make_direct` — Make a family's geometry Direct (ADR 0030 §1, family freeform editing):
 - const `BASIC_DOOR_FFA` — The built-in *Basic Door* (ADR 0013 §8), the same file as
 - const `BASIC_WINDOW_FFA` — The built-in *Basic Window*, the same file as
+- const `BUILTIN_DOORS_WINDOWS` — The bundled doors and windows compiled in, as `(folder, name, .ffa text)`
+- const `BUILTIN_FURNITURE` — The bundled furniture compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_CASEWORK` — The bundled casework compiled in, as `(name, .ffa text)` of
+- const `BUILTIN_ACCESSORIES` — The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 - fn `builtin` — A built-in family package parsed from its `.ffa` text; `None` only if
 - fn `basic_door` — The built-in Basic Door.
 - fn `basic_window` — The built-in Basic Window.
@@ -2631,6 +2636,9 @@ The `FamilyInstance` body (ADR 0013 §4): one placement of a family type (Revit 
 - fn `resolve_placement` — Resolve where an instance sits now (ADR 0013 §4). `host_body` gives the
 - struct `InstanceRegen` — Everything regeneration derives for one instance.
 - fn `regenerate_instance` — Regenerate one instance: its family body at the instance's values,
+- fn `regenerate_instance_at` — [`regenerate_instance`] at a detail level; the model keeps Fine.
+- fn `instance_body_at` — The body of instance `e` at `detail`, placed in the model, with hosts
+- fn `varies_by_detail` — Whether instance `e`'s family shows different forms at different
 - fn `hosts_any` — `true` when one of `ids` hosts a family instance by reference (face and
 - fn `is_wall_hosted` — `true` for an instance of a wall-hosted family.
 

@@ -1719,7 +1719,10 @@ mod tests {
         let user = tempfile::tempdir().unwrap();
         let mut door: Value =
             serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
-        door["family"]["version"] = json!(4);
+        let bundled = door["family"]["version"]
+            .as_u64()
+            .expect("bundled door version");
+        door["family"]["version"] = json!(bundled + 1);
         door["family"]["name"] = json!("My Door");
         std::fs::create_dir_all(user.path().join("doors")).unwrap();
         std::fs::write(user.path().join("doors/my_door.ffa"), door.to_string()).unwrap();
@@ -1731,8 +1734,15 @@ mod tests {
         let mut s = session();
         let r = list_library_families(s.doc(), &json!({"category": "doors"}), &roots).unwrap();
         let fams = r["families"].as_array().unwrap();
-        assert_eq!(fams.len(), 1, "{r}");
-        let d = &fams[0];
+        let doors = ferro_core::model::family::BUILTIN_DOORS_WINDOWS
+            .iter()
+            .filter(|(folder, _, _)| *folder == "doors")
+            .count();
+        assert_eq!(fams.len(), doors, "the user door replaces Basic Door: {r}");
+        let d = fams
+            .iter()
+            .find(|f| f["id"] == "doors/my_door")
+            .expect("the user door is listed");
         assert_eq!(
             (&d["name"], &d["source"], &d["id"], &d["update_available"]),
             (
@@ -1754,7 +1764,7 @@ mod tests {
         let d = &r["families"][0];
         assert_eq!(
             (&d["version"], &d["project_version"]),
-            (&json!(4), &json!(1))
+            (&json!(bundled + 1), &json!(bundled))
         );
         assert_eq!(d["update_available"], true);
         assert_eq!(s.doc().version(), version, "listing never reloads");
