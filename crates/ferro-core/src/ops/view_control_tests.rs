@@ -482,3 +482,164 @@ fn worksets_travel_as_uids_in_the_change_format() {
     assert_eq!(vis.len(), 1);
     assert_eq!(vis[0].workset, w);
 }
+
+#[test]
+fn the_first_workset_takes_the_datums_too() {
+    use super::scenario_common_tests::check_worksets;
+    let mut s = session();
+    let l1 = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let g = id(&run(
+        &mut s,
+        "create_grid",
+        json!({"start": {"x": 0, "y": 0, "z": 0}, "end": {"x": 0, "y": 10_000, "z": 0}, "name": "1"}),
+    ));
+    let before = s.doc().clone();
+    let w1 = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+    for d in [l1, g] {
+        assert_eq!(s.doc().get(d).unwrap().workset, Some(w1), "datum {d}");
+    }
+    check_worksets(s.doc()).unwrap();
+    s.undo();
+    assert_eq!(s.doc(), &before, "one undo step");
+}
+
+#[test]
+fn set_element_workset_refuses_view_annotation_and_types() {
+    let mut s = session();
+    let (_, plan) = views(&mut s);
+    let note = id(&run(
+        &mut s,
+        "create_text_note",
+        json!({"content": "A", "origin": {"x": 0, "y": 0, "z": 0}, "scope": {"view": plan}}),
+    ));
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": {"x": 0, "y": 0, "z": 0}, "end": {"x": 4000, "y": 0, "z": 0}, "height": 3000}),
+    ));
+    let wall_type = s.doc().get(wall).unwrap().type_id.expect("a wall type");
+    let w1 = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+    assert_eq!(s.doc().get(note).unwrap().workset, None, "view annotation");
+    assert_eq!(s.doc().get(wall_type).unwrap().workset, None, "type");
+    for e in [note, wall_type] {
+        fails(
+            &mut s,
+            "set_element_workset",
+            json!({"elements": [e], "workset": w1}),
+            "ferro.model.workset_not_user",
+        );
+    }
+}
+
+#[test]
+fn undo_after_delete_with_move_restores_both_worksets() {
+    use super::scenario_common_tests::check_worksets;
+    let mut s = session();
+    let (v3, _) = views(&mut s);
+    let a = cube(&mut s, 0.0);
+    let b = cube(&mut s, 2000.0);
+    let w1 = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+    let w2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
+    run(
+        &mut s,
+        "set_element_workset",
+        json!({"elements": [a, b], "workset": w2}),
+    );
+    run(
+        &mut s,
+        "set_view",
+        json!({"view": v3, "workset_visibility": [{"workset": w2, "shown": false}]}),
+    );
+    let before = s.doc().clone();
+    run(
+        &mut s,
+        "delete_workset",
+        json!({"workset": w2, "move_to": w1}),
+    );
+    assert!(s.doc().get(w2).is_none());
+    for e in [a, b] {
+        assert_eq!(s.doc().get(e).unwrap().workset, Some(w1));
+    }
+    check_worksets(s.doc()).unwrap();
+    s.undo();
+    assert_eq!(s.doc(), &before, "one undo step, byte-equal");
+    for e in [a, b] {
+        assert_eq!(s.doc().get(e).unwrap().workset, Some(w2));
+    }
+    assert!(
+        !s.doc().workset_shown_in(&view(&s, v3), w2),
+        "override back"
+    );
+    s.redo();
+    assert_eq!(s.doc().get(a).unwrap().workset, Some(w1));
+}
+
+#[test]
+fn copies_take_the_given_workset() {
+    use super::scenario_common_tests::check_worksets;
+    let mut s = session();
+    let a = cube(&mut s, 0.0);
+    let w1 = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+    let w2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
+    let before = s.doc().clone();
+    let cmd = AnyCommand::from_tool(
+        "copy_elements",
+        &json!({"elements": [a], "vector": {"x": 2000, "y": 0, "z": 0}, "count": 2}),
+    )
+    .unwrap();
+    let o = s.execute_in_workset(w2, cmd, &ExecContext::user()).unwrap();
+    let copies: Vec<ElementId> = s
+        .doc()
+        .elements()
+        .filter(|e| before.get(e.id).is_none())
+        .map(|e| e.id)
+        .collect();
+    assert_eq!(copies.len(), 2, "{:?}", o.output);
+    for c in &copies {
+        assert_eq!(s.doc().get(*c).unwrap().workset, Some(w2), "copy {c}");
+    }
+    assert_eq!(
+        s.doc().get(a).unwrap().workset,
+        Some(w1),
+        "the original stays"
+    );
+    check_worksets(s.doc()).unwrap();
+    s.undo();
+    assert_eq!(s.doc(), &before, "one undo step");
+    // A plain copy keeps the original's workset.
+    run(
+        &mut s,
+        "copy_elements",
+        json!({"elements": [a], "vector": {"x": 0, "y": 2000, "z": 0}}),
+    );
+    let c = s
+        .doc()
+        .elements()
+        .find(|e| before.get(e.id).is_none())
+        .unwrap();
+    assert_eq!(c.workset, Some(w1));
+}
+
+#[test]
+fn the_workset_invariant_fails_on_an_unassigned_element() {
+    use super::scenario_common_tests::check_worksets;
+    let mut s = session();
+    let a = cube(&mut s, 0.0);
+    let w1 = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
+    check_worksets(s.doc()).unwrap();
+    let mut doc = s.doc().clone();
+    let mut e = doc.get(a).cloned().unwrap();
+    e.workset = None;
+    doc.put(e.clone());
+    assert!(check_worksets(&doc).unwrap_err().contains("no workset"));
+    let mut v = doc.get(w1).cloned().unwrap();
+    v.workset = Some(w1);
+    e.workset = Some(w1);
+    doc.put(e);
+    doc.put(v);
+    assert!(check_worksets(&doc).is_err(), "a workset cannot take one");
+}

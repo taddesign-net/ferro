@@ -84,7 +84,9 @@ pub(super) fn min_edge(b: &Body) -> f64 {
 /// Invariants every committed document keeps: Forms are structurally
 /// valid, closed bodies are outward-facing solids, no edge is shorter than
 /// `SHORT_CURVE_TOL` (D-06 rule 3), all geometry is inside the 10 km
-/// extent (D-05) and every relationship row is valid.
+/// extent (D-05), every relationship row is valid, and in a workshared
+/// document exactly the elements that take a user workset have one
+/// (ADR 0020 §2.3).
 pub(super) fn check_document(doc: &Document) -> Result<(), String> {
     check_document_since(doc, None)
 }
@@ -94,6 +96,7 @@ pub(super) fn check_document(doc: &Document) -> Result<(), String> {
 /// the identical value, and every element check depends on the element
 /// alone. Relationship rows are always checked.
 fn check_document_since(doc: &Document, valid: Option<&Document>) -> Result<(), String> {
+    check_worksets(doc)?;
     for e in doc.elements() {
         if valid.is_some_and(|v| v.same_element(doc, e.id)) {
             continue;
@@ -104,6 +107,21 @@ fn check_document_since(doc: &Document, valid: Option<&Document>) -> Result<(), 
     for r in doc.relationships() {
         r.validate(doc)
             .map_err(|x| format!("relationship {}: {x}", r.uid))?;
+    }
+    Ok(())
+}
+
+/// Workset assignment (ADR 0020 §2.3), checked on every element: it
+/// depends on the document (workshared or not), not on the element alone.
+pub(super) fn check_worksets(doc: &Document) -> Result<(), String> {
+    use crate::model::workset::takes_user_workset;
+    let shared = doc.is_workshared();
+    for e in doc.elements() {
+        match (shared && takes_user_workset(e), e.workset) {
+            (true, None) => return Err(format!("{}: no workset", e.label())),
+            (false, Some(w)) => return Err(format!("{}: workset {w} it cannot take", e.label())),
+            _ => {}
+        }
     }
     Ok(())
 }
