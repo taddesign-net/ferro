@@ -467,7 +467,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: in the app, pick the 900 x 2200 door, hover a wall, click: one `place_family_instance`; typing `1200` picks or creates the 1200-wide type; Esc leaves
       - [ ] M7-7.3.13.1 drawing-tools: family placement tool: free grammar, Space rotate, typed angle, Tab single / along wall / array / two points, type on the fly (`1200` picks or creates the 1200-wide type) (blocked: M7-7.3.12, M7-7.13.8) · verify: families
         - accept: in the app, pick the 900 × 2200 door, hover a wall, click: one `place_family_instance`; typing `1200` picks or creates the 1200-wide type; Esc leaves
-      - [~] M7-7.3.13.2 app-ui: Library dock panel (search, categories, previews, Update available) from `list_library_families`; clicking a family starts the placement tool (blocked: M7-7.3.12) @app-ui · branch `m7/app-library-panel` (from `m7/integrate-1203` db715ad) · the click calls a placement hook that drawing-tools' M7-7.3.13.1 fills · verify: qa-release
+      - [~] M7-7.3.13.2 app-ui: Library dock panel (search, categories, previews, Update available) from `list_library_families`; clicking a family starts the placement tool (blocked: M7-7.3.12) @app-ui · branch `m7/app-library-panel` (from `m7/integrate-1203` db715ad) · the click calls a placement hook that drawing-tools' M7-7.3.13.1 fills · verify: families (owner of the library; HQ 2026-12-03, was qa-release)
     - [ ] M7-7.3.14 Family document: `new_document {kind: family, template}`, `open_document` / `save_document` of `.ffa`, family editor commands (`set_family_settings`, `*_family_parameter`, `*_family_plane`, `*_family_form`), Load into Project
       - accept: open a family, change a label, Load into Project: all instances regenerate in one transaction; open then save without edits gives a byte-identical `.ffa`
     - [ ] M7-7.3.15 Family editor UX: named dashed planes, dimension to label / New parameter, EQ glyph, padlock binding, semantic push / pull of form faces, drag a plane to flex, parameters panel and type catalog table
@@ -1242,7 +1242,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: empty text, Vietnamese text, dimension of collinear points (degenerate)
     Stable strings added: method ids `text_note.*`, `dimension.*`, `tag.*`
     ```
-  - lane → M7-7.3.13.2 app-ui: Library dock panel (blocked: M7-7.3.12; leaf under M7-7.3.13) · verify: qa-release
+  - lane → M7-7.3.13.2 app-ui: Library dock panel (blocked: M7-7.3.12; leaf under M7-7.3.13) · verify: families
   - 5c (after 5b)
   - lane → M7-7.3.13.1 drawing-tools: family placement tool (blocked: M7-7.3.12, M7-7.13.8; leaf under M7-7.3.13) · verify: families
   - [ ] M7-20.6 drawing-tools: foundation drawing methods (isolated: click and at grid intersections; wall: pick walls; slab: sketch / pick walls), their Ribbon rows become tools (app-ui reviews); tools snap to reference planes (M7-7.10.3) (blocked: M7-7.3.13.1) · verify: qa-release
