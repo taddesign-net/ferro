@@ -23,7 +23,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 ## Integration log
 
 - `m7/integrate-1204` 41aa349 (local, 2026-12-03): `scripts/ferro-check` "all checks passed (41aa349)", 1957 tests passed, 0 failed (HQ); blockers on the way fixed and verified: M7-7.12.27, M7-24.25.6; merged to `main` as 44ba981 via PR #41 (merge commit, director-approved, 2026-12-04; CI green on 41aa349)
-- next integration branch: from `main` 44ba981, taking `m7/coord-tree-audit` 0f23479 onwards (HQ 2026-12-04)
+- next integration branch: from `main` 44ba981, taking `m7/coord-tree-audit` 0f23479 onwards (HQ 2026-12-04); queued for it: qa-release 308dffc (`m7/qa-ui-green-fix`, ui-run builds a missing generated fixture)
 
 ---
 
@@ -1887,7 +1887,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - scope: `packaging/**`, `.github/**` · accept: CI artefacts contain `llama-server` and `ferro.mcpb`; installer size reported in the PR
   - [ ] M7-25.7 qa-release: clean-account end to end: install → first run downloads (2B under `FERRO_E2E_LOCAL`) → chip ready → test message OK; Claude Code and Claude Desktop connected in one click each and a tool call creates a wall; by a non-author (blocked: M7-25.2–.6)
 - [ ] **M7-26 Headless interaction layer** (director 2026-12-03): tool state machines, selection, active view, edit modes and temporary hide move out of `ferro-app` into a headless part driven by abstract input events that returns commands plus state, with no window or GPU; goals: fast `cargo test` coverage instead of ui-run (qa/ui scripts only for visuals), and AI / MCP can drive tools as a user does
-  - [ ] M7-26.1 coordinator: ADR 0038 (proposed): the glossary name (from 05-naming, no invented synonym), crate boundaries, layer direction, team ownership, and an incremental migration one tool at a time starting with Wall or Select; also decides whether HQ todo #25 (ADR 0022 amendment `Run::ToolMethod(ToolKind, key)`) folds into it · start when work resumes after the move, before #25 · review: drawing-tools, app-ui, ai-agents, viewport-render · director accepts
+  - [~] M7-26.1 @coordinator coordinator (started 2026-12-04 on HQ's go; branch `m7/coord-adr-0038-headless`): ADR 0038 (proposed): the glossary name (from 05-naming, no invented synonym), crate boundaries, layer direction, team ownership, and an incremental migration one tool at a time starting with Wall or Select; also decides whether HQ todo #25 (ADR 0022 amendment `Run::ToolMethod(ToolKind, key)`) folds into it · before #25 · review: drawing-tools, app-ui, ai-agents, viewport-render · director accepts
     - accept: ADR 0038 written with options and a recommendation, reviewed by the four teams (their points folded in or answered), glossary row proposed, leaves listed per team in the split order of the teams README; `python3 scripts/lint.py` clean
 
 
