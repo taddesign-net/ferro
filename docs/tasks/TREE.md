@@ -722,7 +722,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - plan (families, 2026-12-03): generator `scripts/gen_furniture.py`; six level-hosted families (bed, sofa, dining table, desk, wardrobe, bookcase), nominal sizes from the plan (labelled *nominal*), coarse / medium / fine; flex and place-on-floor tests; compiled in
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
       - status (families audit, 2026-12-03): NOT STARTED
-    - [ ] M7-7.12.6 Casework starter set (blocked: M7-7.7.8.1 verified; done d331c19)
+    - [~] M7-7.12.6 Casework starter set (M7-7.7.8.1 done d331c19 and verified) @families · base d331c19 (`m7/bim-casework-category`; HQ 2026-12-03), branch to follow · verify: bim-model (as M7-7.12.3–.5)
       - accept: base cabinets place along a wall (the `*n` run fill moved to M7-7.12.17, HQ 2026-12-03)
       - status (families audit, 2026-12-03): NOT STARTED
       - note (families 2026-12-03): the `*n` run fill in the accept is the placement tool's (drawing-tools), not family content; families checks only that base cabinets place along a wall
