@@ -79,6 +79,8 @@ pub enum Icon {
     EdgeChamfer,
     /// Fillet Edges: a solid edge rounded to a radius.
     EdgeFillet,
+    /// Thicken Faces: joined faces offset together, their neighbours following.
+    FaceThicken,
     Cut,
     Join,
     Unjoin,
@@ -937,6 +939,13 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
                 pen.edges(o, &ring, 1.0, ln);
             }
             pen.edges(o, &front, 1.4, md);
+        }
+        Icon::FaceThicken => {
+            let o = Pen::fit((12.0, 14.0), 12.0, 12.0, 9.0);
+            pen.block(o, [0.0; 3], [12.0, 12.0, 2.5]);
+            pen.block(o, [0.0, 0.0, 2.5], [2.5, 12.0, 9.0]);
+            let t = iso(o, [7.5, 6.0, 2.5]);
+            pen.arrow(t, (t.0, t.1 - 7.0), 2.0, 3.0, md);
         }
         Icon::Cut => {
             let o = Pen::fit((12.0, 12.0), 14.0, 7.0, 10.0);
@@ -2444,7 +2453,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 181] = [
+pub(crate) const ALL: [Icon; 182] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2481,6 +2490,7 @@ pub(crate) const ALL: [Icon; 181] = [
     Icon::IntersectFaces,
     Icon::EdgeChamfer,
     Icon::EdgeFillet,
+    Icon::FaceThicken,
     Icon::Cut,
     Icon::Join,
     Icon::Unjoin,
