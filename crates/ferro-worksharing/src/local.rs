@@ -7,7 +7,7 @@
 use crate::central::Central;
 use crate::{failure, INVALID_CENTRAL};
 use ferro_core::algo::Kernel;
-use ferro_core::model::change::{diff, Change};
+use ferro_core::model::change::{diff_results, Change};
 use ferro_core::model::{Document, Uid};
 use ferro_core::ops::{AnyCommand, ExecContext, JournalEntry, SequentialIds, Session};
 use ferro_io::LocalCopy;
@@ -101,12 +101,13 @@ pub fn create_local(
     Ok((doc, local))
 }
 
-/// This copy's unsynchronised changes: `diff(sync base, current)`.
+/// This copy's unsynchronised changes: `diff_results(sync base, current)`
+/// (derived data left out, ADR 0020 §5).
 pub fn local_changes(
     local: &LocalCopy,
     current: &Document,
 ) -> Result<Vec<Change>, ferro_core::ops::Failure> {
-    diff(&local.sync_base, current).map_err(|e| failure(e.code, e.message))
+    diff_results(&local.sync_base, current).map_err(|e| failure(e.code, e.message))
 }
 
 /// Detach the local copy at `local_path` from its central; its elements and

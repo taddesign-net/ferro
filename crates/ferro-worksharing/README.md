@@ -32,8 +32,9 @@ sync.lock               {owner, token, since} while a sync runs
   just then is moved aside; the exclusive seq claim still keeps two syncs
   from publishing the same seq, and a guard that lost its lock is refused
   on write (`central_busy`).
-- Claims are kept after publishing; compaction (M7-15.2.4) clears the
-  claims of archived seqs.
+- Claims are kept after publishing. Compaction writes a new base and
+  keeps every older base, claim and change set in place; moving them to
+  `archive/` is the explicit `compact_central`.
 - Ownership key file stems write `/` as `+`: `workset/standards` is
   `locks/workset+standards.json`; an element or relationship row is
   `locks/<uid>.json`.
@@ -44,7 +45,32 @@ sync.lock               {owner, token, since} while a sync runs
   `CloudStorage`) or by a root marker (`.dropbox`, `.dropbox.cache`). A
   probe also checks that a second exclusive create fails.
 
+## Synchronize and reload (ADR 0020 §4.4, §4.5, §4.8)
+
+- `synchronize_central` takes `sync.lock`, applies the change sets after
+  the copy's seq to its sync base (one `apply_changes` each, regenerated
+  with the session's kernel), then merges: the others' changes go on top
+  of the current model, so a pulled delete that breaks an option layer
+  warns `ferro.model.option_layer_stale`. My changes are
+  `diff_results(sync base, current)` (no derived data).
+- Conflicts are `change::conflicts(mine, theirs)` paths. Each needs a
+  resolution, `Side::Mine` or `Side::Theirs`; otherwise the sync stops with
+  `ferro.worksharing.sync_conflict` and the list, and nothing is written.
+  Theirs on an element I deleted brings the element back first.
+- My change set is `diff_results(central now, merged)`: one exclusive
+  write, the commit point. Then compaction when due
+  (`compact_after`, default 100 sets after the base), relinquishing, and one
+  atomic save of the local copy (new sync base = merged model).
+- A sync stopped before the change set is written changes nothing. One
+  stopped after it is recovered by the next sync: a pulled change set by
+  this local copy is already in the model and is applied to the base only.
+- `reload_central` pulls and merges without writing to the central; my
+  changes stay unsynchronised.
+- The caller replaces its session with the returned model: undo is
+  cleared, the journal is kept.
+
 ## Failure codes
 
 `ferro.worksharing.central_unreachable`, `central_busy`,
-`unsupported_share`, `invalid_central`, `owned_by_other` (ADR 0020 §9).
+`unsupported_share`, `invalid_central`, `owned_by_other`, `sync_conflict`
+(ADR 0020 §9).

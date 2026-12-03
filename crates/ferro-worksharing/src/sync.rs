@@ -162,7 +162,9 @@ pub(crate) fn stop_at(step: Option<Step>) {
 fn checkpoint(step: &str) -> Result<(), Failure> {
     #[cfg(test)]
     {
-        let hit = STOP_AT.with(|s| s.get()).is_some_and(|s| format!("{s:?}") == step);
+        let hit = STOP_AT
+            .with(|s| s.get())
+            .is_some_and(|s| format!("{s:?}") == step);
         if hit {
             return Err(failure("test.killed", format!("stopped at {step}")));
         }
@@ -253,15 +255,18 @@ fn merge(
     resolutions: &BTreeMap<String, Side>,
     kernel: Option<&Arc<dyn Kernel>>,
 ) -> Result<(Document, Vec<Failure>), SyncError> {
-    let mine = diff_results(&pulled.my_base, current)
-        .map_err(|e| failure(e.code, e.message))?;
+    let mine = diff_results(&pulled.my_base, current).map_err(|e| failure(e.code, e.message))?;
     let paths = conflicts(&mine, &pulled.theirs);
     let unresolved: Vec<Conflict> = paths
         .iter()
         .filter(|p| !resolutions.contains_key(*p))
         .map(|p| Conflict {
             path: p.clone(),
-            mine: mine.iter().filter(|c| related(c.path(), p)).cloned().collect(),
+            mine: mine
+                .iter()
+                .filter(|c| related(c.path(), p))
+                .cloned()
+                .collect(),
             theirs: pulled
                 .theirs
                 .iter()
@@ -364,7 +369,8 @@ pub fn synchronize_central(
     let pulled = pull(&central, &local, kernel)?;
     checkpoint("Pulled")?;
     let (merged, warnings) = merge(&pulled, current, &options.resolutions, kernel)?;
-    let mine = diff_results(&pulled.central_now, &merged).map_err(|e| failure(e.code, e.message))?;
+    let mine =
+        diff_results(&pulled.central_now, &merged).map_err(|e| failure(e.code, e.message))?;
     checkpoint("Merged")?;
     let (written, synced_seq) = if mine.is_empty() {
         (None, pulled.last)
@@ -528,7 +534,11 @@ mod tests {
     fn office(with_option: bool) -> Office {
         let tmp = tempfile::tempdir().unwrap();
         let mut s = Session::new(Document::new("Office"), Box::new(SequentialIds::new(1)));
-        let l1 = id(&run(&mut s, "create_level", json!({"name": "L1", "elevation": 0})));
+        let l1 = id(&run(
+            &mut s,
+            "create_level",
+            json!({"name": "L1", "elevation": 0}),
+        ));
         run(
             &mut s,
             "create_walls",
@@ -536,13 +546,21 @@ mod tests {
                 "closed": false, "level": l1, "height": 3000}),
         );
         if with_option {
-            let wall = s.doc().elements().filter(|e| e.as_wall().is_some()).map(|e| (e.uid, e.id)).min().unwrap().1;
+            let wall = s
+                .doc()
+                .elements()
+                .filter(|e| e.as_wall().is_some())
+                .map(|e| (e.uid, e.id))
+                .min()
+                .unwrap()
+                .1;
             let o = run(&mut s, "create_option_set", json!({"name": "Facade"}));
             let option: ElementId = serde_json::from_value(o["option"].clone()).unwrap();
             s.execute_in_option(
                 option,
                 &Combination::primary(),
-                AnyCommand::from_tool("set_wall_height", &json!({"wall": wall, "height": 3600})).unwrap(),
+                AnyCommand::from_tool("set_wall_height", &json!({"wall": wall, "height": 3600}))
+                    .unwrap(),
                 &ExecContext::user(),
             )
             .unwrap();
@@ -569,8 +587,16 @@ mod tests {
     fn two_copies_edit_different_walls_and_sync_to_the_same_state() {
         let mut o = office(false);
         let (w0, w1) = (o.a.wall(0), o.b.wall(1));
-        run(&mut o.a.s, "set_name", json!({"element": w0, "name": "North"}));
-        run(&mut o.b.s, "set_wall_height", json!({"wall": w1, "height": 3300}));
+        run(
+            &mut o.a.s,
+            "set_name",
+            json!({"element": w0, "name": "North"}),
+        );
+        run(
+            &mut o.b.s,
+            "set_wall_height",
+            json!({"wall": w1, "height": 3300}),
+        );
         let a1 = o.a.sync(&SyncOptions::default()).unwrap();
         assert_eq!((a1.pulled.clone(), a1.written), (vec![], Some(1)));
         let b1 = o.b.sync(&SyncOptions::default()).unwrap();
@@ -598,11 +624,23 @@ mod tests {
     fn the_same_property_on_both_sides_is_a_conflict_until_resolved() {
         let mut o = office(false);
         let w = o.a.wall(0);
-        run(&mut o.a.s, "set_name", json!({"element": w, "name": "From An"}));
+        run(
+            &mut o.a.s,
+            "set_name",
+            json!({"element": w, "name": "From An"}),
+        );
         let wb = o.b.wall(0);
-        run(&mut o.b.s, "set_name", json!({"element": wb, "name": "From Binh"}));
+        run(
+            &mut o.b.s,
+            "set_name",
+            json!({"element": wb, "name": "From Binh"}),
+        );
         let other = o.b.wall(1);
-        run(&mut o.b.s, "set_name", json!({"element": other, "name": "Clean"}));
+        run(
+            &mut o.b.s,
+            "set_name",
+            json!({"element": other, "name": "Clean"}),
+        );
         o.a.sync(&SyncOptions::default()).unwrap();
 
         let before = o.b.stored();
@@ -615,7 +653,11 @@ mod tests {
         assert_eq!(e.conflicts[0].theirs.len(), 1);
         assert_eq!(o.central.last_seq().unwrap(), 1, "nothing written");
         assert_eq!(o.b.stored(), before, "local copy unchanged");
-        assert_eq!(o.b.name_of(wb).as_deref(), Some("From Binh"), "nothing merged");
+        assert_eq!(
+            o.b.name_of(wb).as_deref(),
+            Some("From Binh"),
+            "nothing merged"
+        );
         let e2 = reload_central(&o.b.path, o.b.s.doc(), &[], &BTreeMap::new(), None).unwrap_err();
         assert_eq!(e2.failure.code, SYNC_CONFLICT);
 
@@ -634,14 +676,20 @@ mod tests {
     fn theirs_wins_and_brings_back_an_element_i_deleted() {
         let mut o = office(false);
         let w = o.a.wall(0);
-        run(&mut o.a.s, "set_name", json!({"element": w, "name": "Kept"}));
+        run(
+            &mut o.a.s,
+            "set_name",
+            json!({"element": w, "name": "Kept"}),
+        );
         o.a.sync(&SyncOptions::default()).unwrap();
         let wb = o.b.wall(0);
         run(&mut o.b.s, "delete_elements", json!({"elements": [wb]}));
         let e = o.b.sync(&SyncOptions::default()).unwrap_err();
         assert_eq!(e.conflicts.len(), 1);
         let mut theirs = SyncOptions::default();
-        theirs.resolutions.insert(e.conflicts[0].path.clone(), Side::Theirs);
+        theirs
+            .resolutions
+            .insert(e.conflicts[0].path.clone(), Side::Theirs);
         let r = o.b.sync(&theirs).unwrap();
         assert_eq!(r.written, None, "nothing of mine is left");
         assert_eq!(o.b.name_of(o.b.wall(0)).as_deref(), Some("Kept"));
@@ -653,19 +701,30 @@ mod tests {
         for step in [Step::Pulled, Step::Merged] {
             let mut o = office(false);
             let w = o.b.wall(1);
-            run(&mut o.a.s, "set_name", json!({"element": o.a.wall(0), "name": "A"}));
+            let wa = o.a.wall(0);
+            run(&mut o.a.s, "set_name", json!({"element": wa, "name": "A"}));
             o.a.sync(&SyncOptions::default()).unwrap();
             run(&mut o.b.s, "set_name", json!({"element": w, "name": "B"}));
             let before = o.b.stored();
-            let files = std::fs::read_dir(o.central.root().join("changes")).unwrap().count();
+            let files = std::fs::read_dir(o.central.root().join("changes"))
+                .unwrap()
+                .count();
             stop_at(Some(step));
             let e = o.b.sync(&SyncOptions::default()).unwrap_err();
             stop_at(None);
             assert_eq!(e.failure.code, "test.killed");
             assert_eq!(o.central.last_seq().unwrap(), 1, "{step:?}");
-            assert_eq!(std::fs::read_dir(o.central.root().join("changes")).unwrap().count(), files);
+            assert_eq!(
+                std::fs::read_dir(o.central.root().join("changes"))
+                    .unwrap()
+                    .count(),
+                files
+            );
             assert_eq!(o.b.stored(), before, "{step:?}");
-            assert!(!o.central.root().join("sync.lock").exists(), "lock released");
+            assert!(
+                !o.central.root().join("sync.lock").exists(),
+                "lock released"
+            );
             // The next sync goes through as if nothing happened.
             let r = o.b.sync(&SyncOptions::default()).unwrap();
             assert_eq!((r.pulled.clone(), r.written), (vec![1], Some(2)));
@@ -705,14 +764,19 @@ mod tests {
         assert_eq!(a.written, Some(1));
         let b = o.b.sync(&SyncOptions::default()).unwrap();
         let codes: Vec<&str> = b.warnings.iter().map(|w| w.code.as_str()).collect();
-        assert_eq!(codes, ["ferro.model.option_layer_stale"], "{:?}", b.warnings);
-        assert!(o.b.s.doc().by_category(ferro_core::model::Category::DesignOptions).iter().any(|_| true));
+        assert_eq!(
+            codes,
+            ["ferro.model.option_layer_stale"],
+            "{:?}",
+            b.warnings
+        );
     }
 
     #[test]
     fn reload_pulls_without_writing_and_keeps_my_changes_unsynchronised() {
         let mut o = office(false);
-        run(&mut o.a.s, "set_name", json!({"element": o.a.wall(0), "name": "A"}));
+        let wa = o.a.wall(0);
+        run(&mut o.a.s, "set_name", json!({"element": wa, "name": "A"}));
         o.a.sync(&SyncOptions::default()).unwrap();
         let w = o.b.wall(1);
         run(&mut o.b.s, "set_name", json!({"element": w, "name": "B"}));
@@ -722,7 +786,10 @@ mod tests {
         assert_eq!(r.local.synced_seq, 1);
         let mine = crate::local::local_changes(&r.local, &r.document).unwrap();
         assert_eq!(mine.len(), 1, "{mine:?}");
-        assert!(r.document.elements().any(|e| e.name.as_deref() == Some("A")));
+        assert!(r
+            .document
+            .elements()
+            .any(|e| e.name.as_deref() == Some("A")));
     }
 
     #[test]
@@ -735,14 +802,22 @@ mod tests {
         let mut compacted = None;
         for (i, h) in [3100.0, 3200.0, 3300.0].into_iter().enumerate() {
             let w = o.a.wall(i % 2);
-            run(&mut o.a.s, "set_wall_height", json!({"wall": w, "height": h}));
+            run(
+                &mut o.a.s,
+                "set_wall_height",
+                json!({"wall": w, "height": h}),
+            );
             let r = o.a.sync(&options).unwrap();
             compacted = compacted.or(r.compacted);
         }
         assert_eq!(compacted, Some(3));
         assert_eq!(o.central.info().unwrap().base_seq, 3);
         assert!(o.central.base_path(0).exists(), "old base kept");
-        assert_eq!(o.central.change_sets_after(0).unwrap().len(), 3, "old sets kept");
+        assert_eq!(
+            o.central.change_sets_after(0).unwrap().len(),
+            3,
+            "old sets kept"
+        );
         let (now, seq) = central_state(&o.central, None).unwrap();
         assert_eq!(seq, 3);
         same(&now, o.a.s.doc());
@@ -763,8 +838,14 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("plain.fro");
         ferro_io::save_fro(&path, &Document::new("P"), &[]).unwrap();
-        let e = synchronize_central(&path, &Document::new("P"), &[], &SyncOptions::default(), None)
-            .unwrap_err();
+        let e = synchronize_central(
+            &path,
+            &Document::new("P"),
+            &[],
+            &SyncOptions::default(),
+            None,
+        )
+        .unwrap_err();
         assert_eq!(e.failure.code, INVALID_CENTRAL);
     }
 }

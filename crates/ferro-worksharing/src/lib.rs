@@ -1,5 +1,6 @@
 //! Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file
-//! share, change sets and ownership records. Core stays pure; all IO of
+//! share, change sets, ownership records, local copies and synchronize /
+//! reload. Core stays pure; all IO of
 //! worksharing lives here.
 //!
 //! Every write is a temp file plus atomic rename; claiming a seq, an
@@ -11,6 +12,7 @@ mod files;
 mod local;
 mod ownership;
 mod share;
+mod sync;
 mod sync_lock;
 
 pub use central::{Central, CentralInfo, OwnershipMode, CENTRAL_FORMAT, CENTRAL_FORMAT_VERSION};
@@ -18,6 +20,10 @@ pub use change_set::{Author, ChangeSet, CHANGE_SET_FORMAT, CHANGE_SET_FORMAT_VER
 pub use local::{central_state, create_central, create_local, detach, local_changes};
 pub use ownership::{Owner, OwnershipKey, OwnershipRecord};
 pub use share::{check_share, cloud_drive_marker};
+pub use sync::{
+    reload_central, synchronize_central, Conflict, Relinquish, Side, SyncError, SyncOptions,
+    Synced, COMPACT_AFTER,
+};
 pub use sync_lock::{SyncGuard, SYNC_LOCK_STALE};
 
 use ferro_core::ops::Failure;
@@ -32,6 +38,8 @@ pub const UNSUPPORTED_SHARE: &str = "ferro.worksharing.unsupported_share";
 pub const INVALID_CENTRAL: &str = "ferro.worksharing.invalid_central";
 /// `ferro.worksharing.owned_by_other`: the key is owned by someone else.
 pub const OWNED_BY_OTHER: &str = "ferro.worksharing.owned_by_other";
+/// `ferro.worksharing.sync_conflict`: a sync stopped with an unresolved conflict list.
+pub const SYNC_CONFLICT: &str = "ferro.worksharing.sync_conflict";
 
 pub(crate) fn failure(code: &str, message: impl Into<String>) -> Failure {
     Failure::error(code, message, Vec::new())
