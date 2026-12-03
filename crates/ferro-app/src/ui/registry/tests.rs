@@ -6,7 +6,7 @@ use crate::tools::ToolKind;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most `Elsewhere::Gap` rows allowed: the gap list may only shrink.
-const MAX_GAPS: usize = 3;
+const MAX_GAPS: usize = 2;
 
 /// Every entry id placed on the Ribbon (tabs, Select group, tab row, Quick
 /// Access, File menu) or the View Control Bar, with how many times.

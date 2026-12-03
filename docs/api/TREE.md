@@ -1271,6 +1271,19 @@ The Ribbon (glossary, ADR 0010 §3), top to bottom as Revit: a slim row with the
 - fn `quit_widget`
 - fn `panels_menu` — *View → Panels*: a checkbox per dock panel (the viewport stays).
 
+### `ferro_app::ui::routing_editor`
+
+The routing preferences editor of an MEP curve type in the Type panel (ADR 0019 §7.3): per rule group, the ordered fitting rules with their size ranges. Every edit is one `set_<noun>_type` carrying the whole routing.
+
+- const `GROUPS` — The rule groups, as stored (`elbow`) and as shown (`Elbows`).
+- fn `group_mut` — The rules of group `key`.
+- fn `group_part` — The fitting part type a rule of group `key` places.
+- fn `target` — The MEP curve type the Type panel edits routing for: the one type of
+- fn `family_type_label` — `"Family : Type"` of a family type element.
+- fn `candidates` — The family types a rule of `part` may name for curves of `curve_cat`:
+- fn `set_routing_command` — The `set_<noun>_type` that gives curve type `t` the routing `routing`.
+- fn `routing_editor` — The routing preferences of curve type `t`, editable.
+
 ### `ferro_app::ui::section_grip`
 
 The active 3D view's section plane and section box in the viewport, drawn the way SketchUp and Revit draw them so a cut is never hidden.
@@ -1321,6 +1334,20 @@ The in-place text editor (ADR 0016 §9): double-clicking a text note opens a mul
 - fn `placement_id` — The egui memory key the annotation overlay writes the edited note and
 - fn `content_of` — The content of text note `id`, if it is one.
 - fn `commit_command` — The `set_text_note` that writes `text` into note `id`; `None` when the
+### `ferro_app::ui::system_browser`
+
+The System Browser dock panel (ADR 0019 §13): systems by domain and type with their members, unassigned elements, the warnings of each system, and *Create System* from the selection.
+
+- struct `SystemRow` — One system as the browser lists it.
+- struct `DomainRows` — The systems of one category (Piping Systems, Duct Systems, …).
+- struct `BrowserRows` — What the browser shows: systems by category, then the MEP elements in
+- fn `label_of` — A row label: the element's name, else its family (an instance) or
+- fn `rows` — The browser rows of `doc`, systems sorted by name.
+- fn `system_types_for` — The system types `seeds` can go in: one with a connector of the type's
+- fn `seeds_of` — The selected elements a system can start from: family instances with
+- fn `create_system_command` — *Create System* from `selection`: one `create_mep_system` on the
+- fn `create_system` — Run *Create System* on the app's selection.
+- fn `system_browser` — The System Browser panel.
 
 ### `ferro_app::ui::tool_strip`
 

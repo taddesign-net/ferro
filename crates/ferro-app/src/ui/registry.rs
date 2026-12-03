@@ -119,6 +119,11 @@ pub enum AppCommand {
     /// Select by type in editing: faces (0), edges (1) or corners (2) of
     /// the edited element (ADR 0030 amendment 3 §10).
     SelectSub(u8),
+    /// Open the System Browser (ADR 0019 §13).
+    SystemBrowser,
+    /// Revit *Create System*: a system from the selected fixtures,
+    /// terminals or equipment.
+    CreateSystem,
 }
 
 /// The selected MEP curves, in id order.
@@ -221,6 +226,8 @@ impl AppCommand {
             C::Camera(_) => 50,
             C::PreviousView => 51,
             C::SelectSub(_) => 52,
+            C::SystemBrowser => 53,
+            C::CreateSystem => 54,
         }
     }
 
@@ -274,6 +281,8 @@ impl AppCommand {
             C::Marketplace,
             C::ResetAxes,
             C::PreviousView,
+            C::SystemBrowser,
+            C::CreateSystem,
         ];
         v.extend(
             [
@@ -333,6 +342,10 @@ impl AppCommand {
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
             ),
+            C::CreateSystem => {
+                let sel: Vec<_> = app.selection.iter().copied().collect();
+                super::system_browser::create_system_command(app.doc(), &sel, None).map(|_| ())
+            }
             C::RegenerateMepFittings => ok_if(
                 !selected_mep_curves(app).is_empty(),
                 "Select pipes, ducts, cable trays or conduits first",
@@ -713,6 +726,13 @@ impl FerroApp {
             C::KeyScheme(s) => self.set_scheme(s),
             C::Palette => self.palette = Some(String::new()),
             C::Materials => super::dock::open_panel(self, super::dock::DockPanel::Materials),
+            C::SystemBrowser => {
+                super::dock::open_panel(self, super::dock::DockPanel::SystemBrowser)
+            }
+            C::CreateSystem => {
+                super::system_browser::create_system(self, None);
+                super::dock::open_panel(self, super::dock::DockPanel::SystemBrowser);
+            }
             C::Phases => self.manage.phases_open = true,
             C::DesignOptions => {
                 super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser)
@@ -1382,6 +1402,23 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "Cap the open ends of the selected MEP curves (all when none is selected)",
         run: App(A::MepCaps),
         mcp: &["create_mep_caps"],
+        ..E
+    },
+    RegistryEntry {
+        id: "create_mep_system",
+        label: "Create System",
+        icon: Icon::Fixture,
+        tip: "Put the selected fixtures, terminals or equipment in a new system",
+        run: App(A::CreateSystem),
+        mcp: &["create_mep_system"],
+        ..E
+    },
+    RegistryEntry {
+        id: "system_browser",
+        label: "System Browser",
+        icon: Icon::Panels,
+        tip: "Open the System Browser: systems, their members and warnings",
+        run: App(A::SystemBrowser),
         ..E
     },
     RegistryEntry {
@@ -2874,6 +2911,10 @@ pub const RIBBON: &[TabLayout] = &[
                 "Fittings",
                 &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
             ),
+            group(
+                "Systems",
+                &[Large("create_mep_system"), Large("system_browser")],
+            ),
             WORK_PLANE,
         ],
     },
@@ -3354,10 +3395,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
-    (
-        "create_mep_system",
-        Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),
-    ),
     ("set_mep_system", PROPS),
 ];
 
