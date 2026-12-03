@@ -13,5 +13,5 @@
 
 ## Avoid
 
-- Forms that do not cross fail with `ferro.kernel.empty_result`, shown on the status line. The tool stays on its first pick.
+- Forms that do not cross fail with `ferro.kernel.empty_result`, shown on the status line; pick again.
 - Never use it to cut volume: that is Subtract, Trim or Split.
