@@ -1270,7 +1270,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     Tests: counts 14 and 14 + 4 + 1 in the journal lines; a fingerprint diff limited to the door / window elements and their families; the `element_count` asserts of `qa/ui/draw_structure_roof_room.json` re-checked, since a window from `create_opening` now also adds its family and type
     Stable strings added: none
     ```
-  - [ ] M7-20.13 app-ui: colour swatch outline in the theme: colour buttons get a small theme outline, so a white swatch shows on light panels (HQ-approved follow-up of M7-23.4, low priority; after M7-23.4 is verified) · verify: bim-model
+  - [x] M7-20.13 app-ui: colour swatch outline in the theme: colour buttons get a small theme outline, so a white swatch shows on light panels (HQ-approved follow-up of M7-23.4, low priority; after M7-23.4 is verified) · verify: bim-model · done fa99062 (`m7/app-swatch-outline`) · ✓ verified @bim-model (2026-12-03, on fa99062 (with 0e89ac0): `cargo test -p ferro-app theme` 7 passed, `material` 7 passed incl. an_appearance_edit_keeps_the_image_mappings; `scripts/ui-run --debug qa/ui/material_tabs.json` PASS (34 steps); 03-appearance.png shows the white Emission colour swatch outlined)
     - scope: `ferro-app/src/theme*`, colour-button call sites · no new term, key or format
     - accept: `cargo test -p ferro-app material`; ui-run screenshot of a white swatch on a light panel
   - lane → M7-7.13.8 drawing-tools (blocked: M7-20.1, M7-20.2, M7-20.8; leaf above, claim it there); adds `ToolKind::Tag`; the in-place editor is drawn by the overlay (viewport-render reviews), Annotate Ribbon `run:` rows (app-ui reviews) · verify: qa-release
