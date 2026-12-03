@@ -294,10 +294,18 @@ mod tests {
         );
         std::fs::write(user.path().join("my_door.ffa"), mine.to_string()).unwrap();
         let r = call(&mut s, "list_library_families", json!({"query": "door"}));
-        let door = &r["body"]["families"][0];
+        let fams = r["body"]["families"].as_array().unwrap();
+        let door = fams
+            .iter()
+            .find(|f| f["id"] == "my_door")
+            .expect("the user door is listed");
         assert_eq!(
-            (&door["id"], &door["source"], &door["update_available"]),
-            (&json!("my_door"), &json!("user"), &json!(true))
+            (&door["source"], &door["update_available"]),
+            (&json!("user"), &json!(true))
+        );
+        assert!(
+            !fams.iter().any(|f| f["id"] == "standard/doors/basic_door"),
+            "the user door overrides the bundled one"
         );
         assert!(user.path().join(ferro_io::LIBRARY_CACHE).is_file());
         assert!(!bundled.path().join(ferro_io::LIBRARY_CACHE).exists());
