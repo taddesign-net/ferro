@@ -415,3 +415,160 @@ impl Command for ThickenFaces {
         edge_result(tx, id, r)
     }
 }
+
+/// The path of [`FollowMe`]: edges of the same Form, or one model curve.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FollowPath {
+    /// Edges of the Form, end to end in any order (an open or closed chain).
+    Edges { edges: Vec<crate::topo::EdgeId> },
+    /// A model curve, followed as drawn.
+    Curve { curve: ElementId },
+}
+
+/// Sweep a face of a Form along a path and unite the result into the same
+/// Form (SketchUp Follow Me, ADR 0030 amendment 3). The face's loops are
+/// the profile (flat faces only); the path is edges of the Form (end to end,
+/// open or closed, in any order) or a model curve. Lines give an exact
+/// mitred solid; a curved path goes through the kernel's sweep.
+///
+/// Output: `element`, `lineage` and `faces` (the new faces). Fails with
+/// `ferro.model.not_found`, `ferro.model.not_a_form`, `ferro.model.wrong_type`
+/// (a path curve that is not a model curve),
+/// `ferro.model.invalid_parameter_value` (a face not in the Form or not
+/// flat, no path edges, an edge not in the Form or given twice, a path
+/// that branches or falls apart), `ferro.kernel.unavailable`, or the
+/// kernel's codes (`ferro.kernel.failed` for a path turning too tightly for
+/// the profile or a profile lying along it).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FollowMe {
+    pub element: ElementId,
+    pub face: crate::topo::FaceId,
+    pub path: FollowPath,
+}
+
+impl Command for FollowMe {
+    const NAME: &'static str = "follow_me";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let id = self.element;
+        let body = form_body(tx, id)?;
+        let (profile, at) = face_profile(&body, self.face).map_err(|e| e.on(id))?;
+        let path = match &self.path {
+            FollowPath::Edges { edges } => edge_path(&body, edges, at).map_err(|e| e.on(id))?,
+            FollowPath::Curve { curve } => match &tx.element(*curve)?.body {
+                ElementBody::ModelCurve(m) => m.curves().to_vec(),
+                _ => {
+                    return Err(CommandError::new(
+                        "ferro.model.wrong_type",
+                        format!("{curve} is not a model curve"),
+                    )
+                    .on(*curve))
+                }
+            },
+        };
+        let kernel = tx.kernel()?;
+        let swept = kernel
+            .follow_me(&profile, &path)
+            .map_err(|e| CommandError::from(e).on(id))?;
+        let r = kernel
+            .boolean(crate::algo::BooleanOp::Union, &body, &swept.body)
+            .map_err(|e| CommandError::from(e).on(id))?;
+        edge_result(tx, id, r)
+    }
+}
+
+fn invalid(msg: String) -> CommandError {
+    CommandError::new("ferro.model.invalid_parameter_value", msg)
+}
+
+/// The profile of flat face `f` of `body` and the centre of its outer loop.
+fn face_profile(
+    body: &Body,
+    f: crate::topo::FaceId,
+) -> Result<(crate::geom::Profile, Point3), CommandError> {
+    use crate::geom::{CurveLoop, Profile, Surface};
+    let face = body
+        .face(f)
+        .map_err(|_| invalid(format!("{f:?} is not a face of the Form")))?;
+    let Surface::Plane(plane) = &face.surface else {
+        return Err(invalid(format!("{f:?} is not flat")));
+    };
+    let outer_pts = body.loop_points(face.outer);
+    let lp =
+        |pts: &[Point3]| CurveLoop::from_polygon(pts).map_err(|e| invalid(format!("{f:?}: {e}")));
+    let outer = lp(&outer_pts)?;
+    let holes = face
+        .holes
+        .iter()
+        .map(|h| lp(&body.loop_points(*h)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let profile = Profile::from_loops(*plane, outer, holes)
+        .map_err(|e| invalid(format!("{f:?} is not a usable profile: {e}")))?;
+    let at = Point3::centroid(&outer_pts).ok_or_else(|| invalid(format!("{f:?} is empty")))?;
+    Ok((profile, at))
+}
+
+/// `edges` of `body` as one chain of lines, starting at the end nearest
+/// `at` (for a closed chain, the vertex nearest it).
+fn edge_path(
+    body: &Body,
+    edges: &[crate::topo::EdgeId],
+    at: Point3,
+) -> Result<Vec<crate::geom::Curve>, CommandError> {
+    use crate::topo::VertexId;
+    use std::collections::{BTreeMap, BTreeSet};
+    if edges.is_empty() {
+        return Err(invalid("give at least one path edge".into()));
+    }
+    if edges.iter().collect::<BTreeSet<_>>().len() != edges.len() {
+        return Err(invalid("a path edge is given twice".into()));
+    }
+    let mut next: BTreeMap<VertexId, Vec<(VertexId, usize)>> = BTreeMap::new();
+    for (i, e) in edges.iter().enumerate() {
+        let (a, b) = body
+            .edge_vertices(*e)
+            .ok_or_else(|| invalid(format!("{e:?} is not an edge of the Form")))?;
+        next.entry(a).or_default().push((b, i));
+        next.entry(b).or_default().push((a, i));
+    }
+    if next.values().any(|n| n.len() > 2) {
+        return Err(invalid("the path branches".into()));
+    }
+    let point = |v: VertexId| {
+        body.point(v)
+            .ok_or_else(|| invalid(format!("vertex {v:?} is missing")))
+    };
+    let ends: Vec<VertexId> = next
+        .iter()
+        .filter(|(_, n)| n.len() == 1)
+        .map(|(v, _)| *v)
+        .collect();
+    let candidates: Vec<VertexId> = if ends.is_empty() {
+        next.keys().copied().collect()
+    } else {
+        ends
+    };
+    let mut start = candidates[0];
+    let mut best = f64::INFINITY;
+    for v in candidates {
+        let d = point(v)?.distance_to(at);
+        if d < best - tol::VERTEX_TOL {
+            best = d;
+            start = v;
+        }
+    }
+    let mut used = vec![false; edges.len()];
+    let mut curves = Vec::with_capacity(edges.len());
+    let mut v = start;
+    while let Some(&(w, i)) = next.get(&v).and_then(|n| n.iter().find(|(_, i)| !used[*i])) {
+        used[i] = true;
+        let line = crate::geom::Line::from_points(point(v)?, point(w)?)
+            .map_err(|e| invalid(format!("{:?}: {e}", edges[i])))?;
+        curves.push(crate::geom::Curve::Line(line));
+        v = w;
+    }
+    if used.iter().any(|u| !u) {
+        return Err(invalid("the path edges are not one connected chain".into()));
+    }
+    Ok(curves)
+}

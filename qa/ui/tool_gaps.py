@@ -12,7 +12,12 @@ def setup():
             {"do": "run_command", "command": {"command": "create_box", "origin": {"x": 5000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 3000}},
             {"do": "run_command", "command": {"command": "set_project_name", "name": "Gaps"}},
             {"do": "select", "category": ""}, {"do": "wait_idle"}]
-def reg(i): return [{"do": "click_registry", "id": i}, W(20)]
+# Tool Strip flyouts (ADR 0030 §7): a member is picked from its head's list.
+FLY = {"circle": "shapes", "polygon": "shapes", "protractor": "construction", "flip_red": "flip_along"}
+def reg(i):
+    if i in FLY:
+        return [{"do": "click_registry", "id": FLY[i] + ":arrow"}, W(20), {"do": "click_registry", "id": "tool_strip:" + i}, W(20)]
+    return [{"do": "click_registry", "id": i}, W(20)]
 def clk(p): return [{"do": "move", "at": p}, W(6), {"do": "click", "at": p}, W(20)]
 def mv(p): return [{"do": "move", "at": p}, W(6)]
 def shot(n, undo): return [W(6), {"do": "screenshot", "name": n},
@@ -25,7 +30,7 @@ S += setup() + reg("freehand") + clk(TL_EDGE) + sum((mv(p) for p in [[660, 478],
 S += setup() + reg("rectangle") + [{"do": "key", "name": "Tab"}, W(6)] + clk([420, 700]) + clk([540, 760]) + mv([500, 800]) + shot("03a-rotated-rect-ghost", "Set project name") + clk([500, 800]) + shot("03-rotated-rectangle", "Rectangle")
 S += setup() + reg("polygon") + [{"do": "key", "name": "Tab"}, W(6), {"do": "text", "text": "8s\n"}, W(10)] + clk([480, 730]) + clk([550, 730]) + shot("04-regular-octagon", "Polygon")
 S += setup() + reg("circle") + [{"do": "text", "text": "12s\n"}, W(10)] + clk([480, 730]) + clk([550, 730]) + shot("05-circle-12-segments", "Circle")
-S += setup() + clk(TOP) + shot("06a-box-selected", "Set project name") + [{"do": "click_registry", "id": "tab:massing"}, W(10)] + reg("flip_red") + shot("06-flip-along-red", "Flip Along Red")
+S += setup() + clk(TOP) + shot("06a-box-selected", "Set project name") + reg("flip_red") + shot("06-flip-along-red", "Flip Along Red")
 S += setup() + reg("tape") + clk(TL_EDGE) + mv([600, 600]) + clk([600, 600]) + shot("07-tape-guide-line-from-edge", "Tape Measure")
 S += setup() + reg("protractor") + clk([480, 730]) + clk([570, 730]) + mv([540, 660]) + shot("08a-protractor-ghost", "Set project name") + clk([540, 660]) + shot("08-protractor-guide", "Protractor")
 S += setup() + clk(TOP) + reg("tape") + clk(CORNER_F) + clk(CORNER_R) + [{"do": "text", "text": "6000\n"}, {"do": "wait_idle"}] + shot("09-tape-rescale-x2", "Scale")

@@ -112,6 +112,116 @@ fn gap(ui: &mut egui::Ui) {
     ui.add_space(3.0);
 }
 
+/// The tooltip of entry `e` on the strip, with why it is disabled.
+fn strip_tip(app: &FerroApp, e: &registry::RegistryEntry, enabled: bool, dim: bool) -> String {
+    let tip = e.tooltip(app);
+    if enabled {
+        tip
+    } else if dim {
+        format!("{tip} — finish or cancel the running command first (Esc)")
+    } else {
+        let why = e.state(app).enabled.err().unwrap_or_default();
+        format!("{tip} — {why}")
+    }
+}
+
+/// Whether entry `e` is running, and whether it can be clicked now.
+fn live(app: &FerroApp, e: &registry::RegistryEntry, dim: bool) -> (bool, bool) {
+    let st = e.state(app);
+    (st.on, st.on || (!dim && st.enabled.is_ok()))
+}
+
+/// One tool button of the strip: the entry to run, and the button's rect.
+fn tool_button(
+    app: &FerroApp,
+    ui: &mut egui::Ui,
+    e: &'static registry::RegistryEntry,
+    dim: bool,
+) -> (Option<&'static registry::RegistryEntry>, egui::Rect) {
+    let (running, enabled) = live(app, e, dim);
+    let r = icon_button(ui, e.icon, running, enabled, BUTTON);
+    super::drawn::note_in(ui, "tool_strip", e.id, e.label, r.rect);
+    let rect = r.rect;
+    let r = r.on_hover_text(strip_tip(app, e, enabled, dim));
+    ((r.clicked() && !running).then_some(e), rect)
+}
+
+/// A flyout button: shows the running member, else the one last used, and
+/// runs it; the arrow in its corner lists every member.
+fn flyout_button(
+    app: &FerroApp,
+    ui: &mut egui::Ui,
+    head: &'static str,
+    ids: &'static [&'static str],
+    dim: bool,
+) -> Option<&'static registry::RegistryEntry> {
+    let members: Vec<&'static registry::RegistryEntry> =
+        ids.iter().filter_map(|id| registry::get(id)).collect();
+    let key = ui.make_persistent_id(("tool_strip_flyout", head));
+    let last = ui.data(|d| d.get_temp::<usize>(key)).unwrap_or(0);
+    let shown = members
+        .iter()
+        .position(|e| e.state(app).on)
+        .unwrap_or(last)
+        .min(members.len().saturating_sub(1));
+    let e = *members.get(shown)?;
+    let (mut pick, button) = tool_button(app, ui, e, dim);
+    super::drawn::note(
+        ui,
+        head,
+        registry::get(head).map_or(head, |h| h.label),
+        button,
+    );
+    let corner = egui::Rect::from_min_max(button.max - Vec2::splat(11.0), button.max);
+    let arrow = ui.interact(corner, key.with("arrow"), Sense::click());
+    let fg = ui.visuals().text_color();
+    let m = corner.max - Vec2::splat(2.0);
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![m, m - Vec2::new(6.0, 0.0), m - Vec2::new(0.0, 6.0)],
+        fg,
+        Stroke::NONE,
+    ));
+    super::drawn::note(ui, &super::drawn::arrow_key(head), "", corner);
+    let arrow = arrow.on_hover_text("More tools");
+    egui::Popup::menu(&arrow)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .show(|ui| {
+            for (i, m) in members.iter().enumerate() {
+                let (running, enabled) = live(app, m, dim);
+                let (row, resp) = ui.allocate_exact_size(Vec2::new(190.0, 26.0), Sense::click());
+                if enabled && resp.hovered() {
+                    ui.painter().rect_filled(
+                        row,
+                        CornerRadius::same(4),
+                        ui.visuals().widgets.hovered.weak_bg_fill,
+                    );
+                }
+                let fg = if enabled {
+                    ui.visuals().text_color()
+                } else {
+                    ui.visuals().weak_text_color()
+                };
+                let icon =
+                    egui::Rect::from_min_size(row.min + Vec2::new(4.0, 4.0), Vec2::splat(18.0));
+                icons::paint(ui.painter(), icon, m.icon, fg);
+                ui.painter().text(
+                    egui::pos2(icon.right() + 8.0, row.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    m.label,
+                    crate::theme::typography::body(),
+                    fg,
+                );
+                super::drawn::note_in(ui, "tool_strip", m.id, m.label, row);
+                let resp = resp.on_hover_text(strip_tip(app, m, enabled, dim));
+                if resp.clicked() && enabled && !running {
+                    ui.data_mut(|d| d.insert_temp(key, i));
+                    pick = Some(*m);
+                }
+            }
+        });
+    pick
+}
+
 /// Draw the Tool Strip into `ui` (the left side of the Viewport tab).
 pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
     let dim = super::options_bar::dim_now(app);
@@ -123,29 +233,19 @@ pub fn tool_strip(app: &mut FerroApp, ui: &mut egui::Ui) {
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.0);
             ui.vertical_centered(|ui| {
                 for item in registry::TOOL_STRIP {
-                    let Some(e) = item.and_then(registry::get) else {
-                        gap(ui);
-                        continue;
+                    let p = match *item {
+                        registry::StripItem::Gap => {
+                            gap(ui);
+                            None
+                        }
+                        registry::StripItem::Tool(id) => {
+                            registry::get(id).and_then(|e| tool_button(app, ui, e, dim).0)
+                        }
+                        registry::StripItem::Flyout(head, ids) => {
+                            flyout_button(app, ui, head, ids, dim)
+                        }
                     };
-                    let st = e.state(app);
-                    let running = st.on;
-                    let enabled = running || (!dim && st.enabled.is_ok());
-                    let tip = e.tooltip(app);
-                    let r = icon_button(ui, e.icon, running, enabled, BUTTON);
-                    super::drawn::note_in(ui, "tool_strip", e.id, e.label, r.rect);
-                    let r = if enabled {
-                        r.on_hover_text(tip)
-                    } else if dim {
-                        r.on_hover_text(format!(
-                            "{tip} — finish or cancel the running command first (Esc)"
-                        ))
-                    } else {
-                        let why = st.enabled.err().unwrap_or_default();
-                        r.on_hover_text(format!("{tip} — {why}"))
-                    };
-                    if r.clicked() && !running {
-                        pick = Some(e);
-                    }
+                    pick = pick.or(p);
                 }
             });
         });

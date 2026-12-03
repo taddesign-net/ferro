@@ -3522,6 +3522,52 @@
       "name": "thicken_faces"
     },
     {
+      "description": "Sweep a flat face of a Form along a path and unite the result into the same Form (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end to end in any order, open or closed]} or {curve: model curve id, followed as drawn}. Straight edges give a mitred solid; a curved path uses the kernel's sweep. Get face and edge ids from get_element. Returns element, lineage and faces (the new faces). Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat, no path edges, an edge not in the Form or given twice, a path that branches or falls apart), ferro.model.wrong_type (a curve that is not a model curve), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path turning too tightly for the profile, or a profile lying along it).",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "face": {
+            "description": "Face of the Form to sweep (the profile)",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "path": {
+            "description": "Exactly one of edges or curve",
+            "properties": {
+              "curve": {
+                "description": "Model curve id",
+                "type": "integer"
+              },
+              "edges": {
+                "description": "Path edge ids",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "element",
+          "face",
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "follow_me"
+    },
+    {
       "description": "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
       "inputSchema": {
         "properties": {
