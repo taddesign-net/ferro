@@ -198,7 +198,10 @@ mod tests {
         let s = sample();
         let lc = local(s.doc());
         save_local_copy(&path, s.doc(), s.journal(), &lc).unwrap();
-        assert_eq!(text(&load_local_copy(&path).unwrap()), text(&Some(lc.clone())));
+        assert_eq!(
+            text(&load_local_copy(&path).unwrap()),
+            text(&Some(lc.clone()))
+        );
         let (doc, journal) = load_fro(&path).unwrap();
         assert_eq!(doc.len(), s.doc().len());
         assert_eq!(journal.len(), s.journal().len());

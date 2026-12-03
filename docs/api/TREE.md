@@ -3786,8 +3786,11 @@ Mesh export. Both formats are written Y-up in metres (the glTF convention, also 
 - fn `FroStore::check` — SQLite's `integrity_check` of the file. Fails with
 - fn `FroStore::write_all` — Write everything (replacing the file's contents) in one transaction.
 - fn `FroStore::sync` — Incremental save: only elements changed between `before` and `after`
+- fn `FroStore::local_copy` — The file's `worksharing` table; `None` when it is not a local copy.
+- fn `FroStore::write_local_copy` — Replace the `worksharing` table (`None` detaches the local copy).
 - fn `FroStore::load`
 - fn `save_fro` — Save a complete `.fro` file. Writes to a temporary file first and renames,
+- fn `save_fro_with` — [`save_fro`] with this `worksharing` table (`None`: not a local copy).
 - fn `load_fro` — Open a `.fro` file.
 
 ### `ferro_io::ids`
@@ -3846,6 +3849,20 @@ The family library (ADR 0013 §12): the bundled packs (compiled-in families and 
 - fn `compiled_in_family` — The compiled-in family with this `library` id.
 - fn `scan_library` — Scan the library: the compiled-in families, then each root in order.
 - fn `list_library_families` — The `list_library_families` result: the index entries passing `q`,
+
+### `ferro_io::local_copy`
+
+The `worksharing` table of a local copy (ADR 0020 §4.3): central location, local copy uid, user name, last synced seq, closed worksets and the sync base. A `.fro` without the table is not a local copy.
+
+- const `TABLE`
+- struct `LocalCopy` — A local copy's link to its central and its sync base (ADR 0020 §4.3).
+- fn `read`
+- fn `write`
+- fn `raw_rows` — The raw rows of `path`'s table, to carry over a full save; none when unreadable.
+- fn `write_raw`
+- fn `save_local_copy` — Save a local copy: the document, its journal and its `worksharing` table.
+- fn `load_local_copy` — The `worksharing` table of `path`; `None` when it is not a local copy.
+- fn `detach_local_copy` — Detach a local copy from its central (Revit *Detach from Central*): drop
 
 ### `ferro_io::migrate`
 
@@ -4639,6 +4656,16 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - fn `create_exclusive` — Create `path` with `bytes` only if it does not exist: `Ok(false)` when it does.
 - fn `read_optional` — Read a file; `Ok(None)` when it does not exist.
 - fn `list` — Names of the entries of `dir` ending in `.{ext}`, temp files left out.
+
+### `ferro_worksharing::local`
+
+Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
+
+- fn `central_state` — The central's state now: the newest base with every change set after it
+- fn `create_central` — Save as central (`create_central`): `doc` becomes `base/0.fro` of a new
+- fn `create_local` — A new local copy of `central` at `local_path` (`create_local`): the
+- fn `local_changes` — This copy's unsynchronised changes: `diff(sync base, current)`.
+- fn `detach` — Detach the local copy at `local_path` from its central; its elements and
 
 ### `ferro_worksharing::ownership`
 

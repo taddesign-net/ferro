@@ -24,7 +24,6 @@ pub use ffa::{
     FFA_FORMAT, FFA_FORMAT_VERSION,
 };
 pub use fro::{load_fro, save_fro, FroStore};
-pub use local_copy::{detach_local_copy, load_local_copy, save_local_copy, LocalCopy};
 pub use ids::SystemIds;
 pub use ifc::{export_ifc, export_ifc_combination, export_ifc_phase, ifc_guid};
 pub use json::{document_from_json, document_to_json};
@@ -33,6 +32,7 @@ pub use library::{
     LibraryFamily, LibraryIndex, LibraryQuery, LibraryRoot, LibrarySource, LibraryType,
     LIBRARY_CACHE,
 };
+pub use local_copy::{detach_local_copy, load_local_copy, save_local_copy, LocalCopy};
 pub use migrate::{migrate, FORMAT_VERSION};
 
 use std::fmt;
