@@ -797,3 +797,5 @@ not change a fitting's part type.
   drawn from its stored parameters, never inferred from a neighbour, so
   the drawing, the Revit link and IFC agree.
 - No new term, key, command or format.
+- Approved by HQ (2026-12-03): the fitting stores the values because
+  schedules and quantities read them.
