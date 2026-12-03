@@ -371,3 +371,33 @@ those of `push_pull_face` / `erase_edges`.
     **Warning** (§1 made exact): once per family; editing an instance of a family that is
     already Direct starts without asking.
 
+
+## Amendment 4 (2026-12-03, coordinator, edge and face clean-up verbs, HQ split of M7-24.12)
+
+The Eraser modifiers, *Clean up* and *Make Faces* rows of §8 become four commands on one
+Form's body, each one transaction with an MCP tool of the same name, one undo step, the ids
+of `push_pull_face` / `erase_edges`, and the failure codes of amendment 3 (an unknown
+element, face or edge; a body that would be invalid is refused, nothing changed).
+
+1. **`soften_edges {element, edges, soft?: true}`** (Eraser + Ctrl; SketchUp soften and
+   smooth are one state here). A soft edge is the edge between two faces of one smooth group
+   (`Face::smooth_group`, as the auto-fold of §6 makes them): not drawn, shared normals.
+   `soft: true` puts both faces of each edge into one smooth group; `soft: false` gives them
+   separate groups again. An edge with a face on one side only is refused.
+2. **`hide_edges {element, edges, hidden?: true}`** (Eraser + Shift). A hidden edge stays in
+   the body and in every count and boolean, but is not drawn and not picked. Stored as a set
+   of hidden edge ids on the body, additive in the file (interop decides note or bump).
+   Commands that keep an edge id keep its flag; an edge the kernel makes anew is visible.
+   Not the view `hide` of ADR 0021 (that hides elements in a view and is app state).
+3. **`merge_coplanar_faces {element, faces?}`** (*Clean up*): adjacent faces in one plane
+   (within `ANGLE_TOL` and `VERTEX_TOL`) become one face, the edges between them removed, and
+   collinear edge pieces joined. Without `faces`, the whole body. The largest face keeps its
+   id. `merge` already joins touching curves (05 §5.5); it now also joins coplanar faces.
+4. **`create_faces {element, edges}`** (*Make Faces*): every closed planar loop in `edges`
+   (edges of the same Form with no face on that side) gets a planar face; holes from nested
+   loops. A loop that is open or not planar is refused with `ferro.geom.degenerate`. Named
+   with the standard verb `create`, not `faces_from_edges`, to keep `verb_noun` (05 §5.5).
+5. **3D Text** stays in M7-24.12 for a later leaf (its own amendment when it starts).
+6. **Files.** bim-model puts the commands in `ops/solid_commands.rs`; the body changes
+   (hidden edge set, coplanar merge, face from a loop) are in core-geometry's `topo/`, so
+   core-geometry reviews them.
