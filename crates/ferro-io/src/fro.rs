@@ -2,6 +2,7 @@ use crate::json::{
     element_to_value, elements_and_ids, relationships_from_values, relationships_to_values,
     uid_map, FORMAT_VERSION,
 };
+use crate::local_copy::{self, LocalCopy};
 use crate::IoError;
 use ferro_core::model::{Document, ProjectInfo};
 use ferro_core::ops::{DocumentChanged, JournalEntry};
@@ -132,6 +133,19 @@ impl FroStore {
         Ok(changed)
     }
 
+    /// The file's `worksharing` table; `None` when it is not a local copy.
+    pub fn local_copy(&self) -> Result<Option<LocalCopy>, IoError> {
+        local_copy::read(&self.conn)
+    }
+
+    /// Replace the `worksharing` table (`None` detaches the local copy).
+    pub fn write_local_copy(&mut self, local: Option<&LocalCopy>) -> Result<(), IoError> {
+        let tx = self.conn.transaction()?;
+        local_copy::write(&tx, local)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn load(&self) -> Result<(Document, Vec<JournalEntry>), IoError> {
         let get = |k: &str| -> Result<Option<String>, IoError> {
             Ok(self
@@ -214,14 +228,51 @@ fn write_meta(tx: &rusqlite::Transaction, doc: &Document) -> Result<(), IoError>
 /// Save a complete `.fro` file. Writes to a temporary file first and renames,
 /// so a crash never leaves a half-written file. Drop any [`FroStore`] open on
 /// `path` first: its WAL (`<path>-wal`) would otherwise be applied to the new
-/// file and damage it.
+/// file and damage it. A local copy stays one: the `worksharing` table
+/// already in `path` is carried over (ADR 0020 §4.3).
 pub fn save_fro(path: &Path, doc: &Document, journal: &[JournalEntry]) -> Result<(), IoError> {
+    let kept = if path.exists() {
+        local_copy::raw_rows(path)
+    } else {
+        Vec::new()
+    };
+    save_into(path, doc, journal, |conn| {
+        if kept.is_empty() {
+            return Ok(());
+        }
+        conn.execute_batch(local_copy::TABLE)?;
+        local_copy::write_raw(conn, &kept)
+    })
+}
+
+/// [`save_fro`] with this `worksharing` table (`None`: not a local copy).
+pub(crate) fn save_fro_with(
+    path: &Path,
+    doc: &Document,
+    journal: &[JournalEntry],
+    local: Option<&LocalCopy>,
+) -> Result<(), IoError> {
+    save_into(path, doc, journal, |conn| local_copy::write(conn, local))
+}
+
+fn save_into(
+    path: &Path,
+    doc: &Document,
+    journal: &[JournalEntry],
+    extra: impl FnOnce(&Connection) -> Result<(), IoError>,
+) -> Result<(), IoError> {
     let tmp = path.with_extension("fro.tmp");
     let _ = std::fs::remove_file(&tmp);
-    {
+    let res = (|| {
         let mut store = FroStore::open(&tmp)?;
         store.write_all(doc, journal)?;
+        extra(&store.conn)?;
         store.conn.pragma_update(None, "journal_mode", "DELETE")?;
+        Ok(())
+    })();
+    if let Err(e) = res {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
     }
     std::fs::rename(&tmp, path)?;
     Ok(())
