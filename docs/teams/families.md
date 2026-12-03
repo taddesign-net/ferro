@@ -55,4 +55,5 @@ cargo test -p ferro-core formula
 cargo test -p ferro-io ffa
 cargo test -p ferro-io --test roundtrip
 cargo test -p ferro-kernel --test family
+python3 -I scripts/library_index.py --check   # after any change under library/
 ```

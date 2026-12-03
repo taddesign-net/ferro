@@ -1,0 +1,465 @@
+{
+  "families": [
+    {
+      "category": "doors",
+      "host": "wall",
+      "id": "standard/doors/basic_door",
+      "name": "Basic Door",
+      "pack": "standard",
+      "types": [
+        {
+          "height": 2100.0,
+          "name": "900 × 2100",
+          "width": 900.0
+        }
+      ],
+      "uid": "f5c239c6-02ae-861f-ba90-564075bb4bd4",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "face",
+      "id": "standard/mep/cable_tray/cap",
+      "name": "Ferro Cable Tray Cap",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8a6ec80c-803b-85c5-93d2-ad36b3ff85c2",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "face",
+      "id": "standard/mep/cable_tray/cross",
+      "name": "Ferro Cable Tray Cross",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "d40738da-dbac-818c-94c3-37ef4e439032",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "face",
+      "id": "standard/mep/cable_tray/elbow",
+      "name": "Ferro Cable Tray Elbow",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "1a5f05cc-1aac-818c-94c3-4957af3da719",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "face",
+      "id": "standard/mep/cable_tray/tee",
+      "name": "Ferro Cable Tray Tee",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8a6e96c1-d63b-85c5-93d2-ad369feb0e80",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "face",
+      "id": "standard/mep/cable_tray/transition",
+      "name": "Ferro Cable Tray Transition",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "c2b14895-f4e8-8618-b7f2-f5cef6017959",
+      "version": 1
+    },
+    {
+      "category": "cable_tray_fittings",
+      "host": "face",
+      "id": "standard/mep/cable_tray/union",
+      "name": "Ferro Cable Tray Union",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "5f5199bc-f0ac-818c-94c3-1b15c784f149",
+      "version": 1
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "face",
+      "id": "standard/mep/conduit/cap",
+      "name": "Ferro Conduit Cap",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "a35ac563-8c20-8f09-87c6-83496635d4ee",
+      "version": 1
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "face",
+      "id": "standard/mep/conduit/cross",
+      "name": "Ferro Conduit Cross",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "7b9dbbf9-ad3e-85d9-be1c-6c83dbe192e6",
+      "version": 1
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "face",
+      "id": "standard/mep/conduit/elbow",
+      "name": "Ferro Conduit Elbow",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "642a429b-343e-85d9-be1c-66b60a88d565",
+      "version": 1
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "face",
+      "id": "standard/mep/conduit/tee",
+      "name": "Ferro Conduit Tee",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "a35a6e74-2220-8f09-87c6-8349426c62e4",
+      "version": 1
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "face",
+      "id": "standard/mep/conduit/transition",
+      "name": "Ferro Conduit Transition",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "49812bd8-b671-869b-95aa-e4a3346c63a5",
+      "version": 1
+    },
+    {
+      "category": "conduit_fittings",
+      "host": "face",
+      "id": "standard/mep/conduit/union",
+      "name": "Ferro Conduit Union",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "aeb15765-0a3e-85d9-be1c-3a2b555b66f5",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "face",
+      "id": "standard/mep/pipe/cap",
+      "name": "Ferro Pipe Cap",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "59e3812a-7d7b-830e-bf7d-3844bb9a0298",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "face",
+      "id": "standard/mep/pipe/cross",
+      "name": "Ferro Pipe Cross",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "cb7764cb-e744-8030-bde6-88da0e87c5d8",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "face",
+      "id": "standard/mep/pipe/elbow",
+      "name": "Ferro Pipe Elbow",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "e3602558-1a44-8030-bde6-8ecbc02322af",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "face",
+      "id": "standard/mep/pipe/tee",
+      "name": "Ferro Pipe Tee",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "59e3cefa-9f7b-830e-bf7d-3844dba3ba7a",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "face",
+      "id": "standard/mep/pipe/transition",
+      "name": "Ferro Pipe Transition",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "ce387cfb-6a2d-862c-b07b-28324e2d913b",
+      "version": 1
+    },
+    {
+      "category": "pipe_fittings",
+      "host": "face",
+      "id": "standard/mep/pipe/union",
+      "name": "Ferro Pipe Union",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "96faaccc-b444-8030-bde6-bac3254f734f",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/rectangular_duct/cap",
+      "name": "Ferro Rectangular Duct Cap",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "67fcf12a-ce4d-8b95-b021-3b47b630d491",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/rectangular_duct/cross",
+      "name": "Ferro Rectangular Duct Cross",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "019be359-5b41-83ec-8079-d66f29f37099",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/rectangular_duct/elbow",
+      "name": "Ferro Rectangular Duct Elbow",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "479b8207-1041-83ec-8079-e7bc8b623b36",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/rectangular_duct/tee",
+      "name": "Ferro Rectangular Duct Tee",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "67fcc8d8-7c4d-8b95-b021-3b47a5c467b7",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/rectangular_duct/transition",
+      "name": "Ferro Rectangular Duct Transition",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8160f71a-676e-85a5-9053-3f782717cec4",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/rectangular_duct/union",
+      "name": "Ferro Rectangular Duct Union",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "8c6bc515-0e41-83ec-8079-b96f9edf0962",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/round_duct/cap",
+      "name": "Ferro Round Duct Cap",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "308c908f-4c26-8315-b3da-39c1edd10ae5",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/round_duct/cross",
+      "name": "Ferro Round Duct Cross",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "c15b5051-9681-87c1-a2bc-af479c163845",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/round_duct/elbow",
+      "name": "Ferro Round Duct Elbow",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "b08992a6-2381-87c1-a2bc-ab83e852e86a",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/round_duct/tee",
+      "name": "Ferro Round Duct Tee",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "308c4535-2a26-8315-b3da-39c1cf4aec03",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/round_duct/transition",
+      "name": "Ferro Round Duct Transition",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "68daef0c-790b-8e00-acf5-6c893889b3c8",
+      "version": 1
+    },
+    {
+      "category": "duct_fittings",
+      "host": "face",
+      "id": "standard/mep/round_duct/union",
+      "name": "Ferro Round Duct Union",
+      "pack": "standard",
+      "types": [
+        {
+          "name": "Standard"
+        }
+      ],
+      "uid": "f55d3f07-f181-87c1-a2bc-7d3862442686",
+      "version": 1
+    },
+    {
+      "category": "windows",
+      "host": "wall",
+      "id": "standard/windows/basic_window",
+      "name": "Basic Window",
+      "pack": "standard",
+      "types": [
+        {
+          "height": 1200.0,
+          "name": "1200 × 1200",
+          "width": 1200.0
+        }
+      ],
+      "uid": "c2e32740-46bc-8ffe-b279-c9c91089f1b8",
+      "version": 1
+    }
+  ],
+  "packs": [
+    {
+      "id": "standard",
+      "licence": "CC0-1.0",
+      "name": "Ferro Standard",
+      "standards": [],
+      "version": 1
+    }
+  ]
+}
