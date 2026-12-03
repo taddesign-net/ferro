@@ -188,7 +188,7 @@ State behind the View Control Bar (ADR 0021): the app state of each View tab (te
 - fn `is_hideable` — `true` for elements a view can hide (`set_view` `hide`): drawn in the
 - enum `HiddenBy` — Why an element is hidden in a view (reveal mode's label and actions).
 - struct `ViewControlState` — The View Control Bar's app state.
-- fn `auto_crop` — The crop region the app proposes: the view's elements plus 5 % per
+- fn `auto_crop` — The crop region the app proposes for `view`: what it draws plus 5 % per
 
 ### `ferro_app::app::views`
 
