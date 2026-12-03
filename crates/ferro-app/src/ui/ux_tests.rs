@@ -2437,3 +2437,37 @@ fn ux_pipe_end_grip_and_plus_glyph() {
     );
     assert!(crate::tools::mep::open_ends(h.app.doc(), first).is_empty());
 }
+
+/// A riser's top grip drags along the riser: a drag up the screen makes it
+/// longer and it stays plumb (ADR 0019 §12.4).
+#[test]
+#[ignore]
+fn ux_riser_end_grip_moves_along_the_riser() {
+    let mut h = Harness::new("risergrip");
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 0.0], [0.0, 0.0, 2000.0]], "size": {"diameter": 100.0}}),
+    ));
+    let riser = *h.app.selection.iter().next().expect("the riser");
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-2000.0, -2000.0, 0.0),
+        max: Point3::new(2000.0, 2000.0, 4000.0),
+    }));
+    h.frames(3);
+    let (a, b) = (
+        h.screen(Point3::new(0.0, 0.0, 2000.0)),
+        h.screen(Point3::new(0.0, 0.0, 3000.0)),
+    );
+    h.press(a);
+    h.drag_to(a, b, 10);
+    h.release(b);
+    h.frames(2);
+    assert_eq!(h.app.session.undo_name(), Some("set_pipe"));
+    let (foot, top) = crate::tools::mep::curve_ends(h.app.doc(), riser).expect("ends");
+    let tol = ferro_core::math::tol::VERTEX_TOL;
+    assert!(
+        (top.x - foot.x).abs() <= tol && (top.y - foot.y).abs() <= tol,
+        "plumb: {top:?}"
+    );
+    assert!((top.z - 3000.0).abs() < 50.0, "longer: {top:?}");
+}

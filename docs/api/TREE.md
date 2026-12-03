@@ -636,7 +636,9 @@ The MEP routing tools (ADR 0019 §12, amendment 2): Pipe, Duct, Cable Tray, Cond
 - fn `default_options` — The Options Bar values of every MEP tool, by [`MepTool::index`].
 - fn `methods_of` — The methods of an MEP tool kind; empty for other tools.
 - fn `curve_ends` — The ends of a straight rigid MEP curve (start, end), for its end grips
-- fn `end_moved` — `set_<noun>` moving one end of the straight rigid curve `e` to `to`
+- fn `riser_axis` — The axis a riser's end grip moves along (unit, from the other end to
+- fn `end_moved_to` — Where one end of the straight rigid curve `e` lands when dragged
+- fn `end_moved` — `set_<noun>` moving one end of the straight rigid curve `e` to
 - fn `open_ends` — The open connectors of `e` that start a run from a `+` glyph: (index,
 - fn `from_open_end` — What draws on from open connector `index` of curve `e` (the `+` glyph
 
@@ -673,7 +675,7 @@ Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab
 - fn `ToolState::refusal` — Why the preview cannot be committed, if it cannot.
 - fn `ToolState::can_finish` — Whether a finish gesture would commit now (the ✓ button shows).
 - fn `ToolState::finish` — Finish gesture (✓, double-click, empty Enter, click on the first
-- fn `ToolState::seed_pick` — Add `pick`; a `Fixed` method commits at its count. A pick within
+- fn `ToolState::seed_pick` — Start the run with `pick` already made (a run drawn on from a `+`
 - fn `ToolState::take_typed_fields` — Fields typed in the value box but not entered (`*3 s=1200`, `w=1000`)
 
 ### `ferro_app::tools::shapes`

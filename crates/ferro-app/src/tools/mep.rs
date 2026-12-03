@@ -22,7 +22,7 @@ use ferro_core::ops::mep_commands::{
     ConnectorRef, CreateCableTray, CreateConduit, CreateDuct, CreateFlexArgs, CreateFlexDuct,
     CreateFlexPipe, CreatePipe, CreateRunArgs, SlopeDirection,
 };
-use ferro_core::{Angle, AnyCommand, Point3, Vec3};
+use ferro_core::{Angle, AnyCommand, Point3, UnitVec3, Vec3};
 use ferro_snap::SnapKind;
 
 use PlaneRule::{Inferred as I, Vertical as V, WorkPlane as W};
@@ -1288,18 +1288,45 @@ pub fn curve_ends(doc: &Document, e: ElementId) -> Option<(Point3, Point3)> {
     centre_line(doc, e, t.domain())
 }
 
-/// `set_<noun>` moving one end of the straight rigid curve `e` to `to`
-/// (its height kept); connected fittings follow (ADR 0019 §7.6). `None`
-/// when the curve would be shorter than the fittings allow.
-pub fn end_moved(doc: &Document, e: ElementId, at_start: bool, to: Point3) -> Option<AnyCommand> {
-    let el = doc.get(e)?;
-    let t = MepTool::of_category(el.category).filter(|t| !t.is_flex())?;
-    let (a, b) = centre_line(doc, e, t.domain())?;
+/// The axis a riser's end grip moves along (unit, from the other end to
+/// this one); `None` when the curve is not vertical (its ends move in plan).
+pub fn riser_axis(doc: &Document, e: ElementId, at_start: bool) -> Option<UnitVec3> {
+    let (a, b) = curve_ends(doc, e)?;
     let (fixed, old) = if at_start { (b, a) } else { (a, b) };
-    let to = Point3::new(to.x, to.y, old.z);
-    if to.distance_to(old) <= VERTEX_TOL || to.distance_to(fixed) < SHORT_CURVE_TOL {
-        return None;
-    }
+    let v = old - fixed;
+    let plan = Vec3::new(v.x, v.y, 0.0).length();
+    (plan <= VERTEX_TOL).then(|| v.normalize()).flatten()
+}
+
+/// Where one end of the straight rigid curve `e` lands when dragged
+/// towards `to`: a riser's end along its axis (its length changes); any
+/// other end in plan, its height keeping the curve's slope (level stays
+/// level). `None` when nothing moves, the curve would be shorter than
+/// `SHORT_CURVE_TOL`, or the end would pass the other end.
+pub fn end_moved_to(doc: &Document, e: ElementId, at_start: bool, to: Point3) -> Option<Point3> {
+    let (a, b) = curve_ends(doc, e)?;
+    let (fixed, old) = if at_start { (b, a) } else { (a, b) };
+    let to = match riser_axis(doc, e, at_start) {
+        Some(u) => fixed + u.as_vec() * (to - fixed).dot(u.as_vec()),
+        None => {
+            let plan = |p: Point3| Vec3::new(p.x - fixed.x, p.y - fixed.y, 0.0).length();
+            let rise = (old.z - fixed.z) / plan(old);
+            Point3::new(to.x, to.y, fixed.z + rise * plan(to))
+        }
+    };
+    let moved = to.distance_to(old) > VERTEX_TOL;
+    let long = to.distance_to(fixed) >= SHORT_CURVE_TOL;
+    // A riser end pulled through the other end would flip the curve.
+    let same_way = (to - fixed).dot(old - fixed) > 0.0;
+    (moved && long && same_way).then_some(to)
+}
+
+/// `set_<noun>` moving one end of the straight rigid curve `e` to
+/// [`end_moved_to`]; connected fittings follow (ADR 0019 §7.6). `None`
+/// when that gives no point.
+pub fn end_moved(doc: &Document, e: ElementId, at_start: bool, to: Point3) -> Option<AnyCommand> {
+    let t = MepTool::of_category(doc.get(e)?.category).filter(|t| !t.is_flex())?;
+    let to = end_moved_to(doc, e, at_start, to)?;
     let noun = match t {
         MepTool::Pipe => "pipe",
         MepTool::Duct => "duct",
