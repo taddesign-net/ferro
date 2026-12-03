@@ -898,3 +898,61 @@ fn place_family_instance_connect_refusals_roll_back_the_placement() {
     .expect_err("refused");
     assert!(e[0].code.starts_with("ferro.mep."), "{}", e[0].code);
 }
+
+#[test]
+fn place_family_instance_connect_works_rotated_and_far_out() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    // A side outlet 300 mm along x and 250 mm up, pointing +x.
+    let mut fam = fixture_family();
+    fam["family"]["uid"] = json!("01934d2c-0000-7000-8000-00000000f1a1");
+    fam["family"]["name"] = json!("Side outlet");
+    fam["family"]["mep"]["connectors"][0]["origin"] = json!([300, 0, 250]);
+    fam["family"]["mep"]["connectors"][0]["direction"] = json!("x");
+    let o = run(&mut s, "load_family", json!({ "family": fam }));
+    let t: ElementId = serde_json::from_value(o.output["types"][0].clone()).expect("type");
+    for (deg, at) in [(0.0_f64, 0.0), (30.0, 0.0), (45.0, 5.0e6), (30.0, -5.0e6)] {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        let base = Point3::new(at, at, 0.0);
+        let outlet = Point3::new(at + 300.0 * cos, at + 300.0 * sin, 250.0);
+        let away = Point3::new(outlet.x + 1000.0 * cos, outlet.y + 1000.0 * sin, 250.0);
+        let (c, _, _) = pipe(
+            &mut s,
+            json!({"level": l, "points": [outlet, away], "size": {"diameter": 50}}),
+        );
+        let f = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": base, "level": l, "rotation": deg.to_radians(),
+                   "connect": [{"connector": 0, "target": {"element": c[0], "connector": 0}}]}),
+        ));
+        assert!(
+            mep::resolve::connected_to(s.doc(), c[0], 0)
+                .iter()
+                .any(|(e, i)| *e == f && *i == 0),
+            "{deg}° at {at}"
+        );
+        let start = curve(&s, c[0]).curve.start();
+        assert!(
+            start.distance_to(outlet) < tol::VERTEX_TOL,
+            "{deg}° at {at}: {start:?}"
+        );
+    }
+    // Rotated the wrong way, the outlet faces off the pipe: refused.
+    let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+    let outlet = Point3::new(300.0 * cos, 20_000.0 + 300.0 * sin, 250.0);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [outlet, Point3::new(outlet.x + 1000.0 * cos, outlet.y + 1000.0 * sin, 250.0)]}),
+    );
+    let before = snapshot(&s);
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": Point3::new(0.0, 20_000.0, 0.0), "level": l, "rotation": (-30.0_f64).to_radians(),
+               "connect": [{"connector": 0, "target": {"element": c[0], "connector": 0}}]}),
+    )
+    .expect_err("refused");
+    assert!(e[0].code.starts_with("ferro.mep."), "{}", e[0].code);
+    assert_eq!(snapshot(&s), before);
+}
