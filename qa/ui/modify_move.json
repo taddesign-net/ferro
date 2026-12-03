@@ -47,6 +47,7 @@
   {"do": "screenshot", "name": "06-typed-distance"},
 
   {"do": "assert", "selection_count": 1},
+  {"do": "click_registry", "id": "group:modify", "unless_shown": "copy"},
   {"do": "click_registry", "id": "copy"},
   {"do": "assert", "tool_active": "move"},
   {"do": "move", "at": [560, 600]},

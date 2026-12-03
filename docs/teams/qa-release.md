@@ -77,7 +77,7 @@ scripts/ui-run --release --out /tmp/ui qa/ui/zoom.json
   `wall`, a place-prefixed copy `ribbon:wall` / `tool_strip:move` /
   `quick_access:undo`, a split head `walls` or its arrow `walls:arrow`, a
   collapsed group `group:curves`, or a Ribbon tab `tab:structure`; with
-  `unless_shown id2` it does nothing when `id2` is already drawn; fails when
+  `unless_shown id2` it does nothing when `id2` is drawn and not covered; fails when
   a window covers it), `click_label label`, `hover id` (rests for the tooltip
   delay in real time), `select category` (every placed element of a stable
   category name, `""` clears), `resize size [w, h]`, `exercise place [skip]

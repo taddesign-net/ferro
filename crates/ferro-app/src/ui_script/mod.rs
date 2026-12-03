@@ -428,7 +428,12 @@ impl ScriptRun {
             Step::ClickRegistry { id, unless_shown } => {
                 let shown = unless_shown
                     .as_deref()
-                    .filter(|u| crate::ui::drawn::rect_of(ctx, u).is_some())
+                    // A slide-out fading out after a close is still drawn, but
+                    // clicks reach the layer under it.
+                    .filter(|u| {
+                        crate::ui::drawn::rect_of(ctx, u).is_some()
+                            && crate::ui::drawn::covered_by(ctx, u).is_none()
+                    })
                     .map(str::to_string);
                 if let Some(u) = shown {
                     self.result(i, kind, Ok(format!("{id} skipped: `{u}` is shown")));

@@ -4,6 +4,7 @@
   {"do": "wait_idle"},
   {"do": "assert", "element_count": 17},
   {"do": "click", "at": [600, 500]},
+  {"do": "click_registry", "id": "group:modify", "unless_shown": "copy"},
   {"do": "click_registry", "id": "copy"},
   {"do": "click", "at": [600, 500]},
   {"do": "move", "at": [640, 580]},

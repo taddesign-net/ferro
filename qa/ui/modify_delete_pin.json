@@ -6,6 +6,8 @@
   {"do": "click", "at": [600, 500]},
   {"do": "assert", "selection_count": 1},
 
+  {"do": "click_registry", "id": "group:modify", "unless_shown": "pin"},
+
   {"do": "click_registry", "id": "pin"},
   {"do": "wait_idle"},
   {"do": "assert", "undo_label": "Pin", "selection_count": 1},
@@ -25,6 +27,8 @@
   {"do": "wait_idle"},
   {"do": "assert", "element_count": 17, "undo_label": "Pin"},
   {"do": "screenshot", "name": "03-delete-pinned-refused"},
+
+  {"do": "click_registry", "id": "group:modify", "unless_shown": "unpin"},
 
   {"do": "click_registry", "id": "unpin"},
   {"do": "wait_idle"},
