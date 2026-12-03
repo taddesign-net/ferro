@@ -192,6 +192,26 @@ pub trait Kernel: Send + Sync {
         ])
     }
 
+    /// `a` and `b` with the lines where their faces cross imprinted on both
+    /// (SketchUp Intersect Faces, the `intersect_faces` command, ADR 0030):
+    /// `[a, b]`, each operand's faces split along the other's faces, no
+    /// volume change, `a` in `a`'s id space and `b` in `b`'s (the largest
+    /// piece of a split face keeps its id, the others are new). Coplanar
+    /// pieces stay separate faces. Faces flush within `VERTEX_TOL` (`b`
+    /// snapped onto `a`, D-06) imprint the outline of their contact;
+    /// operands that do not meet come back unchanged.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default) or for
+    /// curved faces; `ferro.kernel.not_solid` for an operand that is not a
+    /// closed valid solid; `ferro.kernel.invalid_result` when a result
+    /// fails `Body::validate_solid`; `ferro.kernel.failed` when the kernel
+    /// itself refuses.
+    fn intersect_faces(&self, a: &Body, b: &Body) -> Result<[KernelResult; 2], KernelError> {
+        let _ = (a, b);
+        Err(KernelError::not_implemented(self.name(), "intersect_faces"))
+    }
+
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014
     /// §5): the profile is swept where it lies, normally square to the rail
     /// at its start, and its up direction stays in the vertical plane

@@ -1740,6 +1740,7 @@ A kernel's planar result turned into a Ferro [`Body`] in operand `a`'s id space,
 
 - struct `KernelFace` — One planar face of a kernel result, before merging.
 - fn `assemble_kernel_result` — Turn a kernel's planar faces into a [`KernelResult`] in `a`'s id space.
+- fn `assemble_imprint_result` — [`assemble_kernel_result`] for an imprint (`Kernel::intersect_faces`):
 - fn `KernelResult::keep_tool_curve_edges` — Add the `CurveEdge`s of the tool `b` whose edges all survive in
 - struct `NestedShell` — One shell of a body and where it sits (see [`shell_nesting`]).
 - fn `shell_nesting` — The shells of `body`, in order of their smallest face id, with their
