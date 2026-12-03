@@ -118,6 +118,32 @@ pub enum Target {
     Conduit,
     FlexPipe,
     FlexDuct,
+    /// *Go Home*: the View Cube's Home view (ADR 0028 §2).
+    GoHome,
+    /// *Save View*: a 3D view from the screen.
+    SaveView,
+    /// *Lock to Selection*: orbit and cube clicks centre on the selection.
+    LockToSelection,
+    /// *Perspective* projection in the active view.
+    Perspective,
+    /// *Orthographic* (parallel) projection in the active view.
+    Orthographic,
+    /// *Set Current View as Home*.
+    SetHomeView,
+    /// *Set View as Front*: the cube's FRONT faces the view direction.
+    SetFrontView,
+    /// *Reset Front*: the cube's FRONT faces −Y again.
+    ResetFront,
+    /// *Show Compass* under the View Cube.
+    ShowCompass,
+    /// *Orient to a Plane…*: the next click picks a face, reference plane or level.
+    OrientToPlane,
+    /// The View Cube's *Options…* window.
+    ViewCubeOptions,
+    /// Roll the view 90° clockwise about the view direction (cube roll arrow).
+    RollClockwise,
+    /// Roll the view 90° counterclockwise (cube roll arrow).
+    RollCounterclockwise,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -131,7 +157,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 78] = [
+    pub const ALL: [Target; 91] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -166,6 +192,19 @@ impl Target {
         Target::RevealHidden,
         Target::HideCategory,
         Target::ZoomExtents,
+        Target::GoHome,
+        Target::SaveView,
+        Target::LockToSelection,
+        Target::Perspective,
+        Target::Orthographic,
+        Target::SetHomeView,
+        Target::SetFrontView,
+        Target::ResetFront,
+        Target::ShowCompass,
+        Target::OrientToPlane,
+        Target::ViewCubeOptions,
+        Target::RollClockwise,
+        Target::RollCounterclockwise,
         Target::Delete,
         Target::Pin,
         Target::Unpin,
@@ -289,6 +328,19 @@ impl Target {
             | Target::RevealHidden
             | Target::HideCategory
             | Target::ZoomExtents
+            | Target::GoHome
+            | Target::SaveView
+            | Target::LockToSelection
+            | Target::Perspective
+            | Target::Orthographic
+            | Target::SetHomeView
+            | Target::SetFrontView
+            | Target::ResetFront
+            | Target::ShowCompass
+            | Target::OrientToPlane
+            | Target::ViewCubeOptions
+            | Target::RollClockwise
+            | Target::RollCounterclockwise
             | Target::Delete
             | Target::Pin
             | Target::Unpin
@@ -322,6 +374,19 @@ impl Target {
                 Target::RevealHidden => "Reveal hidden elements",
                 Target::HideCategory => "Hide category in view",
                 Target::ZoomExtents => "Zoom extents",
+                Target::GoHome => "Go Home",
+                Target::SaveView => "Save View",
+                Target::LockToSelection => "Lock to Selection",
+                Target::Perspective => "Perspective",
+                Target::Orthographic => "Orthographic",
+                Target::SetHomeView => "Set Current View as Home",
+                Target::SetFrontView => "Set View as Front",
+                Target::ResetFront => "Reset Front",
+                Target::ShowCompass => "Show Compass",
+                Target::OrientToPlane => "Orient to a Plane",
+                Target::ViewCubeOptions => "View Cube Options",
+                Target::RollClockwise => "Roll view clockwise",
+                Target::RollCounterclockwise => "Roll view counterclockwise",
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
                 Target::Finish => "Finish",
@@ -349,6 +414,23 @@ impl KeyScheme {
 }
 
 /// SketchUp defaults, plus Ferro's own keys for tools SketchUp has no key for.
+/// Ferro's own codes for the View Cube commands (Revit has none).
+const VIEW_CUBE: &[(&str, Target)] = &[
+    ("GH", Target::GoHome),
+    ("SV", Target::SaveView),
+    ("LS", Target::LockToSelection),
+    ("PE", Target::Perspective),
+    ("OR", Target::Orthographic),
+    ("SH", Target::SetHomeView),
+    ("SF", Target::SetFrontView),
+    ("RT", Target::ResetFront),
+    ("CP", Target::ShowCompass),
+    ("OP", Target::OrientToPlane),
+    ("CW", Target::RollClockwise),
+    ("CC", Target::RollCounterclockwise),
+    ("VO", Target::ViewCubeOptions),
+];
+
 const SKETCHUP: &[(&str, Target)] = &[
     ("SPACE", Target::Select),
     ("L", Target::Line),
@@ -484,7 +566,7 @@ impl Keymap {
         let sets: &[&[(&str, Target)]] = match scheme {
             KeyScheme::SketchUp => &[SKETCHUP],
             KeyScheme::Revit => &[REVIT],
-            KeyScheme::Ferro => &[SKETCHUP, REVIT],
+            KeyScheme::Ferro => &[SKETCHUP, REVIT, VIEW_CUBE],
         };
         for set in sets {
             for (k, t) in set.iter() {
@@ -677,13 +759,19 @@ mod tests {
             assert!(!k.keys_for(t).is_empty(), "{t:?} has no key");
         }
         // Each key / code is bound once per preset table.
-        for set in [SKETCHUP, REVIT] {
+        for set in [SKETCHUP, REVIT, VIEW_CUBE] {
             let mut keys: Vec<&str> = set.iter().map(|(k, _)| *k).collect();
             keys.sort();
             let n = keys.len();
             keys.dedup();
             assert_eq!(keys.len(), n, "duplicate key in a preset");
             assert!(set.iter().all(|(k, _)| valid_key(k)));
+        }
+        for (key, _) in VIEW_CUBE {
+            assert!(
+                !SKETCHUP.iter().chain(REVIT).any(|(k, _)| k == key),
+                "View Cube code {key} shadows a preset key"
+            );
         }
         assert_eq!(k.label_for(Target::Select), "Space");
         assert_eq!(k.label_for(Target::Wall), "WA");

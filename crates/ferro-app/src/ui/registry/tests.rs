@@ -558,3 +558,47 @@ fn edit_free_is_enabled_on_a_column_and_disabled_with_a_reason_on_a_pipe() {
         "Edit free has its registry place"
     );
 }
+
+#[test]
+fn every_view_cube_command_is_in_the_view_cube_menu_and_searchable() {
+    let cube = [
+        Target::GoHome,
+        Target::SaveView,
+        Target::LockToSelection,
+        Target::Perspective,
+        Target::Orthographic,
+        Target::SetHomeView,
+        Target::SetFrontView,
+        Target::ResetFront,
+        Target::ShowCompass,
+        Target::OrientToPlane,
+        Target::RollClockwise,
+        Target::RollCounterclockwise,
+        Target::ViewCubeOptions,
+    ];
+    let menu: Vec<&str> = RIBBON
+        .iter()
+        .flat_map(|t| t.groups.iter())
+        .flat_map(|g| g.slots.iter())
+        .filter(|s| matches!(s, Slot::Menu("view_cube", _)))
+        .flat_map(|s| s.ids())
+        .collect();
+    for t in cube {
+        let e = ENTRIES
+            .iter()
+            .find(|e| matches!(e.run, Run::Target(x) if x == t));
+        let Some(e) = e else {
+            panic!("{t:?} has no entry");
+        };
+        assert!(
+            menu.contains(&e.id),
+            "{} is not in the View Cube menu",
+            e.id
+        );
+    }
+    let ortho = get("projection_orthographic").map(|e| e.search_label());
+    assert!(
+        ortho.is_some_and(|l| l.contains("Parallel Projection")),
+        "Type to Search finds Orthographic as Parallel Projection"
+    );
+}
