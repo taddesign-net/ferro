@@ -21,7 +21,8 @@ const THUMB: f32 = 48.0;
 pub struct LibraryPanel {
     /// Scanned on first show and on *Refresh*.
     index: Option<LibraryIndex>,
-    query: String,
+    /// The search box text.
+    pub(crate) query: String,
     category: Option<Category>,
     thumbs: HashMap<String, Thumb>,
 }
@@ -48,6 +49,12 @@ impl LibraryPanel {
     fn index(&mut self) -> &LibraryIndex {
         self.index
             .get_or_insert_with(|| ferro_io::scan_library(&ferro_io::library_sources()))
+    }
+
+    /// Forget the index and thumbnails; the next show scans again.
+    pub fn refresh(&mut self) {
+        self.index = None;
+        self.thumbs.clear();
     }
 
     /// The families passing the search and category filter, marked against `doc`.
@@ -209,10 +216,7 @@ pub fn library_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
         Some(Action::Update(id)) => {
             app.load_library_family(&id);
         }
-        Some(Action::Refresh) => {
-            app.library.index = None;
-            app.library.thumbs.clear();
-        }
+        Some(Action::Refresh) => app.library.refresh(),
         None => {}
     }
 }

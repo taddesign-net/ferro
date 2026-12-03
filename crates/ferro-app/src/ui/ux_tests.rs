@@ -2989,3 +2989,74 @@ fn ux_library_click_loads_then_places() {
     assert_eq!(count(&h), 0, "placing is one undo step");
     assert_eq!(h.app.session.undo_name(), Some("create_wall"));
 }
+
+/// Library *Update available* (ADR 0013 §12): a user-library Basic Door
+/// with a higher `version` overrides the bundled one; with the bundled
+/// version in the project the row shows the badge, placing never reloads,
+/// and only the badge's reload brings the library version in.
+#[test]
+#[ignore]
+fn ux_library_update_available_reloads_only_on_click() {
+    let mut h = Harness::new("libupdate");
+    let mut v: serde_json::Value =
+        serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).expect("door ffa");
+    let bundled = v["family"]["version"].as_u64().expect("version");
+    v["family"]["version"] = json!(bundled + 1);
+    let dir = h.home.join("families/standard/doors");
+    std::fs::create_dir_all(&dir).expect("user library");
+    std::fs::write(
+        dir.join("basic_door.ffa"),
+        serde_json::to_string_pretty(&v).expect("json"),
+    )
+    .expect("write");
+    h.app.library.refresh();
+    let door = |h: &mut Harness| {
+        let doc = h.app.session.doc().clone();
+        h.app
+            .library
+            .rows(&doc)
+            .into_iter()
+            .find(|f| f.name == "Basic Door")
+            .expect("door row")
+    };
+    let row = door(&mut h);
+    assert_eq!(
+        row.source,
+        ferro_io::LibrarySource::User,
+        "user overrides bundled"
+    );
+    assert_eq!(u64::from(row.version), bundled + 1);
+    assert!(row.project_version.is_none() && !row.update_available);
+    let pkg =
+        serde_json::to_value(ferro_core::model::family::basic_door().expect("door")).expect("json");
+    assert!(h.run("load_family", json!({ "family": pkg })));
+    let row = door(&mut h);
+    assert_eq!(row.project_version.map(u64::from), Some(bundled));
+    assert!(row.update_available, "the badge shows");
+    super::drawn::enable(&h.ctx);
+    super::dock::open_panel(&mut h.app, super::dock::DockPanel::Library);
+    h.app.library.query = "door".into();
+    h.frames(3);
+    let badge = format!("library_update:{}", row.id);
+    assert!(
+        super::drawn::rect_of(&h.ctx, &badge).is_some(),
+        "badge drawn"
+    );
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000})
+    ));
+    h.app.place_from_library(&row.id, None);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("place_family_instance"));
+    assert!(door(&mut h).update_available, "placing never reloads");
+    assert!(h.app.load_library_family(&row.id));
+    let row = door(&mut h);
+    assert_eq!(row.project_version.map(u64::from), Some(bundled + 1));
+    assert!(!row.update_available);
+    h.frames(2);
+    assert!(
+        super::drawn::rect_of(&h.ctx, &badge).is_none(),
+        "badge gone"
+    );
+}

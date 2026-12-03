@@ -1071,6 +1071,7 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 The Library dock panel (ADR 0013 §12): the family library by category, family and type, with search, previews and *Update available*. A click loads the family unless the project has it, then starts placement through [`FerroApp::start_family_placement`].
 
 - struct `LibraryPanel` — The panel's scanned index, filters and thumbnail cache.
+- fn `LibraryPanel::refresh` — Forget the index and thumbnails; the next show scans again.
 - fn `LibraryPanel::rows` — The families passing the search and category filter, marked against `doc`.
 - fn `load_command` — The `load_family` command for the library family `id` (also a reload).
 - fn `library_panel` — Draw the panel.
