@@ -1364,15 +1364,6 @@ Read-only Properties rows of columns, beams, foundations, their types, grids and
 
 - fn `structure_info` — The read-only rows of one structure or datum element: group, Revit
 
-### `ferro_app::ui::text_edit`
-
-The in-place text editor (ADR 0016 §9): double-clicking a text note opens a multi-line editor over it at its size and alignment. Enter adds a line; Ctrl / Cmd + Enter or a click outside commits one `set_text_note` (`content`); Esc cancels with nothing changed. A commit the command refuses (empty text) keeps the editor open with the reason.
-
-- struct `TextEditState` — The open editor (app state, not saved).
-- struct `TextPlacement` — Where the edited note is drawn this frame: its text box on screen
-- fn `placement_id` — The egui memory key the annotation overlay writes the edited note and
-- fn `content_of` — The content of text note `id`, if it is one.
-- fn `commit_command` — The `set_text_note` that writes `text` into note `id`; `None` when the
 ### `ferro_app::ui::system_browser`
 
 The System Browser dock panel (ADR 0019 §13): systems by domain and type with their members, unassigned elements, the warnings of each system, and *Create System* from the selection.
@@ -1387,6 +1378,16 @@ The System Browser dock panel (ADR 0019 §13): systems by domain and type with t
 - fn `create_system_command` — *Create System* from `selection`: one `create_mep_system` on the
 - fn `create_system` — Run *Create System* on the app's selection.
 - fn `system_browser` — The System Browser panel.
+
+### `ferro_app::ui::text_edit`
+
+The in-place text editor (ADR 0016 §9): double-clicking a text note opens a multi-line editor over it at its size and alignment. Enter adds a line; Ctrl / Cmd + Enter or a click outside commits one `set_text_note` (`content`); Esc cancels with nothing changed. A commit the command refuses (empty text) keeps the editor open with the reason.
+
+- struct `TextEditState` — The open editor (app state, not saved).
+- struct `TextPlacement` — Where the edited note is drawn this frame: its text box on screen
+- fn `placement_id` — The egui memory key the annotation overlay writes the edited note and
+- fn `content_of` — The content of text note `id`, if it is one.
+- fn `commit_command` — The `set_text_note` that writes `text` into note `id`; `None` when the
 
 ### `ferro_app::ui::tool_strip`
 
@@ -4320,6 +4321,14 @@ Ferro → Revit: the operations that make a Revit model match a document.
 - fn `signed_area`
 - fn `plan` — Operations that bring a Revit model holding `state` up to date with
 
+### `ferro_revit::work_plane`
+
+Work planes → Revit `SketchPlane` (ADR 0037 §6). A work plane is sent as a sketch plane made from its resolved plane; the views that use it get it as `View.SketchPlane`. Lengths in feet.
+
+- struct `OpViewRef` — A Revit view, found by name and `ViewType` member (`"FloorPlan"`,
+- struct `OpSketchPlane` — `SketchPlane.Create(doc, Plane.CreateByOriginAndBasis(origin, x_axis,
+- fn `sketch_plane_ops` — `sketch_plane` ops for every work plane, in document order, each with the
+
 ### `ferro_revit::worksets`
 
 User worksets to a workshared Revit document (ADR 0020 §10): created by name (`Workset.Create`) and set on each element (`ELEM_PARTITION_PARAM`). Revit worksets are not elements, so neither op is tagged or deleted.
@@ -4330,13 +4339,6 @@ User worksets to a workshared Revit document (ADR 0020 §10): created by name (`
 - struct `OpWorksetAssignments` — The workset of every sent element that has one, sent after all elements.
 - fn `workset_ops` — The workset ops of `doc`, none when it is not workshared.
 - fn `assignment_op` — The assignments of the elements whose uids are in `sent`, if any.
-### `ferro_revit::work_plane`
-
-Work planes → Revit `SketchPlane` (ADR 0037 §6). A work plane is sent as a sketch plane made from its resolved plane; the views that use it get it as `View.SketchPlane`. Lengths in feet.
-
-- struct `OpViewRef` — A Revit view, found by name and `ViewType` member (`"FloorPlan"`,
-- struct `OpSketchPlane` — `SketchPlane.Create(doc, Plane.CreateByOriginAndBasis(origin, x_axis,
-- fn `sketch_plane_ops` — `sketch_plane` ops for every work plane, in document order, each with the
 
 ## `ferro-scene`
 
@@ -4437,6 +4439,16 @@ Section cut of a mesh by a plane.
 
 - fn `section_segments` — Segments (mm) where the plane through `p` with normal `n` crosses the
 
+### `ferro_scene::work_plane`
+
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+
+- const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
+- const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
+- fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
+- fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
+- fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
+
 ### `ferro_scene::workset`
 
 Workset display (ADR 0020 §2.6–§2.8): which elements a view leaves out because their workset is hidden in it or closed, and the colour each user workset gets under worksharing display *Worksets*.
@@ -4448,15 +4460,6 @@ Workset display (ADR 0020 §2.6–§2.8): which elements a view leaves out becau
 - fn `hidden_in_view` — The elements `view` hides through its workset visibility (not the
 - fn `workset_color` — The colour of user workset `ws`: its place among the document's
 - fn `workset_colors` — Each user workset and its colour, in order.
-### `ferro_scene::work_plane`
-
-The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
-
-- const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
-- const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
-- fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
-- fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
-- fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
 
 ## `ferro-services`
 
