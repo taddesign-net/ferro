@@ -737,7 +737,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
         - accept: `cargo test -p ferro-app handles` (`text_note_grips`: origin → `move_elements`, wrap width → `set_text_note` width, leader end / elbow → `set_text_note` leaders, plane rotation grip; dimension line / text / witness grips → `set_dimension`); ui-run `qa/ui/annotation_grips.json` (one drag per grip, one undo step each, screenshots) (proposed by drawing-tools 2026-12-03; test names confirmed in each hand-in)
     - [ ] M7-7.13.9 drawing-tools + app-ui: radial menu Bold, Italic, Underline, Case, Size, Align, Leader, Edit text; double-click edits text; Annotate ribbon group, `TX` (ADR 0016 §9)
       - accept: on screen: select a text note → radial Bold → one undo step, text bold
-    - [~] M7-7.13.10 viewport-render: scene text for `plane` facing with `model` basis, depth tested (ADR 0016 §8, wave 2) @agent-viewport-render · branch `m7/viewport-scene-text` (from `m7/viewport-view-scale` 1d87c6e) · verify: drawing-tools
+    - [x] M7-7.13.10 viewport-render: scene text for `plane` facing with `model` basis, depth tested (ADR 0016 §8, wave 2) @agent-viewport-render · branch `m7/viewport-scene-text` (from `m7/viewport-view-scale` 1d87c6e) · verify: drawing-tools · done 74a7111 + 16c1f77 (tag frames)
     - [ ] M7-7.13.11 qa-release: corpus script with text notes, dimensions and tags; `ferro-cli check`; verification by a non-author
 
 - [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
