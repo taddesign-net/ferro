@@ -773,6 +773,13 @@ not change a fitting's part type.
   fittings. Revit names them the same way (the `+` / `−` on a fitting).
   Tee ↔ cross and tap fittings are not in scope; a later amendment may add
   them under the same verbs.
+- **Re-resolve keeps it** (Brain, 2026-12-03). A later re-resolve of the
+  node (an edit of a joined curve, a move with follow, §7.6) keeps the
+  upgraded tee with its open `c2`, and its id, rather than planning an
+  elbow again from the two curves.
+- **90° only.** The built-in tee takes a branch at 90° within `ANGLE_TOL`.
+  An elbow whose legs meet at another angle cannot be upgraded and fails
+  with `ferro.mep.fitting_not_changeable`. Angled tees (wyes) come later.
 - **Glyphs** (§12.4): a selected elbow shows `+`; a tee whose only open
   connector is a run end shows `−` on that connector. Clicking a glyph
   sends the command; the glyph is hidden when the command would fail.
