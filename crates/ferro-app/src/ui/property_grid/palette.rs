@@ -10,9 +10,9 @@ use ferro_core::model::{keys, Category, Document, ElementBody, ParameterGroup};
 use ferro_core::{Element, ElementId, ParamValue};
 use ParameterGroup as G;
 
-/// A panel widget drawn in a palette row (edits that are not grid rows).
+/// A panel control drawn in a palette row (edits that are not grid rows).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Widget {
+pub enum RowControl {
     /// The element's name (`set_name`).
     Name,
     /// A Form's category (`set_category`).
@@ -39,13 +39,13 @@ pub enum Widget {
 
 /// What one palette row shows.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Item {
+pub enum RowContent {
     /// A read-only value, already in display units.
     Info(String),
     /// Row `i` of the element's generated grid rows.
     Grid(usize),
-    /// A panel widget.
-    Widget(Widget),
+    /// A panel control.
+    Control(RowControl),
 }
 
 /// One palette row.
@@ -58,7 +58,7 @@ pub struct Entry {
     /// Hover text of the name: description and `ferro.*` key, if any.
     pub tip: String,
     /// What the value cell shows.
-    pub item: Item,
+    pub item: RowContent,
 }
 
 /// Position of `g` in the palette's group order.
@@ -75,7 +75,7 @@ pub fn entries(doc: &Document, u: &ProjectUnits, e: &Element, rows: &[Row]) -> V
             group,
             label: label.to_string(),
             tip: String::new(),
-            item: Item::Info(value),
+            item: RowContent::Info(value),
         });
     };
     let length = |k: &str| match e.param(k) {
@@ -324,7 +324,7 @@ pub fn entries(doc: &Document, u: &ProjectUnits, e: &Element, rows: &[Row]) -> V
             group: def.map(|d| d.group).unwrap_or(G::Data),
             label: readable_key(k),
             tip,
-            item: Item::Info(value),
+            item: RowContent::Info(value),
         });
     }
 
@@ -333,70 +333,70 @@ pub fn entries(doc: &Document, u: &ProjectUnits, e: &Element, rows: &[Row]) -> V
             group: r.group,
             label: r.label.clone(),
             tip: String::new(),
-            item: Item::Grid(i),
+            item: RowContent::Grid(i),
         });
     }
 
-    let mut widget = |group: ParameterGroup, label: &str, w: Widget| {
+    let mut widget = |group: ParameterGroup, label: &str, w: RowControl| {
         out.push(Entry {
             group,
             label: label.to_string(),
             tip: String::new(),
-            item: Item::Widget(w),
+            item: RowContent::Control(w),
         });
     };
     match &e.body {
         ElementBody::WallType(_) | ElementBody::FloorType(_) => {
-            widget(G::Construction, "Structure", Widget::Layers);
-            widget(G::Analysis, "Quantities", Widget::TypeQuantities);
+            widget(G::Construction, "Structure", RowControl::Layers);
+            widget(G::Analysis, "Quantities", RowControl::TypeQuantities);
         }
-        ElementBody::View(_) => widget(G::Graphics, "View", Widget::View),
+        ElementBody::View(_) => widget(G::Graphics, "View", RowControl::View),
         ElementBody::TextNote(_)
         | ElementBody::TextNoteType(_)
         | ElementBody::Dimension(_)
         | ElementBody::DimensionType(_)
         | ElementBody::AnnotationTag(_)
-        | ElementBody::AnnotationTagType(_) => widget(G::Text, "Text", Widget::Annotation),
+        | ElementBody::AnnotationTagType(_) => widget(G::Text, "Text", RowControl::Annotation),
         _ => {}
     }
     if !super::edits_name(e) {
-        widget(G::IdentityData, "Name", Widget::Name);
+        widget(G::IdentityData, "Name", RowControl::Name);
     }
     if e.as_form().is_some() {
-        widget(G::IdentityData, "Category", Widget::Category);
+        widget(G::IdentityData, "Category", RowControl::Category);
     } else {
         out.push(Entry {
             group: G::IdentityData,
             label: "Category".into(),
             tip: String::new(),
-            item: Item::Info(crate::ui::category_label(e.category).to_string()),
+            item: RowContent::Info(crate::ui::category_label(e.category).to_string()),
         });
     }
     out.push(Entry {
         group: G::IdentityData,
         label: "Id".into(),
         tip: String::new(),
-        item: Item::Info(format!("{}  ·  {}", e.id, &e.uid.to_string()[..8])),
+        item: RowContent::Info(format!("{}  ·  {}", e.id, &e.uid.to_string()[..8])),
     });
-    let mut widget = |group: ParameterGroup, label: &str, w: Widget| {
+    let mut widget = |group: ParameterGroup, label: &str, w: RowControl| {
         out.push(Entry {
             group,
             label: label.to_string(),
             tip: String::new(),
-            item: Item::Widget(w),
+            item: RowContent::Control(w),
         });
     };
     if doc.is_workshared() {
-        widget(G::IdentityData, "Workset", Widget::Workset);
+        widget(G::IdentityData, "Workset", RowControl::Workset);
     }
-    widget(G::IdentityData, "Comments", Widget::Comments);
+    widget(G::IdentityData, "Comments", RowControl::Comments);
     if ferro_core::model::phase::is_phased_category(e) && !doc.phases().is_empty() {
-        widget(G::Phasing, "Phase Created", Widget::Phases);
+        widget(G::Phasing, "Phase Created", RowControl::Phases);
     }
     if e.geometry_source().is_some() {
-        widget(G::Data, "Geometry", Widget::Geometry);
+        widget(G::Data, "Geometry", RowControl::Geometry);
     }
-    widget(G::Data, "Pinned", Widget::Pinned);
+    widget(G::Data, "Pinned", RowControl::Pinned);
     out.sort_by_key(|x| group_rank(x.group));
     out
 }

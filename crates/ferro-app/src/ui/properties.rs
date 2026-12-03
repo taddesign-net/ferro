@@ -4,7 +4,7 @@
 
 use crate::app::FerroApp;
 use crate::ui::panel;
-use crate::ui::property_grid::palette::{self, Widget};
+use crate::ui::property_grid::palette::{self, RowControl};
 use crate::units;
 use eframe::egui::{self, Color32, RichText};
 use ferro_core::model::{keys, Category, ElementBody};
@@ -201,19 +201,19 @@ impl FerroApp {
             }
         };
         match &entry.item {
-            palette::Item::Grid(i) => {
+            palette::RowContent::Grid(i) => {
                 if let Some(r) = rows.get(*i) {
                     self.property_grid_ui(ui, std::slice::from_ref(r), "element", false);
                 }
             }
-            palette::Item::Info(v) => {
+            palette::RowContent::Info(v) => {
                 name(ui);
                 let weak = ui.visuals().weak_text_color();
                 ui.label(RichText::new(v).color(weak));
                 ui.end_row();
             }
-            palette::Item::Widget(w) => match w {
-                Widget::Name => {
+            palette::RowContent::Control(w) => match w {
+                RowControl::Name => {
                     name(ui);
                     let buf = match &mut self.name_edit {
                         Some((i, s)) if *i == id => s,
@@ -240,7 +240,7 @@ impl FerroApp {
                     }
                     ui.end_row();
                 }
-                Widget::Category => {
+                RowControl::Category => {
                     name(ui);
                     let mut cat = e.category;
                     egui::ComboBox::from_id_salt("cat")
@@ -261,7 +261,7 @@ impl FerroApp {
                     }
                     ui.end_row();
                 }
-                Widget::Geometry => {
+                RowControl::Geometry => {
                     use ferro_core::model::GeometrySource;
                     let Some(src) = e.geometry_source() else {
                         return;
@@ -307,21 +307,21 @@ impl FerroApp {
                     });
                     ui.end_row();
                 }
-                Widget::Workset => self.workset_row(ui, e),
-                Widget::Layers => self.layer_rows(ui, e, u),
-                Widget::TypeQuantities => self.type_quantities_ui(ui, id),
-                Widget::View => {
+                RowControl::Workset => self.workset_row(ui, e),
+                RowControl::Layers => self.layer_rows(ui, e, u),
+                RowControl::TypeQuantities => self.type_quantities_ui(ui, id),
+                RowControl::View => {
                     if let ElementBody::View(v) = &e.body {
                         self.view_rows(ui, v);
                     }
                 }
-                Widget::Annotation => {
+                RowControl::Annotation => {
                     let doc = self.doc().clone();
                     crate::ui::annotation_overlay::property_rows(ui, &doc, e);
                 }
-                Widget::Phases => self.element_phase_rows(ui, e),
-                Widget::Pinned => self.pinned_row(ui, e),
-                Widget::Comments => {
+                RowControl::Phases => self.element_phase_rows(ui, e),
+                RowControl::Pinned => self.pinned_row(ui, e),
+                RowControl::Comments => {
                     name(ui);
                     let current = match e.param(keys::COMMENTS) {
                         Some(ParamValue::Text(t)) => t.clone(),

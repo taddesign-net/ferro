@@ -1149,8 +1149,8 @@ The property grid (ADR 0022 amendment 3): Properties rows generated from a schem
 
 The Properties palette's rows in Revit's layout (ADR 0029 §1–§4): every row of a selected element (read-only values, generated grid rows and the panel's own widgets) with its group and its Revit name, in the palette's group order. Pure: the panel draws what [`entries`] lists.
 
-- enum `Widget` — A panel widget drawn in a palette row (edits that are not grid rows).
-- enum `Item` — What one palette row shows.
+- enum `RowControl` — A panel control drawn in a palette row (edits that are not grid rows).
+- enum `RowContent` — What one palette row shows.
 - struct `Entry` — One palette row.
 - fn `group_rank` — Position of `g` in the palette's group order.
 - fn `entries` — The rows of `e` in palette order (groups in Revit's order, rows in

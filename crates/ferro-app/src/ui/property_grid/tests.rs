@@ -719,7 +719,7 @@ fn a_door_family_instance_edits_its_placement_and_size_through_set_opening() {
 
 #[test]
 fn every_row_has_a_group_and_a_readable_label() {
-    use palette::{entries, group_rank, Item};
+    use palette::{entries, group_rank, RowContent};
     let s = project();
     let doc = s.doc();
     let u = doc.project().settings.units.clone();
@@ -752,7 +752,7 @@ fn every_row_has_a_group_and_a_readable_label() {
         // Every grid row is listed once.
         let grid_items = list
             .iter()
-            .filter(|x| matches!(x.item, Item::Grid(_)))
+            .filter(|x| matches!(x.item, RowContent::Grid(_)))
             .count();
         assert_eq!(grid_items, grid.len(), "{}", e.label());
     }
@@ -773,13 +773,17 @@ fn every_row_has_a_group_and_a_readable_label() {
         .iter()
         .find(|x| x.label == "Base Constraint")
         .expect("Base Constraint");
-    assert_eq!(base.item, Item::Info("L1".into()), "the level by name");
+    assert_eq!(
+        base.item,
+        RowContent::Info("L1".into()),
+        "the level by name"
+    );
     let height = list
         .iter()
         .find(|x| x.label == "Unconnected Height")
         .expect("Unconnected Height");
     assert_eq!(height.group, ParameterGroup::Constraints);
-    let Item::Grid(i) = height.item else {
+    let RowContent::Grid(i) = height.item else {
         panic!("Unconnected Height is editable");
     };
     assert_eq!(grid[i].value.as_f64(), Some(3000.0));
