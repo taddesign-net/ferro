@@ -1466,6 +1466,8 @@ Floating windows: command palette, problem report, project settings, About, *Con
 Worksets window (Revit *Worksets…*, ADR 0020 §2): the active workset, one row per workset with its element count, opened state and *Visible in all views*, and New / Rename / Delete (elements moved) / Open / Close / Default. Document changes are one command each; open / closed and the active workset are this user's app state.
 
 - struct `WorksetsDraft` — The Worksets window's state while it is open.
+- fn `swatch_color` — The swatch colour of user workset `ws`: the colour the scene gives its
+- fn `display_color` — A scene colour as the viewport shows it: its channels are written to
 
 ### `ferro_app::ui_script`
 

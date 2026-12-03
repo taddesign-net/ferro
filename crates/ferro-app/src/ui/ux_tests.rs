@@ -668,6 +668,54 @@ fn ux_worksets_window_open_close_delete_and_vg_tab() {
     assert!(!h.app.scene.hidden.contains(&c));
 }
 
+/// Worksets window swatches show the colour the scene gives each
+/// workset's elements under display *Worksets*; closing a workset hands it
+/// to the scene, opening takes it back.
+#[test]
+#[ignore]
+fn ux_worksets_swatches_match_the_scene_and_closed_worksets_reach_it() {
+    use crate::ui::worksets_window::{display_color, swatch_color};
+    use ferro_core::model::WorksharingDisplay;
+    use ferro_core::ops::workset_commands::CreateWorkset;
+    let mut h = Harness::new("ws_swatch");
+    let (a, _) = two_boxes(&mut h);
+    h.app.enable_worksharing();
+    assert!(h.app.run(
+        CreateWorkset {
+            name: "Facade".into(),
+            visible_by_default: true,
+        }
+        .into()
+    ));
+    let ws: Vec<ElementId> = h.app.doc().worksets().iter().map(|e| e.id).collect();
+    let facade = *ws.last().expect("Facade");
+    h.app.set_active_workset(facade);
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 9000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    ));
+    let c = h.app.doc().elements().map(|e| e.id).max().expect("box");
+    h.app.set_worksharing_display(WorksharingDisplay::Worksets);
+    h.frames(1);
+    for (e, w) in [(a, ws[0]), (c, facade)] {
+        let tint = *h.app.scene.tint.get(&e).expect("tinted");
+        assert_eq!(swatch_color(h.app.doc(), w), Some(display_color(tint)));
+    }
+    assert_ne!(
+        swatch_color(h.app.doc(), ws[0]),
+        swatch_color(h.app.doc(), facade)
+    );
+    h.app.set_active_workset(ws[0]);
+    assert!(h.app.set_workset_open(facade, false));
+    assert!(h.app.scene.closed_worksets.contains(&facade));
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&c));
+    assert!(h.app.set_workset_open(facade, true));
+    assert!(h.app.scene.closed_worksets.is_empty());
+    h.frames(1);
+    assert!(!h.app.scene.hidden.contains(&c));
+}
+
 /// The id of the first element of the selection matching `f`.
 fn selected(h: &Harness, f: impl Fn(&ferro_core::Element) -> bool) -> ElementId {
     *h.app

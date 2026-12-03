@@ -35,6 +35,23 @@ struct Row {
     elements: usize,
     visible: bool,
     closed: bool,
+    swatch: Option<egui::Color32>,
+}
+
+/// Side of a workset swatch (points).
+const SWATCH: f32 = 12.0;
+
+/// The swatch colour of user workset `ws`: the colour the scene gives its
+/// elements under worksharing display *Worksets* (ADR 0020 §2.8).
+pub fn swatch_color(doc: &ferro_core::Document, ws: ElementId) -> Option<egui::Color32> {
+    ferro_scene::workset::workset_color(doc, ws).map(display_color)
+}
+
+/// A scene colour as the viewport shows it: its channels are written to
+/// the screen as they are.
+pub fn display_color(c: [f32; 4]) -> egui::Color32 {
+    let [r, g, b, a] = c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+    egui::Color32::from_rgba_unmultiplied(r, g, b, a)
 }
 
 /// What a click in the window asks for, applied after drawing.
@@ -77,6 +94,7 @@ impl FerroApp {
                 elements: doc.elements().filter(|x| x.workset == Some(e.id)).count(),
                 visible: e.as_workset().is_none_or(|w| w.visible_by_default),
                 closed: self.workset_closed(e.id),
+                swatch: swatch_color(doc, e.id),
             })
             .collect();
         let workshared = doc.is_workshared();
@@ -141,7 +159,19 @@ impl FerroApp {
                             if Some(r.id) == active {
                                 name.push_str(" (active)");
                             }
-                            let it = ui.selectable_label(d.selected == Some(r.id), name);
+                            let it = ui
+                                .horizontal(|ui| {
+                                    let (rect, _) = ui.allocate_exact_size(
+                                        egui::vec2(SWATCH, SWATCH),
+                                        egui::Sense::hover(),
+                                    );
+                                    if let Some(c) = r.swatch {
+                                        ui.painter().rect_filled(rect, 2.0, c);
+                                        drawn::note(ui, &format!("worksets:swatch:{}", r.name), "", rect);
+                                    }
+                                    ui.selectable_label(d.selected == Some(r.id), name)
+                                })
+                                .inner;
                             if noted(ui, &format!("worksets:row:{}", r.name), it).clicked() {
                                 d.selected = Some(r.id);
                                 d.rename = None;

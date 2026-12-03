@@ -279,6 +279,20 @@ impl FerroApp {
         self.view_control
             .closed_worksets
             .retain(|w| doc.get(*w).and_then(|e| e.as_workset()).is_some());
+        self.sync_closed_worksets();
+    }
+
+    /// Hand the closed worksets to the scene, which leaves their elements
+    /// out of every view and of picking.
+    fn sync_closed_worksets(&mut self) {
+        let closed = &self.view_control.closed_worksets;
+        if self.scene.closed_worksets.len() != closed.len()
+            || !closed
+                .iter()
+                .all(|w| self.scene.closed_worksets.contains(w))
+        {
+            self.scene.closed_worksets = closed.iter().copied().collect();
+        }
     }
 
     /// Forget all View tab app state (new or opened file).
@@ -635,6 +649,7 @@ impl FerroApp {
     /// closed workset is opened first.
     pub(crate) fn set_active_workset(&mut self, w: ElementId) {
         self.view_control.closed_worksets.remove(&w);
+        self.sync_closed_worksets();
         self.view_control.active_workset = Some(w);
     }
 
@@ -647,12 +662,15 @@ impl FerroApp {
     /// app state, no undo step. The active workset cannot be closed.
     pub(crate) fn set_workset_open(&mut self, w: ElementId, open: bool) -> bool {
         if open {
-            return self.view_control.closed_worksets.remove(&w);
+            let opened = self.view_control.closed_worksets.remove(&w);
+            self.sync_closed_worksets();
+            return opened;
         }
         if self.active_workset() == Some(w) {
             return false;
         }
         let closed = self.view_control.closed_worksets.insert(w);
+        self.sync_closed_worksets();
         if closed {
             let gone = self.closed_workset_elements();
             self.selection.retain(|id| !gone.contains(id));
@@ -660,19 +678,10 @@ impl FerroApp {
         closed
     }
 
-    /// Elements on a closed workset: hidden in every view, never revealed
-    /// (ADR 0020 §2.7, ADR 0021 §5).
+    /// Elements on a closed workset (the scene's rule): hidden in every
+    /// view and overlay, never revealed (ADR 0020 §2.7, ADR 0021 §5).
     pub(crate) fn closed_workset_elements(&self) -> HashSet<ElementId> {
-        let closed = &self.view_control.closed_worksets;
-        if closed.is_empty() {
-            return HashSet::new();
-        }
-        self.session
-            .doc()
-            .elements()
-            .filter(|e| e.workset.is_some_and(|w| closed.contains(&w)))
-            .map(|e| e.id)
-            .collect()
+        ferro_scene::workset::closed_elements(self.session.doc(), &self.scene.closed_worksets)
     }
 
     /// *Enable worksharing* (Revit's first *Worksets…*): "Workset1" and
