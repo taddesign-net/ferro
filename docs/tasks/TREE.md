@@ -690,7 +690,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-kernel sweep` passes: a handrail swept on a helix is a valid solid within facet tolerance; without a kernel the call fails `ferro.kernel.unavailable`
     - note: phase 3 (exact curve edges and NURBS faces in `Body`) needs its own ADR amending D-39; railings / beams on rails wait for ADR 0015's elements
   - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md), ADR 0013 §12)
-    - [ ] M7-7.12.1 `library/` layout, `pack.json` (CC0-1.0), index script, packaging copies it into app resources (blocked: M7-7.3.4)
+    - [~] M7-7.12.1 `library/` layout, `pack.json` (CC0-1.0), index script, packaging copies it into app resources (M7-7.3.4 done) @families · branch `m7/families-library-index` (base `m7/integrate-1203` db715ad) · review: qa-release (`scripts/`) · verify: qa-release
       - accept: the index script regenerates `library/index.json` with no diff; the packaged app lists the bundled packs
     - [ ] M7-7.12.2 Family templates: generic level / face / work plane / wall, door, window, furniture, casework, plumbing fixture, column, structural framing (blocked: M7-7.3.14)
       - accept: File > New > Family offers each template and each passes flex all
