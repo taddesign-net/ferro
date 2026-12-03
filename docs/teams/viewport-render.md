@@ -18,6 +18,7 @@ Scene, renderer, camera, view cube.
 - Instancing shares meshes by a quantised hash plus a verified match within `INSTANCE_TOL`.
 - Semantic colours (axes, snap markers, demolished parts, errors) are not theme colours.
 - Agents read the document, not the scene.
+- Worksets (ADR 0020 §2.6–§2.8): `ferro_scene::workset` is the rule. A workset hidden in the view leaves its elements out (*Reveal hidden elements* shows them). A closed workset (`SceneCache::closed_worksets`, per-user app state the Worksets dialog writes) leaves them out of every view and of picking, and reveal does not show them. Worksharing display *Worksets* replaces each element's colour with its workset's `WORKSET_PALETTE` entry (position in `Document::worksets`), through `SceneCache::tint`. Derived worksets keep their own colours.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
 
 ## Never
