@@ -118,6 +118,7 @@ pub enum Target {
     Conduit,
     FlexPipe,
     FlexDuct,
+    FamilyPlace,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -131,7 +132,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 78] = [
+    pub const ALL: [Target; 79] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -210,6 +211,7 @@ impl Target {
         Target::Conduit,
         Target::FlexPipe,
         Target::FlexDuct,
+        Target::FamilyPlace,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -279,6 +281,7 @@ impl Target {
             Target::Conduit => ToolKind::Conduit,
             Target::FlexPipe => ToolKind::FlexPipe,
             Target::FlexDuct => ToolKind::FlexDuct,
+            Target::FamilyPlace => ToolKind::FamilyPlace,
             Target::Hide
             | Target::UnhideAll
             | Target::TemporaryHide
@@ -457,6 +460,8 @@ const REVIT: &[(&str, Target)] = &[
     ("CN", Target::Conduit),
     ("FP", Target::FlexPipe),
     ("FD", Target::FlexDuct),
+    // Revit Component.
+    ("CM", Target::FamilyPlace),
     ("DELETE", Target::Delete),
 ];
 

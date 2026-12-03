@@ -1592,6 +1592,9 @@ impl FerroApp {
             presses
         };
         for (key, shift) in presses {
+            if key == Key::Space && self.space_rotates() {
+                continue;
+            }
             let name = key.name();
             let target = match key {
                 Key::Space => self.keys.named(&self.keymap, "SPACE"),

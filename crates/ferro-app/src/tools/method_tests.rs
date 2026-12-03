@@ -1413,3 +1413,123 @@ fn foundation_slabs_by_sketch_and_pick_walls() {
     let mut t = tool(ToolKind::Foundation, "foundation.slab_pick_walls");
     assert!(refused(h.ground(&mut t, 30_000.0, 0.0)).contains("not inside"));
 }
+
+/// Loads `pkg` and returns its first type.
+fn load(h: &mut H, pkg: ferro_core::model::family::FamilyPackage) -> ElementId {
+    let out = run(&mut h.s, "load_family", json!({ "family": pkg }));
+    serde_json::from_value(out["types"][0].clone()).expect("a type")
+}
+
+#[test]
+fn component_on_a_wall_places_the_armed_type_until_esc() {
+    let (mut h, wall) = wall_h();
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    assert!(refused(on_wall(&h, &mut t, wall, 1500.0, 1000.0)).contains("Load a family"));
+    let door = load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    let v = one(on_wall(&h, &mut t, wall, 1500.0, 1000.0));
+    assert_eq!(v["command"], "place_family_instance");
+    assert_eq!(eid(&v["type"]), Some(door));
+    assert_eq!(eid(&v["host"]["element"]), Some(wall));
+    let c = AnyCommand::from_tool("place_family_instance", &v).expect("round trip");
+    h.exec(c);
+    assert_eq!(
+        h.s.doc()
+            .elements()
+            .filter(|e| e.as_family_instance().is_some())
+            .count(),
+        1
+    );
+    assert!(ToolKind::FamilyPlace.repeats(&ToolOptions::default()));
+    // A wall family off a wall: refused.
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    assert!(refused(h.ground(&mut t, 100.0, 5000.0)).contains("wall"));
+}
+
+#[test]
+fn component_typed_width_picks_or_creates_the_type_of_that_width() {
+    let (mut h, wall) = wall_h();
+    let door = load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    assert!(matches!(h.typed(&mut t, "1200"), Ok(ToolEvent::None)));
+    let v = all(on_wall(&h, &mut t, wall, 1500.0, 0.0));
+    assert_eq!(v.len(), 2, "create the type, then place it, in one step");
+    assert_eq!(v[0]["command"], "create_family_type");
+    assert_eq!(v[0]["name"], "1200 × 2100");
+    assert!(near(mm(&v[0]["values"]["Width"]), 1200.0));
+    assert_eq!(v[1]["type_name"], "1200 × 2100");
+    for c in &v {
+        let name = c["command"].as_str().expect("name").to_string();
+        h.exec(AnyCommand::from_tool(&name, c).expect("round trip"));
+    }
+    let new = ferro_core::model::family_type::types_of(h.s.doc(), {
+        let e = h.s.doc().get(door).expect("type");
+        e.as_family_type().expect("family type").family
+    })
+    .iter()
+    .map(|e| e.id)
+    .find(|id| *id != door)
+    .expect("the 1200 type");
+    // Still armed with 1200: the next click finds the type it made.
+    let v = one(on_wall(&h, &mut t, wall, 4000.0, 0.0));
+    assert_eq!(eid(&v["type"]), Some(new));
+    // Typing the armed width again picks the original type.
+    h.typed(&mut t, "w=900").expect("width");
+    let v = one(on_wall(&h, &mut t, wall, 4000.0, 0.0));
+    assert_eq!(eid(&v["type"]), Some(door));
+    // Within VERTEX_TOL of 900 is still that type; past it is a new one.
+    h.typed(&mut t, &format!("{}", 900.0 + VERTEX_TOL * 0.5))
+        .expect("width");
+    assert_eq!(
+        eid(&one(on_wall(&h, &mut t, wall, 4000.0, 0.0))["type"]),
+        Some(door)
+    );
+    h.typed(&mut t, &format!("{}", 900.0 + VERTEX_TOL * 4.0))
+        .expect("width");
+    assert_eq!(all(on_wall(&h, &mut t, wall, 4000.0, 0.0)).len(), 2);
+}
+
+#[test]
+fn component_on_a_level_takes_the_level_space_rotation_and_typed_angle() {
+    let mut h = h();
+    let mut pkg = ferro_core::model::family::basic_door().expect("door");
+    pkg.family.host = ferro_core::model::family::FamilyHost::Level;
+    let ty = load(&mut h, pkg);
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    t.opts.family_type = Some(ty);
+    let v = one(h.pt(&mut t, 1000.0, 2000.0, 3000.0));
+    assert_eq!(
+        eid(&v["level"]),
+        Some(h.l2),
+        "level from the point's height"
+    );
+    assert!(v.get("rotation").is_none() && v.get("host").is_none());
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    super::family_place::rotate_quarter(&mut t);
+    let v = one(h.ground(&mut t, 0.0, 0.0));
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    let r = |v: &Value| v["rotation"].as_f64().unwrap_or(0.0);
+    let deg = |d: f64| d.to_radians();
+    assert!(
+        near(r(&v), deg(90.0)),
+        "Space turns 90° (radians in the command)"
+    );
+    AnyCommand::from_tool("place_family_instance", &v).expect("args");
+    for _ in 0..3 {
+        super::family_place::rotate_quarter(&mut t);
+    }
+    assert!(
+        one(h.ground(&mut t, 0.0, 0.0)).get("rotation").is_none(),
+        "4 × 90° = 0"
+    );
+    h.typed(&mut t, "<45").expect("angle");
+    assert!(near(r(&one(h.ground(&mut t, 0.0, 0.0))), deg(45.0)));
+    h.typed(&mut t, "r=30").expect("angle");
+    assert!(near(r(&one(h.ground(&mut t, 0.0, 0.0))), deg(30.0)));
+}
