@@ -851,7 +851,7 @@ const AREA: &str = "Areas and area plans need their own ADR (ADR 0015 follow-up)
 const OPENING: &str =
     "Openings by face, shaft, wall, vertical and dormer need an opening ADR (doors and windows cut their own)";
 const WORK_PLANES: &str =
-    "Work planes need an ADR (reference planes exist; sketches use the face under the cursor)";
+    "Showing work planes comes with the work plane tools (ADR 0037); sketches use the face under the cursor";
 const FRAMING: &str = "Trusses and braces need structural framing types (ADR 0015 follow-up)";
 const REINFORCEMENT: &str = "Reinforcement needs its own ADR (structural detailing)";
 const FITTING: &str =
@@ -2364,7 +2364,18 @@ pub const ENTRIES: &[RegistryEntry] = &[
     pending("opening_wall", "Wall", Icon::Opening, OPENING),
     pending("opening_vertical", "Vertical", Icon::Shaft, OPENING),
     pending("opening_dormer", "Dormer", Icon::Opening, OPENING),
-    pending("work_plane_set", "Set", Icon::WorkPlane, WORK_PLANES),
+    RegistryEntry {
+        id: "work_plane_set",
+        label: "Set",
+        long: "Set Work Plane",
+        icon: Icon::WorkPlane,
+        tip: "Pick the plane new elements are drawn on: a level, reference plane, face or three points",
+        mcp: &["create_work_plane", "set_work_plane"],
+        run: Pending(
+            "The Set Work Plane tool is coming (ADR 0037); AI agents can already create and set work planes (create_work_plane, set_work_plane)",
+        ),
+        ..E
+    },
     pending("work_plane_show", "Show", Icon::WorkPlane, WORK_PLANES),
     pending("work_plane_viewer", "Viewer", Icon::ViewIso, WORK_PLANES),
     pending("truss", "Truss", Icon::Truss, FRAMING),
