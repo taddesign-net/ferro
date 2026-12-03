@@ -1670,6 +1670,48 @@ fn component_on_a_face_or_floor_host_turns_about_its_normal() {
     assert!(refused(t.click(&h.ctx(Some(s)), false)).contains("floor"));
 }
 
+/// ADR 0012 §8 end to end: a real floor on Level 2, its top face hit by
+/// the snap engine, and a level family clicked there while Level 1 is
+/// active takes Level 2.
+#[test]
+fn component_on_a_level_2_floor_top_takes_level_2_not_the_active_level() {
+    use ferro_snap::{snap, Projector, SnapScene, SnapSettings};
+    struct Top;
+    impl Projector for Top {
+        fn project(&self, p: Point3) -> Option<[f32; 2]> {
+            Some([(p.x / 10.0) as f32, (-p.y / 10.0) as f32])
+        }
+    }
+    let mut h = h();
+    let floor = id(&run(
+        &mut h.s,
+        "create_floor",
+        json!({"points": [[0, 0], [4000, 0], [4000, 4000], [0, 4000]], "level": h.l2}),
+    ));
+    let mut pkg = ferro_core::model::family::basic_door().expect("door");
+    pkg.family.host = ferro_core::model::family::FamilyHost::Level;
+    let ty = load(&mut h, pkg);
+    let scene = SnapScene::from_document(h.s.doc(), &[]);
+    let at = Point3::new(2000.0, 1500.0, 0.0);
+    let ray = Ray {
+        origin: Point3::new(at.x, at.y, 100_000.0),
+        dir: -UnitVec3::Z,
+    };
+    let cursor = Top.project(at).expect("projects");
+    let s = snap(&scene, &ray, cursor, &Top, None, &SnapSettings::default()).expect("a snap");
+    assert_eq!(s.kind, SnapKind::OnFace, "{s:?}");
+    assert_eq!(s.element, Some(floor), "the floor's top face");
+    assert!((s.point.z - 3000.0).abs() <= VERTEX_TOL, "{s:?}");
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    t.opts.family_type = Some(ty);
+    let ctx = h.ctx(Some(s));
+    assert_eq!(ctx.level.map(|l| l.0), Some(h.l1), "Level 1 is active");
+    let v = one(t.click(&ctx, false));
+    assert_eq!(eid(&v["level"]), Some(h.l2), "{v}");
+    assert!(v.get("host").is_none(), "{v}");
+    AnyCommand::from_tool("place_family_instance", &v).expect("args");
+}
+
 #[test]
 fn component_space_and_angles_say_why_a_wall_family_does_not_turn() {
     let (mut h, wall) = wall_h();
