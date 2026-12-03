@@ -31,7 +31,8 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
    - `offset`: mm along the normal (default 0).
    - `plane`: the resolved `Plane` frame, regenerated from the host on every commit; for `Free`
      it is the stored frame.
-   - Not drawn in views (Revit *Show Work Plane* grid is a later viewport-render leaf).
+   - Not drawn in views by default. *Show Work Plane* (Revit *Show*) draws the active view's work plane
+     as a grid while it is on; the toggle is app state per open view, not saved (TREE M7-7.4.3.8).
 2. **Commands** (each with its MCP tool of the same name; one transaction each):
    - `create_work_plane { host: {level} | {reference_plane} | {face} | {plane: {origin, x_axis,
      y_axis}} | {points: [a, b, c]}, offset?, name?, view? }`; `points` gives a `Free` host
