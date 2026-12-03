@@ -206,7 +206,8 @@ tool on one drawing method. It sends `Input::StartTool { tool, method: Some(key)
 
 Three MCP tools drive an `Interaction` as a user does. These are query / drive tools,
 not Commands: their commits run existing commands, so undo and the journal stay per
-command. The hard rule's registry test checks command → tool only, as for
+command. `ferro-mcp`'s parity test (`every_command_has_a_tool_with_the_same_name`) checks command
+→ tool only, as for
 `get_element`, `list_elements`, `link_status` and `run_python`.
 
 - `start_tool`: `{tool, method?, options?}`. Its description says "a Ferro tool (Ribbon /
