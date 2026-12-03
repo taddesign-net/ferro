@@ -690,7 +690,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: as M7-7.12.3, and the default sill is 900
     - [~] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6) · claimed @families · branch `m7/families-furniture` (on `m7/families-door-window-sets` c8f21b7)
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
-    - [ ] M7-7.12.6 Casework starter set (blocked: ADR 0015 category)
+    - [~] M7-7.12.6 Casework starter set (blocked: ADR 0015 category) · claimed @families · branch `m7/families-casework` (on `m7/families-furniture` 5e72cef + cherry-pick of d331c19 as 2c408b7)
       - accept: base cabinets place along a wall; `*n` fills a typed run length
     - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: ADR 0015 category)
       - accept: a wall-hung WC hosts on a wall, a floor WC on a floor; both pass flex all
