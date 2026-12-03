@@ -440,9 +440,9 @@ pub struct View {
     pub phase: Option<ElementId>,
     #[serde(default, skip_serializing_if = "PhaseFilter::is_default")]
     pub phase_filter: PhaseFilter,
-    /// Reserved for the design-option combination shown (one option per
-    /// option set, ADR 0006 §Design options 3; M5-23.9). Always empty until
-    /// design options land; already walked as references.
+    /// The design-option combination shown (ADR 0021 §3, ADR 0006): open
+    /// options, at most one per option set, sorted; empty = the primary of
+    /// every set. Deleting or accepting an option drops it here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub design_options: Vec<ElementId>,
     /// The *n* of the view scale 1 : *n* (Revit `View.Scale`), 1 to
