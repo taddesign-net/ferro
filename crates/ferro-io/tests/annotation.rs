@@ -95,11 +95,23 @@ fn annotation_saves_and_loads_exactly() {
 }
 
 #[test]
-fn ifc_leaves_annotation_out_by_default() {
+fn ifc_writes_model_annotation_by_default_and_view_annotation_on_request() {
     let s = annotated();
     let ifc = export_ifc(s.doc(), None).expect("ifc");
     assert!(ifc.contains("IFCDOOR"));
-    assert!(!ifc.contains("IFCANNOTATION"));
+    // The model text note and the model dimension (ADR 0016 §7).
+    assert_eq!(ifc.matches("=IFCANNOTATION(").count(), 2);
+    assert!(!ifc.contains("'Tag'"));
+    let all = ferro_io::export_ifc_with(
+        s.doc(),
+        None,
+        &ferro_io::IfcOptions {
+            view_annotation: true,
+        },
+        None,
+    )
+    .expect("ifc");
+    assert_eq!(all.matches("=IFCANNOTATION(").count(), 4);
     let notes = s
         .doc()
         .elements()
