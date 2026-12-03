@@ -417,6 +417,11 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    today's edges between two faces of one smooth group, so old files draw unchanged. The
    load path (`From<BodyFile>`) fills an empty `soft_edges` the same way, as a fallback for a
    body with no key; both give the same set, and the migration is the canonical place.
+   **Shared step** (HQ 2026-12-03): if M7-15.1.4 (worksets, Revit and IFC; interop) needs a
+   new file key, it shares this one 12 → 13 step instead of taking its own number, as format 9
+   did for wave 3: whichever lands first creates 13, the other adds its keys and its part of
+   the migration to the same step (one migration function per step). Worksets themselves are
+   already in format 9, so M7-15.1.4 may need no bump at all.
 4. **Drawing** (viewport-render): `visible_edges` draws neither set in shaded and hidden-line
    styles; it draws soft edges dashed in wireframe and in editing, and hidden edges only in
    editing (dashed, pickable). Smooth normals come from `smooth_group` as today.
