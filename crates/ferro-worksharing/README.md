@@ -26,6 +26,14 @@ sync.lock               {owner, token, since} while a sync runs
   from a killed sync and is skipped.
 - `sync.lock` older than 600 s (by its `since`, or by file time when
   unreadable) is broken: renamed aside under a unique name, then removed.
+  `since` is the writer's clock while claims are aged by the share's file
+  time, so clock skew between machines or against the file server can make
+  a live lock look stale. Breaking has a short window in which a lock taken
+  just then is moved aside; the exclusive seq claim still keeps two syncs
+  from publishing the same seq, and a guard that lost its lock is refused
+  on write (`central_busy`).
+- Claims are kept after publishing; compaction (M7-15.2.4) clears the
+  claims of archived seqs.
 - Ownership key file stems write `/` as `+`: `workset/standards` is
   `locks/workset+standards.json`; an element or relationship row is
   `locks/<uid>.json`.

@@ -391,3 +391,163 @@ fn cloud_drive_folders_are_refused() {
     let e = Central::create(&root, Uid::from_name("p"), &Document::new("P")).unwrap_err();
     assert_eq!(e.code, UNSUPPORTED_SHARE);
 }
+
+#[test]
+fn racing_writers_publish_each_seq_exactly_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let c = new_central(tmp.path());
+    let root = c.root().to_path_buf();
+    let writers = 8;
+    let results: Vec<Result<u64, String>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..writers)
+            .map(|i| {
+                let root = root.clone();
+                scope.spawn(move || {
+                    let me = owner(&format!("user{i}"), i as u128 + 1);
+                    let central = Central::open(&root).unwrap();
+                    let guard = central
+                        .lock_sync(&me, Duration::from_secs(20))
+                        .map_err(|f| f.code.clone())?;
+                    let base = central.last_seq().unwrap();
+                    central
+                        .write_change_set(&guard, set(base, &me, &format!("/elements/w{i}/name")))
+                        .map(|s| s.seq)
+                        .map_err(|f| f.code)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    for r in &results {
+        assert!(
+            matches!(r, Ok(_)) || r.as_ref().err().map(String::as_str) == Some(CENTRAL_BUSY),
+            "{r:?}"
+        );
+    }
+    let mut won: Vec<u64> = results
+        .iter()
+        .filter_map(|r| r.as_ref().ok().copied())
+        .collect();
+    won.sort_unstable();
+    let expected: Vec<u64> = (1..=won.len() as u64).collect();
+    assert_eq!(won, expected, "seqs 1..k, no duplicates");
+    assert_eq!(
+        won.len(),
+        writers,
+        "with sync.lock every writer gets its turn"
+    );
+    let read: Vec<u64> = c
+        .change_sets_after(0)
+        .unwrap()
+        .iter()
+        .map(|s| s.seq)
+        .collect();
+    assert_eq!(read, expected);
+}
+
+#[test]
+fn a_writer_whose_lock_was_broken_cannot_take_a_seq() {
+    let tmp = tempfile::tempdir().unwrap();
+    let c = new_central(tmp.path());
+    let (a, b) = (owner("an", 1), owner("binh", 2));
+    let ga = c.lock_sync(&a, Duration::ZERO).unwrap();
+    // `an` stalls; its lock is broken as stale and `binh` takes it.
+    fs::remove_file(c.root().join("sync.lock")).unwrap();
+    let gb = c.lock_sync(&b, Duration::ZERO).unwrap();
+    let e = c
+        .write_change_set(&ga, set(0, &a, "/elements/x/name"))
+        .unwrap_err();
+    assert_eq!(e.code, CENTRAL_BUSY);
+    assert_eq!(
+        c.write_change_set(&gb, set(0, &b, "/elements/x/name"))
+            .unwrap()
+            .seq,
+        1
+    );
+
+    // A seq someone else claimed is skipped, never shared.
+    fs::write(
+        c.root().join("changes/2.claim"),
+        json!({ "owner": a, "since": 1 }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        c.write_change_set(&gb, set(1, &b, "/elements/y/name"))
+            .unwrap()
+            .seq,
+        3
+    );
+    assert!(!c.root().join("changes/2.json").exists());
+    drop(ga);
+    assert!(
+        gb.is_held(),
+        "dropping the broken guard leaves the new lock alone"
+    );
+}
+
+#[test]
+fn a_killed_write_leaves_nothing_a_reader_takes_for_a_change_set() {
+    let tmp = tempfile::tempdir().unwrap();
+    let c = new_central(tmp.path());
+    let a = owner("an", 1);
+    {
+        let g = c.lock_sync(&a, Duration::ZERO).unwrap();
+        c.write_change_set(&g, set(0, &a, "/elements/x/name"))
+            .unwrap();
+    }
+    let good = fs::read_to_string(c.root().join("changes/1.json")).unwrap();
+    // Killed after the temp file was half written: never renamed into place.
+    fs::write(
+        c.root().join("changes/.tmp-0190-killed.part"),
+        &good[..good.len() / 2],
+    )
+    .unwrap();
+    fs::write(
+        c.root().join(".tmp-0190-killed.part"),
+        "{\"format\":\"ferro-cen",
+    )
+    .unwrap();
+    assert_eq!(c.last_seq().unwrap(), 1, "temp files take no seq");
+    assert_eq!(c.change_sets_after(0).unwrap().len(), 1);
+    assert_eq!(
+        c.info().unwrap().base_seq,
+        0,
+        "central.json is untouched by its temp"
+    );
+    assert!(Central::open(c.root()).is_ok());
+
+    // Killed after claiming seq 2, while writing the claim itself.
+    let claim = c.root().join("changes/2.claim");
+    fs::write(&claim, "{\"own").unwrap();
+    assert_eq!(
+        c.last_seq().unwrap(),
+        2,
+        "a claim, even truncated, keeps its seq"
+    );
+    assert_eq!(
+        c.change_sets_after(0).unwrap().len(),
+        1,
+        "readers wait at a fresh claim"
+    );
+    age(&claim, SYNC_LOCK_STALE + 60);
+    {
+        let g = c.lock_sync(&a, Duration::ZERO).unwrap();
+        assert_eq!(
+            c.write_change_set(&g, set(1, &a, "/elements/z/name"))
+                .unwrap()
+                .seq,
+            3
+        );
+    }
+    let seqs: Vec<u64> = c
+        .change_sets_after(0)
+        .unwrap()
+        .iter()
+        .map(|s| s.seq)
+        .collect();
+    assert_eq!(
+        seqs,
+        vec![1, 3],
+        "the killed sync's seq is skipped once stale"
+    );
+}
