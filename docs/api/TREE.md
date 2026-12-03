@@ -214,6 +214,11 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 - struct `RecentProject` — A project opened or saved recently (Start screen list).
 - struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
 - struct `ViewCubeSettings` — The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.
+- enum `ViewCubeSize` — The View Cube's size on screen (Revit's names).
+- fn `ViewCubeSize::scale` — Scale of the cube's drawing against Normal.
+- fn `ViewCubeSize::label` — UI label.
+- enum `ViewCubePosition` — The viewport corner the View Cube sits in.
+- fn `ViewCubePosition::label` — UI label.
 - struct `HomeView` — A saved camera pose: the View Cube's Home view.
 - fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
 - fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
@@ -469,11 +474,12 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 
 ### `ferro_app::settings_window`
 
-The *Project settings…* window (M5-24.2): display units and decimals per quantity, site location, currency and auto-pinning of new levels (ADR 0008).
+The *Project settings…* window (M5-24.2): display units and decimals per quantity, site location, currency and auto-pinning of new levels (ADR 0008), and the View Cube section of the app settings.
 
 - const `LISTED` — Quantities listed in the window, in this order: the geometric ones first,
 - struct `ProjectSettingsDraft` — Text being edited in the window; reloaded from the document whenever the
 - fn `ProjectSettingsDraft::ui` — Draw the window contents. Returns the commands to run (empty when
+- fn `view_cube_section` — The View Cube section of the app settings (ADR 0028 §2): size, idle
 - fn `format_utc_offset` — `"+07:00"` for 420 minutes, `"-03:30"` for −210.
 - fn `parse_utc_offset` — Read `"+7"`, `"7"`, `"+07:00"`, `"-3:30"`, `"5.5"` or `"UTC+7"` as
 

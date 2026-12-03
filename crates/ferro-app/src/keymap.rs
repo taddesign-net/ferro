@@ -413,7 +413,6 @@ impl KeyScheme {
     pub const ALL: [KeyScheme; 3] = [KeyScheme::Ferro, KeyScheme::SketchUp, KeyScheme::Revit];
 }
 
-/// SketchUp defaults, plus Ferro's own keys for tools SketchUp has no key for.
 /// Ferro's own codes for the View Cube commands (Revit has none).
 const VIEW_CUBE: &[(&str, Target)] = &[
     ("GH", Target::GoHome),
@@ -431,6 +430,7 @@ const VIEW_CUBE: &[(&str, Target)] = &[
     ("VO", Target::ViewCubeOptions),
 ];
 
+/// SketchUp defaults, plus Ferro's own keys for tools SketchUp has no key for.
 const SKETCHUP: &[(&str, Target)] = &[
     ("SPACE", Target::Select),
     ("L", Target::Line),

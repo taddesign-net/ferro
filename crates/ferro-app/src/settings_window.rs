@@ -1,11 +1,12 @@
 //! The *Project settings…* window (M5-24.2): display units and decimals per
 //! quantity, site location, currency and auto-pinning of new levels
-//! (ADR 0008).
+//! (ADR 0008), and the View Cube section of the app settings.
 //!
 //! The window never changes the document itself: every edit becomes a
 //! `set_project_units`, `set_site_location`, `set_project_currency` or
 //! `set_project_name` command that the app runs (one undo step each).
 
+use crate::app_settings::{ViewCubePosition, ViewCubeSettings, ViewCubeSize};
 use crate::units;
 use eframe::egui::{self, Color32, RichText};
 use ferro_core::math::{Angle, QuantitySpec};
@@ -276,6 +277,54 @@ impl ProjectSettingsDraft {
     }
 }
 
+/// The View Cube section of the app settings (ADR 0028 §2): size, idle
+/// opacity, position, keep upright, snap to closest, fit on change.
+/// Returns `true` when a value changed (the caller saves).
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn view_cube_section(ui: &mut egui::Ui, s: &mut ViewCubeSettings) -> bool {
+    let before = s.clone();
+    egui::Grid::new("view_cube_settings")
+        .num_columns(2)
+        .spacing([12.0, 6.0])
+        .show(ui, |ui| {
+            ui.label("Size");
+            egui::ComboBox::from_id_salt("view_cube_size")
+                .selected_text(s.size.label())
+                .show_ui(ui, |ui| {
+                    for z in ViewCubeSize::ALL {
+                        ui.selectable_value(&mut s.size, z, z.label());
+                    }
+                });
+            ui.end_row();
+            ui.label("Opacity when idle");
+            let mut pct = (s.idle_opacity.clamp(0.0, 1.0) * 100.0).round();
+            if ui
+                .add(
+                    egui::Slider::new(&mut pct, 0.0..=100.0)
+                        .step_by(1.0)
+                        .suffix(" %"),
+                )
+                .changed()
+            {
+                s.idle_opacity = pct / 100.0;
+            }
+            ui.end_row();
+            ui.label("Position");
+            egui::ComboBox::from_id_salt("view_cube_position")
+                .selected_text(s.position.label())
+                .show_ui(ui, |ui| {
+                    for p in ViewCubePosition::ALL {
+                        ui.selectable_value(&mut s.position, p, p.label());
+                    }
+                });
+            ui.end_row();
+        });
+    ui.checkbox(&mut s.keep_upright, "Keep scene upright");
+    ui.checkbox(&mut s.snap_to_closest, "Snap to closest view when dragging");
+    ui.checkbox(&mut s.fit_on_change, "Fit to view on view change");
+    *s != before
+}
+
 fn spec_label(spec: QuantitySpec) -> &'static str {
     use QuantitySpec as Q;
     match spec {
@@ -358,6 +407,19 @@ pub fn parse_utc_offset(text: &str) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn view_cube_section_reports_no_change_when_untouched() {
+        let ctx = egui::Context::default();
+        let mut s = ViewCubeSettings::default();
+        let mut changed = true;
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            changed = view_cube_section(ui, &mut s);
+        });
+        out.textures_delta.clear();
+        assert!(!changed);
+        assert_eq!(s, ViewCubeSettings::default());
+    }
 
     #[test]
     fn utc_offsets_round_trip() {
