@@ -25,6 +25,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 ## M5 Foundation 2 (ADR 0004)
 
 - [x] **M5-1 Geometry source** @lead
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): core-geometry (after its two queued verifies); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-1-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M5-1.1 `GeometrySource` (Parametric / Direct) on `Element` · PR #11 @lead
     - accept: `cargo test -p ferro-core geometry_source` (7 tests) passes
   - [x] M5-1.2 `set_geometry_source`: freeze walls (with openings) and floors; recognise plain walls / slabs · PR #11 @lead
@@ -124,6 +125,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] **M5-13 Code layout by discipline** (after M5-3 / M5-4 land): `model::bim` split into `model::architecture::{wall, floor, opening, …}`, room for `structure`, `mep`, `analysis`, `site`, like Revit's `DB.Architecture` / `DB.Structure`
 
 - [x] **M5-16 Kernel seam crate `ferro-kernel`** (ADR 0007, D-78, approved 2026-11-24: solidcore): every Form geometry operation goes through one crate so the kernel can change without touching what is above (lesson from SolidCraft, `docs/review/2026-11-solidcraft-solidworks.md`) · branch `m5/kernel` @agent-kernel
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): core-geometry (after its two queued verifies); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-16-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - audit 2026-12-02 (coordinator): all children done; merged 45d999e (`m5/kernel`), fixes 6f99d50; no per-leaf ✓ (pre rule 4)
   - [x] M5-16.1 `algo::Kernel` trait (`Send + Sync`): `boolean(BooleanOp, &Body, &Body) -> KernelResult { body, faces (FromA / FromB per output face), lineage }`, `KernelError` with `ferro.kernel.*` codes; shared result assembly (`assemble_kernel_result`: vertex merge, coplanar merge, ids of `a` kept) and pre-snap (`snap_body_to_body`) at D-06 tolerances @agent-kernel
     - accept: `cargo test -p ferro-core -- assemble snap` passes (coplanar union → 6 faces with A's ids, 0.004 mm merges / 0.02 mm does not, empty and NaN refused, deterministic) ✓ verified @lead (ferro-cli: wall − through opening at 30° / 5 km = 2.16 m³, 10 faces; 0.005 mm gap snaps to through = 0.64 m³; pocket via run_python = 7 m³, 11 faces; check ok)
@@ -145,6 +147,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] **M5-19 Problems panel** ("What's Wrong"): regeneration warnings and broken references listed, click selects, fix hints; references carry `exact` / `unverified`, and a lost reference is reported, never silently re-attached
 - [ ] **M5-20 Model cache in `.fro`**: display meshes (and B-rep) cached so files open without regenerating; linked models load light (mesh + faces needed to snap / host) and resolve on edit
 - [x] **M5-18 `ferro-cli`**: run commands and scripts without the UI (agents, CI, benchmarks) · branch `m5/cli` @agent-cli
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): families; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-18-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M5-18.1 Crate `ferro-cli` reusing the MCP tool host (`ferro-mcp` gains a lib target: `tools::Server::headless`, file errors carry `ferro.io.*` codes); `run` scripts with `$ref`, `--keep-going`, `--atomic`, `--in` / `--out` / `--ifc` / `--obj` / `--glb` @agent-cli
     - accept: `cargo run -q -p ferro-cli -- run crates/ferro-cli/tests/scripts/house.json --out /tmp/h.fro --ifc /tmp/h.ifc` prints 5 call lines + 2 output lines + `{"summary":{…,"elements":10,"ok":true}}` and exits 0; `cargo test -p ferro-cli` passes (`failing_script_exits_nonzero_with_the_failure_code`, `atomic_leaves_nothing_behind_on_failure`)
   - [x] M5-18.2 `call`, `tools [--names]`, `info` (counts by category, types, levels, bounding box, problems) @agent-cli
@@ -195,6 +198,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M5-23.10 App: draw the removed part of a phased cut (M5-23.6) as a red demolished solid in the cut's phase (`model::cut::removed_in_phase` gives the body) · branch `m5/cut-followups` @agent-cutfix
     - accept: `cargo test -p ferro-app phases` (`the_removed_part_follows_the_phase_filter_as_demolished`, `a_wall_new_in_the_cuts_phase_has_no_demolished_part`, `demolished_parts_are_drawn_red_dashed_and_hidden_with_their_element`); on screen: existing wall + box, Cut (keep cutter) in phase New Construction; view New Construction / Show All: hole plus a red translucent dashed block in it; Show Complete: hole only; No overrides: wall uncut; view Existing: wall uncut, no block; hide the wall: the block hides too ✓ verified @lead (screen: existing wall grey, removed part translucent red in New Construction; voids now hidden by default by @lead so the red part reads; selecting the wall reveals its void; voids left out of phase quantities)
 - [x] **M5-24 Project settings** @lead: display units per project (mm / m, imperial), precision, Rsi / Rse choices, currency, location (latitude / longitude, time zone, EPW) — one place that UI, MCP and exports read
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): families; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-24-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - audit 2026-12-02 (coordinator): all children done; 969df3e, merge 2e24a38 (`m5/settings`), M5-24.2/.3 verified in 4aaa365
   - [x] M5-24.1 Data (`ProjectSettings` in `ProjectInfo`: `ProjectUnits`, `SiteLocation`, currency; omitted when default) and commands `set_project_units`, `set_site_location`, `set_project_currency` with MCP tools (degrees / lengths with units at the edge) @lead
     - accept: `cargo test -p ferro-core project_` (10 tests: formatting, decimals, `-0`, bad units, ranges incl. the poles, partial updates, undo, currency codes)
@@ -204,6 +208,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-io -- site_location_fills_ifcsite compound_angles` (16.05° → `(16,3,0,0)`, 108.2° → `(108,12,0,0)`, −33.87° → `(-33,-52,-12,0)`, no location → `$`) and `cargo test -p ferro-revit site_location_op` (op first, radians / feet / hours, signature changes with latitude, never deleted) pass; the C# add-in (`Applier.SiteLocationOf`) builds in CI; type Cost shows `… VND/m²` and an orange `… USD/m² ≠ project VND` when the materials' currency differs ✓ verified @lead (IFCSITE (16,3,0,0),(108,12,0,0),5000.)
 - [ ] **M5-25 Family and component definition format** (D-43, D-71): `.ffa` = parameters + formulas + geometry (Forms / profiles / sweeps) + type catalog; components are instances of a definition; what M6-4, M6-8–M6-10 build on
 - [x] **M5-28 Open plugins** (ADR 0009, D-80): plugin folder + manifest + Python on the SDK, loader, template, hot reload, install screen @lead @agent-plugins · branch `m5/plugins`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): qa-release: child .8, docs check only; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-28-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - audit 2026-12-02 (coordinator): all children done; 27396b3, 054c1a1 and the `m5/plugins` follow-ups on main; no per-leaf ✓ (pre rule 4)
   - [x] M5-28.1 `run_python` allowed for plugins (they commit like the user) @lead
     - accept: `cargo test -p ferro-mcp python` (decide: plugin → Commit with and without agent proposals) ✓ verified @lead (plugin tests 13 + python 32 pass after merge; agent ran New plugin / run / hot reload / disable on screen; zip install screen not yet seen)
@@ -237,6 +242,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M5-27.7 Corpus `pinned.json` and fingerprint; Python SDK regenerated; spec (glossary, §3.13, failure code) @agent-pin
     - accept: `cargo test -p ferro-cli --test corpus`; `python3 scripts/gen_python.py --check` ✓ verified @lead (ferro-cli: move/delete of a pinned wall → ferro.model.pinned, height edit allowed; screen: "Pinned: yes (locked)", Move refused with the red status line; label overlap fixed by @lead)
 - [x] **M5-26 Change format for sync and branches** (D-34, D-55, F10): every property has a stable path; a change is a list of path edits; diff / merge / sync use it @lead
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): families; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m5-26-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - audit 2026-12-02 (coordinator): all children done; 4c03a29, merge af1311c (`m5/design-options`); no per-leaf ✓ (pre rule 4)
   - [x] M5-26.1 `model::change`: JSON-pointer paths keyed by element uid (`/elements/<uid>/params/<key>`), `diff` (sorted, property-level), `apply` (ids kept, new ids for new uids, refs as uids), `conflicts`; one reference walk shared with ferro-io @lead
     - accept: `cargo test -p ferro-core change` passes (6 tests: every kind of edit round-trips, refs as uids, bad edits fail with `ferro.change.*` and change nothing, per-property conflicts, dangling `element_ref` params kept, RFC 6901 escaping); `cargo test -p ferro-io` passes
@@ -403,11 +409,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 ## M7 Workspace UI: Revit + SketchUp shell (ADR 0010)
 
 - [x] **M7-1 Shell** @lead
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-1-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-1.1 Split `app.rs` into `ui/` modules; `egui_dock` with Viewport, Properties, Type, Project Browser, Materials, AI Console, Messages; saved layout, View → Panels / Reset layout @lead
     - accept: drag Properties to the left, restart → still left; Reset layout restores the right column
   - [x] M7-1.2 Ribbon with File button, tabs Architecture / Massing / Modify / View / Manage / AI / Plugins and contextual *Modify | <Category>* @lead
   - [x] M7-1.3 Tool Strip (SketchUp): modify tools always on, drawing tools only with a Form being edited or no selection @lead
 - [x] **M7-2 Logo and Start screen** @lead @agent-workspace-ui · branch `m7/workspace-ui`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-2-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-2.1 Vector logo (`logo.rs`): window icon, ribbon, About, `packaging/Ferro.icns` (F-01 block with 26, ADR 0011) @lead
     - accept: `cargo test -p ferro-app logo` passes; the app window / Dock shows the green tile with the F-01 block and 26; `brand/make_icons.sh` leaves `git status` clean
   - [x] M7-2.2 Start screen: project templates, Open, recent projects; File → Home @agent-workspace-ui
@@ -415,10 +423,12 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-2.3 Theme (ADR 0011): `brand/tokens.json`, `ferro-app/src/theme`, egui visuals for light and dark, accent in ribbon / Tool Strip / icons; light mode by default @lead
     - accept: `cargo test -p ferro-app theme` passes (tokens equal, contrast ≥ 4.5); with macOS in dark mode the app still opens light
 - [x] **M7-3 View Cube and orbit style** @agent-workspace-ui · branch `m7/workspace-ui`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): drawing-tools (after Follow Me); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-3-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-3.1 Clickable faces / edges / corners with animation, home @agent-workspace-ui
   - [x] M7-3.2 `OrbitStyle` revit / sketchup and Perspective / Parallel from the cube's menu, saved @agent-workspace-ui
     - note: orbit style and Home are saved; Perspective / Parallel is camera state, not saved
 - [x] **M7-4 Edit handles** (ArchiCAD pet palette) @agent-workspace-ui · branch `m7/workspace-ui`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): app-ui; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-4-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-4.1 Handle button + radial menu: Move, Copy, Rotate, Delete, Pin, category commands @agent-workspace-ui
     - note: Mirror enabled by M7-7.1; text bold / italic / case wait for a text element
   - [x] M7-4.2 Drag grips: wall ends, floor vertices / edge midpoints (add point), Form box faces, with live preview; one command on release @agent-workspace-ui
@@ -429,6 +439,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 - [ ] **M7-7 Core follow-ups (need their own ADR)** · note: Mirror / Align done (M7-7.1, M7-7.2); ADRs 0012–0018 accepted in wave 1 · elements: ADR 0015 (waves A / B / C; groups deferred, D-71)
   - audit 2026-12-02 (coordinator): no one is working on it: parent un-claimed; done children kept, open children are open leaves
   - [x] M7-7.1 `mirror_elements` command + MCP tool ([ADR 0017](../decisions/0017-mirror-and-align.md)) @agent-mirror-align · branch `m7/w1-mirror-align`
+    - retro-verify (HQ 2026-12-03, rule-4 sweep): kernel (after the M5-17.2 fuzz): child .1.1; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-7.1-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
     - accept: `cargo test -p ferro-core mirror_align` (exterior side, doors, joins, floor winding, Form ids, copy, pins, 0.005 / 0.01 / 0.02 mm axis, 30°, 5 km), scenario suite covers `mirror_elements` (undo / redo, pins), corpus `mirror-align`; in the app select a wall with a door, `MM`, click an edge or two axis points (Ctrl copies): the ghost shows the mirrored wall with its exterior on the mirrored side and the door at the mirror image
     - [x] M7-7.1.1 `mirror_elements` on every ADR 0015 body (columns, beams, grids, reference planes, stairs, railings, rooms, separation lines, ceilings, roofs, family instances, annotations, model curves), mixed selections, `mirrored` sections (ADR 0017 §1.6) @agent-core-gaps · branch `m7/w3-core-gaps`
       - accept: `cargo test -p ferro-core mirror_body` (L column and C beam are exact mirror images, mirroring twice is identity, stair keeps climbing and its railing changes side, copied railing follows its copied stair, spiral stair, rooms keep their area, grids renamed on copy, reference plane across a horizontal plane, pins, mixed selection at 30° and 5 km)
@@ -830,6 +841,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: a test that a plane-facing model-basis text note's editor rect lies over its projected text (within a few px); ui-run: double-click such a note in 3D, the editor opens over it (screenshot)
 
 - [x] **M7-8 Layout v2** (ADR 0010, 2026-11-24 amendment) @agent-layout · branch `m7/layout-v2`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-8-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout
     - accept: `cargo test -p ferro-app dock` passes; with a `settings.json` from the old default the app opens in the new layout
   - [x] M7-8.2 Ribbon rows as Revit: Quick Access row (logo, File, Open / Save / Undo / Redo / Measure / Section, project and view name centred), tab row, ribbon panel @agent-layout
@@ -843,10 +855,12 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
 
 - [x] **M7-9 Section visibility** (ADR 0010, 2026-11-24 amendment §5) @agent-fix-render · branch `m7/fix-render`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-9-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-9.1 Section indicator in the View tab bar while the active 3D view has a section plane or box: Hide / Show (app state) and Clear (`set_view`, undoable); the section plane's outline and drag grip in the viewport; a status link "Clear section" when a new element lands on the cut-away side; Section removed from the Quick Access row @agent-fix-render
     - accept: `cargo test -p ferro-app section_indicator -- --ignored` passes; on screen, opening a file whose 3D view is cut shows "Section on" above the viewport, Clear brings back the hidden geometry, Ctrl+Z cuts again, and dragging the plane's arrow moves the cut
 
 - [x] **M7-11 Command model, type-to-search, edit mode, section display** (ADR 0010, 2026-11-24 amendment §6) @agent-ux-commands · branch `m7/ux-commands`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): kernel (after the M5-17.2 fuzz) .1–.5; bim-model (after M7-24.10.4 and M7-16.22) .6–.10.5; one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-11-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-11.1 Section plane drawn as SketchUp's section plane object (tinted rectangle and border in the scene, corner arrows, hover, select → Properties with Flip / Clear / Hide); section box drawn as Revit's (12 edges, faint faces, 6 face grips; drag = one `set_view`; cut in the shader with cut edges); View → Section Box toggle with a 5 % margin @agent-ux-commands
     - accept: `cargo test -p ferro-app ux_section_box_grip_drag_and_undo -- --ignored` passes; on screen, Section Box shows the box with six arrows, dragging one moves that face live, Ctrl+Z puts it back
   - [x] M7-11.2 Idle = selection: no Select button in the Tool Strip, *Modify* at the start of every Ribbon tab ends the command; commands end after one use unless Chain / Multiple; Esc / right-click Cancel end any command, Esc twice clears the selection @agent-ux-commands
@@ -1267,6 +1281,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - verify: a non-author opens every Ribbon tab of the release build at 1440 pt, starts Pipe from Systems and Trim from Modify › Curves, and sees Finish appear in the Mode group
 
 - [x] **M7-18 Viewport: ghost while zooming** @agent-viewport-render · branch `m7/w4-zoom-ghost`
+  - retro-verify (HQ 2026-12-03, rule-4 sweep): drawing-tools (after Follow Me); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-18-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-18.1 the scene, overlays and view-projection use one origin, taken after navigation (`fc.origin`); `SceneCache::origin` records it @agent-viewport-render
     - accept: `cargo test -p ferro-app -- --ignored --test-threads=1 ux_zoom_across_an_origin_step_keeps_the_scene_on_the_frame_origin` passes (fails on the old code: scene origin 10 m off after the zoom); `scene::tests::update_records_the_origin_of_its_lists` passes
   - [x] M7-18.2 the editing outline is depth-tested: `scene::wide_lines` bands in the overlay faces replace the egui painter lines; `FrameCamera::mm_per_point` / `toward_eye` in `f64` @agent-viewport-render
