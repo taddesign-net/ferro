@@ -1039,7 +1039,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [x] M7-16.8 @agent-w3-views · branch `m7/w3-views` app-ui + viewport-render: reveal hidden elements mode (magenta frame, hidden elements magenta and pickable, the rest ghosted; *Unhide element / category*, *Show tag*; phase-hidden and voids not revealed; leaves on Esc / tab switch), `RH` (ADR 0021 §5) (blocked: M7-16.2 for categories)
     - accept: `cargo test -p ferro-app reveal_hidden` passes; on screen: hide a door, `RH` → the door draws magenta, select it, *Unhide element* → one undo step, the door shows after leaving the mode
     - note: on-screen lines of .5–.8 wait for the non-author check (M7-16.14); *Show tag* is the same *Unhide element* action on a tag-hidden element
-  - [~] M7-16.9 app-ui: temporary view properties (copy edited without undo, purple frame, restore / apply with one `set_view`; *Temporarily apply template…* disabled with reason) (ADR 0021 §6) @app-ui · branch `m7/app-temp-view-props` (from db715ad) · verify: viewport-render (also reviews the one-line frame call in `ui/viewport.rs`)
+  - [x] M7-16.9 app-ui: temporary view properties (copy edited without undo, purple frame, restore / apply with one `set_view`; *Temporarily apply template…* disabled with reason) (ADR 0021 §6) @app-ui · branch `m7/app-temp-view-props` (from db715ad) · done 8f72480 · verify: viewport-render (also reviews the one-line frame call in `ui/viewport.rs`)
     - accept: `cargo test -p ferro-app temporary_view_properties` passes (three changes in the mode make no undo step; *Apply* makes exactly one)
   - [ ] M7-16.10 viewport-render: crop region (clip with `crop_view`, frame and four edge grips with `show_crop_region`, auto region on first use) and section box (clip when active, frame and six face grips while selected or in the Section tool, auto box on first use; toggle keeps the box) (ADR 0021 §3, §9) (blocked: M7-16.2)
     - accept: `cargo test -p ferro-app -- crop_region section_box` passes (toggling the section box off and on restores the same extents; dragging a grip is one `set_view` on release); on screen, checked by a non-author: a plan cropped to one room shows nothing outside it
@@ -1051,6 +1051,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: in a non-workshared document both are disabled with "This project is not workshared"; in a workshared one, *Worksets* display survives save and reopen and is one undo step
   - [ ] M7-16.14 qa-release: corpus file with every new `View` field; `ferro-cli check`; on-screen verification of .5–.12 by a non-author (blocked: M7-16.2–.12)
     - accept: the corpus gate passes and the verifier ticks each on-screen line
+  - [ ] M7-16.15 app-ui: ownership of `crates/ferro-app/src/app/view_control.rs` (ADR 0021 view state, written by app-ui in 5aa3efe; in no team's globs): add it to the Owns glob in `docs/teams/app-ui.md` and a row in the Shared files table of `docs/teams/README.md` (owner app-ui, viewport-render reviews) (HQ decision 2026-12-03) · verify: viewport-render
+    - accept: `python3 scripts/lint.py` ok; `view_control.rs` is in exactly one team's Owns glob
 
 - [ ] **M7-17 Command registry** ([ADR 0022](../decisions/0022-command-registry.md)): function and UI never separate · branch `m7/w3-registry`
   - audit 2026-12-02 (coordinator): no one is working on it: parent un-claimed; done children kept, open children are open leaves
