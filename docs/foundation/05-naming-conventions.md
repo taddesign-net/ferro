@@ -311,6 +311,9 @@ an edge (FFI, MCP JSON, file), the name carries the unit: `height_mm`,
   curve end onto a curve or equipment, Revit *Connect Into*:
   `connect_mep`). `regenerate` is used as a command verb only for
   `regenerate_mep_fittings` (re-apply routing preferences at nodes).
+  `upgrade` and `downgrade` are used only for fittings (ADR 0019 amendment 4,
+  Revit `+` / `−` on a fitting): `upgrade_fitting` makes an elbow a tee,
+  `downgrade_fitting` makes a tee an elbow.
 - Verbs of scripts (ADR 0005): `run` (start a script: `run_python`),
   `cancel` (stop a running script and roll it back: `cancel_python`).
 - Plural noun when the command takes many ids (`delete_elements`).
