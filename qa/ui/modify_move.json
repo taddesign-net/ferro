@@ -2,7 +2,7 @@
  "steps": [
   {"do": "open", "path": "fixtures/house.fro"},
   {"do": "wait_idle"},
-  {"do": "assert", "element_count": 15, "undo_label": "", "redo_label": ""},
+  {"do": "assert", "element_count": 17, "undo_label": "", "redo_label": ""},
   {"do": "click", "at": [600, 500]},
   {"do": "assert", "selection_count": 1},
 
@@ -12,7 +12,7 @@
   {"do": "move", "at": [650, 520]},
   {"do": "click", "at": [700, 540]},
   {"do": "screenshot", "name": "01-move-ghost"},
-  {"do": "assert", "undo_label": "", "element_count": 15},
+  {"do": "assert", "undo_label": "", "element_count": 17},
   {"do": "key", "name": "Escape"},
   {"do": "move", "at": [680, 560]},
   {"do": "screenshot", "name": "02-ghost-esc-follows-cursor"},
@@ -43,7 +43,7 @@
   {"do": "move", "at": [700, 500]},
   {"do": "text", "text": "1000\n"},
   {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": "", "element_count": 15},
+  {"do": "assert", "undo_label": "Move", "redo_label": "", "element_count": 17},
   {"do": "screenshot", "name": "06-typed-distance"},
 
   {"do": "assert", "selection_count": 1},
@@ -52,15 +52,15 @@
   {"do": "move", "at": [560, 600]},
   {"do": "click", "at": [520, 640]},
   {"do": "wait_frames", "n": 3},
-  {"do": "assert", "undo_label": "Move", "element_count": 15},
+  {"do": "assert", "undo_label": "Move", "element_count": 17},
   {"do": "screenshot", "name": "07-copy-ghost"},
   {"do": "key", "name": "Enter"},
   {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Copy", "element_count": 16},
+  {"do": "assert", "undo_label": "Copy", "element_count": 18},
   {"do": "screenshot", "name": "08-copied"},
   {"do": "key", "name": "z", "mods": ["cmd"]},
   {"do": "wait_idle"},
-  {"do": "assert", "undo_label": "Move", "redo_label": "Copy", "element_count": 15},
+  {"do": "assert", "undo_label": "Move", "redo_label": "Copy", "element_count": 17},
   {"do": "assert", "no_panic": true},
   {"do": "quit"}
  ]
