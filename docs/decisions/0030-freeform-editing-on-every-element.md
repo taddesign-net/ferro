@@ -372,10 +372,10 @@ those of `push_pull_face` / `erase_edges`.
     already Direct starts without asking.
 
 
-## Amendment 4 (proposed 2026-12-03, coordinator with bim-model, soft and hidden edges, Clean up, Make Faces; HQ split of M7-24.12)
+## Amendment 4 (accepted 2026-12-03 by the director; proposed by coordinator with bim-model, soft and hidden edges, Clean up, Make Faces; HQ split of M7-24.12)
 
-- **Status:** Proposed, waiting for the director. Nothing that depends on it merges before
-  then; bim-model may build M7-24.12.1 locally.
+- **Status:** Accepted (director 2026-12-03) with choices (i) two sets in `Body`, (ii)
+  `smooth_group` derived from soft edges, (iii) `merge_coplanar_faces` leaves loose edges.
 
 `topo::Body` keeps no per-edge state except `curve_edges` (amendment 2). Soft is implicit
 today: ferro-scene `visible_edges` skips an edge between two faces of one `Face.smooth_group`
@@ -469,7 +469,8 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    sets, the derived groups, the loop-to-face routine), with core-geometry reviewing the
    `topo/` part; .2 interop, the format; .3 ai-agents, MCP; .4 viewport-render, drawing;
    .5 drawing-tools, the Eraser modifiers and *Unhide edges*; .6 app-ui, the registry rows.
-9. **Choices for the director** (recommendation first, as in bim-model's proposal):
+9. **Choices for the director** (recommendation first, as in bim-model's proposal; all
+   three recommendations accepted 2026-12-03):
    (i) two sets in `Body`, not one `edge_display` map; (ii) `smooth_group` derived from
    soft edges (one source of truth), not kept separate; (iii) `merge_coplanar_faces` leaves
    loose edges.

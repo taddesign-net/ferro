@@ -582,9 +582,11 @@ and an `IfcRelDefinesByType`:
   3 and 6 point here.
 
 
-## Amendment: symbolic lines (proposed 2026-12-03, coordinator; HQ, from M7-21 and M7-7.12.18)
+## Amendment: symbolic lines (accepted 2026-12-03 by the director; proposed by coordinator from HQ, M7-21 and M7-7.12.18)
 
-- **Status:** Proposed, waiting for the director. No code until it is accepted.
+- **Status:** Accepted (director 2026-12-03) with choices (i) the 90° open leaf at every
+  detail level, (ii) `front` lines ship now (casement and sliding window marks), (iii) Revit
+  export of symbolic lines is a later leaf.
 - **Affects:** §2 (a new definition item), §3 (regeneration output), §6 (`.ffa` and `.fro`
   keys), §9 and §10 (not exported), 05-naming (new term *Symbolic line*), ADR 0021 (what a
   plan view draws), TREE M7-7.12 (door swing, window sash).
@@ -681,7 +683,7 @@ shows for symmetric leaves (M7-21). Revit's equivalent is the family's *symbolic
    - Basic Window and Fixed Window: none. The plan cut already shows their glass.
    These are families' leaves after acceptance. M7-7.12.18 (handles) stays separate.
 
-**Choices for the director.**
+**Choices for the director** (decided 2026-12-03: (i) every level, (ii) now, (iii) later).
 - (i) Is the 90° open leaf drawn at every detail level (proposed, as Revit does, and
   families' advice: coarse plans need it most), or at medium and fine only?
 - (ii) Should `front` lines ship now with the casement and sliding window marks, or wait,
