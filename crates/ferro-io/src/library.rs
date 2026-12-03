@@ -579,7 +579,7 @@ mod tests {
     fn library_equal_or_lower_versions_and_unloaded_families_report_no_update() {
         let empty = tempfile::tempdir().unwrap();
         let index = scan_library(&roots(empty.path(), empty.path()));
-        for (project, update) in [(1, false), (2, false)] {
+        for (project, update) in [(2, false), (3, false)] {
             let s = project_with_door(project);
             let d = door(&list_library_families(
                 &index,
@@ -587,7 +587,7 @@ mod tests {
                 &LibraryQuery::default(),
             ))
             .clone();
-            assert_eq!(d.version, 1);
+            assert_eq!(d.version, 2);
             assert_eq!(d.project_version, Some(project));
             assert_eq!(d.update_available, update, "project version {project}");
         }

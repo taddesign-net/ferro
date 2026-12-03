@@ -8,7 +8,7 @@
     "category": "windows",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -102,6 +102,66 @@
         "normal": "z",
         "from": "top",
         "value": "-Inset"
+      },
+      {
+        "name": "frame_left",
+        "normal": "x",
+        "from": "left",
+        "value": "min(50mm, Width / 4, Height / 4)"
+      },
+      {
+        "name": "frame_right",
+        "normal": "x",
+        "from": "right",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "frame_head",
+        "normal": "z",
+        "from": "top",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "frame_sill",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "min(50mm, Width / 4, Height / 4)"
+      },
+      {
+        "name": "rail_left",
+        "normal": "x",
+        "from": "frame_left",
+        "value": "min(1mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "rail_right",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "-(min(1mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "glass_left",
+        "normal": "x",
+        "from": "frame_left",
+        "value": "min(3mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "glass_right",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "glass_bottom",
+        "normal": "z",
+        "from": "frame_sill",
+        "value": "min(3mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "glass_top",
+        "normal": "z",
+        "from": "frame_head",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
       }
     ],
     "forms": [
@@ -128,7 +188,113 @@
           ]
         ],
         "start": "-[Pane thickness] / 2",
-        "end": "[Pane thickness] / 2"
+        "end": "[Pane thickness] / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "top"
+          ],
+          [
+            "left",
+            "top"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "sill_rail",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "rail_left",
+            "ref_level"
+          ],
+          [
+            "rail_right",
+            "ref_level"
+          ],
+          [
+            "rail_right",
+            "frame_sill"
+          ],
+          [
+            "rail_left",
+            "frame_sill"
+          ]
+        ],
+        "start": "-35mm",
+        "end": "35mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "glass",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "glass_left",
+            "glass_bottom"
+          ],
+          [
+            "glass_right",
+            "glass_bottom"
+          ],
+          [
+            "glass_right",
+            "glass_top"
+          ],
+          [
+            "glass_left",
+            "glass_top"
+          ]
+        ],
+        "start": "-4mm",
+        "end": "4mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
       }
     ],
     "host_cut": {
@@ -148,5 +314,5 @@
       }
     }
   ],
-  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAAB6ElEQVR42u3d0XHCMBCEYTrjTc24CNew1fCYSqhFCYFg4kAAW5J1d/+qg2889lga7e12hBBCCFmStE8fX2sfF2BM+XtFRUjjkIccGCGNysd8mBByGgMCHOMiTABBEX4DBET4CxAM4T5AIITHAOcl7wjPANwjvALgGuFVALcI7wC4RHgXwB3CEgBXCEsB3CCsAXCBsBbAPEIJANMIpQDMIpQEMIlQGuD8H2kIoQbA7Enoe6u1FoAZhJoAJhBqA3SP0AKga4RWAGeEDs+gWgLMtlr7QGgN0B3CFgBdIWwFMEMYQwLcIMQFuHwgAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoCxAyooMcOmU3BBBPdwx/kE4RAWYEIbmCOrplvkWCOrtmn1rBPXYM9ASQb0WLbRCUM9NEy0Q1HvVRm0EWekaqYUgS40zNRBkrXeoNIIstk+VRJDVDrJSCLLcRFcCQdb7CE8FCIoLsB5BXrpJlyLIU0PtEgR56yk+IRziArz/dZDXzvITguICvP5OkPf5Bc8QFGGKxX8IijLL5BGCIk20uYegaHON5giKON3qFiEgwDfC9Ug2KMCEMMQFuCJEHvhICCGErMsnX/wrFd8aGW0AAAAASUVORK5CYII="
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACcElEQVR42u3dQY6CMBgFYG/GroeYPSsSr0Bi4gG6mRt4BpauPAZn6QCFQVpAxFLbvveICa7I/4Ua2tif04lhGIZhmL0RmVCiRC2+bIpXV5UrSIS2/Fw9uuOGiCDKQrUE1ynCXWQwAFLVSio9DAARNECNizDcARUqggZoywZFGAAuXdkFHsIA8Nt8KlXgITwDtGXDIZgANoL+NiA8mrOkEOYAoBCWAGAQ1gAgEF4BJI+wBWB8VDYRblOEMmmAeYR8ihDfZPo9gAQR3gdIDGEfQEII+wESQfgMIAGEzwHGSZOMEcENgI0gJwgBrze7AzAR6jgQ3AJEiOAeIDKEYwAiQjgOYCvCl+eRxwLMIwS1yng8gC67CBXBD8D4gDSP8MVfBH8ASwht8T/NAQEwj3Bprn7GATAR2mvDAWgE0c0hYQHq/ooEIAABCEAAAhCAAAQgAAEIQAACEIAABCAAAQhAAAIQgAAEIAABCEAAvwAVOoAkAAEIQAACEIAABCAAIMCl2/0HDCD6/X0SFUD3A7hOugmBABTd35bHpgj+EMIAyMRd/E+F/SIEAdAz3O32GMcjBASgB4O9Czw/FCEwAP8IAQIsIeiWq64RAgXwhxAwgB+EwAGOR4gAYEAw22O4QYgEwEaQjhAiAjARaicIkQG4R4gQwC1CpADuECIGcIMQOUCPcDcR8s0ICQCMKwpmU4QtCIkA7EdICGAJQS+rLCEkBrCOMLfenCDAewiJAjwjVKsICQOMCMUKQuIANsJ0vVkiALxCgABYRgACWEKokABsBLA7wEYABXieTA9D4Iz7prtCt10Gf9thdmIYhmEYZm/+AGs9lmc7MFJxAAAAAElFTkSuQmCC"
 }

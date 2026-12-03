@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -102,6 +102,42 @@
         "normal": "z",
         "from": "top",
         "value": "-Inset"
+      },
+      {
+        "name": "frame_left",
+        "normal": "x",
+        "from": "left",
+        "value": "min(50mm, Width / 4, Height / 4)"
+      },
+      {
+        "name": "frame_right",
+        "normal": "x",
+        "from": "right",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "frame_head",
+        "normal": "z",
+        "from": "top",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "leaf_left",
+        "normal": "x",
+        "from": "frame_left",
+        "value": "min(3mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "leaf_right",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "leaf_top",
+        "normal": "z",
+        "from": "frame_head",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
       }
     ],
     "forms": [
@@ -128,7 +164,84 @@
           ]
         ],
         "start": "-[Leaf thickness] / 2",
-        "end": "[Leaf thickness] / 2"
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "top"
+          ],
+          [
+            "left",
+            "top"
+          ]
+        ],
+        "start": "-50mm",
+        "end": "50mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leaf",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "leaf_left",
+            "panel_bottom"
+          ],
+          [
+            "leaf_right",
+            "panel_bottom"
+          ],
+          [
+            "leaf_right",
+            "leaf_top"
+          ],
+          [
+            "leaf_left",
+            "leaf_top"
+          ]
+        ],
+        "start": "-[Leaf thickness] / 2",
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "medium",
+          "fine"
+        ]
       }
     ],
     "host_cut": {
@@ -148,5 +261,5 @@
       }
     }
   ],
-  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABWklEQVR42u3dy23CUBBAUTpjN0VkzwopLbgGV8OSSlLLS8CJDOJnGxGJmXOngnfk99l5tZIkSa8pumjR1V7+MF1RgG2LVhghur59tb4NDJt6CAPAYXZHhE01hBGgKMI5QEGES4BiCNcBRoT0t8NtgFOExF/CfYAC2+ExQHKEaQCJEaYDnCIMB2OsywFc3A77t0eYD5AMYRlAonfCcoAzhKoAh4n2CQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPw3QLRt29UF+CFYx/4ZhLcHeBYhBcAvwqLtkAZg6ZmQDGA+QkKAeQhJAaYjJAaYhpAc4DFCAYD7CEUAbiMUAriOUAxgROjrAvwhxBGhKMCIEO2j/P8K6y5fkqRX9w1ZuSP5oshxXwAAAABJRU5ErkJggg=="
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABoElEQVR42u3dwW2DQBBGYXfm2xThu09IacGSJRfAxR24Bo6cUga1jFkDXoyNA4mSSPO/NxXspwW0F3azISIiot/KDuZ20Fz6Ni1+7yc3l0RIyz75520kEcxLTzvgoopg3rQzRdjrICSAtAuqCcJFBaEDSFNoIgwAVQuQdkKjhjAApDfBI0L+OoRGGANIIkwBliDYNjhARhhejE8IdRiEOQAZhHcAEghfAYRHWAIQGmEpwBSheIEQHqBDKHuE6o7QnyBdAqC5nx4zgvmHn7UAxgjWLv6sCJCmuDEIA5QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPB/AJU4QJ1/rC0J0F+xkOYbCCEARhSrEYIBrEcICLAOISjAcoTAABmh1AUYEGwWQQDgPYIIwDyCEMBrBDGAZwRBgEcEUYD+BFFbhD9L/xShAzj6ThFgeBh28e6eWUmgeVUjERHR33QFgRMeco7Ox9AAAAAASUVORK5CYII="
 }

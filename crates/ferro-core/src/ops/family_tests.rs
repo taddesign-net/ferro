@@ -283,8 +283,9 @@ fn wall_hosted_doors_cut_their_wall_without_a_kernel_and_follow_it() {
     assert_eq!(e.host_id, Some(wall));
     assert_eq!(e.level_id, Some(l1));
     let bb = e.bounding_box().unwrap();
-    assert!(tol::eq_len(bb.min.x, 1060.0) && tol::eq_len(bb.max.x, 1940.0));
-    assert!(tol::eq_len(bb.max.z, 2090.0));
+    // The frame (medium / fine) fills the 900 × 2100 opening.
+    assert!(tol::eq_len(bb.min.x, 1050.0) && tol::eq_len(bb.max.x, 1950.0));
+    assert!(tol::eq_len(bb.max.z, 2100.0));
     // Overlap reuses the opening code.
     let e = try_run(
         &mut s,

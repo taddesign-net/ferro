@@ -324,6 +324,53 @@ fn built_in_door_and_window_parse_and_cut_a_rectangle() {
 }
 
 #[test]
+fn built_in_door_and_window_add_a_frame_at_medium_and_fine() {
+    let size = |w: f64, h: f64| {
+        let mut i = with_type("ferro.family.width", w);
+        i.type_values.insert(
+            "ferro.family.height".into(),
+            ParamValue::Quantity {
+                spec: QuantitySpec::Length,
+                value: h,
+            },
+        );
+        i
+    };
+    for (pkg, framed_faces) in [
+        (basic_door().expect("door"), 10 + 6),
+        (basic_window().expect("window"), 10 + 6 + 6),
+    ] {
+        assert_eq!(pkg.family.version, 2);
+        for (w, h) in [
+            (900.0, 2100.0),
+            (60.0, 60.0),
+            (300.0, 2400.0),
+            (5000.0, 3500.0),
+        ] {
+            for (detail, faces) in [
+                (DetailLevel::Coarse, 6),
+                (DetailLevel::Medium, framed_faces),
+                (DetailLevel::Fine, framed_faces),
+            ] {
+                let what = format!("{} {w} × {h} {detail:?}", pkg.family.name);
+                let r = regenerate_family(&pkg.family, &size(w, h), detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert_eq!(r.body.face_ids().count(), faces, "{what}");
+                let c = r.cut.expect("host cut");
+                assert!(
+                    tol::eq_len(c.x1 - c.x0, w) && tol::eq_len(c.z1 - c.z0, h),
+                    "{what}: the opening stays Width × Height"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn keys_and_loadable_categories() {
     assert!(valid_family_key("family.frame_width"));
     assert!(valid_family_key("ferro.family.width"));
