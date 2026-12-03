@@ -286,6 +286,27 @@ pub trait Kernel: Send + Sync {
         Err(KernelError::not_implemented(self.name(), "thicken_faces"))
     }
 
+    /// The closed planar `profile` carried along `path` from where it lies
+    /// (SketchUp Follow Me, the `follow_me` command, ADR 0030). `path` is a
+    /// chain of curves end to end within `VERTEX_TOL` (mm), open or closed.
+    /// A path of lines gives an exact solid, mitred at the bisector plane of
+    /// each corner, capped at open ends; arcs of the profile are faceted as
+    /// `Curve::tessellate` gives them, one smooth group per arc per segment.
+    /// A path with a curve goes through [`Kernel::sweep_profile_rail`]. The
+    /// union into a Form is the command's. Every face is new.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default), or as
+    /// `sweep_profile_rail` for a curved path; `ferro.kernel.failed` for no
+    /// path, a gap, a segment shorter than `SHORT_CURVE_TOL`, a path turning
+    /// back on itself or too tightly for the profile, a profile lying along
+    /// the path, or a closed path the profile comes round twisted;
+    /// `ferro.kernel.invalid_result` when the faces do not close.
+    fn follow_me(&self, profile: &Profile, path: &[Curve]) -> Result<KernelResult, KernelError> {
+        let _ = (profile, path);
+        Err(KernelError::not_implemented(self.name(), "follow_me"))
+    }
+
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014
     /// §5): the profile is swept where it lies, normally square to the rail
     /// at its start, and its up direction stays in the vertical plane

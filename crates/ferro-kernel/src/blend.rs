@@ -183,9 +183,9 @@ pub(crate) fn fillet_edges(
     smooth_rounds(r)
 }
 
-/// `r` with one smooth group per curved record face (its `FromB` tag), the
-/// tags dropped.
-fn smooth_rounds(r: KernelResult) -> Result<KernelResult, KernelError> {
+/// `r` with one smooth group per `FromB` tag (a curved record face, or a
+/// swept arc), the tags dropped.
+pub(crate) fn smooth_rounds(r: KernelResult) -> Result<KernelResult, KernelError> {
     let KernelResult {
         mut body,
         mut faces,

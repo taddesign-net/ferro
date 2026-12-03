@@ -240,3 +240,59 @@ fn thicken_faces_refuses_a_warped_face() {
     assert_eq!(err.code, KernelError::NOT_SOLID, "{}", err.message);
     assert!(err.message.contains("not planar"), "{}", err.message);
 }
+
+#[test]
+fn the_origin_shift_leaves_untouched_vertices_bit_identical() {
+    // The offset runs on a copy moved by whole metres; moving back must not
+    // nudge the vertices the move does not touch (the bottom's, here), even
+    // at odd fractions 5 km out and for a body across zero.
+    let boxes: [(f64, [f64; 3], [f64; 3]); 3] = [
+        (
+            30.0,
+            [5_000_123.456_789, 4_999_876.123_457, 12.345_678],
+            [1234.567, 987.654_321, 1111.111],
+        ),
+        (
+            45.0,
+            [-4_999_999.987_654, 5_000_000.012_345, -0.333_333],
+            [1000.001, 999.999, 1000.0007],
+        ),
+        (
+            0.0,
+            [-4500.25, -4500.75, -4500.125],
+            [9000.5, 9000.25, 9000.125],
+        ),
+    ];
+    for (deg, at, size) in boxes {
+        let [sx, sy, sz] = size;
+        let p: Vec<Point3> = [
+            [0.0, 0.0, 0.0],
+            [sx, 0.0, 0.0],
+            [sx, sy, 0.0],
+            [0.0, sy, 0.0],
+            [0.0, 0.0, sz],
+            [sx, 0.0, sz],
+            [sx, sy, sz],
+            [0.0, sy, sz],
+        ]
+        .iter()
+        .map(|c| placed(Point3::new(c[0], c[1], c[2]), (deg, at)))
+        .collect();
+        let faces = vec![
+            vec![0, 3, 2, 1],
+            vec![4, 5, 6, 7],
+            vec![0, 1, 5, 4],
+            vec![1, 2, 6, 5],
+            vec![2, 3, 7, 6],
+            vec![3, 0, 4, 7],
+        ];
+        let (b, ids) = Body::from_polygons(&p, &faces).expect("box");
+        let what = format!("{deg}° at {at:?}");
+        let r = thicken(&b, &[ids[TOP]], 100.0, &what);
+        let bits = |q: Point3| [q.x.to_bits(), q.y.to_bits(), q.z.to_bits()];
+        let out: Vec<[u64; 3]> = r.body.vertices().map(|(_, q)| bits(q)).collect();
+        for q in &p[..4] {
+            assert!(out.contains(&bits(*q)), "{what}: {q:?} moved");
+        }
+    }
+}
