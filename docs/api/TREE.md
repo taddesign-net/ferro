@@ -661,6 +661,15 @@ The plane a drawing tool draws on, with an in-plane frame.
 - fn `DrawPlane::is_model_aligned` — u is model X (a horizontal plane's rectangle is `create_rectangle`).
 - fn `DrawPlane::is_horizontal`
 
+### `ferro_app::tools::edges`
+
+The edge pick of Chamfer Edges: click edges of one Form, then type the distance.
+
+- fn `toggle` — Add `picks` of `element` to the pick, or drop them when all are already
+- fn `expanded` — The picked edges under a click on `element`: a whole curve for one of
+- fn `chamfer` — The `chamfer_edges` command for the pick, `distance` in mm.
+- fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
+
 ### `ferro_app::tools::elements`
 
 The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, and the `build` functions that turn 3D picks into each element's existing `create_*` command, with level inference (§8).

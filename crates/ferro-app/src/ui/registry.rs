@@ -1460,13 +1460,14 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
-        id: "chamfer_edges",
-        label: "Chamfer Edges",
-        icon: Icon::EdgeChamfer,
         tip: "Cut solid edges back to a flat face a distance along both faces",
         mcp: &["chamfer_edges"],
-        run: Pending("The Chamfer Edges tool is coming; AI agents can already run chamfer_edges"),
-        ..E
+        ..tool(
+            "chamfer_edges",
+            "Chamfer Edges",
+            Icon::EdgeChamfer,
+            Target::ChamferEdges,
+        )
     },
     RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
