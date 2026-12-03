@@ -10,6 +10,8 @@
 # A long script sets its own limit with a top-level `"timeout_s": N`;
 # FERRO_UI_TIMEOUT overrides it, and a debug run without either gets 1500 s.
 # Debug is the default so each team keeps one target, not a second ~4 GB one.
+# A missing gitignored fixture with a generator (qa/ui/fixtures/gen_<name>.py)
+# is built with ferro-cli first (stress.fro for perf_stress).
 #
 # Uses a scratch FERRO_HOME and a scratch HOME (APPDATA, LOCALAPPDATA, XDG_CONFIG_HOME),
 # so your settings, recent files and agent configs (Claude Desktop, Claude Code,
@@ -54,6 +56,26 @@ if [[ -z "$bin" ]]; then
   target="${CARGO_TARGET_DIR:-$root/target}"
   bin="$target/$profile/ferro"
 fi
+
+# A gitignored fixture with a generator (qa/ui/fixtures/gen_<name>.py, which
+# prints a ferro-cli script) is built on first use.
+while read -r fx; do
+  gen="$root/qa/ui/fixtures/gen_${fx%.fro}.py"
+  dest="$root/qa/ui/fixtures/$fx"
+  [[ -f "$dest" || ! -f "$gen" ]] && continue
+  echo "ui-run: building qa/ui/fixtures/$fx with $(basename "$gen")" >&2
+  tmp_script="$(mktemp "${TMPDIR:-/tmp}/ferro-fixture.XXXXXX")"
+  python3 -I "$gen" > "$tmp_script"
+  (cd "$root" && cargo run -q -p ferro-cli -- run "$tmp_script" --out "$dest" >/dev/null) ||
+    { rm -f "$tmp_script" "$dest"; echo "ui-run: could not build $fx" >&2; exit 2; }
+  rm -f "$tmp_script"
+done < <(python3 -I -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+st=d.get("steps",[]) if isinstance(d,dict) else d
+for s in st:
+    p=s.get("path","") if isinstance(s,dict) and s.get("do")=="open" else ""
+    if p.startswith("fixtures/") and p.endswith(".fro") and p.count("/")==1:
+        print(p.split("/",1)[1])' "$script")
 
 out="${out:-$root/ui-out/$name}"
 rm -rf "$out"
