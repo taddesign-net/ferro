@@ -429,7 +429,8 @@ pub enum FollowPath {
 /// Sweep a face of a Form along a path and unite the result into the same
 /// Form (SketchUp Follow Me, ADR 0030 amendment 3). The face's loops are
 /// the profile (flat faces only); the path is edges of the Form (end to end,
-/// open or closed, in any order) or a model curve. Lines give an exact
+/// open or closed, in any order) or a model curve, each followed from its
+/// end nearest the face. Lines give an exact
 /// mitred solid; a curved path goes through the kernel's sweep.
 ///
 /// Output: `element`, `lineage` and `faces` (the new faces). Fails with
@@ -456,7 +457,7 @@ impl Command for FollowMe {
         let path = match &self.path {
             FollowPath::Edges { edges } => edge_path(&body, edges, at).map_err(|e| e.on(id))?,
             FollowPath::Curve { curve } => match &tx.element(*curve)?.body {
-                ElementBody::ModelCurve(m) => m.curves().to_vec(),
+                ElementBody::ModelCurve(m) => curve_path(m.curves(), at),
                 _ => {
                     return Err(CommandError::new(
                         "ferro.model.wrong_type",
@@ -506,6 +507,19 @@ fn face_profile(
         .map_err(|e| invalid(format!("{f:?} is not a usable profile: {e}")))?;
     let at = Point3::centroid(&outer_pts).ok_or_else(|| invalid(format!("{f:?} is empty")))?;
     Ok((profile, at))
+}
+
+/// A model curve's chain, reversed when its end is nearer `at` than its
+/// start, so the path leaves from the face as edge paths do.
+fn curve_path(curves: &[crate::geom::Curve], at: Point3) -> Vec<crate::geom::Curve> {
+    let (Some(first), Some(last)) = (curves.first(), curves.last()) else {
+        return Vec::new();
+    };
+    if last.end().distance_to(at) < first.start().distance_to(at) - tol::VERTEX_TOL {
+        curves.iter().rev().map(|c| c.reversed()).collect()
+    } else {
+        curves.to_vec()
+    }
 }
 
 /// `edges` of `body` as one chain of lines, starting at the end nearest

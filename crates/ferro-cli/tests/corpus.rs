@@ -257,6 +257,8 @@ fn oracle_quantities() {
     // Its own edge back along the cube: the sweep is the cube again.
     assert!(close(vol("3"), 1.0e9), "own edge {}", vol("3"));
     assert!(close(vol("4"), 5.0e9), "far {}", vol("4"));
+    // The same L drawn from its far end is followed from the face.
+    assert!(close(vol("6"), 5.0e9), "reversed curve {}", vol("6"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -1259,3 +1259,99 @@ fn thicken_faces_tool_picks_faces_then_takes_a_typed_or_dragged_distance() {
     t.click(&ctx_at(s.doc(), &sel, top_at, false), true);
     assert!(!t.is_active());
 }
+
+#[test]
+fn follow_me_tool_picks_a_flat_face_then_a_model_curve_or_path_edges() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Follow"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let run = |s: &mut ferro_core::Session, tool: &str, args: serde_json::Value| -> ElementId {
+        let out = s
+            .execute(
+                AnyCommand::from_tool(tool, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap();
+        serde_json::from_value(out.output["element"].clone()).unwrap()
+    };
+    let e = run(
+        &mut s,
+        "create_box",
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000}),
+    );
+    let path = run(
+        &mut s,
+        "create_model_curve",
+        serde_json::json!({"curves": [
+            {"start": [500, 0, 500], "end": [500, -2000, 500]},
+            {"start": [500, -2000, 500], "end": [2500, -2000, 500]}]}),
+    );
+    let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+    let front = b
+        .face_ids()
+        .find(|f| {
+            b.face_area_vector(*f)
+                .ok()
+                .and_then(|v| v.normalize())
+                .is_some_and(|u| u.as_vec().dot(Vec3::new(0.0, -1.0, 0.0)) > 0.99)
+        })
+        .expect("front face");
+    let mut front_at = snap(Point3::new(500.0, 0.0, 500.0), SnapKind::OnFace, Some(e));
+    front_at.face = Some(front);
+    front_at.normal = Some(-UnitVec3::Y);
+    let volume = |s: &ferro_core::Session| {
+        s.doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .expect("body")
+            .volume()
+    };
+    let sel = HashSet::new();
+    // A model curve: the face, then a click on the curve sweeps at once.
+    let mut t = ToolState::new(ToolKind::FollowMe);
+    assert!(t.hint().contains("flat face"));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, front_at, false), false),
+        ToolEvent::None
+    ));
+    assert!(t.hint().contains("model curve"));
+    let on_curve = snap(
+        Point3::new(500.0, -1000.0, 500.0),
+        SnapKind::OnEdge,
+        Some(path),
+    );
+    let c = ctx_at(s.doc(), &sel, on_curve, false);
+    assert!(matches!(t.preview(&c), Some(AnyCommand::FollowMe(_))));
+    let ToolEvent::Commit(cmd) = t.click(&c, false) else {
+        panic!("no curve commit")
+    };
+    s.execute(cmd, &ExecContext::user())
+        .expect("follows the curve");
+    assert!((volume(&s) - 5.0e9).abs() < 1e3, "{}", volume(&s));
+    assert_eq!(s.undo_name(), Some("follow_me"));
+    assert!(!t.is_active());
+    s.undo().expect("undo");
+    // Path edges: the face, an edge clicked twice drops it, then Enter.
+    let mut t = ToolState::new(ToolKind::FollowMe);
+    t.click(&ctx_at(s.doc(), &sel, front_at, false), false);
+    let on_edge = snap(Point3::new(0.0, 500.0, 0.0), SnapKind::OnEdge, Some(e));
+    let c = ctx_at(s.doc(), &sel, on_edge, false);
+    for _ in 0..3 {
+        assert!(matches!(t.click(&c, false), ToolEvent::None));
+    }
+    assert!(t.hint().contains("Enter"));
+    let ToolEvent::Commit(AnyCommand::FollowMe(f)) = t.typed("", &c).expect("enter") else {
+        panic!("no edge commit")
+    };
+    assert!(
+        matches!(&f.path, ferro_core::ops::solid_commands::FollowPath::Edges { edges } if edges.len() == 1)
+    );
+    s.execute(AnyCommand::FollowMe(f), &ExecContext::user())
+        .expect("follows its own edge");
+    assert!((volume(&s) - 1.0e9).abs() < 1e3, "{}", volume(&s));
+    // Enter with no path says what to do.
+    let mut t = ToolState::new(ToolKind::FollowMe);
+    let c = ctx_at(s.doc(), &sel, front_at, false);
+    t.click(&c, false);
+    assert!(t.typed("", &c).is_err());
+}
