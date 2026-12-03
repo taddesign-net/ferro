@@ -124,23 +124,37 @@ fn load_family_adds_family_and_types_and_reload_keeps_instances() {
 }
 
 #[test]
-fn casework_families_load_and_place_as_family_instances() {
+fn loadable_categories_of_adr_0015_place_as_family_instances() {
     let (mut s, l1, _) = fixture();
-    let mut v = table_json(1, false);
-    v["family"]["name"] = json!("Base Cabinet");
-    v["family"]["category"] = json!("casework");
-    let (f, types) = load(&mut s, v);
-    assert_eq!(s.doc().get(f).unwrap().category, Category::Casework);
-    for (i, x) in [0.0_f64, 30.0, 45.0].into_iter().enumerate() {
-        let at = 2.5e6 * i as f64;
-        let inst = id(&run(
-            &mut s,
-            "place_family_instance",
-            json!({"type": types[0], "point": p(at, 0.0, 0.0), "level": l1, "rotation": x.to_radians()}),
-        ));
-        let e = s.doc().get(inst).unwrap();
-        assert_eq!(e.category, Category::Casework);
-        assert!(e.as_family_instance().is_some());
+    for (n, (name, category)) in [
+        ("Base Cabinet", Category::Casework),
+        ("Basin", Category::PlumbingFixtures),
+        ("Bench", Category::Site),
+        ("Parking Space", Category::Parking),
+        ("Oak", Category::Planting),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(family::is_loadable(category), "{category}");
+        let mut v = table_json(1, false);
+        v["family"]["name"] = json!(name);
+        v["family"]["category"] = json!(category.to_string());
+        v["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-0000000001{n:02}"));
+        let (f, types) = load(&mut s, v);
+        assert_eq!(s.doc().get(f).unwrap().category, category);
+        for (i, x) in [0.0_f64, 30.0, 45.0].into_iter().enumerate() {
+            let at = 2.5e6 * i as f64;
+            let y = 5000.0 * n as f64;
+            let inst = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": types[0], "point": p(at, y, 0.0), "level": l1, "rotation": x.to_radians()}),
+            ));
+            let e = s.doc().get(inst).unwrap();
+            assert_eq!(e.category, category);
+            assert!(e.as_family_instance().is_some());
+        }
     }
 }
 

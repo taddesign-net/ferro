@@ -849,7 +849,11 @@
               "conduits",
               "conduit_fittings",
               "sprinklers",
-              "casework"
+              "casework",
+              "plumbing_fixtures",
+              "site",
+              "parking",
+              "planting"
             ],
             "type": "string"
           },
