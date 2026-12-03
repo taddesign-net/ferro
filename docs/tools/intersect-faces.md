@@ -1,6 +1,6 @@
 # Intersect Faces
 
-**Tool:** `IntersectFaces` · Ribbon: Modify › Geometry and Massing & Site › Solid · key `IF` · registry `intersect_faces`
+**Tool:** `IntersectFaces` · Ribbon: Modify › Geometry; Tool Strip › Solid Tools · key `IF` · registry `intersect_faces`
 **Spec:** ADR 0030 amendment 3 (M7-24.11.3)
 **Command:** `intersect_faces {target, other}`, one per use
 

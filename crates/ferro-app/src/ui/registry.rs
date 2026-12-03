@@ -1510,13 +1510,14 @@ pub const ENTRIES: &[RegistryEntry] = &[
         )
     },
     RegistryEntry {
-        id: "thicken_faces",
-        label: "Thicken Faces",
-        icon: Icon::FaceThicken,
         tip: "Move several faces together along their normals, out or in; the faces around them follow (SketchUp Joint Push Pull)",
         mcp: &["thicken_faces"],
-        run: Pending("The Thicken Faces tool is coming; AI agents can already run thicken_faces"),
-        ..E
+        ..tool(
+            "thicken_faces",
+            "Thicken Faces",
+            Icon::FaceThicken,
+            Target::ThickenFaces,
+        )
     },
     RegistryEntry {
         id: "follow_me",

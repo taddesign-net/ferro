@@ -272,6 +272,7 @@ impl Icon {
             ToolKind::IntersectFaces => Icon::IntersectFaces,
             ToolKind::ChamferEdges => Icon::EdgeChamfer,
             ToolKind::FilletEdges => Icon::EdgeFillet,
+            ToolKind::ThickenFaces => Icon::FaceThicken,
             ToolKind::Trim => Icon::Subtract,
             ToolKind::Split => Icon::Split,
             ToolKind::CutGeometry => Icon::Cut,

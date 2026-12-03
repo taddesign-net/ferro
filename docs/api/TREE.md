@@ -663,12 +663,14 @@ The plane a drawing tool draws on, with an in-plane frame.
 
 ### `ferro_app::tools::edges`
 
-The edge pick of Chamfer Edges and Fillet Edges: click edges of one Form, then type the distance or radius.
+The part picks of Chamfer Edges and Fillet Edges (edges) and Thicken Faces (faces): click parts of one Form, then type or drag the value.
 
-- fn `toggle` — Add `picks` of `element` to the edge pick (another Form restarts it), or drop them if all are picked.
+- fn `toggle` — Add `picks` of `element` to a part pick (another Form restarts it), or drop them if all are picked.
 - fn `expanded` — The edges a click on `element` picks: a whole curve for one of its facets.
 - fn `command` — The `fillet_edges` (Fillet Edges) or `chamfer_edges` command for the pick, `value` in mm.
 - fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
+- fn `thicken` — The `thicken_faces` command for the face pick, `distance` in mm (+ outward).
+- fn `face_marks` — Picked faces (`true`) and the face under the cursor (`false`).
 
 ### `ferro_app::tools::elements`
 

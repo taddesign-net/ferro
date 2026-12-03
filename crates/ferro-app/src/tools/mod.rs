@@ -231,6 +231,7 @@ pub enum ToolKind {
     IntersectFaces,
     ChamferEdges,
     FilletEdges,
+    ThickenFaces,
     /// Trim (SketchUp): subtract the second Form from the first and keep it.
     Trim,
     /// Split (SketchUp): two Forms into their differences and their overlap.
@@ -282,7 +283,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 67] = [
+    pub const ALL: [ToolKind; 68] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -314,6 +315,7 @@ impl ToolKind {
         ToolKind::IntersectFaces,
         ToolKind::ChamferEdges,
         ToolKind::FilletEdges,
+        ToolKind::ThickenFaces,
         ToolKind::Trim,
         ToolKind::Split,
         ToolKind::CutGeometry,
@@ -441,6 +443,7 @@ impl ToolKind {
             ToolKind::IntersectFaces => "Intersect Faces",
             ToolKind::ChamferEdges => "Chamfer Edges",
             ToolKind::FilletEdges => "Fillet Edges",
+            ToolKind::ThickenFaces => "Thicken Faces",
             ToolKind::Trim => "Trim",
             ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
@@ -694,6 +697,7 @@ impl ToolKind {
                 | ToolKind::Circle
                 | ToolKind::Polygon
                 | ToolKind::PushPull
+                | ToolKind::ThickenFaces
                 | ToolKind::Offset
                 | ToolKind::Freehand
                 | ToolKind::Tape
@@ -833,6 +837,9 @@ pub struct ToolState {
     offset: Option<OffsetPick>,
     /// The Form and its edges picked by Chamfer Edges.
     edge_pick: Option<(ElementId, Vec<EdgeId>)>,
+    /// The Form and its faces picked by Thicken Faces, and the last face's point and normal.
+    face_pick: Option<(ElementId, Vec<FaceId>)>,
+    face_ref: Option<(Point3, UnitVec3)>,
     move_base: Option<Point3>,
     move_elems: Vec<ElementId>,
     pivot: Option<Point3>,
@@ -1144,6 +1151,8 @@ impl ToolState {
             drag: None,
             offset: None,
             edge_pick: None,
+            face_pick: None,
+            face_ref: None,
             move_base: None,
             move_elems: Vec::new(),
             pivot: None,
@@ -1322,6 +1331,7 @@ impl ToolState {
             || self.drag.is_some()
             || self.offset.is_some()
             || self.edge_pick.is_some()
+            || self.face_pick.is_some()
             || self.move_base.is_some()
             || self.pivot.is_some()
             || self.solid_target.is_some()
@@ -1387,6 +1397,7 @@ impl ToolState {
             ToolKind::ChamferEdges | ToolKind::FilletEdges => {
                 v.extend(edges::marks(ctx, self.edge_pick.as_ref()))
             }
+            ToolKind::ThickenFaces => v.extend(edges::face_marks(ctx, self.face_pick.as_ref())),
             ToolKind::Mirror => {
                 if let Some((a, b, _)) = self.mirror_set {
                     v.push((RefMark::Edge(a, b), true));
@@ -1699,6 +1710,26 @@ impl ToolState {
         }
     }
 
+    /// Thicken Faces' dragged distance along the last picked face's normal, mm; `None` under 1 mm.
+    fn thicken_distance(&self, ctx: &ToolCtx) -> Option<f64> {
+        let (start, normal) = self.face_ref?;
+        distance_along(start, normal, ctx.snap, &ctx.ray)
+            .map(f64::round)
+            .filter(|d| d.abs() >= 1.0)
+    }
+
+    /// Thicken Faces' click after the pick: commit the dragged distance (nothing under 1 mm).
+    fn thicken_commit(&mut self, ctx: &ToolCtx) -> ToolEvent {
+        let Some(d) = self.thicken_distance(ctx) else {
+            return ToolEvent::None;
+        };
+        let Some((element, faces)) = self.face_pick.take() else {
+            return ToolEvent::None;
+        };
+        self.face_ref = None;
+        ToolEvent::Commit(edges::thicken(element, faces, d))
+    }
+
     fn pp_distance(&self, ctx: &ToolCtx) -> Option<f64> {
         let d = self.drag.as_ref()?;
         distance_along(d.start, d.normal, ctx.snap, &ctx.ray)
@@ -1926,6 +1957,11 @@ impl ToolState {
                     }
                     .into()
                 })
+            }
+            ToolKind::ThickenFaces => {
+                let (element, faces) = self.face_pick.clone()?;
+                let d = self.thicken_distance(ctx)?;
+                Some(edges::thicken(element, faces, d))
             }
             ToolKind::Offset => {
                 let o = self.offset.as_ref()?;
@@ -2167,9 +2203,11 @@ impl ToolState {
             ToolKind::Section => "Depth",
             k if curves::value_label(k).is_some() => curves::value_label(k).unwrap_or("Value"),
             k if k.is_chain() => "Length",
-            ToolKind::PushPull | ToolKind::Move | ToolKind::Offset | ToolKind::ChamferEdges => {
-                "Distance"
-            }
+            ToolKind::PushPull
+            | ToolKind::Move
+            | ToolKind::Offset
+            | ToolKind::ChamferEdges
+            | ToolKind::ThickenFaces => "Distance",
             ToolKind::Rotate | ToolKind::Protractor => "Angle",
             ToolKind::Scale => "Scale",
             ToolKind::Mirror => "Angle",
@@ -2260,6 +2298,8 @@ impl ToolState {
             ToolKind::ChamferEdges => "Type the chamfer distance and press Enter, or click more edges.",
             ToolKind::FilletEdges if self.edge_pick.is_none() => "Click the edges to round (a face picks all its edges); click one again to drop it.",
             ToolKind::FilletEdges => "Type the fillet radius and press Enter, or click more edges.",
+            ToolKind::ThickenFaces if self.face_pick.is_none() => "Click a face of a Form to thicken; Shift+click adds or drops more faces.",
+            ToolKind::ThickenFaces => "Move along the face to set the distance (out or in), click, or type it and press Enter. Shift+click adds or drops a face.",
             ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
             ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
@@ -2432,6 +2472,9 @@ impl ToolState {
         if self.kind.has_methods() {
             return self.method_click(ctx);
         }
+        if self.kind == ToolKind::ThickenFaces && self.face_pick.is_some() && !shift {
+            return self.thicken_commit(ctx);
+        }
         let Some(s) = ctx.snap else {
             return ToolEvent::None;
         };
@@ -2446,6 +2489,18 @@ impl ToolState {
                 Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
                 None => ToolEvent::None,
             },
+            ToolKind::ThickenFaces => {
+                let hit = s
+                    .element
+                    .filter(|e| is_form(ctx.doc, *e))
+                    .zip(s.face)
+                    .zip(s.normal);
+                if let Some(((e, f), n)) = hit {
+                    edges::toggle(&mut self.face_pick, e, &[f]);
+                    self.face_ref = self.face_pick.is_some().then_some((s.point, n));
+                }
+                ToolEvent::None
+            }
             ToolKind::ChamferEdges | ToolKind::FilletEdges => {
                 if let Some(e) = s.element.filter(|e| is_form(ctx.doc, *e)) {
                     let picks = match pick_sub(ctx.doc, e, &s) {
@@ -3411,6 +3466,11 @@ impl ToolState {
                     }
                     .into(),
                 ))
+            }
+            ToolKind::ThickenFaces => {
+                let (element, faces) = self.face_pick.take().ok_or("click a face first")?;
+                self.face_ref = None;
+                Ok(ToolEvent::Commit(edges::thicken(element, faces, vals[0])))
             }
             k @ (ToolKind::ChamferEdges | ToolKind::FilletEdges) => {
                 let (element, edges) = self.edge_pick.take().ok_or("click the edges first")?;
