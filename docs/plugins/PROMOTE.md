@@ -21,6 +21,13 @@ Follow [`AGENTS.md`](../../AGENTS.md) and
   with `ferro.<area>.<problem>` codes), one MCP tool per command with the
   same `verb_noun` name, and UI in `ferro-app`. Python then gets the tools
   automatically (`python3 scripts/gen_python.py --refresh`).
+  The feature ships with its entry in the command registry
+  (`crates/ferro-app/src/ui/registry.rs`, [ADR 0022](../decisions/0022-command-registry.md)):
+  its label, icon, tip and place in the ribbon, plus the MCP tools it runs.
+  The registry test
+  (`every_user_verb_mcp_tool_has_an_entry_or_a_documented_place` in
+  `crates/ferro-app/src/ui/registry/tests.rs`) fails if a user tool has none. UI is app-ui's;
+  ask them for the row when you do not own `ui/**`.
 - **Keep it as a bundled plugin** when it is a workflow built from existing
   tools (a sequence of tool calls, a report, an import helper). It stays a
   plugin folder shipped with Ferro; its Python must only call SDK functions,
@@ -45,6 +52,14 @@ plugin ids and command ids once shipped).
 ## 4. Get it verified
 
 Someone other than the author re-runs the checks and the task's acceptance
-line, tries it on screen, and marks the task verified as the rules at the
-top of the task tree say.
+line, and marks the task verified as the rules at the top of the task tree
+say.
+
+A feature with UI proves it with a qa/ui script, not by trying it on screen
+([ADR 0023](../decisions/0023-ui-script-driver.md)): the author adds a script
+under `qa/ui/` that opens the app, uses the feature through its registry
+entry and asserts the result, ending with an `assert` of `no_panic` and a
+`quit` step. Both author
+and verifier run it with `scripts/ui-run --out <dir> qa/ui/<name>.json` and
+link the screenshots in the PR or on the verified line.
 Only then is the feature merged.
