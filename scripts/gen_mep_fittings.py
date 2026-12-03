@@ -11,14 +11,18 @@ in, so the library and core copies are one file.
 
 Each family's uid is Uid::from_name("ferro.mep.fitting.<set>.<part>"): the
 128-bit FNV-1a hash of the name with the UUID version 8 bits, as in
-ferro-core. Fittings are face-based families placed without a host, so they
-keep their 3D point and orientation.
+ferro-core. Fittings are work-plane families placed without a host; their
+explicit up keeps their 3D point and orientation (ADR 0019 amendment 7).
+A file's `preview` (written by scripts/gen_family_previews.py) is kept.
 """
 
 import json
 import math
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from family_uid import uid  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "library" / "standard" / "mep"
@@ -33,19 +37,6 @@ SETS = {
 }
 PARTS = ["elbow", "tee", "cross", "transition", "union", "cap"]
 TRAY_THICKNESS = "2mm"
-
-
-def uid(name):
-    h = 0x6C62272E07BB014262B821756295C58D
-    prime = 0x0000000001000000000000000000013B
-    for b in name.encode("utf-8"):
-        h = ((h ^ b) * prime) & ((1 << 128) - 1)
-    h &= ~(0xF << 76)
-    h &= ~(0b11 << 62)
-    h |= 0x8 << 76
-    h |= 0b10 << 62
-    x = f"{h:032x}"
-    return f"{x[0:8]}-{x[8:12]}-{x[12:16]}-{x[16:20]}-{x[20:32]}"
 
 
 def length_param(name, key, default=None, formula=None, base=None):
@@ -241,8 +232,8 @@ def family(set_name, part):
             "name": f"Ferro {label} {part.capitalize()}",
             "category": category,
             "kind": "model",
-            "host": "face",
-            "version": 1,
+            "host": "work_plane",
+            "version": 2,
             "parameters": params,
             "forms": forms,
             "mep": mep,
@@ -257,7 +248,12 @@ def main():
     for set_name in SETS:
         for part in PARTS:
             path = OUT / set_name / f"{part}.ffa"
-            text = json.dumps(family(set_name, part), indent=2, ensure_ascii=False) + "\n"
+            doc = family(set_name, part)
+            if path.exists():
+                kept = json.loads(path.read_text(encoding="utf-8")).get("preview")
+                if kept is not None:
+                    doc["preview"] = kept
+            text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
             if check:
                 if not path.exists() or path.read_text(encoding="utf-8") != text:
                     stale.append(str(path.relative_to(ROOT)))

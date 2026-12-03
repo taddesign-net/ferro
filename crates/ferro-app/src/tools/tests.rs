@@ -50,14 +50,22 @@ fn solid_tools_pick_the_target_then_the_other() {
             other: ElementId(2)
         })
     ));
-    for k in [ToolKind::Trim, ToolKind::Split] {
+    assert!(matches!(
+        solid_command(ToolKind::IntersectFaces, ElementId(1), ElementId(2)),
+        AnyCommand::IntersectFaces(ferro_core::ops::solid_commands::IntersectFaces {
+            target: ElementId(1),
+            other: ElementId(2)
+        })
+    ));
+    for k in [ToolKind::Trim, ToolKind::Split, ToolKind::IntersectFaces] {
         let t = ToolState::new(k);
         assert!(
             t.hint().contains("first") || t.hint().contains("target"),
             "{k:?}"
         );
     }
-    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 10);
+    assert!(ToolKind::ALL.iter().filter(|k| k.is_solid()).count() == 11);
+    assert!(!ToolKind::ChamferEdges.is_solid());
     let t = ToolState::new(ToolKind::Unite);
     assert!(!t.is_active());
     assert!(t.hint().contains("keep"));
@@ -1020,4 +1028,330 @@ fn rotate_and_scale_act_on_the_picked_sub_elements_in_editing() {
         t.typed("90", &whole),
         Ok(ToolEvent::Commit(AnyCommand::RotateElements(_)))
     ));
+}
+
+#[test]
+fn intersect_faces_tool_picks_two_forms_and_imprints_both() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Imprint"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let mut boxed = |o: [f64; 3]| {
+        let args = serde_json::json!({"origin": o, "width": 1000, "depth": 1000, "height": 1000});
+        let cmd = AnyCommand::from_tool("create_box", &args).unwrap();
+        let out = s.execute(cmd, &ExecContext::user()).unwrap();
+        serde_json::from_value::<ElementId>(out.output["element"].clone()).unwrap()
+    };
+    // Corner cubes: each pokes into the other.
+    let (a, b) = (boxed([0.0, 0.0, 0.0]), boxed([500.0, 500.0, 500.0]));
+    let faces = |s: &ferro_core::Session, e: ElementId| {
+        s.doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .map(|g| g.face_ids().count())
+            .unwrap_or(0)
+    };
+    let (fa, fb) = (faces(&s, a), faces(&s, b));
+    let sel = HashSet::new();
+    let mut t = ToolState::new(ToolKind::IntersectFaces);
+    let on = |e| snap(Point3::new(0.0, 0.0, 0.0), SnapKind::OnFace, Some(e));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, on(a), false), false),
+        ToolEvent::None
+    ));
+    assert!(t.hint().contains("other"));
+    // The same Form again restarts with it as the first pick.
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, on(a), false), false),
+        ToolEvent::None
+    ));
+    let ToolEvent::Commit(cmd) = t.click(&ctx_at(s.doc(), &sel, on(b), false), false) else {
+        panic!("no command")
+    };
+    let out = s.execute(cmd, &ExecContext::user()).expect("imprints");
+    assert!(faces(&s, a) > fa && faces(&s, b) > fb, "{}", out.output);
+    assert_eq!(s.undo_name(), Some("intersect_faces"));
+}
+
+#[test]
+fn chamfer_edges_tool_picks_edges_then_takes_the_typed_distance() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Chamfer"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let args =
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+    let out = s
+        .execute(
+            AnyCommand::from_tool("create_box", &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap();
+    let e: ElementId = serde_json::from_value(out.output["element"].clone()).unwrap();
+    let sel = HashSet::new();
+    let mut t = ToolState::new(ToolKind::ChamferEdges);
+    assert!(t.hint().contains("edges"));
+    let on = |p: Point3| snap(p, SnapKind::OnEdge, Some(e));
+    // Two parallel top edges; the second clicked twice drops and re-adds it.
+    let front = Point3::new(500.0, 0.0, 1000.0);
+    let back = Point3::new(500.0, 1000.0, 1000.0);
+    for p in [front, back, back, back] {
+        assert!(matches!(
+            t.click(&ctx_at(s.doc(), &sel, on(p), false), false),
+            ToolEvent::None
+        ));
+    }
+    assert!(t.is_active() && t.hint().contains("distance"));
+    let c = ctx_at(s.doc(), &sel, on(back), false);
+    assert_eq!(t.marks(&c).iter().filter(|(_, picked)| *picked).count(), 2);
+    let ToolEvent::Commit(cmd) = t.typed("100", &c).expect("typed") else {
+        panic!("no command")
+    };
+    assert!(!t.is_active());
+    s.execute(cmd, &ExecContext::user()).expect("chamfers");
+    let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+    assert_eq!(b.face_count(), 8);
+    assert!((b.volume() - (1e9 - 1e7)).abs() < 1.0, "{}", b.volume());
+    assert_eq!(s.undo_name(), Some("chamfer_edges"));
+    // Typed with nothing picked: a message, nothing committed.
+    let mut t = ToolState::new(ToolKind::ChamferEdges);
+    assert!(t
+        .typed("100", &ctx_at(s.doc(), &sel, on(front), false))
+        .is_err());
+}
+
+#[test]
+fn fillet_edges_tool_shares_the_edge_pick_and_takes_the_typed_radius() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Fillet"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let args =
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+    let out = s
+        .execute(
+            AnyCommand::from_tool("create_box", &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap();
+    let e: ElementId = serde_json::from_value(out.output["element"].clone()).unwrap();
+    let sel = HashSet::new();
+    let mut t = ToolState::new(ToolKind::FilletEdges);
+    assert!(t.hint().contains("round"));
+    let on = snap(Point3::new(500.0, 0.0, 1000.0), SnapKind::OnEdge, Some(e));
+    let c = ctx_at(s.doc(), &sel, on, false);
+    assert!(matches!(t.click(&c, false), ToolEvent::None));
+    assert!(t.hint().contains("radius"));
+    let ToolEvent::Commit(cmd) = t.typed("100", &c).expect("typed") else {
+        panic!("no command")
+    };
+    match &cmd {
+        AnyCommand::FilletEdges(f) => {
+            assert_eq!(f.element, e);
+            assert_eq!(f.edges.len(), 1);
+            assert!((f.radius.mm() - 100.0).abs() < 1e-9);
+        }
+        other => panic!("{other:?}"),
+    }
+    s.execute(cmd, &ExecContext::user()).expect("fillets");
+    let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+    b.validate_solid().expect("solid");
+    // A quarter round of 100 mm takes (1 - pi/4) * 100^2 * 1000 mm3.
+    let cut = (1.0 - std::f64::consts::FRAC_PI_4) * 1e4 * 1000.0;
+    assert!(
+        (b.volume() - (1e9 - cut)).abs() < 0.01 * cut,
+        "{}",
+        b.volume()
+    );
+    assert_eq!(s.undo_name(), Some("fillet_edges"));
+}
+
+#[test]
+fn thicken_faces_tool_picks_faces_then_takes_a_typed_or_dragged_distance() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Thicken"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let args =
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+    let out = s
+        .execute(
+            AnyCommand::from_tool("create_box", &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap();
+    let e: ElementId = serde_json::from_value(out.output["element"].clone()).unwrap();
+    let face = |s: &ferro_core::Session, n: [f64; 3]| {
+        let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+        b.face_ids()
+            .find(|f| {
+                b.face_area_vector(*f)
+                    .ok()
+                    .and_then(|v| v.normalize())
+                    .is_some_and(|u| u.as_vec().dot(Vec3::new(n[0], n[1], n[2])) > 0.99)
+            })
+            .expect("face")
+    };
+    let on = |p: Point3, f, n: UnitVec3| {
+        let mut x = snap(p, SnapKind::OnFace, Some(e));
+        x.face = Some(f);
+        x.normal = Some(n);
+        x
+    };
+    let volume = |s: &ferro_core::Session| {
+        s.doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .expect("body")
+            .volume()
+    };
+    let sel = HashSet::new();
+    // Typed: the top and, Shift+clicked, the +X side out 200 mm together.
+    let (top, side) = (face(&s, [0.0, 0.0, 1.0]), face(&s, [1.0, 0.0, 0.0]));
+    let top_at = on(Point3::new(500.0, 500.0, 1000.0), top, UnitVec3::Z);
+    let side_at = on(Point3::new(1000.0, 500.0, 500.0), side, UnitVec3::X);
+    let mut t = ToolState::new(ToolKind::ThickenFaces);
+    assert!(ToolKind::ThickenFaces.stays_active());
+    assert!(t.hint().contains("Click a face"));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, top_at, false), false),
+        ToolEvent::None
+    ));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, side_at, false), true),
+        ToolEvent::None
+    ));
+    let c = ctx_at(s.doc(), &sel, side_at, false);
+    assert_eq!(t.marks(&c).iter().filter(|(_, picked)| *picked).count(), 2);
+    let ToolEvent::Commit(cmd) = t.typed("200", &c).expect("typed") else {
+        panic!("no command")
+    };
+    s.execute(cmd, &ExecContext::user()).expect("thickens");
+    assert!(
+        (volume(&s) - 1200.0 * 1000.0 * 1200.0).abs() < 1.0,
+        "{}",
+        volume(&s)
+    );
+    assert_eq!(s.undo_name(), Some("thicken_faces"));
+    s.undo().expect("undo");
+    // Dragged: the top picked, the cursor 300 mm below it, a click pushes it in.
+    let mut t = ToolState::new(ToolKind::ThickenFaces);
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, top_at, false), false),
+        ToolEvent::None
+    ));
+    let mut c = ctx_at(s.doc(), &sel, top_at, false);
+    c.snap = None;
+    c.ray = Ray {
+        origin: Point3::new(-5000.0, 500.0, 700.0),
+        dir: UnitVec3::X,
+    };
+    assert!(matches!(t.preview(&c), Some(AnyCommand::ThickenFaces(_))));
+    let ToolEvent::Commit(cmd) = t.click(&c, false) else {
+        panic!("no drag commit")
+    };
+    s.execute(cmd, &ExecContext::user()).expect("pushes in");
+    assert!((volume(&s) - 0.7e9).abs() < 1.0, "{}", volume(&s));
+    // Shift+click on a picked face drops it; the empty pick ends.
+    let mut t = ToolState::new(ToolKind::ThickenFaces);
+    let top_at = on(
+        Point3::new(500.0, 500.0, 700.0),
+        face(&s, [0.0, 0.0, 1.0]),
+        UnitVec3::Z,
+    );
+    t.click(&ctx_at(s.doc(), &sel, top_at, false), false);
+    t.click(&ctx_at(s.doc(), &sel, top_at, false), true);
+    assert!(!t.is_active());
+}
+
+#[test]
+fn follow_me_tool_picks_a_flat_face_then_a_model_curve_or_path_edges() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Follow"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let run = |s: &mut ferro_core::Session, tool: &str, args: serde_json::Value| -> ElementId {
+        let out = s
+            .execute(
+                AnyCommand::from_tool(tool, &args).unwrap(),
+                &ExecContext::user(),
+            )
+            .unwrap();
+        serde_json::from_value(out.output["element"].clone()).unwrap()
+    };
+    let e = run(
+        &mut s,
+        "create_box",
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000}),
+    );
+    let path = run(
+        &mut s,
+        "create_model_curve",
+        serde_json::json!({"curves": [
+            {"start": [500, 0, 500], "end": [500, -2000, 500]},
+            {"start": [500, -2000, 500], "end": [2500, -2000, 500]}]}),
+    );
+    let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+    let front = b
+        .face_ids()
+        .find(|f| {
+            b.face_area_vector(*f)
+                .ok()
+                .and_then(|v| v.normalize())
+                .is_some_and(|u| u.as_vec().dot(Vec3::new(0.0, -1.0, 0.0)) > 0.99)
+        })
+        .expect("front face");
+    let mut front_at = snap(Point3::new(500.0, 0.0, 500.0), SnapKind::OnFace, Some(e));
+    front_at.face = Some(front);
+    front_at.normal = Some(-UnitVec3::Y);
+    let volume = |s: &ferro_core::Session| {
+        s.doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .expect("body")
+            .volume()
+    };
+    let sel = HashSet::new();
+    // A model curve: the face, then a click on the curve sweeps at once.
+    let mut t = ToolState::new(ToolKind::FollowMe);
+    assert!(t.hint().contains("flat face"));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, front_at, false), false),
+        ToolEvent::None
+    ));
+    assert!(t.hint().contains("model curve"));
+    let on_curve = snap(
+        Point3::new(500.0, -1000.0, 500.0),
+        SnapKind::OnEdge,
+        Some(path),
+    );
+    let c = ctx_at(s.doc(), &sel, on_curve, false);
+    assert!(matches!(t.preview(&c), Some(AnyCommand::FollowMe(_))));
+    let ToolEvent::Commit(cmd) = t.click(&c, false) else {
+        panic!("no curve commit")
+    };
+    s.execute(cmd, &ExecContext::user())
+        .expect("follows the curve");
+    assert!((volume(&s) - 5.0e9).abs() < 1e3, "{}", volume(&s));
+    assert_eq!(s.undo_name(), Some("follow_me"));
+    assert!(!t.is_active());
+    s.undo().expect("undo");
+    // Path edges: the face, an edge clicked twice drops it, then Enter.
+    let mut t = ToolState::new(ToolKind::FollowMe);
+    t.click(&ctx_at(s.doc(), &sel, front_at, false), false);
+    let on_edge = snap(Point3::new(0.0, 500.0, 0.0), SnapKind::OnEdge, Some(e));
+    let c = ctx_at(s.doc(), &sel, on_edge, false);
+    for _ in 0..3 {
+        assert!(matches!(t.click(&c, false), ToolEvent::None));
+    }
+    assert!(t.hint().contains("Enter"));
+    let ToolEvent::Commit(AnyCommand::FollowMe(f)) = t.typed("", &c).expect("enter") else {
+        panic!("no edge commit")
+    };
+    assert!(
+        matches!(&f.path, ferro_core::ops::solid_commands::FollowPath::Edges { edges } if edges.len() == 1)
+    );
+    s.execute(AnyCommand::FollowMe(f), &ExecContext::user())
+        .expect("follows its own edge");
+    assert!((volume(&s) - 1.0e9).abs() < 1e3, "{}", volume(&s));
+    // Enter with no path says what to do.
+    let mut t = ToolState::new(ToolKind::FollowMe);
+    let c = ctx_at(s.doc(), &sel, front_at, false);
+    t.click(&c, false);
+    assert!(t.typed("", &c).is_err());
 }

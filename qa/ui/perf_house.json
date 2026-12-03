@@ -1,4 +1,5 @@
 {
+ "profile": "release",
  "steps": [
   {
    "do": "open",

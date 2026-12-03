@@ -543,6 +543,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Beam => &BEAM,
         ToolKind::Grid => &GRID,
         ToolKind::ReferencePlane => &REFERENCE_PLANE,
+        ToolKind::WorkPlane => &super::work_plane::WORK_PLANE,
         ToolKind::Roof => &ROOF,
         ToolKind::Ceiling => &CEILING,
         ToolKind::Stair => &STAIR,
@@ -552,6 +553,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Dimension => &DIMENSION,
         ToolKind::Door => &DOOR,
         ToolKind::Window => &WINDOW,
+        ToolKind::FamilyPlace => &super::family_place::FAMILY_PLACE,
         k => super::curves::methods_of(k).unwrap_or_else(|| super::mep::methods_of(k)),
     }
 }
@@ -999,16 +1001,46 @@ fn floor_sketch(i: &MethodInput) -> Built {
     check_outline(&p2)?;
     // The work plane is the active level, or Ground (z = 0) with none.
     let (level, z) = work_level(i);
-    let plane_z = i.level.map(|l| l.1).unwrap_or(0.0);
+    let (base_z, slope) = sketch_slope(&pts)?;
     one(CreateFloor {
         points: p2,
         holes: Vec::new(),
         level,
-        offset: Length::from_mm(plane_z - z + i.opts.floor_offset),
+        offset: Length::from_mm(base_z - z + i.opts.floor_offset),
         floor_type: i.opts.floor_type,
         name: None,
-        slope: None,
+        slope,
     })
+}
+
+/// The height and slope of a sketch drawn on a work plane: flat at the
+/// picks' height, or on a sloped plane the slope from its first level
+/// edge (the edge stays at the returned height, mm).
+fn sketch_slope(pts: &[Point3]) -> Result<(f64, Option<Slope>), String> {
+    let Some(plane) = ferro_snap::draw_plane::planar_plane(pts) else {
+        return Ok((pts[0].z, None));
+    };
+    let nz = plane.normal().as_vec().z.abs();
+    if nz > 1.0 - 1e-9 {
+        return Ok((pts[0].z, None));
+    }
+    if nz < ferro_core::model::slab::MAX_SLOPE.cos() {
+        return Err("A floor can't lie on a vertical work plane.".into());
+    }
+    let n = pts.len();
+    let edge = (0..n)
+        .find(|&k| (pts[k].z - pts[(k + 1) % n].z).abs() <= VERTEX_TOL)
+        .ok_or("On a sloped work plane, draw one edge level (along the slope).")?;
+    let z0 = pts[edge].z;
+    let mid = pts.iter().map(|p| p.z).sum::<f64>() / n as f64;
+    let angle = nz.acos() * if mid >= z0 { 1.0 } else { -1.0 };
+    Ok((
+        z0,
+        Some(Slope {
+            edge,
+            angle: Angle::from_rad(angle),
+        }),
+    ))
 }
 
 fn floor_pick_walls(i: &MethodInput) -> Built {

@@ -446,6 +446,8 @@ pub struct FerroApp {
     pub(crate) edit_base: history::EditBase,
     /// The warning up before a family becomes Direct (family freeform editing).
     pub(crate) family_warning: Option<crate::tools::family_edit::FamilyEditWarning>,
+    /// The in-place text editor, while open (ADR 0016 §9).
+    pub(crate) text_edit: Option<crate::ui::text_edit::TextEditState>,
     /// The selection around each undo step, restored by undo and redo.
     pub(crate) sel_steps: history::SelectionSteps,
     /// The edited element was converted to Direct while editing (banner note).
@@ -577,6 +579,7 @@ impl FerroApp {
             search: Default::default(),
             edit_base: Default::default(),
             family_warning: None,
+            text_edit: None,
             sel_steps: Default::default(),
             converted_direct: None,
             ghost: Default::default(),
@@ -690,7 +693,8 @@ impl FerroApp {
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
         let method = self.tool.method().map(|m| m.key);
-        let label = history::tool_step_label(cmd.name(), self.tool.kind, method);
+        let label = history::tool_step_label(cmd.name(), self.tool.kind, method)
+            .or_else(|| history::command_step_label(&cmd));
         self.run_as(cmd, label)
     }
 
@@ -934,13 +938,16 @@ impl FerroApp {
         }
     }
 
-    /// Elements not shown: [`Self::view_hidden_elements`], or none while
-    /// reveal hidden elements is on (they are drawn and pickable then).
+    /// Elements not shown: [`Self::view_hidden_elements`] and closed
+    /// worksets' elements; only the latter while reveal hidden elements is
+    /// on (the others are drawn and pickable then).
     pub(crate) fn hidden_elements(&self) -> HashSet<ElementId> {
         if self.revealing() {
-            return HashSet::new();
+            return self.closed_workset_elements();
         }
-        self.view_hidden_elements()
+        let mut h = self.view_hidden_elements();
+        h.extend(self.closed_workset_elements());
+        h
     }
 
     /// Elements the active view hides: by id, on a hidden Tag, by
@@ -1592,6 +1599,9 @@ impl FerroApp {
             presses
         };
         for (key, shift) in presses {
+            if key == Key::Space && self.space_rotates() {
+                continue;
+            }
             let name = key.name();
             let target = match key {
                 Key::Space => self.keys.named(&self.keymap, "SPACE"),
@@ -1624,6 +1634,7 @@ impl FerroApp {
             (None, Target::ResetTemporaryHide) => self.reset_temporary_hide(),
             (None, Target::RevealHidden) => self.toggle_reveal_hidden(),
             (None, Target::HideCategory) => self.hide_selected_categories(),
+            (None, Target::VisibilityGraphics) => self.open_visibility_graphics(),
             (None, Target::ZoomExtents) => self.camera.zoom_extents(scene::doc_bounds(self.doc())),
             (None, Target::Pin) => self.pin_selection(true),
             (None, Target::Unpin) => self.pin_selection(false),

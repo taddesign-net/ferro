@@ -28,6 +28,13 @@
 //!   are not exported. An option layer that does not apply fails the export
 //!   with `ferro.io.design_option` rather than writing a wrong model.
 //!
+//! * Worksets (ADR 0020 §10): each user workset is an `IfcGroup` with
+//!   `ObjectType` `"Workset"` assigned its elements (`IfcRelAssignsToGroup`).
+//! * Annotation (ADR 0016 §7): model-scope text notes and dimensions as
+//!   `IfcAnnotation`s with `IfcTextLiteralWithExtent` + `IfcTextStyle` and
+//!   curve sets; view-scope annotation and tags with
+//!   [`IfcOptions::view_annotation`] ([`export_ifc_with`]).
+//!
 //! GlobalIds are the element uids in IFC's base-64 encoding, so a re-export
 //! keeps the same ids.
 
@@ -44,9 +51,13 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
+mod annotation;
 mod envelope;
 mod mep;
 mod params;
+mod worksets;
+
+pub use annotation::IfcOptions;
 
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
@@ -411,7 +422,7 @@ pub fn export_ifc_combination(
             )
         },
     )?;
-    export_resolved(&seen, phase)
+    export_resolved(&seen, phase, &IfcOptions::default())
 }
 
 /// IFC4 export of the document as it is in `phase` (`None` = the last
@@ -425,19 +436,44 @@ pub fn export_ifc_phase(
     phase: Option<ElementId>,
     kernel: Option<&Arc<dyn Kernel>>,
 ) -> Result<String, IoError> {
+    export_ifc_with(doc, phase, &IfcOptions::default(), kernel)
+}
+
+/// [`export_ifc_phase`] with export `options` (view annotation, ADR 0016 §7).
+///
+/// Fails with `ferro.io.design_option` (see [`export_ifc_combination`]).
+pub fn export_ifc_with(
+    doc: &Document,
+    phase: Option<ElementId>,
+    options: &IfcOptions,
+    kernel: Option<&Arc<dyn Kernel>>,
+) -> Result<String, IoError> {
     if doc.option_sets().is_empty() {
-        return export_resolved(doc, phase);
+        return export_resolved(doc, phase, options);
     }
-    export_ifc_combination(
+    let seen = ferro_core::ops::design_option_commands::resolve(
         doc,
         &ferro_core::model::Combination::primary(),
-        phase,
         kernel,
     )
+    .map_err(|f| {
+        IoError::new(
+            "ferro.io.design_option",
+            f.iter()
+                .map(|x| format!("{} ({})", x.message, x.code))
+                .collect::<Vec<_>>()
+                .join("; "),
+        )
+    })?;
+    export_resolved(&seen, phase, options)
 }
 
 /// Export a document whose design options are already resolved.
-fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, IoError> {
+fn export_resolved(
+    doc: &Document,
+    phase: Option<ElementId>,
+    options: &IfcOptions,
+) -> Result<String, IoError> {
     let export_phase = phase
         .filter(|p| doc.phase_index(*p).is_some())
         .or_else(|| doc.phases().last().map(|p| p.id));
@@ -542,8 +578,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         ));
     }
     // Elements on a non-storey level go to the storey below it (or the building).
-    let container = |e: &Element| -> Option<ElementId> {
-        let lvl = e.level_id?;
+    let storey_below = |lvl: ElementId| -> Option<ElementId> {
         let z = generate::level_elevation(doc, Some(lvl));
         doc.levels()
             .into_iter()
@@ -552,6 +587,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             .map(|l| l.id)
             .next_back()
     };
+    let container = |e: &Element| e.level_id.and_then(storey_below);
 
     // Materials.
     let mut material_of: HashMap<ElementId, usize> = HashMap::new();
@@ -673,22 +709,27 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         if mesh.indices.is_empty() {
             continue;
         }
-        let pts: Vec<String> = mesh
-            .positions
-            .iter()
-            .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
-            .collect();
-        let tris: Vec<String> = mesh
-            .indices
-            .iter()
-            .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
-            .collect();
-        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
-        let closed = if g.is_closed() { ".T." } else { ".F." };
-        let faces = w.add(format!(
-            "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
-            tris.join(",")
-        ));
+        // Roofs and stairs are written without a body: their aggregated
+        // parts carry it, and an unused shape is invalid IFC.
+        let has_body = !matches!(e.body, ElementBody::Roof(_) | ElementBody::Stair(_));
+        let faces = has_body.then(|| {
+            let pts: Vec<String> = mesh
+                .positions
+                .iter()
+                .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
+                .collect();
+            let tris: Vec<String> = mesh
+                .indices
+                .iter()
+                .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
+                .collect();
+            let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
+            let closed = if g.is_closed() { ".T." } else { ".F." };
+            w.add(format!(
+                "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
+                tris.join(",")
+            ))
+        });
         let c = color(doc, e);
         let key = c.map(|x| (x * 1000.0).round() as u16);
         let style = match styles.get(&key) {
@@ -714,11 +755,17 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 st
             }
         };
-        w.add(format!("IFCSTYLEDITEM(#{faces},(#{style}),$)"));
-        let rep = w.add(format!(
-            "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','Tessellation',(#{faces}))"
-        ));
-        let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
+        let shape = match faces {
+            Some(faces) => {
+                w.add(format!("IFCSTYLEDITEM(#{faces},(#{style}),$)"));
+                let rep = w.add(format!(
+                    "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','Tessellation',(#{faces}))"
+                ));
+                w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"))
+            }
+            // Not referenced: roof and stair entities write `$`.
+            None => 0,
+        };
         let pl = w.placement(None, 0.0);
         let guid = s(&ifc_guid(e.uid.0));
         let name = opt(Some(&e.label()));
@@ -977,6 +1024,15 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
     grids(&mut w, doc, body_ctx, &mut contained);
     // MEP ports, port connections and systems (ADR 0019 §10).
     mep::write(&mut w, doc, &ifc_of, building);
+    // User worksets as groups (ADR 0020 §10).
+    worksets::write(&mut w, doc, &ifc_of);
+    // Annotation (ADR 0016 §7): in the storey of its level or its view's.
+    for (lvl, id) in annotation::write(&mut w, doc, options, ctx) {
+        contained
+            .entry(lvl.and_then(storey_below))
+            .or_default()
+            .push(id);
+    }
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
@@ -1083,7 +1139,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             .iter()
             .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
             .collect();
-        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
         let faces = w.add(format!(
             "IFCTRIANGULATEDFACESET(#{list},$,.T.,({}),$)",
             tris.join(",")
@@ -1398,7 +1454,7 @@ fn tessellated_shape(
         .iter()
         .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
         .collect();
-    let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+    let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
     let closed = if body.is_closed() { ".T." } else { ".F." };
     let faces = w.add(format!(
         "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
@@ -1601,6 +1657,73 @@ pub(crate) mod tests {
         let with_view = export_ifc(s.doc(), None).unwrap();
         assert!(!with_view.contains("ViewOnly"));
         assert_eq!(with_view, plain, "a view changes nothing in IFC");
+    }
+
+    #[test]
+    fn user_worksets_export_as_groups_of_their_elements() {
+        let plain = export_ifc(house().doc(), None).unwrap();
+        assert!(!plain.contains("IFCGROUP("), "no worksets, no groups");
+        let mut s = house();
+        let first = exec(&mut s, "create_workset", json!({"name": "Workset1"}));
+        let facade = exec(&mut s, "create_workset", json!({"name": "Façade"}));
+        let wall = s.doc().elements().find(|e| e.as_wall().is_some()).unwrap();
+        let (wall_id, wall_uid) = (wall.id, wall.uid);
+        exec(
+            &mut s,
+            "set_element_workset",
+            json!({"elements": [wall_id], "workset": facade}),
+        );
+        let doc = s.doc();
+        let ifc = export_ifc(doc, None).unwrap();
+        assert_eq!(ifc, export_ifc(doc, None).unwrap(), "deterministic");
+        let ents = entities(&ifc);
+        let guid_of = |v: &serde_json::Value| {
+            let id: ElementId = serde_json::from_value(v.clone()).unwrap();
+            ifc_guid(doc.get(id).unwrap().uid.0)
+        };
+        let group = |guid: &str| {
+            ents.iter()
+                .find(|(_, e)| e.starts_with("IFCGROUP(") && e.contains(guid))
+                .map(|(n, e)| (*n, *e))
+                .unwrap()
+        };
+        let (g1, e1) = group(&guid_of(&first));
+        let (g2, e2) = group(&guid_of(&facade));
+        assert!(e1.contains("'Workset1',$,'Workset')"), "{e1}");
+        assert!(e2.ends_with("'Workset');"), "{e2}");
+        assert_eq!(ifc.matches("IFCGROUP(").count(), 2);
+
+        let members = |g: usize| -> Vec<usize> {
+            let rel = ents
+                .values()
+                .find(|e| {
+                    e.starts_with("IFCRELASSIGNSTOGROUP(") && e.ends_with(&format!(",#{g});"))
+                })
+                .unwrap();
+            let mut r = refs(rel);
+            r.pop();
+            r
+        };
+        let wall_product = ents
+            .iter()
+            .find(|(_, e)| e.contains(&ifc_guid(wall_uid.0)) && e.starts_with("IFCWALL"))
+            .map(|(n, _)| *n)
+            .unwrap();
+        assert_eq!(members(g2), [wall_product]);
+        let rest = members(g1);
+        assert!(!rest.contains(&wall_product));
+        let products = ents
+            .values()
+            .filter(|e| {
+                e.starts_with("IFCWALL") || e.starts_with("IFCSLAB") || e.starts_with("IFCDOOR")
+            })
+            .count();
+        assert!(rest.len() + 1 >= products, "{} of {products}", rest.len());
+        assert!(
+            rest.iter()
+                .all(|n| !ents[n].starts_with("IFCBUILDINGSTOREY")),
+            "levels are storeys, not products"
+        );
     }
 
     #[test]
@@ -2285,6 +2408,28 @@ pub(crate) mod tests {
         // SI units come with the parameters; without them the file is as before.
         assert!(ifc.contains("IFCDERIVEDUNIT("));
         assert!(!plain.contains("IFCDERIVEDUNIT(") && !plain.contains("'Phasing'"));
+    }
+
+    #[test]
+    fn work_planes_are_not_exported() {
+        let plain = export_ifc(house().doc(), None).unwrap();
+        let mut s = house();
+        let view = exec(
+            &mut s,
+            "create_view",
+            json!({"name": "WP", "view_type": "plan_view", "level": 1}),
+        );
+        let wp = exec(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": 1}, "offset": 900, "name": "Shelf", "view": view}),
+        );
+        let wp: ElementId = serde_json::from_value(wp).unwrap();
+        let uid = s.doc().get(wp).unwrap().uid;
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert!(!ifc.contains("IFCVIRTUALELEMENT") && !ifc.contains("'Shelf'"));
+        assert!(!ifc.contains(&ifc_guid(uid.0)));
+        assert_eq!(entities(&ifc).len(), entities(&plain).len());
     }
 
     fn s_guid(name: &str) -> String {

@@ -453,6 +453,41 @@ impl<'a> Transaction<'a> {
     /// (ADR 0016 §5). A reference that is lost in this transaction (or on a
     /// dimension this transaction made) keeps its last point and is
     /// reported as a `ferro.annotation.dimension_reference_lost` warning.
+    /// Regenerate work planes from their hosts (ADR 0037 §4): a face host
+    /// lost in this commit reports `ferro.reference.lost` (a warning).
+    fn refresh_work_planes(&mut self) {
+        use crate::model::work_plane::refresh;
+        let ids: Vec<ElementId> = self
+            .work
+            .by_category(Category::WorkPlanes)
+            .map(|e| e.id)
+            .collect();
+        for id in ids {
+            let Some(mut e) = self.work.get(id).cloned() else {
+                continue;
+            };
+            let ElementBody::WorkPlane(w) = &e.body else {
+                continue;
+            };
+            let Some(r) = refresh(&self.work, w) else {
+                continue;
+            };
+            if r.lost {
+                let host = match r.work_plane.host {
+                    crate::model::work_plane::WorkPlaneHost::Face(f) => vec![id, f.element],
+                    _ => vec![id],
+                };
+                self.warnings.push(Failure::warning(
+                    "ferro.reference.lost",
+                    format!("{} lost its host face; it keeps its last plane", e.label()),
+                    host,
+                ));
+            }
+            e.body = ElementBody::WorkPlane(r.work_plane);
+            self.work.put(e);
+        }
+    }
+
     fn refresh_dimensions(&mut self, pre: &DocumentChanged) {
         use crate::model::dimension::refresh;
         if self.work.by_category(Category::Dimensions).next().is_none() {
@@ -494,6 +529,7 @@ impl<'a> Transaction<'a> {
             .filter(|e| {
                 e.as_view().is_some_and(|v| {
                     v.phase == Some(id)
+                        || v.work_plane == Some(id)
                         || v.hides(id)
                         || v.design_options.contains(&id)
                         || v.workset_visibility.iter().any(|o| o.workset == id)
@@ -509,6 +545,9 @@ impl<'a> Transaction<'a> {
                     v.workset_visibility.retain(|o| o.workset != id);
                     if v.phase == Some(id) {
                         v.phase = None;
+                    }
+                    if v.work_plane == Some(id) {
+                        v.work_plane = None;
                     }
                 }
                 self.work.put(e);
@@ -588,6 +627,36 @@ impl<'a> Transaction<'a> {
         Ok(())
     }
 
+    /// Step 0c of `finish` (ADR 0021 §3): a view shows only open design
+    /// options, so an option deleted, accepted or archived in this
+    /// transaction leaves every view's `design_options`.
+    fn settle_view_options(&mut self) {
+        use crate::model::design_option::OptionStatus;
+        let open = |d: &Document, o: ElementId| {
+            d.get(o)
+                .and_then(|e| e.as_design_option())
+                .is_some_and(|x| x.status == OptionStatus::Open)
+        };
+        let stale: Vec<ElementId> = self
+            .work
+            .by_category(Category::Views)
+            .filter(|e| {
+                e.as_view()
+                    .is_some_and(|v| v.design_options.iter().any(|o| !open(&self.work, *o)))
+            })
+            .map(|e| e.id)
+            .collect();
+        for id in stale {
+            if let Some(mut e) = self.work.get(id).cloned() {
+                if let ElementBody::View(v) = &mut e.body {
+                    let doc = &self.work;
+                    v.design_options.retain(|o| open(doc, *o));
+                }
+                self.work.put(e);
+            }
+        }
+    }
+
     pub fn warn(&mut self, f: Failure) {
         self.warnings.push(f);
     }
@@ -630,6 +699,7 @@ impl<'a> Transaction<'a> {
         if let Err(e) = self.settle_worksets() {
             return Err(vec![e.into_failure()]);
         }
+        self.settle_view_options();
 
         // 1. Levels whose elevation changed move their dependent Forms.
         let mut level_moves: Vec<(ElementId, f64)> = Vec::new();
@@ -743,6 +813,7 @@ impl<'a> Transaction<'a> {
         }
 
         self.refresh_dimensions(&pre);
+        self.refresh_work_planes();
 
         // 3. Computed parameters and validation of changed elements.
         let changed = DocumentChanged::between(&self.name, &self.base, &self.work);

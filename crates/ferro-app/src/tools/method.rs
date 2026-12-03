@@ -104,6 +104,8 @@ pub struct MethodInput<'a> {
     pub fields: &'a Fields,
     /// The Form being edited, if any (curves drawn in it are hosted by it).
     pub editing: Option<ElementId>,
+    /// The active view element (`None`: the default 3D view).
+    pub view: Option<ElementId>,
 }
 
 impl MethodInput<'_> {
@@ -307,14 +309,19 @@ impl ToolState {
             _ => None,
         });
         let level_z = ctx.level.map(|l| l.1).unwrap_or(0.0);
-        let work_z = super::mep::work_z(self, level_z).unwrap_or(level_z);
+        let work_plane = match super::mep::work_z(self, level_z) {
+            Some(z) => Plane::horizontal(z),
+            None => super::work_plane::active(ctx.doc, self.view)
+                .map_or(Plane::horizontal(level_z), |(_, p)| p),
+        };
         Some(draw_plane::infer(&PlaneInput {
             planar: self.run.planar,
             shift_face: self
                 .shift_face()
                 .map(|f| Plane::from_origin_normal(f.origin, f.n)),
             rule: m.plane_at(pts.len()),
-            work_plane: Plane::horizontal(work_z),
+            work_plane,
+            level_z,
             face,
             picks: &pts,
             axis,
@@ -369,6 +376,7 @@ impl ToolState {
             opts: &self.opts,
             fields: &self.run.fields,
             editing: ctx.editing,
+            view: self.view,
         }
     }
 
@@ -435,7 +443,15 @@ impl ToolState {
             return ToolEvent::None;
         };
         let picks = self.run.picks.clone();
-        match (m.build)(&self.input(ctx, &picks)) {
+        let built = (m.build)(&self.input(ctx, &picks));
+        if self.kind == ToolKind::WorkPlane && matches!(built, Ok(Some(_))) {
+            if self.view.is_none() {
+                self.work_plane_pending = super::work_plane::host(m.key, &self.input(ctx, &picks));
+            }
+            self.work_plane_set = true;
+            self.run.picks.clear();
+        }
+        match built {
             Ok(Some(mut cmds)) if !cmds.is_empty() => {
                 self.run.picks.clear();
                 self.run.planar = None;
@@ -622,6 +638,11 @@ impl ToolState {
         }
         if self.kind == ToolKind::Level {
             if let Some(ev) = super::elements::level_typed(self, ctx, &values)? {
+                return Ok(ev);
+            }
+        }
+        if self.kind == ToolKind::FamilyPlace {
+            if let Some(ev) = super::family_place::typed(self, ctx.doc, &values) {
                 return Ok(ev);
             }
         }

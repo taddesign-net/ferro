@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 1,
+    "version": 5,
     "parameters": [
       {
         "name": "Width",
@@ -102,6 +102,96 @@
         "normal": "z",
         "from": "top",
         "value": "-Inset"
+      },
+      {
+        "name": "frame_left",
+        "normal": "x",
+        "from": "left",
+        "value": "min(50mm, Width / 4, Height / 4)"
+      },
+      {
+        "name": "frame_right",
+        "normal": "x",
+        "from": "right",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "frame_head",
+        "normal": "z",
+        "from": "top",
+        "value": "-(min(50mm, Width / 4, Height / 4))"
+      },
+      {
+        "name": "leaf_left",
+        "normal": "x",
+        "from": "frame_left",
+        "value": "min(3mm, Width / 20, Height / 20)"
+      },
+      {
+        "name": "leaf_right",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "leaf_top",
+        "normal": "z",
+        "from": "frame_head",
+        "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "handle_x_outer",
+        "normal": "x",
+        "from": "leaf_right",
+        "value": "-min(50mm, Width / 8)"
+      },
+      {
+        "name": "handle_x_neck",
+        "normal": "x",
+        "from": "handle_x_outer",
+        "value": "-min(20mm, Width / 20)"
+      },
+      {
+        "name": "handle_x_end",
+        "normal": "x",
+        "from": "handle_x_outer",
+        "value": "-min(130mm, Width / 3)"
+      },
+      {
+        "name": "handle_front_rose",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "[Leaf thickness] / 2 + 1mm"
+      },
+      {
+        "name": "handle_front_lever",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "[Leaf thickness] / 2 + 40mm"
+      },
+      {
+        "name": "handle_front_out",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "[Leaf thickness] / 2 + 60mm"
+      },
+      {
+        "name": "handle_back_rose",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-([Leaf thickness] / 2 + 1mm)"
+      },
+      {
+        "name": "handle_back_lever",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-([Leaf thickness] / 2 + 40mm)"
+      },
+      {
+        "name": "handle_back_out",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-([Leaf thickness] / 2 + 60mm)"
       }
     ],
     "forms": [
@@ -128,7 +218,212 @@
           ]
         ],
         "start": "-[Leaf thickness] / 2",
-        "end": "[Leaf thickness] / 2"
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "frame",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "ref_level"
+          ],
+          [
+            "frame_left",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "frame_head"
+          ],
+          [
+            "frame_right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "ref_level"
+          ],
+          [
+            "right",
+            "top"
+          ],
+          [
+            "left",
+            "top"
+          ]
+        ],
+        "start": "-50mm",
+        "end": "50mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "leaf",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+          [
+            "leaf_left",
+            "panel_bottom"
+          ],
+          [
+            "leaf_right",
+            "panel_bottom"
+          ],
+          [
+            "leaf_right",
+            "leaf_top"
+          ],
+          [
+            "leaf_left",
+            "leaf_top"
+          ]
+        ],
+        "start": "-[Leaf thickness] / 2",
+        "end": "[Leaf thickness] / 2",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "pull_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_front_lever"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(100mm, Height / 20)",
+        "end": "min(1000mm, Height / 2) + min(100mm, Height / 20)",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "pull_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_back_lever"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_lever"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_rose"
+          ],
+          [
+            "handle_x_neck",
+            "handle_back_rose"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(100mm, Height / 20)",
+        "end": "min(1000mm, Height / 2) + min(100mm, Height / 20)",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "handle_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_front_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_front_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_front_lever"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_back_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_back_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_back_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_back_lever"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
       }
     ],
     "host_cut": {
@@ -146,6 +441,28 @@
         "Height": 2100.0,
         "Width": 900.0
       }
+    },
+    {
+      "name": "700 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 700.0
+      }
+    },
+    {
+      "name": "800 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 800.0
+      }
+    },
+    {
+      "name": "900 × 2200",
+      "values": {
+        "Height": 2200.0,
+        "Width": 900.0
+      }
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAABtklEQVR42u3dzW3CQBCGYTrjNkVw52QpLSBFooC90AE1+MgpZbiWidf/GEzsRImU+d5vKphH412tZHt3O0IIIYT8VuxkbifN1ve5+aOf3VwSIbd99o+mJBHMk+cJuKoimFd1zRGOOggZIE9BOUO4qiC0ALkKTYQeoKwB8iRUagg9QF4J7hHG3SE0whRAEmEOsAbB9sEBRoR+YXxAuIVBWAKQQXgFIIHwFUB4hDUAoRHWAswRiicI4QFahNQhlANCd4J0CYBqOD2OCOZvftECmCJY3fxFESBX0TAIAyQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCAJRNy8IAqXsxPg0YchNgsxJcA5I6wPRbAXYBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4N8AlOIAt/HH2pIA3RULub6BEAJgQrEZIRjAdoSAANsQggKsRwgMMCIkXYAewRYRBABeI4gALCMIATxHEAN4RBAEuEcQBehOEDeL8GfpnyK0AO9+UAToH4ZDvLtnNhJoXtVICCGE/E0+AT/pEU7Qn9czAAAAAElFTkSuQmCC"
 }

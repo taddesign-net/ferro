@@ -53,7 +53,7 @@ pub(super) fn roof_parts(
             .iter()
             .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
             .collect();
-        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
         let faces = w.add(format!(
             "IFCTRIANGULATEDFACESET(#{list},$,.T.,({}),$)",
             tris.join(",")

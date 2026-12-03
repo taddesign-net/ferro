@@ -81,6 +81,8 @@ struct Fx {
     /// Worksets "Workset1" (default, holds the model) and "Shell" (empty).
     ws: ElementId,
     ws2: ElementId,
+    /// A work plane on `l1` (ADR 0037).
+    wp: ElementId,
     /// Text note "Note" in `view` (default "2.5 mm" type).
     text: ElementId,
     /// Model dimension from `wall`'s location start to its end.
@@ -412,6 +414,11 @@ impl Fx {
         ));
         let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
         let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
+        let wp = id(&run(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": l1}, "name": "L1 deck"}),
+        ));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -475,6 +482,7 @@ impl Fx {
             flex_duct,
             ws,
             ws2,
+            wp,
         }
     }
 
@@ -1469,6 +1477,106 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.kernel.not_solid",
         ),
         (
+            "intersect_faces",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "intersect_faces",
+            json!({"target": bx, "other": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "intersect_faces",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [53], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": wall, "edges": [53], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": bx, "edges": [], "radius": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": bx, "edges": [53], "radius": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": wall, "edges": [53], "radius": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "fillet_edges",
+            json!({"element": bx, "edges": [99999], "radius": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [5], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": wall, "faces": [5], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 99999, "path": {"edges": [53]}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"edges": []}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"edges": [99999]}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"curve": wall}}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "follow_me",
+            json!({"element": wall, "face": 29, "path": {"edges": [53]}}),
+            "ferro.model.not_a_form",
+        ),
+        (
             "outer_shell",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -1588,6 +1696,31 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
         (
             "regenerate_mep_fittings",
             json!({"elements": [bx]}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"points": [p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(2.0, 0.0, 0.0)]}}),
+            "ferro.work_plane.degenerate",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"level": bx}}),
+            "ferro.model.not_a_level",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"level": f.l1}, "name": "l1 deck"}),
+            "ferro.work_plane.name_taken",
+        ),
+        (
+            "set_work_plane",
+            json!({"work_plane": bx, "offset": 10}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_view",
+            json!({"view": f.view, "work_plane": bx}),
             "ferro.model.wrong_type",
         ),
     ];
@@ -2098,6 +2231,27 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             json!({"target": f.bx, "other": f.cut, "keep_other": true}),
         ),
         ("split_forms", json!({"target": f.bx, "other": f.inner})),
+        ("intersect_faces", json!({"target": f.bx, "other": f.cut})),
+        (
+            "chamfer_edges",
+            json!({"element": f.bx, "edges": [53], "distance": 50}),
+        ),
+        (
+            "fillet_edges",
+            json!({"element": f.bx, "edges": [53], "radius": 50}),
+        ),
+        (
+            "thicken_faces",
+            json!({"element": f.bx, "faces": [5], "distance": 50}),
+        ),
+        (
+            "follow_me",
+            json!({"element": f.bx, "face": 29, "path": {"edges": [54]}}),
+        ),
+        (
+            "follow_me",
+            json!({"element": f.bx, "face": 29, "path": {"curve": f.mc}}),
+        ),
         (
             "set_geometry_source",
             json!({"element": f.wall, "source": "direct"}),
@@ -2159,9 +2313,18 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         (
             "set_view",
-            json!({"view": f.view, "hide": [f.bx], "display_style": "wireframe", "phase": f.ph_new}),
+            json!({"view": f.view, "hide": [f.bx], "display_style": "wireframe", "phase": f.ph_new, "work_plane": f.wp}),
         ),
         ("delete_view", json!({"view": f.view})),
+        // work planes (ADR 0037)
+        (
+            "create_work_plane",
+            json!({"host": {"reference_plane": f.rp}, "offset": 100, "view": f.view}),
+        ),
+        (
+            "set_work_plane",
+            json!({"work_plane": f.wp, "name": "Deck", "offset": 300}),
+        ),
         // design options (M5-23.9) and change lists (M5-26.2)
         ("create_option_set", json!({"name": "Facade"})),
         (

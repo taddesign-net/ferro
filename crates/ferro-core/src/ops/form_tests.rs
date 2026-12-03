@@ -699,7 +699,16 @@ mod family_direct {
                        "level": l1, "height": 3000}),
             )));
         }
-        let pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+        // The door as a bare leaf (no frame, pulls or handles): the edits
+        // below spin and push its leaf face, which those would block.
+        let mut pkg = serde_json::to_value(family::basic_door().unwrap()).unwrap();
+        if let Some(forms) = pkg["family"]["forms"].as_array_mut() {
+            forms.retain(|f| {
+                f["name"].as_str().is_none_or(|n| {
+                    n != "frame" && !n.starts_with("pull_") && !n.starts_with("handle_")
+                })
+            });
+        }
         let out = run(&mut s, "load_family", json!({ "family": pkg }));
         let family: ElementId = serde_json::from_value(out.output["family"].clone()).unwrap();
         let t: Vec<ElementId> = serde_json::from_value(out.output["types"].clone()).unwrap();

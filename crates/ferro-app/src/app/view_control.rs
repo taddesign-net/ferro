@@ -169,9 +169,9 @@ impl TemporaryView {
 }
 
 /// `true` for elements a view can hide (`set_view` `hide`): drawn in the
-/// model, levels and annotation.
+/// model, datums and annotation.
 pub fn is_hideable(e: &Element) -> bool {
-    e.geometry().is_some() || e.as_level().is_some() || annotation_scope(e).is_some()
+    e.geometry().is_some() || e.category.is_datum() || annotation_scope(e).is_some()
 }
 
 /// Why an element is hidden in a view (reveal mode's label and actions).
@@ -202,20 +202,20 @@ pub struct ViewControlState {
     new_workset: String,
     /// Workset being renamed and the name typed.
     rename_workset: Option<(ElementId, String)>,
+    /// Worksets this user closed (ADR 0020 §2.7: per user, never in the
+    /// document).
+    closed_worksets: BTreeSet<ElementId>,
 }
 
-/// The crop region the app proposes: the view's elements plus 5 % per
-/// side, in the view plane (plan: model x / y). `None` when nothing is
-/// drawn.
-pub fn auto_crop(bounds: Option<BoundingBox3>) -> Option<CropRegion> {
-    let b = bounds?;
-    let (dx, dy) = ((b.max.x - b.min.x) * 0.05, (b.max.y - b.min.y) * 0.05);
-    let pad = |d: f64| d.max(500.0);
-    let r = CropRegion {
-        min: [b.min.x - pad(dx), b.min.y - pad(dy)],
-        max: [b.max.x + pad(dx), b.max.y + pad(dy)],
-    };
-    r.validate().ok().map(|_| r)
+/// The crop region the app proposes for `view`: what it draws plus 5 % per
+/// side (at least 500 mm), in the view's own frame (plan: model x / y;
+/// section: its right / up). `None` for a 3D view or when nothing is drawn.
+pub fn auto_crop(
+    view: &ferro_core::model::View,
+    level_elevation_mm: f64,
+    bounds: Option<BoundingBox3>,
+) -> Option<CropRegion> {
+    ferro_scene::crop::CropFrame::of(view, level_elevation_mm)?.region_round(&bounds?, 0.05, 500.0)
 }
 
 impl FerroApp {
@@ -272,6 +272,23 @@ impl FerroApp {
             .is_some_and(|w| doc.get(w).and_then(|e| e.as_workset()).is_none())
         {
             self.view_control.active_workset = None;
+        }
+        self.view_control
+            .closed_worksets
+            .retain(|w| doc.get(*w).and_then(|e| e.as_workset()).is_some());
+        self.sync_closed_worksets();
+    }
+
+    /// Hand the closed worksets to the scene, which leaves their elements
+    /// out of every view and of picking.
+    fn sync_closed_worksets(&mut self) {
+        let closed = &self.view_control.closed_worksets;
+        if self.scene.closed_worksets.len() != closed.len()
+            || !closed
+                .iter()
+                .all(|w| self.scene.closed_worksets.contains(w))
+        {
+            self.scene.closed_worksets = closed.iter().copied().collect();
         }
     }
 
@@ -580,7 +597,13 @@ impl FerroApp {
                 .filter(|e| e.geometry().is_some() && !hidden.contains(&e.id))
                 .filter_map(|e| e.bounding_box())
                 .reduce(|a, b| a.union(b));
-            match auto_crop(bounds) {
+            let level = self
+                .active_view()
+                .and_then(|id| self.doc().get(id))
+                .map_or(0.0, |e| {
+                    ferro_core::model::generate::level_elevation(self.doc(), e.level_id)
+                });
+            match auto_crop(&v, level, bounds) {
                 Some(r) => Some(r),
                 None => {
                     self.say("Nothing drawn to crop", true);
@@ -625,9 +648,43 @@ impl FerroApp {
             .or_else(|| doc.default_workset())
     }
 
-    /// Pick the active workset (app state, never in the document).
+    /// Pick the active workset (app state, never in the document); a
+    /// closed workset is opened first.
     pub(crate) fn set_active_workset(&mut self, w: ElementId) {
+        self.view_control.closed_worksets.remove(&w);
+        self.sync_closed_worksets();
         self.view_control.active_workset = Some(w);
+    }
+
+    /// `true` when this user closed workset `w`.
+    pub(crate) fn workset_closed(&self, w: ElementId) -> bool {
+        self.view_control.closed_worksets.contains(&w)
+    }
+
+    /// Open or close workset `w` for this user (Revit *Open* / *Close*):
+    /// app state, no undo step. The active workset cannot be closed.
+    pub(crate) fn set_workset_open(&mut self, w: ElementId, open: bool) -> bool {
+        if open {
+            let opened = self.view_control.closed_worksets.remove(&w);
+            self.sync_closed_worksets();
+            return opened;
+        }
+        if self.active_workset() == Some(w) {
+            return false;
+        }
+        let closed = self.view_control.closed_worksets.insert(w);
+        self.sync_closed_worksets();
+        if closed {
+            let gone = self.closed_workset_elements();
+            self.selection.retain(|id| !gone.contains(id));
+        }
+        closed
+    }
+
+    /// Elements on a closed workset (the scene's rule): hidden in every
+    /// view and overlay, never revealed (ADR 0020 §2.7, ADR 0021 §5).
+    pub(crate) fn closed_workset_elements(&self) -> HashSet<ElementId> {
+        ferro_scene::workset::closed_elements(self.session.doc(), &self.scene.closed_worksets)
     }
 
     /// *Enable worksharing* (Revit's first *Worksets…*): "Workset1" and
@@ -929,6 +986,37 @@ mod tests {
     }
 
     #[test]
+    fn reference_lines_and_points_are_hideable() {
+        let mut s = ferro_core::Session::new(
+            ferro_core::model::Document::new("t"),
+            Box::new(ferro_core::ops::SequentialIds::new(1)),
+        );
+        for (tool, args) in [
+            (
+                "create_reference_line",
+                serde_json::json!({"name": "RL",
+                "origin": {"x": 0, "y": 0, "z": 0}, "direction": {"x": 1, "y": 0, "z": 0}}),
+            ),
+            (
+                "create_reference_point",
+                serde_json::json!({"name": "RP",
+                "point": {"x": 1000, "y": 0, "z": 0}}),
+            ),
+        ] {
+            let cmd = ferro_core::AnyCommand::from_tool(tool, &args).expect("command json");
+            s.execute(cmd, &ferro_core::ops::ExecContext::user())
+                .expect("datum created");
+        }
+        let datums: Vec<&Element> = s
+            .doc()
+            .elements()
+            .filter(|e| e.category == Category::ReferencePlanes)
+            .collect();
+        assert_eq!(datums.len(), 2);
+        assert!(datums.iter().all(|e| is_hideable(e)));
+    }
+
+    #[test]
     fn temporary_hide_adds_up_and_isolate_replaces() {
         let (a, b, c) = (
             el(1, Category::Walls),
@@ -969,16 +1057,72 @@ mod tests {
         assert!(!t.is_active());
     }
 
-    #[test]
-    fn auto_crop_pads_five_percent() {
+    fn crop_region_bounds() -> BoundingBox3 {
         use ferro_core::Point3;
-        let b = BoundingBox3 {
+        BoundingBox3 {
             min: Point3::new(0.0, 0.0, 0.0),
             max: Point3::new(20_000.0, 10_000.0, 3000.0),
+        }
+    }
+
+    #[test]
+    fn crop_region_of_a_plan_pads_model_x_y_five_percent() {
+        use ferro_core::model::{View, ViewCamera, ViewRange, ViewType};
+        let plan = View::new(
+            ViewType::PlanView {
+                view_range: ViewRange::default(),
+            },
+            ViewCamera::plan(0.0, 0.0, 3300.0),
+        );
+        let Some(r) = auto_crop(&plan, 0.0, Some(crop_region_bounds())) else {
+            panic!("a region");
         };
-        let r = auto_crop(Some(b)).unwrap();
         assert!((r.min[0] + 1000.0).abs() < 1e-9);
+        assert!((r.max[0] - 21_000.0).abs() < 1e-9);
+        assert!((r.min[1] + 500.0).abs() < 1e-9);
         assert!((r.max[1] - 10_500.0).abs() < 1e-9);
-        assert!(auto_crop(None).is_none());
+        assert!(auto_crop(&plan, 0.0, None).is_none());
+    }
+
+    #[test]
+    fn crop_region_of_a_section_view_spans_its_right_and_up() {
+        use ferro_core::model::{SectionPlane, View, ViewCamera, ViewType};
+        use ferro_core::{Length, Point3, UnitVec3};
+        let plane = SectionPlane {
+            point: Point3::new(10_000.0, 0.0, 0.0),
+            normal: UnitVec3::X,
+        };
+        let section = View::new(
+            ViewType::SectionView {
+                section_plane: plane,
+                depth: Length::from_mm(5000.0),
+            },
+            ViewCamera::section(&plane),
+        );
+        let b = crop_region_bounds();
+        let Some(r) = auto_crop(&section, 0.0, Some(b)) else {
+            panic!("a region");
+        };
+        let Some(f) = ferro_scene::crop::CropFrame::of(&section, 0.0) else {
+            panic!("a frame");
+        };
+        let Some(rr) = f.region_round(&b, 0.05, 500.0) else {
+            panic!("region_round");
+        };
+        for k in 0..2 {
+            assert!((rr.min[k] - r.min[k]).abs() < 1e-9 && (rr.max[k] - r.max[k]).abs() < 1e-9);
+        }
+        // Seen along x the box is 10 m wide (y) and 3 m high (z), not 20 × 10.
+        let (w, h) = (r.max[0] - r.min[0], r.max[1] - r.min[1]);
+        assert!((w - 11_000.0).abs() < 1e-6, "width {w}");
+        assert!((h - 4000.0).abs() < 1e-6, "height {h}");
+        let three_d = View::new(
+            ViewType::View3D {
+                section_plane: None,
+                section_box: None,
+            },
+            ViewCamera::default_3d(),
+        );
+        assert!(auto_crop(&three_d, 0.0, Some(b)).is_none());
     }
 }

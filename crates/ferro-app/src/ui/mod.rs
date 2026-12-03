@@ -52,10 +52,13 @@ pub mod property_grid;
 pub mod reference_overlay;
 pub mod registry;
 pub mod ribbon;
+pub mod routing_editor;
 pub mod section_grip;
 pub mod start;
 pub mod status;
 pub mod structure_props;
+pub mod system_browser;
+pub mod text_edit;
 pub mod tool_strip;
 pub mod type_edit;
 pub mod undo_list;
@@ -63,7 +66,9 @@ pub mod view_control_bar;
 pub mod view_cube;
 pub mod view_tabs;
 pub mod viewport;
+pub mod visibility_graphics;
 pub mod windows;
+pub mod worksets_window;
 
 #[cfg(test)]
 mod undo_ux_tests;

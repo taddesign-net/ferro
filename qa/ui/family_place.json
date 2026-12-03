@@ -1,0 +1,416 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     6000,
+     0,
+     0
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "load_family",
+    "family": {
+     "format": "ferro-family",
+     "format_version": 1,
+     "app_version": "0.1.0",
+     "family": {
+      "uid": "f5c239c6-02ae-861f-ba90-564075bb4bd4",
+      "name": "Basic Door",
+      "category": "doors",
+      "kind": "model",
+      "host": "wall",
+      "version": 1,
+      "parameters": [
+       {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+         "quantity": "length"
+        },
+        "default": 900.0
+       },
+       {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+         "quantity": "length"
+        },
+        "default": 2100.0
+       },
+       {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+         "quantity": "length"
+        },
+        "default": 0.0
+       },
+       {
+        "name": "Leaf thickness",
+        "key": "family.leaf_thickness",
+        "uid": "42050495-94f8-851e-a428-df40831cd756",
+        "scope": "type",
+        "data_type": {
+         "quantity": "length"
+        },
+        "default": 40.0
+       },
+       {
+        "name": "Inset",
+        "key": "family.inset",
+        "uid": "3996d827-663d-89b3-892b-75f80d6a41d4",
+        "scope": "type",
+        "data_type": {
+         "quantity": "length"
+        },
+        "formula": "if(Width > 40mm and Height > 40mm, 10mm, 0mm)"
+       }
+      ],
+      "reference_planes": [
+       {
+        "name": "left",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "-Width / 2",
+        "equal": "w"
+       },
+       {
+        "name": "right",
+        "normal": "x",
+        "from": "center_lr",
+        "value": "Width / 2",
+        "equal": "w"
+       },
+       {
+        "name": "top",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "Height"
+       },
+       {
+        "name": "panel_left",
+        "normal": "x",
+        "from": "left",
+        "value": "Inset"
+       },
+       {
+        "name": "panel_right",
+        "normal": "x",
+        "from": "right",
+        "value": "-Inset"
+       },
+       {
+        "name": "panel_bottom",
+        "normal": "z",
+        "from": "ref_level",
+        "value": "if([Offset] < 0.5mm, 0mm, Inset)"
+       },
+       {
+        "name": "panel_top",
+        "normal": "z",
+        "from": "top",
+        "value": "-Inset"
+       }
+      ],
+      "forms": [
+       {
+        "name": "panel",
+        "kind": "extrusion",
+        "normal": "y",
+        "profile": [
+         [
+          "panel_left",
+          "panel_bottom"
+         ],
+         [
+          "panel_right",
+          "panel_bottom"
+         ],
+         [
+          "panel_right",
+          "panel_top"
+         ],
+         [
+          "panel_left",
+          "panel_top"
+         ]
+        ],
+        "start": "-[Leaf thickness] / 2",
+        "end": "[Leaf thickness] / 2"
+       }
+      ],
+      "host_cut": {
+       "kind": "rectangle",
+       "left": "left",
+       "right": "right",
+       "bottom": "ref_level",
+       "top": "top"
+      }
+     },
+     "types": [
+      {
+       "name": "900 \u00d7 2100",
+       "values": {
+        "Height": 2100.0,
+        "Width": 900.0
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "components"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "family_place"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "family_place"
+  },
+  {
+   "do": "move",
+   "at": [
+    700,
+    540
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    700,
+    540
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Component"
+  },
+  {
+   "do": "assert",
+   "tool_active": "family_place"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-door-900"
+  },
+  {
+   "do": "text",
+   "text": "1200"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    640,
+    565
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    640,
+    565
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Create family type"
+  },
+  {
+   "do": "assert",
+   "tool_active": "family_place"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-door-1200"
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Tab"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "900 *2"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    765,
+    562
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    815,
+    580
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    815,
+    580
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Component"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-array-2"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "modify"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

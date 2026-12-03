@@ -194,6 +194,19 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
         }
         return true;
     }
+    app.tool.view = app.active_view();
+    if app.tool.work_plane_set {
+        if let Some(host) = app.tool.work_plane_pending.take() {
+            app.set_work_plane_host(host);
+        }
+        app.set_tool(ToolKind::Select);
+        // A work plane is not drawn: selecting it would only switch tabs.
+        let doc = app.session.doc();
+        app.selection.retain(|id| {
+            !doc.get(*id)
+                .is_some_and(ferro_core::model::work_plane::is_work_plane)
+        });
+    }
     let ids = handled_selection(app);
     let idle =
         app.tool.kind == ToolKind::Select && !app.tool.is_active() && app.editing_form().is_none();

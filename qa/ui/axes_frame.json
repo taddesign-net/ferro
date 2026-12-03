@@ -62,7 +62,15 @@
   },
   {
    "do": "click_registry",
-   "id": "axes"
+   "id": "construction:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "click_registry",
+   "id": "tool_strip:axes"
   },
   {
    "do": "wait_frames",
@@ -220,30 +228,19 @@
   },
   {
    "do": "click_registry",
-   "id": "tab:massing"
+   "id": "construction:arrow"
   },
   {
    "do": "wait_frames",
-   "n": 10
-  },
-  {
-   "do": "click",
-   "at": [
-    955,
-    85
-   ]
-  },
-  {
-   "do": "wait_frames",
-   "n": 10
+   "n": 20
   },
   {
    "do": "screenshot",
-   "name": "03a-tools-reset-axes"
+   "name": "03a-construction-reset-axes"
   },
   {
    "do": "click_registry",
-   "id": "reset_axes"
+   "id": "tool_strip:reset_axes"
   },
   {
    "do": "wait_frames",

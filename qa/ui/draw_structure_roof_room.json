@@ -359,7 +359,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Column",
+   "undo_label": "Structural Column",
    "element_count": 24
   },
   {
@@ -519,7 +519,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Roof",
+   "undo_label": "Roof by Extrusion",
    "element_count": 31
   },
   {
@@ -552,7 +552,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Room separation lines",
+   "undo_label": "Room Separator",
    "element_count": 32
   },
   {
@@ -589,7 +589,7 @@
   },
   {
    "do": "assert",
-   "undo_label": "Room separation lines",
+   "undo_label": "Room Separator",
    "element_count": 36
   },
   {

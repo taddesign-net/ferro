@@ -31,7 +31,8 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
    - `offset`: mm along the normal (default 0).
    - `plane`: the resolved `Plane` frame, regenerated from the host on every commit; for `Free`
      it is the stored frame.
-   - Not drawn in views (Revit *Show Work Plane* grid is a later viewport-render leaf).
+   - Not drawn in views by default. *Show Work Plane* (Revit *Show*) draws the active view's work plane
+     as a grid while it is on; the toggle is app state per open view, not saved (TREE M7-7.4.3.8).
 2. **Commands** (each with its MCP tool of the same name; one transaction each):
    - `create_work_plane { host: {level} | {reference_plane} | {face} | {plane: {origin, x_axis,
      y_axis}} | {points: [a, b, c]}, offset?, name?, view? }`; `points` gives a `Free` host
@@ -45,18 +46,22 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
 3. **Set work plane is per view.** `View` gains `work_plane: Option<ElementId>` (omitted when
    none), set and cleared with the existing `set_view` key `work_plane` (no new verb). ADR 0012
    rule 3 reads the active view's `work_plane`, else the active level plane, as today.
+   - Note (HQ, 2026-12-03): in a document whose 3D view has no `View` element yet, the first
+     *Set Work Plane* there creates the `3D View` element (as M7-22.5's projection toggle does)
+     and sets its `work_plane` in the same transaction, so it is still one undo step.
 4. **Host lifecycle.** Level or reference plane moved: the work plane follows (regeneration).
    Host face: re-anchored by ADR 0027; `lost` keeps the last plane, reports
    `ferro.reference.lost`, and the element stays valid. Host element deleted: the work plane
    becomes `Free` with its last frame, so views and tools never point at nothing.
 5. **Set Work Plane in the UI** (drawing-tools, Revit flow without the dialog's extra step):
    the *Set* button (keymap `WP`) asks for a pick: a level (in a plan or by name in the Options
-   Bar), a reference plane, or a planar face; Tab cycles. If a `WorkPlane` with the same host and
+   Bar), a reference plane, a planar face, or three points (a `Free` host through `points`; added by HQ 2026-12-03); Tab cycles in that order. If a `WorkPlane` with the same host and
    offset exists it is reused, else `create_work_plane` with `view`; both are one undo step.
    *Clear* runs `set_view` with `work_plane: null`. The Options Bar shows the current work plane
    name. Rule 3 is the only place tools read it; inferred `DrawPlane`s never create one (§2.3).
 6. **Format.** New body and view field are additive (old files load with none); interop decides
    note or bump. Revit add-in: `SketchPlane.Create(doc, plane)` and `View.SketchPlane`.
+   Format version 12 (interop daa5855).
 
 ## Alternatives considered
 

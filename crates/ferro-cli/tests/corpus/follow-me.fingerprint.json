@@ -1,0 +1,421 @@
+{
+  "elements": {
+    "1": {
+      "body": "form",
+      "bounding_box": [
+        [
+          0.0,
+          -2500.0,
+          0.0
+        ],
+        [
+          2500.0,
+          1000.0,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 18,
+        "faces": 8,
+        "vertices": 12
+      },
+      "faces": [
+        {
+          "area": 5000000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 5000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 2500000.0,
+          "face": 34,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3500000.0,
+          "face": 44,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1500000.0,
+          "face": 78,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 84,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2500000.0,
+          "face": 90,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "L path",
+      "volume": 5000000000.0
+    },
+    "2": {
+      "body": "model_curve",
+      "category": "model_lines"
+    },
+    "3": {
+      "body": "form",
+      "bounding_box": [
+        [
+          6000.0,
+          0.0,
+          0.0
+        ],
+        [
+          7000.0,
+          1000.0,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 1000000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 29,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 34,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 44,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "Own edge",
+      "volume": 1000000000.0
+    },
+    "4": {
+      "body": "form",
+      "bounding_box": [
+        [
+          4999500.0,
+          4997834.936,
+          0.0
+        ],
+        [
+          5003415.064,
+          5001366.025,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 18,
+        "faces": 8,
+        "vertices": 12
+      },
+      "faces": [
+        {
+          "area": 5000000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 5000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 2500000.0,
+          "face": 34,
+          "normal": [
+            0.866,
+            0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            -0.5,
+            0.866,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3500000.001,
+          "face": 44,
+          "normal": [
+            -0.866,
+            -0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1499999.999,
+          "face": 78,
+          "normal": [
+            -0.5,
+            0.866,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 84,
+          "normal": [
+            0.866,
+            0.5,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2499999.999,
+          "face": 90,
+          "normal": [
+            0.5,
+            -0.866,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "Far rotated",
+      "volume": 4999999999.902
+    },
+    "5": {
+      "body": "model_curve",
+      "category": "model_lines"
+    },
+    "6": {
+      "body": "form",
+      "bounding_box": [
+        [
+          12000.0,
+          -2500.0,
+          0.0
+        ],
+        [
+          14500.0,
+          1000.0,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 18,
+        "faces": 8,
+        "vertices": 12
+      },
+      "faces": [
+        {
+          "area": 5000000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 5000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 2500000.0,
+          "face": 34,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3500000.0,
+          "face": 44,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1500000.0,
+          "face": 78,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 84,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2500000.0,
+          "face": 90,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "Curve drawn from the far end",
+      "volume": 5000000000.0
+    },
+    "7": {
+      "body": "model_curve",
+      "category": "model_lines"
+    }
+  },
+  "settings": {}
+}

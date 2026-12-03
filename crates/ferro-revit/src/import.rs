@@ -31,6 +31,22 @@ pub struct RevitSnapshot {
     pub floors: Vec<RevitFloor>,
     #[serde(default)]
     pub openings: Vec<RevitOpening>,
+    /// User worksets of a workshared Revit document; empty otherwise.
+    #[serde(default)]
+    pub worksets: Vec<RevitWorkset>,
+}
+
+/// A Revit user workset (view, family and standards worksets are not sent).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RevitWorkset {
+    pub name: String,
+    /// Revit *Visible in all views*.
+    #[serde(default = "visible")]
+    pub visible_by_default: bool,
+}
+
+fn visible() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -44,6 +60,9 @@ pub struct RevitLevel {
     /// (the Ferro pin is then left as it is).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned: Option<bool>,
+    /// Name of the element's user workset in a workshared Revit document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -98,6 +117,9 @@ pub struct RevitWall {
     /// (the Ferro pin is then left as it is).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned: Option<bool>,
+    /// Name of the element's user workset in a workshared Revit document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -117,6 +139,9 @@ pub struct RevitFloor {
     /// (the Ferro pin is then left as it is).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned: Option<bool>,
+    /// Name of the element's user workset in a workshared Revit document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -140,6 +165,9 @@ pub struct RevitOpening {
     /// (the Ferro pin is then left as it is).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned: Option<bool>,
+    /// Name of the element's user workset in a workshared Revit document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset: Option<String>,
 }
 
 /// What an import did.
@@ -658,6 +686,69 @@ impl Importer<'_> {
         }
     }
 
+    /// Revit user worksets by name, then each imported element's workset.
+    fn worksets(&mut self, snap: &RevitSnapshot) {
+        if snap.worksets.is_empty() {
+            return;
+        }
+        let mut by_name: HashMap<String, ElementId> = HashMap::new();
+        for w in &snap.worksets {
+            let found = self
+                .doc()
+                .worksets()
+                .into_iter()
+                .find(|e| e.name.as_deref() == Some(w.name.as_str()))
+                .map(|e| e.id);
+            let id = match found {
+                Some(id) => Some(id),
+                None => self
+                    .run(
+                        "create_workset",
+                        json!({"name": w.name, "visible_by_default": w.visible_by_default}),
+                    )
+                    .and_then(|o| o.get("element").cloned())
+                    .and_then(|v| serde_json::from_value::<ElementId>(v).ok()),
+            };
+            if let Some(id) = id {
+                by_name.insert(w.name.clone(), id);
+            }
+        }
+        let wanted = snap
+            .levels
+            .iter()
+            .map(|l| (&l.unique_id, &l.workset))
+            .chain(snap.walls.iter().map(|w| (&w.unique_id, &w.workset)))
+            .chain(snap.floors.iter().map(|f| (&f.unique_id, &f.workset)))
+            .chain(snap.openings.iter().map(|o| (&o.unique_id, &o.workset)));
+        let mut moves: std::collections::BTreeMap<ElementId, Vec<ElementId>> = Default::default();
+        for (unique_id, name) in wanted {
+            let (Some(name), Some(&id)) = (name, self.ids.get(unique_id)) else {
+                continue;
+            };
+            let Some(&ws) = by_name.get(name) else {
+                self.report.warnings.push(format!(
+                    "{unique_id}: workset {name:?} is not a user workset"
+                ));
+                continue;
+            };
+            if self.doc().get(id).is_some_and(|e| e.workset != Some(ws)) {
+                moves.entry(ws).or_default().push(id);
+            }
+        }
+        for (ws, elements) in moves {
+            let n = elements.len();
+            if self
+                .run(
+                    "set_element_workset",
+                    json!({"elements": elements, "workset": ws}),
+                )
+                .is_some()
+            {
+                self.report.updated += n;
+            }
+        }
+    }
+
     fn deletions(&mut self, snap: &RevitSnapshot) {
         let present: HashSet<&str> = snap
             .levels
@@ -735,13 +826,14 @@ pub fn import(session: &mut Session, ctx: &ExecContext, snap: &RevitSnapshot) ->
     imp.walls(&snap.walls);
     imp.floors(&snap.floors);
     imp.openings(&snap.openings);
+    imp.worksets(snap);
     imp.pins(snap);
     imp.deletions(snap);
     imp.report
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::plan::{plan, RevitOp, RevitState};
     use ferro_core::ops::SequentialIds;
@@ -750,13 +842,14 @@ mod tests {
         Session::new(Document::new("From Revit"), Box::new(SequentialIds::new(7)))
     }
 
-    fn revit_house() -> RevitSnapshot {
+    pub(crate) fn revit_house() -> RevitSnapshot {
         let lvl = |u: &str, n: &str, e: f64| RevitLevel {
             unique_id: u.into(),
             ferro_uid: None,
             name: n.into(),
             elevation: e,
             pinned: Some(false),
+            workset: None,
         };
         let wall = |u: &str, s: [f64; 3], e: [f64; 3]| RevitWall {
             unique_id: u.into(),
@@ -775,9 +868,11 @@ mod tests {
             top_offset: 0.0,
             location_line: 0,
             pinned: None,
+            workset: None,
         };
         RevitSnapshot {
             known_ferro_uids: vec![],
+            worksets: vec![],
             levels: vec![lvl("l1", "Level 1", 0.0), lvl("l2", "Level 2", 10.0)],
             wall_types: vec![RevitType {
                 unique_id: "wt".into(),
@@ -825,6 +920,7 @@ mod tests {
                 ],
                 offset: 0.0,
                 pinned: None,
+                workset: None,
             }],
             openings: vec![RevitOpening {
                 unique_id: "d1".into(),
@@ -837,6 +933,7 @@ mod tests {
                 height: 7.0,
                 sill: 0.0,
                 pinned: None,
+                workset: None,
             }],
         }
     }
@@ -1008,6 +1105,7 @@ mod tests {
                 name: "Ferro Level 0".into(),
                 elevation: 0.0,
                 pinned: None,
+                workset: None,
             }],
             ..revit_house()
         };
@@ -1050,6 +1148,7 @@ mod tests {
                     name: name.clone(),
                     elevation: *elevation,
                     pinned: Some(*pinned),
+                    workset: None,
                 }),
                 RevitOp::WallType {
                     uid, name, layers, ..
@@ -1094,6 +1193,7 @@ mod tests {
                     top_offset: *top_offset,
                     location_line: *location_line,
                     pinned: None,
+                    workset: None,
                 }),
                 _ => {}
             }

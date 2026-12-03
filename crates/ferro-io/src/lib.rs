@@ -14,6 +14,7 @@ mod ids;
 mod ifc;
 mod json;
 mod library;
+mod local_copy;
 mod migrate;
 mod migrate_openings;
 
@@ -24,13 +25,16 @@ pub use ffa::{
 };
 pub use fro::{load_fro, save_fro, FroStore};
 pub use ids::SystemIds;
-pub use ifc::{export_ifc, export_ifc_combination, export_ifc_phase, ifc_guid};
+pub use ifc::{
+    export_ifc, export_ifc_combination, export_ifc_phase, export_ifc_with, ifc_guid, IfcOptions,
+};
 pub use json::{document_from_json, document_to_json};
 pub use library::{
     library_sources, list_library_families, scan_library, user_library_dir, LibraryFailure,
     LibraryFamily, LibraryIndex, LibraryQuery, LibraryRoot, LibrarySource, LibraryType,
     LIBRARY_CACHE,
 };
+pub use local_copy::{detach_local_copy, load_local_copy, save_local_copy, LocalCopy};
 pub use migrate::{migrate, FORMAT_VERSION};
 
 use std::fmt;

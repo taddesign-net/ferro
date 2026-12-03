@@ -84,7 +84,9 @@ pub(super) fn min_edge(b: &Body) -> f64 {
 /// Invariants every committed document keeps: Forms are structurally
 /// valid, closed bodies are outward-facing solids, no edge is shorter than
 /// `SHORT_CURVE_TOL` (D-06 rule 3), all geometry is inside the 10 km
-/// extent (D-05) and every relationship row is valid.
+/// extent (D-05), every relationship row is valid, and in a workshared
+/// document exactly the elements that take a user workset have one
+/// (ADR 0020 §2.3).
 pub(super) fn check_document(doc: &Document) -> Result<(), String> {
     check_document_since(doc, None)
 }
@@ -94,6 +96,7 @@ pub(super) fn check_document(doc: &Document) -> Result<(), String> {
 /// the identical value, and every element check depends on the element
 /// alone. Relationship rows are always checked.
 fn check_document_since(doc: &Document, valid: Option<&Document>) -> Result<(), String> {
+    check_worksets(doc)?;
     for e in doc.elements() {
         if valid.is_some_and(|v| v.same_element(doc, e.id)) {
             continue;
@@ -104,6 +107,21 @@ fn check_document_since(doc: &Document, valid: Option<&Document>) -> Result<(), 
     for r in doc.relationships() {
         r.validate(doc)
             .map_err(|x| format!("relationship {}: {x}", r.uid))?;
+    }
+    Ok(())
+}
+
+/// Workset assignment (ADR 0020 §2.3), checked on every element: it
+/// depends on the document (workshared or not), not on the element alone.
+pub(super) fn check_worksets(doc: &Document) -> Result<(), String> {
+    use crate::model::workset::takes_user_workset;
+    let shared = doc.is_workshared();
+    for e in doc.elements() {
+        match (shared && takes_user_workset(e), e.workset) {
+            (true, None) => return Err(format!("{}: no workset", e.label())),
+            (false, Some(w)) => return Err(format!("{}: workset {w} it cannot take", e.label())),
+            _ => {}
+        }
     }
     Ok(())
 }
@@ -274,6 +292,67 @@ impl crate::algo::Kernel for DisjointKernel {
     fn name(&self) -> &'static str {
         "disjoint-test"
     }
+    /// Stand-in thicken: checks the faces, then splits the top face like
+    /// the imprint stand-in.
+    fn thicken_faces(
+        &self,
+        body: &Body,
+        faces: &[FaceId],
+        _distance: f64,
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::KernelError;
+        if let Some(f) = faces.iter().find(|f| body.face(**f).is_err()) {
+            return Err(KernelError::new(
+                KernelError::FAILED,
+                format!("{f:?} is not a face"),
+            ));
+        }
+        Self::across_top(body)
+    }
+    /// Stand-in Follow Me: a 100 mm cube 1 km out along +x from the path's
+    /// start, apart from the Form so the stand-in union takes it.
+    fn follow_me(
+        &self,
+        _profile: &crate::geom::Profile,
+        path: &[crate::geom::Curve],
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        follow_me_cube(path)
+    }
+    /// Stand-in fillet: as the stand-in chamfer.
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[crate::topo::EdgeId],
+        radius: f64,
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        self.chamfer_edges(body, edges, radius)
+    }
+    /// Stand-in chamfer: checks the edges, then splits the top face like
+    /// the imprint stand-in (the real chamfer is `ferro-kernel`'s).
+    fn chamfer_edges(
+        &self,
+        body: &Body,
+        edges: &[crate::topo::EdgeId],
+        _distance: f64,
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::KernelError;
+        if let Some(e) = edges.iter().find(|e| body.edge_vertices(**e).is_none()) {
+            return Err(KernelError::new(
+                KernelError::FAILED,
+                format!("{e:?} is not an edge"),
+            ));
+        }
+        Self::across_top(body)
+    }
+    /// Stand-in imprint: a line across the top face of each operand along
+    /// its bounding box's middle (the real imprint is `ferro-kernel`'s).
+    fn intersect_faces(
+        &self,
+        a: &Body,
+        b: &Body,
+    ) -> Result<[crate::algo::KernelResult; 2], crate::algo::KernelError> {
+        Ok([Self::across_top(a)?, Self::across_top(b)?])
+    }
     fn split(
         &self,
         a: &Body,
@@ -404,7 +483,59 @@ impl crate::algo::Kernel for DisjointKernel {
     }
 }
 
+/// A 100 mm cube 1 km out along +x from the start of `path` (the
+/// stand-in Follow Me result).
+pub(super) fn follow_me_cube(
+    path: &[crate::geom::Curve],
+) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+    use crate::algo::{KernelError, KernelResult};
+    let start = path
+        .first()
+        .map(|c| c.start())
+        .ok_or_else(|| KernelError::new(KernelError::FAILED, "no path"))?;
+    let (mut body, _) = crate::topo::tests_support::box_body(100.0, 100.0, 100.0);
+    body.transform(&crate::math::Transform::translation(
+        start + crate::math::Vec3::new(1.0e6, 0.0, 0.0) - Point3::ORIGIN,
+    ));
+    Ok(KernelResult {
+        faces: body.face_ids().map(|f| (f, Vec::new())).collect(),
+        lineage: crate::topo::Lineage::default(),
+        body,
+    })
+}
+
 impl DisjointKernel {
+    fn across_top(x: &Body) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::{KernelError, KernelResult};
+        x.validate_solid()
+            .map_err(|e| KernelError::new(KernelError::NOT_SOLID, e.to_string()))?;
+        let bb = x
+            .bounding_box()
+            .ok_or_else(|| KernelError::new(KernelError::NOT_SOLID, "empty"))?;
+        let y = (bb.min.y + bb.max.y) * 0.5;
+        let line = [
+            Point3::new(bb.min.x, y, bb.max.z),
+            Point3::new(bb.max.x, y, bb.max.z),
+        ];
+        for f in x.face_ids() {
+            let mut out = x.clone();
+            if let Ok((imp, mut lineage)) = crate::algo::imprint_face(&mut out, f, &line, false) {
+                lineage.kept = out
+                    .face_ids()
+                    .filter(|g| !imp.faces[1..].contains(g))
+                    .collect();
+                return Ok(KernelResult {
+                    faces: out.face_ids().map(|g| (g, Vec::new())).collect(),
+                    lineage,
+                    body: out,
+                });
+            }
+        }
+        Err(KernelError::new(
+            KernelError::UNSUPPORTED,
+            "no flat top face",
+        ))
+    }
     /// A box `a` with `b` strictly inside it.
     fn holds(a: &Body, b: &Body) -> bool {
         match (a.bounding_box(), b.bounding_box()) {

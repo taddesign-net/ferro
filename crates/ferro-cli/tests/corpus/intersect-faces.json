@@ -1,0 +1,8 @@
+[
+  {"id": "a", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Corner A"}},
+  {"id": "b", "tool": "create_box", "args": {"origin": [500, 500, 500], "width": "1m", "depth": "1m", "height": "1m", "name": "Corner B"}},
+  {"tool": "intersect_faces", "args": {"target": {"$ref": "a.result.element"}, "other": {"$ref": "b.result.element"}}},
+  {"id": "c", "tool": "create_box", "args": {"origin": [5000000, 5000000, 0], "width": "2m", "depth": "1m", "height": "1m", "name": "Far bar"}},
+  {"id": "d", "tool": "create_box", "args": {"origin": [5000500, 4999800, -500], "width": "1m", "depth": "1.4m", "height": "2m", "name": "Far post"}},
+  {"tool": "intersect_faces", "args": {"target": {"$ref": "c.result.element"}, "other": {"$ref": "d.result.element"}}}
+]

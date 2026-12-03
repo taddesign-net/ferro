@@ -63,6 +63,8 @@ pub enum Target {
     RevealHidden,
     /// Hide the selection's categories in the view (view state; Revit `VH`).
     HideCategory,
+    /// The Visibility/Graphics window (ADR 0021 §3; Revit `VG`).
+    VisibilityGraphics,
     ZoomExtents,
     Delete,
     /// Pin the selection (ADR 0008; Revit `PN`).
@@ -74,6 +76,11 @@ pub enum Target {
     Unite,
     Intersect,
     OuterShell,
+    IntersectFaces,
+    ChamferEdges,
+    FilletEdges,
+    ThickenFaces,
+    FollowMe,
     Trim,
     Split,
     CutGeometry,
@@ -89,6 +96,8 @@ pub enum Target {
     Beam,
     Grid,
     ReferencePlane,
+    /// Set Work Plane (Revit `WP`).
+    WorkPlane,
     Roof,
     Ceiling,
     Stair,
@@ -118,6 +127,7 @@ pub enum Target {
     Conduit,
     FlexPipe,
     FlexDuct,
+    FamilyPlace,
     /// A plugin command (ADR 0009), by its slot in the app's list of loaded
     /// plugin commands. Bound only by [`Keymap::bind_plugin`], never read
     /// from or written to `keymap.json` (slots change on every reload).
@@ -131,7 +141,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 78] = [
+    pub const ALL: [Target; 86] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -165,6 +175,7 @@ impl Target {
         Target::ResetTemporaryHide,
         Target::RevealHidden,
         Target::HideCategory,
+        Target::VisibilityGraphics,
         Target::ZoomExtents,
         Target::Delete,
         Target::Pin,
@@ -173,6 +184,11 @@ impl Target {
         Target::Unite,
         Target::Intersect,
         Target::OuterShell,
+        Target::IntersectFaces,
+        Target::ChamferEdges,
+        Target::FilletEdges,
+        Target::ThickenFaces,
+        Target::FollowMe,
         Target::Trim,
         Target::Split,
         Target::CutGeometry,
@@ -185,6 +201,7 @@ impl Target {
         Target::Beam,
         Target::Grid,
         Target::ReferencePlane,
+        Target::WorkPlane,
         Target::Roof,
         Target::Ceiling,
         Target::Stair,
@@ -210,6 +227,7 @@ impl Target {
         Target::Conduit,
         Target::FlexPipe,
         Target::FlexDuct,
+        Target::FamilyPlace,
     ];
 
     /// The tool this target activates, if it is a tool.
@@ -243,6 +261,11 @@ impl Target {
             Target::Unite => ToolKind::Unite,
             Target::Intersect => ToolKind::Intersect,
             Target::OuterShell => ToolKind::OuterShell,
+            Target::IntersectFaces => ToolKind::IntersectFaces,
+            Target::ChamferEdges => ToolKind::ChamferEdges,
+            Target::FilletEdges => ToolKind::FilletEdges,
+            Target::ThickenFaces => ToolKind::ThickenFaces,
+            Target::FollowMe => ToolKind::FollowMe,
             Target::Trim => ToolKind::Trim,
             Target::Split => ToolKind::Split,
             Target::CutGeometry => ToolKind::CutGeometry,
@@ -255,6 +278,7 @@ impl Target {
             Target::Beam => ToolKind::Beam,
             Target::Grid => ToolKind::Grid,
             Target::ReferencePlane => ToolKind::ReferencePlane,
+            Target::WorkPlane => ToolKind::WorkPlane,
             Target::Roof => ToolKind::Roof,
             Target::Ceiling => ToolKind::Ceiling,
             Target::Stair => ToolKind::Stair,
@@ -279,6 +303,7 @@ impl Target {
             Target::Conduit => ToolKind::Conduit,
             Target::FlexPipe => ToolKind::FlexPipe,
             Target::FlexDuct => ToolKind::FlexDuct,
+            Target::FamilyPlace => ToolKind::FamilyPlace,
             Target::Hide
             | Target::UnhideAll
             | Target::TemporaryHide
@@ -288,6 +313,7 @@ impl Target {
             | Target::ResetTemporaryHide
             | Target::RevealHidden
             | Target::HideCategory
+            | Target::VisibilityGraphics
             | Target::ZoomExtents
             | Target::Delete
             | Target::Pin
@@ -321,6 +347,7 @@ impl Target {
                 Target::ResetTemporaryHide => "Reset temporary hide / isolate",
                 Target::RevealHidden => "Reveal hidden elements",
                 Target::HideCategory => "Hide category in view",
+                Target::VisibilityGraphics => "Visibility/Graphics",
                 Target::ZoomExtents => "Zoom extents",
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
@@ -398,6 +425,7 @@ const REVIT: &[(&str, Target)] = &[
     ("RH", Target::RevealHidden),
     ("EH", Target::Hide),
     ("VH", Target::HideCategory),
+    ("VG", Target::VisibilityGraphics),
     ("ZE", Target::ZoomExtents),
     ("ZF", Target::ZoomExtents),
     ("ZX", Target::ZoomExtents),
@@ -411,6 +439,11 @@ const REVIT: &[(&str, Target)] = &[
     ("IN", Target::Intersect),
     // Outer Shell has no SketchUp or Revit code; OS is free.
     ("OS", Target::OuterShell),
+    ("IF", Target::IntersectFaces),
+    ("EC", Target::ChamferEdges),
+    ("EF", Target::FilletEdges),
+    ("TF", Target::ThickenFaces),
+    ("FM", Target::FollowMe),
     // SketchUp's Trim and Split have no codes; TM and SP are free.
     ("TM", Target::Trim),
     ("SP", Target::Split),
@@ -425,6 +458,7 @@ const REVIT: &[(&str, Target)] = &[
     ("LV", Target::Level),
     ("GR", Target::Grid),
     ("RP", Target::ReferencePlane),
+    ("WP", Target::WorkPlane),
     ("RM", Target::Room),
     ("TX", Target::TextNote),
     ("DM", Target::Dimension),
@@ -457,6 +491,8 @@ const REVIT: &[(&str, Target)] = &[
     ("CN", Target::Conduit),
     ("FP", Target::FlexPipe),
     ("FD", Target::FlexDuct),
+    // Revit Component.
+    ("CM", Target::FamilyPlace),
     ("DELETE", Target::Delete),
 ];
 

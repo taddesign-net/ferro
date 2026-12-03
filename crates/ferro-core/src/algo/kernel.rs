@@ -8,7 +8,7 @@
 
 use crate::geom::{Curve, Profile};
 use crate::math::{Angle, Point3, UnitVec3, Vec3};
-use crate::topo::{Body, FaceId, Lineage};
+use crate::topo::{Body, EdgeId, FaceId, Lineage};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -141,8 +141,7 @@ pub trait Kernel: Send + Sync {
     ///
     /// # Errors
     /// `ferro.kernel.not_solid` for an operand that is not a closed valid
-    /// solid; `ferro.kernel.unsupported` for curved faces;
-    /// `ferro.kernel.empty_result` for an empty intersection or difference;
+    /// solid (a warped face included); `ferro.kernel.empty_result` for an empty intersection or difference;
     /// `ferro.kernel.non_manifold_result` for solids that touch only along an
     /// edge or at a vertex; `ferro.kernel.invalid_result` when the result
     /// fails `Body::validate_solid`; `ferro.kernel.failed` when the kernel
@@ -190,6 +189,122 @@ pub trait Kernel: Send + Sync {
             piece(BooleanOp::Intersection, a, b)?,
             piece(BooleanOp::Difference, b, a)?,
         ])
+    }
+
+    /// `a` and `b` with the lines where their faces cross imprinted on both
+    /// (SketchUp Intersect Faces, the `intersect_faces` command, ADR 0030):
+    /// `[a, b]`, each operand's faces split along the other's faces, no
+    /// volume change, `a` in `a`'s id space and `b` in `b`'s (the largest
+    /// piece of a split face keeps its id, the others are new). Coplanar
+    /// pieces stay separate faces. Faces flush within `VERTEX_TOL` (`b`
+    /// snapped onto `a`, D-06) imprint the outline of their contact;
+    /// operands that do not meet come back unchanged.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for an operand that is not a closed valid
+    /// solid (a warped face included); `ferro.kernel.invalid_result` when a
+    /// result fails `Body::validate_solid`; `ferro.kernel.failed` when the
+    /// kernel itself refuses.
+    fn intersect_faces(&self, a: &Body, b: &Body) -> Result<[KernelResult; 2], KernelError> {
+        let _ = (a, b);
+        Err(KernelError::not_implemented(self.name(), "intersect_faces"))
+    }
+
+    /// `body` with each of `edges` chamfered `distance` (mm) back along both
+    /// of its faces (SketchUp / Revit chamfer, the `chamfer_edges` command,
+    /// ADR 0030): the edge becomes a planar face, corners where chamfered
+    /// edges meet are bevelled, planar in gives exact planar out. The result
+    /// is in `body`'s id space: a face cut back keeps its id, a chamfer face
+    /// is new without a source.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
+    /// (a warped face included); `ferro.kernel.failed` for no edges, an edge not in
+    /// `body`, a distance not a finite number above `VERTEX_TOL`, or one the
+    /// faces have no room for; `ferro.kernel.invalid_result` when the result fails
+    /// `Body::validate_solid`.
+    fn chamfer_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (body, edges, distance);
+        Err(KernelError::not_implemented(self.name(), "chamfer_edges"))
+    }
+
+    /// `body` with each of `edges` rounded at `radius` (mm) between its two
+    /// faces (SketchUp / Revit fillet, the `fillet_edges` command, ADR 0030):
+    /// the exact round faceted at the facet preset (ADR 0014 §2), its facets
+    /// one smooth group (D-39); where rounds meet the kernel fills the corner
+    /// as one more smooth group. The result is in `body`'s id space: a face
+    /// cut back keeps its id, round and corner facets are new without a
+    /// source.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
+    /// (a warped face included); `ferro.kernel.failed` for no edges, an edge
+    /// not in `body`, a radius not a finite number large enough for its
+    /// facets to stay apart at `VERTEX_TOL` (above about 1.2 mm, the figure
+    /// for a 90° edge; on a shallow edge a round that small can come back as
+    /// one flat face, within tolerance), or one the faces have no room for; `ferro.kernel.invalid_result` when the result
+    /// fails `Body::validate_solid`.
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        radius: f64,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (body, edges, radius);
+        Err(KernelError::not_implemented(self.name(), "fillet_edges"))
+    }
+
+    /// `body` with `faces` moved `distance` (mm, signed, + outward) along
+    /// their normals as one joined set (SketchUp Joint Push Pull, the
+    /// `thicken_faces` command, ADR 0030): the faces around the set are
+    /// extended or trimmed to meet it, planar in gives exact planar out. The
+    /// result is in `body`'s id space: every face that survives keeps its id.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
+    /// (a warped face included); `ferro.kernel.failed` for no faces, a face
+    /// not in `body`, a distance not a finite number more than `VERTEX_TOL`
+    /// either way, or one moving faces in past the material behind them;
+    /// `ferro.kernel.invalid_result` when the result fails
+    /// `Body::validate_solid`.
+    fn thicken_faces(
+        &self,
+        body: &Body,
+        faces: &[FaceId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (body, faces, distance);
+        Err(KernelError::not_implemented(self.name(), "thicken_faces"))
+    }
+
+    /// The closed planar `profile` carried along `path` from where it lies
+    /// (SketchUp Follow Me, the `follow_me` command, ADR 0030). `path` is a
+    /// chain of curves end to end within `VERTEX_TOL` (mm), open or closed.
+    /// A path of lines gives an exact solid, mitred at the bisector plane of
+    /// each corner, capped at open ends; arcs of the profile are faceted as
+    /// `Curve::tessellate` gives them, one smooth group per arc per segment.
+    /// A path with a curve goes through [`Kernel::sweep_profile_rail`]. The
+    /// union into a Form is the command's. Every face is new.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default), or as
+    /// `sweep_profile_rail` for a curved path; `ferro.kernel.failed` for no
+    /// path, a gap, a segment shorter than `SHORT_CURVE_TOL`, a path turning
+    /// back on itself or too tightly for the profile, a profile lying along
+    /// the path, or a closed path the profile comes round twisted;
+    /// `ferro.kernel.invalid_result` when the faces do not close.
+    fn follow_me(&self, profile: &Profile, path: &[Curve]) -> Result<KernelResult, KernelError> {
+        let _ = (profile, path);
+        Err(KernelError::not_implemented(self.name(), "follow_me"))
     }
 
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014

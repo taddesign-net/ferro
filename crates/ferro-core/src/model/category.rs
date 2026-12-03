@@ -94,10 +94,26 @@ pub enum Category {
     /// exported as an `IfcGroup` of its elements; Revit has no category
     /// for them (`WorksetTable`).
     Worksets,
+    /// Cabinets, counters and built-in storage (ADR 0015 §2, wave C):
+    /// loadable families placed with `place_family_instance`.
+    Casework,
+    /// Work planes (ADR 0037): the plane Revit-classic methods draw on in a
+    /// view. Revit has no user category (the `SketchPlane` class); not
+    /// exported to IFC and not drawn.
+    WorkPlanes,
+    /// Sinks, toilets, basins and showers (ADR 0015 §2): loadable families.
+    PlumbingFixtures,
+    /// Site furniture and objects such as benches and bollards (ADR 0015
+    /// §2): loadable families.
+    Site,
+    /// Parking spaces and their markings (ADR 0015 §2): loadable families.
+    Parking,
+    /// Trees, shrubs and other plants (ADR 0015 §2): loadable families.
+    Planting,
 }
 
 impl Category {
-    pub const ALL: [Category; 46] = [
+    pub const ALL: [Category; 52] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -144,6 +160,12 @@ impl Category {
         Category::DuctSystems,
         Category::ElectricalSystems,
         Category::Worksets,
+        Category::Casework,
+        Category::WorkPlanes,
+        Category::PlumbingFixtures,
+        Category::Site,
+        Category::Parking,
+        Category::Planting,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -197,6 +219,12 @@ impl Category {
             Category::DuctSystems => "OST_DuctSystem",
             Category::ElectricalSystems => "OST_ElectricalCircuit",
             Category::Worksets => "WorksetTable",
+            Category::Casework => "OST_Casework",
+            Category::WorkPlanes => "SketchPlane",
+            Category::PlumbingFixtures => "OST_PlumbingFixtures",
+            Category::Site => "OST_Site",
+            Category::Parking => "OST_Parking",
+            Category::Planting => "OST_Planting",
         }
     }
 
@@ -254,6 +282,11 @@ impl Category {
             Category::DuctSystems => "IfcDistributionSystem",
             Category::ElectricalSystems => "IfcDistributionCircuit",
             Category::Worksets => "IfcGroup",
+            Category::Casework => "IfcFurniture",
+            Category::WorkPlanes => "IfcVirtualElement",
+            Category::PlumbingFixtures => "IfcSanitaryTerminal",
+            Category::Site | Category::Parking => "IfcBuildingElementProxy",
+            Category::Planting => "IfcGeographicElement",
         }
     }
 
@@ -275,6 +308,7 @@ impl Category {
                 | Category::DuctSystems
                 | Category::ElectricalSystems
                 | Category::Worksets
+                | Category::WorkPlanes
         ) && !self.is_annotation()
     }
 
@@ -316,12 +350,13 @@ impl Category {
                 | Category::DuctSystems
                 | Category::ElectricalSystems
                 | Category::Worksets
+                | Category::WorkPlanes
         )
     }
 
     /// `true` for categories whose elements are drawn, so a view can hide
     /// them (ADR 0021 §3): not materials, phases, views, design options,
-    /// MEP systems or worksets.
+    /// MEP systems, worksets or work planes.
     pub fn is_hideable(&self) -> bool {
         !matches!(
             self,
@@ -333,6 +368,7 @@ impl Category {
                 | Category::DuctSystems
                 | Category::ElectricalSystems
                 | Category::Worksets
+                | Category::WorkPlanes
         )
     }
 }
@@ -361,7 +397,8 @@ mod tests {
             assert!(!s.is_empty() && s.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'));
             let back: Category = serde_json::from_value(serde_json::json!(s)).unwrap();
             assert_eq!(back, c);
-            if c != Category::Worksets {
+            // No Revit category: `WorksetTable`, the `SketchPlane` class.
+            if !matches!(c, Category::Worksets | Category::WorkPlanes) {
                 assert!(c.revit_builtin().starts_with("OST_"), "{s}");
             }
             assert!(c.ifc_class().starts_with("Ifc"), "{s}");
@@ -438,6 +475,57 @@ mod tests {
             assert_eq!(c.ifc_product_by_default(), form, "{s}");
         }
         assert!(Category::Dimensions.is_annotation());
+        let c = Category::Casework;
+        assert_eq!(c.to_string(), "casework");
+        assert_eq!(c.revit_builtin(), "OST_Casework");
+        assert_eq!(c.ifc_class(), "IfcFurniture");
+        assert!(c.classifiable_form() && c.ifc_product_by_default() && c.is_hideable());
+        let rows = [
+            (
+                Category::PlumbingFixtures,
+                "plumbing_fixtures",
+                "OST_PlumbingFixtures",
+                "IfcSanitaryTerminal",
+            ),
+            (
+                Category::Site,
+                "site",
+                "OST_Site",
+                "IfcBuildingElementProxy",
+            ),
+            (
+                Category::Parking,
+                "parking",
+                "OST_Parking",
+                "IfcBuildingElementProxy",
+            ),
+            (
+                Category::Planting,
+                "planting",
+                "OST_Planting",
+                "IfcGeographicElement",
+            ),
+        ];
+        for (c, key, revit, ifc) in rows {
+            assert_eq!(c.to_string(), key);
+            assert_eq!(
+                serde_json::from_value::<Category>(serde_json::json!(key)).ok(),
+                Some(c)
+            );
+            assert_eq!((c.revit_builtin(), c.ifc_class()), (revit, ifc), "{key}");
+            assert!(c.classifiable_form() && c.ifc_product_by_default() && c.is_hideable());
+        }
+        assert_eq!(
+            &Category::ALL[46..],
+            [
+                Category::Casework,
+                Category::WorkPlanes,
+                Category::PlumbingFixtures,
+                Category::Site,
+                Category::Parking,
+                Category::Planting
+            ]
+        );
         assert!(!Category::ModelLines.is_annotation());
         assert!(Category::Walls.ifc_product_by_default());
         assert!(!Category::Views.ifc_product_by_default());

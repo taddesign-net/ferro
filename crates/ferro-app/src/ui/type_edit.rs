@@ -304,6 +304,10 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
     if app.family_edit_entry(element) {
         return;
     }
+    // A text note edits its text in place (ADR 0016 §9), not its type.
+    if app.editing.is_none() && app.open_text_edit(element) {
+        return;
+    }
     let target = edit_target(app.doc(), element);
     if target.is_some() {
         app.end_command();
@@ -885,6 +889,20 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
         Some(EditState::Type { category, type_id }) => Some((category, type_id)),
         _ => None,
     };
+    let sel: Vec<ElementId> = app.selection.iter().copied().collect();
+    if let Some(t) = editing
+        .is_none()
+        .then(|| crate::ui::routing_editor::target(app.doc(), &sel))
+        .flatten()
+    {
+        egui::ScrollArea::vertical()
+            .id_salt("ferro_routing_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                crate::ui::routing_editor::routing_editor(app, ui, t)
+            });
+        return;
+    }
     let category = match editing {
         Some((c, _)) => c,
         None => ui

@@ -46,6 +46,15 @@ impl StandardView {
     }
 }
 
+/// What the Work Plane panel does to the active view's work plane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkPlaneAction {
+    /// *Clear Work Plane* (ADR 0037 §5): the view draws on its level again.
+    Clear,
+    /// *Show Work Plane* (ADR 0037 §1): toggle its grid in this open view.
+    Show,
+}
+
 /// An app function that is neither a tool nor a keymap target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
@@ -91,7 +100,7 @@ pub enum AppCommand {
     ManagePlugins,
     ReloadPlugins,
     NewPlugin,
-    /// Enable worksharing, or open the Project Browser's Worksets (ADR 0020).
+    /// Enable worksharing, or open the Worksets window (ADR 0020).
     Worksets,
     /// Cap the open ends of the selected MEP curves, else of all (ADR 0019).
     MepCaps,
@@ -112,6 +121,8 @@ pub enum AppCommand {
     FlipAlong(u8),
     /// *Reset Axes*: the active view's axis frame back to the model axes.
     ResetAxes,
+    /// The active view's work plane (ADR 0037): *Clear* or *Show*.
+    WorkPlane(WorkPlaneAction),
     /// A SketchUp camera tool (ADR 0030 §8).
     Camera(CameraTool),
     /// *Previous*: the view before the last orbit, pan, zoom or camera tool.
@@ -119,6 +130,11 @@ pub enum AppCommand {
     /// Select by type in editing: faces (0), edges (1) or corners (2) of
     /// the edited element (ADR 0030 amendment 3 §10).
     SelectSub(u8),
+    /// Open the System Browser (ADR 0019 §13).
+    SystemBrowser,
+    /// Revit *Create System*: a system from the selected fixtures,
+    /// terminals or equipment.
+    CreateSystem,
 }
 
 /// The selected MEP curves, in id order.
@@ -221,6 +237,9 @@ impl AppCommand {
             C::Camera(_) => 50,
             C::PreviousView => 51,
             C::SelectSub(_) => 52,
+            C::SystemBrowser => 53,
+            C::CreateSystem => 54,
+            C::WorkPlane(_) => 55,
         }
     }
 
@@ -273,7 +292,11 @@ impl AppCommand {
             C::ProjectParameters,
             C::Marketplace,
             C::ResetAxes,
+            C::WorkPlane(WorkPlaneAction::Clear),
+            C::WorkPlane(WorkPlaneAction::Show),
             C::PreviousView,
+            C::SystemBrowser,
+            C::CreateSystem,
         ];
         v.extend(
             [
@@ -325,6 +348,7 @@ impl AppCommand {
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
+            C::WorkPlane(_) => ok_if(app.has_work_plane(), "No work plane in this view"),
             C::SelectSub(_) => ok_if(
                 app.sub_editing().is_some(),
                 "Edit an element first (double-click it)",
@@ -333,6 +357,10 @@ impl AppCommand {
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
             ),
+            C::CreateSystem => {
+                let sel: Vec<_> = app.selection.iter().copied().collect();
+                super::system_browser::create_system_command(app.doc(), &sel, None).map(|_| ())
+            }
             C::RegenerateMepFittings => ok_if(
                 !selected_mep_curves(app).is_empty(),
                 "Select pipes, ducts, cable trays or conduits first",
@@ -358,6 +386,7 @@ impl AppCommand {
             C::Orbit(s) => app.settings.orbit_style == s,
             C::KeyScheme(s) => app.keymap.scheme == s,
             C::Camera(t) => app.camera_tools.tool == Some(t),
+            C::WorkPlane(WorkPlaneAction::Show) => app.show_work_plane(),
             _ => false,
         }
     }
@@ -713,6 +742,13 @@ impl FerroApp {
             C::KeyScheme(s) => self.set_scheme(s),
             C::Palette => self.palette = Some(String::new()),
             C::Materials => super::dock::open_panel(self, super::dock::DockPanel::Materials),
+            C::SystemBrowser => {
+                super::dock::open_panel(self, super::dock::DockPanel::SystemBrowser)
+            }
+            C::CreateSystem => {
+                super::system_browser::create_system(self, None);
+                super::dock::open_panel(self, super::dock::DockPanel::SystemBrowser);
+            }
             C::Phases => self.manage.phases_open = true,
             C::DesignOptions => {
                 super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser)
@@ -738,6 +774,8 @@ impl FerroApp {
                 }
             }
             C::ResetAxes => self.reset_axes(),
+            C::WorkPlane(WorkPlaneAction::Clear) => self.clear_work_plane(),
+            C::WorkPlane(WorkPlaneAction::Show) => self.toggle_show_work_plane(),
             C::Camera(t) => self.camera_tools.tool = Some(t),
             C::PreviousView => {
                 self.camera_tools.previous(&mut self.camera);
@@ -761,7 +799,7 @@ impl FerroApp {
             C::NewPlugin => self.plugins.new_name = Some(String::new()),
             C::Worksets => {
                 if self.session.doc().is_workshared() {
-                    super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser);
+                    self.open_worksets_window();
                 } else {
                     self.enable_worksharing();
                 }
@@ -850,8 +888,6 @@ const CURTAIN: &str = "Curtain walls need their own ADR (systems, grids and mull
 const AREA: &str = "Areas and area plans need their own ADR (ADR 0015 follow-up)";
 const OPENING: &str =
     "Openings by face, shaft, wall, vertical and dormer need an opening ADR (doors and windows cut their own)";
-const WORK_PLANES: &str =
-    "Work planes need an ADR (reference planes exist; sketches use the face under the cursor)";
 const FRAMING: &str = "Trusses and braces need structural framing types (ADR 0015 follow-up)";
 const REINFORCEMENT: &str = "Reinforcement needs its own ADR (structural detailing)";
 const FITTING: &str =
@@ -997,6 +1033,36 @@ pub const ENTRIES: &[RegistryEntry] = &[
         run: App(A::FlipAlong(2)),
         ..E
     },
+    head(
+        "flip_along",
+        "Flip Along",
+        Icon::FlipAlong,
+        "Flip the selection along the red, green or blue axis about its centre",
+    ),
+    head(
+        "shapes",
+        "Shapes",
+        Icon::Rectangle,
+        "Draw a rectangle, circle or polygon",
+    ),
+    head(
+        "push_pull_tools",
+        "Push/Pull Tools",
+        Icon::PushPull,
+        "Push or pull one face, or several together",
+    ),
+    head(
+        "construction",
+        "Construction",
+        Icon::Tape,
+        "Measure, dimension, label and place the drawing axes",
+    ),
+    head(
+        "solid_tools",
+        "Solid Tools",
+        Icon::Subtract,
+        "Combine, cut and imprint Forms",
+    ),
     RegistryEntry {
         tip: "Align: pick the reference edge or face, then the edge or face to move",
         aliases: &["AL"],
@@ -1200,6 +1266,12 @@ pub const ENTRIES: &[RegistryEntry] = &[
         "Rebuild or divide a model line",
     ),
     RegistryEntry {
+        tip: "Place a loaded family type: click a wall, face or level; Space rotates 90°, type a width for that type",
+        long: "Place a Component",
+        mcp: &["place_family_instance"],
+        ..tool("family_place", "Component", Icon::FamilyPlace, Target::FamilyPlace)
+    },
+    RegistryEntry {
         id: "place_basic_door",
         label: "Door Family",
         icon: Icon::FamilyPlace,
@@ -1385,6 +1457,23 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..E
     },
     RegistryEntry {
+        id: "create_mep_system",
+        label: "Create System",
+        icon: Icon::Fixture,
+        tip: "Put the selected fixtures, terminals or equipment in a new system",
+        run: App(A::CreateSystem),
+        mcp: &["create_mep_system"],
+        ..E
+    },
+    RegistryEntry {
+        id: "system_browser",
+        label: "System Browser",
+        icon: Icon::Panels,
+        tip: "Open the System Browser: systems, their members and warnings",
+        run: App(A::SystemBrowser),
+        ..E
+    },
+    RegistryEntry {
         id: "regenerate_mep_fittings",
         label: "Fittings",
         long: "Regenerate MEP fittings",
@@ -1399,7 +1488,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "worksets",
         label: "Worksets",
         icon: Icon::Worksets,
-        tip: "Enable worksharing, or manage worksets in the Project Browser",
+        tip: "Enable worksharing, or manage worksets: new, rename, delete, open / close",
         run: App(A::Worksets),
         mcp: &["create_workset"],
         ..E
@@ -1448,6 +1537,51 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "Keep only the outer skin of overlapping Forms",
         mcp: &["outer_shell"],
         ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
+    },
+    RegistryEntry {
+        tip: "Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect Faces); no volume changes",
+        mcp: &["intersect_faces"],
+        ..tool(
+            "intersect_faces",
+            "Intersect Faces",
+            Icon::IntersectFaces,
+            Target::IntersectFaces,
+        )
+    },
+    RegistryEntry {
+        tip: "Cut solid edges back to a flat face a distance along both faces",
+        mcp: &["chamfer_edges"],
+        ..tool(
+            "chamfer_edges",
+            "Chamfer Edges",
+            Icon::EdgeChamfer,
+            Target::ChamferEdges,
+        )
+    },
+    RegistryEntry {
+        tip: "Round solid edges to a radius",
+        mcp: &["fillet_edges"],
+        ..tool(
+            "fillet_edges",
+            "Fillet Edges",
+            Icon::EdgeFillet,
+            Target::FilletEdges,
+        )
+    },
+    RegistryEntry {
+        tip: "Move several faces together along their normals, out or in; the faces around them follow (SketchUp Joint Push Pull)",
+        mcp: &["thicken_faces"],
+        ..tool(
+            "thicken_faces",
+            "Thicken Faces",
+            Icon::FaceThicken,
+            Target::ThickenFaces,
+        )
+    },
+    RegistryEntry {
+        tip: "Sweep a flat face along a path of edges or a model curve (SketchUp Follow Me)",
+        mcp: &["follow_me"],
+        ..tool("follow_me", "Follow Me", Icon::FollowMe, Target::FollowMe)
     },
     RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
@@ -2364,9 +2498,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
     pending("opening_wall", "Wall", Icon::Opening, OPENING),
     pending("opening_vertical", "Vertical", Icon::Shaft, OPENING),
     pending("opening_dormer", "Dormer", Icon::Opening, OPENING),
-    pending("work_plane_set", "Set", Icon::WorkPlane, WORK_PLANES),
-    pending("work_plane_show", "Show", Icon::WorkPlane, WORK_PLANES),
-    pending("work_plane_viewer", "Viewer", Icon::ViewIso, WORK_PLANES),
+    RegistryEntry {
+        long: "Set Work Plane",
+        tip: "Pick the plane new elements are drawn on: a level, reference plane, face or three points (Tab)",
+        mcp: &["create_work_plane", "set_work_plane"],
+        ..tool("work_plane_set", "Set", Icon::WorkPlane, Target::WorkPlane)
+    },
+    RegistryEntry {
+        id: "work_plane_clear",
+        label: "Clear",
+        long: "Clear Work Plane",
+        icon: Icon::WorkPlane,
+        tip: "Forget this view's work plane; tools draw on the active level again",
+        run: App(A::WorkPlane(WorkPlaneAction::Clear)),
+        ..E
+    },
+    RegistryEntry {
+        id: "work_plane_show",
+        label: "Show",
+        long: "Show Work Plane",
+        icon: Icon::WorkPlane,
+        tip: "Show the work plane grid in this view",
+        run: App(A::WorkPlane(WorkPlaneAction::Show)),
+        ..E
+    },
     pending("truss", "Truss", Icon::Truss, FRAMING),
     pending("brace", "Brace", Icon::Brace, FRAMING),
     pending("rebar", "Rebar", Icon::Rebar, REINFORCEMENT),
@@ -2403,12 +2558,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
     head("tags", "Tag", Icon::Tag, "Tag one element, or every untagged one"),
     pending("toposolid", "Toposolid", Icon::Toposolid, SITE),
     pending("site_component", "Site Component", Icon::FamilyPlace, SITE),
-    pending(
-        "visibility_graphics",
-        "Visibility/ Graphics",
-        Icon::VisibilityGraphics,
-        "A Visibility/Graphics window needs category overrides in view state (ADR 0021 follow-up)",
-    ),
+    RegistryEntry {
+        tip: "Show or hide categories and worksets in this view",
+        mcp: &["set_view"],
+        ..tool(
+            "visibility_graphics",
+            "Visibility/ Graphics",
+            Icon::VisibilityGraphics,
+            Target::VisibilityGraphics,
+        )
+    },
     pending(
         "thin_lines",
         "Thin Lines",
@@ -2687,6 +2846,8 @@ const GEOMETRY: RibbonGroup = group(
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
+        Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
+        Stack(&["follow_me"]),
     ],
 );
 
@@ -2748,7 +2909,7 @@ const WORK_PLANE: RibbonGroup = group(
     "Work Plane",
     &[
         Large("work_plane_set"),
-        Stack(&["work_plane_show", "reference_plane", "work_plane_viewer"]),
+        Stack(&["work_plane_show", "reference_plane", "work_plane_clear"]),
     ],
 );
 
@@ -2767,7 +2928,12 @@ pub const RIBBON: &[TabLayout] = &[
                     Large("window"),
                     Slot::Menu(
                         "components",
-                        &["place_basic_door", "place_basic_window", "load_family"],
+                        &[
+                            "family_place",
+                            "place_basic_door",
+                            "place_basic_window",
+                            "load_family",
+                        ],
                     ),
                     Split("columns", &["column", "structural_column"]),
                     Split(
@@ -2870,6 +3036,10 @@ pub const RIBBON: &[TabLayout] = &[
                 "Fittings",
                 &[Stack(&["mep_caps", "regenerate_mep_fittings"])],
             ),
+            group(
+                "Systems",
+                &[Large("create_mep_system"), Large("system_browser")],
+            ),
             WORK_PLANE,
         ],
     },
@@ -2904,45 +3074,11 @@ pub const RIBBON: &[TabLayout] = &[
         tab: RibbonTab::Massing,
         groups: &[
             group(
-                "Draw",
-                &[
-                    Large("line"),
-                    Large("rectangle"),
-                    Stack(&["circle", "arc", "polygon"]),
-                    Large("freehand"),
-                ],
-            ),
-            group(
-                "Edit",
-                &[
-                    Large("push_pull"),
-                    Stack(&["offset", "move", "eraser"]),
-                    Stack(&["flip_red", "flip_green", "flip_blue"]),
-                ],
-            ),
-            group(
                 "Curves",
                 &[
                     Large("model_curve"),
                     Stack(&["curve_trim", "curve_split", "curve_extend"]),
                     Stack(&["curve_fillet", "curve_offset", "model_line"]),
-                ],
-            ),
-            group(
-                "Solid",
-                &[
-                    Stack(&["subtract", "unite", "intersect"]),
-                    Stack(&["trim", "split_forms", "outer_shell"]),
-                ],
-            ),
-            group(
-                "Tools",
-                &[
-                    Large("tape"),
-                    Large("protractor"),
-                    Stack(&["axes", "reset_axes"]),
-                    Large("paint"),
-                    Large("section"),
                 ],
             ),
             group(
@@ -3146,28 +3282,92 @@ pub const QUICK_ACCESS: &[Option<&str>] = &[
     Some("tape"),
 ];
 
-/// The Tool Strip: modify tools, then drawing tools; `None` is a gap.
-pub const TOOL_STRIP: &[Option<&str>] = &[
-    Some("move"),
-    Some("rotate"),
-    Some("scale"),
-    Some("mirror"),
-    Some("align"),
-    Some("offset"),
-    Some("eraser"),
-    Some("paint"),
-    Some("tape"),
-    Some("protractor"),
-    Some("axes"),
-    None,
-    Some("line"),
-    Some("rectangle"),
-    Some("circle"),
-    Some("arc"),
-    Some("polygon"),
-    Some("freehand"),
-    Some("push_pull"),
-    None,
+/// One place of the Tool Strip.
+#[derive(Debug, Clone, Copy)]
+pub enum StripItem {
+    /// One tool button.
+    Tool(&'static str),
+    /// A flyout headed by a [`Run::Menu`] entry: the button runs the member
+    /// last used, its corner arrow lists the members.
+    Flyout(&'static str, &'static [&'static str]),
+    /// A separator line.
+    Gap,
+}
+
+impl StripItem {
+    /// The entry ids of this place: the head first, then the members.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn ids(&self) -> Vec<&'static str> {
+        match *self {
+            StripItem::Tool(id) => vec![id],
+            StripItem::Flyout(head, ids) => {
+                std::iter::once(head).chain(ids.iter().copied()).collect()
+            }
+            StripItem::Gap => Vec::new(),
+        }
+    }
+}
+
+/// The Tool Strip: SketchUp's shape tools, which edit shape after creation
+/// (ADR 0030 §7): drawing, push / pull, modify, construction, edit.
+pub const TOOL_STRIP: &[StripItem] = &[
+    StripItem::Tool("line"),
+    StripItem::Tool("freehand"),
+    StripItem::Tool("arc"),
+    StripItem::Flyout("shapes", &["rectangle", "circle", "polygon"]),
+    StripItem::Gap,
+    StripItem::Flyout("push_pull_tools", &["push_pull", "thicken_faces"]),
+    StripItem::Tool("follow_me"),
+    StripItem::Tool("offset"),
+    StripItem::Gap,
+    StripItem::Tool("move"),
+    StripItem::Tool("rotate"),
+    StripItem::Tool("scale"),
+    StripItem::Flyout("flip_along", &["flip_red", "flip_green", "flip_blue"]),
+    StripItem::Gap,
+    StripItem::Flyout(
+        "construction",
+        &[
+            "tape",
+            "dimension",
+            "protractor",
+            "text_note",
+            "axes",
+            "reset_axes",
+        ],
+    ),
+    StripItem::Tool("section"),
+    StripItem::Gap,
+    StripItem::Tool("eraser"),
+    StripItem::Tool("paint"),
+    StripItem::Flyout(
+        "solid_tools",
+        &[
+            "subtract",
+            "unite",
+            "intersect",
+            "trim",
+            "split_forms",
+            "outer_shell",
+            "intersect_faces",
+        ],
+    ),
+];
+
+/// Tool Strip tools that create BIM annotation elements, so they are also
+/// in the Ribbon's Annotate tab (ADR 0030 §7: the Ribbon creates elements).
+#[cfg_attr(not(test), allow(dead_code))]
+pub const STRIP_ANNOTATION: &[&str] = &["dimension", "text_note"];
+
+/// The Ribbon tabs whose panels create elements (ADR 0030 §7).
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CREATE_TABS: &[RibbonTab] = &[
+    RibbonTab::Architecture,
+    RibbonTab::Structure,
+    RibbonTab::Systems,
+    RibbonTab::Insert,
+    RibbonTab::Annotate,
+    RibbonTab::Massing,
 ];
 
 /// One row of the File (application) menu.
@@ -3350,10 +3550,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("create_mep_system_type", TYPE),
     ("set_mep_system_type", TYPE),
     ("connect_mep", MEP_TOOLS_GAP),
-    (
-        "create_mep_system",
-        Elsewhere::Gap("M7-14.16 Systems tab and System Browser: create a system"),
-    ),
     ("set_mep_system", PROPS),
 ];
 

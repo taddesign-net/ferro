@@ -236,3 +236,78 @@ fn a_parameter_pointing_at_a_deleted_element_survives() {
     let w = element_value(&b, b.get(wall).unwrap()).unwrap();
     assert_eq!(w["params"]["acme.link.target"]["value"], json!(bx.0));
 }
+
+#[test]
+fn a_level_move_diffs_as_the_level_only_and_regenerates_on_apply() {
+    use crate::model::change::{diff_results, is_derived_path};
+    let mut s = session();
+    let l1 = run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    );
+    let l1: crate::model::ElementId = serde_json::from_value(l1["element"].clone()).unwrap();
+    run(
+        &mut s,
+        "create_walls",
+        json!({"points": [{"x":0,"y":0,"z":0},{"x":6000,"y":0,"z":0},{"x":6000,"y":4000,"z":0}], "level": l1}),
+    );
+    let level = (l1, s.doc().get(l1).unwrap().uid);
+    let wall = s
+        .doc()
+        .elements()
+        .find(|e| e.as_wall().is_some())
+        .unwrap()
+        .id;
+    run(
+        &mut s,
+        "create_opening",
+        json!({"wall": wall, "kind": "door", "position": 1500}),
+    );
+    let before = s.doc().clone();
+    run(
+        &mut s,
+        "set_level_elevation",
+        json!({"level": level.0, "elevation": 600}),
+    );
+    let after = s.doc().clone();
+
+    let full = diff(&before, &after).unwrap();
+    assert!(
+        full.iter().any(|c| is_derived_path(c.path())),
+        "the full diff carries the regenerated walls"
+    );
+    let results = diff_results(&before, &after).unwrap();
+    // The level, and the door that follows its wall: an instance's
+    // location is model data (it moves with its host), not derived.
+    let door = after
+        .elements()
+        .find(|e| e.as_family_instance().is_some())
+        .map(|e| e.uid)
+        .unwrap();
+    let paths: Vec<&str> = results.iter().map(|c| c.path()).collect();
+    assert_eq!(
+        paths,
+        [
+            format!("/elements/{}/body/elevation", level.1),
+            format!("/elements/{door}/body/point/z"),
+        ],
+        "no wall geometry"
+    );
+    assert!(results.iter().all(|c| !is_derived_path(c.path())));
+    assert!(diff_results(&after, &after).unwrap().is_empty());
+
+    // Another copy applies the results and regenerates the walls and the
+    // door's cut itself.
+    let mut other = Session::new(before.clone(), Box::new(SequentialIds::new(500)));
+    run(
+        &mut other,
+        "apply_changes",
+        json!({"changes": serde_json::to_value(&results).unwrap()}),
+    );
+    assert!(
+        diff(other.doc(), &after).unwrap().is_empty(),
+        "the same document, geometry included: {:?}",
+        diff(other.doc(), &after).unwrap()
+    );
+}

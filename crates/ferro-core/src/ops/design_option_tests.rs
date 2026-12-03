@@ -713,3 +713,99 @@ fn an_option_can_hold_a_relationship_row() {
     f.s.undo().unwrap();
     assert_eq!(f.s.doc().relationships().count(), 0);
 }
+
+#[test]
+fn a_view_shows_a_design_option_combination_and_loses_closed_options() {
+    let Fx {
+        mut s, set, a, b, ..
+    } = fx();
+    let v = id(&run(
+        &mut s,
+        "create_view",
+        json!({"name": "3D", "view_type": "view_3d"}),
+    ));
+    let shown = |s: &Session| {
+        s.doc()
+            .get(v)
+            .and_then(|e| e.as_view())
+            .unwrap()
+            .design_options
+            .clone()
+    };
+    let two = run(&mut s, "create_option_set", json!({"name": "Facade"}));
+    let c: ElementId = serde_json::from_value(two.output["option"].clone()).unwrap();
+    let set2 = id(&two);
+    let d = id(&run(
+        &mut s,
+        "create_design_option",
+        json!({"set": set2, "name": "D"}),
+    ));
+
+    // One undo step; the list is kept sorted; empty means primary.
+    let before = snapshot(&s);
+    expect_ok(
+        &mut s,
+        "set_view",
+        json!({"view": v, "design_options": [d, b]}),
+    );
+    assert_eq!(shown(&s), {
+        let mut x = vec![b, d];
+        x.sort();
+        x
+    });
+    s.undo().unwrap();
+    assert_eq!(snapshot(&s), before, "one undo step, byte-equal");
+    s.redo().unwrap();
+
+    // Refusals change nothing.
+    expect_code(
+        &mut s,
+        "set_view",
+        json!({"view": v, "design_options": [a, b]}),
+        "ferro.model.invalid_view",
+    );
+    expect_code(
+        &mut s,
+        "set_view",
+        json!({"view": v, "design_options": [ElementId(9999)]}),
+        "ferro.model.invalid_view",
+    );
+    expect_code(
+        &mut s,
+        "set_view",
+        json!({"view": v, "design_options": [set]}),
+        "ferro.model.invalid_view",
+    );
+
+    // A document round trip keeps the combination.
+    let text = serde_json::to_string(s.doc()).unwrap();
+    let back: Document = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        back.get(v)
+            .and_then(|e| e.as_view())
+            .unwrap()
+            .design_options,
+        shown(&s)
+    );
+
+    // Deleting an option drops it from the view in the same step.
+    expect_ok(&mut s, "delete_design_option", json!({"option": d}));
+    assert_eq!(shown(&s), vec![b]);
+    s.undo().unwrap();
+    assert!(shown(&s).contains(&d), "undo brings it back");
+
+    // Accepting closes every option of the set: b (accepted) and a
+    // (archived) leave; d of the other set stays.
+    expect_ok(&mut s, "accept_design_option", json!({"option": b}));
+    assert_eq!(shown(&s), vec![d]);
+    expect_code(
+        &mut s,
+        "set_view",
+        json!({"view": v, "design_options": [a]}),
+        "ferro.model.invalid_view",
+    );
+    // Deleting a whole set drops its options too.
+    expect_ok(&mut s, "delete_option_set", json!({"set": set2}));
+    assert!(shown(&s).is_empty());
+    let _ = c;
+}

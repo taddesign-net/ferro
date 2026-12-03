@@ -46,6 +46,7 @@ Math, geometry, topology, planar algorithms, Form commands.
 - M7-24.7: a quad with one corner lifted by `d` sits only `d / 2` off its Newell plane through the first point, so a fold starts at `d > 2 × VERTEX_TOL`, not `d > VERTEX_TOL`. Write tolerance-edge tests from `tol::VERTEX_TOL` with a clear margin on each side, never at the limit.
 - M7-24.25.2: an edge-to-edge imprint also splits the two boundary edges it lands on, so "the first new edge" is often a boundary half; erasing it opens the solid. Find an imprinted chord by its two endpoints.
 - M7-24.25.2: volumes in mm³ 5 km from the origin carry rounding far above `VERTEX_TOL`; compare volume changes relative to the volume (1e-6), never with `tol::eq_len`.
+- integrate-1204 (family_direct): Form-edit tests that load a library family (`basic_door`) break when families restyle it (M7-7.12.18 added a frame and pulls, so the leaf face could no longer be offset, moved or spun). Strip a fixture family to the forms the test edits, and don't rely on a library family's look. A merge chain whose tests don't compile defeats `git bisect`: swap in the suspect file on a good base instead.
 
 ## Interfaces
 - [kernel](kernel.md): the shape of `Body`, lineage, snap.

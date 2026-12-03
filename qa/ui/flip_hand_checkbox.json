@@ -1,0 +1,116 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_opening",
+    "wall": 6,
+    "kind": "window",
+    "position": 5000
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "select",
+   "category": "doors"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "screenshot",
+   "name": "00-door-flip-facing-and-flip-hand-checkboxes"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "prop:flip_hand"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set family instance"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-door-flip-hand-ticked"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "redo_label": "Set family instance"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-door-undo-restores"
+  },
+  {
+   "do": "select",
+   "category": "windows"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "screenshot",
+   "name": "03-window-flip-facing-and-flip-hand-checkboxes"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "prop:flip_hand"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set family instance"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-window-flip-hand-ticked"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

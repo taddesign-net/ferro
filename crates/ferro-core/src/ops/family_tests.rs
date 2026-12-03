@@ -5,7 +5,7 @@ use super::scenario_common_tests::*;
 use super::*;
 use crate::math::tol;
 use crate::model::family::{self, codes};
-use crate::model::{ElementBody, ElementId};
+use crate::model::{Category, ElementBody, ElementId};
 use serde_json::{json, Value};
 
 pub(super) fn table_json(version: u32, extra_param: bool) -> Value {
@@ -121,6 +121,41 @@ fn load_family_adds_family_and_types_and_reload_keeps_instances() {
     let fails = try_run(&mut s, "load_family", json!({ "family": bad })).unwrap_err();
     assert_eq!(fails[0].code, codes::VALUE_OUT_OF_RANGE);
     assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn loadable_categories_of_adr_0015_place_as_family_instances() {
+    let (mut s, l1, _) = fixture();
+    for (n, (name, category)) in [
+        ("Base Cabinet", Category::Casework),
+        ("Basin", Category::PlumbingFixtures),
+        ("Bench", Category::Site),
+        ("Parking Space", Category::Parking),
+        ("Oak", Category::Planting),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(family::is_loadable(category), "{category}");
+        let mut v = table_json(1, false);
+        v["family"]["name"] = json!(name);
+        v["family"]["category"] = json!(category.to_string());
+        v["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-0000000001{n:02}"));
+        let (f, types) = load(&mut s, v);
+        assert_eq!(s.doc().get(f).unwrap().category, category);
+        for (i, x) in [0.0_f64, 30.0, 45.0].into_iter().enumerate() {
+            let at = 2.5e6 * i as f64;
+            let y = 5000.0 * n as f64;
+            let inst = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": types[0], "point": p(at, y, 0.0), "level": l1, "rotation": x.to_radians()}),
+            ));
+            let e = s.doc().get(inst).unwrap();
+            assert_eq!(e.category, category);
+            assert!(e.as_family_instance().is_some());
+        }
+    }
 }
 
 #[test]
@@ -283,8 +318,9 @@ fn wall_hosted_doors_cut_their_wall_without_a_kernel_and_follow_it() {
     assert_eq!(e.host_id, Some(wall));
     assert_eq!(e.level_id, Some(l1));
     let bb = e.bounding_box().unwrap();
-    assert!(tol::eq_len(bb.min.x, 1060.0) && tol::eq_len(bb.max.x, 1940.0));
-    assert!(tol::eq_len(bb.max.z, 2090.0));
+    // The frame (medium / fine) fills the 900 × 2100 opening.
+    assert!(tol::eq_len(bb.min.x, 1050.0) && tol::eq_len(bb.max.x, 1950.0));
+    assert!(tol::eq_len(bb.max.z, 2100.0));
     // Overlap reuses the opening code.
     let e = try_run(
         &mut s,
@@ -800,5 +836,475 @@ fn family_direct_edit_through_one_instance_changes_every_instance() {
     assert_eq!(pts0.len(), pts1.len());
     for (q0, q1) in pts0.iter().zip(&pts1) {
         assert!(((*q1 - *q0) - pull).length() < tol::VERTEX_TOL);
+    }
+}
+
+fn fitting_json(domain: &str, part: &str) -> Value {
+    let (_, _, text) = crate::model::mep::fitting::BUILTIN_FITTINGS
+        .iter()
+        .find(|(d, p, _)| *d == domain && *p == part)
+        .expect("built-in fitting");
+    serde_json::from_str(text).expect("fitting json")
+}
+
+#[test]
+fn hostless_work_plane_instances_without_up_stay_on_their_level() {
+    let (mut s, l1, _) = fixture();
+    let mut fam = table_json(1, false);
+    fam["family"]["host"] = json!("work_plane");
+    let (_, types) = load(&mut s, fam);
+    let free = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(0.0, 9000.0, 300.0), "level": l1}),
+    ));
+    assert!(instance(&s, free).up.is_none());
+    run(
+        &mut s,
+        "set_level_elevation",
+        json!({"level": l1, "elevation": 1000}),
+    );
+    assert!(
+        tol::eq_len(instance(&s, free).point.z, 1300.0),
+        "follows its level"
+    );
+}
+
+#[test]
+fn a_fitting_placed_by_hand_without_a_host_is_valid() {
+    let (mut s, l1, _) = fixture();
+    let fam = fitting_json("pipe", "elbow");
+    assert_eq!(fam["family"]["host"], "work_plane");
+    assert_eq!(fam["family"]["version"], 2);
+    let (_, types) = load(&mut s, fam);
+    let e = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 9000.0, 2500.0), "level": l1}),
+    ));
+    assert!(instance(&s, e).host.is_none());
+    assert!(tol::eq_len(instance(&s, e).point.z, 2500.0));
+    assert!(geometry(&s, e).is_closed());
+}
+
+#[test]
+fn routed_riser_and_tilted_fittings_keep_point_and_up_on_regeneration() {
+    let (mut s, l1, _) = fixture();
+    let mut fittings = Vec::new();
+    for (y, end) in [
+        (20_000.0, p(2000.0, 20_000.0, 3000.0)),
+        (25_000.0, p(3000.0, 25_000.0, 1000.0)),
+    ] {
+        let o = run(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [p(0.0, y, 500.0), p(2000.0, y, 500.0), end], "size": {"diameter": 50}}),
+        );
+        let f: Vec<ElementId> =
+            serde_json::from_value(o.output["fittings"].clone()).expect("fittings");
+        assert_eq!(f.len(), 1, "one elbow");
+        fittings.push(f[0]);
+    }
+    for &f in &fittings {
+        let fi = instance(&s, f);
+        let up = fi.up.expect("routing sets up");
+        assert!(!up.is_almost_equal(crate::math::Vec3::Z), "not upright");
+        assert!(fi.host.is_none());
+        let fam =
+            crate::model::family_type::definition_of(s.doc(), s.doc().get(f).expect("fitting"))
+                .expect("family");
+        assert_eq!(fam.host, family::FamilyHost::WorkPlane);
+    }
+    let before: Vec<_> = fittings
+        .iter()
+        .map(|&f| {
+            (
+                instance(&s, f).point,
+                instance(&s, f).up,
+                geometry(&s, f).clone(),
+            )
+        })
+        .collect();
+    let regen = crate::model::generate::regenerate(s.doc());
+    assert!(
+        regen.updates.is_empty(),
+        "regeneration changes {:?}",
+        regen.updates.iter().map(|(id, _)| *id).collect::<Vec<_>>()
+    );
+    let after: Vec<_> = fittings
+        .iter()
+        .map(|&f| {
+            (
+                instance(&s, f).point,
+                instance(&s, f).up,
+                geometry(&s, f).clone(),
+            )
+        })
+        .collect();
+    assert_eq!(before, after);
+}
+
+#[test]
+fn instance_bodies_per_detail_level_are_cached_and_fine_is_the_model() {
+    use crate::model::family::{DetailLevel, FamilyCache};
+    use crate::model::family_instance::{
+        instance_body_at, regenerate_instance_at, varies_by_detail,
+    };
+    let (mut s, _, wall) = fixture();
+    let (_, t) = door(&mut s);
+    let d = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(1500.0, 0.0, 0.0), "host": {"element": wall}}),
+    ));
+    let cache = FamilyCache::new();
+    let at = |s: &Session, level| {
+        let e = s.doc().get(d).expect("door");
+        let (b, issues) = instance_body_at(s.doc(), e, level, None, &cache);
+        assert!(issues.is_empty(), "{issues:?}");
+        b.expect("a body")
+    };
+    let e = s.doc().get(d).expect("door");
+    assert!(varies_by_detail(s.doc(), e));
+    let coarse = at(&s, DetailLevel::Coarse);
+    let medium = at(&s, DetailLevel::Medium);
+    let fine = at(&s, DetailLevel::Fine);
+    assert_eq!(coarse.face_ids().count(), 6, "the panel only");
+    assert_eq!(
+        medium.face_ids().count(),
+        16 + 2 * 6,
+        "frame, leaf and the latch-side pulls"
+    );
+    assert_eq!(fine.face_ids().count(), 32, "fine adds the two handles");
+    assert_eq!(
+        Some(&fine),
+        s.doc().get(d).and_then(|e| e.geometry()),
+        "fine is the stored model body"
+    );
+    let hits = cache.hits();
+    assert_eq!(at(&s, DetailLevel::Coarse), coarse, "bit-identical");
+    assert_eq!(
+        cache.hits(),
+        hits + 1,
+        "the second coarse comes from the cache"
+    );
+    let cuts: Vec<_> = [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine]
+        .into_iter()
+        .map(|level| {
+            let none = |_: ElementId| None;
+            let e = s.doc().get(d).expect("door");
+            regenerate_instance_at(s.doc(), e, &none, None, &cache, level)
+                .0
+                .expect("regenerates")
+                .wall_cut
+        })
+        .collect();
+    assert!(
+        cuts[0].is_some() && cuts.iter().all(|c| *c == cuts[0]),
+        "{cuts:?}"
+    );
+    run(
+        &mut s,
+        "set_family_type",
+        json!({"type": t, "values": {"Width": 1000}}),
+    );
+    let hits = cache.hits();
+    let wider = at(&s, DetailLevel::Coarse);
+    assert_eq!(cache.hits(), hits, "a type change regenerates");
+    assert_ne!(wider, coarse);
+    run(
+        &mut s,
+        "set_family_instance",
+        json!({"element": d, "values": {"Offset": 200}}),
+    );
+    let hits = cache.hits();
+    let raised = at(&s, DetailLevel::Coarse);
+    assert_eq!(cache.hits(), hits, "an instance value change regenerates");
+    assert_ne!(raised, wider);
+    let (_, types) = load(&mut s, table_json(1, false));
+    let table = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(0.0, 9000.0, 0.0)}),
+    ));
+    assert!(!varies_by_detail(
+        s.doc(),
+        s.doc().get(table).expect("table")
+    ));
+}
+
+#[test]
+fn bundled_accessories_have_two_connectors_on_one_axis_of_their_type_size() {
+    use crate::math::{Point3, Vec3};
+    use crate::model::family::{builtin, value_of, BUILTIN_ACCESSORIES};
+    use crate::model::mep::ConnectorShape;
+    use crate::ops::{AnyCommand, ExecContext, SequentialIds};
+    use crate::{Document, Session};
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let run = |s: &mut Session, tool: &str, args: serde_json::Value| {
+        let cmd = AnyCommand::from_tool(tool, &args).expect("arguments");
+        s.execute(cmd, &ExecContext::user())
+            .unwrap_or_else(|e| panic!("{tool}: {e:?}"))
+            .output
+    };
+    let level = run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    )["element"]
+        .clone();
+    for (k, (_, _, text)) in BUILTIN_ACCESSORIES.iter().enumerate() {
+        let pkg = builtin(text).expect("accessory parses");
+        let o = run(
+            &mut s,
+            "load_family",
+            json!({"family": serde_json::to_value(&pkg).unwrap()}),
+        );
+        let types: Vec<ElementId> = serde_json::from_value(o["types"].clone()).unwrap();
+        assert_eq!(types.len(), pkg.types.len());
+        for (j, (tid, t)) in types.iter().zip(&pkg.types).enumerate() {
+            let what = format!("{} {}", pkg.family.name, t.name);
+            let at = Point3::new(1000.0 * j as f64, 5000.0 * k as f64, 3000.0);
+            let o = run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": tid, "point": at, "level": level}),
+            );
+            let e: ElementId = serde_json::from_value(o["element"].clone()).unwrap();
+            let doc = s.doc();
+            let cs = crate::model::mep::connectors_of(doc, doc.get(e).unwrap());
+            assert_eq!(cs.len(), 2, "{what}");
+            let (a, b) = (&cs[0], &cs[1]);
+            for c in [a, b] {
+                assert!(
+                    tol::eq_len(c.origin.y, at.y) && tol::eq_len(c.origin.z, at.z),
+                    "{what}: connector {} on the run axis",
+                    c.index
+                );
+            }
+            assert!(
+                tol::eq_len(at.x - a.origin.x, b.origin.x - at.x) && b.origin.x - a.origin.x > 50.0,
+                "{what}: connectors either side of the point"
+            );
+            assert!(a.direction.as_vec().dot(Vec3::X) < -0.999, "{what}");
+            assert!(b.direction.as_vec().dot(Vec3::X) > 0.999, "{what}");
+            let mm = |n: &str| {
+                let p = pkg.family.parameter(n).unwrap();
+                value_of(p, &t.values[n]).ok().and_then(|e| e.mm()).unwrap()
+            };
+            let want = match a.shape {
+                ConnectorShape::Round { .. } => {
+                    let n = if pkg.family.parameter("Diameter").is_some() {
+                        "Diameter"
+                    } else {
+                        "Nominal diameter"
+                    };
+                    ConnectorShape::Round { diameter: mm(n) }
+                }
+                ConnectorShape::Rectangular { .. } => ConnectorShape::Rectangular {
+                    width: mm("Width"),
+                    height: mm("Height"),
+                },
+                ref other => panic!("{what}: shape {other:?}"),
+            };
+            assert_eq!(a.shape, want, "{what}");
+            assert_eq!(b.shape, want, "{what}");
+        }
+    }
+}
+
+#[test]
+fn bundled_doors_and_windows_place_in_a_wall_and_cut_width_by_height() {
+    use crate::model::family::{builtin, value_of, BUILTIN_DOORS_WINDOWS};
+    for (_, _, text) in BUILTIN_DOORS_WINDOWS {
+        let pkg = builtin(text).expect("door or window parses");
+        for (j, t) in pkg.types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, t.name);
+            let (mut s, _, wall) = fixture();
+            let volume = |s: &Session| geometry(s, wall).volume();
+            let full = volume(&s);
+            let thickness = full / (6000.0 * 3000.0);
+            let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": types[j], "point": p(3000.0, 0.0, 0.0), "host": {"element": wall}}),
+            ));
+            assert!(
+                s.doc().get(e).and_then(|e| e.geometry()).is_some(),
+                "{what}"
+            );
+            let mm = |n: &str| {
+                let p = pkg.family.parameter(n).unwrap();
+                value_of(p, &t.values[n]).ok().and_then(|e| e.mm()).unwrap()
+            };
+            let cut = mm("Width") * mm("Height") * thickness;
+            assert!(
+                (full - volume(&s) - cut).abs() < 1.0,
+                "{what}: the wall loses Width × Height ({} of {cut} mm³)",
+                full - volume(&s)
+            );
+        }
+    }
+}
+
+#[test]
+fn bundled_furniture_places_on_a_floor_at_its_level() {
+    use crate::model::family::{builtin, BUILTIN_FURNITURE};
+    let mut s = kernel_session();
+    let l = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L2", "elevation": 3000}),
+    ));
+    let floor = id(&run(
+        &mut s,
+        "create_floor",
+        json!({"points": [{"x": -1000, "y": -1000}, {"x": 40000, "y": -1000},
+                          {"x": 40000, "y": 30000}, {"x": -1000, "y": 30000}], "level": l}),
+    ));
+    let top = geometry(&s, floor).bounding_box().expect("floor").max.z;
+    for (k, (_, text)) in BUILTIN_FURNITURE.iter().enumerate() {
+        let pkg = builtin(text).expect("furniture parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        for (j, t) in types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, pkg.types[j].name);
+            let y = 4000.0 * k as f64;
+            let at = p(3000.0 * j as f64, y, top);
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": t, "point": at, "level": l}),
+            ));
+            let el = s.doc().get(e).expect("instance");
+            assert_eq!(el.level_id, Some(l), "{what}");
+            let b = el
+                .geometry()
+                .and_then(|g| g.bounding_box())
+                .unwrap_or_else(|| panic!("{what}: no body"));
+            assert!(
+                tol::eq_len(b.min.z, top),
+                "{what}: stands on the floor top {top}, not {}",
+                b.min.z
+            );
+            assert!(tol::eq_len(b.min.y, y), "{what}: back on the point");
+        }
+    }
+}
+
+#[test]
+fn bundled_base_cabinets_run_along_a_wall_with_backs_on_its_face() {
+    use crate::model::family::{builtin, BUILTIN_CASEWORK};
+    let mut s = kernel_session();
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 0.0, 0.0), "end": p(12000.0, 0.0, 0.0), "height": 3000}),
+    ));
+    let face_y = geometry(&s, wall).bounding_box().expect("wall").max.y;
+    let wall_volume = geometry(&s, wall).volume();
+    for name in ["base_cabinet", "drawer_base", "sink_base"] {
+        let text = BUILTIN_CASEWORK
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("bundled")
+            .1;
+        let pkg = builtin(text).expect("casework parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        let mut x = 0.0;
+        let mut boxes = Vec::new();
+        for (j, t) in types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, pkg.types[j].name);
+            let Some(family::FamilyValue::Number(w)) = pkg.types[j].values.get("Width").cloned()
+            else {
+                panic!("{what}: no Width");
+            };
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": t, "point": p(x + w / 2.0, face_y, 0.0)}),
+            ));
+            x += w;
+            let b = s
+                .doc()
+                .get(e)
+                .and_then(|el| el.geometry())
+                .and_then(|g| g.bounding_box())
+                .unwrap_or_else(|| panic!("{what}: no body"));
+            assert!(
+                tol::eq_len(b.min.y, face_y),
+                "{what}: back on the wall face"
+            );
+            assert!(tol::eq_len(b.min.z, 0.0), "{what}: on the floor");
+            boxes.push(b);
+        }
+        for pair in boxes.windows(2) {
+            assert!(
+                tol::eq_len(pair[0].max.x, pair[1].min.x),
+                "{name}: cabinets abut in the run: {:?} / {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+    }
+    assert!(
+        tol::eq_len(geometry(&s, wall).volume(), wall_volume),
+        "cabinets do not cut the wall"
+    );
+}
+
+#[test]
+fn basic_door_handle_moves_to_the_other_jamb_under_flip_hand_at_medium_and_fine() {
+    use crate::model::family::{basic_door, DetailLevel, FamilyCache};
+    use crate::model::family_instance::instance_body_at;
+    let (mut s, _, wall) = fixture();
+    let (_, types) = load(&mut s, serde_json::to_value(basic_door()).unwrap());
+    let place = |s: &mut Session, x: f64, flip: bool| {
+        id(&run(
+            s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(x, 0.0, 0.0), "host": {"element": wall},
+                   "flip_hand": flip}),
+        ))
+    };
+    let doors = [
+        (1500.0, place(&mut s, 1500.0, false)),
+        (4500.0, place(&mut s, 4500.0, true)),
+    ];
+    let cache = FamilyCache::new();
+    for level in [DetailLevel::Medium, DetailLevel::Fine] {
+        let mut sides = Vec::new();
+        for (x, d) in doors {
+            let e = s.doc().get(d).expect("door");
+            let (b, issues) = instance_body_at(s.doc(), e, level, None, &cache);
+            assert!(issues.is_empty(), "{issues:?}");
+            let local: Vec<_> = b
+                .expect("a body")
+                .vertices()
+                .map(|(_, q)| (q.x - x, q.y, q.z))
+                .collect();
+            let mirrored = |a: &(f64, f64, f64)| {
+                local.iter().any(|b| {
+                    tol::eq_len(a.0, -b.0) && tol::eq_len(a.1, b.1) && tol::eq_len(a.2, b.2)
+                })
+            };
+            let handle: Vec<f64> = local.iter().filter(|v| !mirrored(v)).map(|v| v.0).collect();
+            assert!(
+                !handle.is_empty(),
+                "{level:?}: the handle breaks the symmetry"
+            );
+            let right = handle.iter().all(|&hx| hx > 0.0);
+            let left = handle.iter().all(|&hx| hx < 0.0);
+            assert!(
+                right || left,
+                "{level:?}: the handle is on one side: {handle:?}"
+            );
+            sides.push(right);
+        }
+        assert_eq!(
+            sides,
+            vec![true, false],
+            "{level:?}: the handle is at +x, and flip_hand moves it to -x"
+        );
     }
 }

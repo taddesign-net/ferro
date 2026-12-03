@@ -1,0 +1,20 @@
+{
+ "steps": [
+  {"do": "resize", "size": [1440, 900]},
+  {"do": "open", "path": "fixtures/scale_text.fro"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "tab:view"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "click_registry", "id": "zoom_extents"},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "00-plan-1-100-text-as-tall-as-250-box"},
+  {"do": "run_command", "command": {"command": "set_view", "view": 2, "scale": 50}},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "screenshot", "name": "01-plan-1-50-text-as-tall-as-125-box"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

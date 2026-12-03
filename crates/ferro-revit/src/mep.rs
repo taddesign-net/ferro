@@ -281,3 +281,79 @@ pub(crate) fn mep_ops(doc: &Document, level_uid: &dyn Fn(&Element) -> String) ->
         .chain(systems)
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::plan::{plan, RevitOp, RevitState};
+    use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
+    use ferro_core::model::Document;
+    use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds};
+    use ferro_core::Session;
+    use serde_json::{json, Value};
+
+    /// The MEP ops of a riser and a tilted elbow route, with `elbow` loaded
+    /// as the pipe elbow family first.
+    fn route_ops(elbow: Value) -> Vec<RevitOp> {
+        let mut s = Session::new(Document::new("P"), Box::new(SequentialIds::new(1)));
+        let run = |s: &mut Session, tool: &str, args: Value| {
+            let cmd = AnyCommand::from_tool(tool, &args).unwrap();
+            s.execute(cmd, &ExecContext::user())
+                .unwrap_or_else(|f| panic!("{tool}: {f:?}"))
+                .output
+        };
+        run(&mut s, "load_family", json!({ "family": elbow }));
+        run(
+            &mut s,
+            "create_pipe",
+            json!({"points": [[0, 0, 500], [2000, 0, 500], [2000, 0, 3000]], "size": {"diameter": 50}}),
+        );
+        run(
+            &mut s,
+            "create_pipe",
+            json!({"points": [[0, 5000, 500], [2000, 5000, 500], [3000, 5000, 1500]], "size": {"diameter": 50}}),
+        );
+        plan(s.doc(), &RevitState::default(), None)
+            .into_iter()
+            .filter(|o| {
+                matches!(
+                    o,
+                    RevitOp::MepFitting(_) | RevitOp::MepCurve(_) | RevitOp::MepConnection(_)
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn work_plane_fittings_export_like_the_face_hosted_version_1() {
+        let (_, _, text) = BUILTIN_FITTINGS
+            .iter()
+            .find(|(d, p, _)| *d == "pipe" && *p == "elbow")
+            .unwrap();
+        let v2: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(
+            (&v2["family"]["host"], &v2["family"]["version"]),
+            (&json!("work_plane"), &json!(2))
+        );
+        let mut v1 = v2.clone();
+        v1["family"]["version"] = json!(1);
+        v1["family"]["host"] = json!("face");
+        let old = route_ops(v1);
+        let new = route_ops(v2);
+        let fittings = |ops: &[RevitOp]| {
+            ops.iter()
+                .filter(|o| matches!(o, RevitOp::MepFitting(_)))
+                .count()
+        };
+        assert_eq!(fittings(&new), 2, "{new:?}");
+        assert_eq!(new, old);
+        for o in &new {
+            if let RevitOp::MepFitting(f) = o {
+                assert_eq!(
+                    (f.part_type.as_str(), f.category.as_str()),
+                    ("elbow", "OST_PipeFitting")
+                );
+                assert!(f.connected.iter().all(Option::is_some), "{f:?}");
+            }
+        }
+    }
+}

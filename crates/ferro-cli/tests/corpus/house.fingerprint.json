@@ -14,47 +14,47 @@
       "body": "family_instance",
       "bounding_box": [
         [
-          -20.0,
-          2560.0,
+          -80.0,
+          2550.0,
           0.0
         ],
         [
-          20.0,
-          3440.0,
-          2090.0
+          80.0,
+          3450.0,
+          2100.0
         ]
       ],
       "category": "doors",
       "closed": true,
       "counts": {
-        "edges": 12,
-        "faces": 6,
-        "vertices": 8
+        "edges": 72,
+        "faces": 32,
+        "vertices": 48
       },
       "faces": [
         {
-          "area": 1839200.0,
-          "face": 9,
+          "area": 250000.0,
+          "face": 49,
           "normal": [
             1.0,
             0.0,
             0.0
           ],
-          "vertices": 4
+          "vertices": 8
         },
         {
-          "area": 1839200.0,
-          "face": 15,
+          "area": 250000.0,
+          "face": 59,
           "normal": [
             -1.0,
             0.0,
             0.0
           ],
-          "vertices": 4
+          "vertices": 8
         },
         {
-          "area": 35200.0,
-          "face": 21,
+          "area": 5000.0,
+          "face": 69,
           "normal": [
             0.0,
             0.0,
@@ -63,8 +63,8 @@
           "vertices": 4
         },
         {
-          "area": 83600.0,
-          "face": 27,
+          "area": 205000.0,
+          "face": 75,
           "normal": [
             0.0,
             1.0,
@@ -73,8 +73,48 @@
           "vertices": 4
         },
         {
-          "area": 35200.0,
-          "face": 33,
+          "area": 80000.0,
+          "face": 81,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 205000.0,
+          "face": 87,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 5000.0,
+          "face": 93,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 210000.0,
+          "face": 99,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 90000.0,
+          "face": 105,
           "normal": [
             0.0,
             0.0,
@@ -83,8 +123,228 @@
           "vertices": 4
         },
         {
-          "area": 83600.0,
-          "face": 39,
+          "area": 210000.0,
+          "face": 111,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1625318.0,
+          "face": 117,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1625318.0,
+          "face": 123,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 31760.0,
+          "face": 129,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 81880.0,
+          "face": 135,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 31760.0,
+          "face": 141,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 81880.0,
+          "face": 147,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3380.0,
+          "face": 153,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 3380.0,
+          "face": 161,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 400.0,
+          "face": 169,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1180.0,
+          "face": 175,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2600.0,
+          "face": 181,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 400.0,
+          "face": 187,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2200.0,
+          "face": 193,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 780.0,
+          "face": 199,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3380.0,
+          "face": 205,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 3380.0,
+          "face": 213,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 400.0,
+          "face": 221,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1180.0,
+          "face": 227,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2600.0,
+          "face": 233,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 400.0,
+          "face": 239,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2200.0,
+          "face": 245,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 780.0,
+          "face": 251,
           "normal": [
             0.0,
             -1.0,
@@ -96,7 +356,7 @@
       "host": 3,
       "level": 1,
       "type": 10,
-      "volume": 73568000.0
+      "volume": 90147920.0
     },
     "12": {
       "body": "family",
@@ -112,47 +372,47 @@
       "body": "family_instance",
       "bounding_box": [
         [
-          3450.0,
-          5990.0,
-          950.0
+          3400.0,
+          5905.0,
+          900.0
         ],
         [
-          4550.0,
-          6010.0,
-          2050.0
+          4600.0,
+          6035.0,
+          2100.0
         ]
       ],
       "category": "windows",
       "closed": true,
       "counts": {
-        "edges": 12,
-        "faces": 6,
-        "vertices": 8
+        "edges": 66,
+        "faces": 30,
+        "vertices": 44
       },
       "faces": [
         {
-          "area": 1210000.0,
-          "face": 9,
+          "area": 175000.0,
+          "face": 45,
           "normal": [
             0.0,
             -1.0,
             0.0
           ],
-          "vertices": 4
+          "vertices": 8
         },
         {
-          "area": 1210000.0,
-          "face": 15,
+          "area": 175000.0,
+          "face": 55,
           "normal": [
             0.0,
             1.0,
             0.0
           ],
-          "vertices": 4
+          "vertices": 8
         },
         {
-          "area": 22000.0,
-          "face": 21,
+          "area": 3500.0,
+          "face": 65,
           "normal": [
             0.0,
             0.0,
@@ -161,8 +421,8 @@
           "vertices": 4
         },
         {
-          "area": 22000.0,
-          "face": 27,
+          "area": 80500.0,
+          "face": 71,
           "normal": [
             1.0,
             0.0,
@@ -171,8 +431,48 @@
           "vertices": 4
         },
         {
-          "area": 22000.0,
-          "face": 33,
+          "area": 77000.0,
+          "face": 77,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 80500.0,
+          "face": 83,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3500.0,
+          "face": 89,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 84000.0,
+          "face": 95,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 84000.0,
+          "face": 101,
           "normal": [
             0.0,
             0.0,
@@ -181,8 +481,208 @@
           "vertices": 4
         },
         {
-          "area": 22000.0,
-          "face": 39,
+          "area": 84000.0,
+          "face": 107,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 54900.0,
+          "face": 113,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 54900.0,
+          "face": 119,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 76860.0,
+          "face": 125,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3500.0,
+          "face": 131,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 76860.0,
+          "face": 137,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3500.0,
+          "face": 143,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1196836.0,
+          "face": 149,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1196836.0,
+          "face": 155,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 8752.0,
+          "face": 161,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 8752.0,
+          "face": 167,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 8752.0,
+          "face": 173,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 8752.0,
+          "face": 179,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 3475.0,
+          "face": 185,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 3475.0,
+          "face": 193,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 500.0,
+          "face": 201,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1180.0,
+          "face": 207,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2500.0,
+          "face": 213,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 400.0,
+          "face": 219,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 2000.0,
+          "face": 225,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 780.0,
+          "face": 231,
           "normal": [
             -1.0,
             0.0,
@@ -194,7 +694,7 @@
       "host": 4,
       "level": 1,
       "type": 13,
-      "volume": 24200000.0
+      "volume": 25737188.0
     },
     "2": {
       "body": "wall_type",

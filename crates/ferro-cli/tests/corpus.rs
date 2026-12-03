@@ -178,5 +178,208 @@ fn oracle_quantities() {
     assert!(close(vol("7"), 2.0e9), "bar {}", vol("7"));
     assert!(close(vol("8"), 1.0e9), "cube {}", vol("8"));
     assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(8));
+
+    let f = fingerprint("intersect-faces.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // Imprints keep every volume. Two 1 m cubes overlapping at a corner:
+    // the three faces of each inside the other split in two (6 + 3).
+    for id in ["1", "2"] {
+        assert!(close(vol(id), 1.0e9), "corner {id} {}", vol(id));
+        assert_eq!(faces(id), 9, "corner {id}");
+    }
+    // 5 km out, a 1 × 1.4 × 2 m post through a 2 × 1 × 1 m bar: the bar's
+    // top, bottom, front and back split in three (6 + 8); the post's two
+    // pierced faces get the bar's section as a face of their own (6 + 2).
+    assert!(close(vol("3"), 2.0e9), "bar {}", vol("3"));
+    assert_eq!(faces("3"), 14, "bar");
+    assert!(close(vol("4"), 2.8e9), "post {}", vol("4"));
+    assert_eq!(faces("4"), 8, "post");
+
+    let f = fingerprint("chamfer-edges.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A 1 m cube less a 100 mm chamfer along one top edge (a 100 × 100 / 2
+    // prism 1 m long), one face more.
+    assert!(close(vol("1"), 1.0e9 - 5.0e6), "one edge {}", vol("1"));
+    assert_eq!(faces("1"), 7, "one edge");
+    // Two parallel top edges.
+    assert!(close(vol("2"), 1.0e9 - 1.0e7), "two edges {}", vol("2"));
+    assert_eq!(faces("2"), 8, "two edges");
+    // Rotated 30° 5 km out, 50 mm.
+    assert!(close(vol("3"), 1.0e9 - 1.25e6), "far {}", vol("3"));
+    assert_eq!(faces("3"), 7, "far");
+
+    let f = fingerprint("fillet-edges.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A faceted round of radius r along an edge of length L removes at
+    // least the exact round, r² (1 − π/4) L, and at most 1 % more (the
+    // facet preset); its facets are new faces.
+    let removed = |id: &str| 1.0e9 - vol(id);
+    let round = |r: f64, edges: f64| r * r * (1.0 - std::f64::consts::FRAC_PI_4) * 1000.0 * edges;
+    for (id, r, n) in [("1", 100.0, 1.0), ("2", 100.0, 2.0), ("3", 50.0, 1.0)] {
+        let exact = round(r, n);
+        assert!(
+            removed(id) >= exact - 1.0 && removed(id) <= exact * 1.01,
+            "fillet {id}: removed {} not within exact {exact} + 1 %",
+            removed(id)
+        );
+    }
+    assert!(
+        faces("1") > 7 && faces("3") > 7,
+        "{} {}",
+        faces("1"),
+        faces("3")
+    );
+    assert!(faces("2") > faces("1"));
+
+    let f = fingerprint("thicken-faces.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A 1 m cube with its top moved out 200 mm: 1 × 1 × 1.2 m, still six
+    // faces (the sides extend, ids kept).
+    assert!(close(vol("1"), 1.2e9), "top out {}", vol("1"));
+    // Top and front moved in 100 mm together: 1 × 0.9 × 0.9 m.
+    assert!(close(vol("2"), 0.81e9), "top and front in {}", vol("2"));
+    // Rotated 30° 5 km out, top and +x side out 250 mm: 1.25 × 1 × 1.25 m.
+    assert!(close(vol("3"), 1.5625e9), "far {}", vol("3"));
+    for id in ["1", "2", "3"] {
+        assert_eq!(faces(id), 6, "thicken {id}");
+    }
+
+    let f = fingerprint("follow-me.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    // The 1 m front face carried 2 m out and 2 m along, mitred: a square
+    // profile centred on its path sweeps area × centre line, 1e6 × 4000,
+    // united with the 1 m cube it starts on (ids 2 and 5 are the paths).
+    assert!(close(vol("1"), 5.0e9), "L path {}", vol("1"));
+    // Its own edge back along the cube: the sweep is the cube again.
+    assert!(close(vol("3"), 1.0e9), "own edge {}", vol("3"));
+    assert!(close(vol("4"), 5.0e9), "far {}", vol("4"));
+    // The same L drawn from its far end is followed from the face.
+    assert!(close(vol("6"), 5.0e9), "reversed curve {}", vol("6"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `worksets.json` by hand (ADR 0020): enable (Workset1 first, so default;
+/// levels on Shared Levels and Grids), assign the walls to Façade, hide
+/// Façade in one view, delete Temporary moving its floor to Workset1.
+#[test]
+fn oracle_worksets() {
+    let dir = tmp("oracle-worksets");
+    let f = fingerprint("worksets.json", &dir);
+    let els = f["elements"].as_object().expect("elements");
+    let is_type = |e: &Value| e["body"].as_str().is_some_and(|b| b.ends_with("_type"));
+    let of = |cat: &str| -> Vec<(&String, &Value)> {
+        els.iter().filter(|(_, e)| e["category"] == cat).collect()
+    };
+    let id_of = |name: &str| -> Value {
+        let (k, _) = of("worksets")
+            .into_iter()
+            .find(|(_, e)| e["name"] == name)
+            .unwrap_or_else(|| panic!("workset {name}"));
+        serde_json::json!(k.parse::<u64>().expect("id"))
+    };
+    let names: Vec<&str> = of("worksets")
+        .iter()
+        .map(|(_, e)| e["name"].as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(names.len(), 3, "Temporary is deleted: {names:?}");
+    let (ws1, shared, facade) = (
+        id_of("Workset1"),
+        id_of("Shared Levels and Grids"),
+        id_of("Façade"),
+    );
+    let settings = |id: &Value| els[&id.to_string()]["workset_settings"].clone();
+    assert_eq!(settings(&ws1)["is_default"], true);
+    assert_eq!(settings(&shared)["visible_by_default"], false);
+    assert_eq!(settings(&facade)["visible_by_default"], true);
+    let placed = |cat: &str| -> Vec<Value> {
+        of(cat)
+            .into_iter()
+            .filter(|(_, e)| !is_type(e))
+            .map(|(_, e)| e["workset"].clone())
+            .collect()
+    };
+    assert_eq!(placed("levels"), [shared.clone(), shared.clone()]);
+    assert_eq!(placed("walls"), [facade.clone(), facade.clone()]);
+    assert_eq!(placed("floors"), [ws1], "moved off the deleted workset");
+    for (_, t) in els.iter().filter(|(_, e)| is_type(e)) {
+        assert!(t.get("workset").is_none(), "types take a derived workset");
+    }
+    let views = of("views");
+    assert_eq!(views.len(), 1);
+    assert_eq!(
+        views[0].1["workset_visibility"],
+        serde_json::json!([{"workset": facade, "shown": false}]),
+        "the deleted workset's entry is gone"
+    );
+
+    let f = fingerprint("work_plane.json", &dir);
+    let named = |n: &str| {
+        f["elements"]
+            .as_object()
+            .and_then(|m| m.values().find(|e| e["name"] == n))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let wp = |n: &str| named(n)["work_plane"].clone();
+    let at = |v: &Value, i: usize| v[i].as_f64().unwrap_or(f64::NAN);
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
+    let id = |n: &str| {
+        f["elements"]
+            .as_object()
+            .and_then(|m| m.iter().find(|(_, e)| e["name"] == n))
+            .and_then(|(k, _)| k.parse::<u64>().ok())
+    };
+    // On L1 at 1200, then L1 raised to 3000 and the offset set to 600:
+    // z = 3600, still hosted by the level.
+    let l = wp("On level");
+    assert_eq!(l["host"]["kind"], "level");
+    assert!(near(at(&l["origin"], 2), 3600.0), "{l}");
+    // 300 off a y-normal reference plane moved 500 north, which is then
+    // deleted: free, kept at y = 800.
+    let r = wp("On RP");
+    assert_eq!(r["host"]["kind"], "free");
+    assert!(
+        near(at(&r["origin"], 1), 800.0) && near(at(&r["normal"], 1), 1.0),
+        "{r}"
+    );
+    // On the top of a 1 m box raised 200, which is then deleted: free at
+    // z = 1200.
+    let t = wp("On box top");
+    assert_eq!(t["host"]["kind"], "free");
+    assert!(
+        near(at(&t["origin"], 2), 1200.0) && near(at(&t["normal"], 2), 1.0),
+        "{t}"
+    );
+    // Through (0,0,0), (1000,0,500), (0,1000,0): x along the first edge,
+    // normal x × (0,1,0) = (-1, 0, 2) / √5.
+    let p = wp("Free tilted");
+    let s5 = 5f64.sqrt();
+    assert!(
+        near(at(&p["x_axis"], 0), 2.0 / s5) && near(at(&p["x_axis"], 2), 1.0 / s5),
+        "{p}"
+    );
+    assert!(
+        near(at(&p["normal"], 0), -1.0 / s5) && near(at(&p["normal"], 2), 2.0 / s5),
+        "{p}"
+    );
+    // 100 off the +x side of a box that stays and moves 500 east: still
+    // face-hosted (exact), x = 10000 + 100 + 500.
+    let k = wp("On kept box side");
+    assert_eq!(k["host"]["kind"], "face");
+    assert_eq!(k["host"]["element"].as_u64(), id("Kept box"));
+    assert_eq!(k["host"]["status"], "exact", "{k}");
+    assert!(
+        near(at(&k["origin"], 0), 10600.0) && near(at(&k["normal"], 0), 1.0),
+        "{k}"
+    );
+    // L1, two views, five work planes and the kept box (RP and box gone).
+    assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(9));
+    // Each view keeps its own work plane.
+    assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
+    assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
     let _ = std::fs::remove_dir_all(&dir);
 }

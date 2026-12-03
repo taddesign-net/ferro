@@ -1,0 +1,14 @@
+[
+  {"id": "a", "tool": "create_box", "args": {"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "L path"}},
+  {"id": "pa", "tool": "create_model_curve", "args": {"curves": [{"start": [500, 0, 500], "end": [500, -2000, 500]}, {"start": [500, -2000, 500], "end": [2500, -2000, 500]}]}},
+  {"tool": "follow_me", "args": {"element": {"$ref": "a.result.element"}, "face": 29, "path": {"curve": {"$ref": "pa.result.element"}}}},
+  {"id": "b", "tool": "create_box", "args": {"origin": ["6m", 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Own edge"}},
+  {"tool": "follow_me", "args": {"element": {"$ref": "b.result.element"}, "face": 29, "path": {"edges": [54]}}},
+  {"id": "c", "tool": "create_box", "args": {"origin": [5000000, 5000000, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Far rotated"}},
+  {"tool": "rotate_elements", "args": {"elements": [{"$ref": "c.result.element"}], "angle": 30, "center": [5000000, 5000000, 0]}},
+  {"id": "pc", "tool": "create_model_curve", "args": {"curves": [{"start": [5000433.012702, 5000250.0, 500], "end": [5001433.012702, 4998517.949192, 500]}, {"start": [5001433.012702, 4998517.949192, 500], "end": [5003165.063509, 4999517.949192, 500]}]}},
+  {"tool": "follow_me", "args": {"element": {"$ref": "c.result.element"}, "face": 29, "path": {"curve": {"$ref": "pc.result.element"}}}},
+  {"id": "d", "tool": "create_box", "args": {"origin": [12000, 0, 0], "width": "1m", "depth": "1m", "height": "1m", "name": "Curve drawn from the far end"}},
+  {"id": "pd", "tool": "create_model_curve", "args": {"curves": [{"start": [14500, -2000, 500], "end": [12500, -2000, 500]}, {"start": [12500, -2000, 500], "end": [12500, 0, 500]}]}},
+  {"tool": "follow_me", "args": {"element": {"$ref": "d.result.element"}, "face": 29, "path": {"curve": {"$ref": "pd.result.element"}}}}
+]

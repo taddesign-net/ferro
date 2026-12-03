@@ -32,7 +32,7 @@
   {"do": "screenshot", "name": "08-tool-ended-zoom-mid"},
   {"do": "wait_frames", "n": 60},
   {"do": "screenshot", "name": "09-tool-ended-settled"},
-  {"do": "assert", "undo_label": "", "element_count": 15},
+  {"do": "assert", "undo_label": "", "element_count": 17},
   {"do": "assert", "no_panic": true},
   {"do": "quit"}
  ]

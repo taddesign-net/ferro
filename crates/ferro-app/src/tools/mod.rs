@@ -10,6 +10,7 @@ use ferro_core::model::{keys, Document, ElementId, ParamValue};
 use ferro_core::ops::commands::*;
 use ferro_core::ops::form_commands::*;
 use ferro_core::ops::mirror_align_commands::*;
+use ferro_core::ops::solid_commands::FollowPath;
 use ferro_core::topo::{EdgeId, FaceId, VertexId};
 use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
@@ -19,14 +20,17 @@ mod arcs;
 mod axes;
 mod curves;
 mod draw_plane;
+mod edges;
 mod elements;
 pub mod family_edit;
+pub mod family_place;
 mod geometry;
 pub(crate) mod mep;
 mod method;
 mod shapes;
 mod solid;
 pub mod sub;
+pub mod work_plane;
 
 pub use axes::ViewAxes;
 pub use curves::CurveOptions;
@@ -100,6 +104,50 @@ impl crate::app::FerroApp {
         if self.axes.reset(view) {
             self.say("Axes reset to the model axes".to_string(), false);
         }
+    }
+
+    /// *Clear Work Plane* (ADR 0037 §5): the active view draws on its
+    /// level again (one `set_view`).
+    pub(crate) fn clear_work_plane(&mut self) {
+        if self.has_work_plane() {
+            self.edit_view(|c| c.settings.work_plane = Some(None));
+        }
+    }
+
+    /// Whether the active view has a work plane (*Clear* is available).
+    pub(crate) fn has_work_plane(&self) -> bool {
+        work_plane::active(self.session.doc(), self.active_view()).is_some()
+    }
+
+    /// Set Work Plane in the unsaved default 3D view (HQ 2026-12-03): one
+    /// undo step creates the work plane for `host` (or reuses a match),
+    /// creates the view "3D View" and sets its `work_plane`.
+    pub(crate) fn set_work_plane_host(
+        &mut self,
+        host: ferro_core::ops::work_plane_commands::WorkPlaneHostArgs,
+    ) -> bool {
+        let opened = self.session.begin_group("create_work_plane", self.ctx());
+        let found = work_plane::matching(self.session.doc(), &host).or_else(|| {
+            let args = serde_json::json!({ "host": host });
+            let cmd = AnyCommand::from_tool("create_work_plane", &args).ok()?;
+            self.run(cmd)
+                .then(|| work_plane::matching(self.session.doc(), &host))
+                .flatten()
+        });
+        let ok = found.is_some_and(|id| self.edit_view(|c| c.settings.work_plane = Some(Some(id))));
+        if opened {
+            if ok {
+                self.end_group();
+            } else {
+                self.session.cancel_group();
+            }
+        }
+        let doc = self.session.doc();
+        self.selection.retain(|id| {
+            !doc.get(*id)
+                .is_some_and(ferro_core::model::work_plane::is_work_plane)
+        });
+        ok
     }
 
     /// A click on the running tool's own button: start it again at its
@@ -181,6 +229,33 @@ impl crate::app::FerroApp {
         true
     }
 
+    /// Arm the Component tool with family type `t` (the Library panel's
+    /// hook): it places `t` until Esc.
+    // Called by app-ui's Library panel (m7/app-library-place).
+    #[allow(dead_code)]
+    pub(crate) fn place_family_type(&mut self, t: ElementId) {
+        self.tool_options.family_type = Some(t);
+        self.tool_options.family_width = None;
+        self.set_tool(ToolKind::FamilyPlace);
+    }
+
+    /// Space while placing a component turns it 90°; `true` when used.
+    pub(crate) fn space_rotates(&mut self) -> bool {
+        if self.tool.kind != ToolKind::FamilyPlace {
+            return false;
+        }
+        if family_place::wall_hosted(self.doc(), self.tool.opts.family_type) {
+            self.say(
+                "A wall-hosted component follows its wall: Space does not turn it.",
+                false,
+            );
+            return true;
+        }
+        family_place::rotate_quarter(&mut self.tool);
+        self.tool_options.family_rotation = self.tool.opts.family_rotation;
+        true
+    }
+
     /// Start tool `k` on its method `key`, without changing the method the
     /// tool remembers for its own button.
     pub(crate) fn set_tool_method(&mut self, k: ToolKind, key: &str) {
@@ -227,6 +302,11 @@ pub enum ToolKind {
     Intersect,
     /// Outer Shell (ADR 0030): the outer skin of a Form, or of two Forms united.
     OuterShell,
+    IntersectFaces,
+    ChamferEdges,
+    FilletEdges,
+    ThickenFaces,
+    FollowMe,
     /// Trim (SketchUp): subtract the second Form from the first and keep it.
     Trim,
     /// Split (SketchUp): two Forms into their differences and their overlap.
@@ -246,6 +326,8 @@ pub enum ToolKind {
     Beam,
     Grid,
     ReferencePlane,
+    /// Set Work Plane (ADR 0037 §5): the active view's work plane.
+    WorkPlane,
     Roof,
     Ceiling,
     Stair,
@@ -273,12 +355,13 @@ pub enum ToolKind {
     Conduit,
     FlexPipe,
     FlexDuct,
+    FamilyPlace,
 }
 
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 64] = [
+    pub const ALL: [ToolKind; 71] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -307,6 +390,11 @@ impl ToolKind {
         ToolKind::Unite,
         ToolKind::Intersect,
         ToolKind::OuterShell,
+        ToolKind::IntersectFaces,
+        ToolKind::ChamferEdges,
+        ToolKind::FilletEdges,
+        ToolKind::ThickenFaces,
+        ToolKind::FollowMe,
         ToolKind::Trim,
         ToolKind::Split,
         ToolKind::CutGeometry,
@@ -319,6 +407,7 @@ impl ToolKind {
         ToolKind::Beam,
         ToolKind::Grid,
         ToolKind::ReferencePlane,
+        ToolKind::WorkPlane,
         ToolKind::Roof,
         ToolKind::Ceiling,
         ToolKind::Stair,
@@ -343,6 +432,7 @@ impl ToolKind {
         ToolKind::Conduit,
         ToolKind::FlexPipe,
         ToolKind::FlexDuct,
+        ToolKind::FamilyPlace,
     ];
     /// Tools that draw a chain of clicked points, or run drawing methods
     /// (Backspace steps back, an empty Enter finishes).
@@ -387,6 +477,7 @@ impl ToolKind {
                 | ToolKind::OuterShell
                 | ToolKind::Trim
                 | ToolKind::Split
+                | ToolKind::IntersectFaces
                 | ToolKind::CutGeometry
                 | ToolKind::JoinGeometry
                 | ToolKind::UnjoinGeometry
@@ -430,6 +521,11 @@ impl ToolKind {
             ToolKind::Unite => "Unite",
             ToolKind::Intersect => "Intersect",
             ToolKind::OuterShell => "Outer Shell",
+            ToolKind::IntersectFaces => "Intersect Faces",
+            ToolKind::ChamferEdges => "Chamfer Edges",
+            ToolKind::FilletEdges => "Fillet Edges",
+            ToolKind::ThickenFaces => "Thicken Faces",
+            ToolKind::FollowMe => "Follow Me",
             ToolKind::Trim => "Trim",
             ToolKind::Split => "Split",
             ToolKind::CutGeometry => "Cut (keep cutter)",
@@ -442,6 +538,7 @@ impl ToolKind {
             ToolKind::Beam => "Beam",
             ToolKind::Grid => "Grid",
             ToolKind::ReferencePlane => "Reference Plane",
+            ToolKind::WorkPlane => "Set",
             ToolKind::Roof => "Roof",
             ToolKind::Ceiling => "Ceiling",
             ToolKind::Stair => "Stair",
@@ -466,6 +563,7 @@ impl ToolKind {
             ToolKind::Conduit => "Conduit",
             ToolKind::FlexPipe => "Flex Pipe",
             ToolKind::FlexDuct => "Flex Duct",
+            ToolKind::FamilyPlace => "Component",
         }
     }
 }
@@ -602,6 +700,13 @@ pub struct ToolOptions {
     pub curve: CurveOptions,
     /// The MEP tools' values, by [`MepTool::index`].
     pub mep: [MepOptions; 6],
+    /// The family type the Component tool places (armed from the library).
+    pub family_type: Option<ElementId>,
+    /// The Component tool's rotation about Z, radians (Space adds 90°).
+    pub family_rotation: f64,
+    /// The width of the type the Component tool places, mm (typed; `None`
+    /// = the armed type).
+    pub family_width: Option<f64>,
 }
 
 impl Default for ToolOptions {
@@ -623,6 +728,9 @@ impl Default for ToolOptions {
             mirror_draw: false,
             curve: CurveOptions::default(),
             mep: mep::default_options(),
+            family_type: None,
+            family_rotation: 0.0,
+            family_width: None,
         }
     }
 }
@@ -683,6 +791,7 @@ impl ToolKind {
                 | ToolKind::Circle
                 | ToolKind::Polygon
                 | ToolKind::PushPull
+                | ToolKind::ThickenFaces
                 | ToolKind::Offset
                 | ToolKind::Freehand
                 | ToolKind::Tape
@@ -704,6 +813,8 @@ impl ToolKind {
         self == ToolKind::Select
             || self.stays_active()
             || MepTool::of(self).is_some()
+            || self == ToolKind::FamilyPlace
+            || self == ToolKind::WorkPlane
             || (opts.contains(&ToolOption::Chain) && o.chain)
             || (opts.contains(&ToolOption::Multiple) && o.multiple)
     }
@@ -820,12 +931,27 @@ pub struct ToolState {
     poly: Vec<Point3>,
     drag: Option<PushPullDrag>,
     offset: Option<OffsetPick>,
+    /// The Form and its edges picked by Chamfer Edges.
+    edge_pick: Option<(ElementId, Vec<EdgeId>)>,
+    /// The Form and its faces picked by Thicken Faces, and the last face's point and normal.
+    face_pick: Option<(ElementId, Vec<FaceId>)>,
+    /// Follow Me: the flat face (profile) picked first.
+    follow_face: Option<(ElementId, FaceId)>,
+    face_ref: Option<(Point3, UnitVec3)>,
     move_base: Option<Point3>,
     move_elems: Vec<ElementId>,
     pivot: Option<Point3>,
     reference: Option<Point3>,
     /// Last push / pull distance (double-click repeats it, as in SketchUp).
     pub last_push: Option<f64>,
+    /// The active view element: view-scope text notes belong to it
+    /// (`None`: the in-memory default 3D view).
+    pub view: Option<ElementId>,
+    /// Set Work Plane has set the work plane: the tool ends next frame.
+    pub work_plane_set: bool,
+    /// Set Work Plane picked this host in the unsaved default 3D view: the
+    /// app creates the view with it next frame ([`FerroApp::set_work_plane_host`]).
+    pub work_plane_pending: Option<ferro_core::ops::work_plane_commands::WorkPlaneHostArgs>,
     /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
     /// toggles it, as in SketchUp.
     pub new_start: bool,
@@ -1130,6 +1256,10 @@ impl ToolState {
             poly: Vec::new(),
             drag: None,
             offset: None,
+            edge_pick: None,
+            face_pick: None,
+            follow_face: None,
+            face_ref: None,
             move_base: None,
             move_elems: Vec::new(),
             pivot: None,
@@ -1164,6 +1294,9 @@ impl ToolState {
             shift_face: None,
             amend: None,
             amend_depth: None,
+            view: None,
+            work_plane_set: false,
+            work_plane_pending: None,
         }
     }
 
@@ -1307,6 +1440,9 @@ impl ToolState {
             || !self.poly.is_empty()
             || self.drag.is_some()
             || self.offset.is_some()
+            || self.edge_pick.is_some()
+            || self.face_pick.is_some()
+            || self.follow_face.is_some()
             || self.move_base.is_some()
             || self.pivot.is_some()
             || self.solid_target.is_some()
@@ -1369,6 +1505,17 @@ impl ToolState {
                     }
                 }
             }
+            ToolKind::ChamferEdges | ToolKind::FilletEdges => {
+                v.extend(edges::marks(ctx, self.edge_pick.as_ref()))
+            }
+            ToolKind::ThickenFaces => v.extend(edges::face_marks(ctx, self.face_pick.as_ref())),
+            ToolKind::FollowMe => match self.follow_face {
+                None => v.extend(edges::face_marks(ctx, None)),
+                Some((e, f)) => {
+                    v.push((RefMark::Face(e, f), true));
+                    v.extend(edges::marks(ctx, self.edge_pick.as_ref()));
+                }
+            },
             ToolKind::Mirror => {
                 if let Some((a, b, _)) = self.mirror_set {
                     v.push((RefMark::Edge(a, b), true));
@@ -1402,7 +1549,7 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let (last, new_start) = (self.last_push, self.new_start);
+        let (last, new_start, view) = (self.last_push, self.new_start, self.view);
         let (ctrl_down, ctrl_toggled) = (self.ctrl_down, self.ctrl_toggled);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
@@ -1410,6 +1557,7 @@ impl ToolState {
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.new_start = new_start;
+        self.view = view;
         self.ctrl_down = ctrl_down;
         self.ctrl_toggled = ctrl_toggled;
         self.opts = opts;
@@ -1681,6 +1829,99 @@ impl ToolState {
         }
     }
 
+    /// Thicken Faces' dragged distance along the last picked face's normal, mm; `None` under 1 mm.
+    fn thicken_distance(&self, ctx: &ToolCtx) -> Option<f64> {
+        let (start, normal) = self.face_ref?;
+        distance_along(start, normal, ctx.snap, &ctx.ray)
+            .map(f64::round)
+            .filter(|d| d.abs() >= 1.0)
+    }
+
+    /// Follow Me's path: the picked edges, else the model curve under the cursor.
+    fn follow_path(&self, ctx: &ToolCtx) -> Option<FollowPath> {
+        let (element, _) = self.follow_face?;
+        match &self.edge_pick {
+            Some((e, edges)) if *e == element => Some(FollowPath::Edges {
+                edges: edges.clone(),
+            }),
+            _ => ctx
+                .snap
+                .and_then(|s| s.element)
+                .filter(|c| edges::is_model_curve(ctx, *c))
+                .map(|curve| FollowPath::Curve { curve }),
+        }
+    }
+
+    /// Follow Me's click: the profile face first, then a model curve (sweeps
+    /// at once) or path edges of the same Form (a face adds its edges).
+    fn follow_click(&mut self, ctx: &ToolCtx, s: &SnapResult) -> ToolEvent {
+        let Some(e) = s.element else {
+            return ToolEvent::None;
+        };
+        let Some((element, face)) = self.follow_face else {
+            return match s
+                .face
+                .filter(|f| is_form(ctx.doc, e) && edges::is_flat(ctx, e, *f))
+            {
+                Some(f) => {
+                    self.follow_face = Some((e, f));
+                    self.edge_pick = None;
+                    ToolEvent::None
+                }
+                None if is_form(ctx.doc, e) => {
+                    ToolEvent::Message("Follow Me sweeps a flat face; pick a flat one".into())
+                }
+                None => ToolEvent::None,
+            };
+        };
+        if edges::is_model_curve(ctx, e) {
+            self.follow_face = None;
+            self.edge_pick = None;
+            return ToolEvent::Commit(edges::follow_me(
+                element,
+                face,
+                FollowPath::Curve { curve: e },
+            ));
+        }
+        if e != element {
+            return ToolEvent::Message(
+                "The path is edges of the same Form or a model curve".into(),
+            );
+        }
+        let picks = match pick_sub(ctx.doc, e, s) {
+            Some(p @ SubPick::Edge(_)) => edges::expanded(ctx, e, &[p]),
+            _ => Vec::new(),
+        };
+        edges::toggle(&mut self.edge_pick, e, &picks);
+        ToolEvent::None
+    }
+
+    /// Follow Me with the picked path edges; `None` event if there are none.
+    fn follow_commit(&mut self) -> ToolEvent {
+        let (Some((element, face)), Some((e, edges))) = (self.follow_face, self.edge_pick.clone())
+        else {
+            return ToolEvent::None;
+        };
+        if e != element {
+            return ToolEvent::None;
+        }
+        self.follow_face = None;
+        self.edge_pick = None;
+        ToolEvent::Commit(edges::follow_me(element, face, FollowPath::Edges { edges }))
+    }
+
+    /// Thicken Faces' click after the pick: commit the dragged distance (nothing under 1 mm).
+    fn thicken_commit(&mut self, ctx: &ToolCtx) -> ToolEvent {
+        let Some(d) = self.thicken_distance(ctx) else {
+            return ToolEvent::None;
+        };
+        let Some((element, faces)) = self.face_pick.take() else {
+            return ToolEvent::None;
+        };
+        self.face_ref = None;
+        ToolEvent::Commit(edges::thicken(element, faces, d))
+    }
+
     fn pp_distance(&self, ctx: &ToolCtx) -> Option<f64> {
         let d = self.drag.as_ref()?;
         distance_along(d.start, d.normal, ctx.snap, &ctx.ray)
@@ -1908,6 +2149,16 @@ impl ToolState {
                     }
                     .into()
                 })
+            }
+            ToolKind::ThickenFaces => {
+                let (element, faces) = self.face_pick.clone()?;
+                let d = self.thicken_distance(ctx)?;
+                Some(edges::thicken(element, faces, d))
+            }
+            ToolKind::FollowMe => {
+                let (element, face) = self.follow_face?;
+                let path = self.follow_path(ctx)?;
+                Some(edges::follow_me(element, face, path))
             }
             ToolKind::Offset => {
                 let o = self.offset.as_ref()?;
@@ -2143,13 +2394,17 @@ impl ToolState {
         match self.kind {
             ToolKind::Rectangle if self.rotated() => "Length",
             ToolKind::Rectangle => "Dimensions",
-            ToolKind::Circle => "Radius",
+            ToolKind::Circle | ToolKind::FilletEdges => "Radius",
             ToolKind::Polygon if self.regular().is_some() => "Radius",
             ToolKind::Tape => "Length",
             ToolKind::Section => "Depth",
             k if curves::value_label(k).is_some() => curves::value_label(k).unwrap_or("Value"),
             k if k.is_chain() => "Length",
-            ToolKind::PushPull | ToolKind::Move | ToolKind::Offset => "Distance",
+            ToolKind::PushPull
+            | ToolKind::Move
+            | ToolKind::Offset
+            | ToolKind::ChamferEdges
+            | ToolKind::ThickenFaces => "Distance",
             ToolKind::Rotate | ToolKind::Protractor => "Angle",
             ToolKind::Scale => "Scale",
             ToolKind::Mirror => "Angle",
@@ -2234,6 +2489,17 @@ impl ToolState {
             ToolKind::Trim => "Click the Form to cut with: it is subtracted and kept.",
             ToolKind::Split if self.solid_target.is_none() => "Click the first Form (the overlap takes its category and material).",
             ToolKind::Split => "Click the other Form: each keeps what the other does not cover, and the overlap becomes a new Form.",
+            ToolKind::IntersectFaces if self.solid_target.is_none() => "Click the first Form.",
+            ToolKind::IntersectFaces => "Click the other Form: the lines where their faces cross are imprinted on both; no volume changes.",
+            ToolKind::ChamferEdges if self.edge_pick.is_none() => "Click the edges to chamfer (a face picks all its edges); click one again to drop it.",
+            ToolKind::ChamferEdges => "Type the chamfer distance and press Enter, or click more edges.",
+            ToolKind::FilletEdges if self.edge_pick.is_none() => "Click the edges to round (a face picks all its edges); click one again to drop it.",
+            ToolKind::FilletEdges => "Type the fillet radius and press Enter, or click more edges.",
+            ToolKind::ThickenFaces if self.face_pick.is_none() => "Click a face of a Form to thicken; Shift+click adds or drops more faces.",
+            ToolKind::ThickenFaces => "Move along the face to set the distance (out or in), click, or type it and press Enter. Shift+click adds or drops a face.",
+            ToolKind::FollowMe if self.follow_face.is_none() => "Click the flat face of a Form to sweep.",
+            ToolKind::FollowMe if self.edge_pick.is_none() => "Click a model curve to follow, or click the path edges of the same Form (click one again to drop it).",
+            ToolKind::FollowMe => "Click more path edges, then press Enter or click empty space to sweep.",
             ToolKind::OuterShell if self.solid_target.is_none() => "Click the Form to keep (the target): its outer skin is kept, inner voids and what is inside them go.",
             ToolKind::OuterShell => "Click another Form to unite into one outer shell (it is deleted), or click the target again or press Enter to clean it alone.",
             ToolKind::CutGeometry if self.solid_target.is_none() => "Click the element to cut (a wall, floor or Form).",
@@ -2406,6 +2672,12 @@ impl ToolState {
         if self.kind.has_methods() {
             return self.method_click(ctx);
         }
+        if self.kind == ToolKind::ThickenFaces && self.face_pick.is_some() && !shift {
+            return self.thicken_commit(ctx);
+        }
+        if self.kind == ToolKind::FollowMe && ctx.snap.and_then(|s| s.element).is_none() {
+            return self.follow_commit();
+        }
         let Some(s) = ctx.snap else {
             return ToolEvent::None;
         };
@@ -2420,6 +2692,35 @@ impl ToolState {
                 Some(e) => ToolEvent::Commit(DeleteElements { elements: vec![e] }.into()),
                 None => ToolEvent::None,
             },
+            ToolKind::ThickenFaces => {
+                let hit = s
+                    .element
+                    .filter(|e| is_form(ctx.doc, *e))
+                    .zip(s.face)
+                    .zip(s.normal);
+                if let Some(((e, f), n)) = hit {
+                    edges::toggle(&mut self.face_pick, e, &[f]);
+                    self.face_ref = self.face_pick.is_some().then_some((s.point, n));
+                }
+                ToolEvent::None
+            }
+            ToolKind::FollowMe => self.follow_click(ctx, &s),
+            ToolKind::ChamferEdges | ToolKind::FilletEdges => {
+                if let Some(e) = s.element.filter(|e| is_form(ctx.doc, *e)) {
+                    let picks = match pick_sub(ctx.doc, e, &s) {
+                        Some(p @ SubPick::Edge(_)) => edges::expanded(ctx, e, &[p]),
+                        Some(SubPick::Face(f)) => ctx
+                            .doc
+                            .get(e)
+                            .and_then(|x| x.geometry())
+                            .map(|b| sub::face_edges(b, f))
+                            .unwrap_or_default(),
+                        _ => Vec::new(),
+                    };
+                    edges::toggle(&mut self.edge_pick, e, &picks);
+                }
+                ToolEvent::None
+            }
             ToolKind::OuterShell => {
                 let Some(e) = s.element else {
                     return ToolEvent::None;
@@ -2438,6 +2739,7 @@ impl ToolState {
             | ToolKind::Intersect
             | ToolKind::Trim
             | ToolKind::Split
+            | ToolKind::IntersectFaces
             | ToolKind::CutGeometry) => {
                 let Some(e) = s.element else {
                     return ToolEvent::None;
@@ -3130,6 +3432,12 @@ impl ToolState {
         if text.trim().is_empty() && self.awaiting_confirm() {
             return Ok(self.confirm(ctx));
         }
+        if self.kind == ToolKind::FollowMe && text.trim().is_empty() {
+            return match self.follow_commit() {
+                ToolEvent::None => Err("click the path edges or a model curve first".into()),
+                ev => Ok(ev),
+            };
+        }
         if self.kind == ToolKind::OuterShell && text.trim().is_empty() {
             if let Some(t) = self.solid_target.take() {
                 return Ok(ToolEvent::Commit(outer_shell_command(t, None)));
@@ -3369,6 +3677,17 @@ impl ToolState {
                     .into(),
                 ))
             }
+            ToolKind::ThickenFaces => {
+                let (element, faces) = self.face_pick.take().ok_or("click a face first")?;
+                self.face_ref = None;
+                Ok(ToolEvent::Commit(edges::thicken(element, faces, vals[0])))
+            }
+            k @ (ToolKind::ChamferEdges | ToolKind::FilletEdges) => {
+                let (element, edges) = self.edge_pick.take().ok_or("click the edges first")?;
+                Ok(ToolEvent::Commit(edges::command(
+                    k, element, edges, vals[0],
+                )))
+            }
             ToolKind::Offset => {
                 let o = self.offset.take().ok_or("click a face first")?;
                 Ok(ToolEvent::Commit(
@@ -3472,3 +3791,5 @@ mod mep_tests;
 mod method_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod work_plane_ux_tests;

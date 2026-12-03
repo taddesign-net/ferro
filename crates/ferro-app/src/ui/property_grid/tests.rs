@@ -823,3 +823,49 @@ fn base_constraint_lists_the_levels_and_moves_the_wall_in_one_step() {
         "one undo step"
     );
 }
+
+/// A door and a window placed by `create_opening` both show *Flip Facing*
+/// and *Flip Hand* as checkboxes edited through `set_family_instance`;
+/// ticking *Flip Hand* is one undo step that flips the instance's hand.
+#[test]
+fn property_grid_door_and_window_flip_rows_are_checkboxes() {
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let l1 = id(&exec(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    ));
+    let wall = id(&exec(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 0.0, 0.0), "end": p(6000.0, 0.0, 0.0), "level": l1, "height": 3000}),
+    ));
+    for (kind, at) in [("door", 1500), ("window", 4000)] {
+        let e = id(&exec(
+            &mut s,
+            "create_opening",
+            json!({"wall": wall, "kind": kind, "position": at}),
+        ));
+        let el = s.doc().get(e).expect("placed").clone();
+        let rows = super::rows(s.doc(), &el);
+        for label in ["Flip Facing", "Flip Hand"] {
+            let r = rows
+                .iter()
+                .find(|r| r.label == label)
+                .unwrap_or_else(|| panic!("{kind}: no {label} row"));
+            assert_eq!(r.kind, RowValue::Bool, "{kind} {label}");
+            assert_eq!(r.value, json!(false), "{kind} {label}");
+            assert_eq!(r.command, "set_family_instance", "{kind} {label}");
+        }
+        let hand = rows.iter().find(|r| r.label == "Flip Hand").expect("row");
+        let cmd = hand.command_for(json!(true)).expect("command");
+        let steps = s.undo_depth();
+        s.execute(cmd, &ExecContext::user()).expect("flip hand");
+        assert_eq!(s.undo_depth(), steps + 1, "{kind}: one undo step");
+        let flipped = match &s.doc().get(e).expect("still there").body {
+            ElementBody::FamilyInstance(fi) => (fi.flip_hand, fi.flip_facing),
+            b => panic!("{kind}: {b:?}"),
+        };
+        assert_eq!(flipped, (true, false), "{kind}: hand flipped, facing kept");
+    }
+}

@@ -32,6 +32,9 @@ const SELECT_TINT: f32 = 0.3;
 const EMPHASIS_TINT: f32 = 0.55;
 /// Section cut lines.
 pub const CUT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+/// Layer boundary lines inside a cut (medium and fine detail): lighter than
+/// the cut outline.
+pub const CUT_LAYER: [f32; 4] = [0.25, 0.25, 0.28, 0.8];
 /// Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 pub const DEMOLISHED: [f32; 4] = [0.86, 0.32, 0.26, 0.35];
 pub const DEMOLISHED_EDGE: [f32; 4] = [0.70, 0.12, 0.08, 1.0];
@@ -66,6 +69,8 @@ struct Chunk {
     /// Ghost opacity bits (`f32::to_bits`), if ghosted.
     ghost: Option<u32>,
     revealed: bool,
+    /// Display colour bits replacing the element's own, if any.
+    tint: Option<[u32; 4]>,
     tris: Vec<Vertex>,
     lines: Vec<Vertex>,
 }
@@ -82,11 +87,12 @@ struct ListKey {
     voids: Vec<ElementId>,
     ghost: Vec<(ElementId, u32)>,
     revealed: Vec<ElementId>,
+    tint: Vec<(ElementId, [u32; 4])>,
 }
 
 /// What the cut lines were built for: scene revision, origin, hidden,
-/// plane and box bits.
-type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>);
+/// plane and box bits, layer lines on.
+type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>, bool);
 
 #[derive(Default)]
 pub struct SceneCache {
@@ -116,6 +122,9 @@ pub struct SceneCache {
     pub section: Option<(Point3, UnitVec3)>,
     /// Section box (Revit): only what is inside is drawn. View state only.
     pub section_box: Option<BoundingBox3>,
+    /// Draw layer boundary lines in cuts (the view's detail level is medium
+    /// or fine; coarse cuts show the outline only). View state only.
+    pub layers_in_cut: bool,
     /// Where the section plane and box cut faces (drawn over everything else).
     pub cut: Vec<Vertex>,
     /// Chunks rebuilt by the last `update` (for tests and diagnostics).
@@ -131,6 +140,18 @@ pub struct SceneCache {
     /// Hidden elements drawn magenta while Reveal Hidden Elements is on
     /// (ADR 0021 §5). View state.
     pub revealed: HashSet<ElementId>,
+    /// Display colours replacing elements' own (worksharing display
+    /// *Worksets*, ADR 0020 §2.8). View state only.
+    pub tint: HashMap<ElementId, [f32; 4]>,
+    /// Closed worksets (per user, ADR 0020 §2.7): their elements are left
+    /// out of every view and of picking. App state, set by the Worksets
+    /// dialog.
+    pub closed_worksets: HashSet<ElementId>,
+    /// Glyph atlas key last sent to the renderer for scene text.
+    pub text_atlas: Option<u64>,
+    /// Open views (`None` = the default 3D view) showing their work plane
+    /// grid (*Show Work Plane*, ADR 0037 §1). View state, not saved.
+    pub show_work_plane: HashSet<Option<ElementId>>,
     /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
     pub emphasis: HashSet<ElementId>,
 }
@@ -183,6 +204,12 @@ impl SceneCache {
                 v
             },
             revealed: sorted(&self.revealed),
+            tint: {
+                let mut v: Vec<(ElementId, [u32; 4])> =
+                    self.tint.iter().map(|(k, c)| (*k, bits(*c))).collect();
+                v.sort();
+                v
+            },
         };
         if self.list_key.as_ref() == Some(&key) {
             return;
@@ -206,6 +233,7 @@ impl SceneCache {
                 .get(&r.element)
                 .map(|a| a.clamp(0.0, 1.0).to_bits());
             let revealed = self.revealed.contains(&r.element);
+            let tint = self.tint.get(&r.element).copied();
             let fresh = self.chunks.get(&r.element).is_some_and(|c| {
                 c.revision == r.revision
                     && c.selected == selected
@@ -214,6 +242,7 @@ impl SceneCache {
                     && c.void == void
                     && c.ghost == ghost
                     && c.revealed == revealed
+                    && c.tint == tint.map(bits)
             });
             if !fresh {
                 if let Some(m) = scene.shared_mesh(r.mesh) {
@@ -229,6 +258,7 @@ impl SceneCache {
                             void,
                             ghost.map(f32::from_bits),
                             revealed,
+                            tint,
                         ),
                     );
                     self.rebuilt += 1;
@@ -275,7 +305,13 @@ impl SceneCache {
             })
             .map(f64::to_bits)
             .collect();
-        let key = (self.scene.revision(), style.0, hidden.to_vec(), bits);
+        let key = (
+            self.scene.revision(),
+            style.0,
+            hidden.to_vec(),
+            bits,
+            self.layers_in_cut,
+        );
         if self.cut_key.as_ref() == Some(&key) {
             return;
         }
@@ -300,6 +336,23 @@ impl SceneCache {
                 if let Some((a, b)) = clip_to_kept(a, b, &others) {
                     self.cut.push(line_vertex(rel(a), CUT));
                     self.cut.push(line_vertex(rel(b), CUT));
+                }
+            }
+            if self.layers_in_cut {
+                let others: Vec<(Point3, UnitVec3)> = planes
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != k)
+                    .map(|(_, q)| *q)
+                    .collect();
+                for (a, b) in self
+                    .scene
+                    .layer_segments(*p, *n, |e| self.hidden.contains(&e))
+                {
+                    if let Some((a, b)) = clip_to_kept(a, b, &others) {
+                        self.cut.push(line_vertex(rel(a), CUT_LAYER));
+                        self.cut.push(line_vertex(rel(b), CUT_LAYER));
+                    }
                 }
             }
         }
@@ -375,6 +428,11 @@ pub fn wide_lines(
 
 /// Vertices of one element: faces (unless wireframe) and visible edges,
 /// camera-relative to `origin` (D-05).
+/// A colour's bits, for cache keys.
+fn bits(c: [f32; 4]) -> [u32; 4] {
+    c.map(f32::to_bits)
+}
+
 #[allow(clippy::too_many_arguments)] // one flag per look; a struct would only rename them
 fn chunk(
     r: &DrawRecord,
@@ -386,6 +444,7 @@ fn chunk(
     void: bool,
     ghost: Option<f32>,
     revealed: bool,
+    tint: Option<[f32; 4]>,
 ) -> Chunk {
     // Local → camera-relative: add the record's offset, subtract the origin.
     let shift = r.offset - (origin - Point3::ORIGIN);
@@ -397,6 +456,7 @@ fn chunk(
         phase,
         Some(PhaseStatus::Demolished | PhaseStatus::Temporary)
     );
+    let own = tint.unwrap_or(r.color);
     let c = match phase {
         _ if revealed => REVEALED,
         _ if void => VOID,
@@ -405,13 +465,13 @@ fn chunk(
             let g = EXISTING_GREY;
             let k = 0.25;
             [
-                r.color[0] * k + g[0] * (1.0 - k),
-                r.color[1] * k + g[1] * (1.0 - k),
-                r.color[2] * k + g[2] * (1.0 - k),
-                r.color[3],
+                own[0] * k + g[0] * (1.0 - k),
+                own[1] * k + g[1] * (1.0 - k),
+                own[2] * k + g[2] * (1.0 - k),
+                own[3],
             ]
         }
-        _ => r.color,
+        _ => own,
     };
     let color = if selected {
         let k = if emphasis { EMPHASIS_TINT } else { SELECT_TINT };
@@ -497,6 +557,7 @@ fn chunk(
         void,
         ghost: ghost.map(f32::to_bits),
         revealed,
+        tint: tint.map(bits),
         tris,
         lines,
     }
@@ -593,6 +654,48 @@ pub fn guide_vertex(pos: [f32; 3], color: [f32; 4]) -> Vertex {
         normal: [-1.0, 0.0, 0.0],
         color,
     }
+}
+
+/// Colour of the work plane grid: light, so the model reads over it.
+pub const WORK_PLANE_GRID: [f32; 4] = [0.35, 0.50, 0.85, 0.35];
+
+/// The *Show Work Plane* grid of `plane` for this frame, relative to
+/// `fc.origin`: lines over what the view's corners and centre see, pushed
+/// behind the model like the ground grid; overlay lines only, so never
+/// picked or snapped.
+pub fn work_plane_lines(
+    plane: &ferro_core::geom::Plane,
+    fc: &crate::camera::FrameCamera,
+    far: f64,
+) -> Vec<Vertex> {
+    let [x, y, w, h] = fc.rect;
+    let rays: Vec<(Point3, UnitVec3)> = [
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+        [x + w * 0.5, y + h * 0.5],
+    ]
+    .into_iter()
+    .map(|p| {
+        let r = fc.ray(p);
+        (r.origin, r.dir)
+    })
+    .collect();
+    let region = ferro_scene::work_plane::visible_region(plane, &rays, far);
+    let rel = |p: Point3| {
+        let v = p - fc.origin;
+        [v.x as f32, v.y as f32, v.z as f32]
+    };
+    ferro_scene::work_plane::plane_grid(plane, &region)
+        .into_iter()
+        .flat_map(|[a, b]| {
+            [
+                guide_vertex(rel(a), WORK_PLANE_GRID),
+                guide_vertex(rel(b), WORK_PLANE_GRID),
+            ]
+        })
+        .collect()
 }
 
 /// Grid (major every 5 cells) in the XY plane of `frame` (the active
@@ -720,6 +823,74 @@ mod tests {
             ids.push(serde_json::from_value(out["element"].clone()).unwrap());
         }
         (s, ids)
+    }
+
+    #[test]
+    fn scene_tint_recolours_only_the_tinted_element_and_clears() {
+        let (s, ids) = boxes(2);
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let own: Vec<[f32; 4]> = c.tris.iter().map(|v| v.color).collect();
+        let red = [0.9, 0.1, 0.1, 1.0];
+        c.tint.insert(ids[0], red);
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.rebuilt, 1, "only the tinted chunk");
+        let first = c.chunks[&ids[0]].tris.len();
+        assert!(first > 0);
+        assert!(c.chunks[&ids[0]].tris.iter().all(|v| v.color == red));
+        assert!(c.chunks[&ids[1]].tris.iter().all(|v| v.color != red));
+        c.tint.clear();
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.tris.iter().map(|v| v.color).collect::<Vec<_>>(), own);
+    }
+
+    #[test]
+    fn scene_cut_shows_wall_layers_at_medium_and_one_outline_at_coarse() {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let mut run = |tool: &str, args: serde_json::Value| -> serde_json::Value {
+            let out = s
+                .execute(
+                    AnyCommand::from_tool(tool, &args).unwrap(),
+                    &ExecContext::user(),
+                )
+                .unwrap()
+                .output;
+            out["element"].clone()
+        };
+        let l = run("create_level", json!({"name": "L", "elevation": 0}));
+        let t = run(
+            "create_wall_type",
+            json!({"name": "Ext 300", "layers": [
+                {"function": "finish", "thickness": 20},
+                {"function": "structure", "thickness": 260},
+                {"function": "finish", "thickness": 20}]}),
+        );
+        run(
+            "create_wall",
+            json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000,
+                   "level": l, "wall_type": t}),
+        );
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.section = Some((Point3::new(0.0, 0.0, 1200.0), UnitVec3::Z));
+        let layer_lines =
+            |c: &SceneCache| c.cut.iter().filter(|v| v.color == CUT_LAYER).count() / 2;
+        // Coarse: the outline only.
+        c.layers_in_cut = false;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let outline = c.cut.len();
+        assert!(outline > 0);
+        assert_eq!(layer_lines(&c), 0);
+        // Medium: the outline and the two layer boundaries.
+        c.layers_in_cut = true;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(layer_lines(&c), 2);
+        assert_eq!(c.cut.len(), outline + 4);
+        // Back to coarse: rebuilt without them.
+        c.layers_in_cut = false;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.cut.len(), outline);
     }
 
     #[test]
@@ -903,6 +1074,21 @@ mod tests {
     fn test_camera() -> crate::camera::FrameCamera {
         let cam = crate::camera::OrbitCamera::default();
         crate::camera::FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0])
+    }
+
+    #[test]
+    fn work_plane_lines_lie_on_the_plane_behind_the_model() {
+        let fc = test_camera();
+        let plane = ferro_core::geom::Plane::horizontal(1200.0);
+        let v = work_plane_lines(&plane, &fc, 1e6);
+        assert!(!v.is_empty() && v.len().is_multiple_of(2));
+        for x in &v {
+            let z = f64::from(x.pos[2]) + fc.origin.z;
+            assert!((z - 1200.0).abs() < 1e-2, "{z}");
+            // Guide lines: pushed behind faces like the ground grid.
+            assert_eq!(x.normal, [-1.0, 0.0, 0.0]);
+            assert_eq!(x.color, WORK_PLANE_GRID);
+        }
     }
 
     #[test]

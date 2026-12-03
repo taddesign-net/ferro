@@ -13,6 +13,7 @@ members = [
     "crates/ferro-app",
     "crates/ferro-kernel",
     "crates/ferro-services",
+    "crates/ferro-worksharing",
 ]
 
 [workspace.package]
@@ -24,6 +25,11 @@ repository = "https://github.com/ktsdatpham/ferro"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# Backtraces keep file:line; full DWARF made the macOS debug objects
+# (debug/deps/*.rcgu.o) most of each target dir.
+[profile.dev]
+debug = "line-tables-only"
 
 # solidcore's kernel crate is ~1.1 M lines (ADR 0007): without debug info its dev build
 # needs far less memory (rustc peaked at ~5 GB with it on the spike machine).

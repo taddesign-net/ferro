@@ -44,10 +44,14 @@
 
 mod color;
 mod edges;
+mod layers;
 mod section;
 
 pub mod annotation;
+pub mod crop;
 pub mod datum;
+pub mod work_plane;
+pub mod workset;
 
 pub use color::element_color;
 pub use edges::visible_edges;

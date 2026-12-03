@@ -26,6 +26,7 @@ mod session;
 pub mod solid_commands;
 mod transaction;
 pub mod view_commands;
+pub mod work_plane_commands;
 pub mod workset_commands;
 
 pub mod annotation_commands;
@@ -50,17 +51,23 @@ pub use transaction::{IdSource, SequentialIds, Transaction};
 #[cfg(test)]
 mod bim_tests;
 #[cfg(test)]
+mod chamfer_edges_tests;
+#[cfg(test)]
 mod change_tests;
 #[cfg(test)]
 mod cut_tests;
 #[cfg(test)]
 mod design_option_tests;
 #[cfg(test)]
+mod follow_me_tests;
+#[cfg(test)]
 mod form_tests;
 #[cfg(test)]
 mod fuzz_tests;
 #[cfg(test)]
 mod geometry_source_tests;
+#[cfg(test)]
+mod intersect_faces_tests;
 #[cfg(test)]
 mod join_tests;
 #[cfg(test)]
@@ -101,6 +108,8 @@ mod type_edit_tests;
 mod view_control_tests;
 #[cfg(test)]
 mod view_tests;
+#[cfg(test)]
+mod work_plane_tests;
 
 #[cfg(test)]
 mod annotation_tests;

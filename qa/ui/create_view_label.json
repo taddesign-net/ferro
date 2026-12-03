@@ -1,0 +1,124 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 3000,
+    "depth": 3000,
+    "height": 2000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_view",
+    "name": "Section A",
+    "view_type": "section_view",
+    "section_plane": {
+     "point": {
+      "x": 1500,
+      "y": 1500,
+      "z": 0
+     },
+     "normal": {
+      "x": 1,
+      "y": 0,
+      "z": 0
+     }
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "New Section"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-first-view-is-active"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_view",
+    "name": "3D A",
+    "view_type": "view_3d"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "New 3D view"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_view",
+    "name": "Ground Plan",
+    "view_type": "plan_view",
+    "level": 1
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "New Plan"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_tab:new"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "assert",
+   "undo_label": "New 3D view"
+  },
+  {
+   "do": "screenshot",
+   "name": "01-view-tab-new-3d"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

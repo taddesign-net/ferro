@@ -18,7 +18,14 @@ Scene, renderer, camera, view cube.
 - Instancing shares meshes by a quantised hash plus a verified match within `INSTANCE_TOL`.
 - Semantic colours (axes, snap markers, demolished parts, errors) are not theme colours.
 - Agents read the document, not the scene.
+- Worksets (ADR 0020 §2.6–§2.8): `ferro_scene::workset` is the rule. A workset hidden in the view leaves its elements out (*Reveal hidden elements* shows them). A closed workset (`SceneCache::closed_worksets`, per-user app state the Worksets dialog writes) leaves them out of every view and of picking, and reveal does not show them. Worksharing display *Worksets* replaces each element's colour with its workset's `WORKSET_PALETTE` entry (position in `Document::worksets`), through `SceneCache::tint`. Derived worksets keep their own colours.
+- Scene text (ADR 0016 §8 wave 2): `plane` facing `model` basis text (`ferro_scene::annotation::is_scene_text`) is laid out with egui's fonts at `SCENE_TEXT_POINTS`, its galley mesh mapped onto the text plane, and drawn in the 3D pass from egui's glyph atlas: depth tested, pulled 0.1 % towards the camera like overlay faces, cut by sections. Its leaders and marks stay overlay; a tag frame (box, circle, ellipse) is drawn on the text plane with it (`frame_outline`). The atlas is re-sent when the glyph uvs used change, because egui rebuilds its atlas at the same size when fonts are added.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
+- View scale (ADR 0021 §3, ADR 0016 §3.3): paper-basis annotation (text, arrowheads, ticks, dots, tag frame margin) is paper mm × the view's scale in parallel views (plan, section, parallel 3D; the default 3D view counts as 1 : 100) and a constant screen size in perspective. The rule is `ferro_scene::annotation::paper_scale`; the overlay turns it into points per paper mm at each anchor.
+- Layers in cut (ADR 0021 §3 `detail_level`): coarse cuts show the outline only; medium and fine add each layered wall's and floor's layer boundaries (`DisplayScene::layer_segments`: a ribbon per boundary, cut, then kept inside the element's own cut outline, so joins, slopes and openings trim it). Bodies stay one solid; the flag is `SceneCache::layers_in_cut` and is part of the cut cache key.
+- Crop region and section box (ADR 0021 §3, §9): both clip in the shader (crop: four planes from `ferro_scene::crop::CropFrame`, a plan's x / y or a section's right / up). Cut outlines go through the unclipped overlay pass, so the crop trims them on the CPU (`clip_lines`). The crop frame and its four edge grips draw while `show_crop_region` is on. The section box always clips, but its frame and six face grips draw only while it is selected (click where an edge runs; turning it on selects it) or the Section tool is active. A grip drag writes one `set_view` on release.
+
+- Show Work Plane (ADR 0037 §1, M7-7.4.3.8): the active open view's toggle (`SceneCache::show_work_plane`, app state, never saved) draws its `work_plane`'s 1 000 mm grid (`ferro_scene::work_plane`) each frame as guide overlay lines over what the view's corners and centre see (capped at 200 lines per direction), pushed behind the model like the ground grid. It is never a draw record, so never picked or snapped.
 
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).
@@ -26,6 +33,7 @@ Scene, renderer, camera, view cube.
 - Break the D-62 budgets.
 
 ## Lessons
+- M7-7.13.10: scene text first drew garbled glyphs. The atlas was sent once, keyed on its size, then egui rebuilt it at the same size after the annotation fonts were added, so the uvs pointed at other glyphs. Key the upload on the uvs actually drawn.
 - M5-23.6/.10: demolished parts are display-only. They are not in the document and not selectable.
 - 8e981ed: a void is hidden once it cuts. It shows when it or its target is selected, or with View > Show voids.
 - ADR 0011 (open): `scene::SELECT` is still blue. Moving it to the accent needs a check against the edge colours.

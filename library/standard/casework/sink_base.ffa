@@ -1,0 +1,307 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "dff1d148-8f25-85c7-8f0a-ec98e05546ff",
+    "name": "Sink Base",
+    "category": "casework",
+    "kind": "model",
+    "host": "level",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Width",
+        "key": "ferro.family.width",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 900.0,
+        "min": 600.0,
+        "max": 1200.0
+      },
+      {
+        "name": "Depth",
+        "key": "ferro.family.depth",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 600.0,
+        "min": 450.0,
+        "max": 650.0
+      },
+      {
+        "name": "Height",
+        "key": "ferro.family.height",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 850.0,
+        "min": 750.0,
+        "max": 950.0
+      },
+      {
+        "name": "Offset",
+        "key": "ferro.family.offset",
+        "scope": "instance",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 0.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": 0.0,
+        "end": "Height",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "plinth",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 20mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 20mm",
+            0.0
+          ],
+          [
+            "Width / 2 - 20mm",
+            "Depth - 71mm"
+          ],
+          [
+            "-Width / 2 + 20mm",
+            "Depth - 71mm"
+          ]
+        ],
+        "start": 0.0,
+        "end": "100mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "carcass",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth - 21mm"
+          ],
+          [
+            "-Width / 2",
+            "Depth - 21mm"
+          ]
+        ],
+        "start": "100mm + 1mm",
+        "end": "Height - 30mm - 1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "countertop",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            0.0
+          ],
+          [
+            "Width / 2",
+            "Depth"
+          ],
+          [
+            "-Width / 2",
+            "Depth"
+          ]
+        ],
+        "start": "Height - 30mm",
+        "end": "Height",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "door_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-Width / 2 + 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-1mm",
+            "Depth - 20mm"
+          ],
+          [
+            "-1mm",
+            "Depth"
+          ],
+          [
+            "-Width / 2 + 2mm",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 2mm",
+        "end": "Height - 30mm - 3mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "door_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "1mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth - 20mm"
+          ],
+          [
+            "Width / 2 - 2mm",
+            "Depth"
+          ],
+          [
+            "1mm",
+            "Depth"
+          ]
+        ],
+        "start": "100mm + 2mm",
+        "end": "Height - 30mm - 3mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_left",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-56mm",
+            "Depth + 1mm"
+          ],
+          [
+            "-41mm",
+            "Depth + 1mm"
+          ],
+          [
+            "-41mm",
+            "Depth + 25mm"
+          ],
+          [
+            "-56mm",
+            "Depth + 25mm"
+          ]
+        ],
+        "start": "Height - 30mm - 3mm - 150mm",
+        "end": "Height - 30mm - 3mm - 30mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_right",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "41mm",
+            "Depth + 1mm"
+          ],
+          [
+            "56mm",
+            "Depth + 1mm"
+          ],
+          [
+            "56mm",
+            "Depth + 25mm"
+          ],
+          [
+            "41mm",
+            "Depth + 25mm"
+          ]
+        ],
+        "start": "Height - 30mm - 3mm - 150mm",
+        "end": "Height - 30mm - 3mm - 30mm",
+        "detail": [
+          "fine"
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "name": "900 × 600 × 850",
+      "values": {
+        "Depth": 600.0,
+        "Height": 850.0,
+        "Width": 900.0
+      }
+    },
+    {
+      "name": "1200 × 600 × 850",
+      "values": {
+        "Depth": 600.0,
+        "Height": 850.0,
+        "Width": 1200.0
+      }
+    }
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADRklEQVR42u3dzW2DMBjG8WyWm4fIvSckVkBCygBcukFn4MgpY2QWGj7MV4ixHez3tf04l0hVpf5/jQmkxr1cMDAwMDAwMNwPUYhWFAnH/7T3VrQJIgzxf+2jfySFIK6iWcY/UkL4FC8ff6+vRYtwFB81gm58lNPBND4qBNv4KBC+jQ8aYYi/fx0/IwR0YJTxj5MfQbw7uIoPAsF1PGsEX/EsEV6XNV7jtwjiSn01TxC/QWhIEKjjSRG4xBMh8IonQOgAfk47ywsQQbTPtkoZoXsFVCMCx8ngHEGM6bwRxutIFwjdFHimjDAAJIwwAySKsAZIEOEdIDiEwgHAFiFj+xbZ/YyOANYINTuE4fwgdwuwRKgZIcj4Xx8AM0LGAmEdL/wAcEHYxnfPvAFQI+zF//oG2EPwcR15n5LX8SQAvhFU8QQAWf9D1K9nwgPCUTwBgJjODITjV4JOPBFAPgG4mg668cQA9TQdhpPlcxBM4okB5unwnE6Wv0MwjWcAkE8AawTzj1q7+FtbGsWzA7BFsI1nCbBEqDSmg4wvLeLZAswIQnlMmONv/TPTeNYARwfGbXxpEU98InQMsI9wPy2eAKDq5/XTAGCLUJ0YT3YxZAqwRhCnxTMAuGkDLA+MZ8UTA1SL80ATBNvjPTsA++/MAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wDZ+OfuRAGGu8dtEKIBsEWICsAGIToAeR+xLkKUAHLxc6ax8CFKgPrtdrm0AJrlBDhCiBBAbqKkhxAlwIhQ6CBEC7D3priHwAGgX17dXFwNNQI1QN4vt3P0+9dBoAMox/jS3QRQI2TjIkkKgO0iWy8A7wj1iOAXYG+FsTcAvQOjO4BPy6u9AkiEOdsOwRRAtbbcO8A7gvl0MAFQxZc+3gVcIOgCHMcTb8Rpi6ADwD7+G4QjgGDibRFUAENgHk68DcInABm/f+J7C2Av6mL/ZmodAHW8CG03cjXCFiCaeF2EJUB08ToIEiDa+CME0R/SIo9XIcj9Z/LY4z8hVOPmCnkK8VuEenEbdp5K/P6H7jNAfsbOkOEhVPNuMQ3p/xWgQhg+000ufoWQajwGBgYGBoav8Q++r0FkGyOuUwAAAABJRU5ErkJggg=="
+}

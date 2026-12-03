@@ -12,6 +12,12 @@
 - A `.fro` file is a **SQLite database** holding one `Document`: element table,
   geometry blobs, command journal (D-29), snapshots and embedded assets.
   Saves are incremental and crash-safe.
+- A **local copy** (ADR 0020 §4.3, format 13) is a `.fro` with a `worksharing`
+  table: central folder, local copy uid, user name, last synced seq, closed
+  worksets and the sync base (the central state at that seq, as `.fro.json`
+  text). Full saves keep the table; *Detach* drops it. `.fro.json` never
+  carries it. The central itself is a folder, never a `.fro` (ADR 0020 §4.1,
+  `ferro-worksharing`).
 - The **JSON interchange form** (`.fro.json`) carries the same logical schema
   for AI agents, git diffs and external tools. Its top-level keys:
 
@@ -107,7 +113,7 @@ Rules:
 | `Family` / `FamilyType` / `FamilyInstance` | Mapped Revit family (`revit.family_name`) or a family built by the add-in; `FamilySymbol`; `FamilyInstance` on its host (ADR 0013 §10) |
 | `Parameter` (built-in) | `BuiltInParameter` where one exists, otherwise shared parameter |
 | `Level`, `Grid`, `ReferencePlane` | same |
-| `WorkPlane` | `SketchPlane` |
+| `WorkPlane` (ADR 0037) | `SketchPlane.Create` from its resolved plane; each view whose `work_plane` it is gets `View.SketchPlane` on the Revit view of the same name and type (`sketch_plane`). Revit cannot move a sketch plane, so a changed plane makes a new one; one with elements drawn on it is kept. IFC: not exported |
 | `Form` (unclassified) | `DirectShape` (category Generic Models / Mass) |
 | `Form` classified as Walls / Floors | `DirectShape` with that category, or a native element after `convert` |
 | `Location::Point / Curve` | `LocationPoint / LocationCurve` |
@@ -115,7 +121,13 @@ Rules:
 | `MepCurve` + type (ADR 0019 §11) | `Pipe.Create` / `Duct.Create` / `CableTray.Create` / `Conduit.Create` / `FlexPipe.Create` / `FlexDuct.Create` with the type matched by name and the size parameters; insulation / lining via `PipeInsulation` / `DuctInsulation` / `DuctLining` (`mep_curve` operation) |
 | MEP fitting | Mapped family, else `NewElbowFitting` / `NewTeeFitting` / `NewCrossFitting` / `NewTransitionFitting` / `NewUnionFitting` on the connected curves (`ferro.revit.fitting_substituted`) (`mep_fitting`) |
 | MEP connection row | `Connector.ConnectTo` (`mep_connection`) |
+| `TextNoteType` / `DimensionType` (ADR 0016 §7) | Duplicated `TextNoteType` / linear `DimensionType` (font, paper size, bold / italic / underline, arrowhead or tick mark, background); a text height override gets its own type `<type> <n> mm` (`text_note_type`, `dimension_type`) |
+| `TextNote` | `TextNote.Create` in the Revit plan view of its level (a view-scope note: its Ferro plan view's level; Ferro views are not sent), alignment, rotation, wrap width, leaders, whole-text format; lower / title case sent transformed, content and case kept in `FerroText` storage (`text_note`) |
+| `Dimension` | `NewDimension` from the anchors' references: wall side faces, grid curves, door / window `Left` / `Right` / `CenterLeftRight`; prefix, suffix, text override (`dimension`). Point references, other anchors, angular and non-plan dimensions → `ferro.revit.dimension_not_sent` |
+| `AnnotationTag` | `IndependentTag.Create` by category (rooms `NewRoomTag`) with free leader end / elbow (`annotation_tag`). Annotation in a section or 3D view, or tagging an element that is not sent → `ferro.revit.annotation_not_sent`; model text without a level → `ferro.revit.model_text_not_sent` |
 | `MepSystemType` / `MepSystem` | `PipingSystemType` / `MechanicalSystemType` by name or created; `NewPipingSystem` / `NewMechanicalSystem` (`mep_system_type`, `mep_system`) |
+| `Workset` (user, ADR 0020 §10) | User `Workset` of a workshared model: found by the uid map on Project Information (`FerroWorksets`), else by name, else `Workset.Create`; renamed with `WorksetTable.RenameWorkset`; *Visible in all views* = `visible_by_default` (`workset`). Never deleted. A model that is not workshared gets no worksets and one `ferro.revit.worksets_not_sent` warning |
+| `Element.workset` | `ELEM_PARTITION_PARAM` on every sent element (`workset_assignments`, after all elements); import reads each element's user workset by name. Revit ownership is never imported; view / family / standards worksets are not imported |
 | Length mm | feet (convert at the C# / FFI edge only) |
 
 Rules (ADR 0002):
@@ -149,9 +161,10 @@ Rules (ADR 0002):
 | `CableTrayFittings` / `ConduitFittings` | `IfcCableCarrierFitting` (`BEND`, `TEE`, `CROSS`, `REDUCER`, `USERDEFINED`) |
 | Connectors / MEP connections | `IfcDistributionPort` nested by `IfcRelNests` (GlobalId from element uid + index) / `IfcRelConnectsPorts` (row uid) |
 | `PipingSystems` / `DuctSystems` / `ElectricalSystems` | `IfcDistributionSystem` / `IfcDistributionCircuit` with members by `IfcRelAssignsToGroup`, served building by `IfcRelServicesBuildings` |
+| `Worksets` (user worksets) | `IfcGroup` with `ObjectType` `'Workset'` (GlobalId = workset uid) and an `IfcRelAssignsToGroup` of its exported elements; derived worksets and ownership are not exported |
 | `StructuralColumns`, `StructuralFraming` | `IfcColumn`, `IfcBeam` (braces `IfcMember`, ADR 0015 §3) |
 | `RoomSeparationLines`, `ModelLines` | not exported (model lines optionally `IfcAnnotation`, ADR 0014 §4.1) |
-| `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation`, only when asked (ADR 0016 §7) |
+| `TextNotes`, `Dimensions`, `AnnotationTags` | `IfcAnnotation` (ObjectType `TextNote` / `Dimension` / `Tag`) in its storey, `Annotation` representation of `IfcTextLiteralWithExtent` styled by `IfcTextStyle` and `IfcGeometricCurveSet`s; model text notes and dimensions by default, view annotation and tags with `IfcOptions::view_annotation` (ADR 0016 §7). Bold is `FontWeight` `'700'` (IFC4 `IfcFontWeight` allows no `'bold'`); the extent is estimated (0.6 × height per character, 1.2 × height per line) |
 
 `Category::ifc_product_by_default` says which categories export as products.
 

@@ -145,7 +145,8 @@ impl FerroApp {
 
     /// The filter combo ("Walls (1)", "Common (3)") and *Edit Type*: the
     /// Type panel for a wall or floor type, the type's own properties for
-    /// another type.
+    /// another type (and the Type panel's routing preferences for an MEP
+    /// curve type).
     fn filter_row_ui(&mut self, ui: &mut egui::Ui, filter: &str, e: Option<&ferro_core::Element>) {
         let target = e.and_then(|e| {
             let t = self.doc().get(e.type_id?)?;
@@ -176,6 +177,10 @@ impl FerroApp {
                     }
                     Some((t, None)) => {
                         self.selection = [t].into_iter().collect();
+                        // An MEP curve type's routing preferences are in the Type panel.
+                        if crate::ui::routing_editor::target(self.doc(), &[t]).is_some() {
+                            crate::ui::dock::open_panel(self, crate::ui::dock::DockPanel::Type);
+                        }
                     }
                     None => {}
                 }
