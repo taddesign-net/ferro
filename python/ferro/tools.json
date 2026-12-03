@@ -848,7 +848,8 @@
               "cable_tray_fittings",
               "conduits",
               "conduit_fittings",
-              "sprinklers"
+              "sprinklers",
+              "casework"
             ],
             "type": "string"
           },
