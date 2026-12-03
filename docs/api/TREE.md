@@ -719,6 +719,10 @@ Drawing methods (ADR 0012 §2): the ways a tool gathers its picks, cycled by Tab
 - fn `DrawingMethod::plane_at` — The plane rule of pick `i`.
 - fn `DrawingMethod::prompt_at` — The prompt for pick `i`.
 - struct `MethodRun` — The method state of a running tool.
+- fn `ToolState::awaits_text` — A text note waits for its text: every point of its method is picked.
+- fn `ToolState::text_anchor` — Where the in-place editor of a waiting text note sits: the box's
+- fn `ToolState::note_format_mut` — The format (bold, italic, underline) of the text note being typed.
+- fn `ToolState::cancel_note` — Drop the text note being typed: its picks, text and format (Esc);
 - fn `ToolState::method` — The running drawing method, for tools that declare methods.
 - fn `ToolState::picks` — The method picks so far.
 - fn `ToolState::planar` — Planar mode's fixed plane, if on.
@@ -788,6 +792,11 @@ Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under t
 - fn `mark` — What to highlight for sub-element `p`.
 - fn `name_in` — The name of a candidate for the status bar: "Arc" for a facet of a
 - fn `name` — The name of a candidate for the status bar.
+
+### `ferro_app::tools::text_note`
+
+Text tool methods (ADR 0016 §9): click, box, leader, on a face.
+
 
 ### `ferro_app::ui`
 
@@ -1032,6 +1041,7 @@ Edit handles (glossary, ADR 0010 §7): the handle button and radial menu next to
 
 - struct `HandleState` — Edit handle state kept between frames (`FerroApp::handles`): the open
 - fn `HandleState::dragging` — A grip drag is in progress.
+- fn `HandleState::note_draft` — The text typed so far in the in-place editor of a text note.
 - fn `cancel` — Cancel what the edit handles are doing (a drag, the radial menu, *Add
 - fn `edit_handles` — Draw the edit handles of the selection in `viewport_rect` and handle
 

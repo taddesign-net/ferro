@@ -421,19 +421,6 @@ pub static ROOM: [DrawingMethod; 5] = [
     ),
 ];
 
-/// Text note methods.
-pub static TEXT_NOTE: [DrawingMethod; 1] = [method!(
-    "text_note.click",
-    "Click and type",
-    PickRule::Fixed(1),
-    [I],
-    [
-        "Click where the text goes.",
-        "Type the text and press Enter."
-    ],
-    text_note_click
-)];
-
 /// Door methods.
 pub static DOOR: [DrawingMethod; 3] = [
     method!(
@@ -548,7 +535,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Stair => &STAIR,
         ToolKind::Railing => &RAILING,
         ToolKind::Room => &ROOM,
-        ToolKind::TextNote => &TEXT_NOTE,
+        ToolKind::TextNote => &super::text_note::TEXT_NOTE,
         ToolKind::Dimension => &DIMENSION,
         ToolKind::Door => &DOOR,
         ToolKind::Window => &WINDOW,
@@ -1745,17 +1732,6 @@ fn room_separator_3d(i: &MethodInput) -> Built {
 }
 
 // ------------------------------------------------------------ annotation
-
-fn text_note_click(i: &MethodInput) -> Built {
-    let [p] = i.points()[..] else {
-        return Ok(None);
-    };
-    let Some(text) = i.fields.text.as_deref().filter(|t| !t.is_empty()) else {
-        return Ok(None);
-    };
-    let args = json!({"content": text, "scope": "model", "origin": [p.x, p.y, p.z]});
-    AnyCommand::from_tool("create_text_note", &args).map(|c| Some(vec![c]))
-}
 
 fn dimension_cmd(a: Point3, b: Point3, offset: f64) -> Built {
     if a.distance_to(b) < SHORT_CURVE_TOL {

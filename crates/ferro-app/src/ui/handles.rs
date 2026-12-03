@@ -109,6 +109,8 @@ pub struct HandleState {
     /// click that closed the menu), so the press does not reach the
     /// viewport.
     swallow: bool,
+    /// The text being typed in the in-place editor of a text note.
+    note: Option<String>,
 }
 
 impl HandleState {
@@ -116,12 +118,23 @@ impl HandleState {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
     }
+    /// The text typed so far in the in-place editor of a text note.
+    #[cfg(test)]
+    pub fn note_draft(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
 }
 
 /// Cancel what the edit handles are doing (a drag, the radial menu, *Add
 /// point on edge*). Returns `true` when something was cancelled: the
 /// caller then does not treat Esc as "clear the selection".
 pub fn cancel(app: &mut FerroApp) -> bool {
+    if app.tool.awaits_text() {
+        app.tool.cancel_note();
+        app.handles.note = None;
+        app.vcb.clear();
+        return true;
+    }
     let h = &mut app.handles;
     let any = h.drag.is_some() || h.menu_for.is_some() || h.add_point.is_some();
     if h.drag.is_some() {
@@ -183,6 +196,10 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
         if !down {
             app.handles.swallow = false;
         }
+        return true;
+    }
+    app.tool.view = app.active_view();
+    if note_editor(app, ui, viewport_rect) {
         return true;
     }
     let ids = handled_selection(app);
@@ -493,6 +510,106 @@ fn handled_selection(app: &FerroApp) -> Vec<ElementId> {
         .collect();
     ids.sort();
     ids
+}
+
+/// Width of the in-place text editor (points).
+const NOTE_WIDTH: f32 = 240.0;
+
+/// The in-place editor of a text note waiting for its text (ADR 0016 §9):
+/// Enter is a new line; Ctrl / Cmd + Enter, ✓ or a click outside commits
+/// one `create_text_note`; Esc drops the note; Ctrl / Cmd + B, I, U toggle
+/// the format. `true` while it is open: the viewport does not pick.
+fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bool {
+    let Some(anchor) = app.tool.text_anchor() else {
+        app.handles.note = None;
+        return false;
+    };
+    let ctx = ui.ctx().clone();
+    let fresh = app.handles.note.is_none();
+    if fresh {
+        app.handles.note = Some(std::mem::take(&mut app.vcb));
+    }
+    let at = app
+        .frame_camera(viewport_rect)
+        .project(anchor)
+        .map(|q| Pos2::new(q[0], q[1]))
+        .unwrap_or(viewport_rect.center());
+    let at = (at + Vec2::new(8.0, -8.0)).clamp(
+        viewport_rect.min,
+        viewport_rect.max - Vec2::new(NOTE_WIDTH + 40.0, 60.0),
+    );
+    let (commit_key, esc) = ctx.input_mut(|i| {
+        (
+            i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
+            i.key_pressed(egui::Key::Escape),
+        )
+    });
+    for (key, flag) in [(egui::Key::B, 0), (egui::Key::I, 1), (egui::Key::U, 2)] {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key)) {
+            let f = app.tool.note_format_mut();
+            let v = match flag {
+                0 => &mut f.bold,
+                1 => &mut f.italic,
+                _ => &mut f.underline,
+            };
+            *v = if v.unwrap_or(false) { None } else { Some(true) };
+        }
+    }
+    let format = *app.tool.note_format_mut();
+    let id = egui::Id::unique("text_note_in_place_editor");
+    let mut ok = false;
+    let area = egui::Area::new(id.with("area"))
+        .fixed_pos(at)
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal_top(|ui| {
+                    let draft = app.handles.note.get_or_insert_with(String::new);
+                    let mut font = egui::TextStyle::Body.resolve(ui.style());
+                    font.size *= if format.bold == Some(true) { 1.05 } else { 1.0 };
+                    let edit = egui::TextEdit::multiline(draft)
+                        .id(id)
+                        .desired_rows(1)
+                        .desired_width(NOTE_WIDTH)
+                        .font(font)
+                        .hint_text("Type the text");
+                    let resp = ui.add(edit);
+                    let nothing_focused = ui.ctx().memory(|m| m.focused().is_none());
+                    if fresh || nothing_focused {
+                        resp.request_focus();
+                    }
+                    ok = ui
+                        .button("✓")
+                        .on_hover_text("Place the text (Ctrl+Enter)")
+                        .clicked();
+                });
+            });
+        });
+    let outside = ctx.input(|i| {
+        i.pointer.primary_pressed()
+            && i.pointer
+                .interact_pos()
+                .is_some_and(|p| viewport_rect.contains(p) && !area.response.rect.contains(p))
+    });
+    if esc {
+        app.tool.cancel_note();
+        app.handles.note = None;
+        app.vcb.clear();
+        return true;
+    }
+    if commit_key || ok || (outside && !fresh) {
+        let text = app.handles.note.take().unwrap_or_default();
+        if text.trim().is_empty() {
+            app.tool.cancel_note();
+        } else {
+            app.vcb = text;
+            app.apply_vcb();
+        }
+        if outside {
+            app.handles.swallow = true;
+        }
+    }
+    true
 }
 
 /// Screen and model position of the selection's top corner (of the union

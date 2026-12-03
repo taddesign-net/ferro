@@ -1108,14 +1108,19 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
     assert!(walls(&h) >= 2, "FE finishes the chain");
     assert!(!h.app.tool.is_active());
 
-    // A text note: typed letters are text (FE included); Esc drops it, Enter places it.
+    // A text note: typed letters are text (FE included); Esc drops it,
+    // Ctrl / Cmd + Enter places it (Enter is a new line, ADR 0016 §9).
     h.app.selection.clear();
     h.app.set_tool(ToolKind::TextNote);
     h.frames(1);
     h.click(at(200.0, -200.0));
     assert!(h.app.text_entry());
     h.type_text("Fe x", 0.1);
-    assert_eq!(h.app.vcb, "Fe x", "typed text stays text");
+    assert_eq!(
+        h.app.handles.note_draft(),
+        Some("Fe x"),
+        "typed text stays text"
+    );
     h.key(Key::Escape);
     h.frames(1);
     assert_eq!(
@@ -1127,12 +1132,85 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
     h.frames(1);
     h.click(at(200.0, -200.0));
     h.type_text("Hi", 0.1);
-    h.key(Key::Enter);
+    h.key_with(Modifiers::COMMAND, Key::Enter);
     h.frames(1);
     assert_eq!(
         h.app.session.undo_name(),
         Some("create_text_note"),
-        "Enter places it"
+        "Ctrl+Enter places it"
+    );
+}
+
+/// The in-place text editor (ADR 0016 §9): Enter is a new line; Ctrl /
+/// Cmd + Enter, ✓ and a click outside each place one note; the first Esc
+/// drops the note with no journal entry, the second leaves the tool.
+#[test]
+#[ignore]
+fn ux_text_note_in_place_editor() {
+    let mut h = Harness::new("noteedit");
+    h.frames(2);
+    let at = |x: f64, y: f64| h.screen(Point3::new(x, y, 0.0));
+    let (a, b, c) = (at(0.0, 0.0), at(2000.0, 0.0), at(0.0, 2000.0));
+    let notes = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter_map(|e| match &e.body {
+                ferro_core::model::ElementBody::TextNote(n) => Some(n.content.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let start = |h: &mut Harness, p: Pos2| {
+        h.app.set_tool(ToolKind::TextNote);
+        h.frames(1);
+        h.click(p);
+        h.frames(2);
+        assert!(
+            h.app.tool.awaits_text(),
+            "the click at {p:?} waits for text"
+        );
+    };
+    // Enter: a new line; Ctrl+Enter: one create_text_note with both lines.
+    start(&mut h, a);
+    h.type_text("Kitchen", 0.05);
+    h.key(Key::Enter);
+    h.type_text("12 m2 fe", 0.05);
+    assert_eq!(h.app.handles.note_draft(), Some("Kitchen\n12 m2 fe"));
+    assert!(notes(&h).is_empty(), "Enter never commits");
+    let depth = h.app.session.undo_depth();
+    h.key_with(Modifiers::COMMAND, Key::Enter);
+    h.frames(1);
+    assert_eq!(notes(&h), ["Kitchen\n12 m2 fe"]);
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one journal entry");
+    // A click outside places it (and is no new pick).
+    start(&mut h, b);
+    h.type_text("Bath", 0.05);
+    h.click(c);
+    h.frames(2);
+    assert_eq!(notes(&h).len(), 2);
+    assert!(!h.app.tool.awaits_text(), "the click outside is no pick");
+    // Esc: the note is dropped, nothing in the journal; the tool stays.
+    // (Not at `c` again: two clicks there read as a double-click.)
+    let d = h.screen(Point3::new(-1500.0, -1500.0, 0.0));
+    start(&mut h, d);
+    h.type_text("draft", 0.05);
+    let depth = h.app.session.undo_depth();
+    h.key(Key::Escape);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_depth(), depth);
+    assert_eq!(notes(&h).len(), 2);
+    assert_eq!(
+        h.app.tool.kind,
+        ToolKind::TextNote,
+        "the first Esc keeps the tool"
+    );
+    h.key(Key::Escape);
+    h.frames(1);
+    assert_eq!(
+        h.app.tool.kind,
+        ToolKind::Select,
+        "the second Esc leaves it"
     );
 }
 

@@ -26,6 +26,7 @@ mod method;
 mod shapes;
 mod solid;
 pub mod sub;
+mod text_note;
 
 pub use axes::ViewAxes;
 pub use curves::CurveOptions;
@@ -794,6 +795,9 @@ pub struct ToolState {
     reference: Option<Point3>,
     /// Last push / pull distance (double-click repeats it, as in SketchUp).
     pub last_push: Option<f64>,
+    /// The active view element: view-scope text notes belong to it
+    /// (`None`: the in-memory default 3D view).
+    pub view: Option<ElementId>,
     /// Push/Pull starts from a new face (`new_start_face`); each Ctrl press
     /// toggles it, as in SketchUp.
     pub new_start: bool,
@@ -1132,6 +1136,7 @@ impl ToolState {
             shift_face: None,
             amend: None,
             amend_depth: None,
+            view: None,
         }
     }
 
@@ -1370,7 +1375,7 @@ impl ToolState {
 
     /// Drop the picks in progress (keeps the last push distance and the options).
     pub fn cancel(&mut self) {
-        let (last, new_start) = (self.last_push, self.new_start);
+        let (last, new_start, view) = (self.last_push, self.new_start, self.view);
         let (ctrl_down, ctrl_toggled) = (self.ctrl_down, self.ctrl_toggled);
         let opts = self.opts.clone();
         let (index, fields) = (self.run.index, self.run.fields.clone());
@@ -1378,6 +1383,7 @@ impl ToolState {
         *self = ToolState::new(self.kind);
         self.last_push = last;
         self.new_start = new_start;
+        self.view = view;
         self.ctrl_down = ctrl_down;
         self.ctrl_toggled = ctrl_toggled;
         self.opts = opts;

@@ -170,6 +170,12 @@ fn eid(v: &Value) -> Option<ElementId> {
     serde_json::from_value(v.clone()).ok()
 }
 
+/// Coordinate `i` of a point or vector written `[x, y, z]` or `{x, y, z}`.
+fn xyz(v: &Value, i: usize) -> f64 {
+    let c = v.get(i).or_else(|| v.get(["x", "y", "z"][i]));
+    c.and_then(Value::as_f64).expect("a coordinate")
+}
+
 fn mm(v: &Value) -> f64 {
     v.as_f64().expect("a number")
 }
@@ -965,6 +971,126 @@ fn text_notes_take_the_typed_text_and_dimensions_two_references() {
     h.pt(&mut t, 4000.0, 0.0, 0.0);
     let v = one(h.pt(&mut t, 6000.0, 0.0, 0.0));
     assert!(near(mm(&v["offset"]), 0.0), "{v}");
+}
+
+#[test]
+fn text_note_methods_click_box_leader_face() {
+    let mut h = h();
+    let v3 = id(&run(
+        &mut h.s,
+        "create_view",
+        json!({"name": "3D", "view_type": "view_3d"}),
+    ));
+    let plan = id(&run(
+        &mut h.s,
+        "create_view",
+        json!({"name": "L1 plan", "view_type": "plan_view", "level": h.l1}),
+    ));
+    // 1. Click: model text facing the screen without a saved view, view
+    // text in a 3D view, lying in the view plane in a plan.
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    h.ground(&mut t, 100.0, 200.0);
+    assert!(t.awaits_text());
+    assert!(t
+        .text_anchor()
+        .is_some_and(|p| p.distance_to(Point3::new(100.0, 200.0, 0.0)) < 1e-6));
+    let v = one(h.typed(&mut t, "Kitchen\nLevel 1").expect("text"));
+    assert_eq!(v["content"], "Kitchen\nLevel 1");
+    assert_eq!(v["scope"], "model");
+    assert_eq!(v["facing"]["kind"], "camera");
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    t.view = Some(v3);
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.typed(&mut t, "A").expect("text"));
+    assert_eq!(v["scope"]["view"], json!(v3));
+    assert_eq!(v["facing"]["kind"], "camera");
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    t.view = Some(plan);
+    h.ground(&mut t, 0.0, 0.0);
+    let c = match h.typed(&mut t, "Bedroom").expect("text") {
+        ToolEvent::Commit(c) => c,
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["scope"]["view"], json!(plan));
+    assert_eq!(v["facing"]["kind"], "plane");
+    let up = &v["facing"]["up"];
+    assert!(xyz(up, 1) > 0.99, "plan text reads up the sheet: {v}");
+    h.exec(c);
+    // 2. Box: the text wraps at the box width; a box with no width refused.
+    let mut t = tool(ToolKind::TextNote, "text_note.box");
+    t.view = Some(plan);
+    h.ground(&mut t, 1000.0, 0.0);
+    assert!(!t.awaits_text());
+    h.ground(&mut t, 4000.0, 1500.0);
+    assert!(t.awaits_text());
+    let v = one(h.typed(&mut t, "a long line that wraps").expect("text"));
+    assert!(near(mm(&v["width"]), 3000.0), "{v}");
+    assert!(
+        near(xyz(&v["origin"], 0), 1000.0) && near(xyz(&v["origin"], 1), 1500.0),
+        "top left: {v}"
+    );
+    let mut t = tool(ToolKind::TextNote, "text_note.box");
+    t.view = Some(plan);
+    h.ground(&mut t, 1000.0, 0.0);
+    assert!(refused(h.ground(&mut t, 1000.0, 1500.0)).contains("no width"));
+    // 3. Leader: the end first, then the text point.
+    let mut t = tool(ToolKind::TextNote, "text_note.leader");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 1500.0, 900.0);
+    let c = match h.typed(&mut t, "Door").expect("text") {
+        ToolEvent::Commit(c) => c,
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["leaders"].as_array().map(Vec::len), Some(1));
+    assert!(near(xyz(&v["origin"], 0), 1500.0));
+    h.exec(c);
+    let mut t = tool(ToolKind::TextNote, "text_note.leader");
+    h.ground(&mut t, 0.0, 0.0);
+    // A text point on the leader end is dropped as a double pick.
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(!t.awaits_text());
+    // 4. On a face: model text lying on the face, h= its height.
+    let b = h.box_at([0.0, 0.0, 0.0], [2000.0, 1000.0, 3000.0]);
+    let mut t = tool(ToolKind::TextNote, "text_note.face");
+    assert!(h.typed(&mut t, "h=400").is_ok());
+    let mut s = snap_at(Point3::new(1000.0, 0.0, 1500.0), SnapKind::OnFace);
+    s.element = Some(b);
+    s.normal = Some(Vec3::new(0.0, -1.0, 0.0).normalize().expect("unit"));
+    t.click(&h.ctx(Some(s)), false);
+    assert!(t.awaits_text());
+    let c = match h.typed(&mut t, "NORTH").expect("text") {
+        ToolEvent::Commit(c) => c,
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["scope"], "model");
+    assert_eq!(v["facing"]["kind"], "plane");
+    assert!(near(mm(&v["height"]), 400.0), "{v}");
+    assert!(
+        near(xyz(&v["facing"]["up"], 2), 1.0),
+        "upright on a wall face: {v}"
+    );
+    h.exec(c);
+    let mut t = tool(ToolKind::TextNote, "text_note.face");
+    assert!(refused(h.ground(&mut t, 0.0, 0.0)).contains("face"));
+    // Esc drops the note: picks and text gone, the tool stays.
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    h.ground(&mut t, 0.0, 0.0);
+    t.cancel_note();
+    assert!(!t.awaits_text() && t.kind == ToolKind::TextNote);
+    // Tab keeps the method cycle in order 1 → 4.
+    let keys: Vec<_> = ToolKind::TextNote.methods().iter().map(|m| m.key).collect();
+    assert_eq!(
+        keys,
+        [
+            "text_note.click",
+            "text_note.box",
+            "text_note.leader",
+            "text_note.face"
+        ]
+    );
 }
 
 #[test]
