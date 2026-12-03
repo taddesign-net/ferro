@@ -619,6 +619,11 @@ Drawing tools (D-72): app-side state machines. Each tool previews by evaluating 
 - fn `ToolState::typed` — Enter pressed with typed text (value control box).
 - fn `ToolState::rubber_band` — Lines to draw: the chain being drawn, the rubber band to the cursor,
 
+### `ferro_app::tools::annotation_tag`
+
+Tag tool (Revit Tag by Category, ADR 0016 §6): one tag on a clicked element, without or with a leader.
+
+
 ### `ferro_app::tools::arcs`
 
 Arcs drawn as exact curves (ADR 0030 §5, amendment 2): the Arc tool's 2-Point (bulge), 3-Point and Pie variants build a `CurveChain` that `imprint_face` keeps as one `CurveEdge`.

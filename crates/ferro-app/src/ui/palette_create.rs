@@ -66,11 +66,6 @@ pub(crate) const ENTRIES: &[CreateEntry] = &[
         },
     },
     CreateEntry {
-        id: "annotation_tag",
-        label: "Annotation tag",
-        build: annotation_tag,
-    },
-    CreateEntry {
         id: "model_line",
         label: "Model line (5 m along X)",
         build: |doc, level| {
@@ -88,18 +83,6 @@ fn level_z(doc: &Document, level: Option<ElementId>) -> f64 {
         .and_then(|l| doc.get(l))
         .and_then(|l| l.as_level())
         .map_or(0.0, |l| l.elevation.mm())
-}
-
-/// A model tag on the first taggable element with geometry.
-fn annotation_tag(doc: &Document, _level: Option<ElementId>) -> Option<AnyCommand> {
-    let e = doc
-        .elements()
-        .find(|e| ferro_core::model::annotation_tag::is_taggable(e) && e.geometry().is_some())?;
-    AnyCommand::from_tool(
-        "create_annotation_tag",
-        &serde_json::json!({"tagged": e.id, "scope": "model"}),
-    )
-    .ok()
 }
 
 /// Defaults of the structure and datum entries (ADR 0015 §5): a 3 m column

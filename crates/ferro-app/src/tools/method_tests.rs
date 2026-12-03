@@ -1226,6 +1226,64 @@ fn dimension_between_two_walls_references() {
     assert_eq!(ToolKind::Dimension.methods()[0].key, "dimension.references");
 }
 
+#[test]
+fn tag_on_a_door() {
+    let (mut h, wall) = wall_h();
+    let door = id(&h.exec(
+        AnyCommand::from_tool(
+            "create_opening",
+            &json!({"wall": wall, "kind": "door", "position": 3000}),
+        )
+        .expect("args"),
+    ));
+    let on_door = |h: &H, t: &mut ToolState| {
+        let mut s = snap_at(Point3::new(3000.0, -100.0, 1000.0), SnapKind::OnFace);
+        s.element = Some(door);
+        t.click(&h.ctx(Some(s)), false)
+    };
+    // Click the door: one tag on it, no leader, head at the click.
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.click");
+    let c = match on_door(&h, &mut t) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["command"], "create_annotation_tag");
+    assert_eq!(v["tagged"], json!(door));
+    assert_eq!(v["leader"], false);
+    h.exec(c);
+    // With a leader: the end on the door, then the head.
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.leader");
+    on_door(&h, &mut t);
+    let c = match h.ground(&mut t, 3000.0, -1500.0) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["leader"], true);
+    assert!(
+        near(xyz(&v["end"], 0), 3000.0) && near(xyz(&v["head"], 1), -1500.0),
+        "{v}"
+    );
+    h.exec(c);
+    let tags =
+        h.s.doc()
+            .elements()
+            .filter(|e| matches!(e.body, ferro_core::model::ElementBody::AnnotationTag(_)))
+            .count();
+    assert_eq!(tags, 2);
+    // A click on empty ground is refused, in both methods.
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.click");
+    assert!(refused(h.ground(&mut t, 500.0, -2000.0)).contains("element to tag"));
+    // With a leader it is refused at the head click (a method refuses at
+    // its last pick).
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.leader");
+    h.ground(&mut t, 500.0, -2000.0);
+    assert!(refused(h.ground(&mut t, 900.0, -2500.0)).contains("element to tag"));
+}
+
 // ------------------------------------------------------------ openings
 
 /// A 6 m wall along +x on Level 1, and a snap on its face at (x, z).

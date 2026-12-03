@@ -93,6 +93,8 @@ pub enum Target {
     Room,
     TextNote,
     Dimension,
+    /// Tag by Category (Revit `TG`).
+    AnnotationTag,
     /// Finish what is in progress: a sketch, chain, waiting ghost, command
     /// or edit mode (Enter too; Esc always cancels). Ferro's `FE`.
     Finish,
@@ -128,7 +130,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 75] = [
+    pub const ALL: [Target; 76] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -186,6 +188,7 @@ impl Target {
         Target::Room,
         Target::TextNote,
         Target::Dimension,
+        Target::AnnotationTag,
         Target::Finish,
         Target::ModelCurve,
         Target::CurveTrim,
@@ -253,6 +256,7 @@ impl Target {
             Target::Room => ToolKind::Room,
             Target::TextNote => ToolKind::TextNote,
             Target::Dimension => ToolKind::Dimension,
+            Target::AnnotationTag => ToolKind::AnnotationTag,
             Target::ModelCurve => ToolKind::ModelCurve,
             Target::CurveTrim => ToolKind::CurveTrim,
             Target::CurveSplit => ToolKind::CurveSplit,
@@ -414,6 +418,7 @@ const REVIT: &[(&str, Target)] = &[
     ("RM", Target::Room),
     ("TX", Target::TextNote),
     ("DM", Target::Dimension),
+    ("TG", Target::AnnotationTag),
     ("CL", Target::Column),
     ("FT", Target::Foundation),
     ("BM", Target::Beam),

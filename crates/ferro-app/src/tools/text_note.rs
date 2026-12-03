@@ -45,7 +45,7 @@ fn content<'a>(i: &'a MethodInput) -> Option<&'a str> {
 /// Scope and facing of a note placed in the active view: view text facing
 /// the screen in a 3D view, lying in the view plane in plan and section
 /// views; model text facing the screen without a saved view.
-fn scope_facing(i: &MethodInput) -> (Value, Value) {
+pub(super) fn scope_facing(i: &MethodInput) -> (Value, Value) {
     let Some(view) = i.view.and_then(|v| i.doc.get(v).map(|e| (v, e))) else {
         return (json!("model"), json!({"kind": "camera"}));
     };

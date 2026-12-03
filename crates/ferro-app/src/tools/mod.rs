@@ -15,6 +15,7 @@ use ferro_core::{Angle, AnyCommand, Length, Point2, Point3, UnitVec3, Vec3};
 use ferro_snap::{Ray, SnapKind, SnapResult};
 use std::collections::HashSet;
 
+mod annotation_tag;
 mod arcs;
 mod axes;
 mod curves;
@@ -232,6 +233,8 @@ pub enum ToolKind {
     Room,
     TextNote,
     Dimension,
+    /// Tag by Category (ADR 0016 §6): one tag on a clicked element.
+    AnnotationTag,
     /// Model Line (ADR 0014 §8): model curves by drawing methods.
     ModelCurve,
     /// Curve edit tools (ADR 0014 §8.4): pick model lines.
@@ -257,7 +260,7 @@ pub enum ToolKind {
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 61] = [
+    pub const ALL: [ToolKind; 62] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -302,6 +305,7 @@ impl ToolKind {
         ToolKind::Room,
         ToolKind::TextNote,
         ToolKind::Dimension,
+        ToolKind::AnnotationTag,
         ToolKind::ModelCurve,
         ToolKind::CurveTrim,
         ToolKind::CurveSplit,
@@ -418,6 +422,7 @@ impl ToolKind {
             ToolKind::Railing => "Railing",
             ToolKind::Room => "Room",
             ToolKind::TextNote => "Text",
+            ToolKind::AnnotationTag => "Tag",
             ToolKind::Dimension => "Dimension",
             ToolKind::ModelCurve => "Model Line",
             ToolKind::CurveTrim => "Trim",

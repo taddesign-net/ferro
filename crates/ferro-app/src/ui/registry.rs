@@ -1304,14 +1304,10 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("text_note", "Text", Icon::TextNote, Target::TextNote)
     },
     RegistryEntry {
-        id: "annotation_tag",
-        label: "Tag",
         long: "Annotation tag",
-        icon: Icon::Tag,
-        tip: "Tag an element by category",
-        run: Create("annotation_tag"),
+        tip: "Tag by Category: click an element (Tab: with a leader)",
         mcp: &["create_annotation_tag"],
-        ..E
+        ..tool("annotation_tag", "Tag", Icon::Tag, Target::AnnotationTag)
     },
     // M7-17.6..17.9 (Properties and registry gaps)
     RegistryEntry {

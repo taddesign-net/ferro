@@ -551,6 +551,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Railing => &RAILING,
         ToolKind::Room => &ROOM,
         ToolKind::TextNote => &super::text_note::TEXT_NOTE,
+        ToolKind::AnnotationTag => &super::annotation_tag::ANNOTATION_TAG,
         ToolKind::Dimension => &DIMENSION,
         ToolKind::Door => &DOOR,
         ToolKind::Window => &WINDOW,
