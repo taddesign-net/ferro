@@ -1439,7 +1439,7 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 
 ### `ferro_app::ui::windows`
 
-Floating windows: command palette, problem report, project settings, About, *Connect an AI agent*, and the account and Marketplace windows.
+Floating windows: command palette, problem report, project settings, About, *Connect an AI agent*, the account and Marketplace windows, and the family edit warning.
 
 - fn `centred` — `w` first opened centred over the window, as Revit opens its dialogs
 
