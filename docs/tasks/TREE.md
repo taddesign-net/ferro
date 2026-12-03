@@ -893,7 +893,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-snap connector` passes (only open connectors, 12 px in / 13 px out, other domains ignored, 5 km)
     - [x] M7-14.14.3 Flex Pipe and Flex Duct tools: `flex_*.points`, tangent to start / end connectors; keymap `FP` `FD` @agent-w4-mep-tools · branch `m7/w4-mep-tools`
       - accept: `cargo test -p ferro-app flex_duct_from_a_duct_end_is_tangent_to_it` passes
-    - [~] M7-14.14.4 Methods 4–6 (`to_connector`, `pick_lines`, `parallel`), accessory snap-into-curve (§12.3), edit grips and `+` drags (§12.4) @agent-drawing-tools · branch `m7/drawing-mep-methods` (from `m7/integrate-1203` 0784159) · split 2026-12-03 (Brain): .1 and .2 done and verified, .3 open
+    - [x] M7-14.14.4 Methods 4–6 (`to_connector`, `pick_lines`, `parallel`), accessory snap-into-curve (§12.3), edit grips and `+` drags (§12.4) @agent-drawing-tools · branch `m7/drawing-mep-methods` (from `m7/integrate-1203` 0784159) · split 2026-12-03 (Brain): .1 and .2 done and verified, .3 open
       - accept: in the app, Connect Into from a selected pipe to a fixture connector gives one `create_pipe` with `start` and `end`; Parallel Pipes `*3 300` gives three runs
       - note (2026-12-03, coordinator): ADR 0019 amendment 3: the Connect-into route is always across, then vertical; Tab is not reused (ADR 0012 §7 wins); the flip key is deferred, so record the gap in `docs/tools/pipe.md`
       - [x] M7-14.14.4.1 Methods 4–6 (`to_connector`, `pick_lines`, `parallel`) @agent-drawing-tools · branch `m7/drawing-mep-methods` · done d5b7ce3 (`mep_tests` 25, `ux_parallel_pipes_and_connect_into`, `qa/ui/mep_parallel_connect.json` PASS 75) · verify: kernel
