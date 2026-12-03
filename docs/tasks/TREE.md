@@ -1378,7 +1378,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - [ ] M7-24.11.2.2 drawing-tools: the Trim tool (`subtract_forms` with `keep_cutter`) and the Split tool (blocked: M7-24.11.2.1, M7-24.4) · verify: qa-release
       - [~] M7-24.11.2.3 ai-agents: `split_forms` schema and `gen_python` (blocked: M7-24.11.2.1) · verify: bim-model @ai-agents · branch `m7/ai-split-forms`
     - [ ] M7-24.11.3 kernel: intersect_faces: imprint the face-face intersection lines of `a` and `b` on both bodies, no volume change; results in each body's id space; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km · verify: core-geometry
-      - [ ] M7-24.11.3.1 bim-model: command `intersect_faces` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.3) · verify: kernel
+      - [~] M7-24.11.3.1 bim-model: command `intersect_faces` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.3) @bim-model · branch `m7/bim-intersect-faces` (from kernel cd7177e) · verify: kernel
       - [ ] M7-24.11.3.2 drawing-tools: the intersect_faces tool (blocked: M7-24.11.3.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.3.3 ai-agents: `intersect_faces` schema and `gen_python` (blocked: M7-24.11.3.1) · verify: bim-model
     - [ ] M7-24.11.4 kernel: chamfer_edges: solidcore chamfer: planar in → exact planar out; history → lineage; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km · verify: core-geometry
