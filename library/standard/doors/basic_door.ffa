@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 2,
+    "version": 3,
     "parameters": [
       {
         "name": "Width",
@@ -138,6 +138,60 @@
         "normal": "z",
         "from": "frame_head",
         "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "handle_x_outer",
+        "normal": "x",
+        "from": "leaf_right",
+        "value": "-min(50mm, Width / 8)"
+      },
+      {
+        "name": "handle_x_neck",
+        "normal": "x",
+        "from": "handle_x_outer",
+        "value": "-min(20mm, Width / 20)"
+      },
+      {
+        "name": "handle_x_end",
+        "normal": "x",
+        "from": "handle_x_outer",
+        "value": "-min(130mm, Width / 3)"
+      },
+      {
+        "name": "handle_front_rose",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "[Leaf thickness] / 2 + 1mm"
+      },
+      {
+        "name": "handle_front_lever",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "[Leaf thickness] / 2 + 40mm"
+      },
+      {
+        "name": "handle_front_out",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "[Leaf thickness] / 2 + 60mm"
+      },
+      {
+        "name": "handle_back_rose",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-([Leaf thickness] / 2 + 1mm)"
+      },
+      {
+        "name": "handle_back_lever",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-([Leaf thickness] / 2 + 40mm)"
+      },
+      {
+        "name": "handle_back_out",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-([Leaf thickness] / 2 + 60mm)"
       }
     ],
     "forms": [
@@ -240,6 +294,78 @@
         "end": "[Leaf thickness] / 2",
         "detail": [
           "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_front_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_front_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_front_lever"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "handle_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_back_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_back_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_back_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_back_lever"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(10mm, Height / 40)",
+        "end": "min(1000mm, Height / 2) + min(10mm, Height / 40)",
+        "detail": [
           "fine"
         ]
       }

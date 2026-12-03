@@ -8,7 +8,7 @@
     "category": "windows",
     "kind": "model",
     "host": "wall",
-    "version": 2,
+    "version": 3,
     "parameters": [
       {
         "name": "Width",
@@ -162,6 +162,42 @@
         "normal": "z",
         "from": "frame_head",
         "value": "-(min(3mm, Width / 20, Height / 20))"
+      },
+      {
+        "name": "handle_x_outer",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "(min(50mm, Width / 4, Height / 4)) * 3 / 4"
+      },
+      {
+        "name": "handle_x_neck",
+        "normal": "x",
+        "from": "frame_right",
+        "value": "(min(50mm, Width / 4, Height / 4)) / 4"
+      },
+      {
+        "name": "handle_x_end",
+        "normal": "x",
+        "from": "handle_x_neck",
+        "value": "-min(100mm, Width / 4)"
+      },
+      {
+        "name": "handle_rose",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-36mm"
+      },
+      {
+        "name": "handle_lever",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-75mm"
+      },
+      {
+        "name": "handle_out",
+        "normal": "y",
+        "from": "center_fb",
+        "value": "-95mm"
       }
     ],
     "forms": [
@@ -293,6 +329,42 @@
         "end": "4mm",
         "detail": [
           "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "handle",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_out"
+          ],
+          [
+            "handle_x_end",
+            "handle_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_lever"
+          ]
+        ],
+        "start": "Height / 2 - min(10mm, Height / 40)",
+        "end": "Height / 2 + min(10mm, Height / 40)",
+        "detail": [
           "fine"
         ]
       }

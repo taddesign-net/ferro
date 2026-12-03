@@ -324,7 +324,7 @@ fn built_in_door_and_window_parse_and_cut_a_rectangle() {
 }
 
 #[test]
-fn built_in_door_and_window_add_a_frame_at_medium_and_fine() {
+fn built_in_door_and_window_add_a_frame_at_medium_and_a_handle_at_fine() {
     let size = |w: f64, h: f64| {
         let mut i = with_type("ferro.family.width", w);
         i.type_values.insert(
@@ -336,11 +336,11 @@ fn built_in_door_and_window_add_a_frame_at_medium_and_fine() {
         );
         i
     };
-    for (pkg, framed_faces) in [
-        (basic_door().expect("door"), 10 + 6),
-        (basic_window().expect("window"), 10 + 6 + 6),
+    for (pkg, framed_faces, handle_faces) in [
+        (basic_door().expect("door"), 10 + 6, 2 * 8),
+        (basic_window().expect("window"), 10 + 6 + 6, 8),
     ] {
-        assert_eq!(pkg.family.version, 2);
+        assert_eq!(pkg.family.version, 3);
         for (w, h) in [
             (900.0, 2100.0),
             (60.0, 60.0),
@@ -350,7 +350,7 @@ fn built_in_door_and_window_add_a_frame_at_medium_and_fine() {
             for (detail, faces) in [
                 (DetailLevel::Coarse, 6),
                 (DetailLevel::Medium, framed_faces),
-                (DetailLevel::Fine, framed_faces),
+                (DetailLevel::Fine, framed_faces + handle_faces),
             ] {
                 let what = format!("{} {w} × {h} {detail:?}", pkg.family.name);
                 let r = regenerate_family(&pkg.family, &size(w, h), detail, None)

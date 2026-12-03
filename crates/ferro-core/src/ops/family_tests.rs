@@ -692,7 +692,7 @@ fn instance_bodies_per_detail_level_are_cached_and_fine_is_the_model() {
     let fine = at(&s, DetailLevel::Fine);
     assert_eq!(coarse.face_ids().count(), 6, "the panel only");
     assert_eq!(medium.face_ids().count(), 16, "frame and leaf");
-    assert_eq!(fine, medium);
+    assert_eq!(fine.face_ids().count(), 32, "fine adds the two handles");
     assert_eq!(
         Some(&fine),
         s.doc().get(d).and_then(|e| e.geometry()),
