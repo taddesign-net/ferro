@@ -827,6 +827,8 @@ end, as `connect_mep` does. Brain approved the inline split:
 
 Brain decided this; it is not urgent.
 
+> **Open (2026-12-03, families):** the "placement still keeps `point` and `up`" line below does not hold with today's code: a hostless `work_plane` instance regenerates on its level. Waiting for Brain's decision on keeping an explicit `up`; M7-14.25 is on hold.
+
 - **Host kind.** The built-in fitting families change from `host: face`
   (amendment 1) to `host: work_plane`. Placement still keeps `point` and
   `up`, so a fitting can sit in any 3D orientation, and routing (§7.3,
