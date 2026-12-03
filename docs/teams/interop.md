@@ -53,9 +53,12 @@ Files, IFC, OBJ/glTF, Revit, FFI, the C# add-in.
   - Doors and windows are no longer `ElementBody::Opening`. Every reader that matched on `Opening` silently lost them: the IFC writer kept `IfcDoor` / `IfcWindow` but dropped their `IfcOpeningElement`, `IfcRelVoidsElement` and `IfcRelFillsElement`. Read doors and windows only through `model::opening::{opening_kind, opening_size}`, and test the void and fill counts, not just the door count. Test fixtures must look up ids (`create_opening` now adds family and type elements, so later ids shift).
 - M5-6.1 (found on `m7/wave5`): after M7-20.4, `create_opening` makes a door `FamilyInstance`, but `ferro-revit` import still matched only `ElementBody::Opening`. Every re-import re-sent the doors as changed, and a door deleted in Revit stayed in Ferro. Read doors and windows through `model::opening::{opening_kind, opening_size}`, never by body. Run `cargo test -p ferro-revit` after any format migration.
 
+- M5-15.13 (IFC4 schema errors found by M7-7.13.6's validation, present since M3 / M5):
+  - The `IFC4` schema is ADD2 TC1: `IfcCartesianPointList3D` has one attribute. The IFC4.3 `TagList` (`,$`) made every tessellated export fail schema validation.
+  - A roof or stair whole is written without a body (its aggregated parts carry it), but its mesh shape was still written: an `IfcProductDefinitionShape` no product uses breaks the inverse `ShapeOfProduct [1:?]`.
+  - Validate the whole file with IfcOpenShell both ways, `python -m ifcopenshell.validate f.ifc` and `--rules` (needs `pytest` in the venv), not only the entities a change adds. `crates/ferro-io/tests/ifc_schema.rs` checks attribute counts and unused shapes in `cargo test`, and its ignored `write_tessellated_ifc` writes the file to validate.
 - M7-7.13.6 (annotation to IFC and Revit):
-  - Validate with IfcOpenShell both ways: `python -m ifcopenshell.validate f.ifc` and `--rules` (needs `pytest` in the venv). Only `--rules` catches value rules such as `IfcFontWeight.WR1` (`'700'`, never `'bold'`), even where an ADR names the word.
-  - The `IFC4` schema is ADD2 TC1: `IfcCartesianPointList3D` has one attribute. The IFC4.3 `TagList` (`,$`) made every tessellated export fail schema validation (8 errors in a small house) since M3. Validate the whole file, not only the new entities.
+  - Only IfcOpenShell `--rules` (see M5-15.13) catches value rules such as `IfcFontWeight.WR1`: bold is `'700'`, never `'bold'`, even where an ADR names the word.
   - An untracked file with public items makes `scripts/ferro-check` fail on `docs/api/TREE.md out of date`. Move work in progress out before a check of another branch.
 
 ## Interfaces
