@@ -747,3 +747,30 @@ Decisions taken while building the routing tools, to review with the wave:
   the horizontal segment first, the vertical one ending on the target.
 - **Flip key deferred.** A key that flips the route to vertical, then
   across, is deferred. drawing-tools records the gap in `docs/tools/pipe.md`.
+
+## Amendment 4 (2026-12-03, M7-14.19 upgrade and downgrade a fitting)
+
+§12.4's `+` / `−` glyphs on a fitting get their own commands. The glyph
+does not just send `regenerate_mep_fittings`, because that command does
+not change a fitting's part type.
+
+| Command | Arguments | Does |
+|---|---|---|
+| `upgrade_fitting` | `element` (an elbow) | Makes the elbow a tee. The new fitting takes the first `junction` rule (§7.3) of the curve type at connector `c1` that fits the size. The curve at `c1` becomes the main run, the curve at `c2` becomes the branch `c3`, and the new `c2` stays open, collinear with `c1` |
+| `downgrade_fitting` | `element` (a tee) | Makes the tee an elbow. The tee needs exactly one open connector, and it must be a run end (`c1` or `c2`). The new fitting takes the first `elbow` rule that fits the size, and joins the two connected curves |
+
+- The fitting keeps its id. Its type changes (as `set_element_type`), its
+  connection rows are re-indexed onto the new connectors, and it is placed
+  by the §7.5 rules, all in one transaction and one undo step.
+- **New error code** `ferro.mep.fitting_not_changeable` (stable). The
+  command fails with it when the element is not an elbow (upgrade) or a
+  tee (downgrade), when the tee's open connectors are wrong (none, two, or
+  only the branch), or when the routing group has no rule for the size. It
+  never falls back to a direct connection.
+- **New verbs** (glossary §5.5): `upgrade` and `downgrade`, used only for
+  fittings. Revit names them the same way (the `+` / `−` on a fitting).
+  Tee ↔ cross and tap fittings are not in scope; a later amendment may add
+  them under the same verbs.
+- **Glyphs** (§12.4): a selected elbow shows `+`; a tee whose only open
+  connector is a run end shows `−` on that connector. Clicking a glyph
+  sends the command; the glyph is hidden when the command would fail.

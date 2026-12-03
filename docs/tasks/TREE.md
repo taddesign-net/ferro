@@ -867,6 +867,25 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: every family passes the library gate (M7-7.12.11) and each connector connects to a pipe or duct of its size
   - [ ] M7-14.18 qa-release: corpus script with a plumbing run, a duct run and a cable tray run, systems and fittings; `ferro-cli check`; verification by a non-author (blocked: M7-14.9)
     - accept: corpus fingerprint stable across two runs; `ferro-cli check` clean
+  - [ ] M7-14.19 bim-model: commands `upgrade_fitting` (elbow → tee) and `downgrade_fitting` (tee → elbow) (ADR 0019 §12.4, amendment 4); error code `ferro.mep.fitting_not_changeable` added to spec 04 §4.5 in the same PR · reviewer: families (fitting part types) · verify: qa-release
+    - scope: `crates/ferro-core/src/ops/**` (MEP commands and tests), `model/mep/**` if the node placement needs it, `docs/foundation/04-operations.md` (the code), `valid_calls_cover_every_command`
+    - accept: `cargo test -p ferro-core mep_tests` (an L of two DN 50 pipes: `upgrade_fitting` gives a tee from the first `junction` rule with `c2` open and collinear with `c1`, same fitting id; `downgrade_fitting` on it gives back an elbow, same id; undo restores the document byte-equal; fails `ferro.mep.fitting_not_changeable` on a transition, on a tee with its branch open, on a tee with no open connector, and on a type with no `junction` rule for the size; 0° / 45° elbows; 5 km); full scenario set and the pinned fixture (lesson M5-15.1/.2)
+    ```
+    Task: M7-14.19 upgrade / downgrade a fitting   Team: bim-model   Owner: (claim)
+    ADR / spec: ADR 0019 §7.3, §7.5, §12.4, amendment 4; 05 §5.5   New term/code/verb/format? verbs upgrade / downgrade and code ferro.mep.fitting_not_changeable (both in amendment 4); no format change
+    Scope (may touch): see scope line
+    Must not touch: ferro-mcp / ferro-tools (M7-14.19.1), ferro-app (M7-14.19.2)
+    Inputs from: M7-14.7 resolve_node placement; M7-14.5 fitting families
+    Outputs to: ai-agents M7-14.19.1, drawing-tools M7-14.19.2
+    Acceptance: see accept line; scripts/ferro-check
+    Tests: basic, degenerate (wrong part type, wrong open connectors, no rule), tolerance edge (connector at VERTEX_TOL)
+    Stable strings added: upgrade_fitting, downgrade_fitting, ferro.mep.fitting_not_changeable
+    ```
+    - [ ] M7-14.19.1 ai-agents: MCP tools `upgrade_fitting` and `downgrade_fitting` (schemas, `tools.json`, `gen_python`) (blocked: M7-14.19) · verify: bim-model
+      - accept: `cargo test -p ferro-tools`; `cargo test -p ferro-mcp every_command_has_a_tool_with_the_same_name`; `python3 scripts/gen_python.py --check`
+    - [ ] M7-14.19.2 drawing-tools: `+` / `−` glyphs on a selected fitting (ADR 0019 §12.4, amendment 4): `+` on an elbow, `−` on the open run-end connector of a tee; a click sends `upgrade_fitting` / `downgrade_fitting`; the glyph is hidden when the command would fail; update `docs/tools/pipe.md` (blocked: M7-14.19) · review: viewport-render (glyph drawing) · verify: qa-release
+      - scope: `crates/ferro-app/src/ui/handles.rs`, `crates/ferro-app/src/tools/**`, `docs/tools/pipe.md`; a new `qa/ui` script is reviewed by qa-release
+      - accept: `cargo test -p ferro-app` (glyph shown on an elbow, `−` only on a tee whose single open connector is a run end, click → one journal entry); ui-run: select an elbow, click `+`, tee shown, click `−`, elbow again, with screenshots
   - note: later ADRs: MEP calculation (flow, velocity, pressure, sizing), electrical circuits and panels, Generate Layout, placeholders, fabrication parts (ADR 0019 §1)
 
 - [ ] **M7-15 Worksharing** ([ADR 0020](../decisions/0020-worksharing.md)): phase 1 worksets (organisation and visibility, single user); phase 2 file-share central with strict ownership; phase 3 sync server
