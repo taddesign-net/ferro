@@ -27,8 +27,16 @@
    "n": 6
   },
   {
+   "do": "click_registry",
+   "id": "push_pull_tools:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
    "do": "hover",
-   "id": "ribbon:thicken_faces"
+   "id": "tool_strip:thicken_faces"
   },
   {
    "do": "wait_frames",
@@ -40,7 +48,7 @@
   },
   {
    "do": "click_registry",
-   "id": "ribbon:thicken_faces"
+   "id": "tool_strip:thicken_faces"
   },
   {
    "do": "wait_frames",

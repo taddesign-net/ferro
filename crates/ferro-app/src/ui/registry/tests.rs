@@ -24,6 +24,7 @@ fn placed() -> BTreeMap<&'static str, usize> {
         s.ids().into_iter().for_each(&mut add);
     }
     QUICK_ACCESS.iter().flatten().copied().for_each(&mut add);
+    TOOL_STRIP.iter().flat_map(|i| i.ids()).for_each(&mut add);
     TAB_ROW.iter().copied().for_each(&mut add);
     VIEW_CONTROL_BAR.iter().copied().for_each(&mut add);
     for m in FILE_MENU {
@@ -138,8 +139,7 @@ fn every_entry_has_a_ribbon_placement_and_every_placement_an_entry() {
             e.id
         );
     }
-    let strip = TOOL_STRIP.iter().flatten().copied();
-    for id in placed.keys().copied().chain(strip) {
+    for id in placed.keys().copied() {
         assert!(get(id).is_some(), "placement {id} names no entry");
     }
 }
@@ -155,6 +155,7 @@ fn every_tool_is_on_a_ribbon_tab() {
         }
     }
     on_tabs.extend(SELECT_GROUP.slots.iter().flat_map(|s| s.ids()));
+    on_tabs.extend(TOOL_STRIP.iter().flat_map(|i| i.ids()));
     for k in ToolKind::ALL {
         let Some(e) = of_target(Target::from_tool(k)) else {
             panic!("{k:?} has no entry");
@@ -247,8 +248,8 @@ fn menus_and_slots_are_well_formed() {
     }
 }
 
-/// Every pending entry says why (team rule) and is placed on a tab or the
-/// View Control Bar, never hidden away (ADR 0022 amendment 2). The live disabled reasons are
+/// Every pending entry says why (team rule) and is placed on a tab, the
+/// Tool Strip or the View Control Bar, never hidden away (ADR 0022 amendment 2). The live disabled reasons are
 /// checked on screen by `ui::tests::viewport_does_not_move_with_the_ribbon`.
 #[test]
 fn disabled_items_carry_a_reason_and_are_on_a_tab() {
@@ -261,6 +262,7 @@ fn disabled_items_carry_a_reason_and_are_on_a_tab() {
         }
     }
     on_tabs.extend(VIEW_CONTROL_BAR.iter().copied());
+    on_tabs.extend(TOOL_STRIP.iter().flat_map(|i| i.ids()));
     for e in ENTRIES {
         if let Run::Pending(why) = e.run {
             assert!(why.len() > 10, "{}: a pending entry says why", e.id);
@@ -569,4 +571,41 @@ fn each_flip_axis_keeps_its_own_searchable_entry_under_the_split() {
         get("flip_along").is_some_and(|e| e.action().is_none()),
         "the split head runs nothing"
     );
+}
+
+#[test]
+fn no_shape_tool_sits_in_a_ribbon_create_panel() {
+    let mut create = BTreeSet::new();
+    for t in RIBBON.iter().filter(|t| CREATE_TABS.contains(&t.tab)) {
+        for g in t.groups {
+            for s in g.slots {
+                create.extend(s.ids());
+            }
+        }
+    }
+    let strip: Vec<&str> = TOOL_STRIP.iter().flat_map(|i| i.ids()).collect();
+    assert!(strip.len() > 20, "the strip carries the shape tools");
+    for id in strip {
+        if STRIP_ANNOTATION.contains(&id) {
+            assert!(create.contains(id), "{id} is created from the Annotate tab");
+            continue;
+        }
+        assert!(
+            !create.contains(id),
+            "shape tool {id} sits in a Ribbon create panel (ADR 0030 §7)"
+        );
+    }
+}
+
+#[test]
+fn every_strip_flyout_is_headed_by_a_menu_entry() {
+    for item in TOOL_STRIP {
+        if let StripItem::Flyout(head, ids) = *item {
+            assert!(
+                get(head).is_some_and(|e| e.action().is_none()),
+                "{head} runs nothing"
+            );
+            assert!(ids.len() > 1, "{head} folds several tools");
+        }
+    }
 }

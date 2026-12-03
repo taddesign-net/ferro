@@ -1229,7 +1229,11 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
 - const `VIEW_CONTROL_BAR` — The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
 - const `QUICK_ACCESS` — The Quick Access Toolbar; `None` is a divider. Undo stays live while a
-- const `TOOL_STRIP` — The Tool Strip: modify tools, then drawing tools; `None` is a gap.
+- enum `StripItem` — One place of the Tool Strip.
+- fn `StripItem::ids` — The entry ids of this place: the head first, then the members.
+- const `TOOL_STRIP` — The Tool Strip: SketchUp's shape tools, which edit shape after creation
+- const `STRIP_ANNOTATION` — Tool Strip tools that create BIM annotation elements, so they are also
+- const `CREATE_TABS` — The Ribbon tabs whose panels create elements (ADR 0030 §7).
 - enum `MenuItem` — One row of the File (application) menu.
 - const `FILE_MENU` — The File (application) menu.
 - enum `Elsewhere` — Where a user-reachable MCP tool lives when it has no Ribbon entry.

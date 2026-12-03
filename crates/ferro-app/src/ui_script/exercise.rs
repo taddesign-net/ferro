@@ -90,13 +90,25 @@ pub fn expand(
     let mut raw: Vec<(&'static str, Option<String>, String)> = Vec::new();
     let mut groups_of: Vec<Option<&'static str>> = Vec::new();
     let tab = match place {
-        "tool_strip" | "quick_access" => {
-            let list = if place == "tool_strip" {
-                registry::TOOL_STRIP
-            } else {
-                registry::QUICK_ACCESS
-            };
-            for id in list.iter().flatten() {
+        "tool_strip" => {
+            for item in registry::TOOL_STRIP {
+                match *item {
+                    registry::StripItem::Tool(id) => raw.push((id, None, format!("{place}:{id}"))),
+                    registry::StripItem::Flyout(head, ids) => {
+                        if let Some(first) = ids.first() {
+                            raw.push((first, None, head.to_string()));
+                        }
+                        for id in ids {
+                            raw.push((id, Some(drawn::arrow_key(head)), format!("{place}:{id}")));
+                        }
+                    }
+                    registry::StripItem::Gap => {}
+                }
+            }
+            None
+        }
+        "quick_access" => {
+            for id in registry::QUICK_ACCESS.iter().flatten() {
                 raw.push((id, None, format!("{place}:{id}")));
             }
             None

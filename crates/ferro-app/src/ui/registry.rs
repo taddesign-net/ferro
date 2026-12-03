@@ -1003,6 +1003,30 @@ pub const ENTRIES: &[RegistryEntry] = &[
         Icon::FlipAlong,
         "Flip the selection along the red, green or blue axis about its centre",
     ),
+    head(
+        "shapes",
+        "Shapes",
+        Icon::Rectangle,
+        "Draw a rectangle, circle or polygon",
+    ),
+    head(
+        "push_pull_tools",
+        "Push/Pull Tools",
+        Icon::PushPull,
+        "Push or pull one face, or several together",
+    ),
+    head(
+        "construction",
+        "Construction",
+        Icon::Tape,
+        "Measure, dimension, label and place the drawing axes",
+    ),
+    head(
+        "solid_tools",
+        "Solid Tools",
+        Icon::Subtract,
+        "Combine, cut and imprint Forms",
+    ),
     RegistryEntry {
         tip: "Align: pick the reference edge or face, then the edge or face to move",
         aliases: &["AL"],
@@ -2959,50 +2983,11 @@ pub const RIBBON: &[TabLayout] = &[
         tab: RibbonTab::Massing,
         groups: &[
             group(
-                "Draw",
-                &[
-                    Large("line"),
-                    Large("rectangle"),
-                    Stack(&["circle", "arc", "polygon"]),
-                    Large("freehand"),
-                ],
-            ),
-            group(
-                "Edit",
-                &[
-                    Large("push_pull"),
-                    Stack(&["thicken_faces", "follow_me"]),
-                    Stack(&["offset", "move", "eraser"]),
-                    Rows(&[Small::Split(
-                        "flip_along",
-                        &["flip_red", "flip_green", "flip_blue"],
-                    )]),
-                ],
-            ),
-            group(
                 "Curves",
                 &[
                     Large("model_curve"),
                     Stack(&["curve_trim", "curve_split", "curve_extend"]),
                     Stack(&["curve_fillet", "curve_offset", "model_line"]),
-                ],
-            ),
-            group(
-                "Solid",
-                &[
-                    Stack(&["subtract", "unite", "intersect"]),
-                    Stack(&["trim", "split_forms", "outer_shell"]),
-                    Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
-                ],
-            ),
-            group(
-                "Tools",
-                &[
-                    Large("tape"),
-                    Large("protractor"),
-                    Stack(&["axes", "reset_axes"]),
-                    Large("paint"),
-                    Large("section"),
                 ],
             ),
             group(
@@ -3206,28 +3191,92 @@ pub const QUICK_ACCESS: &[Option<&str>] = &[
     Some("tape"),
 ];
 
-/// The Tool Strip: modify tools, then drawing tools; `None` is a gap.
-pub const TOOL_STRIP: &[Option<&str>] = &[
-    Some("move"),
-    Some("rotate"),
-    Some("scale"),
-    Some("mirror"),
-    Some("align"),
-    Some("offset"),
-    Some("eraser"),
-    Some("paint"),
-    Some("tape"),
-    Some("protractor"),
-    Some("axes"),
-    None,
-    Some("line"),
-    Some("rectangle"),
-    Some("circle"),
-    Some("arc"),
-    Some("polygon"),
-    Some("freehand"),
-    Some("push_pull"),
-    None,
+/// One place of the Tool Strip.
+#[derive(Debug, Clone, Copy)]
+pub enum StripItem {
+    /// One tool button.
+    Tool(&'static str),
+    /// A flyout headed by a [`Run::Menu`] entry: the button runs the member
+    /// last used, its corner arrow lists the members.
+    Flyout(&'static str, &'static [&'static str]),
+    /// A separator line.
+    Gap,
+}
+
+impl StripItem {
+    /// The entry ids of this place: the head first, then the members.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn ids(&self) -> Vec<&'static str> {
+        match *self {
+            StripItem::Tool(id) => vec![id],
+            StripItem::Flyout(head, ids) => {
+                std::iter::once(head).chain(ids.iter().copied()).collect()
+            }
+            StripItem::Gap => Vec::new(),
+        }
+    }
+}
+
+/// The Tool Strip: SketchUp's shape tools, which edit shape after creation
+/// (ADR 0030 §7): drawing, push / pull, modify, construction, edit.
+pub const TOOL_STRIP: &[StripItem] = &[
+    StripItem::Tool("line"),
+    StripItem::Tool("freehand"),
+    StripItem::Tool("arc"),
+    StripItem::Flyout("shapes", &["rectangle", "circle", "polygon"]),
+    StripItem::Gap,
+    StripItem::Flyout("push_pull_tools", &["push_pull", "thicken_faces"]),
+    StripItem::Tool("follow_me"),
+    StripItem::Tool("offset"),
+    StripItem::Gap,
+    StripItem::Tool("move"),
+    StripItem::Tool("rotate"),
+    StripItem::Tool("scale"),
+    StripItem::Flyout("flip_along", &["flip_red", "flip_green", "flip_blue"]),
+    StripItem::Gap,
+    StripItem::Flyout(
+        "construction",
+        &[
+            "tape",
+            "dimension",
+            "protractor",
+            "text_note",
+            "axes",
+            "reset_axes",
+        ],
+    ),
+    StripItem::Tool("section"),
+    StripItem::Gap,
+    StripItem::Tool("eraser"),
+    StripItem::Tool("paint"),
+    StripItem::Flyout(
+        "solid_tools",
+        &[
+            "subtract",
+            "unite",
+            "intersect",
+            "trim",
+            "split_forms",
+            "outer_shell",
+            "intersect_faces",
+        ],
+    ),
+];
+
+/// Tool Strip tools that create BIM annotation elements, so they are also
+/// in the Ribbon's Annotate tab (ADR 0030 §7: the Ribbon creates elements).
+#[cfg_attr(not(test), allow(dead_code))]
+pub const STRIP_ANNOTATION: &[&str] = &["dimension", "text_note"];
+
+/// The Ribbon tabs whose panels create elements (ADR 0030 §7).
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CREATE_TABS: &[RibbonTab] = &[
+    RibbonTab::Architecture,
+    RibbonTab::Structure,
+    RibbonTab::Systems,
+    RibbonTab::Insert,
+    RibbonTab::Annotate,
+    RibbonTab::Massing,
 ];
 
 /// One row of the File (application) menu.
