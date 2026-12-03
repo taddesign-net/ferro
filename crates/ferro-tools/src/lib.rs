@@ -314,6 +314,8 @@ pub fn list() -> Vec<Value> {
             json!({"target": id("Form to grow"), "other": id("Form to add"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
         tool("intersect_forms", "Intersect two Forms (solid boolean intersection): the target becomes what lies in both. Both must be closed solids with flat faces. The other Form is deleted unless keep_other is true. Returns lineage and faces as unite_forms. Fails with ferro.kernel.empty_result when they do not overlap.",
             json!({"target": id("Form to trim"), "other": id("Form to intersect with"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target", "other"]),
+        tool("chamfer_edges", "Chamfer solid edges of a Form (SketchUp / Revit chamfer): each edge becomes a flat face `distance` back along both of its faces; where chamfered edges meet, the corner is bevelled. Faces cut back keep their ids; chamfer faces are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new chamfer faces). Fails with ferro.model.invalid_parameter_value (no edges, or a distance not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, or a distance the faces have no room for).",
+            json!({"element": id("Form id"), "edges": ids("Edge ids"), "distance": length()}), &["element", "edges", "distance"]),
         tool("outer_shell", "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
             json!({"target": id("Form to keep the outer shell of"), "other": id("Optional Form to add first"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target"]),
         tool("split_forms", "Split two overlapping Forms into three (SketchUp Split): the target becomes target minus other, the other becomes other minus target, and a new Form holds the common part (with the target's category, level, phase, workset, design option and material). A side piece that comes out empty deletes its element. Closed solids with flat faces only. Returns element (target), other, common (the new Form), deleted (ids of empty pieces removed) and lineage {element, common, other} (target and common in the target's face ids, other in its own; null for a deleted piece). Fails with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.",
@@ -2170,6 +2172,43 @@ mod tests {
             "erase_edges",
             json!({"element": id, "edges": [top]}),
         );
+    }
+
+    /// `chamfer_edges` checks its arguments before the kernel: no edges or a
+    /// zero distance fail with invalid_parameter_value; valid ones need a
+    /// kernel.
+    #[test]
+    fn chamfer_edges_checks_arguments_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "chamfer_edges", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(
+            &mut s,
+            json!({"element": id, "edges": [], "distance": "5cm"}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(&mut s, json!({"element": id, "edges": [5], "distance": 0}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "edges": [5], "distance": "5cm"}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block
