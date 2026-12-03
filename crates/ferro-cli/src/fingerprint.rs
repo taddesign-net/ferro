@@ -41,6 +41,7 @@ fn element(doc: &Document, e: &Element) -> Value {
         ("host", e.host_id),
         ("phase_created", e.phase_created),
         ("phase_demolished", e.phase_demolished),
+        ("workset", e.workset),
     ] {
         if let Some(id) = v {
             m.insert(k.into(), json!(id));
@@ -49,6 +50,15 @@ fn element(doc: &Document, e: &Element) -> Value {
     if let Some(v) = e.as_view() {
         m.insert("hidden".into(), json!(v.hidden_elements));
         m.insert("display_style".into(), json!(v.display_style));
+        if !v.workset_visibility.is_empty() {
+            m.insert("workset_visibility".into(), json!(v.workset_visibility));
+        }
+    }
+    if let Some(w) = e.as_workset() {
+        m.insert(
+            "workset_settings".into(),
+            json!({"order": w.order, "visible_by_default": w.visible_by_default, "is_default": w.is_default}),
+        );
     }
     if let Some(o) = e.as_design_option() {
         // The option layer by path (values left out: they hold uids).

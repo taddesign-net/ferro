@@ -1,0 +1,334 @@
+{
+  "elements": {
+    "1": {
+      "body": "level",
+      "category": "levels",
+      "name": "Ground",
+      "workset": 9
+    },
+    "10": {
+      "body": "workset",
+      "category": "worksets",
+      "name": "Façade",
+      "workset_settings": {
+        "is_default": false,
+        "order": 2,
+        "visible_by_default": true
+      }
+    },
+    "11": {
+      "body": "view",
+      "category": "views",
+      "display_style": "shaded",
+      "hidden": [],
+      "name": "Shell only",
+      "workset_visibility": [
+        {
+          "shown": false,
+          "workset": 10
+        }
+      ]
+    },
+    "2": {
+      "body": "level",
+      "category": "levels",
+      "name": "Roof",
+      "workset": 9
+    },
+    "3": {
+      "body": "wall_type",
+      "category": "walls",
+      "name": "Generic - 200mm"
+    },
+    "4": {
+      "body": "wall",
+      "bounding_box": [
+        [
+          0.0,
+          -100.0,
+          0.0
+        ],
+        [
+          8100.0,
+          100.0,
+          3000.0
+        ]
+      ],
+      "category": "walls",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 23700000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 24300000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1600000.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1600000.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 600000.0,
+          "face": 33,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 848528.137,
+          "face": 39,
+          "normal": [
+            0.707,
+            0.707,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 3,
+      "volume": 4800000000.0,
+      "workset": 10
+    },
+    "5": {
+      "body": "wall",
+      "bounding_box": [
+        [
+          7900.0,
+          -100.0,
+          0.0
+        ],
+        [
+          8100.0,
+          6000.0,
+          3000.0
+        ]
+      ],
+      "category": "walls",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 17700000.0,
+          "face": 9,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 18300000.0,
+          "face": 15,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 21,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 848528.137,
+          "face": 33,
+          "normal": [
+            -0.707,
+            -0.707,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 600000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 3,
+      "volume": 3600000000.0,
+      "workset": 10
+    },
+    "6": {
+      "body": "floor_type",
+      "category": "floors",
+      "name": "Generic - 200mm"
+    },
+    "7": {
+      "body": "floor",
+      "bounding_box": [
+        [
+          0.0,
+          0.0,
+          -200.0
+        ],
+        [
+          8000.0,
+          6000.0,
+          0.0
+        ]
+      ],
+      "category": "floors",
+      "closed": true,
+      "counts": {
+        "edges": 12,
+        "faces": 6,
+        "vertices": 8
+      },
+      "faces": [
+        {
+          "area": 48000000.0,
+          "face": 9,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 48000000.0,
+          "face": 15,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 21,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1600000.0,
+          "face": 27,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1200000.0,
+          "face": 33,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1600000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        }
+      ],
+      "level": 1,
+      "type": 6,
+      "volume": 9600000000.0,
+      "workset": 8
+    },
+    "8": {
+      "body": "workset",
+      "category": "worksets",
+      "name": "Workset1",
+      "workset_settings": {
+        "is_default": true,
+        "order": 0,
+        "visible_by_default": true
+      }
+    },
+    "9": {
+      "body": "workset",
+      "category": "worksets",
+      "name": "Shared Levels and Grids",
+      "workset_settings": {
+        "is_default": false,
+        "order": 1,
+        "visible_by_default": false
+      }
+    }
+  },
+  "settings": {}
+}
