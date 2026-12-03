@@ -261,7 +261,7 @@ An `AnnotationTag` (category `AnnotationTags`, Revit `IndependentTag` /
 | `Dimension` with point references only | Not sent, `ferro.revit.dimension_not_sent` (Revit needs references) |
 | `AnnotationTag` | `IndependentTag.Create` (rooms: `NewRoomTag`) with the first loaded tag family of that category |
 
-*Amendment (proposed 2026-12-03, coordinator, from interop's M7-7.13.6; waiting for HQ):*
+*Amendment (proposed 2026-12-03, coordinator, from interop's M7-7.13.6; HQ chose the new code over folding; waiting for the director, since stable strings are permanent):*
 - **Mapped view.** Ferro views are not sent to Revit (M5-22), so the *mapped view* of a
   view-scope annotation is the Revit plan view of its Ferro plan view's level. The add-in
   finds it, as it already does for room separation lines.

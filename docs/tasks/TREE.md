@@ -792,7 +792,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       ```
       - Revit acceptance pass (HQ 2026-12-03): check text notes, dimensions and tags live in Revit (not run on this machine)
       - verify scope (HQ 2026-12-03): Revit at the plan-ops level (ops and add-in build / tests), not inside Revit, as for M7-15.1.4; IFC: IfcOpenShell validates an exported file with one text note, one dimension and one tag (0 issues, with and without express rules), and the verifier confirms the `IfcAnnotation` count and placement
-      - stable string (2026-12-03): `ferro.revit.annotation_not_sent` for view-scope annotation in section / 3D views and tags of unsent elements; ADR 0016 §7 amendment proposed by the coordinator, waiting for HQ; interop builds it behind one constant
+      - stable string (2026-12-03): `ferro.revit.annotation_not_sent` for view-scope annotation in section / 3D views and tags of unsent elements; ADR 0016 §7 amendment proposed by the coordinator; HQ chose the new code over folding; on the director's list. Interop builds it behind one constant; nothing merges before acceptance
     - [x] M7-7.13.7 viewport-render: annotation `DrawRecord`; egui overlay for text, leaders, dimension lines and tag frames; bundled font with bold / italic faces (ADR 0016 §8, wave 1) @bim-model-wp7 · branch `m7/w2-annotation` (records, overlay, fonts and the screen-size unit test done; the on-screen check is open)
       - audit 2026-12-02 (coordinator): on-screen check and fixes in M7-20.2 (45d63cd) ✓ verified @agent-app-ui
           - wave 5 (2026-11-28): on-screen check and fixes → M7-20.2
