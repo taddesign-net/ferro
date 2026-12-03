@@ -27,6 +27,8 @@ pub enum DockPanel {
     ProjectBrowser,
     /// Materials and the material editor.
     Materials,
+    /// MEP systems and their members (ADR 0019 §13).
+    SystemBrowser,
     /// Terminal-styled agent chat.
     AiConsole,
     /// Every status message of the session.
@@ -35,12 +37,13 @@ pub enum DockPanel {
 
 impl DockPanel {
     /// Every panel, in *View → Panels* order.
-    pub const ALL: [DockPanel; 7] = [
+    pub const ALL: [DockPanel; 8] = [
         DockPanel::Viewport,
         DockPanel::Properties,
         DockPanel::Type,
         DockPanel::ProjectBrowser,
         DockPanel::Materials,
+        DockPanel::SystemBrowser,
         DockPanel::AiConsole,
         DockPanel::Messages,
     ];
@@ -53,6 +56,7 @@ impl DockPanel {
             DockPanel::Type => "Type",
             DockPanel::ProjectBrowser => "Project Browser",
             DockPanel::Materials => "Materials",
+            DockPanel::SystemBrowser => "System Browser",
             DockPanel::AiConsole => "AI Console",
             DockPanel::Messages => "Messages",
         }
@@ -69,9 +73,10 @@ impl DockPanel {
                 DockPanel::ProjectBrowser,
                 DockPanel::Materials,
             ],
-            DockPanel::ProjectBrowser | DockPanel::Materials => &[
+            DockPanel::ProjectBrowser | DockPanel::Materials | DockPanel::SystemBrowser => &[
                 DockPanel::ProjectBrowser,
                 DockPanel::Materials,
+                DockPanel::SystemBrowser,
                 DockPanel::Properties,
                 DockPanel::Type,
             ],
@@ -112,7 +117,11 @@ pub fn default_layout() -> DockState<DockPanel> {
     tree.split_below(
         left,
         0.6,
-        vec![DockPanel::ProjectBrowser, DockPanel::Materials],
+        vec![
+            DockPanel::ProjectBrowser,
+            DockPanel::Materials,
+            DockPanel::SystemBrowser,
+        ],
     );
     state
 }
@@ -299,7 +308,8 @@ impl TabViewer for Viewer<'_> {
             DockPanel::Properties
             | DockPanel::Type
             | DockPanel::ProjectBrowser
-            | DockPanel::Materials => {
+            | DockPanel::Materials
+            | DockPanel::SystemBrowser => {
                 let dim = super::options_bar::dim_now(app);
                 app.dimmed.panels = dim;
                 ui.add_enabled_ui(!dim, |ui| match tab {
@@ -324,6 +334,7 @@ impl TabViewer for Viewer<'_> {
                     }
                     DockPanel::Type => super::type_edit::type_panel(app, ui),
                     DockPanel::ProjectBrowser => app.project_browser(ui),
+                    DockPanel::SystemBrowser => super::system_browser::system_browser(app, ui),
                     _ => app.materials_ui(ui),
                 });
             }
