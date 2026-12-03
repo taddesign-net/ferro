@@ -45,6 +45,9 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
 3. **Set work plane is per view.** `View` gains `work_plane: Option<ElementId>` (omitted when
    none), set and cleared with the existing `set_view` key `work_plane` (no new verb). ADR 0012
    rule 3 reads the active view's `work_plane`, else the active level plane, as today.
+   - Note (HQ, 2026-12-03): in a document whose 3D view has no `View` element yet, the first
+     *Set Work Plane* there creates the `3D View` element (as M7-22.5's projection toggle does)
+     and sets its `work_plane` in the same transaction, so it is still one undo step.
 4. **Host lifecycle.** Level or reference plane moved: the work plane follows (regeneration).
    Host face: re-anchored by ADR 0027; `lost` keeps the last plane, reports
    `ferro.reference.lost`, and the element stays valid. Host element deleted: the work plane
