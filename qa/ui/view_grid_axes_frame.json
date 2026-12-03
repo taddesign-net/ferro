@@ -167,11 +167,9 @@
    "n": 10
   },
   {
-   "do": "click",
-   "at": [
-    955,
-    85
-   ]
+   "do": "click_registry",
+   "id": "group:tools",
+   "unless_shown": "reset_axes"
   },
   {
    "do": "wait_frames",

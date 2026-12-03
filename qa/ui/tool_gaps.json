@@ -1014,6 +1014,19 @@
   },
   {
    "do": "click_registry",
+   "id": "group:edit",
+   "unless_shown": "flip_along:arrow"
+  },
+  {
+   "do": "click_registry",
+   "id": "flip_along:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 10
+  },
+  {
+   "do": "click_registry",
    "id": "flip_red"
   },
   {

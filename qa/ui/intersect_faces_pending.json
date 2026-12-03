@@ -5,6 +5,7 @@
   {"do": "wait_idle"},
   {"do": "click_registry", "id": "tab:massing"},
   {"do": "wait_frames", "n": 4},
+  {"do": "click_registry", "id": "group:solid", "unless_shown": "ribbon:intersect_faces"},
   {"do": "hover", "id": "ribbon:intersect_faces"},
   {"do": "wait_frames", "n": 6},
   {"do": "screenshot", "name": "massing-intersect-faces-pending"},

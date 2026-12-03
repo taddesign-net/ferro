@@ -4,6 +4,8 @@
   {"do": "wait_idle"},
   {"do": "double_click", "at": [780, 640]},
   {"do": "wait_idle"},
+  {"do": "click_registry", "id": "edit:type"},
+  {"do": "wait_idle"},
   {"do": "assert", "edit_state": "type", "selection_count": 1},
   {"do": "click_registry", "id": "rectangle"},
   {"do": "click", "at": [740, 600]},

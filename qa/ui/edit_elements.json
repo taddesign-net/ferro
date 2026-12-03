@@ -11,6 +11,8 @@
   {"do": "assert", "edit_state": "none"},
   {"do": "double_click", "at": [780, 640]},
   {"do": "wait_idle"},
+  {"do": "click_registry", "id": "edit:type"},
+  {"do": "wait_idle"},
   {"do": "assert", "edit_state": "type", "selection_count": 1},
   {"do": "screenshot", "name": "02-floor-editing"},
   {"do": "key", "name": "Escape"},
