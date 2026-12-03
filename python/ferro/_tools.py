@@ -2145,6 +2145,40 @@ def intersect_forms(
     return _call("intersect_forms", args)
 
 
+def chamfer_edges(
+    *,
+    element: ElementId,
+    edges: Sequence[int],
+    distance: Length,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Chamfer solid edges of a Form (SketchUp / Revit chamfer): each edge becomes a
+    flat face `distance` back along both of its faces; where chamfered edges meet, the
+    corner is bevelled. Faces cut back keep their ids; chamfer faces are new. Closed
+    solids with flat faces only; get edge ids from get_element. Returns element, lineage
+    and faces (the new chamfer faces). Fails with ferro.model.invalid_parameter_value
+    (no edges, or a distance not above 0.01 mm), ferro.model.not_a_form,
+    ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, or a
+    distance the faces have no room for).
+
+    Args:
+        element: Form id.
+        edges: Edge ids.
+        distance: Length: number = millimetres, or a string with units ("3m", "300cm").
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "edges": edges, "distance": distance}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("chamfer_edges", args)
+
+
 def outer_shell(
     *,
     target: int,
@@ -2213,6 +2247,38 @@ def split_forms(
     if in_design_option is not None:
         args["in_design_option"] = in_design_option
     return _call("split_forms", args)
+
+
+def intersect_faces(
+    *,
+    target: int,
+    other: int,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect
+    Faces): each Form's faces split along the other's, in its own face ids. Not a
+    boolean, no volume changes (for the common part use intersect_forms). Closed solids
+    with flat faces only. Returns element (target), other, edges {element, other} (the
+    new imprinted edges of each, not the pieces of split edges) and lineage {element,
+    other}. Fails with ferro.kernel.empty_result when no faces cross,
+    ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the
+    kernel's codes.
+
+    Args:
+        target: First Form.
+        other: Second Form.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"target": target, "other": other}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("intersect_faces", args)
 
 
 def create_workset(
@@ -9600,8 +9666,10 @@ TOOL_NAMES = (
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
+    "chamfer_edges",
     "outer_shell",
     "split_forms",
+    "intersect_faces",
     "create_workset",
     "set_workset",
     "delete_workset",
