@@ -7,8 +7,8 @@
     "name": "Ferro Rectangular Duct Tee",
     "category": "duct_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -169,5 +169,6 @@
     {
       "name": "Standard"
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAADCklEQVR42u3cTY6jMBAF4Nysdxyi91m1xBWQInGAbOYGPkMvZ5Vj9FkYEtoyMID/qoqy8x7Llqy8r00gdsLlgiAIgiAIgiAIgiAIgiAIgiAIkpXmo/k7Hh/axpIrP1yHfmiG3Bc+jdWPo+WPJVX/Vd4Mj9eRg2DLTyOZXwTd5bt5+UcGwrL8Y4nQ6Zz2m+VTELbLrxEUnQ72nN8rv0LoPHPooPwKQcN7Qmj5BcLOJH7OIX95RQix5Y8Q4sorQEgtv4WQVv5EhNzyK4SM8icgUJVfIvQEIwkg2MsTVXkOhJ4L4fjaTIdgqMaiROAu7174cxJf6UApEKTKL8/kXgeCdHlVCGG3pEUhdDHlhzPLsyGEfI7UUn6NYKQQdNWfI1DcfE0EHoDv4atKhGf5z+HmB/gZj9oQbPk/4xEEUBPCvHwUgEO4kt/9yyCY/8pHA5SLMP19XT4JoDyE/fLJAOUgHJfPAtCM0A/TTpSvfDaAXgR7k9MelicB0I7APgNKRyADmI57cQjEAOUhMABoR2glAHQjzK8OjABlIDAD6EcQAHAIvUoEEQCLoGlFYXpLFATQhOAuisIA5yOsPx+eAHAewtaHYy9AM77YGhD2VgY8AHZrpGyEo2URL0DpCL41oSAACQSORXcTsCYUDOD2iLkQaHceTNCCWCSA+5aAboSpvH85LAlAO0JM+WQArQix5bMAtCGklM8GkEMwLOVJAOYI34wIeysKoev/rAAO4UsUwWSWJwWQRsiZ9mwAcgg05VkAZBA+ScqzAXAj3In++6wAnAjFAHAhFAXgfkVIh0AH0MoAuBUFGgQagDb0+8L6EPIBTilPh5AH0MZ+XV4fQjpAq+ln9+kIaQCtxmcOTAh3doBW8wMX4teb4wDaEp42EYcQCnAro3w8QgjA7bX1XdTDVsIRfACFlg9HOAIovHwYwh5AJeX9CFsAlZU/3o1cA1Rafn/nYQ7wW76rtPw2ggWw5S/vEYfwBLDT/vJesQtsTc3nfBDCu5ZHEARBEARBEARBEARBEARBEIQw/wCQuTfmk7GI7wAAAABJRU5ErkJggg=="
 }

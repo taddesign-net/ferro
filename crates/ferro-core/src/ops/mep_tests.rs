@@ -961,9 +961,14 @@ fn place_family_instance_connect_works_rotated_and_far_out() {
 
 /// An inline valve: two DN 50 piping connectors 300 mm apart along x.
 fn valve_type(s: &mut Session) -> ElementId {
+    valve_type_on(s, "level", "01934d2c-0000-7000-8000-00000000f1a2", "Valve")
+}
+
+fn valve_type_on(s: &mut Session, host: &str, uid: &str, name: &str) -> ElementId {
     let mut fam = fixture_family();
-    fam["family"]["uid"] = json!("01934d2c-0000-7000-8000-00000000f1a2");
-    fam["family"]["name"] = json!("Valve");
+    fam["family"]["uid"] = json!(uid);
+    fam["family"]["name"] = json!(name);
+    fam["family"]["host"] = json!(host);
     fam["family"]["mep"]["connectors"] = json!([
         {"name": "in", "domain": "piping", "shape": "round", "origin": [-150, 0, 0],
          "direction": "-x", "size": {"diameter": "Outlet"}, "flow": "bidirectional"},
@@ -1097,6 +1102,163 @@ fn inline_split_refusals_change_nothing() {
                "connect": [{"connector": 0, "target": {"element": c[0]}}]}),
     )
     .expect_err("one connector");
+    assert_eq!(e[0].code, "ferro.mep.cannot_connect");
+    assert_eq!(snapshot(&s), before);
+}
+
+/// `valve_type` as a work-plane family (as the built-in fittings are).
+fn work_plane_valve_type(s: &mut Session) -> ElementId {
+    valve_type_on(
+        s,
+        "work_plane",
+        "01934d2c-0000-7000-8000-00000000f1a3",
+        "Work plane valve",
+    )
+}
+
+fn family_instance(s: &Session, id: ElementId) -> crate::model::family_instance::FamilyInstance {
+    match &s.doc().get(id).expect("instance").body {
+        ElementBody::FamilyInstance(fi) => fi.clone(),
+        b => panic!("not an instance: {b:?}"),
+    }
+}
+
+#[test]
+fn a_valve_with_up_on_a_sloped_pipe_sits_on_its_axis_connects_and_keeps_up() {
+    use crate::math::Vec3;
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = work_plane_valve_type(&mut s);
+    for (k, (deg, far)) in [(0.0_f64, 0.0), (30.0, 5.0e6), (45.0, -5.0e6)]
+        .into_iter()
+        .enumerate()
+    {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        let y0 = far + 20_000.0 * k as f64;
+        // A 4 m DN 50 pipe falling 2 %, along `deg` in plan.
+        let at = |u: f64| Point3::new(far + u * cos, y0 + u * sin, 3000.0 - 0.02 * u);
+        let (c, _, _) = pipe(
+            &mut s,
+            json!({"level": l, "points": [at(0.0), at(4000.0)], "size": {"diameter": 50}}),
+        );
+        let a = c[0];
+        let axis = (at(1.0) - at(0.0)).normalize().expect("axis").as_vec();
+        // Square to the axis, in the vertical plane through it.
+        let up = Vec3::Z - axis * axis.dot(Vec3::Z);
+        let rotation =
+            crate::model::family_instance::rotation_of(up.normalize().expect("up").as_vec(), axis);
+        let o = run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": at(2000.0), "up": [up.x * 3.0, up.y * 3.0, up.z * 3.0],
+                   "rotation": rotation.rad(),
+                   "connect": [{"connector": 0, "target": {"element": a}},
+                               {"connector": 1, "target": {"element": a}}]}),
+        );
+        let v = id(&o);
+        let fi = family_instance(&s, v);
+        let stored = fi.up.expect("up stored");
+        assert!((stored.length() - 1.0).abs() < 1e-12, "normalised");
+        assert!(stored.cross(up).length() < 1e-9 && stored.dot(up) > 0.0);
+        assert!(fi.host.is_none());
+        assert_eq!(
+            rows_of(&s, v).len(),
+            2,
+            "{deg}° at {far}: both connectors joined"
+        );
+        let ok = |p: Point3, q: Point3| p.distance_to(q) < tol::VERTEX_TOL;
+        // The cut lands 150 mm along the sloped axis.
+        assert!(
+            ok(curve(&s, a).curve.end(), at(2000.0) - axis * 150.0),
+            "{deg}° at {far}: near half ends on the axis"
+        );
+        let e = s.doc().get(v).expect("valve");
+        for (p, q) in connectors_of(s.doc(), e).iter().zip([-150.0, 150.0]) {
+            assert!(
+                p.origin.distance_to(at(2000.0) + axis * q) < tol::VERTEX_TOL,
+                "{deg}° at {far}: connector on the axis"
+            );
+        }
+        let regen = crate::model::generate::regenerate(s.doc());
+        assert!(
+            !regen.updates.iter().any(|(id, _)| *id == v),
+            "{deg}° at {far}: regenerate keeps point and up"
+        );
+        let saved = serde_json::to_string(s.doc()).expect("save");
+        let back: crate::model::Document = serde_json::from_str(&saved).expect("load");
+        match &back.get(v).expect("loaded").body {
+            ElementBody::FamilyInstance(b) => {
+                assert_eq!(b.up, fi.up);
+                assert_eq!(b.point, fi.point);
+            }
+            _ => panic!("instance"),
+        }
+    }
+}
+
+#[test]
+fn up_is_refused_when_zero_or_not_for_a_hostless_work_plane_family() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let wp = work_plane_valve_type(&mut s);
+    let lv = valve_type(&mut s);
+    let before = snapshot(&s);
+    let bad = "ferro.model.invalid_parameter_value";
+    for args in [
+        json!({"type": wp, "point": p(0.0, 0.0, 0.0), "level": l, "up": [0, 0, 0]}),
+        json!({"type": wp, "point": p(0.0, 0.0, 0.0), "level": l, "up": [0, 0, 1e-300]}),
+        json!({"type": lv, "point": p(0.0, 0.0, 0.0), "level": l, "up": [0, 0, 1]}),
+    ] {
+        let e = try_run(&mut s, "place_family_instance", args.clone()).expect_err("refused");
+        assert_eq!(e[0].code, bad, "{args}");
+        assert_eq!(snapshot(&s), before, "{args}");
+    }
+    // An upright `up` is no `up`: the instance keeps following its level.
+    let upright = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": wp, "point": p(0.0, 2000.0, 500.0), "level": l, "up": [0, 0, 4]}),
+    ));
+    assert!(family_instance(&s, upright).up.is_none());
+    run(
+        &mut s,
+        "set_level_elevation",
+        json!({"level": l, "elevation": 1000}),
+    );
+    let z = family_instance(&s, upright).point.z;
+    assert!(
+        (z - 1500.0).abs() < tol::VERTEX_TOL,
+        "follows its level: {z}"
+    );
+    // Without `up` a hostless work-plane instance stands on its level, as before.
+    let v = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": wp, "point": p(0.0, 0.0, 500.0), "level": l}),
+    ));
+    assert!(family_instance(&s, v).up.is_none());
+}
+
+#[test]
+fn an_up_along_the_pipe_puts_the_connectors_off_its_axis_and_is_refused() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = work_plane_valve_type(&mut s);
+    let at = |u: f64| Point3::new(u, 0.0, 3000.0 - 0.02 * u);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [at(0.0), at(4000.0)], "size": {"diameter": 50}}),
+    );
+    let axis = (at(1.0) - at(0.0)).normalize().expect("axis").as_vec();
+    let before = snapshot(&s);
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": at(2000.0), "up": [axis.x, axis.y, axis.z],
+               "connect": [{"connector": 0, "target": {"element": c[0]}},
+                           {"connector": 1, "target": {"element": c[0]}}]}),
+    )
+    .expect_err("refused");
     assert_eq!(e[0].code, "ferro.mep.cannot_connect");
     assert_eq!(snapshot(&s), before);
 }

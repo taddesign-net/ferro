@@ -7,8 +7,8 @@
     "name": "Ferro Cable Tray Union",
     "category": "cable_tray_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -114,5 +114,6 @@
     {
       "name": "Standard"
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACWklEQVR42u3cu5XCMBCFYTojUydELsKRC3AR1EBItGVQixZWB3v91Fua0dzrAvb8X2ZZy+WCYRiGYRiGYRiGYRiGYRjVqV71sgH039MLBujej2AEpUf90g+5CAbgJRdhBlggPNVVJIBAhC2AMIR9AEEIxwBCEM4BBCDYAcwztorgCtAsgg9Akwi+AM0hhAA0hRAK0AxCDMCMIBjAEAAAAAAAAAAAAAAAAAAAAAAAAADAJ/6qnp+3+VEigIkf9I++65uOPRdiG/99YhCYAWzjYxEYARzHxyAwAbDHhyJYAepfRHOPXyM8kgBUPT1/83vGLxE6K4IDQFfpA/M7XofF+yA4AIwVvrLHx7siOAKUvGqQLt4FwQOgBEL6eBuCJ0BOhHzxZwgBADm+reaPP0IIBkiHUC5+foYJIQogHuETfyscv0ToYgHCEUz8vUr891H2+wF5LqJRiB+0079bpL+Ixig+5NTtHIFZfOix47j7JxjGx5y7LhGYxscePE8IXONTnLwbBKbx6T49MI3nDTCkeVvhCTCke1XjBnBPGc8NwLzqJj6p4AKQJZ4LQLZ4DgBZ46kDZI+nDFAknipAsXiKAEXjqQEUj6cEUCWeCsAU31f4SK+cvrLnA5jjK9/GC0cIB6genwYhDIBMfDyCP0CCcxxKCH4AZOPDEdwByMeHIbgBsIn3R7ADsIv3QzgHYBvvjnAMwD7eDWEfoJn4NcL23WEL0Fz8OcISoNn49a2vGWEGEBC/h2AABMWvEbrploDE3/zsBcf/Q5D948cYhmEYhmEYhmEYhmEYRnu/Wj+LYEeTaSIAAAAASUVORK5CYII="
 }

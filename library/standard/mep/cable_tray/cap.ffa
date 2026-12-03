@@ -7,8 +7,8 @@
     "name": "Ferro Cable Tray Cap",
     "category": "cable_tray_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
@@ -82,5 +82,6 @@
     {
       "name": "Standard"
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAQAAABpN6lAAAACpElEQVR42u3cy43qQBCFYTJj5yDYzwrJKVhCIgA2ZEAMs2Q1YUwsPW0eAjN+tO2uqlPVdTqB+3+a63vtwWw2Pp/P5/P5fD6fz+fz+Xw+Xau2VVM15cZfq/AVTxUiw7bI+Ev4iedyR7gWFX+8pb/OA6EpMr4QhPF44whp8Z8IRi6M8+I/EK7KEZbFG0GIP8Ir4pUjxPiwPl4pQt74T4Qi49tzbPPjKTi+DmdcAI74MyoAVzwkAGc8HAB3PBRAG/+8m+eKhwGgjd8NxkMAUMcfRuLFAaTjRQEQ4sUAUOIFALrPbqXjmQHw4hkB6OLvN7XL4pkAcOMZALDjiQHw4wkBdMQTAeiJJwB4PrXXEZ8ZYN2vLCTiMwJQx9ck8ZkA6OPPhGclgO74lQD641cA2IhfCED37JY7fgEA5YNr/viZABJP7WEAbMYnAtiNTwCwHZ8CEChubVDikwC+wz7kvLlFik8C+I0nFwJafDJADgTE+HP88yQDrEE4kt3Nr42f/AxxF2AJguL4foA7wikJQXn8MMD9jCMYiJ8CGEYwEp8C0J7uNcFQfCrA68IIHL/0Y9FpAE8EY/HzANrrQW0rXjNAnettAI0Adc5XIbQB1LnfA9EDcMgfrwfgEP/9IXoDCB+AMB4fgDgeG4AhHheAKR4TgDEeD4A5HgtAIB4H4BEv8RUI8gCC8fIAwvGyAADxcgAg8TIAQPH8AIuf3VoAAIznAwCN5wEAjqcHAI9/fkSGBkBB/A3gWoV9IkI6gJL4949FpyCkAaiKn4cwDfB4cK3zi+2mEcYBajvf5DaEMAxgIv4NoelH6AcwFf/G0IPwH8Bo/BBCF8B4fB/CC6CQ+M//LJ1urzfuyop/vzA+Tmnxnb8OTbHxPp/P5/P5fD6fz+fz+Xx69wcnE+g3Feu69AAAAABJRU5ErkJggg=="
 }

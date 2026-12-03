@@ -901,3 +901,42 @@ fn join_states_and_join_rows_survive_json_and_fro() {
     let regen = generate::regenerate(&fro);
     assert!(regen.updates.is_empty() && regen.issues.is_empty());
 }
+
+#[test]
+fn riser_and_tilted_fittings_keep_point_and_up_through_regeneration_and_fro() {
+    let mut s = Session::new(
+        Document::new("fittings"),
+        Box::new(SequentialIds::new(1_764_000_000_000)),
+    );
+    let mut fittings = Vec::new();
+    for (y, end) in [
+        (0.0, p(2000.0, 0.0, 3000.0)),
+        (5000.0, p(3000.0, 5000.0, 1500.0)),
+    ] {
+        let o = run(
+            &mut s,
+            "create_pipe",
+            json!({"points": [p(0.0, y, 500.0), p(2000.0, y, 500.0), end], "size": {"diameter": 50}}),
+        );
+        fittings.push(o["fittings"][0].as_u64().expect("an elbow"));
+    }
+    for &f in &fittings {
+        let fi = s
+            .doc()
+            .get(ElementId(f))
+            .and_then(|e| e.as_family_instance())
+            .expect("fitting");
+        assert!(
+            fi.up.is_some_and(|u| !u.is_almost_equal(Vec3::Z)),
+            "not upright"
+        );
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("fittings.fro");
+    save_fro(&path, s.doc(), s.journal()).expect("save");
+    let (back, _) = load_fro(&path).expect("load");
+    assert_same(s.doc(), &back, "fittings fro");
+    let via_json = document_from_json(&document_to_json(s.doc()).expect("json")).expect("json");
+    assert_same(s.doc(), &via_json, "fittings json");
+    assert_usable(back, "fittings fro");
+}

@@ -577,7 +577,10 @@ fn resolve_host(
 /// joins its connectors to others by the `connect_mep` rules in the same
 /// transaction (ADR 0019 §12.3), failing with its `ferro.mep.*` codes; two
 /// connectors on the body of a line curve (no target connector) split it
-/// and drop the piece between (amendment 6).
+/// and drop the piece between (amendment 6). `up` tilts a hostless
+/// work-plane instance (local Z, normalised; regeneration keeps it,
+/// amendment 7; +Z is stored as no `up`, so it follows its level); zero, not finite, with a `host`, or on another host kind:
+/// `ferro.model.invalid_parameter_value`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceFamilyInstance {
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
@@ -605,6 +608,10 @@ pub struct PlaceFamilyInstance {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub connect: Vec<PlaceConnect>,
+    /// Local Z of a hostless work-plane instance (model coordinates, any
+    /// length but zero); kept on regeneration (ADR 0019 amendment 7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub up: Option<Vec3>,
 }
 
 /// One connection made by `place_family_instance` (ADR 0019 §12.3): the new
@@ -674,6 +681,21 @@ impl Command for PlaceFamilyInstance {
             .on(t));
         }
         let (host, host_id) = resolve_host(tx, &def, self.host.as_ref(), self.point)?;
+        let up = match self.up {
+            None => None,
+            Some(u) => {
+                let bad = |m: &str| err("ferro.model.invalid_parameter_value", m.to_string());
+                if def.host != FamilyHost::WorkPlane || host.is_some() {
+                    return Err(bad("`up` is for a work-plane family placed without a host"));
+                }
+                let n = u
+                    .normalize()
+                    .filter(|_| u.x.is_finite() && u.y.is_finite() && u.z.is_finite())
+                    .ok_or_else(|| bad("`up` must be a finite, non-zero direction"))?;
+                // Upright is the default: stored as none, it keeps following its level.
+                (!n.as_vec().is_almost_equal(Vec3::Z)).then(|| n.as_vec())
+            }
+        };
         let mut level = self.level;
         if let Some(h) = host_id {
             level = level.or(tx.element(h)?.level_id);
@@ -713,7 +735,7 @@ impl Command for PlaceFamilyInstance {
             ElementBody::FamilyInstance(FamilyInstance {
                 point: self.point,
                 rotation: self.rotation.unwrap_or_default(),
-                up: None,
+                up,
                 flip_facing: self.flip_facing,
                 flip_hand: self.flip_hand,
                 host,
@@ -1011,6 +1033,7 @@ pub fn builtin_placement(
             flip_hand: false,
             name: None,
             connect: Vec::new(),
+            up: None,
         }
         .into(),
     )
