@@ -102,7 +102,10 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 
 ## Verify
 ```
-cargo test -p ferro-app theme logo units settings_window
+cargo test -p ferro-app theme
+cargo test -p ferro-app logo
+cargo test -p ferro-app units
+cargo test -p ferro-app settings_window
 cargo test -p ferro-app registry
 cargo test -p ferro-app ui_smoke -- --ignored
 ```
