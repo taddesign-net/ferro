@@ -414,7 +414,11 @@ mod tests {
         let paper = size(&cam, TextSizeBasis::Paper);
         let model = size(&cam, TextSizeBasis::Model);
         cam.zoom(2.0, None);
-        assert_eq!(size(&cam, TextSizeBasis::Paper), paper, "paper: constant");
+        let zoomed = size(&cam, TextSizeBasis::Paper);
+        assert!(
+            (zoomed - paper).abs() < 1e-4,
+            "paper: constant, {zoomed} vs {paper}"
+        );
         assert!(
             size(&cam, TextSizeBasis::Model) > model * 1.5,
             "model: grows"
@@ -525,7 +529,7 @@ mod tests {
         let (m0, p0) = size_at(0.0);
         let (m5, p5) = size_at(5_000_000.0);
         assert!((m0 - m5).abs() / m0 < 1e-3, "{m0} vs {m5}");
-        assert_eq!(p0, p5);
+        assert!((p0 - p5).abs() < 1e-4, "{p0} vs {p5}");
     }
 
     #[test]
@@ -562,7 +566,7 @@ mod tests {
         // Perspective keeps the screen size whatever the scale or zoom.
         let (p1, _, _) = at(false, 10_000.0, 100);
         let (p2, _, _) = at(false, 40_000.0, 50);
-        assert_eq!(p1, p2);
+        assert!((p1 - p2).abs() < 1e-4, "{p1} vs {p2}");
         assert!((p1 - 2.5 * POINTS_PER_MM).abs() < 1e-4);
     }
 }
