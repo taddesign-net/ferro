@@ -82,3 +82,13 @@ The director accepted this ADR in full and said yes to each owner question:
 - The set work plane is per view (`View.work_plane`, §3).
 - When its host element is deleted, the work plane is kept as `Free` with its last frame (§4).
 - The *Set Work Plane* keymap code is `WP` (§5).
+
+## Note (2026-12-03, HQ): face host before M5-29
+
+`FaceReference` (ADR 0027, TREE M5-29) does not exist yet. Until it does, the `Face` host of
+§1 ships as `{element, face, normal}`: the host element, the face id, and the face normal
+when the host was set. Only ADR 0027 rules 1 and 4 apply. The face keeps its id with its
+normal within the rule 1 angle, or the host is `lost` (§4: last plane kept,
+`ferro.reference.lost`). M5-29 later extends the same value into a `FaceReference` with
+rules 2 and 3 (lineage, fingerprint). That change is additive, and no key is renamed.
+interop writes the format note at that point.
