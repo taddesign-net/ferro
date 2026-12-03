@@ -3579,6 +3579,8 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
 - struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
 - struct `ThickenFaces` — Move faces of one Form together along their normals (SketchUp Joint
+- enum `FollowPath` — The path of [`FollowMe`]: edges of the same Form, or one model curve.
+- struct `FollowMe` — Sweep a face of a Form along a path and unite the result into the same
 
 ### `ferro_core::ops::stair_commands`
 

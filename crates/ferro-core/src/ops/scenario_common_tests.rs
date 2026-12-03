@@ -291,6 +291,15 @@ impl crate::algo::Kernel for DisjointKernel {
         }
         Self::across_top(body)
     }
+    /// Stand-in Follow Me: a 100 mm cube 1 km out along +x from the path's
+    /// start, apart from the Form so the stand-in union takes it.
+    fn follow_me(
+        &self,
+        _profile: &crate::geom::Profile,
+        path: &[crate::geom::Curve],
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        follow_me_cube(path)
+    }
     /// Stand-in fillet: as the stand-in chamfer.
     fn fillet_edges(
         &self,
@@ -454,6 +463,27 @@ impl crate::algo::Kernel for DisjointKernel {
             }
         }
     }
+}
+
+/// A 100 mm cube 1 km out along +x from the start of `path` (the
+/// stand-in Follow Me result).
+pub(super) fn follow_me_cube(
+    path: &[crate::geom::Curve],
+) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+    use crate::algo::{KernelError, KernelResult};
+    let start = path
+        .first()
+        .map(|c| c.start())
+        .ok_or_else(|| KernelError::new(KernelError::FAILED, "no path"))?;
+    let (mut body, _) = crate::topo::tests_support::box_body(100.0, 100.0, 100.0);
+    body.transform(&crate::math::Transform::translation(
+        start + crate::math::Vec3::new(1.0e6, 0.0, 0.0) - Point3::ORIGIN,
+    ));
+    Ok(KernelResult {
+        faces: body.face_ids().map(|f| (f, Vec::new())).collect(),
+        lineage: crate::topo::Lineage::default(),
+        body,
+    })
 }
 
 impl DisjointKernel {

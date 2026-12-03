@@ -247,5 +247,15 @@ fn oracle_quantities() {
     for id in ["1", "2", "3"] {
         assert_eq!(faces(id), 6, "thicken {id}");
     }
+
+    let f = fingerprint("follow-me.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    // The 1 m front face carried 2 m out and 2 m along, mitred: a square
+    // profile centred on its path sweeps area × centre line, 1e6 × 4000,
+    // united with the 1 m cube it starts on (ids 2 and 5 are the paths).
+    assert!(close(vol("1"), 5.0e9), "L path {}", vol("1"));
+    // Its own edge back along the cube: the sweep is the cube again.
+    assert!(close(vol("3"), 1.0e9), "own edge {}", vol("3"));
+    assert!(close(vol("4"), 5.0e9), "far {}", vol("4"));
     let _ = std::fs::remove_dir_all(&dir);
 }
