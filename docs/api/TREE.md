@@ -4539,6 +4539,7 @@ Roofs, ceilings and floor slopes at the tool edge (ADR 0015 §4): slopes arrive 
 
 - fn `slope_radians` — A slope in user units → radians: a number is degrees; text is degrees
 - fn `normalize` — Converts the envelope arguments of `obj` in place: `cut_off` (`null`
+- fn `roof_edges_to_core` — Converts the roof edge settings of `create_roof` / `set_roof` in place:
 - fn `slope` — Schema of a slope angle in user units.
 - fn `edge_slope` — Schema of a floor / ceiling slope (Revit slope arrow on an edge).
 - fn `roof_edges` — Schema of the per-edge settings of a roof footprint.

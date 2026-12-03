@@ -1450,6 +1450,15 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
     },
     RegistryEntry {
+        id: "chamfer_edges",
+        label: "Chamfer Edges",
+        icon: Icon::EdgeChamfer,
+        tip: "Cut solid edges back to a flat face a distance along both faces",
+        mcp: &["chamfer_edges"],
+        run: Pending("The Chamfer Edges tool is coming; AI agents can already run chamfer_edges"),
+        ..E
+    },
+    RegistryEntry {
         id: "intersect_faces",
         label: "Intersect Faces",
         icon: Icon::IntersectFaces,
@@ -2698,7 +2707,7 @@ const GEOMETRY: RibbonGroup = group(
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
-        Stack(&["intersect_faces"]),
+        Stack(&["intersect_faces", "chamfer_edges"]),
     ],
 );
 
@@ -2945,7 +2954,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Stack(&["subtract", "unite", "intersect"]),
                     Stack(&["trim", "split_forms", "outer_shell"]),
-                    Stack(&["intersect_faces"]),
+                    Stack(&["intersect_faces", "chamfer_edges"]),
                 ],
             ),
             group(
