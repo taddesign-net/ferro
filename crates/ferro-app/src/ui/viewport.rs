@@ -7,7 +7,7 @@
 //! (last, on top).
 
 use crate::app::{design_options, failure_text, phases, FerroApp};
-use crate::camera::FrameCamera;
+use crate::camera::{CameraTool, FrameCamera, EYE_HEIGHT};
 use crate::render::{FrameData, Renderer, Vertex};
 use crate::scene::{self, line_vertex};
 use crate::tools::sub::SubOp;
@@ -17,7 +17,7 @@ use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
 use ferro_core::algo::Mesh;
 use ferro_core::model::Document;
-use ferro_core::{ElementId, Point3};
+use ferro_core::{ElementId, Point3, Vec3};
 use ferro_snap::{snap, Projector, SnapKind, SnapResult, SnapScene, SnapSettings};
 use std::collections::HashMap;
 
@@ -273,18 +273,23 @@ impl FerroApp {
                 self.camera.zoom(zoom as f64, focus);
             }
         }
+        let camera_busy = self.camera_tool_input(&ctx, &resp, rect);
+        self.camera_tools
+            .observe(&self.camera, ctx.input(|i| i.time));
         // Scene, overlays and view-projection share one origin, taken
         // after navigation moved the camera.
         let fc = self.frame_camera(rect);
         let cam = self.camera.clone();
         let origin = fc.origin;
         let mut overlay_hits = self.datum_overlay(ui, rect);
+        overlay_hits.extend(self.reference_overlay(ui, rect));
         overlay_hits.extend(self.annotation_overlay(ui, rect));
         // A double-click while no command runs edits the element under the
         // cursor. Read from the raw pointer before the edit handles and
         // section grips, which may sit under the cursor after the first
         // click and would otherwise swallow it.
         let double_click = !self.command_active()
+            && !camera_busy
             && !self.handles.dragging()
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()
@@ -296,7 +301,7 @@ impl FerroApp {
         // picking ignore this frame's clicks and drags.
         let handles_busy = super::handles::edit_handles(self, ui, rect);
         let grip_busy = super::section_grip::section_grip(self, ui, rect, handles_busy);
-        let primary_free = !handles_busy && !grip_busy;
+        let primary_free = !handles_busy && !grip_busy && !camera_busy;
 
         // Snapping against the committed document (excluding moved elements).
         let mut moving: Vec<ElementId> = self.tool.moving().to_vec();
@@ -474,6 +479,18 @@ impl FerroApp {
         self.last_snap = snap_res;
         let connector = self.connector_snap(hover, &fc, ray);
 
+        // View Cube *Orient to a Plane*: this click picks the plane, not
+        // the tool.
+        let orienting = super::view_cube::orient_pending(&ctx);
+        if orienting {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                super::view_cube::cancel_orient(&ctx);
+            } else if primary_free && resp.clicked_by(PointerButton::Primary) {
+                let datum = hover.and_then(|p| overlay_pick(&overlay_hits, p));
+                super::view_cube::orient_pick(self, &ctx, snap_res, datum);
+            }
+        }
+
         // Window (left→right: fully inside) / crossing (right→left: touching)
         // selection while no command runs.
         let mut sel_rect: Option<(Rect, bool)> = None;
@@ -591,6 +608,7 @@ impl FerroApp {
         });
         self.tool.ctrl(copy, shortcut);
         if primary_free
+            && !orienting
             && !double_click
             && (resp.clicked_by(PointerButton::Primary)
                 || (self.tool.kind.drags() && resp.drag_started_by(PointerButton::Primary)))
@@ -688,8 +706,9 @@ impl FerroApp {
             let under = under_raw;
             if double_click {
                 double_clicked = under;
-            } else if !primary_free {
-                // An edit handle has the pointer.
+            } else if !primary_free || orienting {
+                // An edit handle or an *Orient to a Plane* pick has the
+                // pointer.
             } else if resp.double_clicked_by(PointerButton::Primary)
                 || (self.tool.kind.has_methods() && raw_double)
             {
@@ -924,6 +943,7 @@ impl FerroApp {
         let mut olines: Vec<Vertex> = self.scene.cut.clone();
         olines.extend(scene::grid_lines(
             origin,
+            &axes.unwrap_or(ferro_core::geom::Plane::XY),
             cam.target,
             (cam.distance * 1.2).clamp(10_000.0, 500_000.0),
             eye,
@@ -1310,6 +1330,7 @@ impl FerroApp {
         );
 
         super::type_edit::banner(self, ui, rect);
+        self.camera_tool_marks(&ctx, &painter);
         self.command_prompt(&painter, rect);
         super::view_cube::view_cube(self, ui, rect);
 
@@ -1425,14 +1446,149 @@ impl FerroApp {
         }
     }
 
+    /// The running camera tool takes the viewport's primary button
+    /// (ADR 0030 §8): Zoom Window, Position Camera, Walk, Look Around.
+    /// `true` while one runs, so tools and picking ignore the pointer.
+    fn camera_tool_input(
+        &mut self,
+        ctx: &egui::Context,
+        resp: &egui::Response,
+        rect: Rect,
+    ) -> bool {
+        let Some(tool) = self.camera_tools.tool else {
+            return false;
+        };
+        let (pressed, released, down, pos, delta, dt, shift, run) = ctx.input(|i| {
+            (
+                i.pointer.primary_pressed(),
+                i.pointer.primary_released(),
+                i.pointer.primary_down(),
+                i.pointer.interact_pos(),
+                i.pointer.delta(),
+                f64::from(i.stable_dt.min(0.1)),
+                i.modifiers.shift,
+                i.modifiers.ctrl || i.modifiers.mac_cmd,
+            )
+        });
+        if pressed && pos.is_some_and(|p| rect.contains(p)) {
+            if let Some(p) = pos {
+                let at = self.last_snap.map(|s| s.point);
+                self.camera_tools.press = Some(([p.x, p.y], at));
+            }
+            super::view_cube::cancel_animation(ctx);
+        }
+        let press = self.camera_tools.press;
+        let moved = |p: Pos2, a: [f32; 2]| (p - Pos2::new(a[0], a[1])).length() >= DRAG_MIN;
+        match (tool, press, pos) {
+            (CameraTool::ZoomWindow, Some((a, _)), Some(p)) if released && moved(p, a) => {
+                let r = [rect.min.x, rect.min.y, rect.width(), rect.height()];
+                let centre = [(a[0] + p.x) * 0.5, (a[1] + p.y) * 0.5];
+                let ray = self.frame_camera(rect).ray(centre);
+                let focus = self
+                    .snap_scene
+                    .as_ref()
+                    .and_then(|(_, _, sc)| sc.raycast(&ray))
+                    .map(|(t, _)| ray.at(t));
+                if self.camera.zoom_window(r, a, [p.x, p.y], focus) {
+                    self.camera_tools.tool = None;
+                }
+            }
+            (CameraTool::PositionCamera, Some((a, stand)), Some(p)) if released => match stand {
+                Some(stand) => {
+                    let look = if moved(p, a) {
+                        self.last_snap.map(|s| s.point)
+                    } else {
+                        None
+                    };
+                    self.camera.position(stand + Vec3::Z * EYE_HEIGHT, look);
+                    self.camera_tools.tool = Some(CameraTool::LookAround);
+                }
+                None => self.say("Click on the model or the ground to stand there", true),
+            },
+            (CameraTool::LookAround, Some(_), _) if down => {
+                self.camera
+                    .look_around(f64::from(delta.x), f64::from(delta.y));
+            }
+            (CameraTool::Walk, Some((a, _)), Some(p)) if down => {
+                let off = p - Pos2::new(a[0], a[1]);
+                if off.length() >= DRAG_MIN {
+                    self.camera.parallel = false;
+                    let k = WALK_MM_PER_POINT_S * dt * if run { WALK_RUN } else { 1.0 };
+                    let (x, y) = (f64::from(off.x), f64::from(off.y));
+                    if shift {
+                        self.camera.walk(0.0, x * k, -y * k, 0.0);
+                    } else {
+                        self.camera
+                            .walk(-y * k, 0.0, 0.0, -x * WALK_TURN_PER_POINT_S * dt);
+                    }
+                }
+                ctx.request_repaint();
+            }
+            _ => {}
+        }
+        if released || !down {
+            self.camera_tools.press = None;
+        }
+        if resp.hovered() {
+            ctx.set_cursor_icon(match tool {
+                CameraTool::ZoomWindow | CameraTool::PositionCamera => egui::CursorIcon::Crosshair,
+                CameraTool::Walk => egui::CursorIcon::AllScroll,
+                CameraTool::LookAround => egui::CursorIcon::Grab,
+            });
+        }
+        true
+    }
+
+    /// What the running camera tool draws while the button is held: the
+    /// Zoom Window rectangle, the Position Camera line, the Walk centre.
+    fn camera_tool_marks(&self, ctx: &egui::Context, painter: &egui::Painter) {
+        let (Some(tool), Some((a, _))) = (self.camera_tools.tool, self.camera_tools.press) else {
+            return;
+        };
+        let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else {
+            return;
+        };
+        let theme = crate::theme::of_painter(painter);
+        let a = Pos2::new(a[0], a[1]);
+        let stroke = egui::Stroke::new(1.2, theme.accent);
+        match tool {
+            CameraTool::ZoomWindow => {
+                let r = Rect::from_two_pos(a, p);
+                painter.rect_filled(r, 0.0, theme.accent.gamma_multiply(0.08));
+                painter.extend(egui::Shape::dashed_line(
+                    &[
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                        r.left_top(),
+                    ],
+                    stroke,
+                    6.0,
+                    4.0,
+                ));
+            }
+            CameraTool::PositionCamera => {
+                painter.circle_stroke(a, 4.0, stroke);
+                painter.line_segment([a, p], stroke);
+            }
+            CameraTool::Walk => {
+                painter.line_segment([a - Vec2::X * 6.0, a + Vec2::X * 6.0], stroke);
+                painter.line_segment([a - Vec2::Y * 6.0, a + Vec2::Y * 6.0], stroke);
+            }
+            CameraTool::LookAround => {}
+        }
+    }
+
     /// The prompt at the top of the viewport while a command runs: what to
     /// do next and the keys that apply (below the editing banner, if any).
     fn command_prompt(&self, painter: &egui::Painter, rect: Rect) {
-        if !self.command_active() {
-            return;
-        }
+        let text = match self.camera_tools.tool {
+            Some(t) => t.prompt().to_string(),
+            None if self.command_active() => self.tool.prompt(),
+            None => return,
+        };
         let theme = crate::theme::of_painter(painter);
-        let text = self.tool.prompt();
         let font = egui::FontId::proportional(13.0);
         let cube = super::view_cube::cube_box(rect);
         let galley = painter.layout(text, font, theme.text, prompt_wrap(rect, cube));
@@ -1476,6 +1632,15 @@ const ARROW: Color32 = Color32::from_rgb(230, 120, 20);
 
 /// Picked (thick) and hovered (thinner) Align / Mirror references and the
 /// Align motion arrow, in screen space so they read over the model.
+/// A camera tool press that moves this far (points) is a drag.
+const DRAG_MIN: f32 = 4.0;
+/// Walk speed per point the pointer is off the press point, mm/s.
+const WALK_MM_PER_POINT_S: f64 = 20.0;
+/// Walk turn rate per point the pointer is off the press point, rad/s.
+const WALK_TURN_PER_POINT_S: f64 = 0.01;
+/// Walk speed factor with Ctrl (run).
+const WALK_RUN: f64 = 3.0;
+
 /// Screen tolerance of connector snapping, pixels (a little wider than
 /// point snaps: the `+` glyph is the target).
 const CONNECTOR_SNAP_PX: f32 = 12.0;
@@ -1549,5 +1714,385 @@ mod tests {
         // A small prompt clear of the box stays where it was asked.
         let r = prompt_rect(rect, cube_box(rect), 210.0, Vec2::new(10.0, 10.0));
         assert!((r.top() - 210.0).abs() < 1e-3);
+    }
+}
+
+/// Headless runs of projection as view state (ADR 0028 §4). Ignored by
+/// default like `ui::ux_tests` (they set `FERRO_HOME`); run with
+/// `cargo test -p ferro-app ux_projection -- --ignored --test-threads=1`.
+#[cfg(test)]
+mod projection_tests {
+    use crate::app::FerroApp;
+    use crate::ui::registry::AppCommand;
+    use eframe::egui::{self, Pos2, Rect, Vec2};
+    use eframe::App as _;
+    use ferro_core::model::{Projection, ViewCamera};
+    use ferro_core::ops::view_commands::{CreateView, ViewTypeName};
+
+    struct Harness {
+        ctx: egui::Context,
+        app: FerroApp,
+        frame: eframe::Frame,
+        time: f64,
+        home: std::path::PathBuf,
+    }
+
+    impl Harness {
+        fn new(tag: &str) -> Harness {
+            let home =
+                std::env::temp_dir().join(format!("ferro-ux-proj-{tag}-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&home);
+            std::env::set_var("FERRO_HOME", &home);
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            app.new_document();
+            let mut h = Harness {
+                ctx,
+                app,
+                frame: eframe::Frame::_new_kittest(),
+                time: 0.0,
+                home,
+            };
+            h.frames(3);
+            h
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.time += 0.05;
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                    time: Some(self.time),
+                    ..Default::default()
+                };
+                let (app, frame) = (&mut self.app, &mut self.frame);
+                let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+                out.textures_delta.clear();
+            }
+        }
+
+        fn view_projection(&self) -> Option<Projection> {
+            let v = self.app.active_view()?;
+            Some(self.app.doc().get(v)?.as_view()?.camera.projection)
+        }
+    }
+
+    impl Drop for Harness {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.home);
+        }
+    }
+
+    /// The toggle is one `set_view` of the view's projection: the camera
+    /// keeps its target and distance, the view saves `parallel`, one undo
+    /// brings perspective back. A new 3D view starts orthographic.
+    #[test]
+    #[ignore]
+    fn ux_projection_toggle_is_one_view_change() {
+        let mut h = Harness::new("toggle");
+        assert!(!h.app.camera.parallel);
+        let (target, distance) = (h.app.camera.target, h.app.camera.distance);
+        let undo_before = h.app.undo_list().len();
+        h.app.run_app_command(AppCommand::Parallel);
+        h.frames(3);
+        assert!(h.app.camera.parallel);
+        assert!(h.app.camera.target.distance_to(target) < 1e-6);
+        assert!((h.app.camera.distance - distance).abs() < 1e-6);
+        assert_eq!(h.view_projection(), Some(Projection::Parallel));
+        assert_eq!(h.app.undo_list().len(), undo_before + 1, "one undo step");
+        h.app.undo();
+        h.frames(3);
+        assert!(!h.app.camera.parallel, "undo restores perspective");
+        // New 3D view: orthographic.
+        h.app.redo();
+        h.frames(2);
+        h.app.run_app_command(AppCommand::Parallel);
+        h.frames(2);
+        assert!(!h.app.camera.parallel);
+        h.app.run_app_command(AppCommand::New3dView);
+        h.frames(3);
+        assert!(h.app.camera.parallel, "a new 3D view is orthographic");
+        assert_eq!(h.view_projection(), Some(Projection::Parallel));
+    }
+
+    /// Plan views are orthographic only: the toggle is disabled with the
+    /// reason and refuses, and nothing is written.
+    #[test]
+    #[ignore]
+    fn ux_projection_plan_views_stay_orthographic() {
+        let mut h = Harness::new("plan");
+        let lv = ferro_core::AnyCommand::from_tool(
+            "create_level",
+            &serde_json::json!({"name": "L1", "elevation": 0}),
+        )
+        .expect("create_level");
+        assert!(h.app.run(lv));
+        let level = h.app.doc().levels().first().map(|e| e.id).expect("a level");
+        let z = 0.0;
+        let mut cmd = CreateView::view_3d("Plan", ViewCamera::plan(0.0, 0.0, z));
+        cmd.view_type = ViewTypeName::PlanView;
+        cmd.level = Some(level);
+        cmd.view_range = Some(Box::default());
+        assert!(h.app.run(cmd.into()));
+        let plan = h
+            .app
+            .doc()
+            .views()
+            .iter()
+            .find(|e| e.label() == "Plan")
+            .map(|e| e.id)
+            .expect("plan view");
+        h.app.activate_view(plan);
+        h.frames(3);
+        assert!(h.app.camera.parallel);
+        assert_eq!(
+            AppCommand::Parallel.available(&h.app),
+            Err(crate::app::views::ORTHOGRAPHIC_ONLY)
+        );
+        let undo_before = h.app.undo_list().len();
+        assert!(!h.app.set_projection(false));
+        h.frames(2);
+        assert!(h.app.camera.parallel);
+        assert_eq!(h.app.undo_list().len(), undo_before, "nothing written");
+    }
+}
+
+/// Headless runs of the camera tools through the app's frames. Ignored by
+/// default like `ui::ux_tests` (they set `FERRO_HOME`); run with
+/// `cargo test -p ferro-app ux_camera -- --ignored --test-threads=1`.
+#[cfg(test)]
+mod camera_tool_tests {
+    use crate::app::FerroApp;
+    use crate::camera::{CameraTool, EYE_HEIGHT};
+    use crate::ui::registry::AppCommand;
+    use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2};
+    use eframe::App as _;
+    use ferro_core::{AnyCommand, Point3};
+    use ferro_snap::Projector;
+    use serde_json::json;
+
+    struct Harness {
+        ctx: egui::Context,
+        app: FerroApp,
+        frame: eframe::Frame,
+        time: f64,
+        home: std::path::PathBuf,
+    }
+
+    impl Harness {
+        fn new(tag: &str) -> Harness {
+            let home =
+                std::env::temp_dir().join(format!("ferro-ux-cam-{tag}-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&home);
+            std::env::set_var("FERRO_HOME", &home);
+            let ctx = egui::Context::default();
+            let mut app = FerroApp::with_context(&ctx, None);
+            app.new_document();
+            let mut h = Harness {
+                ctx,
+                app,
+                frame: eframe::Frame::_new_kittest(),
+                time: 0.0,
+                home,
+            };
+            h.frames(3);
+            h
+        }
+
+        fn step(&mut self, events: Vec<Event>) {
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                time: Some(self.time),
+                events,
+                ..Default::default()
+            };
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
+            out.textures_delta.clear();
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.step(vec![]);
+            }
+        }
+
+        fn button(&mut self, p: Pos2, pressed: bool) {
+            self.step(vec![Event::PointerButton {
+                pos: p,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+
+        fn drag(&mut self, a: Pos2, b: Pos2, n: usize) {
+            self.step(vec![Event::PointerMoved(a)]);
+            self.button(a, true);
+            for k in 1..=n {
+                self.step(vec![Event::PointerMoved(a.lerp(b, k as f32 / n as f32))]);
+            }
+            self.button(b, false);
+            self.frames(1);
+        }
+
+        fn click(&mut self, p: Pos2) {
+            self.step(vec![Event::PointerMoved(p)]);
+            self.button(p, true);
+            self.button(p, false);
+            self.frames(1);
+        }
+
+        fn key(&mut self, key: Key) {
+            let ev = |pressed| Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            self.step(vec![ev(true), ev(false)]);
+        }
+
+        fn rect(&self) -> Rect {
+            self.app.viewport_rect.expect("viewport")
+        }
+
+        fn screen(&self, p: Point3) -> Pos2 {
+            let q = self
+                .app
+                .frame_camera(self.rect())
+                .project(p)
+                .expect("on screen");
+            Pos2::new(q[0], q[1])
+        }
+
+        fn one_box(&mut self) {
+            let c = AnyCommand::from_tool(
+                "create_box",
+                &json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 3000, "depth": 3000, "height": 3000}),
+            )
+            .expect("create_box");
+            assert!(self.app.run(c));
+            self.app.selection.clear();
+            self.frames(2);
+        }
+    }
+
+    impl Drop for Harness {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.home);
+        }
+    }
+
+    /// Zoom Window: a dragged rectangle around the top of a box fills the
+    /// view at the box's depth, nothing is window selected, the tool ends;
+    /// Previous goes back to the view before it.
+    #[test]
+    #[ignore]
+    fn ux_camera_zoom_window_then_previous() {
+        let mut h = Harness::new("zoomwin");
+        h.one_box();
+        let before = h.app.camera.clone();
+        h.frames(12);
+        h.app
+            .run_app_command(AppCommand::Camera(CameraTool::ZoomWindow));
+        assert_eq!(h.app.camera_tools.tool, Some(CameraTool::ZoomWindow));
+        let rect = h.rect();
+        // Around the top of the box, off centre: the window centres it.
+        let aim = Point3::new(1500.0, 1500.0, 3000.0);
+        let c = h.screen(aim);
+        let half = Vec2::new(rect.width() * 0.1, rect.height() * 0.1);
+        // Where the window's right edge meets the box top's depth.
+        let fc0 = h.app.frame_camera(rect);
+        let edge_ray = fc0.ray([c.x + half.x, c.y]);
+        let f = -before.axes().2;
+        let t = (aim - edge_ray.origin).dot(f) / edge_ray.dir.as_vec().dot(f);
+        let edge = edge_ray.at(t);
+        h.drag(c - half, c + half, 6);
+        assert!(h.app.selection.is_empty(), "the drag did not window-select");
+        assert_eq!(
+            h.app.camera_tools.tool, None,
+            "one zoom, then the tool ends"
+        );
+        assert!(h.app.camera.distance < before.distance * 0.2, "zoomed in");
+        let q = h.screen(aim);
+        assert!(
+            (q - rect.center()).length() < 2.0,
+            "{q:?} vs {:?}",
+            rect.center()
+        );
+        // The window's width spans the view at the box top's depth.
+        let q = h.screen(edge);
+        assert!(
+            (q.x - rect.right()).abs() < 3.0,
+            "{q:?} vs {}",
+            rect.right()
+        );
+        // Previous: back to where the zoom started.
+        h.frames(12);
+        assert!(AppCommand::PreviousView.available(&h.app).is_ok());
+        h.app.run_app_command(AppCommand::PreviousView);
+        h.frames(1);
+        assert!(h.app.camera.same_view(&before));
+    }
+
+    /// Position Camera on the ground: eye 1600 mm above the click, level,
+    /// then Look Around turns about the eye; Walk moves it level; Esc ends
+    /// the camera tool and leaves the selection and the tool alone.
+    #[test]
+    #[ignore]
+    fn ux_camera_position_look_around_walk_and_esc() {
+        let mut h = Harness::new("position");
+        h.one_box();
+        h.app
+            .run_app_command(AppCommand::Camera(CameraTool::PositionCamera));
+        let ground = Point3::new(-4000.0, -4000.0, 0.0);
+        let p = h.screen(ground);
+        h.click(p);
+        let eye = h.app.camera.eye();
+        assert!((eye.z - EYE_HEIGHT).abs() < 1.0, "{eye:?}");
+        assert!(h.app.camera.pitch.abs() < 1e-9);
+        assert!(!h.app.camera.parallel);
+        assert_eq!(h.app.camera_tools.tool, Some(CameraTool::LookAround));
+        assert!(h.app.selection.is_empty());
+
+        let c = h.rect().center();
+        let yaw = h.app.camera.yaw;
+        h.drag(c, c + Vec2::new(120.0, 0.0), 4);
+        assert!(h.app.camera.yaw < yaw, "dragging right turns right");
+        assert!(h.app.camera.eye().distance_to(eye) < 1e-6);
+
+        h.app.run_app_command(AppCommand::Camera(CameraTool::Walk));
+        let eye = h.app.camera.eye();
+        let f = -h.app.camera.axes().2;
+        h.step(vec![Event::PointerMoved(c)]);
+        h.button(c, true);
+        h.step(vec![Event::PointerMoved(c - Vec2::new(0.0, 100.0))]);
+        h.frames(10);
+        h.button(c - Vec2::new(0.0, 100.0), false);
+        let moved = h.app.camera.eye() - eye;
+        assert!(moved.dot(f) > 100.0, "walked ahead: {moved:?}");
+        assert!(moved.z.abs() < 1e-6, "at the same eye height");
+
+        h.key(Key::Escape);
+        assert_eq!(h.app.camera_tools.tool, None);
+        assert!(!h.app.command_active());
+        // A drag now window-selects again (the Select tool has the pointer).
+        h.app.camera = before_box_view();
+        h.frames(2);
+        let r = h.rect();
+        h.drag(r.min + Vec2::splat(20.0), r.max - Vec2::splat(20.0), 4);
+        assert!(!h.app.selection.is_empty(), "back to selecting");
+    }
+
+    fn before_box_view() -> crate::camera::OrbitCamera {
+        let mut cam = crate::camera::OrbitCamera::default();
+        cam.zoom_extents(Some(ferro_core::BoundingBox3 {
+            min: Point3::new(0.0, 0.0, 0.0),
+            max: Point3::new(3000.0, 3000.0, 3000.0),
+        }));
+        cam
     }
 }

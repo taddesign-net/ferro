@@ -5,7 +5,7 @@
 
 use crate::ai::{self, AiSettings, ChatEvent};
 use crate::app_settings::AppSettings;
-use crate::camera::OrbitCamera;
+use crate::camera::{CameraTools, OrbitCamera};
 use crate::keymap::{KeyResolver, KeyScheme, Keymap, KeymapFile, Target};
 use crate::link::{self, LinkServer};
 use crate::material_editor::MaterialDraft;
@@ -316,6 +316,8 @@ pub struct FerroApp {
     pub(crate) saved: Document,
     pub(crate) tool: ToolState,
     pub(crate) camera: OrbitCamera,
+    /// The running camera tool and the views Previous goes back to.
+    pub(crate) camera_tools: CameraTools,
     pub(crate) renderer: Option<Renderer>,
     pub(crate) texture: Option<egui::TextureId>,
     pub(crate) scene: SceneCache,
@@ -499,6 +501,7 @@ impl FerroApp {
             saved: doc,
             tool: ToolState::new(ToolKind::Select),
             camera: OrbitCamera::default(),
+            camera_tools: CameraTools::default(),
             renderer: None,
             texture: None,
             scene: SceneCache::default(),
@@ -840,6 +843,7 @@ impl FerroApp {
     /// Start command `k` (or go back to the idle selection for
     /// `ToolKind::Select`), with the Options Bar values.
     pub(crate) fn set_tool(&mut self, k: ToolKind) {
+        self.camera_tools.tool = None;
         self.tool = ToolState::new(k);
         self.tool.opts = self.tool_options.clone();
         if let Some(key) = self.settings.tool_methods.get(k.label()) {
@@ -1516,6 +1520,7 @@ impl FerroApp {
         if pressed(Key::Escape)
             && !egui::Popup::is_any_open(ctx)
             && !crate::ui::handles::cancel(self)
+            && self.camera_tools.tool.take().is_none()
             && self.section_grip.drag.is_none()
             && self.section_grip.box_drag.is_none()
         {

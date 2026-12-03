@@ -48,6 +48,7 @@ pub mod palette_create;
 pub mod project_browser;
 pub mod properties;
 pub mod property_grid;
+pub mod reference_overlay;
 pub mod registry;
 pub mod ribbon;
 pub mod section_grip;

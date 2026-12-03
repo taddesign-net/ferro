@@ -1,0 +1,185 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 1
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "parallel"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "element_count": 2
+  },
+  {
+   "do": "screenshot",
+   "name": "00-orthographic"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.4,
+     0.6
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.6,
+     0.62
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "6000\n"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 4,
+   "undo_label": "Wall"
+  },
+  {
+   "do": "click_registry",
+   "id": "walls"
+  },
+  {
+   "do": "assert",
+   "tool_active": "wall"
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.403,
+     0.597
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-endpoint-snap-orthographic"
+  },
+  {
+   "do": "click",
+   "at": {
+    "viewport": [
+     0.403,
+     0.597
+    ]
+   }
+  },
+  {
+   "do": "move",
+   "at": {
+    "viewport": [
+     0.33,
+     0.45
+    ]
+   }
+  },
+  {
+   "do": "text",
+   "text": "4000\n"
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 5,
+   "undo_label": "Wall"
+  },
+  {
+   "do": "screenshot",
+   "name": "02-two-walls-joined"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "click_registry",
+   "id": "parallel"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "03-perspective-again"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

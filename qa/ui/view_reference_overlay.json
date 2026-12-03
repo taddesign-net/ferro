@@ -1,0 +1,355 @@
+{
+ "steps": [
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_line",
+    "name": "RL-A",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "direction": {
+     "x": 0.866,
+     "y": 0.5,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_line",
+    "name": "RL-B",
+    "points": [
+     {
+      "x": -2000,
+      "y": -3000,
+      "z": 0
+     },
+     {
+      "x": -2000,
+      "y": 3000,
+      "z": 0
+     }
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_point",
+    "name": "RP-1",
+    "point": {
+     "x": 3000,
+     "y": -2000,
+     "z": 0
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_point",
+    "name": "RP-2",
+    "point": {
+     "x": 1000,
+     "y": 2500,
+     "z": 1500
+    }
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "element_count": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "00-perspective"
+  },
+  {
+   "do": "move",
+   "at": {
+    "drawn": "datum:refline:RL-A"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-hover-line"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refline:RL-A"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "02-select-line"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refpoint:RP-1"
+   },
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 2
+  },
+  {
+   "do": "screenshot",
+   "name": "03-select-point"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:home"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "view_cube:top"
+   },
+   "button": "right"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:item:orthographic"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "04-orthographic"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refline:RL-B"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "05-ortho-select-line"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refpoint:RP-2"
+   },
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 4000,
+     "y": 3000,
+     "z": 0
+    },
+    "width": 1000,
+    "depth": 1000,
+    "height": 1000
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "select",
+   "category": "forms"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "text",
+   "text": "VH"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "element_count": 7
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refline:RL-B"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refpoint:RP-2"
+   },
+   "mods": [
+    "shift"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 2
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_view",
+    "view": 7,
+    "hide_categories": [
+     "reference_planes"
+    ]
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "selection_count": 0
+  },
+  {
+   "do": "screenshot",
+   "name": "06-category-hidden"
+  },
+  {
+   "do": "key",
+   "name": "z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "07-undo-shown"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "datum:refline:RL-A"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
