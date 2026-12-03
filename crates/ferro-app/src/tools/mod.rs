@@ -184,6 +184,8 @@ impl crate::app::FerroApp {
 
     /// Arm the Component tool with family type `t` (the Library panel's
     /// hook): it places `t` until Esc.
+    // Called by app-ui's Library panel (m7/app-library-place).
+    #[allow(dead_code)]
     pub(crate) fn place_family_type(&mut self, t: ElementId) {
         self.tool_options.family_type = Some(t);
         self.tool_options.family_width = None;
