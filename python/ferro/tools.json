@@ -10615,7 +10615,7 @@
       "name": "create_view"
     },
     {
-      "description": "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it from every view. `work_plane` sets the view's work plane (a work plane id; null clears it, ferro.model.wrong_type for another element); deleting the work plane clears it from every view.",
+      "description": "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. `design_options` replaces the design option combination the view shows: at most one option per option set (stored sorted); a set not named shows its primary option, and [] shows every set's primary. Deleting an element removes it from every view; closing a design option (accept / delete) removes it from every view's list. `work_plane` sets the view's work plane (a work plane id; null clears it, ferro.model.wrong_type for another element); deleting the work plane clears it from every view. Fails with ferro.model.invalid_view (a design_options id that is not an open design option, or two options of one set).",
       "inputSchema": {
         "properties": {
           "camera": {
@@ -10718,6 +10718,13 @@
               "number",
               "string"
             ]
+          },
+          "design_options": {
+            "description": "Design option ids shown in the view, at most one per option set ([] = primaries)",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
           },
           "detail_level": {
             "description": "Revit detail level (default medium)",

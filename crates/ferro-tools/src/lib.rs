@@ -399,8 +399,8 @@ pub fn list() -> Vec<Value> {
         // Views (D-33, M5-22).
         tool("create_view", "Create a view (Revit View): `view_3d` (camera, optional section plane / section box), `plan_view` (needs `level`; cut at view_range.cut_height above it, default 1200 mm) or `section_view` (needs `section_plane`; shows `depth` beyond it, default 10 m). View names are unique. A view keeps camera, display style, hidden elements / tags and its phase; the Ferro app shows the active view. Returns {element}.",
             view_props(json!({"name": {"type":"string"}, "view_type": {"type":"string","enum":["view_3d","plan_view","section_view"]}, "level": id("Level of a plan view")})), &["name", "view_type"]),
-        tool("set_view", "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it from every view. `work_plane` sets the view's work plane (a work plane id; null clears it, ferro.model.wrong_type for another element); deleting the work plane clears it from every view.",
-            view_props(json!({"view": id("View id"), "work_plane": {"type":["integer","null"],"description":"Work plane id for this view (null clears it)"}, "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}})), &["view"]),
+        tool("set_view", "Change a view. Omit a field to keep it. `section_plane`, `section_box` and `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add / remove elements from the view's hidden list (`unhide_all` empties it first); `hidden_tags` replaces the tags hidden in the view. `design_options` replaces the design option combination the view shows: at most one option per option set (stored sorted); a set not named shows its primary option, and [] shows every set's primary. Deleting an element removes it from every view; closing a design option (accept / delete) removes it from every view's list. `work_plane` sets the view's work plane (a work plane id; null clears it, ferro.model.wrong_type for another element); deleting the work plane clears it from every view. Fails with ferro.model.invalid_view (a design_options id that is not an open design option, or two options of one set).",
+            view_props(json!({"view": id("View id"), "work_plane": {"type":["integer","null"],"description":"Work plane id for this view (null clears it)"}, "name": {"type":"string"}, "hide": ids("Elements to hide in the view"), "unhide": ids("Elements to show again"), "unhide_all": {"type":"boolean"}, "hidden_tags": {"type":"array","items":{"type":"string"},"description":"Tags whose elements are not shown"}, "design_options": ids("Design option ids shown in the view, at most one per option set ([] = primaries)")})), &["view"]),
         tool("delete_view", "Delete a view (deleting a level also deletes its plan views).",
             json!({"view": id("View id")}), &["view"]),
         // Work planes (ADR 0037).
@@ -1076,6 +1076,7 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                     m.insert("hidden_tags".into(), json!(v.hidden_tags));
                     m.insert("phase".into(), json!(v.phase));
                     m.insert("phase_filter".into(), json!(v.phase_filter));
+                    m.insert("design_options".into(), json!(v.design_options));
                     m.insert("scale".into(), json!(v.scale));
                     m.insert("detail_level".into(), json!(v.detail_level));
                     m.insert("hidden_categories".into(), json!(v.hidden_categories));
@@ -2877,6 +2878,59 @@ mod tests {
             d["parameters_display"]["acme.energy.u"],
             json!("0.25 W/(m²·K)")
         );
+    }
+
+    /// `set_view` takes the view's design option combination and
+    /// `get_element` shows it; two options of one set are refused.
+    #[test]
+    fn set_view_design_options_round_trip() {
+        let tools = list();
+        let schema = |n: &str| {
+            tools.iter().find(|t| t["name"] == n).unwrap()["inputSchema"]["properties"]
+                ["design_options"]
+                .clone()
+        };
+        assert_eq!(schema("set_view")["items"]["type"], "integer");
+        assert!(schema("create_view").is_null());
+        let mut s = session();
+        let set = ok(&mut s, "create_option_set", json!({"name": "Roof"}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let b = ok(&mut s, "create_design_option", json!({"set": set}))["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let a = ok(&mut s, "list_design_options", json!({}))["sets"][0]["primary"]
+            .as_u64()
+            .unwrap();
+        assert_ne!(a, b);
+        let v = ok(
+            &mut s,
+            "create_view",
+            json!({"name": "3D", "view_type": "view_3d"}),
+        )["result"]["element"]
+            .as_u64()
+            .unwrap();
+        let shown =
+            |s: &mut Session| ok(s, "get_element", json!({"element": v}))["design_options"].clone();
+        assert_eq!(shown(&mut s), json!([]));
+        ok(
+            &mut s,
+            "set_view",
+            json!({"view": v, "design_options": [b]}),
+        );
+        assert_eq!(shown(&mut s), json!([b]));
+        let e = call(
+            &mut s,
+            &ExecContext::user(),
+            "set_view",
+            &json!({"view": v, "design_options": [a, b]}),
+        )
+        .expect("handled")
+        .unwrap_err();
+        assert_eq!(e["failures"][0]["code"], "ferro.model.invalid_view", "{e}");
+        assert_eq!(shown(&mut s), json!([b]), "nothing changed");
+        ok(&mut s, "set_view", json!({"view": v, "design_options": []}));
+        assert_eq!(shown(&mut s), json!([]));
     }
 
     #[test]
