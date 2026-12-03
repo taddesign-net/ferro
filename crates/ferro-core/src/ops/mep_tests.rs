@@ -1213,6 +1213,23 @@ fn up_is_refused_when_zero_or_not_for_a_hostless_work_plane_family() {
         assert_eq!(e[0].code, bad, "{args}");
         assert_eq!(snapshot(&s), before, "{args}");
     }
+    // An upright `up` is no `up`: the instance keeps following its level.
+    let upright = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": wp, "point": p(0.0, 2000.0, 500.0), "level": l, "up": [0, 0, 4]}),
+    ));
+    assert!(family_instance(&s, upright).up.is_none());
+    run(
+        &mut s,
+        "set_level_elevation",
+        json!({"level": l, "elevation": 1000}),
+    );
+    let z = family_instance(&s, upright).point.z;
+    assert!(
+        (z - 1500.0).abs() < tol::VERTEX_TOL,
+        "follows its level: {z}"
+    );
     // Without `up` a hostless work-plane instance stands on its level, as before.
     let v = id(&run(
         &mut s,

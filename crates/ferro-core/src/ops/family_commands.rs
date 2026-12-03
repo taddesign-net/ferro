@@ -579,7 +579,7 @@ fn resolve_host(
 /// connectors on the body of a line curve (no target connector) split it
 /// and drop the piece between (amendment 6). `up` tilts a hostless
 /// work-plane instance (local Z, normalised; regeneration keeps it,
-/// amendment 7); zero, not finite, with a `host`, or on another host kind:
+/// amendment 7; +Z is stored as no `up`, so it follows its level); zero, not finite, with a `host`, or on another host kind:
 /// `ferro.model.invalid_parameter_value`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceFamilyInstance {
@@ -692,7 +692,8 @@ impl Command for PlaceFamilyInstance {
                     .normalize()
                     .filter(|_| u.x.is_finite() && u.y.is_finite() && u.z.is_finite())
                     .ok_or_else(|| bad("`up` must be a finite, non-zero direction"))?;
-                Some(n.as_vec())
+                // Upright is the default: stored as none, it keeps following its level.
+                (!n.as_vec().is_almost_equal(Vec3::Z)).then(|| n.as_vec())
             }
         };
         let mut level = self.level;
