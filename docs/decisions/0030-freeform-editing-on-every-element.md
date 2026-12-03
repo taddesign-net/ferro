@@ -372,32 +372,78 @@ those of `push_pull_face` / `erase_edges`.
     already Direct starts without asking.
 
 
-## Amendment 4 (2026-12-03, coordinator, edge and face clean-up verbs, HQ split of M7-24.12)
+## Amendment 4 (proposed 2026-12-03, coordinator with bim-model, soft and hidden edges, Clean up, Make Faces; HQ split of M7-24.12)
 
-The Eraser modifiers, *Clean up* and *Make Faces* rows of §8 become four commands on one
-Form's body, each one transaction with an MCP tool of the same name, one undo step, the ids
-of `push_pull_face` / `erase_edges`, and the failure codes of amendment 3 (an unknown
-element, face or edge; a body that would be invalid is refused, nothing changed).
+- **Status:** Proposed, waiting for the director. Nothing that depends on it merges before
+  then; bim-model may build M7-24.12.1 locally.
 
-1. **`soften_edges {element, edges, soft?: true}`** (Eraser + Ctrl; SketchUp soften and
-   smooth are one state here). A soft edge is the edge between two faces of one smooth group
-   (`Face::smooth_group`, as the auto-fold of §6 makes them): not drawn, shared normals.
-   `soft: true` puts both faces of each edge into one smooth group; `soft: false` gives them
-   separate groups again. An edge with a face on one side only is refused.
-2. **`hide_edges {element, edges, hidden?: true}`** (Eraser + Shift). A hidden edge stays in
-   the body and in every count and boolean, but is not drawn and not picked. Stored as a set
-   of hidden edge ids on the body, additive in the file (interop decides note or bump).
-   Commands that keep an edge id keep its flag; an edge the kernel makes anew is visible.
-   Not the view `hide` of ADR 0021 (that hides elements in a view and is app state).
-3. **`merge_coplanar_faces {element, faces?}`** (*Clean up*): adjacent faces in one plane
-   (within `ANGLE_TOL` and `VERTEX_TOL`) become one face, the edges between them removed, and
-   collinear edge pieces joined. Without `faces`, the whole body. The largest face keeps its
-   id. `merge` already joins touching curves (05 §5.5); it now also joins coplanar faces.
-4. **`create_faces {element, edges}`** (*Make Faces*): every closed planar loop in `edges`
-   (edges of the same Form with no face on that side) gets a planar face; holes from nested
-   loops. A loop that is open or not planar is refused with `ferro.geom.degenerate`. Named
-   with the standard verb `create`, not `faces_from_edges`, to keep `verb_noun` (05 §5.5).
-5. **3D Text** stays in M7-24.12 for a later leaf (its own amendment when it starts).
-6. **Files.** bim-model puts the commands in `ops/solid_commands.rs`; the body changes
-   (hidden edge set, coplanar merge, face from a loop) are in core-geometry's `topo/`, so
-   core-geometry reviews them.
+`topo::Body` keeps no per-edge state except `curve_edges` (amendment 2). Soft is implicit
+today: ferro-scene `visible_edges` skips an edge between two faces of one `Face.smooth_group`
+(fold, extrude). Groups are transitive, so one edge can't be softened without softening every
+edge between the joined faces, one edge of a curved surface can't be made hard again, and
+nothing says *hidden*. Amendment 2 kept "soft edges the separate flag of M7-24.7"; this adds
+it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); §8 named only
+`soften_edges`.
+
+1. **Terms** (05 glossary):
+   - **Soft edge:** an edge of a Form body drawn only in editing and in wireframe (not in
+     shaded or hidden-line styles); the faces on either side shade as one surface.
+     Non-synonyms: Smooth edge, Welded edge.
+   - **Hidden edge:** an edge not drawn in any style except editing, where it is drawn dashed
+     and stays pickable; it doesn't smooth shading. SketchUp *Hide* on an edge; not the
+     element hiding of ADR 0021. Non-synonym: Invisible edge.
+2. **Data** (core-geometry, `topo::Body`): `soft_edges: BTreeSet<EdgeId>` and
+   `hidden_edges: BTreeSet<EdgeId>`, file keys **`soft_edges`** and **`hidden_edges`**
+   (stable strings), `#[serde(default, skip_serializing_if = "BTreeSet::is_empty")]`. An edge
+   is in at most one set. `Face.smooth_group` is derived: after any change to `soft_edges`,
+   the faces connected through soft edges form one smooth group (connected components,
+   numbered deterministically from the lowest face id). fold and extrude record the soft
+   edges they make in `soft_edges`. Edge ids follow lineage as today: a command that keeps
+   an edge id keeps its flag, an erased edge leaves both sets, and an edge the kernel or a
+   rebuild makes anew is neither soft nor hidden.
+   Known limit: a hard edge whose two faces stay connected through other soft edges (one
+   seam of a cylinder ring) is drawn, but shading across it stays smooth, because the faces
+   are still one group.
+3. **Format** (interop): `FORMAT_VERSION` 12 → 13 (the number after ADR 0037's 12; interop
+   takes the next free number if the order changes), for amendment 2's reason: an older build
+   would drop the sets on save without a word. Migration 12 → 13 writes `soft_edges` from
+   today's edges between two faces of one smooth group, so old files draw unchanged.
+4. **Drawing** (viewport-render): `visible_edges` draws neither set in shaded and hidden-line
+   styles; it draws soft edges dashed in wireframe and in editing, and hidden edges only in
+   editing (dashed, pickable). Smooth normals come from `smooth_group` as today.
+5. **Verbs** (bim-model, `ops/edge_commands.rs`, registered in `ops/commands.rs`; each one
+   transaction and one undo step, an MCP tool of the same name (ai-agents), the ids of
+   `push_pull_face` / `erase_edges`; an unknown element or edge is refused as `erase_edges`
+   refuses it):
+   1. **`soften_edges {element, edges, soft?: true}`**: adds the edges to `soft_edges`
+      (`soft: false` removes them). An edge without exactly two faces:
+      `ferro.model.invalid_parameter_value`. Softening a hidden edge un-hides it. Output:
+      `element`, `edges`.
+   2. **`hide_edges {element, edges, hidden?: true}`**: adds the edges to `hidden_edges`
+      (`hidden: false` shows them again). Hiding a soft edge un-softens it. Output:
+      `element`, `edges`.
+   3. **`merge_coplanar_faces {element, faces?}`** (*Clean up*, SketchUp CleanUp): every edge
+      between two faces in one plane (`math::tol`) is erased; with `faces`, only edges among
+      those faces. Vertices left between two collinear edges are dropped. The merged face
+      keeps the id of its largest piece; the others go to `lineage` as deleted. Loose edges
+      (no face) stay: `erase_edges` removes them, and `create_faces` needs them. Nothing to
+      merge is not an error: no change and no undo step, output `faces: []`. Output:
+      `element`, `faces` (the merged-into ids), `lineage`.
+   4. **`create_faces {element, edges?}`** (*Make Faces*, SketchUp Make Faces): every closed
+      planar loop of loose edges in the body, or of the given edges, gets a planar face; a
+      loop inside a new face becomes its hole. Non-planar loops are skipped and listed. No
+      loop at all: `ferro.kernel.empty_result`. Named with the standard verb `create`, not
+      `faces_from_edges`, to keep `verb_noun` (05 §5.5). Output: `element`, `faces`,
+      `skipped`.
+   The Eraser modifiers (Ctrl: `soften_edges`; Ctrl + Shift: `soften_edges soft: false`;
+   Shift: `hide_edges`) and *Unhide edges* on the edited Form (`hide_edges hidden: false`
+   over all its hidden edges) are app entries for these verbs, not new verbs.
+6. **3D Text** stays in M7-24.12 for a later leaf, with its own amendment.
+7. **Split** (TREE M7-24.12): .1 bim-model, the verbs plus the `topo::Body` changes (the
+   sets, the derived groups, the loop-to-face routine), with core-geometry reviewing the
+   `topo/` part; .2 interop, the format; .3 ai-agents, MCP; .4 viewport-render, drawing;
+   .5 drawing-tools, the Eraser modifiers and *Unhide edges*; .6 app-ui, the registry rows.
+8. **Choices for the director** (recommendation first, as in bim-model's proposal):
+   (i) two sets in `Body`, not one `edge_display` map; (ii) `smooth_group` derived from
+   soft edges (one source of truth), not kept separate; (iii) `merge_coplanar_faces` leaves
+   loose edges.
