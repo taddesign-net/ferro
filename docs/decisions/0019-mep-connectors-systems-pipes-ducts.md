@@ -761,7 +761,9 @@ not change a fitting's part type.
 
 - The fitting keeps its id. Its type changes (as `set_element_type`), its
   connection rows are re-indexed onto the new connectors, and it is placed
-  by the §7.5 rules, all in one transaction and one undo step.
+  by the §7.5 rules, all in one transaction and one undo step. Keeping
+  the id keeps tags, schedules and joins on the fitting valid (Brain
+  confirmed this and the error code below, 2026-12-03).
 - **New error code** `ferro.mep.fitting_not_changeable` (stable). The
   command fails with it when the element is not an elbow (upgrade) or a
   tee (downgrade), when the tee's open connectors are wrong (none, two, or
