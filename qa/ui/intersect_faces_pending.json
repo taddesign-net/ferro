@@ -1,0 +1,18 @@
+{
+ "steps": [
+  {"do": "resize", "size": [1440, 900]},
+  {"do": "open", "path": "fixtures/empty.fro"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "tab:massing"},
+  {"do": "wait_frames", "n": 4},
+  {"do": "hover", "id": "ribbon:intersect_faces"},
+  {"do": "wait_frames", "n": 6},
+  {"do": "screenshot", "name": "massing-intersect-faces-pending"},
+  {"do": "click_registry", "id": "ribbon:intersect_faces"},
+  {"do": "wait_frames", "n": 4},
+  {"do": "assert", "invoked": "", "undo_label": null},
+  {"do": "screenshot", "name": "massing-intersect-faces-clicked"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}
