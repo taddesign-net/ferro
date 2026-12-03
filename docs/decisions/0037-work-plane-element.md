@@ -86,9 +86,12 @@ The director accepted this ADR in full and said yes to each owner question:
 ## Note (2026-12-03, HQ): face host before M5-29
 
 `FaceReference` (ADR 0027, TREE M5-29) does not exist yet. Until it does, the `Face` host of
-§1 ships as `{element, face, normal}`: the host element, the face id, and the face normal
-when the host was set. Only ADR 0027 rules 1 and 4 apply. The face keeps its id with its
-normal within the rule 1 angle, or the host is `lost` (§4: last plane kept,
-`ferro.reference.lost`). M5-29 later extends the same value into a `FaceReference` with
-rules 2 and 3 (lineage, fingerprint). That change is additive, and no key is renamed.
-interop writes the format note at that point.
+§1 ships as `{element, face, status}`: the host element, the `FaceId`, and a `ReferenceStatus`
+(ADR 0027 §1) that is only ever `exact` or `lost` for now. Only ADR 0027 rules 1 and 4 apply.
+Rule 1 compares the face normal with the work plane's own stored `plane` normal; the
+fingerprint's normal is not needed here. If the face keeps its id with its normal within
+`ANGLE_TOL` (or exactly reversed), the status is `exact`; otherwise it is `lost` (§4: last
+plane kept, `ferro.reference.lost`). There is no top-level `normal` key, because ADR 0027
+keeps the normal inside `FaceFingerprint`. M5-29 later adds `fingerprint` and `piece` with
+defaults, plus the `unverified` status and rules 2 and 3. That is an additive superset with
+no key renamed or left over, and interop writes the format note then.
