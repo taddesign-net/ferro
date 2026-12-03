@@ -51,4 +51,5 @@ cargo test -p ferro-core formula
 cargo test -p ferro-io ffa
 cargo test -p ferro-io --test roundtrip
 cargo test -p ferro-kernel --test family
+python3 scripts/gen_family_previews.py --check   # bundled previews are current
 ```
