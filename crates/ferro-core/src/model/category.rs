@@ -94,10 +94,13 @@ pub enum Category {
     /// exported as an `IfcGroup` of its elements; Revit has no category
     /// for them (`WorksetTable`).
     Worksets,
+    /// Cabinets, counters and built-in storage (ADR 0015 §2, wave C):
+    /// loadable families placed with `place_family_instance`.
+    Casework,
 }
 
 impl Category {
-    pub const ALL: [Category; 46] = [
+    pub const ALL: [Category; 47] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -144,6 +147,7 @@ impl Category {
         Category::DuctSystems,
         Category::ElectricalSystems,
         Category::Worksets,
+        Category::Casework,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -197,6 +201,7 @@ impl Category {
             Category::DuctSystems => "OST_DuctSystem",
             Category::ElectricalSystems => "OST_ElectricalCircuit",
             Category::Worksets => "WorksetTable",
+            Category::Casework => "OST_Casework",
         }
     }
 
@@ -254,6 +259,7 @@ impl Category {
             Category::DuctSystems => "IfcDistributionSystem",
             Category::ElectricalSystems => "IfcDistributionCircuit",
             Category::Worksets => "IfcGroup",
+            Category::Casework => "IfcFurniture",
         }
     }
 
@@ -438,6 +444,12 @@ mod tests {
             assert_eq!(c.ifc_product_by_default(), form, "{s}");
         }
         assert!(Category::Dimensions.is_annotation());
+        let c = Category::Casework;
+        assert_eq!(c.to_string(), "casework");
+        assert_eq!(c.revit_builtin(), "OST_Casework");
+        assert_eq!(c.ifc_class(), "IfcFurniture");
+        assert!(c.classifiable_form() && c.ifc_product_by_default() && c.is_hideable());
+        assert_eq!(Category::ALL.last(), Some(&c));
         assert!(!Category::ModelLines.is_annotation());
         assert!(Category::Walls.ifc_product_by_default());
         assert!(!Category::Views.ifc_product_by_default());

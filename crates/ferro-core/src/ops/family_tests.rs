@@ -5,7 +5,7 @@ use super::scenario_common_tests::*;
 use super::*;
 use crate::math::tol;
 use crate::model::family::{self, codes};
-use crate::model::{ElementBody, ElementId};
+use crate::model::{Category, ElementBody, ElementId};
 use serde_json::{json, Value};
 
 fn table_json(version: u32, extra_param: bool) -> Value {
@@ -121,6 +121,27 @@ fn load_family_adds_family_and_types_and_reload_keeps_instances() {
     let fails = try_run(&mut s, "load_family", json!({ "family": bad })).unwrap_err();
     assert_eq!(fails[0].code, codes::VALUE_OUT_OF_RANGE);
     assert_eq!(snapshot(&s), before);
+}
+
+#[test]
+fn casework_families_load_and_place_as_family_instances() {
+    let (mut s, l1, _) = fixture();
+    let mut v = table_json(1, false);
+    v["family"]["name"] = json!("Base Cabinet");
+    v["family"]["category"] = json!("casework");
+    let (f, types) = load(&mut s, v);
+    assert_eq!(s.doc().get(f).unwrap().category, Category::Casework);
+    for (i, x) in [0.0_f64, 30.0, 45.0].into_iter().enumerate() {
+        let at = 2.5e6 * i as f64;
+        let inst = id(&run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(at, 0.0, 0.0), "level": l1, "rotation": x.to_radians()}),
+        ));
+        let e = s.doc().get(inst).unwrap();
+        assert_eq!(e.category, Category::Casework);
+        assert!(e.as_family_instance().is_some());
+    }
 }
 
 #[test]
