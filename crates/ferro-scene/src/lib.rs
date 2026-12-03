@@ -48,6 +48,7 @@ mod section;
 
 pub mod annotation;
 pub mod datum;
+pub mod work_plane;
 
 pub use color::element_color;
 pub use edges::visible_edges;
