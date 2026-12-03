@@ -271,6 +271,7 @@ impl Icon {
             ToolKind::Beam => Icon::Beam,
             ToolKind::Grid => Icon::Grid,
             ToolKind::ReferencePlane => Icon::ReferencePlane,
+            ToolKind::WorkPlane => Icon::WorkPlane,
             ToolKind::Roof => Icon::Roof,
             ToolKind::Ceiling => Icon::Ceiling,
             ToolKind::Stair => Icon::Stair,

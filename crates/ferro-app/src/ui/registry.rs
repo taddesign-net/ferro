@@ -112,6 +112,8 @@ pub enum AppCommand {
     FlipAlong(u8),
     /// *Reset Axes*: the active view's axis frame back to the model axes.
     ResetAxes,
+    /// *Clear Work Plane* (ADR 0037 §5): the active view draws on its level.
+    ClearWorkPlane,
     /// A SketchUp camera tool (ADR 0030 §8).
     Camera(CameraTool),
     /// *Previous*: the view before the last orbit, pan, zoom or camera tool.
@@ -221,6 +223,7 @@ impl AppCommand {
             C::Camera(_) => 50,
             C::PreviousView => 51,
             C::SelectSub(_) => 52,
+            C::ClearWorkPlane => 53,
         }
     }
 
@@ -273,6 +276,7 @@ impl AppCommand {
             C::ProjectParameters,
             C::Marketplace,
             C::ResetAxes,
+            C::ClearWorkPlane,
             C::PreviousView,
         ];
         v.extend(
@@ -325,6 +329,7 @@ impl AppCommand {
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
+            C::ClearWorkPlane => ok_if(app.has_work_plane(), "This view draws on its level"),
             C::SelectSub(_) => ok_if(
                 app.sub_editing().is_some(),
                 "Edit an element first (double-click it)",
@@ -738,6 +743,7 @@ impl FerroApp {
                 }
             }
             C::ResetAxes => self.reset_axes(),
+            C::ClearWorkPlane => self.clear_work_plane(),
             C::Camera(t) => self.camera_tools.tool = Some(t),
             C::PreviousView => {
                 self.camera_tools.previous(&mut self.camera);
@@ -850,8 +856,6 @@ const CURTAIN: &str = "Curtain walls need their own ADR (systems, grids and mull
 const AREA: &str = "Areas and area plans need their own ADR (ADR 0015 follow-up)";
 const OPENING: &str =
     "Openings by face, shaft, wall, vertical and dormer need an opening ADR (doors and windows cut their own)";
-const WORK_PLANES: &str =
-    "Work planes need an ADR (reference planes exist; sketches use the face under the cursor)";
 const FRAMING: &str = "Trusses and braces need structural framing types (ADR 0015 follow-up)";
 const REINFORCEMENT: &str = "Reinforcement needs its own ADR (structural detailing)";
 const FITTING: &str =
@@ -2364,9 +2368,27 @@ pub const ENTRIES: &[RegistryEntry] = &[
     pending("opening_wall", "Wall", Icon::Opening, OPENING),
     pending("opening_vertical", "Vertical", Icon::Shaft, OPENING),
     pending("opening_dormer", "Dormer", Icon::Opening, OPENING),
-    pending("work_plane_set", "Set", Icon::WorkPlane, WORK_PLANES),
-    pending("work_plane_show", "Show", Icon::WorkPlane, WORK_PLANES),
-    pending("work_plane_viewer", "Viewer", Icon::ViewIso, WORK_PLANES),
+    RegistryEntry {
+        long: "Set Work Plane",
+        tip: "Pick the plane new elements are drawn on: a level, reference plane, face or three points (Tab)",
+        mcp: &["create_work_plane", "set_work_plane"],
+        ..tool("work_plane_set", "Set", Icon::WorkPlane, Target::WorkPlane)
+    },
+    RegistryEntry {
+        id: "work_plane_clear",
+        label: "Clear",
+        long: "Clear Work Plane",
+        icon: Icon::WorkPlane,
+        tip: "Forget this view's work plane; tools draw on the active level again",
+        run: App(A::ClearWorkPlane),
+        ..E
+    },
+    pending(
+        "work_plane_show",
+        "Show",
+        Icon::WorkPlane,
+        "Showing the work plane grid needs a viewport-render leaf (ADR 0037)",
+    ),
     pending("truss", "Truss", Icon::Truss, FRAMING),
     pending("brace", "Brace", Icon::Brace, FRAMING),
     pending("rebar", "Rebar", Icon::Rebar, REINFORCEMENT),
@@ -2748,7 +2770,7 @@ const WORK_PLANE: RibbonGroup = group(
     "Work Plane",
     &[
         Large("work_plane_set"),
-        Stack(&["work_plane_show", "reference_plane", "work_plane_viewer"]),
+        Stack(&["work_plane_show", "reference_plane", "work_plane_clear"]),
     ],
 );
 

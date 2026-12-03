@@ -89,6 +89,8 @@ pub enum Target {
     Beam,
     Grid,
     ReferencePlane,
+    /// Set Work Plane (Revit `WP`).
+    WorkPlane,
     Roof,
     Ceiling,
     Stair,
@@ -131,7 +133,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 78] = [
+    pub const ALL: [Target; 79] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -185,6 +187,7 @@ impl Target {
         Target::Beam,
         Target::Grid,
         Target::ReferencePlane,
+        Target::WorkPlane,
         Target::Roof,
         Target::Ceiling,
         Target::Stair,
@@ -255,6 +258,7 @@ impl Target {
             Target::Beam => ToolKind::Beam,
             Target::Grid => ToolKind::Grid,
             Target::ReferencePlane => ToolKind::ReferencePlane,
+            Target::WorkPlane => ToolKind::WorkPlane,
             Target::Roof => ToolKind::Roof,
             Target::Ceiling => ToolKind::Ceiling,
             Target::Stair => ToolKind::Stair,
@@ -425,6 +429,7 @@ const REVIT: &[(&str, Target)] = &[
     ("LV", Target::Level),
     ("GR", Target::Grid),
     ("RP", Target::ReferencePlane),
+    ("WP", Target::WorkPlane),
     ("RM", Target::Room),
     ("TX", Target::TextNote),
     ("DM", Target::Dimension),

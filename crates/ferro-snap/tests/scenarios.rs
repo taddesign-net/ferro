@@ -478,6 +478,7 @@ fn free_3d_pick_on_a_box_top_infers_its_plane_and_level() {
         shift_face: None,
         rule: PlaneRule::Horizontal,
         work_plane: Plane::horizontal(0.0),
+        level_z: 0.0,
         face: Some(face),
         picks: &first,
         axis: None,

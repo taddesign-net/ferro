@@ -53,6 +53,9 @@ pub struct PlaneInput<'a> {
     pub rule: PlaneRule,
     /// The set work plane, else the active level plane.
     pub work_plane: Plane,
+    /// The active level's elevation (mm): the horizontal plane before a
+    /// pick when no other rule applies.
+    pub level_z: f64,
     /// Rule 4: the face plane under the cursor.
     pub face: Option<Plane>,
     /// The picks so far.
@@ -87,8 +90,7 @@ pub fn infer(i: &PlaneInput) -> (Plane, PlaneSource) {
             return (Plane::from_origin_normal(*b, n), PlaneSource::Axis);
         }
     }
-    let level_z = i.work_plane.origin().z;
-    let horizontal_last = || Plane::horizontal(i.picks.last().map(|p| p.z).unwrap_or(level_z));
+    let horizontal_last = || Plane::horizontal(i.picks.last().map(|p| p.z).unwrap_or(i.level_z));
     let plane = match i.rule {
         PlaneRule::Vertical => vertical(i.picks, &i.ray).unwrap_or_else(horizontal_last),
         _ => horizontal_last(),
@@ -162,6 +164,7 @@ mod tests {
             shift_face: None,
             rule,
             work_plane: Plane::horizontal(0.0),
+            level_z: 0.0,
             face: None,
             picks,
             axis: None,

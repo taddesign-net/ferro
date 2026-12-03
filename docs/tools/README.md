@@ -44,6 +44,7 @@ skeleton only, **planned** nothing yet.
 | Beam | [beam](beam.md) | drawing-tools | BM | partial |
 | Grid | [grid](grid.md) | drawing-tools | GR | partial |
 | Reference Plane | [reference-plane](reference-plane.md) | drawing-tools | RP | partial |
+| Set Work Plane | [work-plane](work-plane.md) | drawing-tools | WP | partial |
 | Roof | [roof](roof.md) | drawing-tools | RF | partial |
 | Ceiling | [ceiling](ceiling.md) | drawing-tools | CE | partial |
 | Stair | [stair](stair.md) | drawing-tools | ST | partial |
