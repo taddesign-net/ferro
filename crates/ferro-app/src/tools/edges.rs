@@ -8,8 +8,7 @@ use ferro_core::ops::solid_commands::ChamferEdges;
 use ferro_core::topo::EdgeId;
 use ferro_core::AnyCommand;
 
-/// Add `picks` of `element` to the pick, or drop them when all are already
-/// picked; another Form starts a new pick. An empty pick becomes `None`.
+/// Add `picks` of `element` to the edge pick (another Form restarts it), or drop them if all are picked.
 pub fn toggle(pick: &mut Option<(ElementId, Vec<EdgeId>)>, element: ElementId, picks: &[EdgeId]) {
     if picks.is_empty() {
         return;
@@ -33,8 +32,7 @@ pub fn toggle(pick: &mut Option<(ElementId, Vec<EdgeId>)>, element: ElementId, p
     }
 }
 
-/// The picked edges under a click on `element`: a whole curve for one of
-/// its facets.
+/// The edges a click on `element` picks: a whole curve for one of its facets.
 pub fn expanded(ctx: &ToolCtx, element: ElementId, picks: &[SubPick]) -> Vec<EdgeId> {
     sub::expand(ctx.doc, element, picks)
         .into_iter()

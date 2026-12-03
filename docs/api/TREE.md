@@ -665,8 +665,8 @@ The plane a drawing tool draws on, with an in-plane frame.
 
 The edge pick of Chamfer Edges: click edges of one Form, then type the distance.
 
-- fn `toggle` — Add `picks` of `element` to the pick, or drop them when all are already
-- fn `expanded` — The picked edges under a click on `element`: a whole curve for one of
+- fn `toggle` — Add `picks` of `element` to the edge pick (another Form restarts it), or drop them if all are picked.
+- fn `expanded` — The edges a click on `element` picks: a whole curve for one of its facets.
 - fn `chamfer` — The `chamfer_edges` command for the pick, `distance` in mm.
 - fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
 
