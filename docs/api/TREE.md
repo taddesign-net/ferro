@@ -3876,6 +3876,13 @@ Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of plan
 
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
 - fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
+- fn `smooth_rounds` — `r` with one smooth group per `FromB` tag (a curved record face, or a
+
+### `ferro_kernel::follow`
+
+Follow Me (M7-24.11.7): a profile carried along a path. A path of lines is built exactly here, mitred at each corner; a path with curves goes through solidcore's sweep.
+
+- fn `follow_me` — `profile` carried along `path` (see `Kernel::follow_me`).
 
 ### `ferro_kernel::offset`
 
