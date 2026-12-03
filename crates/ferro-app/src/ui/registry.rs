@@ -1450,15 +1450,14 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
     },
     RegistryEntry {
-        id: "intersect_faces",
-        label: "Intersect Faces",
-        icon: Icon::IntersectFaces,
         tip: "Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect Faces); no volume changes",
         mcp: &["intersect_faces"],
-        run: Pending(
-            "The Intersect Faces tool is coming; AI agents can already run intersect_faces",
-        ),
-        ..E
+        ..tool(
+            "intersect_faces",
+            "Intersect Faces",
+            Icon::IntersectFaces,
+            Target::IntersectFaces,
+        )
     },
     RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
