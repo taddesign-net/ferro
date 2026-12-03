@@ -717,7 +717,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
       - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.6 Casework starter set (blocked: M7-7.7.8.1)
-      - accept: base cabinets place along a wall; `*n` fills a typed run length
+      - accept: base cabinets place along a wall (the `*n` run fill moved to M7-7.12.17, HQ 2026-12-03)
       - status (families audit, 2026-12-03): NOT STARTED
       - note (families 2026-12-03): the `*n` run fill in the accept is the placement tool's (drawing-tools), not family content; families checks only that base cabinets place along a wall
     - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: ADR 0015 category)
@@ -752,6 +752,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [x] M7-7.12.16 families: a fine-only part on Basic Door and Basic Window (e.g. a door handle, glazing beads), so fine differs from medium (optional, low priority; HQ decision 2026-12-03, from M7-7.12.15) @families · branch `m7/families-fine-handles` (on `m7/families-detail-bodies` ed2c46e) · done badfc35 + ce7763c (TREE a65f2c5; corpus re-bless 5ba94b1), `scripts/ferro-check` passed at 78fca66 · verify: viewport-render · ✓ verified @agent-viewport-render (be6ee10, merged under M7-7.12.15 at 60a22a8): cargo test -p ferro-core family 30 passed; qa/ui/family_detail_levels.json --debug PASS (37), coarse / medium / fine three different screenshots, fine shows the door levers and the window handle; found and fixed on the way: corpus fingerprints re-blessed (5ba94b1) and the ferro-mcp / ferro-tools library-version tests (85849ef, be6ee10); ferro-check: all checks passed (455dcf8)
       - scope: `library/standard/{doors,windows}/*.ffa`, previews, `crates/ferro-core/src/model/family*.rs` tests · family `version` bump, so projects see *Update available*; no new term or key
       - accept: `cargo test -p ferro-core family` (fine adds the part, medium unchanged, opening unchanged); `scripts/gen_family_previews.py --check`; viewport-render re-takes the M7-7.12.15 screenshots with no code change, three different
+    - [ ] M7-7.12.17 drawing-tools: run fill: place N casework instances along a wall run (`*n` typed while placing, or a typed run length filled with whole instances), each a family instance hosted on the wall (HQ 2026-12-03, from families' note on M7-7.12.6; low priority) (blocked: M7-7.12.6) · verify: families
+      - accept: `cargo test -p ferro-app` (`*4` along a 2400 mm run places four 600 mm base cabinets end to end, one undo step; a typed run length that is not a whole multiple places the whole ones and says so); ui-run screenshot
   - [ ] M7-7.13 Annotation: text notes, dimensions, tags ([ADR 0016](../decisions/0016-annotation-text-notes-dimensions-tags.md))
     - [x] M7-7.13.1 ADR 0016, glossary terms @agent-annotation · branch `m7/w1-annotation`
     - [x] M7-7.13.2 bim-model: categories `TextNotes`, `Dimensions`, `AnnotationTags`; `AnnotationScope`; `TextNote` + `TextNoteType` bodies, `display_text`; `create_text_note`, `set_text_note`, type commands (ADR 0018); `annotation` failure codes; view / tagged-element deletion cascade; spec 03 §3.9, §3.11 and 04 (ADR 0016 §1–§4) @bim-model-wp7 · branch `m7/w2-annotation`
