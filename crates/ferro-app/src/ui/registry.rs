@@ -856,8 +856,6 @@ const CURTAIN: &str = "Curtain walls need their own ADR (systems, grids and mull
 const AREA: &str = "Areas and area plans need their own ADR (ADR 0015 follow-up)";
 const OPENING: &str =
     "Openings by face, shaft, wall, vertical and dormer need an opening ADR (doors and windows cut their own)";
-const WORK_PLANES: &str =
-    "Showing work planes comes with the work plane tools (ADR 0037); sketches use the face under the cursor";
 const FRAMING: &str = "Trusses and braces need structural framing types (ADR 0015 follow-up)";
 const REINFORCEMENT: &str = "Reinforcement needs its own ADR (structural detailing)";
 const FITTING: &str =
@@ -2381,12 +2379,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
         label: "Clear",
         long: "Clear Work Plane",
         icon: Icon::WorkPlane,
-        tip: "This view draws on its level again",
+        tip: "Forget this view's work plane; tools draw on the active level again",
         run: App(A::ClearWorkPlane),
         ..E
     },
-    pending("work_plane_show", "Show", Icon::WorkPlane, WORK_PLANES),
-    pending("work_plane_viewer", "Viewer", Icon::ViewIso, WORK_PLANES),
+    pending(
+        "work_plane_show",
+        "Show",
+        Icon::WorkPlane,
+        "Showing the work plane grid needs a viewport-render leaf (ADR 0037)",
+    ),
     pending("truss", "Truss", Icon::Truss, FRAMING),
     pending("brace", "Brace", Icon::Brace, FRAMING),
     pending("rebar", "Rebar", Icon::Rebar, REINFORCEMENT),
@@ -2768,8 +2770,7 @@ const WORK_PLANE: RibbonGroup = group(
     "Work Plane",
     &[
         Large("work_plane_set"),
-        Stack(&["work_plane_show", "reference_plane", "work_plane_viewer"]),
-        Stack(&["work_plane_clear"]),
+        Stack(&["work_plane_show", "reference_plane", "work_plane_clear"]),
     ],
 );
 
