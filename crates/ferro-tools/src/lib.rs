@@ -1633,7 +1633,8 @@ mod tests {
         let user = tempfile::tempdir().unwrap();
         let mut door: Value =
             serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).unwrap();
-        door["family"]["version"] = json!(4);
+        let bundled = door["family"]["version"].as_u64().unwrap_or(0);
+        door["family"]["version"] = json!(bundled + 1);
         door["family"]["name"] = json!("My Door");
         std::fs::create_dir_all(user.path().join("doors")).unwrap();
         std::fs::write(user.path().join("doors/my_door.ffa"), door.to_string()).unwrap();
@@ -1668,7 +1669,7 @@ mod tests {
         let d = &r["families"][0];
         assert_eq!(
             (&d["version"], &d["project_version"]),
-            (&json!(4), &json!(1))
+            (&json!(bundled + 1), &json!(bundled))
         );
         assert_eq!(d["update_available"], true);
         assert_eq!(s.doc().version(), version, "listing never reloads");
