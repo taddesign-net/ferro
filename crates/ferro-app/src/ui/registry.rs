@@ -116,6 +116,9 @@ pub enum AppCommand {
     Camera(CameraTool),
     /// *Previous*: the view before the last orbit, pan, zoom or camera tool.
     PreviousView,
+    /// Select by type in editing: faces (0), edges (1) or corners (2) of
+    /// the edited element (ADR 0030 amendment 3 §10).
+    SelectSub(u8),
 }
 
 /// The selected MEP curves, in id order.
@@ -217,6 +220,7 @@ impl AppCommand {
             C::ResetAxes => 49,
             C::Camera(_) => 50,
             C::PreviousView => 51,
+            C::SelectSub(_) => 52,
         }
     }
 
@@ -303,6 +307,7 @@ impl AppCommand {
             ]
             .map(C::Camera),
         );
+        v.extend([0, 1, 2].map(C::SelectSub));
         v
     }
 
@@ -320,6 +325,10 @@ impl AppCommand {
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
+            C::SelectSub(_) => ok_if(
+                app.sub_editing().is_some(),
+                "Edit an element first (double-click it)",
+            ),
             C::ClearSection => ok_if(
                 app.section_state().is_some(),
                 "No section plane or box in this 3D view",
@@ -732,6 +741,14 @@ impl FerroApp {
             C::PreviousView => {
                 self.camera_tools.previous(&mut self.camera);
             }
+            C::SelectSub(k) => {
+                use crate::tools::sub::SubKind;
+                let kind = [SubKind::Face, SubKind::Edge, SubKind::Corner]
+                    .get(usize::from(k))
+                    .copied()
+                    .unwrap_or(SubKind::Face);
+                self.select_sub_kind(kind);
+            }
             C::Renovate(s) => self.renovate(s),
             C::AiConsole => super::ai::open(self),
             C::ManagePlugins => self.plugins.show_window = true,
@@ -927,6 +944,33 @@ pub const ENTRIES: &[RegistryEntry] = &[
         aliases: &["MI", "MM"],
         mcp: &["mirror_elements"],
         ..tool("mirror", "Mirror", Icon::Mirror, Target::Mirror)
+    },
+    RegistryEntry {
+        id: "select_faces",
+        label: "Faces",
+        long: "Select faces",
+        icon: Icon::Select,
+        tip: "Editing: select every face, or keep only the faces of the selection, or the faces touching it",
+        run: App(A::SelectSub(0)),
+        ..E
+    },
+    RegistryEntry {
+        id: "select_edges",
+        label: "Edges",
+        long: "Select edges",
+        icon: Icon::Select,
+        tip: "Editing: select every edge, or keep only the edges of the selection, or the edges touching it",
+        run: App(A::SelectSub(1)),
+        ..E
+    },
+    RegistryEntry {
+        id: "select_corners",
+        label: "Corners",
+        long: "Select corners",
+        icon: Icon::Select,
+        tip: "Editing: select every corner, or keep only the corners of the selection, or the corners touching it",
+        run: App(A::SelectSub(2)),
+        ..E
     },
     RegistryEntry {
         id: "flip_red",
@@ -2542,6 +2586,17 @@ fn always(_: &FerroApp) -> bool {
     true
 }
 
+/// Select by type in editing (ADR 0030 amendment 3 §10), shown while
+/// editing an element.
+const SELECT_BY_TYPE: RibbonGroup = group(
+    "Select by type",
+    &[Stack(&["select_faces", "select_edges", "select_corners"])],
+);
+
+fn sub_editing(app: &FerroApp) -> bool {
+    app.sub_editing().is_some()
+}
+
 fn wall_selected(app: &FerroApp) -> bool {
     app.selected_wall().is_some()
 }
@@ -2984,6 +3039,7 @@ pub const RIBBON: &[TabLayout] = &[
             CREATE,
             CURVES,
             group("Selection", &[Stack(&["select_all", "palette"])]),
+            SELECT_BY_TYPE.when(sub_editing),
         ],
     },
     TabLayout {
@@ -3005,6 +3061,7 @@ pub const RIBBON: &[TabLayout] = &[
             CURVES.when(curves_selected),
             RENOVATION,
             group("Selection", &[Stack(&["clear_selection"])]),
+            SELECT_BY_TYPE.when(sub_editing),
         ],
     },
 ];

@@ -114,6 +114,24 @@ impl crate::app::FerroApp {
         }
     }
 
+    /// Select by type in editing (ADR 0030 amendment 3 §10): the faces,
+    /// edges or corners of the edited element ([`sub::of_kind`]).
+    pub(crate) fn select_sub_kind(&mut self, kind: sub::SubKind) {
+        let Some(e) = self.sub_editing() else {
+            self.say("Select by type works while editing an element", true);
+            return;
+        };
+        self.sub_sel = sub::of_kind(self.doc(), e, &self.sub_sel, kind);
+        let n = self.sub_sel.len();
+        let noun = kind.plural();
+        let noun = if n == 1 {
+            &noun[..noun.len() - 1]
+        } else {
+            noun
+        };
+        self.say(format!("{n} {noun} selected"), false);
+    }
+
     /// The sub-element a click under `snap` picks now: the Tab candidate.
     pub(crate) fn sub_under(&self, snap: Option<SnapResult>) -> Option<SubPick> {
         let e = self.sub_editing()?;

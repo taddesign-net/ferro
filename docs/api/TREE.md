@@ -778,6 +778,10 @@ Sub-element editing (ADR 0030 §2): the vertex, edge and face candidates under t
 - fn `candidates` — The sub-element candidates under the snap, in Tab order (ADR 0030 §2):
 - fn `face_with_edges` — A face and its edges (double-click, SketchUp).
 - fn `all` — Every face and edge of the element (Ctrl+A, triple-click: one body is
+- enum `SubKind` — A sub-element kind for select by type in editing (ADR 0030 amendment 3 §10).
+- fn `SubKind::has` — Whether `p` is of this kind.
+- fn `SubKind::plural` — The plural for menus and messages ("faces").
+- fn `of_kind` — Select by type in editing: with nothing sub-selected, every `kind` of the
 - fn `in_box` — The faces and edges in a selection box: `inside` tells whether a model
 - fn `expand` — The picks with every edge of a curve edge whose facet was picked: an
 - fn `marks` — What to highlight for sub-element `p`: every facet of its curve edge.
