@@ -27,6 +27,8 @@
   {"do": "wait_idle"},
   {"do": "assert", "undo_label": "Set wall"},
   {"do": "wait_frames", "n": 10},
-  {"do": "screenshot", "name": "05-height-edited"}
+  {"do": "screenshot", "name": "05-height-edited"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
  ]
 }

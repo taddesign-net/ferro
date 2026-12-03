@@ -20,6 +20,8 @@
   {"do": "key", "name": "z", "mods": ["cmd"]},
   {"do": "wait_idle"},
   {"do": "wait_frames", "n": 10},
-  {"do": "screenshot", "name": "04-undone"}
+  {"do": "screenshot", "name": "04-undone"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
  ]
 }

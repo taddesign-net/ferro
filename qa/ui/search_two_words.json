@@ -24,6 +24,8 @@
   {"do": "assert", "tool_active": "text_note"},
   {"do": "screenshot", "name": "03-enter-runs-text-note"},
   {"do": "key", "name": "Escape"},
-  {"do": "key", "name": "Escape"}
+  {"do": "key", "name": "Escape"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
  ]
 }

@@ -10,6 +10,8 @@
   {"do": "screenshot", "name": "01-short-dock-top"},
   {"do": "scroll", "dy": -3000, "at": [110, 330]},
   {"do": "wait_frames", "n": 10},
-  {"do": "screenshot", "name": "02-short-dock-end"}
+  {"do": "screenshot", "name": "02-short-dock-end"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
  ]
 }

@@ -267,8 +267,7 @@ impl FerroApp {
                         return;
                     };
                     name(ui);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
+                    {
                         let (label, other, button, tip) = match src {
                             GeometrySource::Parametric => (
                                 "Parametric",
@@ -284,6 +283,10 @@ impl FerroApp {
                             ),
                         };
                         ui.label(label);
+                        ui.end_row();
+                        // The switch gets its own grid row: wrapped next to
+                        // the value it overlapped the row below.
+                        ui.label("");
                         let state = match src {
                             GeometrySource::Parametric => {
                                 crate::ui::type_edit::edit_free_state(self.doc(), id)
@@ -304,7 +307,7 @@ impl FerroApp {
                                 .into(),
                             );
                         }
-                    });
+                    }
                     ui.end_row();
                 }
                 RowControl::Workset => self.workset_row(ui, e),
