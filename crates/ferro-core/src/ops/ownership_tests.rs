@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 struct StandIn {
     asked: Mutex<Vec<Vec<TouchedUid>>>,
     refuse: Mutex<BTreeSet<Uid>>,
+    refuse_settings: Mutex<bool>,
     offline: Mutex<bool>,
 }
 
@@ -26,7 +27,11 @@ impl OwnershipCheck for StandIn {
             a.push(touched.to_vec());
         }
         let refuse = self.refuse.lock().map(|r| r.clone()).unwrap_or_default();
-        if touched.iter().any(|t| refuse.contains(&t.uid)) {
+        let settings = self.refuse_settings.lock().map(|r| *r).unwrap_or(false);
+        if touched.iter().any(|t| {
+            t.uid.is_some_and(|u| refuse.contains(&u))
+                || (settings && t.kind == TouchedKind::ProjectSettings)
+        }) {
             return Err(Failure::error(
                 "ferro.worksharing.owned_by_other",
                 "owned by someone else",
@@ -34,7 +39,7 @@ impl OwnershipCheck for StandIn {
             ));
         }
         Ok(if self.offline.lock().map(|o| *o).unwrap_or(false) {
-            touched.iter().map(|t| t.uid).collect()
+            touched.iter().filter_map(|t| t.uid).collect()
         } else {
             Vec::new()
         })
@@ -113,11 +118,11 @@ fn regenerated_neighbours_are_not_asked_and_a_delete_needs_what_it_hosts() {
     let asked = last(&c);
     assert_eq!(
         asked.iter().map(|t| t.uid).collect::<Vec<_>>(),
-        vec![uid(&s, wall)],
+        vec![Some(uid(&s, wall))],
         "only the wall, not its regenerated door: {asked:?}"
     );
     assert_eq!(asked[0].change, UidChange::Modified);
-    assert!(!asked[0].row);
+    assert_eq!(asked[0].kind, TouchedKind::Element);
     assert_eq!(
         s.doc().get(d).and_then(|e| e.geometry().cloned()),
         door_geometry,
@@ -128,9 +133,9 @@ fn regenerated_neighbours_are_not_asked_and_a_delete_needs_what_it_hosts() {
     let asked = last(&c);
     assert!(asked
         .iter()
-        .any(|t| t.uid == wu && t.change == UidChange::Deleted));
+        .any(|t| t.uid == Some(wu) && t.change == UidChange::Deleted));
     assert!(
-        asked.iter().any(|t| t.uid == du),
+        asked.iter().any(|t| t.uid == Some(du)),
         "the hosted door: {asked:?}"
     );
 }
@@ -149,15 +154,18 @@ fn a_relationship_row_needs_every_element_it_links() {
         json!({"kind": "connect", "elements": [wall, other]}),
     );
     let asked = last(&c);
-    let rows: Vec<_> = asked.iter().filter(|t| t.row).collect();
+    let rows: Vec<_> = asked
+        .iter()
+        .filter(|t| t.kind == TouchedKind::Relationship)
+        .collect();
     assert_eq!(rows.len(), 1, "{asked:?}");
     assert_eq!(rows[0].change, UidChange::Added);
     assert!(rows[0].workset_kind.is_none());
     for e in [wall, other] {
         assert!(
-            asked
-                .iter()
-                .any(|t| !t.row && t.uid == uid(&s, e) && t.change == UidChange::Modified),
+            asked.iter().any(|t| t.kind == TouchedKind::Element
+                && t.uid == Some(uid(&s, e))
+                && t.change == UidChange::Modified),
             "{asked:?}"
         );
     }
@@ -186,7 +194,10 @@ fn elements_carry_their_workset() {
         json!({"start": p(0.0, 9000.0, 0.0), "end": p(3000.0, 9000.0, 0.0), "level": l, "height": 3000}),
     ));
     let asked = last(&c);
-    let t = asked.iter().find(|t| t.uid == uid(&s, w)).expect("asked");
+    let t = asked
+        .iter()
+        .find(|t| t.uid == Some(uid(&s, w)))
+        .expect("asked");
     assert_eq!(t.change, UidChange::Added);
     assert_eq!(t.workset_kind, Some(WorksetKind::User));
     let in_ws = s
@@ -203,7 +214,7 @@ fn elements_carry_their_workset() {
     );
     let t = last(&c)
         .into_iter()
-        .find(|t| t.uid == lu)
+        .find(|t| t.uid == Some(lu))
         .expect("level asked");
     assert!(t.workset_kind.is_some());
 }
@@ -273,7 +284,7 @@ fn mep_follow_and_fitting_edits_need_ownership_like_any_edit() {
         "move_elements",
         json!({"elements": [curves[1]], "vector": p(0.0, 500.0, 0.0)}),
     );
-    let asked: BTreeSet<Uid> = last(&c).into_iter().map(|t| t.uid).collect();
+    let asked: BTreeSet<Uid> = last(&c).into_iter().filter_map(|t| t.uid).collect();
     for e in curves.iter().chain(&fittings) {
         assert!(asked.contains(&uid(&s, *e)), "{e} followed, so it is asked");
     }
@@ -289,4 +300,69 @@ fn mep_follow_and_fitting_edits_need_ownership_like_any_edit() {
     .expect_err("a followed pipe owned by someone else");
     assert_eq!(e[0].code, "ferro.worksharing.owned_by_other");
     assert_eq!(snapshot(&s), before);
+}
+
+fn asks_settings(c: &StandIn) -> bool {
+    last(c)
+        .iter()
+        .any(|t| t.kind == TouchedKind::ProjectSettings && t.uid.is_none())
+}
+
+#[test]
+fn project_settings_edits_ask_the_project_settings_key() {
+    let (mut s, c, _, wall) = with_check();
+    assert_eq!(PROJECT_SETTINGS_KEY, "project_settings");
+    run(&mut s, "set_project_name", json!({"name": "Clinic"}));
+    assert!(asks_settings(&c), "project information");
+    run(&mut s, "create_phase", json!({"name": "Demolition"}));
+    assert!(asks_settings(&c), "the phases table");
+    run(&mut s, "create_workset", json!({"name": "Shell"}));
+    assert!(asks_settings(&c), "the worksets table");
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [wall], "vector": p(0.0, 100.0, 0.0)}),
+    );
+    assert!(!asks_settings(&c), "an element-only edit: {:?}", last(&c));
+}
+
+#[test]
+fn a_project_settings_edit_not_granted_changes_nothing() {
+    let (mut s, c, _, _) = with_check();
+    if let Ok(mut r) = c.refuse_settings.lock() {
+        *r = true;
+    }
+    let before = snapshot(&s);
+    let depth = s.undo_depth();
+    for (tool, args) in [
+        ("set_project_name", json!({"name": "Clinic"})),
+        ("create_phase", json!({"name": "Demolition"})),
+    ] {
+        let e = try_run(&mut s, tool, args).expect_err("not granted");
+        assert_eq!(e[0].code, "ferro.worksharing.owned_by_other", "{tool}");
+        assert_eq!(snapshot(&s), before, "{tool}");
+        assert_eq!(s.undo_depth(), depth, "{tool}");
+    }
+}
+
+#[test]
+fn undo_and_redo_ask_nothing() {
+    let (mut s, c, _, wall) = with_check();
+    run(
+        &mut s,
+        "move_elements",
+        json!({"elements": [wall], "vector": p(0.0, 100.0, 0.0)}),
+    );
+    run(&mut s, "set_project_name", json!({"name": "Clinic"}));
+    let n = asks(&c);
+    if let Ok(mut r) = c.refuse_settings.lock() {
+        *r = true;
+    }
+    if let Ok(mut r) = c.refuse.lock() {
+        r.insert(uid(&s, wall));
+    }
+    s.undo().expect("undo");
+    s.undo().expect("undo");
+    s.redo().expect("redo");
+    assert_eq!(asks(&c), n, "granted at the original commit");
 }

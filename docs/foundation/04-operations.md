@@ -91,7 +91,10 @@ Rules:
    failure, the check is asked about the uids the commands stored. Those
    are the changed elements, each with its workset; the changed
    relationship rows, with every element they link; and for a delete, the
-   elements it hosted. Data that regeneration derives is never asked for,
+   elements it hosted. A change to the document-level settings asks one
+   more fixed key, `project_settings` (ADR 0020 §12). Those settings are
+   the project's units and information, and the phases and worksets
+   tables. Data that regeneration derives is never asked for,
    but MEP *follow* and fitting edits are, since commands store them.
    A refusal (`ferro.worksharing.*`) rolls the transaction back. Pins are
    judged first and on their own, so owning an element never unpins it.
@@ -99,6 +102,8 @@ Rules:
    as committed offline come back in the outcome as `unconfirmed`. None of
    this is document data. Previews and design-option resolution do not
    ask: an edit in an option is asked through its `set_design_option`.
+   Undo and redo do not ask either: their uids were granted when they
+   first committed, and a sync clears the undo stack.
 
 ## 4.4 Regeneration (D-18)
 

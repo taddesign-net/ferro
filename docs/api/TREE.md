@@ -3455,6 +3455,8 @@ Mirror and align (ADR 0017): `mirror_elements` reflects elements across a plane 
 The worksharing seam of a commit (ADR 0020 §3.4–§3.6): a `Transaction` asks an injected [`OwnershipCheck`] whether the uids it touches may be edited. Core only lists them; who owns what lives in the central.
 
 - enum `UidChange` — How a commit touches a uid.
+- const `PROJECT_SETTINGS_KEY` — The ownership key of document-level settings (ADR 0020 §12): project
+- enum `TouchedKind` — What a [`TouchedUid`] names.
 - struct `TouchedUid` — One uid a commit touches, for an [`OwnershipCheck`].
 - trait `OwnershipCheck` — Whether a commit may edit what it touches (ADR 0020 §3.4); injected
 - fn `touched_uids` — What going from `base` to `work` touches: changed elements with their

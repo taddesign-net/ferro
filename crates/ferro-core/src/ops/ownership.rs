@@ -4,7 +4,7 @@
 
 use super::Failure;
 use crate::model::workset::{workset_of, WorksetKind, WorksetRef};
-use crate::model::{Document, Element, Uid};
+use crate::model::{Category, Document, Element, Uid};
 use std::collections::BTreeMap;
 
 /// How a commit touches a uid.
@@ -18,18 +18,30 @@ pub enum UidChange {
     Deleted,
 }
 
+/// The ownership key of document-level settings (ADR 0020 §12): project
+/// units and information, the phases table, the worksets table.
+pub const PROJECT_SETTINGS_KEY: &str = "project_settings";
+
+/// What a [`TouchedUid`] names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TouchedKind {
+    Element,
+    Relationship,
+    /// The document-level settings, one key ([`PROJECT_SETTINGS_KEY`]).
+    ProjectSettings,
+}
+
 /// One uid a commit touches, for an [`OwnershipCheck`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TouchedUid {
-    /// The element or relationship row.
-    pub uid: Uid,
-    /// `true` for a relationship row, `false` for an element.
-    pub row: bool,
+    pub kind: TouchedKind,
+    /// The element or relationship row (`None` for the project settings).
+    pub uid: Option<Uid>,
     pub change: UidChange,
-    /// The element's workset kind (`None` for a row).
+    /// The element's workset kind (`None` otherwise).
     pub workset_kind: Option<WorksetKind>,
     /// The uid of the element's user workset, view or family (`None` for
-    /// Project Standards, a document without worksets, or a row).
+    /// Project Standards, a document without worksets, or not an element).
     pub workset: Option<Uid>,
 }
 
@@ -44,8 +56,10 @@ pub trait OwnershipCheck: Send + Sync {
 }
 
 /// What going from `base` to `work` touches: changed elements with their
-/// workset, changed relationship rows with every element they link, and
-/// for a deleted element the elements it hosted (§3.5). Sorted by uid.
+/// workset, changed relationship rows with every element they link, for a
+/// deleted element the elements it hosted (§3.5), and the project settings
+/// when the project or its phases or worksets changed (§12). Elements
+/// first, then rows, by uid; the project settings last.
 pub(crate) fn touched_uids(base: &Document, work: &Document) -> Vec<TouchedUid> {
     let mut out: BTreeMap<(bool, Uid), UidChange> = BTreeMap::new();
     let mut put = |row: bool, uid: Uid, c: UidChange| {
@@ -94,21 +108,42 @@ pub(crate) fn touched_uids(base: &Document, work: &Document) -> Vec<TouchedUid> 
         .chain(base.elements().filter(|e| !work.contains(e.id)))
         .map(|e| (e.uid, e))
         .collect();
-    out.into_iter()
+    let settings = base.project() != work.project()
+        || out.keys().any(|(row, uid)| {
+            !row && by_uid
+                .get(uid)
+                .is_some_and(|e| matches!(e.category, Category::Phases | Category::Worksets))
+        });
+    let mut list: Vec<TouchedUid> = out
+        .into_iter()
         .map(|((row, uid), change)| {
             let (workset_kind, workset) = match by_uid.get(&uid).filter(|_| !row) {
                 Some(e) => workset_key(e, &uid_of),
                 None => (None, None),
             };
             TouchedUid {
-                uid,
-                row,
+                kind: if row {
+                    TouchedKind::Relationship
+                } else {
+                    TouchedKind::Element
+                },
+                uid: Some(uid),
                 change,
                 workset_kind,
                 workset,
             }
         })
-        .collect()
+        .collect();
+    if settings {
+        list.push(TouchedUid {
+            kind: TouchedKind::ProjectSettings,
+            uid: None,
+            change: UidChange::Modified,
+            workset_kind: None,
+            workset: None,
+        });
+    }
+    list
 }
 
 fn workset_key(

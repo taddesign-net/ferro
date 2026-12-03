@@ -46,7 +46,7 @@ pub mod structure_commands;
 pub use commands::{AnyCommand, Command, CommandOutput};
 pub use events::DocumentChanged;
 pub use failure::{CommandError, Failure, Severity};
-pub use ownership::{OwnershipCheck, TouchedUid, UidChange};
+pub use ownership::{OwnershipCheck, TouchedKind, TouchedUid, UidChange, PROJECT_SETTINGS_KEY};
 pub use session::{Actor, ActorKind, ExecContext, JournalEntry, Outcome, Session, SubTransaction};
 pub use transaction::{IdSource, SequentialIds, Transaction};
 #[cfg(test)]
