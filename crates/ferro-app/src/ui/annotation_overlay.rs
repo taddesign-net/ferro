@@ -1,8 +1,11 @@
 //! Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and
 //! tags drawn with the egui painter after the 3D pass and before edit
-//! handles, always on top. Paper text keeps a constant screen size (1 paper
-//! mm = 1 mm on screen at 100 % UI scale); model text scales with the
-//! camera; `plane` facing text is rotated to its projected baseline.
+//! handles, always on top. Paper-basis sizes (text, arrowheads, ticks, tag
+//! frames) are paper mm × the view's scale in parallel views (plan,
+//! section, parallel 3D) and a constant screen size in perspective (1 paper
+//! mm = 1 mm on screen at 100 % UI scale; ADR 0021 §3); model text scales
+//! with the camera; `plane` facing text is rotated to its projected
+//! baseline.
 //!
 //! The bundled Noto Sans faces (regular, bold, italic, bold italic; SIL Open
 //! Font License, `assets/fonts/OFL.txt`) are registered on first use. Every
@@ -71,22 +74,36 @@ pub(crate) fn face(bold: bool, italic: bool) -> FontFamily {
     FontFamily::Name(format!("ferro-annotation-{name}").into())
 }
 
-/// Screen size (points) of a text `height` mm at `anchor`: constant for
-/// paper, projected for model (`right` is a unit vector across the screen).
+/// Screen length (points) of `mm` model millimetres at `anchor` along
+/// `right` (a unit vector across the screen).
+fn projected(fc: &FrameCamera, mm: f64, anchor: Point3, right: Vec3) -> Option<f32> {
+    let a = fc.project(anchor)?;
+    let b = fc.project(anchor + right * mm)?;
+    Some(((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt())
+}
+
+/// Screen points per paper mm at `anchor`: [`POINTS_PER_MM`] without a
+/// `paper` scale (perspective), else that many model mm projected.
+fn paper_points(fc: &FrameCamera, paper: Option<f64>, anchor: Point3, right: Vec3) -> Option<f32> {
+    match paper {
+        None => Some(POINTS_PER_MM),
+        Some(n) => projected(fc, n, anchor, right),
+    }
+}
+
+/// Screen size (points) of a text `height` mm at `anchor`: paper mm ×
+/// [`paper_points`] for paper, projected for model.
 fn screen_height(
     fc: &FrameCamera,
     basis: TextSizeBasis,
     height: f64,
     anchor: Point3,
     right: Vec3,
+    paper: Option<f64>,
 ) -> Option<f32> {
     match basis {
-        TextSizeBasis::Paper => Some(height as f32 * POINTS_PER_MM),
-        TextSizeBasis::Model => {
-            let a = fc.project(anchor)?;
-            let b = fc.project(anchor + right * height)?;
-            Some(((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt())
-        }
+        TextSizeBasis::Paper => Some(height as f32 * paper_points(fc, paper, anchor, right)?),
+        TextSizeBasis::Model => projected(fc, height, anchor, right),
     }
 }
 
@@ -181,6 +198,7 @@ fn draw_text(
     Some(Rect::from_min_size(anchor + Vec2::new(-dx, -dy), sz))
 }
 
+/// Draw a dimension mark; `k` scales its paper size (1 at screen size).
 fn draw_mark(
     painter: &egui::Painter,
     fc: &FrameCamera,
@@ -188,6 +206,7 @@ fn draw_mark(
     dir: Vec3,
     kind: Arrowhead,
     stroke: Stroke,
+    k: f32,
 ) {
     let Some(p) = fc.project(at) else {
         return;
@@ -206,8 +225,8 @@ fn draw_mark(
     let n = Vec2::new(-d.y, d.x);
     match kind {
         Arrowhead::Arrow => {
-            let a = p - d * 9.0 + n * 3.5;
-            let b = p - d * 9.0 - n * 3.5;
+            let a = p - d * (9.0 * k) + n * (3.5 * k);
+            let b = p - d * (9.0 * k) - n * (3.5 * k);
             painter.add(Shape::convex_polygon(
                 vec![p, a, b],
                 stroke.color,
@@ -215,21 +234,22 @@ fn draw_mark(
             ));
         }
         Arrowhead::Tick => {
-            let t = rotate(d, std::f32::consts::FRAC_PI_4) * 5.0;
+            let t = rotate(d, std::f32::consts::FRAC_PI_4) * (5.0 * k);
             painter.line_segment(
                 [p - t, p + t],
                 Stroke::new(stroke.width * 1.6, stroke.color),
             );
         }
         Arrowhead::Dot => {
-            painter.circle_filled(p, 2.5, stroke.color);
+            painter.circle_filled(p, 2.5 * k, stroke.color);
         }
         Arrowhead::Omitted => {}
     }
 }
 
-fn draw_frame(painter: &egui::Painter, frame: TagFrame, r: Rect, stroke: Stroke) {
-    let r = r.expand(3.0);
+/// Draw a tag frame round `r`; `k` scales its paper margin.
+fn draw_frame(painter: &egui::Painter, frame: TagFrame, r: Rect, stroke: Stroke, k: f32) {
+    let r = r.expand(3.0 * k);
     match frame {
         TagFrame::None => {}
         TagFrame::Box => {
@@ -262,6 +282,13 @@ impl FerroApp {
         let view = self.active_view();
         let yaw = self.camera.yaw;
         let right = Vec3::new(-yaw.sin(), yaw.cos(), 0.0);
+        let view_scale = view
+            .and_then(|v| doc.get(v))
+            .and_then(|e| e.as_view())
+            .map(|v| v.scale);
+        let paper = ferro_scene::annotation::paper_scale(view_scale, self.camera.parallel);
+        // Paper size relative to the screen size at an anchor.
+        let k = |at: Point3| paper_points(&fc, paper, at, right).map_or(1.0, |p| p / POINTS_PER_MM);
         for r in &records {
             if hidden.contains(&r.element) || r.view.is_some_and(|v| Some(v) != view) {
                 continue;
@@ -282,10 +309,11 @@ impl FerroApp {
                 }
             }
             for m in &r.marks {
-                draw_mark(&painter, &fc, m.at, m.dir, m.kind, stroke);
+                draw_mark(&painter, &fc, m.at, m.dir, m.kind, stroke, k(m.at));
             }
             for t in &r.texts {
-                let Some(size) = screen_height(&fc, r.basis, r.height, t.anchor, right) else {
+                let Some(size) = screen_height(&fc, r.basis, r.height, t.anchor, right, paper)
+                else {
                     continue;
                 };
                 // Too small to read or absurdly large: not drawn.
@@ -310,7 +338,7 @@ impl FerroApp {
                             d.insert_temp(super::text_edit::placement_id(), (r.element, placed))
                         });
                     }
-                    draw_frame(&painter, r.frame, bb, stroke);
+                    draw_frame(&painter, r.frame, bb, stroke, k(t.anchor));
                     hit.rects.push(bb);
                     let first = t.lines.first().map_or("", String::as_str);
                     super::drawn::note(ui, &format!("annotation:{first}"), "", bb);
@@ -397,12 +425,16 @@ mod tests {
         let anchor = Point3::new(2000.0, 2000.0, 0.0);
         let size = |cam: &crate::camera::OrbitCamera, basis| {
             let fc = FrameCamera::new(cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0]);
-            screen_height(&fc, basis, 250.0, anchor, Vec3::X).expect("visible")
+            screen_height(&fc, basis, 250.0, anchor, Vec3::X, None).expect("visible")
         };
         let paper = size(&cam, TextSizeBasis::Paper);
         let model = size(&cam, TextSizeBasis::Model);
         cam.zoom(2.0, None);
-        assert_eq!(size(&cam, TextSizeBasis::Paper), paper, "paper: constant");
+        let zoomed = size(&cam, TextSizeBasis::Paper);
+        assert!(
+            (zoomed - paper).abs() < 1e-4,
+            "paper: constant, {zoomed} vs {paper}"
+        );
         assert!(
             size(&cam, TextSizeBasis::Model) > model * 1.5,
             "model: grows"
@@ -506,13 +538,51 @@ mod tests {
             let origin = Point3::new((x0 / 10_000.0).round() * 10_000.0, 0.0, 0.0);
             let fc = FrameCamera::new(&cam, origin, [0.0, 0.0, 800.0, 600.0]);
             let anchor = Point3::new(x0 + 2000.0, 2000.0, 0.0);
-            let model = screen_height(&fc, TextSizeBasis::Model, 250.0, anchor, Vec3::X);
-            let paper = screen_height(&fc, TextSizeBasis::Paper, 2.5, anchor, Vec3::X);
+            let model = screen_height(&fc, TextSizeBasis::Model, 250.0, anchor, Vec3::X, None);
+            let paper = screen_height(&fc, TextSizeBasis::Paper, 2.5, anchor, Vec3::X, None);
             (model.expect("model"), paper.expect("paper"))
         };
         let (m0, p0) = size_at(0.0);
         let (m5, p5) = size_at(5_000_000.0);
         assert!((m0 - m5).abs() / m0 < 1e-3, "{m0} vs {m5}");
-        assert_eq!(p0, p5);
+        assert!((p0 - p5).abs() < 1e-4, "{p0} vs {p5}");
+    }
+
+    #[test]
+    fn view_scale_draws_paper_text_at_paper_times_scale_in_parallel_views() {
+        use ferro_scene::annotation::paper_scale;
+        let anchor = Point3::new(2000.0, 2000.0, 0.0);
+        let at = |parallel: bool, distance: f64, scale: u32| {
+            let cam = crate::camera::OrbitCamera {
+                target: anchor,
+                distance,
+                parallel,
+                ..Default::default()
+            };
+            let fc = FrameCamera::new(&cam, Point3::ORIGIN, [0.0, 0.0, 800.0, 600.0]);
+            let paper = paper_scale(Some(scale), parallel);
+            let text = screen_height(&fc, TextSizeBasis::Paper, 2.5, anchor, Vec3::X, paper);
+            let model = |mm| screen_height(&fc, TextSizeBasis::Model, mm, anchor, Vec3::X, None);
+            (
+                text.expect("text"),
+                model(250.0).expect("250"),
+                model(125.0).expect("125"),
+            )
+        };
+        // Plan-like parallel view at 1 : 100: 2.5 paper mm is 250 model mm.
+        let (t, m250, _) = at(true, 20_000.0, 100);
+        assert!((t - m250).abs() / m250 < 1e-4, "{t} vs {m250}");
+        // At 1 : 50 the same text is 125 model mm.
+        let (t, _, m125) = at(true, 20_000.0, 50);
+        assert!((t - m125).abs() / m125 < 1e-4, "{t} vs {m125}");
+        // It zooms with the model in a parallel view.
+        let (near, _, _) = at(true, 10_000.0, 100);
+        let (far, _, _) = at(true, 40_000.0, 100);
+        assert!(near > far * 3.0, "{near} vs {far}");
+        // Perspective keeps the screen size whatever the scale or zoom.
+        let (p1, _, _) = at(false, 10_000.0, 100);
+        let (p2, _, _) = at(false, 40_000.0, 50);
+        assert!((p1 - p2).abs() < 1e-4, "{p1} vs {p2}");
+        assert!((p1 - 2.5 * POINTS_PER_MM).abs() < 1e-4);
     }
 }

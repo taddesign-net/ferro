@@ -20,6 +20,8 @@ Scene, renderer, camera, view cube.
 - Agents read the document, not the scene.
 - Worksets (ADR 0020 §2.6–§2.8): `ferro_scene::workset` is the rule. A workset hidden in the view leaves its elements out (*Reveal hidden elements* shows them). A closed workset (`SceneCache::closed_worksets`, per-user app state the Worksets dialog writes) leaves them out of every view and of picking, and reveal does not show them. Worksharing display *Worksets* replaces each element's colour with its workset's `WORKSET_PALETTE` entry (position in `Document::worksets`), through `SceneCache::tint`. Derived worksets keep their own colours.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
+- View scale (ADR 0021 §3, ADR 0016 §3.3): paper-basis annotation (text, arrowheads, ticks, dots, tag frame margin) is paper mm × the view's scale in parallel views (plan, section, parallel 3D; the default 3D view counts as 1 : 100) and a constant screen size in perspective. The rule is `ferro_scene::annotation::paper_scale`; the overlay turns it into points per paper mm at each anchor.
+- Layers in cut (ADR 0021 §3 `detail_level`): coarse cuts show the outline only; medium and fine add each layered wall's and floor's layer boundaries (`DisplayScene::layer_segments`: a ribbon per boundary, cut, then kept inside the element's own cut outline, so joins, slopes and openings trim it). Bodies stay one solid; the flag is `SceneCache::layers_in_cut` and is part of the cut cache key.
 
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).

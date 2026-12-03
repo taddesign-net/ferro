@@ -922,6 +922,8 @@ impl FerroApp {
             .map(|p| (p.point, p.normal));
         self.scene.section_box = self.section_box_preview().or(self.shown_section_box());
         self.scene.hidden_line = self.hidden_line;
+        self.scene.layers_in_cut =
+            self.view_detail_level() != ferro_core::model::view::DetailLevel::Coarse;
         // Ghosting while something is edited (Type editing, ADR 0010 §8).
         if self.editing.is_some() {
             let ghost: std::collections::HashMap<ElementId, f32> = display

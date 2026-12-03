@@ -446,6 +446,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, depth-tested like the model
 - const `EMPHASIS_OUTLINE_WIDTH` — Width of the emphasis outline, screen points.
 - const `CUT` — Section cut lines.
+- const `CUT_LAYER` — Layer boundary lines inside a cut (medium and fine detail): lighter than
 - const `DEMOLISHED` — Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 - const `DEMOLISHED_EDGE`
 - const `EXISTING_GREY` — Existing elements: faces blended towards this grey, lighter edges.
@@ -975,7 +976,7 @@ The AI Console conversation: message bubbles (the user's on the right, Ferro AI'
 
 ### `ferro_app::ui::annotation_overlay`
 
-Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper text keeps a constant screen size (1 paper mm = 1 mm on screen at 100 % UI scale); model text scales with the camera; `plane` facing text is rotated to its projected baseline.
+Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper-basis sizes (text, arrowheads, ticks, tag frames) are paper mm × the view's scale in parallel views (plan, section, parallel 3D) and a constant screen size in perspective (1 paper mm = 1 mm on screen at 100 % UI scale; ADR 0021 §3); model text scales with the camera; `plane` facing text is rotated to its projected baseline.
 
 - const `POINTS_PER_MM` — Screen points per paper millimetre at 100 % UI scale (96 dpi).
 - fn `install_fonts` — Register the bundled faces, each as its own font family (once per
@@ -4220,6 +4221,8 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 - struct `AnnotationRecord` — What to draw for one annotation element. Derived data, never saved.
 - fn `annotation_records` — Records of every annotation element of `doc`, ordered by id.
 - fn `annotation_record` — The record of one element, or `None` when it is not annotation.
+- const `DEFAULT_VIEW_SCALE` — Scale a view without a `View` element (the default 3D view) draws at:
+- fn `paper_scale` — Model mm per paper mm for paper-basis annotation in a view (ADR 0021
 
 ### `ferro_scene::color`
 
@@ -4244,6 +4247,14 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 Edges to draw for a body.
 
 - fn `visible_edges` — Edges to draw (model coordinates, mm): every edge of the body except one
+
+### `ferro_scene::layers`
+
+Layer lines in a cut (ADR 0021 §3 `detail_level`, D-69): at medium and fine detail a layered wall or floor cut by a section shows the boundary between each pair of its `CompoundLayer`s. Bodies stay one solid; each boundary is a thin ribbon surface (a wall's location curve offset to the boundary, extruded over its height; a floor's horizontal plane), cut by the section plane and kept only inside the element's own cut outline, which already follows joins, slopes and openings.
+
+- fn `DisplayScene::layer_segments` — Layer boundary lines (model mm) of the layered walls and floors the
+- fn `boundary_depths` — Offsets (mm from the exterior side) of the boundaries between layers of
+- fn `inside` — The pieces of segment `a`–`b` inside the closed `outline` (segments in
 
 ### `ferro_scene::section`
 

@@ -44,6 +44,7 @@
 
 mod color;
 mod edges;
+mod layers;
 mod section;
 
 pub mod annotation;
