@@ -1097,9 +1097,11 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app crop_region` (the first crop of a section view takes `region_round` of its frame; plan views unchanged); ui-run screenshot of a section view's first crop
   - [ ] M7-16.17 drawing-tools: picking respects the crop region and the section box: elements clipped away are not hovered, picked, window-selected or snapped to (follow-up of M7-16.10, HQ 2026-12-03; low priority) · verify: viewport-render
     - accept: `cargo test -p ferro-app` (a click on an element outside the crop region or section box picks nothing; window selection skips it; `ferro-snap` gets no target from it; the same element picks again when the crop is off)
-  - [~] M7-16.18 app-ui (bug, small): the first view made with `create_view` (from `run_command` or MCP) on a file with no views doesn't become the active view, so the first View Control Bar click makes a *New 3D view* instead; expected: the first created view becomes active (HQ 2026-12-03, from M7-16.16) @app-ui (started 2026-12-03) · branch `m7/app-first-view-active` (from 1b53d97, no commits yet) · verify: viewport-render
-    - accept: `cargo test -p ferro-app` (on a document with no views, `create_view` through `run_command` and through the MCP link makes that view active; the next View Control Bar action applies to it and makes no new view); a qa/ui script showing it
-    - finding (app-ui 2026-12-03): doesn't reproduce: on a file with no views the first `create_view` (`run_command`) becomes active; the report came from `fixtures/house.fro`, which already has a 3D view. Real defect: `create_view`'s undo / status label always reads *New 3D view*, even for a section. Retarget to the label or close: waiting for HQ
+  - [~] M7-16.18 app-ui (bug, small): `create_view`'s undo / status label always reads *New 3D view*; it names the view type made (plan, ceiling plan, section, elevation, 3D…) (retargeted by HQ 2026-12-03: the first-view-active report did not reproduce) @app-ui · branch `m7/app-first-view-active` (from 1b53d97) · review: drawing-tools · verify: viewport-render
+    - accept: `cargo test -p ferro-app` with one test per view type: the undo entry and the status message after `create_view` name that type; the first view made on a file with no views still becomes active
+    - history: first filed as "the first `create_view` on a file with no views doesn't become active"; app-ui found it doesn't reproduce (the report came from `fixtures/house.fro`, which already has a 3D view) and found the label defect instead
+  - [ ] M7-16.19 app-ui: ownership of `crates/ferro-app/src/app/history.rs` (undo / redo history; in no team's globs): add it to the Owns glob in `docs/teams/app-ui.md` (HQ decision 2026-12-03, as M7-16.15) · verify: viewport-render
+    - accept: `python3 scripts/lint.py` ok; `history.rs` is in exactly one team's Owns glob
 
 - [ ] **M7-17 Command registry** ([ADR 0022](../decisions/0022-command-registry.md)): function and UI never separate · branch `m7/w3-registry`
   - audit 2026-12-02 (coordinator): no one is working on it: parent un-claimed; done children kept, open children are open leaves
@@ -1325,6 +1327,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app material`; ui-run screenshot of a white swatch on a light panel
   - [~] M7-20.14 qa-release: the full qa/ui run is green again: 26 qa/ui scripts already fail on base 539e442 (element counts 15 → 17, `edit_state`, undo names, missing `stress.fro`, 180 s timeouts in the exercise scripts); re-bless or fix each, every re-bless listed with its cause (HQ 2026-12-03; medium priority, before M8-1.2) @agent-qa-release · branch `m7/qa-ui-green` (from `m7/coord-tree-audit` 93ec133) · verify: app-ui
     - accept: `scripts/ui-run` over every `qa/ui/*.json` passes on the integration head; the PR lists each of the 26 scripts with fix or re-bless and why; no script's timeout raised to hide a hang
+    - cause (HQ 2026-12-03): `fixtures/house.fro` now has 17 elements; that is why the `modify_*` scripts' `element_count` 15 fail
   - lane → M7-7.13.8 drawing-tools (blocked: M7-20.1, M7-20.2, M7-20.8; leaf above, claim it there); adds `ToolKind::Tag`; the in-place editor is drawn by the overlay (viewport-render reviews), Annotate Ribbon `run:` rows (app-ui reviews) · verify: qa-release
     ```
     Task: M7-7.13.8 Text, Dimension, Tag tools   Team: drawing-tools   Owner: @agent-drawing-tools
