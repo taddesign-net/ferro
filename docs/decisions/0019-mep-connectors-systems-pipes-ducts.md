@@ -783,3 +783,17 @@ not change a fitting's part type.
 - **Glyphs** (§12.4): a selected elbow shows `+`; a tee whose only open
   connector is a run end shows `−` on that connector. Clicking a glyph
   sends the command; the glyph is hidden when the command would fail.
+
+## Amendment 5 (2026-12-03, M7-14.22 insulation and lining on fittings)
+
+- **Fittings follow their curves (Revit).** When `set_<noun>` writes
+  `insulation` or `lining` on a curve, the same transaction writes the same
+  values (`ferro.mep.insulation_*`, `ferro.mep.lining_*`, §8) on the
+  fittings at that curve's two nodes. A fitting between two curves with
+  different values takes the larger thickness. Removing the covering from
+  the curve removes it from those fittings too. `set_parameter` on a
+  fitting still edits that one fitting.
+- **The scene reads the fitting's own values.** The shell of a fitting is
+  drawn from its stored parameters, never inferred from a neighbour, so
+  the drawing, the Revit link and IFC agree.
+- No new term, key, command or format.
