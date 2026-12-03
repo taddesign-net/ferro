@@ -274,6 +274,15 @@ impl crate::algo::Kernel for DisjointKernel {
     fn name(&self) -> &'static str {
         "disjoint-test"
     }
+    /// Stand-in imprint: a line across the top face of each operand along
+    /// its bounding box's middle (the real imprint is `ferro-kernel`'s).
+    fn intersect_faces(
+        &self,
+        a: &Body,
+        b: &Body,
+    ) -> Result<[crate::algo::KernelResult; 2], crate::algo::KernelError> {
+        Ok([Self::across_top(a)?, Self::across_top(b)?])
+    }
     fn split(
         &self,
         a: &Body,
@@ -405,6 +414,37 @@ impl crate::algo::Kernel for DisjointKernel {
 }
 
 impl DisjointKernel {
+    fn across_top(x: &Body) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        use crate::algo::{KernelError, KernelResult};
+        x.validate_solid()
+            .map_err(|e| KernelError::new(KernelError::NOT_SOLID, e.to_string()))?;
+        let bb = x
+            .bounding_box()
+            .ok_or_else(|| KernelError::new(KernelError::NOT_SOLID, "empty"))?;
+        let y = (bb.min.y + bb.max.y) * 0.5;
+        let line = [
+            Point3::new(bb.min.x, y, bb.max.z),
+            Point3::new(bb.max.x, y, bb.max.z),
+        ];
+        for f in x.face_ids() {
+            let mut out = x.clone();
+            if let Ok((imp, mut lineage)) = crate::algo::imprint_face(&mut out, f, &line, false) {
+                lineage.kept = out
+                    .face_ids()
+                    .filter(|g| !imp.faces[1..].contains(g))
+                    .collect();
+                return Ok(KernelResult {
+                    faces: out.face_ids().map(|g| (g, Vec::new())).collect(),
+                    lineage,
+                    body: out,
+                });
+            }
+        }
+        Err(KernelError::new(
+            KernelError::UNSUPPORTED,
+            "no flat top face",
+        ))
+    }
     /// A box `a` with `b` strictly inside it.
     fn holds(a: &Body, b: &Body) -> bool {
         match (a.bounding_box(), b.bounding_box()) {

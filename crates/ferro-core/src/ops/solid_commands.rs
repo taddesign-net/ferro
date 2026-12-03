@@ -5,6 +5,7 @@
 use super::commands::{Command, CommandOutput};
 use super::{CommandError, Transaction};
 use crate::algo::outer_shell_of;
+use crate::math::{tol, Point3};
 use crate::model::{keys, ElementBody, ElementId, Form};
 use crate::topo::Body;
 use serde::{Deserialize, Serialize};
@@ -157,6 +158,89 @@ impl Command for SplitForms {
             "common": piece,
             "deleted": deleted,
             "lineage": {"element": lt, "common": common.lineage, "other": lo},
+        }))
+    }
+}
+
+/// Imprint the lines where two Forms' faces cross on both (SketchUp
+/// Intersect Faces, ADR 0030 amendment 3). Not a boolean: both bodies keep
+/// their volume, their faces are split along the other's faces, each in its
+/// own id space. Closed solids with flat faces (mm).
+///
+/// Output: `edges` (the imprinted edges of `element` and of `other`) and
+/// `lineage` (`element`, `other`). Fails with `ferro.kernel.empty_result`
+/// when no face crosses, `ferro.ops.same_element`, `ferro.model.not_found`,
+/// `ferro.model.not_a_form`, `ferro.kernel.unavailable`, or the kernel's
+/// codes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IntersectFaces {
+    pub target: ElementId,
+    pub other: ElementId,
+}
+
+/// Edges of `new` that do not lie along an edge of `old`: the imprinted
+/// lines (pieces of split old edges are not new lines).
+pub(super) fn imprinted_edges(old: &Body, new: &Body) -> Vec<crate::topo::EdgeId> {
+    let segs: Vec<(Point3, Point3)> = old.edges().map(|(_, a, b)| (a, b)).collect();
+    let on_old = |p: Point3| {
+        segs.iter().any(|(a, b)| {
+            let d = *b - *a;
+            let len2 = d.dot(d);
+            let t = if len2 > 0.0 {
+                ((p - *a).dot(d) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            p.distance_to(*a + d * t) <= tol::VERTEX_TOL
+        })
+    };
+    let mut out: Vec<_> = new
+        .edges()
+        .filter(|(_, a, b)| !on_old(Point3::midpoint(*a, *b)))
+        .map(|(e, _, _)| e)
+        .collect();
+    out.sort();
+    out
+}
+
+impl Command for IntersectFaces {
+    const NAME: &'static str = "intersect_faces";
+    fn execute(&self, tx: &mut Transaction) -> Result<CommandOutput, CommandError> {
+        let (target, other) = (self.target, self.other);
+        if target == other {
+            return Err(CommandError::new(
+                "ferro.ops.same_element",
+                "the two Forms must be different",
+            )
+            .on(target));
+        }
+        let a = form_body(tx, target)?;
+        let b = form_body(tx, other)?;
+        let [ra, rb] = tx
+            .kernel()?
+            .intersect_faces(&a, &b)
+            .map_err(|e| CommandError::from(e).on(target).on(other))?;
+        let (ea, eb) = (imprinted_edges(&a, &ra.body), imprinted_edges(&b, &rb.body));
+        if ea.is_empty() && eb.is_empty() {
+            return Err(CommandError::new(
+                "ferro.kernel.empty_result",
+                "the faces of the two Forms do not cross",
+            )
+            .on(target)
+            .on(other));
+        }
+        for (id, r) in [(target, &ra), (other, &rb)] {
+            let body = r.body.clone();
+            tx.modify(id, |e| {
+                e.body = ElementBody::Form(Form::new(body));
+                Ok(())
+            })?;
+        }
+        Ok(json!({
+            "element": target,
+            "other": other,
+            "edges": {"element": ea, "other": eb},
+            "lineage": {"element": ra.lineage, "other": rb.lineage},
         }))
     }
 }
