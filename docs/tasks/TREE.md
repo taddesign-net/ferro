@@ -1402,7 +1402,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - [ ] M7-24.11.5.1 bim-model: command `fillet_edges` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.5) · verify: kernel
       - [ ] M7-24.11.5.2 drawing-tools: the fillet_edges tool (blocked: M7-24.11.5.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.5.3 ai-agents: `fillet_edges` schema and `gen_python` (blocked: M7-24.11.5.1) · verify: bim-model
-    - [~] M7-24.11.6 kernel: thicken_faces: offset / thicken along normals (Joint Push Pull); exact planar for planar faces; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km @kernel · branch `m7/kernel-thicken-faces` (on `m7/kernel-fillet-edges` b9ec3ab) · verify: core-geometry
+    - [~] M7-24.11.6 kernel: thicken_faces: offset / thicken along normals (Joint Push Pull); exact planar for planar faces; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km @kernel · branch `m7/kernel-thicken-faces` (on `m7/kernel-fillet-edges` b9ec3ab) · done cb6c313 · verify: core-geometry
       - [ ] M7-24.11.6.1 bim-model: command `thicken_faces` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.6) · verify: kernel
       - [ ] M7-24.11.6.2 drawing-tools: the thicken_faces tool (blocked: M7-24.11.6.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.6.3 ai-agents: `thicken_faces` schema and `gen_python` (blocked: M7-24.11.6.1) · verify: bim-model
