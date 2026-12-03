@@ -1406,7 +1406,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - [ ] M7-24.11.6.1 bim-model: command `thicken_faces` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.6) · verify: kernel
       - [ ] M7-24.11.6.2 drawing-tools: the thicken_faces tool (blocked: M7-24.11.6.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.6.3 ai-agents: `thicken_faces` schema and `gen_python` (blocked: M7-24.11.6.1) · verify: bim-model
-    - [ ] M7-24.11.7 kernel: follow_me: face loop + path → solid; a polyline path gives a mitred planar solid (exact), a curved path goes through `sweep_profile_rail`; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km · verify: core-geometry
+    - [~] M7-24.11.7 kernel: follow_me: face loop + path → solid; a polyline path gives a mitred planar solid (exact), a curved path goes through `sweep_profile_rail`; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km @kernel · branch `m7/kernel-follow-me` (on `m7/kernel-thicken-faces` 3c7e89a) · verify: core-geometry
       - [ ] M7-24.11.7.1 bim-model: command `follow_me` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.7) · verify: kernel
       - [ ] M7-24.11.7.2 drawing-tools: the follow_me tool (blocked: M7-24.11.7.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.7.3 ai-agents: `follow_me` schema and `gen_python` (blocked: M7-24.11.7.1) · verify: bim-model
