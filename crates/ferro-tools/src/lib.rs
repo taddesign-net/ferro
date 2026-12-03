@@ -1439,6 +1439,11 @@ pub fn call(
                 }
             }
         }
+        if matches!(name, "create_roof" | "set_roof") {
+            if let Err(m) = envelope::roof_edges_to_core(&mut norm) {
+                return Some(err(m));
+            }
+        }
         if let Err(m) = family_values_to_core(session.doc(), name, &mut norm) {
             return Some(err(m));
         }
@@ -2130,6 +2135,41 @@ mod tests {
         assert_eq!(e["failures"][0]["code"], "ferro.ops.same_element", "{e}");
         let e = fail(&mut s, json!({"target": a, "other": b}));
         assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// Edge ids reach the Form edit tools: `edges` is not read as roof edge
+    /// settings unless its items are objects.
+    #[test]
+    fn edge_id_tools_take_edges() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let body = s
+            .doc()
+            .get(serde_json::from_value(id.clone()).unwrap())
+            .and_then(|e| e.as_form())
+            .map(|f| f.body.clone())
+            .unwrap();
+        let top = body
+            .edges()
+            .find(|(_, a, b)| a.z > 999.0 && b.z > 999.0)
+            .map(|(e, _, _)| e)
+            .unwrap();
+        let r = ok(
+            &mut s,
+            "move_geometry",
+            json!({"element": id, "edges": [top], "vector": [0, 0, 100]}),
+        );
+        assert_eq!(r["result"]["moved_vertices"], 2, "{r}");
+        ok(
+            &mut s,
+            "erase_edges",
+            json!({"element": id, "edges": [top]}),
+        );
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block
