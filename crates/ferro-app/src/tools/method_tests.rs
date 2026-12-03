@@ -1683,3 +1683,76 @@ fn component_space_and_angles_say_why_a_wall_family_does_not_turn() {
     let v = one(on_wall(&h, &mut t, wall, 1500.0, 0.0));
     assert!(v.get("rotation").is_none(), "the wall decides: {v}");
 }
+
+/// An inline valve: the packaged pipe union as a level-hosted pipe
+/// accessory with its two connectors 300 mm apart along local x.
+fn valve(h: &mut H) -> ElementId {
+    let mut v: Value = serde_json::from_str(include_str!(
+        "../../../../library/standard/mep/pipe/union.ffa"
+    ))
+    .expect("union");
+    v["family"]["host"] = json!("level");
+    v["family"]["category"] = json!("pipe_accessories");
+    v["family"]["name"] = json!("Valve");
+    v["family"]["uid"] = json!("01934d2c-0000-7000-8000-0000000a1b2c");
+    if let Some(m) = v["family"]["mep"].as_object_mut() {
+        m.remove("part_type");
+    }
+    v["family"]["mep"]["connectors"][0]["origin"] = json!([-150.0, 0.0, 0.0]);
+    v["family"]["mep"]["connectors"][1]["origin"] = json!([150.0, 0.0, 0.0]);
+    let pkg: ferro_core::model::family::FamilyPackage = serde_json::from_value(v).expect("package");
+    load(h, pkg)
+}
+
+#[test]
+fn component_accessory_snaps_into_a_pipe_and_splits_it() {
+    let mut h = h();
+    let ty = valve(&mut h);
+    for (deg, far) in [(0.0_f64, 0.0), (30.0, 0.0), (45.0, 5.0e6)] {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        let y0 = 10_000.0 * deg;
+        let at = |u: f64| Point3::new(far + u * cos, y0 + u * sin, 0.0);
+        let out = run(
+            &mut h.s,
+            "create_pipe",
+            json!({"level": h.l1, "points": [at(0.0), at(4000.0)], "size": {"diameter": 50}}),
+        );
+        let pipe: ElementId = serde_json::from_value(out["curves"][0].clone()).expect("pipe");
+        let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+        t.opts.family_type = Some(ty);
+        // Clicked 40 mm off the axis: the valve still sits on it.
+        let mut s = snap_at(
+            at(2000.0) + Vec3::new(-40.0 * sin, 40.0 * cos, 0.0),
+            SnapKind::OnEdge,
+        );
+        s.element = Some(pipe);
+        let v = one(t.click(&h.ctx(Some(s)), false));
+        assert_eq!(v["connect"][0]["target"]["element"], json!(pipe), "{v}");
+        assert_eq!(v["connect"][1]["connector"], 1);
+        assert!(
+            p3(&v["point"]).distance_to(at(2000.0)) < 1e-6,
+            "{deg}°: {v}"
+        );
+        let r = v["rotation"].as_f64().unwrap_or(0.0);
+        assert!(near(r, deg.to_radians()), "{deg}°: {r}");
+        let before = h.s.doc().elements().count();
+        h.exec(AnyCommand::from_tool("place_family_instance", &v).expect("args"));
+        // The valve plus the far half of the pipe, in one undo step.
+        assert_eq!(h.s.doc().elements().count(), before + 2, "{deg}°: split");
+        h.s.undo().expect("undo");
+        assert_eq!(h.s.doc().elements().count(), before);
+        h.s.redo().expect("redo");
+    }
+    // A sloped run: refused with a message, nothing placed.
+    let out = run(
+        &mut h.s,
+        "create_pipe",
+        json!({"level": h.l1, "points": [[0, -9000, 0], [4000, -9000, 400]], "size": {"diameter": 50}}),
+    );
+    let sloped: ElementId = serde_json::from_value(out["curves"][0].clone()).expect("pipe");
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    t.opts.family_type = Some(ty);
+    let mut s = snap_at(Point3::new(2000.0, -9000.0, 200.0), SnapKind::OnEdge);
+    s.element = Some(sloped);
+    assert!(refused(t.click(&h.ctx(Some(s)), false)).contains("level runs"));
+}

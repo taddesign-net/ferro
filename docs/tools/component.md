@@ -21,6 +21,7 @@
   - **Along a wall:** a free family's back goes on the clicked wall face (local Y along the face's outward normal, then the typed or Space rotation); a hosted family places as Single.
   - **Array:** `*n` (default 2) evenly from the first click to the last, as n `place_family_instance` in one undo step (the Window precedent; `copy_elements` cannot name an instance that does not exist yet).
   - **2 points (size):** two corners on one wall face give width × height (doors from the wall's base; others from the lower corner, which sets `offset`). The type of that size is picked or created.
+- **Snap-into** (ADR 0019 §12.3, amendment 6): a type with two or more MEP connectors (a pipe or duct accessory), clicked on a straight, level MEP curve, sits on the curve's axis at the foot of the click. It is turned so connectors 0 and 1 lie along the curve, then the typed or Space rotation is added. One `place_family_instance` with `connect` [{0, curve}, {1, curve}] splits the curve, and core drops the piece between the connectors. A flex or sloped run is refused with a message; core refuses off-axis connectors or a split within 0.5 mm of an end (`ferro.mep.cannot_connect`).
 - Stays armed until Esc.
 
 ## Avoid
