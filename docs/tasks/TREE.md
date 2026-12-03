@@ -790,7 +790,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       Acceptance: `cargo test -p ferro-revit` with plan tests for text notes, dimensions and tags; `cargo test -p ferro-io ifc` with `IfcAnnotation` + `IfcTextLiteralWithExtent` + `IfcTextStyle`; IfcOpenShell validates an export with a text note, a dimension and a tag; `dotnet build` of the add-in clean
       Stable strings added: per ADR 0016 §7 only
       ```
-      - verify scope (drawing-tools 2026-12-03): Revit is checked at the plan-ops level (ops and add-in build / tests), not inside Revit, as for M7-15.1.4; the Revit acceptance pass checks it in Revit
+      - Revit acceptance pass (HQ 2026-12-03): check text notes, dimensions and tags live in Revit (not run on this machine)
+      - verify scope (HQ 2026-12-03): Revit at the plan-ops level (ops and add-in build / tests), not inside Revit, as for M7-15.1.4; IFC: IfcOpenShell validates an exported file with one text note, one dimension and one tag (0 issues, with and without express rules), and the verifier confirms the `IfcAnnotation` count and placement
     - [x] M7-7.13.7 viewport-render: annotation `DrawRecord`; egui overlay for text, leaders, dimension lines and tag frames; bundled font with bold / italic faces (ADR 0016 §8, wave 1) @bim-model-wp7 · branch `m7/w2-annotation` (records, overlay, fonts and the screen-size unit test done; the on-screen check is open)
       - audit 2026-12-02 (coordinator): on-screen check and fixes in M7-20.2 (45d63cd) ✓ verified @agent-app-ui
           - wave 5 (2026-11-28): on-screen check and fixes → M7-20.2
