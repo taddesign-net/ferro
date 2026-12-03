@@ -136,8 +136,9 @@ fn typed_type(i: &MethodInput, t: ElementId) -> Result<Placed, String> {
 }
 
 /// `place_family_instance` arguments (without the type) for `p` at
-/// `point`, rotated by `rotation` (radians) when free: host from the pick
-/// by the family's host kind, else the level from the point's height.
+/// `point`: host from the pick by the family's host kind, else the level
+/// from the point's height; `rotation` (radians) about the host's normal
+/// unless a wall hosts it.
 fn placement(
     i: &MethodInput,
     def: &FamilyDefinition,
@@ -184,12 +185,13 @@ fn placement(
             if let Some(l) = level {
                 args["level"] = json!(l);
             }
-            let tau = std::f64::consts::TAU;
-            let r = rotation.rem_euclid(tau);
-            if r > 1e-9 && tau - r > 1e-9 {
-                args["rotation"] = json!(r);
-            }
         }
+    }
+    // About the host face's normal (Z on a level); a wall decides it.
+    let tau = std::f64::consts::TAU;
+    let r = rotation.rem_euclid(tau);
+    if def.host != FamilyHost::Wall && r > 1e-9 && tau - r > 1e-9 {
+        args["rotation"] = json!(r);
     }
     Ok(args)
 }
@@ -323,7 +325,16 @@ fn two_points(i: &MethodInput) -> Built {
 
 /// Typed values the Component tool reads: a bare length or `w=` is the
 /// width of the type to place (mm), `<45` or `r=45` the rotation.
-pub(super) fn typed(t: &mut ToolState, values: &[VcbValue]) -> Option<ToolEvent> {
+pub(super) fn typed(t: &mut ToolState, doc: &Document, values: &[VcbValue]) -> Option<ToolEvent> {
+    let turns = |v: &VcbValue| {
+        matches!(v, VcbValue::Angle { length: None, .. })
+            || matches!(v, VcbValue::Field { key, .. } if key == "r")
+    };
+    if values.iter().any(turns) && wall_hosted(doc, t.opts.family_type) {
+        return Some(ToolEvent::Message(
+            "A wall-hosted component follows its wall: an angle does not turn it.".into(),
+        ));
+    }
     let mut used = false;
     for v in values {
         match v {
@@ -358,4 +369,13 @@ pub(super) fn typed(t: &mut ToolState, values: &[VcbValue]) -> Option<ToolEvent>
 pub fn rotate_quarter(t: &mut ToolState) {
     let tau = std::f64::consts::TAU;
     t.opts.family_rotation = (t.opts.family_rotation + tau / 4.0).rem_euclid(tau);
+}
+
+/// Whether the armed type follows its wall's direction (Space and typed
+/// angles do not turn it).
+pub fn wall_hosted(doc: &Document, armed: Option<ElementId>) -> bool {
+    armed_type(doc, armed)
+        .and_then(|t| doc.get(t))
+        .and_then(|e| definition_of(doc, e))
+        .is_some_and(|d| d.host == FamilyHost::Wall)
 }

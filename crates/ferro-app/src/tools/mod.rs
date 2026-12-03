@@ -195,6 +195,13 @@ impl crate::app::FerroApp {
         if self.tool.kind != ToolKind::FamilyPlace {
             return false;
         }
+        if family_place::wall_hosted(self.doc(), self.tool.opts.family_type) {
+            self.say(
+                "A wall-hosted component follows its wall: Space does not turn it.",
+                false,
+            );
+            return true;
+        }
         family_place::rotate_quarter(&mut self.tool);
         self.tool_options.family_rotation = self.tool.opts.family_rotation;
         true

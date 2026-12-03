@@ -626,7 +626,7 @@ impl ToolState {
             }
         }
         if self.kind == ToolKind::FamilyPlace {
-            if let Some(ev) = super::family_place::typed(self, &values) {
+            if let Some(ev) = super::family_place::typed(self, ctx.doc, &values) {
                 return Ok(ev);
             }
         }

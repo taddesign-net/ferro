@@ -13,7 +13,8 @@
   - `face`: the clicked element and face;
   - `floor` / `ceiling` / `roof`: an element of that category;
   - `level` / `work_plane`: the level inferred from the point's height, plus the rotation.
-- **Space** turns the rotation 90°. `<45` or `r=45` sets it. The rotation is kept until the tool is re-armed.
+- **Space** turns the rotation 90°. `<45` or `r=45` sets it. The rotation is about the host's normal (Z on a level, the face normal on a face, floor, ceiling or roof). It is kept until the tool is re-armed.
+- A wall-hosted family follows its wall: Space or a typed angle shows a message saying so instead of turning it.
 - **A typed width** (`1200` or `w=1200`) picks the family's type with that width (and the armed type's height) within `VERTEX_TOL`. Otherwise it creates the type, named by its size (`1200 × 2100`), and places it in the same undo step. The width stays armed for the next clicks.
 - **Tab** cycles the methods:
   - **Single:** one click.
