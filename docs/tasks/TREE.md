@@ -1066,7 +1066,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 
 - [ ] **M7-15 Worksharing** ([ADR 0020](../decisions/0020-worksharing.md)): phase 1 worksets (organisation and visibility, single user); phase 2 file-share central with strict ownership; phase 3 sync server
   - [x] M7-15.0 ADR 0020, glossary terms and verbs, catalog *Collaboration*, team docs @agent-worksharing · branch `m7/w3-worksharing`
-  - [ ] M7-15.1 Phase 1: worksets (no multi-user)
+  - [x] M7-15.1 Phase 1: worksets (no multi-user) · closed 2026-12-03 (HQ): .1–.8 done and verified (.1 re-verified @kernel at 536a1ff after its ✗; .1.2 / .1.3 retro-verified, wave 3)
     - [x] M7-15.1.1 @agent-w3-views · branch `m7/w3-views` bim-model: category `Worksets`, `Workset` body, `WorksetKind`, `WorksetRef`, `workset_of`; `Element.workset`; commands `create_workset` (first one assigns all), `set_workset`, `delete_workset {move_to}`, `set_element_workset`; optional `workset` on every creating command; `ferro.model.*workset*` codes (ADR 0020 §2.1–§2.4, §9)
       - accept: `cargo test -p ferro-core workset` passes (first workset assigns every model element and datum in one undo step; view-scoped annotation, types and views refused by `set_element_workset` with `workset_not_user`; delete moves elements then undoes; default cannot be deleted; names unique case-insensitively; copies take the given workset; invariant fails on an unassigned element)
       - verify (HQ 2026-12-03, never verified since wave 3): kernel, at `m7/integrate-1203` db715ad, `cargo test -p ferro-core workset` with the code read against the accept; mark on `m7/verify-15-1-1`
