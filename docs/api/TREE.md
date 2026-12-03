@@ -653,6 +653,11 @@ Curve tools (ADR 0014 §8, M7-7.11.10 / .11): the Model Line tool with its drawi
 - fn `offset_side` — The offset plane of a model curve for a side point `side`, the signed
 - fn `ToolState::curve_marks` — The model curves to highlight for a curve edit tool: those picked
 
+### `ferro_app::tools::dimension`
+
+Dimension tool: references picked on walls and openings (ADR 0016 §5).
+
+
 ### `ferro_app::tools::draw_plane`
 
 The plane a drawing tool draws on, with an in-plane frame.

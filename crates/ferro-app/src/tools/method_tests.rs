@@ -1075,6 +1075,14 @@ fn text_note_methods_click_box_leader_face() {
     h.exec(c);
     let mut t = tool(ToolKind::TextNote, "text_note.face");
     assert!(refused(h.ground(&mut t, 0.0, 0.0)).contains("face"));
+    // While the text is typed the prompt names only the editor's keys.
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(
+        !t.prompt().contains("Backspace") && t.prompt().contains("Esc cancels"),
+        "{}",
+        t.prompt()
+    );
     // Esc drops the note: picks and text gone, the tool stays.
     let mut t = tool(ToolKind::TextNote, "text_note.click");
     h.ground(&mut t, 0.0, 0.0);
@@ -1126,6 +1134,96 @@ fn every_method_commit_runs_on_the_document() {
         ToolKind::Floor.methods()[2].picks,
         PickRule::Fixed(1)
     ));
+}
+
+#[test]
+fn dimension_between_two_walls_references() {
+    let mut h = h();
+    let wall = |h: &mut H, y: f64| {
+        let c = AnyCommand::from_tool(
+            "create_wall",
+            &json!({"start": [0, y, 0], "end": [6000, y, 0], "height": 3000}),
+        )
+        .expect("args");
+        id(&h.exec(c))
+    };
+    let (a, b, c) = (
+        wall(&mut h, 0.0),
+        wall(&mut h, 4000.0),
+        wall(&mut h, 7000.0),
+    );
+    let on = |h: &H, t: &mut ToolState, w: ElementId, x: f64, y: f64| {
+        let mut s = snap_at(Point3::new(x, y, 1000.0), SnapKind::OnFace);
+        s.element = Some(w);
+        t.click(&h.ctx(Some(s)), false)
+    };
+    // Two wall faces, then a click off them: one linear dimension across
+    // the walls, face to face (200 mm walls on their location lines).
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 3000.0, 100.0);
+    on(&h, &mut t, b, 2000.0, 3900.0);
+    h.ground(&mut t, 1000.0, 2000.0);
+    let cmd = match h.finish(&mut t) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&cmd).expect("json");
+    assert_eq!(v["kind"], "linear");
+    let refs = v["references"].as_array().expect("references");
+    assert_eq!(refs.len(), 2);
+    // The faces nearer the clicks: those facing each other (3800 apart).
+    assert_ne!(refs[0]["anchor"], refs[1]["anchor"], "{v}");
+    let out = h.exec(cmd);
+    let dim = id(&out);
+    assert!(near(mm(&out["values"][0]), 3800.0), "{out}");
+    // Associative: moving a wall changes the value.
+    run(
+        &mut h.s,
+        "move_elements",
+        json!({"elements": [b], "vector": [0, 500, 0]}),
+    );
+    let d = h.s.doc().get(dim).expect("dimension");
+    let values = match &d.body {
+        ferro_core::model::ElementBody::Dimension(d) => d.values(),
+        _ => panic!("not a dimension"),
+    };
+    assert!(near(values[0], 4300.0), "{values:?}");
+    // A chain of three walls: two segments.
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 3000.0, -100.0);
+    on(&h, &mut t, b, 3000.0, 4400.0);
+    on(&h, &mut t, c, 3000.0, 6900.0);
+    h.ground(&mut t, 7000.0, 3000.0);
+    let out = h.exec(match h.finish(&mut t) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    });
+    assert_eq!(out["values"].as_array().map(Vec::len), Some(2), "{out}");
+    // The clicked face decides the side, wherever the snap lands: a click
+    // on the near (-Y) face of wall b snapped at its far edge.
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 3000.0, -100.0);
+    let mut s = snap_at(Point3::new(3000.0, 4600.0, 3000.0), SnapKind::OnFace);
+    s.element = Some(b);
+    s.normal = Some(-UnitVec3::Y);
+    t.click(&h.ctx(Some(s)), false);
+    let v = match h.finish(&mut t) {
+        ToolEvent::Commit(c) => serde_json::to_value(&c).expect("json"),
+        _ => panic!("nothing committed"),
+    };
+    assert_eq!(
+        v["references"][0]["anchor"], v["references"][1]["anchor"],
+        "both -Y faces: {v}"
+    );
+    // The same face twice is refused.
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 1000.0, 100.0);
+    on(&h, &mut t, a, 5000.0, 100.0);
+    assert!(refused(h.finish(&mut t)).contains("picked already"));
+    // Tab order: references first.
+    assert_eq!(ToolKind::Dimension.methods()[0].key, "dimension.references");
 }
 
 // ------------------------------------------------------------ openings

@@ -1,0 +1,218 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     6000,
+     0,
+     0
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_wall",
+    "start": [
+     0,
+     4000,
+     0
+    ],
+    "end": [
+     6000,
+     4000,
+     0
+    ],
+    "height": 3000
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "00-walls"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:annotate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "dimensions"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "assert",
+   "tool_active": "dimension"
+  },
+  {
+   "do": "click",
+   "at": [
+    720,
+    530
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click",
+   "at": [
+    870,
+    450
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "move",
+   "at": [
+    1010,
+    640
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-ghost"
+  },
+  {
+   "do": "click",
+   "at": [
+    1010,
+    640
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "key",
+   "name": "Enter"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Dimension"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-dimension-4000"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "move_elements",
+    "elements": [
+     4
+    ],
+    "vector": [
+     0,
+     500,
+     0
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "03-wall-moved-4500"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

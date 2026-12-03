@@ -490,7 +490,22 @@ pub static WINDOW: [DrawingMethod; 3] = [
 ];
 
 /// Dimension methods.
-pub static DIMENSION: [DrawingMethod; 2] = [
+pub static DIMENSION: [DrawingMethod; 3] = [
+    method!(
+        "dimension.references",
+        "Pick walls and openings",
+        PickRule::Chain {
+            min: 2,
+            region: false
+        },
+        [I],
+        [
+            "Click a wall face, an opening or a point: the first reference.",
+            "Click the next reference.",
+            "Click more references, or off them where the line goes; finish (Enter, double-click)."
+        ],
+        super::dimension::references
+    ),
     method!(
         "dimension.three_points",
         "2 references, then place",

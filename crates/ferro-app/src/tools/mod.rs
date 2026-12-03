@@ -18,6 +18,7 @@ use std::collections::HashSet;
 mod arcs;
 mod axes;
 mod curves;
+mod dimension;
 mod draw_plane;
 mod elements;
 mod geometry;
@@ -2187,6 +2188,10 @@ impl ToolState {
         }
         let mut keys = Vec::new();
         if self.kind.has_methods() {
+            // The text prompt already names the editor's keys.
+            if self.awaits_text() {
+                return self.method_hint();
+            }
             if self.can_finish() {
                 keys.push("✓ / double-click / Enter: finish");
             }
