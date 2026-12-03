@@ -118,7 +118,8 @@ def main():
             print("library/index.json is out of date (run scripts/library_index.py)")
             sys.exit(1)
         return
-    INDEX.write_text(text, encoding="utf-8")
+    with open(INDEX, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
 
 
 if __name__ == "__main__":
