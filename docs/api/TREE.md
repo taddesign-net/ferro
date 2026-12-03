@@ -3880,6 +3880,12 @@ Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of plan
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
 - fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
 
+### `ferro_kernel::offset`
+
+Face offsets on solidcore: faces of a solid moved along their normals as one joined set (M7-24.11.6), with solidcore's face history read back as Ferro lineage.
+
+- fn `thicken_faces` — `body` with `faces` moved `distance` mm along their outward normals as
+
 ### `ferro_kernel::record`
 
 Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies: every face a plane, every edge a straight segment. The record is written in its canonical order (regions → shells → faces → edges → vertices by first appearance), so the kernel takes it as it is.
