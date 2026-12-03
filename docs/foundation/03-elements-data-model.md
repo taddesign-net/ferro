@@ -569,8 +569,10 @@ Every view carries a `ViewCamera` (eye, target, up, perspective / parallel,
 vertical field of view; mm and radians), a `DisplayStyle` (shaded, X-ray,
 wireframe, hidden line), `hidden_elements` (sorted, unique; only elements
 with geometry, levels and annotation, §3.14), `hidden_tags`, an optional `phase` (none = the
-last phase), a `PhaseFilter`, and a reserved `design_options` list for the
-combination shown (ADR 0006; empty until design options land). View names
+last phase), a `PhaseFilter`, and `design_options`, the combination shown
+(ADR 0006, ADR 0021 §3: open options, at most one per option set, sorted;
+empty = the primary of every set; set with `set_view`; deleting or
+accepting an option drops it from every view in the same transaction). View names
 are unique (`ferro.model.duplicate_name`).
 
 Commands: `create_view`, `set_view` (also hides / unhides elements with

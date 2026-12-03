@@ -588,6 +588,36 @@ impl<'a> Transaction<'a> {
         Ok(())
     }
 
+    /// Step 0c of `finish` (ADR 0021 §3): a view shows only open design
+    /// options, so an option deleted, accepted or archived in this
+    /// transaction leaves every view's `design_options`.
+    fn settle_view_options(&mut self) {
+        use crate::model::design_option::OptionStatus;
+        let open = |d: &Document, o: ElementId| {
+            d.get(o)
+                .and_then(|e| e.as_design_option())
+                .is_some_and(|x| x.status == OptionStatus::Open)
+        };
+        let stale: Vec<ElementId> = self
+            .work
+            .by_category(Category::Views)
+            .filter(|e| {
+                e.as_view()
+                    .is_some_and(|v| v.design_options.iter().any(|o| !open(&self.work, *o)))
+            })
+            .map(|e| e.id)
+            .collect();
+        for id in stale {
+            if let Some(mut e) = self.work.get(id).cloned() {
+                if let ElementBody::View(v) = &mut e.body {
+                    let doc = &self.work;
+                    v.design_options.retain(|o| open(doc, *o));
+                }
+                self.work.put(e);
+            }
+        }
+    }
+
     pub fn warn(&mut self, f: Failure) {
         self.warnings.push(f);
     }
@@ -630,6 +660,7 @@ impl<'a> Transaction<'a> {
         if let Err(e) = self.settle_worksets() {
             return Err(vec![e.into_failure()]);
         }
+        self.settle_view_options();
 
         // 1. Levels whose elevation changed move their dependent Forms.
         let mut level_moves: Vec<(ElementId, f64)> = Vec::new();
