@@ -28,7 +28,7 @@
 //!   phase's rows. Hiding the element hides its removed part.
 
 use super::FerroApp;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use ferro_core::algo::Kernel;
 use ferro_core::model::phase::{is_phased_category, phase_status};
 use ferro_core::model::{cut, generate, ElementBody, RelationshipKind, Uid};
@@ -373,7 +373,11 @@ impl FerroApp {
             .map(|p| (p.id, p.label()))
             .collect();
         if phases.is_empty() {
-            ui.label("No phases. Use Existing / Demolish / New, or add one.");
+            crate::ui::panel::empty(
+                ui,
+                "No phases.",
+                Some("Use Existing / Demolish / New, or add one."),
+            );
         } else {
             let current = self.view_phase();
             let label = phases
@@ -382,8 +386,9 @@ impl FerroApp {
                 .map(|(_, n)| n.clone())
                 .unwrap_or_default();
             let mut pick = current;
-            ui.horizontal(|ui| {
-                ui.label("View phase");
+            let mut filter = self.phasing.filter;
+            crate::ui::panel::table(ui, "phases", |ui| {
+                crate::ui::panel::label(ui, "View phase");
                 egui::ComboBox::from_id_salt("view_phase")
                     .selected_text(label)
                     .show_ui(ui, |ui| {
@@ -391,13 +396,8 @@ impl FerroApp {
                             ui.selectable_value(&mut pick, Some(*id), name);
                         }
                     });
-            });
-            if pick != current {
-                self.set_view_phase(pick);
-            }
-            let mut filter = self.phasing.filter;
-            ui.horizontal(|ui| {
-                ui.label("Phase filter");
+                ui.end_row();
+                crate::ui::panel::label(ui, "Phase filter");
                 egui::ComboBox::from_id_salt("phase_filter")
                     .selected_text(filter.label())
                     .show_ui(ui, |ui| {
@@ -405,17 +405,19 @@ impl FerroApp {
                             ui.selectable_value(&mut filter, f, f.label());
                         }
                     });
+                ui.end_row();
             });
+            if pick != current {
+                self.set_view_phase(pick);
+            }
             if filter != self.phasing.filter {
                 self.set_view_phase_filter(filter);
             }
-            ui.label(
-                RichText::new("Existing: grey · Demolished: red, dashed · Future: hidden")
-                    .weak()
-                    .small(),
-            );
+            ui.label(crate::theme::typography::caption_text(
+                "Existing: grey · Demolished: red, dashed · Future: hidden",
+            ));
         }
-        if ui.button("Add phase").clicked() {
+        if crate::ui::panel::toolbar(ui, |ui| ui.button("Add phase").clicked()) {
             let n = phases.len() + 1;
             let mut name = format!("Phase {n}");
             let mut k = n;

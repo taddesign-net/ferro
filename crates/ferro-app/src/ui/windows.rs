@@ -233,7 +233,7 @@ impl FerroApp {
             None => "Ferro Link could not start; agents will work on their own copy.".into(),
         };
         centred(egui::Window::new("Connect an AI agent"), ctx).open(&mut self.show_agents).resizable(true).show(ctx, |ui| {
-            ui.label(RichText::new(&link_note).strong());
+            ui.label(RichText::new(&link_note).font(crate::theme::typography::strong()));
             ui.label("Ferro speaks MCP. Add this server to Claude Desktop, Claude Code, Cursor or any MCP client:");
             let cfg = serde_json::json!({"mcpServers": {"ferro": {"command": mcp}}});
             let mut text = serde_json::to_string_pretty(&cfg).unwrap_or_default();

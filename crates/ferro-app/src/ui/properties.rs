@@ -2,6 +2,7 @@
 //! parameters (name, category, type, comments, phases, pin).
 
 use crate::app::FerroApp;
+use crate::ui::panel;
 use crate::units;
 use eframe::egui::{self, Color32, RichText};
 use ferro_core::model::{keys, Category, ElementBody};
@@ -18,14 +19,24 @@ impl FerroApp {
             }
         }
         if self.selection.is_empty() {
-            ui.label("Nothing selected.");
+            panel::empty(
+                ui,
+                "Nothing selected.",
+                Some("Select an element in the viewport to see its properties."),
+            );
             return;
         }
         if self.selection.len() > 1 {
-            ui.label(format!("{} elements selected", self.selection.len()));
-            if ui.button("Delete").clicked() {
-                self.delete_selection();
-            }
+            panel::header(
+                ui,
+                "Multi-Select",
+                Some(&format!("{} elements", self.selection.len())),
+            );
+            panel::toolbar(ui, |ui| {
+                if ui.button("Delete").clicked() {
+                    self.delete_selection();
+                }
+            });
             return;
         }
         let Some(&id) = self.selection.iter().next() else {
@@ -35,10 +46,15 @@ impl FerroApp {
             self.selection.clear();
             return;
         };
-        egui::Grid::new("props")
-            .num_columns(2)
-            .striped(true)
-            .show(ui, |ui| {
+        // Revit's palette: one section bar naming the element's category
+        // and id, then its rows; its type's rows follow as a second section.
+        let title = match &e.name {
+            Some(n) => format!("{}: {n}", crate::ui::category_label(e.category)),
+            None => crate::ui::category_label(e.category).to_string(),
+        };
+        let id_text = format!("#{}", e.id.0);
+        panel::section(ui, "instance", &title, Some(&id_text), true, |ui| {
+            panel::table(ui, "props", |ui| {
                 ui.label("Id");
                 ui.label(format!("{}  ·  {}", e.id, &e.uid.to_string()[..8]));
                 ui.end_row();
@@ -101,6 +117,7 @@ impl FerroApp {
                     use ferro_core::model::GeometrySource;
                     ui.label("Geometry");
                     ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
                         let (label, other, button, tip) = match src {
                             GeometrySource::Parametric => (
                                 "Parametric",
@@ -147,47 +164,51 @@ impl FerroApp {
                 }
                 // Type: parametric walls / floors, and direct ones of that category.
                 let type_of = match (&e.body, e.category) {
-                    (ElementBody::Wall(_), _) | (ElementBody::Form(_), Category::Walls) => Some(true),
-                    (ElementBody::Floor(_), _) | (ElementBody::Form(_), Category::Floors) => Some(false),
+                    (ElementBody::Wall(_), _) | (ElementBody::Form(_), Category::Walls) => {
+                        Some(true)
+                    }
+                    (ElementBody::Floor(_), _) | (ElementBody::Form(_), Category::Floors) => {
+                        Some(false)
+                    }
                     _ => None,
                 };
                 if let Some(is_wall) = type_of {
-                        let types: Vec<(ElementId, String)> = self
-                            .session
-                            .doc()
-                            .elements()
-                            .filter(|t| {
-                                if is_wall {
-                                    matches!(t.body, ElementBody::WallType(_))
-                                } else {
-                                    matches!(t.body, ElementBody::FloorType(_))
-                                }
-                            })
-                            .map(|t| (t.id, t.label()))
-                            .collect();
-                        let mut chosen = e.type_id;
-                        ui.label("Type");
-                        let current = chosen
-                            .and_then(|t| self.doc().get(t))
-                            .map(|t| t.label())
-                            .unwrap_or_default();
-                        egui::ComboBox::from_id_salt("type")
-                            .selected_text(current)
-                            .show_ui(ui, |ui| {
-                                for (tid, name) in &types {
-                                    ui.selectable_value(&mut chosen, Some(*tid), name);
-                                }
-                            });
-                        ui.end_row();
-                        if let (Some(t), true) = (chosen, chosen != e.type_id) {
-                            self.run(
-                                ferro_core::ops::bim_commands::SetElementType {
-                                    element: id,
-                                    element_type: t,
-                                }
-                                .into(),
-                            );
-                        }
+                    let types: Vec<(ElementId, String)> = self
+                        .session
+                        .doc()
+                        .elements()
+                        .filter(|t| {
+                            if is_wall {
+                                matches!(t.body, ElementBody::WallType(_))
+                            } else {
+                                matches!(t.body, ElementBody::FloorType(_))
+                            }
+                        })
+                        .map(|t| (t.id, t.label()))
+                        .collect();
+                    let mut chosen = e.type_id;
+                    ui.label("Type");
+                    let current = chosen
+                        .and_then(|t| self.doc().get(t))
+                        .map(|t| t.label())
+                        .unwrap_or_default();
+                    egui::ComboBox::from_id_salt("type")
+                        .selected_text(current)
+                        .show_ui(ui, |ui| {
+                            for (tid, name) in &types {
+                                ui.selectable_value(&mut chosen, Some(*tid), name);
+                            }
+                        });
+                    ui.end_row();
+                    if let (Some(t), true) = (chosen, chosen != e.type_id) {
+                        self.run(
+                            ferro_core::ops::bim_commands::SetElementType {
+                                element: id,
+                                element_type: t,
+                            }
+                            .into(),
+                        );
+                    }
                 }
                 self.workset_row(ui, &e);
                 match &e.body {
@@ -271,7 +292,9 @@ impl FerroApp {
                                 .map(|m| m.label())
                                 .unwrap_or_else(|| "—".into());
                             ui.horizontal(|ui| {
-                                if let Some(mm) = layer_thickness_edit(ui, &u, id, i, l.thickness.mm()) {
+                                if let Some(mm) =
+                                    layer_thickness_edit(ui, &u, id, i, l.thickness.mm())
+                                {
                                     let mut layers = structure.layers.clone();
                                     layers[i].thickness = ferro_core::Length::from_mm(mm);
                                     edited = Some(layers);
@@ -339,7 +362,12 @@ impl FerroApp {
                     }
                     ElementBody::FamilyType(t) => {
                         ui.label("Family");
-                        ui.label(self.doc().get(t.family).map(|f| f.label()).unwrap_or_default());
+                        ui.label(
+                            self.doc()
+                                .get(t.family)
+                                .map(|f| f.label())
+                                .unwrap_or_default(),
+                        );
                         ui.end_row();
                     }
                     ElementBody::FamilyInstance(i) => {
@@ -371,7 +399,8 @@ impl FerroApp {
                     | ElementBody::ReferencePlane(_) => self.structure_rows(ui, &u, &e),
                     ElementBody::ReferenceLine(_) | ElementBody::ReferencePoint(_) => {}
                     ElementBody::Roof(_) | ElementBody::Ceiling(_) => {
-                        for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")] {
+                        for (k, label) in [(keys::HEIGHT, "Height"), (keys::THICKNESS, "Thickness")]
+                        {
                             if let Some(ParamValue::Length(l)) = e.param(k) {
                                 ui.label(label);
                                 ui.label(units::length(&u, l.mm()));
@@ -400,7 +429,8 @@ impl FerroApp {
                     | ElementBody::Room(_)
                     | ElementBody::RoomSeparationLine(_) => {
                         if let ElementBody::Stair(st) = &e.body {
-                            if let Ok(l) = ferro_core::model::stair::stair_layout(self.doc(), &e, st)
+                            if let Ok(l) =
+                                ferro_core::model::stair::stair_layout(self.doc(), &e, st)
                             {
                                 ui.label("Risers");
                                 ui.label(format!(
@@ -535,9 +565,7 @@ impl FerroApp {
                 };
                 let buf = match &mut self.comment_edit {
                     Some((i, s)) if *i == id => s,
-                    _ => {
-                        &mut self.comment_edit.insert((id, current.clone())).1
-                    }
+                    _ => &mut self.comment_edit.insert((id, current.clone())).1,
                 };
                 if ui.text_edit_singleline(buf).lost_focus() && *buf != current {
                     let value = ParamValue::Text(buf.clone());
@@ -552,6 +580,7 @@ impl FerroApp {
                 }
                 ui.end_row();
             });
+        });
         // Revit's Type Properties: the type of the selection, or Duplicate
         // for a type selected in the Project Browser.
         self.type_properties_ui(ui, &e);
@@ -571,27 +600,25 @@ impl FerroApp {
     /// and Flip / Clear / Hide.
     fn section_plane_properties(&mut self, ui: &mut egui::Ui, p: crate::tools::SectionPlane) {
         let u = self.doc().project().settings.units.clone();
-        ui.label(RichText::new("Section plane").strong());
-        egui::Grid::new("section_props")
-            .num_columns(2)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.label("View");
-                ui.label(self.active_view_label());
-                ui.end_row();
-                ui.label("Point");
-                ui.label(format!(
-                    "{}, {}, {}",
-                    units::length(&u, p.point.x),
-                    units::length(&u, p.point.y),
-                    units::length(&u, p.point.z)
-                ));
-                ui.end_row();
-                ui.label("Cuts away");
-                let n = p.normal.as_vec();
-                ui.label(format!("towards ({:.2}, {:.2}, {:.2})", n.x, n.y, n.z));
-                ui.end_row();
-            });
+        panel::header(ui, "Section plane", Some(&self.active_view_label()));
+        ui.add_space(crate::theme::spacing::GAP_Y);
+        panel::table(ui, "section_props", |ui| {
+            ui.label("View");
+            ui.label(self.active_view_label());
+            ui.end_row();
+            ui.label("Point");
+            ui.label(format!(
+                "{}, {}, {}",
+                units::length(&u, p.point.x),
+                units::length(&u, p.point.y),
+                units::length(&u, p.point.z)
+            ));
+            ui.end_row();
+            ui.label("Cuts away");
+            let n = p.normal.as_vec();
+            ui.label(format!("towards ({:.2}, {:.2}, {:.2})", n.x, n.y, n.z));
+            ui.end_row();
+        });
         ui.horizontal(|ui| {
             if ui
                 .button("Flip")

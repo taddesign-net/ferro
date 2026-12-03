@@ -23,7 +23,7 @@
 use super::FerroApp;
 use crate::camera::OrbitCamera;
 use crate::tools::SectionPlane;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use ferro_core::math::tol;
 use ferro_core::math::BoundingBox3;
 use ferro_core::model::{DisplayStyle, PhaseFilter, Projection, View, ViewCamera, ViewType};
@@ -762,29 +762,44 @@ impl FerroApp {
             .filter_map(|e| Some((e.id, e.label(), type_label(&e.as_view()?.view_type))))
             .collect();
         if rows.is_empty() {
-            ui.label(
-                RichText::new("Default 3D view (not saved). Changing the style, hiding or cutting saves it as a view.")
-                    .weak()
-                    .small(),
+            crate::ui::panel::list_row(
+                ui,
+                "view_default",
+                crate::ui::panel::ListRow {
+                    badge: Some("3D"),
+                    label: "3D View",
+                    detail: Some("not saved"),
+                    selected: true,
+                    ..Default::default()
+                },
+                |_| {},
+            )
+            .on_hover_text(
+                "Default 3D view (not saved). Changing the style, hiding or cutting saves it as a view.",
             );
         }
         let active = self.views.active;
         let mut switch = None;
         let mut delete = None;
         for (id, name, kind) in &rows {
-            ui.horizontal(|ui| {
-                let text = format!("{kind} · {name}");
-                if ui.selectable_label(active == Some(*id), text).clicked() {
-                    switch = Some(*id);
-                }
-                if ui
-                    .small_button("×")
-                    .on_hover_text("Delete this view")
-                    .clicked()
-                {
-                    delete = Some(*id);
-                }
-            });
+            let r = crate::ui::panel::list_row(
+                ui,
+                ("view", *id),
+                crate::ui::panel::ListRow {
+                    badge: Some(kind),
+                    label: name,
+                    selected: active == Some(*id),
+                    ..Default::default()
+                },
+                |ui| {
+                    if crate::ui::panel::icon_button(ui, "Delete", "Delete this view").clicked() {
+                        delete = Some(*id);
+                    }
+                },
+            );
+            if r.clicked() {
+                switch = Some(*id);
+            }
         }
         if let Some(id) = active {
             let current = rows
@@ -803,19 +818,21 @@ impl FerroApp {
                 }
             };
             let mut commit = None;
-            ui.horizontal(|ui| {
-                ui.label("Name");
+            ui.add_space(crate::theme::spacing::GAP_Y);
+            crate::ui::panel::table(ui, "view_name", |ui| {
+                crate::ui::panel::label(ui, "View name");
                 let r = ui.text_edit_singleline(edit);
                 if r.lost_focus() && edit.trim() != current && !edit.trim().is_empty() {
                     commit = Some(edit.trim().to_string());
                 }
+                ui.end_row();
             });
             if let Some(name) = commit {
                 self.views.rename = None;
                 self.edit_view(|c| c.name = Some(name));
             }
         }
-        ui.horizontal_wrapped(|ui| {
+        crate::ui::panel::toolbar(ui, |ui| {
             if ui
                 .button("New 3D")
                 .on_hover_text("New 3D view from what is on screen")

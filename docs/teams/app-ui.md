@@ -22,6 +22,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   3. draw a new icon in `ui/icons.rs` when no existing one fits, and add it to `icons::ALL`;
   4. run `cargo test -p ferro-app registry`.
   A new MCP tool that is not a button (a query, agent plumbing, a panel edit) goes in `registry::ELSEWHERE` with where it lives. A `Gap` row is debt: the count may only go down.
+- Dock panel bodies are built from the panel template `ui/panel.rs` (Revit's palettes): `header`, `section` (collapsible group bar with an optional detail), `table` (two columns, fixed label column, divider, outline, rows 22 pt, cells truncate instead of wrapping), `list_row` (full-width tree / list row with swatch or badge, detail and trailing actions; the current row is a primary tint with a primary bar), `icon_button`, `toolbar` and `empty`. A panel never draws its own section header, grid or list row, and never uses `CollapsingHeader`, `selectable_label` lists or a bare `egui::Grid` for properties.
 - Properties rows of an element body are a schema in `ui/property_grid.rs` (value pointer, kind, `set_<noun>` argument), never hand-written widgets; its type gets *Type properties* and *Duplicate* there too (ADR 0022 amendment 3). A new body or `set_<noun>` argument adds its schema row, and `every_row_round_trips_through_its_command_as_one_undo_step` must cover it.
 - Registry renderers record each drawn control's rect with `ui::drawn::note` (ADR 0023), so UI scripts can click it by id: every Ribbon control kind (large, small, icon, menu head, split main and `<head>:arrow`, combo, check box, collapsed group `group:<caption>`), the Mode group, Tool Strip, Quick Access, tab row and the Options Bar toggles and Angle field (`opt:<label>`).
 - Never draw a Ribbon or Tool Strip button by hand; a widget that needs its own control (a dropdown, a live list) is a `Run::Widget` entry.
@@ -32,6 +33,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
   2. `theme/mod.rs`, where a test checks they match and that contrast is at least 4.5;
   3. run `brand/make_icons.sh`.
 - Light mode is the default. The primary and accent roles are set in ADR 0011 §4.
+- Type and spacing come from `theme::typography` and `theme::spacing` (mirrored in `brand/tokens.json` → `type`, `space`; see `brand/README.md` *Type and grid*). A label picks a role (`caption`, `body`, `strong`, `heading`, `title`, `display`, `mono`); a gap or height uses a grid constant. Headings are semibold, not `.strong()` (which only darkens the colour).
 - `egui_dock` is a dependency of the app only.
 - An unavailable feature is shown disabled with its reason, e.g. "Needs a model-text ADR".
 - Stable strings (command names, codes, keys) are never translated.
@@ -42,6 +44,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 
 ## Never
 - Write a colour inline.
+- Write a font size (`FontId::proportional(13.0)`, `.size(11.5)`) or a one-off gap in a panel.
 - Use `expect` or `unwrap` in a panel; use let-else.
 - Use a glyph that the UI font may lack.
 - Grow `app.rs` back into a monolith. The `ui/` split exists since M7-1.
@@ -69,6 +72,12 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - M7-24.19 follow-up: the disabled reason showed ferro-core's message with the category key ("pipe_curves #21 cannot be edited freely"), and the Geometry row's button was cut to "Edit fre" in a fixed-width horizontal row. Reword core failures with `category_label` before showing them, and lay out a label + button in a value cell with `horizontal_wrapped`. Worktrees sharing one `CARGO_TARGET_DIR` reuse each other's `ferro-core` build when it is newer than the local sources ("cannot find function" for code that is in the tree): `touch crates/ferro-core/src/lib.rs` before trusting a build after switching worktrees.
 - M7-24.21 (found by M7-24.2): type-to-search ran the top match on Space, so a two-word search ("rotated rectangle") started "rotated"'s command. egui sends a Space press as both `Key::Space` and `Text(" ")`; the key now does nothing in the open search and the text adds one space (never first, never doubled); only Enter runs. Search keys are a `SearchState::key` method so a unit test covers them without a window. Script: `qa/ui/search_two_words.json`.
 - M7-20.9 (found by qa-release in M7-20.5): the Phases window's Name / Start / End boxes were cut to about 4 characters. In an `egui::Grid` a `TextEdit`'s `desired_width` is clamped to the column width of the previous frame, so fixed widths never take hold. Table columns are sized to their measured content (`phase_column_widths`: header, content and hint measured with the body font, clamped to a min / max) and drawn with `add_sized`; a cut name shows in a tooltip, and the window has no fixed default width so it fits its rows.
+
+- M7-20.7 (owner): "layout, type and grid look amateur next to Visual Studio 2026 or Revit". The theme only set colours: egui's default Ubuntu Light face and about 70 hand-picked font sizes (8 to 30 pt) gave no hierarchy. Fixed with one bundled face in two weights, a six-step type scale and a 4-point grid in the theme, cards for dock panels, and the viewport's duplicate "Viewport" tab bar hidden behind the View tabs. Keep the viewport rect stable when changing chrome heights: many `qa/ui` scripts click the viewport by coordinates (the chrome was balanced so it stays at 314–1137 × 225–848 in a 1440 × 900 window).
+- M7-20.7: a taller, readable AI setup screen exposed that leaving the choices kept the chat scrolled to the top, so the next screen's buttons were off screen (`qa/ui/ai_setup_screens.json`). The chat now scrolls to its end when the setup leaves *Choose*, and the default layout (version 3) gives the AI Console 86 % of its column. egui_dock's `separator.extra` (175 pt by default) silently clamps every split, so a default fraction beyond it is ignored; ours is 96.
+- M7-20.7 (owner): "the docks are hard to read; every dock must follow one shared template, rows and columns like Revit". Each panel drew its own headers (`CollapsingHeader`), grids and `selectable_label` lists, so Project Browser, Materials, Properties and Type looked like four apps. The panel template (`ui/panel.rs`) replaced them. Properties gets 60 % of the left column (Revit's palette is the taller one) so a wall's rows still fit at 1440 × 900.
+- M7-20.7: `cargo build … | grep "^error"` hid compile errors behind ANSI colour codes, and stale binaries were screenshot as if new. Pipe cargo with `--color never`.
+- M7-20.7: `qa/ui/mep_options_bar.json` clicks the Options Bar by coordinates; a taller Ribbon moved it 13 pt down. A chrome height change updates such scripts in the same PR (qa-release reviews).
 
 ## Interfaces
 - All teams. This team integrates `app.rs`.

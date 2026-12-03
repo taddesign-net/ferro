@@ -357,7 +357,7 @@ impl FerroApp {
                     .striped(true)
                     .show(ui, |ui| {
                         for h in ["#", "Name", "Start", "End", "Order", ""] {
-                            ui.label(RichText::new(h).strong());
+                            ui.label(RichText::new(h).font(crate::theme::typography::strong()));
                         }
                         ui.end_row();
                         let n = phases.len();
@@ -490,7 +490,7 @@ impl FerroApp {
                     .striped(true)
                     .show(ui, |ui| {
                         for h in ["Key", "Data type", "Group", "Binding", "Description"] {
-                            ui.label(RichText::new(h).strong());
+                            ui.label(RichText::new(h).font(crate::theme::typography::strong()));
                         }
                         ui.end_row();
                         if defs.is_empty() {
@@ -522,7 +522,7 @@ impl FerroApp {
                         }
                     });
                 ui.separator();
-                ui.label(RichText::new("New parameter").strong());
+                ui.label(RichText::new("New parameter").font(crate::theme::typography::strong()));
                 let draft = &mut self.manage.new_param;
                 egui::Grid::new("ferro_new_parameter")
                     .num_columns(2)
@@ -623,7 +623,7 @@ impl FerroApp {
                     }) {
                         if last != Some(it.source) {
                             ui.add_space(4.0);
-                            ui.label(RichText::new(it.source.label()).strong());
+                            ui.label(RichText::new(it.source.label()).font(crate::theme::typography::strong()));
                             last = Some(it.source);
                         }
                         ui.horizontal(|ui| {
@@ -650,7 +650,7 @@ impl FerroApp {
                                 painter.line_segment([at(*a), at(*b)], Stroke::new(1.0, theme_ink));
                             }
                             ui.vertical(|ui| {
-                                ui.label(RichText::new(&it.name).strong());
+                                ui.label(RichText::new(&it.name).font(crate::theme::typography::strong()));
                                 ui.label(
                                     RichText::new(format!(
                                         "{} · {} type(s)",

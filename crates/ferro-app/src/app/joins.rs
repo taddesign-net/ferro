@@ -98,7 +98,7 @@ impl FerroApp {
                     c + Vec2::new(10.0, 10.0),
                     egui::Align2::LEFT_TOP,
                     "no join",
-                    egui::FontId::proportional(12.0),
+                    crate::theme::typography::body(),
                     Color32::from_rgb(190, 60, 40),
                 );
             }

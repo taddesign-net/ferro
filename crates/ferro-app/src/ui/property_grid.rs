@@ -1252,30 +1252,22 @@ impl FerroApp {
             .elements()
             .filter(|x| x.type_id == Some(t.id) && x.id != t.id)
             .count();
-        egui::CollapsingHeader::new(format!("Type properties: {}", t.label()))
-            .id_salt(("ferro_type_props", t.id))
-            .default_open(true)
-            .show(ui, |ui| {
-                ui.label(
-                    egui::RichText::new(format!(
-                        "Edits apply to every element of this type ({users})."
-                    ))
-                    .weak(),
-                );
-                egui::Grid::new(("type_props", t.id))
-                    .num_columns(2)
-                    .striped(true)
-                    .show(ui, |ui| self.property_grid_ui(ui, &rows, "type", false));
-                if ui
-                    .button("Duplicate…")
-                    .on_hover_text(
-                        "Copy this type under a new name and use the copy for this element",
-                    )
-                    .clicked()
-                {
-                    self.duplicate_type_for(&t, Some(e.id));
-                }
+        let title = format!("Type properties: {}", t.label());
+        crate::ui::panel::section(ui, ("ferro_type_props", t.id), &title, None, true, |ui| {
+            ui.label(crate::theme::typography::caption_text(format!(
+                "Edits apply to every element of this type ({users})."
+            )));
+            crate::ui::panel::table(ui, ("type_props", t.id), |ui| {
+                self.property_grid_ui(ui, &rows, "type", false)
             });
+            if ui
+                .button("Duplicate…")
+                .on_hover_text("Copy this type under a new name and use the copy for this element")
+                .clicked()
+            {
+                self.duplicate_type_for(&t, Some(e.id));
+            }
+        });
     }
 
     /// Duplicate type `t` and, when given, switch `user` to the copy, as one

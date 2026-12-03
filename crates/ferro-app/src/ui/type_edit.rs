@@ -665,7 +665,7 @@ pub fn banner(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: egui::Rect) 
         _ => None,
     };
     let type_label = "Edit Type";
-    let font = egui::FontId::proportional(13.0);
+    let font = crate::theme::typography::heading();
     let text_w = ui
         .painter()
         .layout_no_wrap(text.clone(), font.clone(), Color32::WHITE)
@@ -877,23 +877,13 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
             .data(|d| d.get_temp::<Category>(browse_id()))
             .unwrap_or(Category::Walls),
     };
-    // Header.
+    // Header (the panel template), then the category chips.
+    let title = match editing {
+        Some(_) => format!("Editing {} types", type_noun(category)),
+        None => "Types".to_string(),
+    };
     ui.horizontal(|ui| {
-        match editing {
-            Some(_) => {
-                ui.label(RichText::new(format!("Editing {} types", type_noun(category))).strong());
-            }
-            None => {
-                ui.label(RichText::new("Types").strong());
-                for c in TYPED_CATEGORIES {
-                    let label = crate::ui::category_label(c);
-                    let r = ui.selectable_label(c == category, &label);
-                    if noted(ui, r, &format!("types:{c}"), &label).clicked() {
-                        ui.ctx().data_mut(|d| d.insert_temp(browse_id(), c));
-                    }
-                }
-            }
-        }
+        ui.label(RichText::new(title).font(crate::theme::typography::heading()));
         if editing.is_some() {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
@@ -909,27 +899,31 @@ pub fn type_panel(app: &mut FerroApp, ui: &mut egui::Ui) {
             });
         }
     });
+    crate::ui::panel::hairline(ui);
     if editing.is_none() {
-        ui.label(
-            RichText::new(
-                "Double-click a wall or floor (or click a card) to edit its type. \
-                 Doors and windows have no types yet.",
-            )
-            .weak()
-            .small(),
-        );
+        crate::ui::panel::toolbar(ui, |ui| {
+            for c in TYPED_CATEGORIES {
+                let label = crate::ui::category_label(c);
+                let r = ui.selectable_label(c == category, &label);
+                if noted(ui, r, &format!("types:{c}"), &label).clicked() {
+                    ui.ctx().data_mut(|d| d.insert_temp(browse_id(), c));
+                }
+            }
+        });
+        ui.label(crate::theme::typography::caption_text(
+            "Double-click a wall or floor (or click a card) to edit its type. \
+             Doors and windows have no types yet.",
+        ));
+        ui.add_space(crate::theme::spacing::GAP_Y);
     }
-    ui.separator();
 
     let types = types_of(app.doc(), category);
     let counts = instance_counts(app.doc());
     if types.is_empty() {
-        ui.label(
-            RichText::new(format!(
-                "No {} types in this project yet.",
-                type_noun(category)
-            ))
-            .weak(),
+        crate::ui::panel::empty(
+            ui,
+            &format!("No {} types in this project yet.", type_noun(category)),
+            None,
         );
         return;
     }
@@ -975,14 +969,14 @@ fn type_card(
     let fill = if edited {
         accent.gamma_multiply(if v.dark_mode { 0.12 } else { 0.08 })
     } else {
-        v.faint_bg_color
+        crate::theme::of(ui).bg
     };
     let mut clicked = false;
     egui::Frame::new()
         .fill(fill)
         .stroke(stroke)
-        .corner_radius(CornerRadius::same(5))
-        .inner_margin(Margin::same(6))
+        .corner_radius(CornerRadius::same(crate::theme::spacing::RADIUS_POPUP))
+        .inner_margin(Margin::same(8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let header = ui.horizontal(|ui| {
@@ -991,7 +985,7 @@ fn type_card(
                     paint_swatch(ui.painter(), sw, st, category, app.doc());
                 }
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(e.label()).strong());
+                    ui.label(RichText::new(e.label()).font(crate::theme::typography::strong()));
                     let thick = structure
                         .as_ref()
                         .map(|s| units::length(&u, s.thickness()))
@@ -1222,7 +1216,10 @@ fn edited_body(
     } else {
         "Interior"
     };
-    ui.label(RichText::new(format!("Layers  ({outer} → {inner})")).strong());
+    ui.label(
+        RichText::new(format!("Layers  ({outer} → {inner})"))
+            .font(crate::theme::typography::strong()),
+    );
     let materials: Vec<(ElementId, String, Color32)> = app
         .doc()
         .elements()
@@ -1353,12 +1350,14 @@ fn edited_body(
 
     // Type parameters.
     ui.add_space(4.0);
-    egui::CollapsingHeader::new("Type parameters")
-        .id_salt(("ferro_type_params", type_id))
-        .default_open(true)
-        .show(ui, |ui| {
-            type_params(app, ui, e);
-        });
+    crate::ui::panel::section(
+        ui,
+        ("ferro_type_params", type_id),
+        "Type parameters",
+        None,
+        true,
+        |ui| type_params(app, ui, e),
+    );
 
     if rename_to.is_some() {
         draft.rename = None;
@@ -1384,47 +1383,44 @@ fn edited_body(
 fn type_params(app: &mut FerroApp, ui: &mut egui::Ui, e: &Element) {
     let u = app.doc().project().settings.units.clone();
     let type_id = e.id;
-    egui::Grid::new(("ferro_type_param_grid", type_id))
-        .num_columns(2)
-        .striped(true)
-        .show(ui, |ui| {
-            ui.label("Comments");
-            let current = match e.param(keys::COMMENTS) {
-                Some(ParamValue::Text(t)) => t.clone(),
-                _ => String::new(),
-            };
-            let id = egui::Id::unique(("ferro_type_comment", type_id));
-            let mut buf: String = ui
-                .ctx()
-                .data(|d| d.get_temp(id))
-                .unwrap_or_else(|| current.clone());
-            let r = ui.text_edit_singleline(&mut buf);
-            if r.lost_focus() {
-                ui.ctx().data_mut(|d| d.remove::<String>(id));
-                if buf != current {
-                    app.run(
-                        SetParameter {
-                            element: type_id,
-                            key: keys::COMMENTS.into(),
-                            value: ParamValue::Text(buf),
-                        }
-                        .into(),
-                    );
-                }
-            } else if r.has_focus() {
-                ui.ctx().data_mut(|d| d.insert_temp(id, buf));
+    crate::ui::panel::table(ui, ("ferro_type_param_grid", type_id), |ui| {
+        ui.label("Comments");
+        let current = match e.param(keys::COMMENTS) {
+            Some(ParamValue::Text(t)) => t.clone(),
+            _ => String::new(),
+        };
+        let id = egui::Id::unique(("ferro_type_comment", type_id));
+        let mut buf: String = ui
+            .ctx()
+            .data(|d| d.get_temp(id))
+            .unwrap_or_else(|| current.clone());
+        let r = ui.text_edit_singleline(&mut buf);
+        if r.lost_focus() {
+            ui.ctx().data_mut(|d| d.remove::<String>(id));
+            if buf != current {
+                app.run(
+                    SetParameter {
+                        element: type_id,
+                        key: keys::COMMENTS.into(),
+                        value: ParamValue::Text(buf),
+                    }
+                    .into(),
+                );
             }
+        } else if r.has_focus() {
+            ui.ctx().data_mut(|d| d.insert_temp(id, buf));
+        }
+        ui.end_row();
+        for (k, p) in e.params.iter().filter(|(k, _)| !k.starts_with("ferro.")) {
+            ui.label(k.as_str());
+            ui.label(match p.as_quantity() {
+                Some((spec, v)) => units::quantity(&u, spec, v),
+                None => p.display(),
+            });
             ui.end_row();
-            for (k, p) in e.params.iter().filter(|(k, _)| !k.starts_with("ferro.")) {
-                ui.label(k.as_str());
-                ui.label(match p.as_quantity() {
-                    Some((spec, v)) => units::quantity(&u, spec, v),
-                    None => p.display(),
-                });
-                ui.end_row();
-            }
-            app.type_quantities_ui(ui, type_id);
-        });
+        }
+        app.type_quantities_ui(ui, type_id);
+    });
 }
 
 // ------------------------------------------------------------ actions

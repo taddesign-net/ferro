@@ -13,7 +13,7 @@ use crate::render::Renderer;
 use crate::scene::{self, SceneCache};
 use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions, ToolState};
 use crate::ui::type_edit::EditState;
-use eframe::egui::{self, Key, Pos2, Rect, Vec2};
+use eframe::egui::{self, Key, Pos2, Rect};
 use ferro_core::model::keys;
 use ferro_core::ops::commands::*;
 use ferro_core::ops::Actor;
@@ -490,7 +490,6 @@ impl FerroApp {
     /// UI tests), opening `open` if given (else the Start screen shows).
     pub(crate) fn with_context(ctx: &egui::Context, open: Option<PathBuf>) -> Self {
         crate::theme::install(ctx);
-        ctx.all_styles_mut(|style| style.spacing.item_spacing = Vec2::new(8.0, 6.0));
         let doc = Document::new("Untitled");
         let settings = AppSettings::load();
         let mut app = FerroApp {
