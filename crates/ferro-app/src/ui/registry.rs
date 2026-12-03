@@ -1450,6 +1450,35 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
     },
     RegistryEntry {
+        id: "intersect_faces",
+        label: "Intersect Faces",
+        icon: Icon::IntersectFaces,
+        tip: "Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect Faces); no volume changes",
+        mcp: &["intersect_faces"],
+        run: Pending(
+            "The Intersect Faces tool is coming; AI agents can already run intersect_faces",
+        ),
+        ..E
+    },
+    RegistryEntry {
+        id: "chamfer_edges",
+        label: "Chamfer Edges",
+        icon: Icon::EdgeChamfer,
+        tip: "Cut solid edges back to a flat face a distance along both faces",
+        mcp: &["chamfer_edges"],
+        run: Pending("The Chamfer Edges tool is coming; AI agents can already run chamfer_edges"),
+        ..E
+    },
+    RegistryEntry {
+        id: "fillet_edges",
+        label: "Fillet Edges",
+        icon: Icon::EdgeFillet,
+        tip: "Round solid edges to a radius",
+        mcp: &["fillet_edges"],
+        run: Pending("The Fillet Edges tool is coming; AI agents can already run fillet_edges"),
+        ..E
+    },
+    RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
         mcp: &["create_relationship"],
         ..tool("cut_geometry", "Cut (keep cutter)", Icon::Cut, Target::CutGeometry)
@@ -2687,6 +2716,7 @@ const GEOMETRY: RibbonGroup = group(
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
+        Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
     ],
 );
 
@@ -2933,6 +2963,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Stack(&["subtract", "unite", "intersect"]),
                     Stack(&["trim", "split_forms", "outer_shell"]),
+                    Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
                 ],
             ),
             group(
