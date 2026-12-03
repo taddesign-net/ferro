@@ -2411,7 +2411,10 @@ fn ux_pipe_end_grip_and_plus_glyph() {
         start.distance_to(Point3::new(-1000.0, 0.0, 2700.0)) < 50.0,
         "{start:?}"
     );
-    assert!((start.z - 2700.0).abs() < 1e-6, "the height is kept");
+    assert!(
+        (start.z - 2700.0).abs() <= ferro_core::math::tol::VERTEX_TOL,
+        "the height is kept"
+    );
     // The + sits 24 points beyond the open start; a click draws on from it.
     h.frames(2);
     let (s0, s1) = (h.screen(start), h.screen(Point3::new(4000.0, 0.0, 2700.0)));
@@ -2427,4 +2430,10 @@ fn ux_pipe_end_grip_and_plus_glyph() {
     h.key(Key::Enter);
     h.frames(1);
     assert_eq!(h.app.session.undo_name(), Some("create_pipe"));
+    // From connector: the new pipe joins the first pipe's open start.
+    assert!(
+        !ferro_core::model::mep::resolve::connected_to(h.app.doc(), first, 0).is_empty(),
+        "the first pipe's start connects to the new run"
+    );
+    assert!(crate::tools::mep::open_ends(h.app.doc(), first).is_empty());
 }
