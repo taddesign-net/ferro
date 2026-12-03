@@ -462,30 +462,17 @@ pub fn apply_layers(doc: &Document, options: &[ElementId]) -> Result<Document, D
     Ok(out)
 }
 
-/// `true` for paths of derived data that a layer must not store: the
-/// regenerated geometry of walls, floors and openings, a Form's
-/// `cut_body`, and computed
-/// parameters. Resolving regenerates them.
-pub fn is_derived_path(path: &str) -> bool {
-    let Some((_, rest)) = layer_target(path) else {
-        return false;
-    };
-    match rest.as_slice() {
-        ["body", "geometry", ..] | ["body", "cut_body", ..] => true,
-        ["params", key, ..] => super::keys::is_read_only(&change::unescape_segment(key)),
-        _ => false,
-    }
-}
+pub use super::change::is_derived_path;
 
 /// The layer that turns `base` into `edited` (both seen in the same
-/// combination of the other sets): `diff` without derived data, with the
+/// combination of the other sets): [`change::diff_results`], with the
 /// `design_option` index cleared on added elements.
 ///
 /// Fails with `ferro.change.*` when an element of either document refers to
 /// a missing element.
 pub fn layer_from_edit(base: &Document, edited: &Document) -> Result<Vec<Change>, ChangeError> {
-    let mut out = change::diff(base, edited)?;
-    out.retain(|c| !is_derived_path(c.path()) && !c.path().ends_with("/design_option"));
+    let mut out = change::diff_results(base, edited)?;
+    out.retain(|c| !c.path().ends_with("/design_option"));
     for c in &mut out {
         if let Change::Set { path, value } = c {
             if layer_target(path).is_some_and(|(_, rest)| rest.is_empty()) {
