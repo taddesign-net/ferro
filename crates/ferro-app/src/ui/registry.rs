@@ -1450,15 +1450,6 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
     },
     RegistryEntry {
-        id: "chamfer_edges",
-        label: "Chamfer Edges",
-        icon: Icon::EdgeChamfer,
-        tip: "Cut solid edges back to a flat face a distance along both faces",
-        mcp: &["chamfer_edges"],
-        run: Pending("The Chamfer Edges tool is coming; AI agents can already run chamfer_edges"),
-        ..E
-    },
-    RegistryEntry {
         id: "intersect_faces",
         label: "Intersect Faces",
         icon: Icon::IntersectFaces,
@@ -1467,6 +1458,15 @@ pub const ENTRIES: &[RegistryEntry] = &[
         run: Pending(
             "The Intersect Faces tool is coming; AI agents can already run intersect_faces",
         ),
+        ..E
+    },
+    RegistryEntry {
+        id: "chamfer_edges",
+        label: "Chamfer Edges",
+        icon: Icon::EdgeChamfer,
+        tip: "Cut solid edges back to a flat face a distance along both faces",
+        mcp: &["chamfer_edges"],
+        run: Pending("The Chamfer Edges tool is coming; AI agents can already run chamfer_edges"),
         ..E
     },
     RegistryEntry {
