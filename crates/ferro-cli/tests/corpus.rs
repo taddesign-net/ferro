@@ -229,6 +229,18 @@ fn oracle_quantities() {
         near(at(&p["normal"], 0), -1.0 / s5) && near(at(&p["normal"], 2), 2.0 / s5),
         "{p}"
     );
+    // 100 off the +x side of a box that stays and moves 500 east: still
+    // face-hosted (exact), x = 10000 + 100 + 500.
+    let k = wp("On kept box side");
+    assert_eq!(k["host"]["kind"], "face");
+    assert_eq!(k["host"]["element"].as_u64(), id("Kept box"));
+    assert_eq!(k["host"]["status"], "exact", "{k}");
+    assert!(
+        near(at(&k["origin"], 0), 10600.0) && near(at(&k["normal"], 0), 1.0),
+        "{k}"
+    );
+    // L1, two views, five work planes and the kept box (RP and box gone).
+    assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(9));
     // Each view keeps its own work plane.
     assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
     assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
