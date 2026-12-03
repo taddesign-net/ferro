@@ -250,7 +250,7 @@ Datums are elements that other elements are constrained to.
 | `Grid` | A named vertical plane from a line / arc in plan | `Grid` |
 | `ReferencePlane` | A named infinite plane used for alignment and as a work plane host | `ReferencePlane` |
 | `ReferenceLine` / `ReferencePoint` | An infinite alignment line / an alignment point (SketchUp guides, ADR 0003 §1) | reference plane (on request) / `ReferencePoint` |
-| `WorkPlane` | The plane sketches are drawn on (hosted by a level, reference plane or face) | `SketchPlane` |
+| `WorkPlane` | The plane sketches are drawn on (hosted by a level, reference plane or face, or free); per view, set with *Set Work Plane* (ADR 0037) | `SketchPlane` |
 
 Stored inputs (ADR 0015 §5; body kind tags `grid`, `reference_plane`):
 
@@ -276,6 +276,25 @@ Stored inputs (ADR 0015 §5; body kind tags `grid`, `reference_plane`):
   commands. Problems: `ferro.geom.degenerate` (zero direction, coincident
   points), `ferro.model.out_of_extent`. The UI may call them "Guide" in the
   SketchUp keymap only (ADR 0030 amendment 1 §8).
+
+- `WorkPlane { host, offset, plane }` (body kind `work_plane`, category
+  `work_planes`, ADR 0037): `host` is `{level: id}` (the level's plane, x
+  along model X), `{reference_plane: id}` (its frame), `{face: {element,
+  face, status}}` (a planar face) or `{free: plane}` (an explicit frame);
+  `offset` (mm, default 0) moves it along the normal; `plane` is the
+  resolved frame, regenerated from the host on every commit. The name
+  (`Element::name`) is unique among work planes. Not drawn, not exported to
+  IFC (Revit: `SketchPlane`, no user category). Host lifecycle: a moved
+  level or reference plane carries the work plane; a deleted host element
+  leaves it `free` with its last frame; a face host follows its face while
+  the face id is in the body with the same normal (or exactly reversed),
+  and otherwise becomes `status: lost`, keeps its last plane and reports
+  `ferro.reference.lost` (ADR 0027 §3 rules 1 and 4). The face host is the
+  `element`, `face` and `status` of ADR 0027's `FaceReference`; M5-29 adds
+  `fingerprint`, `piece`, `unverified` and rules 2–3 to the same keys
+  (additive, no rename). A free work plane is moved, rotated and mirrored
+  with the usual commands; a hosted one is refused with
+  `ferro.model.not_movable` (it follows its host).
 
 Datums have no body geometry. A change to a grid's curves or a reference
 plane's origin / directions is a move (refused when pinned); renaming is
@@ -570,7 +589,9 @@ vertical field of view; mm and radians), a `DisplayStyle` (shaded, X-ray,
 wireframe, hidden line), `hidden_elements` (sorted, unique; only elements
 with geometry, levels and annotation, §3.14), `hidden_tags`, an optional `phase` (none = the
 last phase), a `PhaseFilter`, and a reserved `design_options` list for the
-combination shown (ADR 0006; empty until design options land). View names
+combination shown (ADR 0006; empty until design options land), and an
+optional `work_plane` (ADR 0037 §3: the view's set work plane; Revit
+`View.SketchPlane`; omitted when none). View names
 are unique (`ferro.model.duplicate_name`).
 
 Commands: `create_view`, `set_view` (also hides / unhides elements with
@@ -583,8 +604,8 @@ box without volume, depth ≤ `SHORT_CURVE_TOL`, a field the view type does
 not have), `ferro.model.not_a_view`, `ferro.model.not_hideable`, plus the
 usual `not_found`, `not_a_level`, `not_a_phase`, `invalid_name`.
 
-**References and deletion.** The view's phase, hidden elements and design
-options are element references: ids in memory, uids in files and in the
+**References and deletion.** The view's phase, hidden elements, design
+options and work plane are element references: ids in memory, uids in files and in the
 change format (`model::change::visit_element_refs`). Deleting an element
 removes it from every view in the same transaction, silently. Deleting a
 level deletes its plan views, and deleting a view deletes its view

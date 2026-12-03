@@ -28,6 +28,7 @@ use super::solid_commands::*;
 use super::stair_commands::*;
 use super::structure_commands::*;
 use super::view_commands::*;
+use super::work_plane_commands::*;
 use super::workset_commands::*;
 use super::{CommandError, Transaction};
 use crate::algo::{push_pull_face, push_pull_face_new_start, PushPullMode};
@@ -440,6 +441,32 @@ pub(super) fn transform_elements(
                 "levels move with set_level_elevation",
             )
             .on(e.id)),
+            // A free work plane moves its frame; a hosted one follows its
+            // host (ADR 0037 §4).
+            ElementBody::WorkPlane(w) => match w.host {
+                crate::model::work_plane::WorkPlaneHost::Free(p) => {
+                    let moved = p
+                        .transformed(t)
+                        .and_then(|p| w.plane.transformed(t).map(|q| (p, q)));
+                    match moved {
+                        Ok((p, q)) => {
+                            w.host = crate::model::work_plane::WorkPlaneHost::Free(p);
+                            w.plane = q;
+                            Ok(())
+                        }
+                        Err(_) => Err(CommandError::new(
+                            "ferro.work_plane.degenerate",
+                            "the transform flattens the work plane",
+                        )
+                        .on(e.id)),
+                    }
+                }
+                _ => Err(CommandError::new(
+                    "ferro.model.not_movable",
+                    "a hosted work plane follows its host",
+                )
+                .on(e.id)),
+            },
             ElementBody::Material(_)
             | ElementBody::WallType(_)
             | ElementBody::FloorType(_)
@@ -995,6 +1022,8 @@ any_command!(
     CreateView,
     SetView,
     DeleteView,
+    CreateWorkPlane,
+    SetWorkPlane,
     CreateOptionSet,
     SetOptionSet,
     DeleteOptionSet,
