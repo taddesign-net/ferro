@@ -49,8 +49,13 @@ pub struct Transaction<'a> {
     ids: &'a mut dyn IdSource,
     kernel: Option<Arc<dyn Kernel>>,
     cut_cache: Option<Arc<CutCache>>,
+    ownership: Option<Arc<dyn super::OwnershipCheck>>,
     warnings: Vec<Failure>,
 }
+
+/// A finished transaction: the new document, what changed, its warnings and
+/// the uids committed offline as unconfirmed (ADR 0020 §3.6).
+pub(crate) type Finished = (Document, DocumentChanged, Vec<Failure>, Vec<Uid>);
 
 impl<'a> Transaction<'a> {
     pub fn new(name: impl Into<String>, base: &Document, ids: &'a mut dyn IdSource) -> Self {
@@ -61,6 +66,7 @@ impl<'a> Transaction<'a> {
             ids,
             kernel: None,
             cut_cache: None,
+            ownership: None,
             warnings: Vec::new(),
         }
     }
@@ -69,6 +75,13 @@ impl<'a> Transaction<'a> {
     /// the id source: the session passes its own.
     pub fn with_kernel(mut self, kernel: Option<Arc<dyn Kernel>>) -> Self {
         self.kernel = kernel;
+        self
+    }
+
+    /// The same transaction with an ownership check (ADR 0020 §3.4), asked
+    /// at commit; without one everything is granted.
+    pub fn with_ownership(mut self, check: Option<Arc<dyn super::OwnershipCheck>>) -> Self {
+        self.ownership = check;
         self
     }
 
@@ -616,9 +629,7 @@ impl<'a> Transaction<'a> {
     }
 
     /// Regenerate (§4.4), validate and produce the committed version.
-    pub(crate) fn finish(
-        mut self,
-    ) -> Result<(Document, DocumentChanged, Vec<Failure>), Vec<Failure>> {
+    pub(crate) fn finish(mut self) -> Result<Finished, Vec<Failure>> {
         // 0. Pins (ADR 0008 §2), before regeneration so that only what the
         // commands did is judged: elements pinned when the transaction
         // began may not be moved or deleted, nor by an option layer.
@@ -669,6 +680,13 @@ impl<'a> Transaction<'a> {
         if !drive_errors.is_empty() {
             return Err(drive_errors);
         }
+
+        // What the commands stored, before derived data is regenerated:
+        // only this needs ownership (ADR 0020 §3.5).
+        let touched_uids = self
+            .ownership
+            .is_some()
+            .then(|| super::ownership::touched_uids(&self.base, &self.work));
 
         // 2. Derived BIM geometry (walls, floors, openings).
         let pre = DocumentChanged::between(&self.name, &self.base, &self.work);
@@ -829,13 +847,17 @@ impl<'a> Transaction<'a> {
         if !errors.is_empty() {
             return Err(errors);
         }
+        let unconfirmed = match (&self.ownership, &touched_uids) {
+            (Some(check), Some(t)) if !t.is_empty() => check.check(t).map_err(|f| vec![f])?,
+            _ => Vec::new(),
+        };
         let changed = DocumentChanged::between(&self.name, &self.base, &self.work);
         self.warn_stale_layers(&changed);
         let rows_changed = !self.base.relationships().eq(self.work.relationships());
         if !changed.is_empty() || rows_changed || self.base.project() != self.work.project() {
             self.work.bump_version();
         }
-        Ok((self.work, changed, self.warnings))
+        Ok((self.work, changed, self.warnings, unconfirmed))
     }
 
     /// `true` when this transaction can change a `cut` result (M5-5.3): a

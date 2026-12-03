@@ -78,7 +78,7 @@ pub fn resolve_options_cached(
         .with_kernel(kernel.cloned())
         .with_cut_cache(cut_cache.cloned());
     tx.replace_with(&layered);
-    let (out, _, _) = tx.finish()?;
+    let (out, _, _, _) = tx.finish()?;
     Ok(out)
 }
 
