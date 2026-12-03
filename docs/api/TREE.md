@@ -3870,11 +3870,17 @@ Format 9 → 10: `opening` elements become instances of the built-in Basic Door 
 Ferro's kernel seam (ADR 0007, D-78): [`SolidcoreKernel`] implements `ferro_core::algo::Kernel` on solidcore. This is the only crate that depends on solidcore; everything above sees only the `Kernel` trait, so the kernel can change here without touching the rest of Ferro.
 
 
+### `ferro_kernel::blend`
+
+Edge blends on solidcore: chamfers of planar bodies (M7-24.11.4), with solidcore's face history read back as Ferro lineage.
+
+- fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
+
 ### `ferro_kernel::record`
 
 Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies: every face a plane, every edge a straight segment. The record is written in its canonical order (regions → shells → faces → edges → vertices by first appearance), so the kernel takes it as it is.
 
-- struct `Record` — A record of `body` and, for each record face, the Ferro face it is.
+- struct `Record` — A record of `body` and, for each record face and edge, the Ferro face
 - fn `body_to_record` — `body` as a solidcore record.
 - fn `record_faces` — The loops of every face of a planar result record (outer loop first,
 
@@ -3886,7 +3892,9 @@ Ferro `Body` ↔ solidcore B-rep record (schema 4, STEP names) for planar bodies
 - struct `SolidcoreKernel` — Ferro's B-rep kernel on solidcore (tangency-labs, safe-Rust SMLib port,
 - fn `SolidcoreKernel::new` — The kernel. Switches on solidcore's upstream fixes for the process
 - fn `failed`
+- fn `from_solidcore`
 - fn `on_kernel_thread` — Run `f` on a kernel thread with a deep stack; a panic is a failure.
+- fn `sources` — Origins of each result face in one operand's history, as Ferro faces.
 
 ### `ferro_kernel::sweep`
 

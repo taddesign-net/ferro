@@ -7,7 +7,7 @@ use ferro_core::algo::{
 };
 use ferro_core::geom::{Curve, Profile};
 use ferro_core::math::{Angle, Point3, UnitVec3, Vec3};
-use ferro_core::topo::{Body, FaceId};
+use ferro_core::topo::{Body, EdgeId, FaceId};
 use solidcore_ops::history::{recorded_into, FaceOrigin, History, Made};
 use solidcore_ops::Error as ScError;
 use std::sync::OnceLock;
@@ -54,7 +54,7 @@ pub(crate) fn failed(e: impl std::fmt::Display) -> KernelError {
     KernelError::new(KernelError::FAILED, format!("solidcore: {e}"))
 }
 
-fn from_solidcore(e: ScError) -> KernelError {
+pub(crate) fn from_solidcore(e: ScError) -> KernelError {
     match e {
         ScError::Empty => KernelError::new(KernelError::EMPTY_RESULT, "the result is empty"),
         e => failed(e),
@@ -89,7 +89,11 @@ pub(crate) fn on_kernel_thread<T: Send + 'static>(
 }
 
 /// Origins of each result face in one operand's history, as Ferro faces.
-fn sources(h: &History, ids: &[FaceId], wrap: fn(FaceId) -> FaceSource) -> Vec<Vec<FaceSource>> {
+pub(crate) fn sources(
+    h: &History,
+    ids: &[FaceId],
+    wrap: fn(FaceId) -> FaceSource,
+) -> Vec<Vec<FaceSource>> {
     h.faces
         .iter()
         .map(|f| {
@@ -206,6 +210,15 @@ impl Kernel for SolidcoreKernel {
             assemble_imprint_result(a, &fa)?,
             assemble_imprint_result(&snapped, &fb)?,
         ])
+    }
+
+    fn chamfer_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        crate::blend::chamfer_edges(body, edges, distance)
     }
 
     fn sweep_profile_rail(

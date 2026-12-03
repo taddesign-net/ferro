@@ -8,7 +8,7 @@
 
 use crate::geom::{Curve, Profile};
 use crate::math::{Angle, Point3, UnitVec3, Vec3};
-use crate::topo::{Body, FaceId, Lineage};
+use crate::topo::{Body, EdgeId, FaceId, Lineage};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -202,14 +202,38 @@ pub trait Kernel: Send + Sync {
     /// operands that do not meet come back unchanged.
     ///
     /// # Errors
-    /// `ferro.kernel.unsupported` when not implemented (the default) or for
-    /// curved faces; `ferro.kernel.not_solid` for an operand that is not a
-    /// closed valid solid; `ferro.kernel.invalid_result` when a result
-    /// fails `Body::validate_solid`; `ferro.kernel.failed` when the kernel
-    /// itself refuses.
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for an operand that is not a closed valid
+    /// solid (a warped face included); `ferro.kernel.invalid_result` when a
+    /// result fails `Body::validate_solid`; `ferro.kernel.failed` when the
+    /// kernel itself refuses.
     fn intersect_faces(&self, a: &Body, b: &Body) -> Result<[KernelResult; 2], KernelError> {
         let _ = (a, b);
         Err(KernelError::not_implemented(self.name(), "intersect_faces"))
+    }
+
+    /// `body` with each of `edges` chamfered `distance` (mm) back along both
+    /// of its faces (SketchUp / Revit chamfer, the `chamfer_edges` command,
+    /// ADR 0030): the edge becomes a planar face, corners where chamfered
+    /// edges meet are bevelled, planar in gives exact planar out. The result
+    /// is in `body`'s id space: a face cut back keeps its id, a chamfer face
+    /// is new without a source.
+    ///
+    /// # Errors
+    /// `ferro.kernel.unsupported` when not implemented (the default);
+    /// `ferro.kernel.not_solid` for a body that is not a closed valid solid
+    /// (a warped face included); `ferro.kernel.failed` for no edges, an edge not in
+    /// `body`, a distance not finite and above `VERTEX_TOL`, or one the faces
+    /// have no room for; `ferro.kernel.invalid_result` when the result fails
+    /// `Body::validate_solid`.
+    fn chamfer_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        let _ = (body, edges, distance);
+        Err(KernelError::not_implemented(self.name(), "chamfer_edges"))
     }
 
     /// `profile` swept along `rail` (Rhino Sweep1, Roadlike frame, ADR 0014
