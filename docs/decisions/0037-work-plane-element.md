@@ -1,6 +1,6 @@
 # 0037. Work plane element and Set Work Plane
 
-- **Status:** Proposed
+- **Status:** Accepted (director, 2026-12-03)
 - **Date:** 2026-12-03
 - **Affects:** D-106 (this ADR, completes chapter 2 §2.3 and ADR 0012 §3 rule 3); spec 03
   (`WorkPlane` body, hosting), spec 04 (commands, codes), `View` (new field); category
@@ -74,3 +74,24 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
   Work Plane* tool; app-ui: Ribbon *Work Plane* panel (*Set*, *Show* placeholder, *Ref Plane*);
   qa-release: corpus and UI script.
 - Glossary: `WorkPlane` row gains "per view, set with *Set Work Plane*"; no new term.
+
+## Acceptance (2026-12-03)
+
+The director accepted this ADR in full and said yes to each owner question:
+
+- The set work plane is per view (`View.work_plane`, §3).
+- When its host element is deleted, the work plane is kept as `Free` with its last frame (§4).
+- The *Set Work Plane* keymap code is `WP` (§5).
+
+## Note (2026-12-03, HQ): face host before M5-29
+
+`FaceReference` (ADR 0027, TREE M5-29) does not exist yet. Until it does, the `Face` host of
+§1 ships as `{element, face, status}`: the host element, the `FaceId`, and a `ReferenceStatus`
+(ADR 0027 §1) that is only ever `exact` or `lost` for now. Only ADR 0027 rules 1 and 4 apply.
+Rule 1 compares the face normal with the work plane's own stored `plane` normal; the
+fingerprint's normal is not needed here. If the face keeps its id with its normal within
+`ANGLE_TOL` (or exactly reversed), the status is `exact`; otherwise it is `lost` (§4: last
+plane kept, `ferro.reference.lost`). There is no top-level `normal` key, because ADR 0027
+keeps the normal inside `FaceFingerprint`. M5-29 later adds `fingerprint` and `piece` with
+defaults, plus the `unverified` status and rules 2 and 3. That is an additive superset with
+no key renamed or left over, and interop writes the format note then.
