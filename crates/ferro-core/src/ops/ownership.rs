@@ -25,7 +25,9 @@ pub const PROJECT_SETTINGS_KEY: &str = "project_settings";
 /// What a [`TouchedUid`] names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TouchedKind {
+    /// An element, by its uid.
     Element,
+    /// A relationship row, by its uid.
     Relationship,
     /// The document-level settings, one key ([`PROJECT_SETTINGS_KEY`]).
     ProjectSettings,
@@ -34,9 +36,11 @@ pub enum TouchedKind {
 /// One uid a commit touches, for an [`OwnershipCheck`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TouchedUid {
+    /// What the entry names.
     pub kind: TouchedKind,
     /// The element or relationship row (`None` for the project settings).
     pub uid: Option<Uid>,
+    /// How the commit touches it.
     pub change: UidChange,
     /// The element's workset kind (`None` otherwise).
     pub workset_kind: Option<WorksetKind>,
