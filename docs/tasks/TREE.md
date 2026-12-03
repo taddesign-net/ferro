@@ -599,6 +599,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
         - review OK @ai-agents (2026-12-03, on d331c19, read only): among its files only `tools.json` and `_tools.py` change, exactly the generated change (`casework` appended last to the category enum, Literal and docstring list, matching its place last in `ALL`); no hand edits; bim-model's ferro-mcp pass covers the SDK snapshot test
         - review OK @families (2026-12-03, on d331c19): `model/family.rs` `is_loadable` adds `Category::Casework` to the loadable set (doc comment updated), as ADR 0015 §2 lists casework as loadable; no other change to family code
         - ✓ verified @families (2026-12-03, on d331c19, temp worktree, target-families): `cargo test -p ferro-core category` 2 passed; `casework_families_load_and_place_as_family_instances` 1 passed; `cargo test -p ferro-core family` 39 passed; `cargo test -p ferro-core` 843 + 1 passed; clippy ferro-core --all-targets -D warnings clean; `cargo fmt --all --check` 0; `python/ferro/tools.json` parses. Mapping matches the ADR 0015 row (`casework`, `OST_Casework`, `IfcFurniture`). Full ferro-check not run here (bim-model runs it before integration, HQ)
+      - [ ] M7-7.7.8.2 bim-model: `Category::PlumbingFixtures`, `Site`, `Parking`, `Planting` (ADR 0015 table rows: keys `plumbing_fixtures`, `site`, `parking`, `planting`; `OST_PlumbingFixtures` / `OST_Site` / `OST_Parking` / `OST_Planting`; IFC `IfcSanitaryTerminal` / `IfcBuildingElementProxy` / `IfcBuildingElementProxy` / `IfcGeographicElement`; loadable), shaped like M7-7.7.8.1, so M7-7.12.7 and M7-7.12.9 can start (HQ 2026-12-03; no ADR needed: the rows are in accepted ADR 0015). `StructuralColumns` and `StructuralFraming` already exist (Profile kind) · verify: families
+        - accept: `cargo test -p ferro-core category` (`Category::ALL` has the four, appended last; keys round-trip; Revit and IFC mapping tests); `is_loadable` accepts them; a family of each places as a family instance; `python3 scripts/gen_python.py --check` and the ferro-mcp snapshot updated (generated change only)
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
     - [x] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: generator tests per shape incl. degenerate (zero flange) and tolerance edges
@@ -763,13 +765,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - note (families 2026-12-03): the `*n` run fill in the accept is the placement tool's (drawing-tools), not family content; families checks only that base cabinets place along a wall
       - merge note (families 2026-12-03): 2c408b7 has the same added / removed lines as d331c19; later commits only append to two of its files (`model/family.rs`: a new `BUILTIN_CASEWORK` const beside the other lists; `ops/family_tests.rs`: a test at the end), with d331c19's hunks untouched, so the merge with `m7/bim-casework-category` should be clean
       - ✓ verified @bim-model (2026-12-03, on 079cdab = 5e72cef + 2c408b7 (same change as d331c19, context only) + claim): `cargo test -p ferro-core bundled_` 8 passed, incl. `bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level` (the five casework families too), `bundled_cabinets_take_one_door_below_600_wide_and_two_from_600` and `bundled_base_cabinets_run_along_a_wall_with_backs_on_its_face` (every Base Cabinet, Drawer Base and Sink Base type in a run on a 12 m wall: backs on the wall face, on the floor, abutting, wall volume unchanged); `family` 39; `category` 2; ferro-io `library` 14; `gen_casework.py`, `gen_furniture.py` and `gen_family_previews.py --check` exit 0. On-screen placement waits for the Component tool (M7-7.3.13) in integrate
-    - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: ADR 0015 category)
+    - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: M7-7.7.8.2, the `PlumbingFixtures` category)
       - accept: a wall-hung WC hosts on a wall, a floor WC on a floor; both pass flex all
       - status (families audit, 2026-12-03): NOT STARTED
-    - [ ] M7-7.12.8 Columns and structural sections (blocked: ADR 0015 structural categories)
+    - [ ] M7-7.12.8 Columns and structural sections (ADR 0015 structural categories exist in code, Profile kind; coordinator 2026-12-03: families checks whether a profile type pointing to a family is needed first, ADR 0015 "a type may later point to an ADR 0013 family")
       - accept: each section type's area matches its section table within 1 %
       - status (families audit, 2026-12-03): NOT STARTED
-    - [ ] M7-7.12.9 Site, planting, parking (blocked: ADR 0015 categories)
+    - [ ] M7-7.12.9 Site, planting, parking (blocked: M7-7.7.8.2, the `Site` / `Parking` / `Planting` categories)
       - accept: a tree places on a toposolid or floor face; a parking stall arrays along an edge
       - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.10 Annotation symbols (blocked: ADR 0016)
