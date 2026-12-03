@@ -6,9 +6,9 @@ committed. Source: `cargo metadata --locked` (446 third-party packages, 16
 Ferro workspace crates under `MPL-2.0`).
 
 The gate is [`deny.toml`](../deny.toml): `cargo deny check licenses sources`.
-Every third-party licence expression in `Cargo.lock` passes it (checked by an
-SPDX evaluation of each package against `allow` and `exceptions`; `cargo-deny`
-itself runs in CI from M8-1.6).
+Every third-party licence expression in `Cargo.lock` passes it: `cargo deny
+check licenses sources` (cargo-deny 0.22.3) prints `licenses ok, sources ok`,
+exit 0, with no warnings.
 
 ## Summary
 
@@ -59,7 +59,7 @@ packages have one:
   others; all MIT / Apache / Zlib). The notices file takes their standard
   licence text by SPDX id with the copyright line from the upstream repository.
 - `cargo deny check licenses sources` runs in CI with this `deny.toml`
-  (`EmbarkStudios/cargo-deny-action`); it was not installed locally.
+  (`EmbarkStudios/cargo-deny-action`).
 - When the closed crates get `license = "LicenseRef-Ferro-EULA"` and
   `publish = false`, drop `MPL-2.0` from `allow` if no third-party crate still
   needs it (`imbl` does today) and keep `[licenses.private] ignore = true`.
