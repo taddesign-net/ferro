@@ -2929,3 +2929,63 @@ fn ux_riser_end_grip_moves_along_the_riser() {
     );
     assert!((top.z - 3000.0).abs() < 50.0, "longer: {top:?}");
 }
+
+/// Library panel click (ADR 0013 §12): the first click loads the family
+/// (one step); a wall-hosted family needs a wall, and with one a click
+/// places one instance in it, selected; later clicks reuse the project's
+/// family without loading it again.
+#[test]
+#[ignore]
+fn ux_library_click_loads_then_places() {
+    let mut h = Harness::new("libplace");
+    let id = "standard/doors/basic_door";
+    let count = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter(|e| e.as_family_instance().is_some())
+            .count()
+    };
+    h.app.place_from_library(id, None);
+    h.frames(1);
+    assert_eq!(count(&h), 0, "no wall: nothing placed");
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("load_family"),
+        "the click loads the family"
+    );
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000})
+    ));
+    h.app.place_from_library(id, None);
+    h.frames(1);
+    assert_eq!(count(&h), 1);
+    assert_eq!(h.app.session.undo_name(), Some("place_family_instance"));
+    let placed: Vec<_> = h.app.selection.iter().copied().collect();
+    assert_eq!(placed.len(), 1);
+    let inst = h.app.doc().get(placed[0]).expect("placed");
+    assert!(inst.host_id.is_some(), "hosted by the wall");
+    let families = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter(|e| e.as_family().is_some())
+            .count()
+    };
+    let before = families(&h);
+    h.app.place_from_library(id, None);
+    h.frames(1);
+    assert_eq!(families(&h), before, "the project's family is reused");
+    assert_ne!(
+        h.app.session.undo_name(),
+        Some("load_family"),
+        "no second load"
+    );
+    while count(&h) > 1 {
+        h.app.session.undo().expect("undo");
+    }
+    h.app.session.undo().expect("undo");
+    assert_eq!(count(&h), 0, "placing is one undo step");
+    assert_eq!(h.app.session.undo_name(), Some("create_wall"));
+}

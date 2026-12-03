@@ -83,7 +83,8 @@ pub enum AppCommand {
     Orbit(OrbitStyle),
     KeyScheme(KeyScheme),
     Palette,
-    Materials,
+    /// Open a dock panel (Materials, Library).
+    Panel(super::dock::DockPanel),
     Phases,
     DesignOptions,
     Renovate(RenovationStatus),
@@ -200,7 +201,7 @@ impl AppCommand {
             C::Orbit(_) => 29,
             C::KeyScheme(_) => 30,
             C::Palette => 31,
-            C::Materials => 32,
+            C::Panel(_) => 32,
             C::Phases => 33,
             C::DesignOptions => 34,
             C::Renovate(_) => 35,
@@ -257,7 +258,8 @@ impl AppCommand {
             C::ShowVoids,
             C::Parallel,
             C::Palette,
-            C::Materials,
+            C::Panel(super::dock::DockPanel::Materials),
+            C::Panel(super::dock::DockPanel::Library),
             C::Phases,
             C::DesignOptions,
             C::AiConsole,
@@ -712,7 +714,7 @@ impl FerroApp {
             }
             C::KeyScheme(s) => self.set_scheme(s),
             C::Palette => self.palette = Some(String::new()),
-            C::Materials => super::dock::open_panel(self, super::dock::DockPanel::Materials),
+            C::Panel(p) => super::dock::open_panel(self, p),
             C::Phases => self.manage.phases_open = true,
             C::DesignOptions => {
                 super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser)
@@ -2046,11 +2048,21 @@ pub const ENTRIES: &[RegistryEntry] = &[
     },
     // Manage
     RegistryEntry {
+        id: "family_library",
+        label: "Library",
+        long: "Family Library",
+        icon: Icon::FamilyPlace,
+        tip: "Open the Library panel: search the family library and click a family to place it",
+        run: App(A::Panel(super::dock::DockPanel::Library)),
+        mcp: &["list_library_families"],
+        ..E
+    },
+    RegistryEntry {
         id: "materials",
         label: "Materials",
         icon: Icon::Materials,
         tip: "Open the Materials panel",
-        run: App(A::Materials),
+        run: App(A::Panel(super::dock::DockPanel::Materials)),
         ..E
     },
     RegistryEntry {
@@ -2767,7 +2779,12 @@ pub const RIBBON: &[TabLayout] = &[
                     Large("window"),
                     Slot::Menu(
                         "components",
-                        &["place_basic_door", "place_basic_window", "load_family"],
+                        &[
+                            "family_library",
+                            "place_basic_door",
+                            "place_basic_window",
+                            "load_family",
+                        ],
                     ),
                     Split("columns", &["column", "structural_column"]),
                     Split(
@@ -2878,7 +2895,10 @@ pub const RIBBON: &[TabLayout] = &[
         groups: &[
             group("Link", &[Large("link_revit"), Large("link_ifc")]),
             group("Import", &[Large("import_cad")]),
-            group("Load from Library", &[Large("load_family")]),
+            group(
+                "Load from Library",
+                &[Large("family_library"), Large("load_family")],
+            ),
         ],
     },
     TabLayout {
@@ -3242,7 +3262,6 @@ pub const ELSEWHERE: &[(&str, Elsewhere)] = &[
     ("get_document_version", Elsewhere::Query),
     ("get_element", Elsewhere::Query),
     ("get_family", Elsewhere::Query),
-    ("list_library_families", Elsewhere::Query),
     ("get_journal", Elsewhere::Query),
     ("get_phase_quantities", Elsewhere::Query),
     ("get_selection", Elsewhere::Query),

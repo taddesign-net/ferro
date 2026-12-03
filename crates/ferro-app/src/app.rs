@@ -355,6 +355,8 @@ pub struct FerroApp {
     pub(crate) project_settings: Option<crate::settings_window::ProjectSettingsDraft>,
     /// Phases, Project Parameters, Load Family and Tag All windows.
     pub(crate) manage: crate::ui::manage_windows::ManageWindows,
+    /// The Library panel's index, filters and thumbnails.
+    pub(crate) library: crate::ui::library_panel::LibraryPanel,
     pub(crate) clipboard: Vec<ElementId>,
     /// Last Move-copy, for arrays typed afterwards (`5x`, `/5`).
     pub(crate) last_copy: Option<CopyElements>,
@@ -530,6 +532,7 @@ impl FerroApp {
             material_draft: None,
             project_settings: None,
             manage: Default::default(),
+            library: Default::default(),
             clipboard: Vec::new(),
             last_copy: None,
             select_drag: None,

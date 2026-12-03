@@ -40,6 +40,7 @@ pub mod dock;
 pub mod drawn;
 pub mod handles;
 pub mod icons;
+pub mod library_panel;
 pub mod manage_windows;
 pub mod materials;
 pub mod messages;

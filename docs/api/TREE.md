@@ -1066,6 +1066,15 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 - fn `of_detail_level` — The icon of a view detail level (View Control Bar).
 - fn `of_display_style` — The icon of a display style (View Control Bar and View tab).
 
+### `ferro_app::ui::library_panel`
+
+The Library dock panel (ADR 0013 §12): the family library by category, family and type, with search, previews and *Update available*. A click loads the family unless the project has it, then starts placement through [`FerroApp::start_family_placement`].
+
+- struct `LibraryPanel` — The panel's scanned index, filters and thumbnail cache.
+- fn `LibraryPanel::rows` — The families passing the search and category filter, marked against `doc`.
+- fn `load_command` — The `load_family` command for the library family `id` (also a reload).
+- fn `library_panel` — Draw the panel.
+
 ### `ferro_app::ui::manage_windows`
 
 Windows that close the M7-17 registry gaps (ADR 0022 amendment 3): *Phases* (rename, reorder, dates, delete with merge), *Project Parameters*, *Load Family* (the bundled library with thumbnails and the user's families folder) and *Tag All Not Tagged*. Every action runs one command, so it is one undo step; the windows hold only edit buffers.
@@ -1075,6 +1084,7 @@ Windows that close the M7-17 registry gaps (ADR 0022 amendment 3): *Phases* (ren
 - fn `ManageWindows::close_tag_all` — Close *Tag All Not Tagged* without tagging.
 - enum `Source` — Where a library family comes from.
 - struct `LibraryItem` — One family offered by *Load Family*.
+- fn `thumbnail` — Edges of `pkg` regenerated with default values, in an isometric view
 - fn `user_families_dir` — The user's families folder: `families` in the Ferro folder (honours
 - fn `scan_library` — Every family *Load Family* offers: the compiled-in standard ones, the
 - fn `load_command` — The `load_family` command for `pkg`.
