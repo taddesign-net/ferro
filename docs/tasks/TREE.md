@@ -1773,6 +1773,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 
 ## M8 Closed core, project setup, site and analysis (owner requests 2026-11-30 #2 and C)
 
+> Stale here (coordinator 2026-12-03, HQ): the M8 section on this branch predates `m7/coord-adr-0033-35` (53a37c7, 196503e), which holds ADRs 0033–0035 **accepted** (director 2026-12-02), the owner gate **M8-0** (no tad-tools code copied or translated until the owner confirms the secret rotation) and the `blocked: M8-0` marks on the leaves that port tad-tools code (M8-3.3, M8-4.2, .3, .7, .15, M8-5). Read M8 from that branch; it merges after this one and its M8 lines win. Do not dispatch M8 leaves from this copy.
+
 Order: M7-25 first (priority), then M7-22..M7-24 close; M8-1 (the cut, after M7 closes and after the owner approves execution) before any M8-2..M8-5 code so the new algorithms are never public (ADR 0032 D5a). Research and spikes (M8-3.2, M8-4.2) may run earlier: they write docs and `spikes/` only. Verifier is never the author. ADR 0032 is accepted; nothing on GitHub changes before the owner approves the execution step (M8-1.9).
 
 - [ ] **M8-1 Closed core, open extensions** ([ADR 0032](../decisions/0032-closed-core-open-extensions.md), **Accepted** 2026-12-01: Option B; `ferro-format`, Revit add-in, `ferro-mcp` open; cut after M7, before M8; freemium with the free-forever list) · **every cut leaf is blocked until M7 closes on `main`; nothing changes on GitHub (no visibility change, no new repository, no push of the cut) until the owner approves the execution step (M8-1.9)** · order: (.2 ∥ .8 now) → M7 closes → (.3 ∥ .4 ∥ .5 ∥ .7) → .6 → .9 → .10
