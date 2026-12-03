@@ -15,10 +15,15 @@
   - `level` / `work_plane`: the level inferred from the point's height, plus the rotation.
 - **Space** turns the rotation 90°. `<45` or `r=45` sets it. The rotation is kept until the tool is re-armed.
 - **A typed width** (`1200` or `w=1200`) picks the family's type with that width (and the armed type's height) within `VERTEX_TOL`. Otherwise it creates the type, named by its size (`1200 × 2100`), and places it in the same undo step. The width stays armed for the next clicks.
+- **Tab** cycles the methods:
+  - **Single:** one click.
+  - **Along a wall:** a free family's back goes on the clicked wall face (local Y along the face's outward normal, then the typed or Space rotation); a hosted family places as Single.
+  - **Array:** `*n` (default 2) evenly from the first click to the last, as n `place_family_instance` in one undo step (the Window precedent; `copy_elements` cannot name an instance that does not exist yet).
+  - **2 points (size):** two corners on one wall face give width × height (doors from the wall's base; others from the lower corner, which sets `offset`). The type of that size is picked or created.
 - Stays armed until Esc.
 
 ## Avoid
 
 - Never place a wall family off a wall: the tool refuses with a message, the same as `ferro.family.host_required`.
 - Rotation is in radians in the command; MCP converts degrees at its edge.
-- Tab methods along wall, array and two points are later parts of M7-7.3.13.1.
+- Array with a typed width creates the type once, before the n placements.

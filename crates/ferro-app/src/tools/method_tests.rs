@@ -174,6 +174,10 @@ fn mm(v: &Value) -> f64 {
     v.as_f64().expect("a number")
 }
 
+fn p3(v: &Value) -> Point3 {
+    serde_json::from_value(v.clone()).expect("a point")
+}
+
 fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-6
 }
@@ -1532,4 +1536,84 @@ fn component_on_a_level_takes_the_level_space_rotation_and_typed_angle() {
     assert!(near(r(&one(h.ground(&mut t, 0.0, 0.0))), deg(45.0)));
     h.typed(&mut t, "r=30").expect("angle");
     assert!(near(r(&one(h.ground(&mut t, 0.0, 0.0))), deg(30.0)));
+}
+
+#[test]
+fn component_along_a_wall_puts_its_back_on_the_face() {
+    let (mut h, wall) = wall_h();
+    let mut pkg = ferro_core::model::family::basic_door().expect("door");
+    pkg.family.host = ferro_core::model::family::FamilyHost::Level;
+    load(&mut h, pkg);
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.along_wall");
+    // The face looks to -Y: local Y (facing) turns to -Y, a half turn.
+    let v = one(on_wall(&h, &mut t, wall, 2000.0, 500.0));
+    assert!(near(mm(&v["rotation"]), std::f64::consts::PI), "{v}");
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(near(p3(&v["point"]).x, 2000.0) && near(p3(&v["point"]).y, -100.0));
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.along_wall");
+    assert!(refused(h.ground(&mut t, 0.0, 3000.0)).contains("wall face"));
+}
+
+#[test]
+fn component_array_places_n_evenly_in_one_step() {
+    let (mut h, wall) = wall_h();
+    load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.array");
+    h.typed(&mut t, "*3").expect("count");
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 5000.0, 0.0));
+    let xs: Vec<f64> = v.iter().map(|c| p3(&c["point"]).x).collect();
+    assert_eq!(xs, [1000.0, 3000.0, 5000.0]);
+    assert!(v.iter().all(|c| eid(&c["host"]["element"]) == Some(wall)));
+    for c in &v {
+        h.exec(AnyCommand::from_tool("place_family_instance", c).expect("args"));
+    }
+    // Default 2; with a typed width the new type comes first.
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.array");
+    t.opts.family_width = Some(1200.0);
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 5000.0, 0.0));
+    assert_eq!(v.len(), 3);
+    assert_eq!(v[0]["command"], "create_family_type");
+}
+
+#[test]
+fn component_two_points_picks_or_creates_the_type_of_that_size() {
+    let (mut h, wall) = wall_h();
+    let door = load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 1900.0, 2100.0));
+    assert_eq!(v.len(), 1, "900 × 2100 exists: {v:?}");
+    assert_eq!(eid(&v[0]["type"]), Some(door));
+    assert!(near(p3(&v[0]["point"]).x, 1450.0));
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    on_wall(&h, &mut t, wall, 2200.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 1000.0, 2200.0));
+    assert_eq!(v[0]["name"], "1200 × 2200");
+    assert!(near(mm(&v[0]["values"]["Height"]), 2200.0));
+    for c in &v {
+        let name = c["command"].as_str().expect("name").to_string();
+        h.exec(AnyCommand::from_tool(&name, c).expect("round trip"));
+    }
+    // A window: the lower corner sets the offset above the wall's base.
+    let win = load(
+        &mut h,
+        ferro_core::model::family::basic_window().expect("window"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    t.opts.family_type = Some(win);
+    on_wall(&h, &mut t, wall, 3000.0, 900.0);
+    let v = all(on_wall(&h, &mut t, wall, 4200.0, 2100.0));
+    let place = v.last().expect("place");
+    assert!(near(mm(&place["offset"]), 900.0), "{place}");
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    on_wall(&h, &mut t, wall, 3000.0, 0.0);
+    assert!(refused(on_wall(&h, &mut t, wall, 3000.0, 2100.0)).contains("no width"));
 }
