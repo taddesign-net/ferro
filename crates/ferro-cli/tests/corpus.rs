@@ -178,5 +178,59 @@ fn oracle_quantities() {
     assert!(close(vol("7"), 2.0e9), "bar {}", vol("7"));
     assert!(close(vol("8"), 1.0e9), "cube {}", vol("8"));
     assert_eq!(f["elements"].as_object().map(|m| m.len()), Some(8));
+
+    let f = fingerprint("work_plane.json", &dir);
+    let named = |n: &str| {
+        f["elements"]
+            .as_object()
+            .and_then(|m| m.values().find(|e| e["name"] == n))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let wp = |n: &str| named(n)["work_plane"].clone();
+    let at = |v: &Value, i: usize| v[i].as_f64().unwrap_or(f64::NAN);
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
+    let id = |n: &str| {
+        f["elements"]
+            .as_object()
+            .and_then(|m| m.iter().find(|(_, e)| e["name"] == n))
+            .and_then(|(k, _)| k.parse::<u64>().ok())
+    };
+    // On L1 at 1200, then L1 raised to 3000 and the offset set to 600:
+    // z = 3600, still hosted by the level.
+    let l = wp("On level");
+    assert_eq!(l["host"]["kind"], "level");
+    assert!(near(at(&l["origin"], 2), 3600.0), "{l}");
+    // 300 off a y-normal reference plane moved 500 north, which is then
+    // deleted: free, kept at y = 800.
+    let r = wp("On RP");
+    assert_eq!(r["host"]["kind"], "free");
+    assert!(
+        near(at(&r["origin"], 1), 800.0) && near(at(&r["normal"], 1), 1.0),
+        "{r}"
+    );
+    // On the top of a 1 m box raised 200, which is then deleted: free at
+    // z = 1200.
+    let t = wp("On box top");
+    assert_eq!(t["host"]["kind"], "free");
+    assert!(
+        near(at(&t["origin"], 2), 1200.0) && near(at(&t["normal"], 2), 1.0),
+        "{t}"
+    );
+    // Through (0,0,0), (1000,0,500), (0,1000,0): x along the first edge,
+    // normal x × (0,1,0) = (-1, 0, 2) / √5.
+    let p = wp("Free tilted");
+    let s5 = 5f64.sqrt();
+    assert!(
+        near(at(&p["x_axis"], 0), 2.0 / s5) && near(at(&p["x_axis"], 2), 1.0 / s5),
+        "{p}"
+    );
+    assert!(
+        near(at(&p["normal"], 0), -1.0 / s5) && near(at(&p["normal"], 2), 2.0 / s5),
+        "{p}"
+    );
+    // Each view keeps its own work plane.
+    assert_eq!(named("WP plan")["work_plane"].as_u64(), id("On level"));
+    assert_eq!(named("WP free")["work_plane"].as_u64(), id("Free tilted"));
     let _ = std::fs::remove_dir_all(&dir);
 }

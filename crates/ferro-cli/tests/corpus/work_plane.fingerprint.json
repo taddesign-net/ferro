@@ -1,0 +1,133 @@
+{
+  "elements": {
+    "1": {
+      "body": "level",
+      "category": "levels",
+      "name": "L1"
+    },
+    "2": {
+      "body": "view",
+      "category": "views",
+      "display_style": "hidden_line",
+      "hidden": [],
+      "level": 1,
+      "name": "WP plan",
+      "work_plane": 4
+    },
+    "3": {
+      "body": "view",
+      "category": "views",
+      "display_style": "hidden_line",
+      "hidden": [],
+      "level": 1,
+      "name": "WP free",
+      "work_plane": 7
+    },
+    "4": {
+      "body": "work_plane",
+      "category": "work_planes",
+      "name": "On level",
+      "work_plane": {
+        "host": {
+          "element": 1,
+          "kind": "level"
+        },
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "offset": 600.0,
+        "origin": [
+          0.0,
+          0.0,
+          3600.0
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "5": {
+      "body": "work_plane",
+      "category": "work_planes",
+      "name": "On RP",
+      "work_plane": {
+        "host": {
+          "kind": "free"
+        },
+        "normal": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "offset": 300.0,
+        "origin": [
+          0.0,
+          800.0,
+          0.0
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "6": {
+      "body": "work_plane",
+      "category": "work_planes",
+      "name": "On box top",
+      "work_plane": {
+        "host": {
+          "kind": "free"
+        },
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "offset": 0.0,
+        "origin": [
+          5000.0,
+          0.0,
+          1200.0
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "7": {
+      "body": "work_plane",
+      "category": "work_planes",
+      "name": "Free tilted",
+      "work_plane": {
+        "host": {
+          "kind": "free"
+        },
+        "normal": [
+          -0.447,
+          0.0,
+          0.894
+        ],
+        "offset": 0.0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "x_axis": [
+          0.894,
+          0.0,
+          0.447
+        ]
+      }
+    }
+  },
+  "settings": {}
+}
