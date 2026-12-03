@@ -339,12 +339,7 @@ impl AppCommand {
             C::Redo => ok_if(app.can_redo_now(), "Nothing to redo"),
             C::FlipSection => ok_if(app.section.is_some(), "No section plane"),
             C::ResetAxes => ok_if(app.axis_frame().is_some(), "The axes are the model axes"),
-            C::WorkPlane(WorkPlaneAction::Clear) => {
-                ok_if(app.has_work_plane(), "This view draws on its level")
-            }
-            C::WorkPlane(WorkPlaneAction::Show) => {
-                ok_if(app.has_work_plane(), "No work plane in this view")
-            }
+            C::WorkPlane(_) => ok_if(app.has_work_plane(), "No work plane in this view"),
             C::SelectSub(_) => ok_if(
                 app.sub_editing().is_some(),
                 "Edit an element first (double-click it)",

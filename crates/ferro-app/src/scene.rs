@@ -955,7 +955,7 @@ mod tests {
         let fc = test_camera();
         let plane = ferro_core::geom::Plane::horizontal(1200.0);
         let v = work_plane_lines(&plane, &fc, 1e6);
-        assert!(!v.is_empty() && v.len() % 2 == 0);
+        assert!(!v.is_empty() && v.len().is_multiple_of(2));
         for x in &v {
             let z = f64::from(x.pos[2]) + fc.origin.z;
             assert!((z - 1200.0).abs() < 1e-2, "{z}");
