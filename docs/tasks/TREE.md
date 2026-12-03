@@ -561,8 +561,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: element recipe ([bim-model](../teams/bim-model.md#element-recipe)) done; `scripts/ferro-check` green; corpus script passes `ferro-cli check`
     - [ ] M7-7.7.8 Loadable categories: casework, plumbing, equipment, entourage… (ADR 0015 §2 wave C rows; placement by ADR 0013) · wave C · ADR 0015 §5
       - accept: `Category::ALL` has them with Revit / IFC mapping tests; one library family of each places on its host
-      - [~] M7-7.7.8.1 bim-model: `Category::Casework` only (ADR 0015 table row: key `casework`, `OST_Casework`, `IfcFurniture`, loadable, wave C), with its stable key and the Revit / IFC mapping rows, so M7-7.12.6 can start (HQ 2026-12-03, from families; no ADR needed: the row is in accepted ADR 0015) @bim-model · branch `m7/bim-casework-category` (from `m7/integrate-1203`) · verify: families
+      - [x] M7-7.7.8.1 bim-model: `Category::Casework` only (ADR 0015 table row: key `casework`, `OST_Casework`, `IfcFurniture`, loadable, wave C), with its stable key and the Revit / IFC mapping rows, so M7-7.12.6 can start (HQ 2026-12-03, from families; no ADR needed: the row is in accepted ADR 0015) @bim-model · branch `m7/bim-casework-category` (from `m7/integrate-1203` db715ad) · done d331c19; full `scripts/ferro-check` not run (disk notice): ferro-core 843 + 1, ferro-app 503, ferro-mcp / ferro-tools pass (python SDK snapshot regenerated), ferro-io pass, clippy core / io / mcp / tools / scene / revit / app / cli clean, fmt --check 0 · review: families (`model/family.rs` `is_loadable`), ai-agents (`python/ferro` `tools.json`, `_tools.py`) · verify: families
         - accept: `cargo test -p ferro-core category` (`Category::ALL` has `Casework`, key `casework` round-trips, Revit `OST_Casework` and IFC `IfcFurniture` mapping tests); a family of category casework places as a family instance
+        - done note (bim-model 2026-12-03): key `casework`, `OST_Casework`, `IfcFurniture`; last in `Category::ALL` (47); classifiable, IFC product, hideable; `is_loadable` accepts it. `cargo test -p ferro-core category` 2 passed; `casework_families_load_and_place_as_family_instances` passed (0 / 2.5 / 5 km, 0° / 30° / 45°)
   - [ ] M7-7.8 Free 3D methods: structure ([catalog](../catalog/revit-elements.md#structure))
     - [x] M7-7.8.1 Profile types (`ProfileShape`: rectangle, circle, I, L, T, C, box, pipe, custom), shared by columns, beams, footings · wave A · ADR 0015 §5 @agent-wp4 · branch `m7/w2-structure`
       - accept: generator tests per shape incl. degenerate (zero flange) and tolerance edges
@@ -718,7 +719,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - plan (families, 2026-12-03): generator `scripts/gen_furniture.py`; six level-hosted families (bed, sofa, dining table, desk, wardrobe, bookcase), nominal sizes from the plan (labelled *nominal*), coarse / medium / fine; flex and place-on-floor tests; compiled in
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
       - status (families audit, 2026-12-03): NOT STARTED
-    - [ ] M7-7.12.6 Casework starter set (blocked: M7-7.7.8.1)
+    - [ ] M7-7.12.6 Casework starter set (blocked: M7-7.7.8.1 verified; done d331c19)
       - accept: base cabinets place along a wall (the `*n` run fill moved to M7-7.12.17, HQ 2026-12-03)
       - status (families audit, 2026-12-03): NOT STARTED
       - note (families 2026-12-03): the `*n` run fill in the accept is the placement tool's (drawing-tools), not family content; families checks only that base cabinets place along a wall
