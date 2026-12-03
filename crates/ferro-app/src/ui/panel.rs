@@ -152,13 +152,30 @@ pub fn table<R>(
     salt: impl Hash + std::fmt::Debug,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    split_table(ui, salt, None, add)
+}
+
+/// A [`table`] whose label column width is kept under `split` and set by
+/// dragging the divider; tables given the same `split` share it (Revit's
+/// Properties splitter).
+pub fn split_table<R>(
+    ui: &mut Ui,
+    salt: impl Hash + std::fmt::Debug,
+    split: Option<egui::Id>,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
     ui.add_space(1.0);
     let full = ui.available_width();
     let left = ui.cursor().left();
     // The rows sit `PAD` inside the outline, so labels get a little air.
     let w = full - 2.0 * PAD;
     let gap = spacing::GRID_GAP.x;
-    let lw = label_width(w);
+    let widest = (w * 0.7).max(LABEL_MIN);
+    let lw = split
+        .and_then(|id| ui.ctx().data_mut(|d| d.get_persisted::<f32>(id)))
+        .map(|x| x.clamp(LABEL_MIN, widest))
+        .unwrap_or_else(|| label_width(w));
+    let handle = split.map(|_| ui.make_persistent_id(("ferro_panel_split", &salt)));
     let vw = (w - lw - gap).max(48.0);
     let t = theme::of(ui);
     let inner = ui.horizontal_top(|ui| {
@@ -189,6 +206,17 @@ pub fn table<R>(
     );
     if rows.height() > 0.0 {
         let x = rows.left() + lw + gap / 2.0;
+        if let (Some(split), Some(handle)) = (split, handle) {
+            let grip = Rect::from_x_y_ranges(x - 3.0..=x + 3.0, r.y_range());
+            let resp = ui.interact(grip, handle, Sense::drag());
+            if resp.hovered() || resp.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            if resp.dragged() {
+                let nw = (lw + resp.drag_delta().x).clamp(LABEL_MIN, widest);
+                ui.ctx().data_mut(|d| d.insert_persisted(split, nw));
+            }
+        }
         ui.painter().vline(x, r.y_range(), Stroke::new(1.0, t.line));
         ui.painter().rect_stroke(
             r,

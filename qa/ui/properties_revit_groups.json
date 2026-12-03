@@ -1,0 +1,32 @@
+{
+ "steps": [
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "click", "at": [600, 500]},
+  {"do": "wait_frames", "n": 10},
+  {"do": "assert", "selection_count": 1},
+  {"do": "screenshot", "name": "01-wall-groups"},
+  {"do": "click_registry", "id": "section:Identity Data"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "screenshot", "name": "02-identity-collapsed"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "click", "at": [600, 500]},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "03-reselected-still-collapsed"},
+  {"do": "click_registry", "id": "section:Identity Data"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "click_registry", "id": "prop:type_selector"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "04-type-selector-open"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_frames", "n": 5},
+  {"do": "click_registry", "id": "prop:unconnected_height"},
+  {"do": "key", "name": "a", "mods": ["cmd"]},
+  {"do": "text", "text": "3200\n"},
+  {"do": "wait_idle"},
+  {"do": "assert", "undo_label": "Set wall"},
+  {"do": "wait_frames", "n": 10},
+  {"do": "screenshot", "name": "05-height-edited"}
+ ]
+}

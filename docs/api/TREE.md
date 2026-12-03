@@ -1107,6 +1107,7 @@ The dock panel template: every panel body (Properties, Type, Project Browser, Ma
 - fn `hairline` — A full-width hairline in the `line` colour.
 - fn `section` — A collapsible section bar (Revit's property groups, the Project
 - fn `table` — A property table (Revit's Properties grid): two columns, the labels in
+- fn `split_table` — A [`table`] whose label column width is kept under `split` and set by
 - fn `label` — A table label cell: body text, cut short with "…" to the label column.
 - struct `ListRow` — What a list row shows.
 - fn `list_row` — A full-width list or tree row (Revit's Project Browser rows): the whole
@@ -1121,7 +1122,7 @@ The Project Browser (glossary): project name, levels, views, phases, design opti
 
 ### `ferro_app::ui::properties`
 
-The Properties panel: what the selection is and its editable parameters (name, category, type, comments, phases, pin).
+The Properties panel (Revit's Properties palette, ADR 0029): the Type Selector, the filter and *Edit Type*, and the selection's rows grouped as [`palette::entries`] lists them.
 
 
 ### `ferro_app::ui::property_grid`
@@ -1132,12 +1133,26 @@ The property grid (ADR 0022 amendment 3): Properties rows generated from a schem
 - struct `Row` — One generated Properties row.
 - fn `Row::command_for` — The command setting this row to `new` (internal units), or why the
 - fn `Row::is_name` — Whether the edited argument is the type name.
+- fn `note_id` — The UI script id of a row labelled `label`: `Base Offset` → `base_offset`.
 - fn `rows` — The rows of `e`: its schema rows, then its family parameter values
 - fn `edits_name` — Whether the property grid edits this element's own name (its
 - fn `is_edited_type` — Whether `e` is a type the Type properties section edits.
 - fn `sibling_types` — Types of the same kind as type `t` (same body kind and category; same
 - fn `unique_copy_name` — A name for a copy of type `t` not used by its siblings: `"<name> 2"`,
 - fn `duplicate` — The `create_<noun>_type` command copying type `t` under `name`
+
+### `ferro_app::ui::property_grid::palette`
+
+The Properties palette's rows in Revit's layout (ADR 0029 §1–§4): every row of a selected element (read-only values, generated grid rows and the panel's own widgets) with its group and its Revit name, in the palette's group order. Pure: the panel draws what [`entries`] lists.
+
+- enum `Widget` — A panel widget drawn in a palette row (edits that are not grid rows).
+- enum `Item` — What one palette row shows.
+- struct `Entry` — One palette row.
+- fn `group_rank` — Position of `g` in the palette's group order.
+- fn `entries` — The rows of `e` in palette order (groups in Revit's order, rows in
+- fn `readable_key` — A parameter key shown as a name: `acme.thermal.u_value` → `U Value`.
+- fn `type_choices` — The types `e` can switch to in the Type Selector, sorted by name, with
+- fn `filter_label` — The palette's filter text for `n` selected elements of `categories`:
 
 ### `ferro_app::ui::reference_overlay`
 
@@ -1267,8 +1282,9 @@ The status bar (messages, value box, snap) and the AI proposal bar.
 
 ### `ferro_app::ui::structure_props`
 
-Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5): read-only sizes in display units (the editable rows come from the property grid), and the type of a column, beam or foundation (a type swap is one `set_element_type`).
+Read-only Properties rows of columns, beams, foundations, their types, grids and reference planes (ADR 0015 §5), in display units, each with its palette group (ADR 0029). The editable rows come from the property grid; the type is chosen in the palette's Type Selector.
 
+- fn `structure_info` — The read-only rows of one structure or datum element: group, Revit
 
 ### `ferro_app::ui::tool_strip`
 

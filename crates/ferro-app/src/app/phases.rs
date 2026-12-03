@@ -462,13 +462,13 @@ impl FerroApp {
         let mut demolished = e.phase_demolished;
         for (label, value, none, salt) in [
             (
-                "Phase created",
+                "Phase Created",
                 &mut created,
                 "— (existing)",
                 "phase_created",
             ),
             (
-                "Phase demolished",
+                "Phase Demolished",
                 &mut demolished,
                 "None",
                 "phase_demolished",
@@ -489,7 +489,7 @@ impl FerroApp {
             .view_phase()
             .map(|v| self.session.doc().phase_status(e, v))
         {
-            ui.label("Phase status");
+            ui.label("Phase Status");
             ui.label(st.as_str());
             ui.end_row();
         }
