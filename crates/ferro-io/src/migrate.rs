@@ -19,6 +19,7 @@
 //! | 10 | M7 | wave 5 (ADR 0013 §8): no `opening` bodies; doors and windows are `family_instance`s of the built-in Basic Door / Basic Window, with the family and one type per size (`W × H`) in the file |
 //! | 11 | M7 | curve edges (ADR 0030 amendment 2): `curve_edges` on Form bodies (omitted when empty), runs of facet edges kept with their exact curve |
 //! | 12 | M7 | work planes (ADR 0037): category `work_planes` with `{"kind":"work_plane"}` bodies (host as a level / reference plane uid, a face reference or a free plane; offset; resolved plane), `work_plane` (a uid) on views (omitted when none) |
+//! | 13 | M7 | shared unreleased step (ADR 0030 amendment 4 §3): the `worksharing` table of a local copy (ADR 0020 §4.3: central, local copy uid, user, last synced seq, closed worksets, sync base as `.fro.json` text); `.fro.json` never carries it |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -44,13 +45,17 @@
 //! Version 12 is additive: a format 11 reader refuses the `work_planes`
 //! category and `work_plane` body, and would drop a view's `work_plane` on
 //! its next save.
+//! Version 13 is additive: a format 12 reader would open a local copy as a
+//! plain file and drop its `worksharing` table on the next full save,
+//! silently detaching it from its central. Later keys of the same
+//! unreleased step join this version.
 
 use crate::IoError;
 use ferro_core::model::Document;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 12;
+pub const FORMAT_VERSION: u32 = 13;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
@@ -59,7 +64,7 @@ type Step = fn(&mut Value, &mut Vec<Value>) -> Result<(), IoError>;
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
 const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11, v11_to_v12,
+    v10_to_v11, v11_to_v12, v12_to_v13,
 ];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
@@ -129,6 +134,12 @@ fn v10_to_v11(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), Io
 /// 11 → 12: additive (work planes and `View.work_plane`, ADR 0037); a
 /// format 11 file has none. Nothing to rewrite.
 fn v11_to_v12(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
+    Ok(())
+}
+
+/// 12 → 13: additive (the `worksharing` table of a local copy, ADR 0020
+/// §4.3); a format 12 file has none. Nothing to rewrite.
+fn v12_to_v13(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 

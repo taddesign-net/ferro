@@ -8,12 +8,14 @@
 mod central;
 mod change_set;
 mod files;
+mod local;
 mod ownership;
 mod share;
 mod sync_lock;
 
 pub use central::{Central, CentralInfo, OwnershipMode, CENTRAL_FORMAT, CENTRAL_FORMAT_VERSION};
 pub use change_set::{Author, ChangeSet, CHANGE_SET_FORMAT, CHANGE_SET_FORMAT_VERSION};
+pub use local::{central_state, create_central, create_local, detach, local_changes};
 pub use ownership::{Owner, OwnershipKey, OwnershipRecord};
 pub use share::{check_share, cloud_drive_marker};
 pub use sync_lock::{SyncGuard, SYNC_LOCK_STALE};
