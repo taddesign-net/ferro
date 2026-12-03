@@ -729,6 +729,15 @@ fn instance_bodies_per_detail_level_are_cached_and_fine_is_the_model() {
     let wider = at(&s, DetailLevel::Coarse);
     assert_eq!(cache.hits(), hits, "a type change regenerates");
     assert_ne!(wider, coarse);
+    run(
+        &mut s,
+        "set_family_instance",
+        json!({"element": d, "values": {"Offset": 200}}),
+    );
+    let hits = cache.hits();
+    let raised = at(&s, DetailLevel::Coarse);
+    assert_eq!(cache.hits(), hits, "an instance value change regenerates");
+    assert_ne!(raised, wider);
     let (_, types) = load(&mut s, table_json(1, false));
     let table = id(&run(
         &mut s,
