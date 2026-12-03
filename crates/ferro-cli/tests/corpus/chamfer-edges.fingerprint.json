@@ -1,0 +1,303 @@
+{
+  "elements": {
+    "1": {
+      "body": "form",
+      "bounding_box": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          1000.0,
+          1000.0,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 15,
+        "faces": 7,
+        "vertices": 10
+      },
+      "faces": [
+        {
+          "area": 900000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 900000.0,
+          "face": 29,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 995000.0,
+          "face": 34,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 5
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 995000.0,
+          "face": 44,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 5
+        },
+        {
+          "area": 141421.356,
+          "face": 73,
+          "normal": [
+            0.0,
+            -0.707,
+            0.707
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "One edge",
+      "volume": 995000000.0
+    },
+    "2": {
+      "body": "form",
+      "bounding_box": [
+        [
+          3000.0,
+          0.0,
+          0.0
+        ],
+        [
+          4000.0,
+          1000.0,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 18,
+        "faces": 8,
+        "vertices": 12
+      },
+      "faces": [
+        {
+          "area": 800000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 900000.0,
+          "face": 29,
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 990000.0,
+          "face": 34,
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 900000.0,
+          "face": 39,
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 990000.0,
+          "face": 44,
+          "normal": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "vertices": 6
+        },
+        {
+          "area": 141421.356,
+          "face": 82,
+          "normal": [
+            0.0,
+            -0.707,
+            0.707
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 141421.356,
+          "face": 91,
+          "normal": [
+            0.0,
+            0.707,
+            0.707
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "Two edges",
+      "volume": 990000000.0
+    },
+    "3": {
+      "body": "form",
+      "bounding_box": [
+        [
+          4999500.0,
+          5000000.0,
+          0.0
+        ],
+        [
+          5000866.025,
+          5001366.025,
+          1000.0
+        ]
+      ],
+      "category": "forms",
+      "closed": true,
+      "counts": {
+        "edges": 15,
+        "faces": 7,
+        "vertices": 10
+      },
+      "faces": [
+        {
+          "area": 950000.0,
+          "face": 5,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 1000000.0,
+          "face": 23,
+          "normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 950000.0,
+          "face": 29,
+          "normal": [
+            0.5,
+            -0.866,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 998750.0,
+          "face": 34,
+          "normal": [
+            0.866,
+            0.5,
+            0.0
+          ],
+          "vertices": 5
+        },
+        {
+          "area": 1000000.0,
+          "face": 39,
+          "normal": [
+            -0.5,
+            0.866,
+            0.0
+          ],
+          "vertices": 4
+        },
+        {
+          "area": 998750.0,
+          "face": 44,
+          "normal": [
+            -0.866,
+            -0.5,
+            0.0
+          ],
+          "vertices": 5
+        },
+        {
+          "area": 70710.678,
+          "face": 73,
+          "normal": [
+            0.354,
+            -0.612,
+            0.707
+          ],
+          "vertices": 4
+        }
+      ],
+      "name": "Far rotated",
+      "volume": 998749999.999
+    }
+  },
+  "settings": {}
+}
