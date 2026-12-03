@@ -929,3 +929,64 @@ fn bundled_furniture_places_on_a_floor_at_its_level() {
         }
     }
 }
+
+#[test]
+fn bundled_base_cabinets_run_along_a_wall_with_backs_on_its_face() {
+    use crate::model::family::{builtin, BUILTIN_CASEWORK};
+    let mut s = kernel_session();
+    let wall = id(&run(
+        &mut s,
+        "create_wall",
+        json!({"start": p(0.0, 0.0, 0.0), "end": p(12000.0, 0.0, 0.0), "height": 3000}),
+    ));
+    let face_y = geometry(&s, wall).bounding_box().expect("wall").max.y;
+    let wall_volume = geometry(&s, wall).volume();
+    for name in ["base_cabinet", "drawer_base", "sink_base"] {
+        let text = BUILTIN_CASEWORK
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("bundled")
+            .1;
+        let pkg = builtin(text).expect("casework parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        let mut x = 0.0;
+        let mut boxes = Vec::new();
+        for (j, t) in types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, pkg.types[j].name);
+            let Some(family::FamilyValue::Number(w)) = pkg.types[j].values.get("Width").cloned()
+            else {
+                panic!("{what}: no Width");
+            };
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": t, "point": p(x + w / 2.0, face_y, 0.0)}),
+            ));
+            x += w;
+            let b = s
+                .doc()
+                .get(e)
+                .and_then(|el| el.geometry())
+                .and_then(|g| g.bounding_box())
+                .unwrap_or_else(|| panic!("{what}: no body"));
+            assert!(
+                tol::eq_len(b.min.y, face_y),
+                "{what}: back on the wall face"
+            );
+            assert!(tol::eq_len(b.min.z, 0.0), "{what}: on the floor");
+            boxes.push(b);
+        }
+        for pair in boxes.windows(2) {
+            assert!(
+                tol::eq_len(pair[0].max.x, pair[1].min.x),
+                "{name}: cabinets abut in the run: {:?} / {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+    }
+    assert!(
+        tol::eq_len(geometry(&s, wall).volume(), wall_volume),
+        "cabinets do not cut the wall"
+    );
+}

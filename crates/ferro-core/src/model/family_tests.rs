@@ -504,14 +504,27 @@ fn bundled_doors_and_windows_flex_all_types_and_extremes_at_every_level() {
 }
 
 #[test]
-fn bundled_furniture_flexes_all_types_and_extremes_at_every_level() {
-    for (_, text) in BUILTIN_FURNITURE {
-        let pkg = builtin(text).expect("furniture parses");
+fn bundled_furniture_and_casework_flex_all_types_and_extremes_at_every_level() {
+    let all = BUILTIN_FURNITURE
+        .iter()
+        .map(|f| (Category::Furniture, f.1))
+        .chain(BUILTIN_CASEWORK.iter().map(|f| (Category::Casework, f.1)));
+    for (category, text) in all {
+        let pkg = builtin(text).expect("bundled family parses");
         let def = &pkg.family;
         def.validate()
             .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
         assert_eq!(def.host, FamilyHost::Level, "{}", def.name);
-        assert_eq!(def.category, Category::Furniture, "{}", def.name);
+        assert_eq!(def.category, category, "{}", def.name);
+        let lift = match def.parameter_by_key("family.mounting_height") {
+            Some(p) => p
+                .default
+                .as_ref()
+                .and_then(|v| value_of(p, v).ok())
+                .and_then(|e| e.mm())
+                .expect("mounting height"),
+            None => 0.0,
+        };
         let keys = [
             "ferro.family.width",
             "ferro.family.depth",
@@ -565,8 +578,8 @@ fn bundled_furniture_flexes_all_types_and_extremes_at_every_level() {
                             && ok(b.max.x, w / 2.0)
                             && ok(b.min.y, 0.0)
                             && ok(b.max.y, d)
-                            && ok(b.min.z, 0.0)
-                            && ok(b.max.z, h),
+                            && ok(b.min.z, lift)
+                            && ok(b.max.z, lift + h),
                         "{what}: back at y = 0, Width × Depth × Height: {b:?}"
                     );
                 }
@@ -578,5 +591,36 @@ fn bundled_furniture_flexes_all_types_and_extremes_at_every_level() {
                 def.name
             );
         }
+    }
+}
+
+#[test]
+fn bundled_cabinets_take_one_door_below_600_wide_and_two_from_600() {
+    for name in ["base_cabinet", "wall_cabinet"] {
+        let text = BUILTIN_CASEWORK
+            .iter()
+            .find(|(n, _)| *n == name)
+            .expect("bundled")
+            .1;
+        let def = builtin(text).expect("casework parses").family;
+        let faces = |w: f64| {
+            regenerate_family(
+                &def,
+                &with_type("ferro.family.width", w),
+                DetailLevel::Medium,
+                None,
+            )
+            .unwrap_or_else(|e| panic!("{name} {w}: {e:?}"))
+            .body
+            .face_ids()
+            .count()
+        };
+        assert_eq!(
+            faces(599.0) + 6,
+            faces(600.0),
+            "{name}: a second door at 600"
+        );
+        assert_eq!(faces(300.0), faces(599.0), "{name}: one door below 600");
+        assert_eq!(faces(600.0), faces(1200.0), "{name}: two doors from 600");
     }
 }

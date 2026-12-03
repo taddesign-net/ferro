@@ -1785,6 +1785,31 @@ pub const BUILTIN_FURNITURE: [(&str, &str); 6] = [
     ),
 ];
 
+/// The bundled casework compiled in, as `(name, .ffa text)` of
+/// `library/standard/casework/<name>.ffa`.
+pub const BUILTIN_CASEWORK: [(&str, &str); 5] = [
+    (
+        "base_cabinet",
+        include_str!("../../../../library/standard/casework/base_cabinet.ffa"),
+    ),
+    (
+        "wall_cabinet",
+        include_str!("../../../../library/standard/casework/wall_cabinet.ffa"),
+    ),
+    (
+        "tall_cabinet",
+        include_str!("../../../../library/standard/casework/tall_cabinet.ffa"),
+    ),
+    (
+        "drawer_base",
+        include_str!("../../../../library/standard/casework/drawer_base.ffa"),
+    ),
+    (
+        "sink_base",
+        include_str!("../../../../library/standard/casework/sink_base.ffa"),
+    ),
+];
+
 /// The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 /// of `library/standard/mep/<folder>/<name>.ffa`.
 pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [
