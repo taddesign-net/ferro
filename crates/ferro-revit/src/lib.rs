@@ -10,6 +10,8 @@
 //!   new Ferro elements so the add-in can tag them.
 //! * [`parameters`]: project parameter definitions as shared parameters
 //!   bound under their group's `GroupTypeId`.
+//! * [`worksets`]: user worksets and element assignments to and from a
+//!   workshared Revit document (ADR 0020 §10).
 //!
 //! This module is a unit edge (D-01): Revit works in decimal **feet** and
 //! radians; everything crossing to the add-in is in feet.
@@ -19,17 +21,19 @@ mod import;
 mod mep;
 mod parameters;
 mod plan;
+mod worksets;
 
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
     import, ImportReport, RevitCurve, RevitFloor, RevitLayer, RevitLevel, RevitOpening,
-    RevitSnapshot, RevitType, RevitWall,
+    RevitSnapshot, RevitType, RevitWall, RevitWorkset,
 };
 pub use mep::{
     OpConnectorRef, OpMepConnection, OpMepCurve, OpMepFitting, OpMepSystem, OpMepSystemType,
 };
 pub use parameters::PARAMETER_UID_PREFIX;
 pub use plan::{plan, RevitOp, RevitRecord, RevitState};
+pub use worksets::{OpAssignment, OpWorkset, OpWorksetAssignments, WORKSET_ASSIGNMENTS_UID};
 
 /// Millimetres per foot.
 pub const MM_PER_FT: f64 = 304.8;

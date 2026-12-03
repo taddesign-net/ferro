@@ -49,5 +49,9 @@ The project references Revit 2025 API reference assemblies from NuGet
       The Revit API cannot create phases, so a Ferro phase missing in Revit
       renames the Revit phase at the same position, or is reported (add it in
       Manage > Phases). Revit → Ferro phases are not imported yet.
+- [x] Worksets (ADR 0020 §10): user worksets created or renamed by uid / name
+      and element worksets set (`ELEM_PARTITION_PARAM`) in a workshared model;
+      one `ferro.revit.worksets_not_sent` warning otherwise. Revit → Ferro: user
+      worksets by name and element assignments. Not run inside Revit yet.
 - [ ] Revit 2024 and older (.NET Framework 4.8)
 - [ ] Roofs, rooms, grids, curved-wall openings, loadable families

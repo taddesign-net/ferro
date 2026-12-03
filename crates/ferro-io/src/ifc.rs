@@ -28,6 +28,9 @@
 //!   are not exported. An option layer that does not apply fails the export
 //!   with `ferro.io.design_option` rather than writing a wrong model.
 //!
+//! * Worksets (ADR 0020 §10): each user workset is an `IfcGroup` with
+//!   `ObjectType` `"Workset"` assigned its elements (`IfcRelAssignsToGroup`).
+//!
 //! GlobalIds are the element uids in IFC's base-64 encoding, so a re-export
 //! keeps the same ids.
 
@@ -47,6 +50,7 @@ use std::sync::Arc;
 mod envelope;
 mod mep;
 mod params;
+mod worksets;
 
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
@@ -977,6 +981,8 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
     grids(&mut w, doc, body_ctx, &mut contained);
     // MEP ports, port connections and systems (ADR 0019 §10).
     mep::write(&mut w, doc, &ifc_of, building);
+    // User worksets as groups (ADR 0020 §10).
+    worksets::write(&mut w, doc, &ifc_of);
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
@@ -1601,6 +1607,73 @@ pub(crate) mod tests {
         let with_view = export_ifc(s.doc(), None).unwrap();
         assert!(!with_view.contains("ViewOnly"));
         assert_eq!(with_view, plain, "a view changes nothing in IFC");
+    }
+
+    #[test]
+    fn user_worksets_export_as_groups_of_their_elements() {
+        let plain = export_ifc(house().doc(), None).unwrap();
+        assert!(!plain.contains("IFCGROUP("), "no worksets, no groups");
+        let mut s = house();
+        let first = exec(&mut s, "create_workset", json!({"name": "Workset1"}));
+        let facade = exec(&mut s, "create_workset", json!({"name": "Façade"}));
+        let wall = s.doc().elements().find(|e| e.as_wall().is_some()).unwrap();
+        let (wall_id, wall_uid) = (wall.id, wall.uid);
+        exec(
+            &mut s,
+            "set_element_workset",
+            json!({"elements": [wall_id], "workset": facade}),
+        );
+        let doc = s.doc();
+        let ifc = export_ifc(doc, None).unwrap();
+        assert_eq!(ifc, export_ifc(doc, None).unwrap(), "deterministic");
+        let ents = entities(&ifc);
+        let guid_of = |v: &serde_json::Value| {
+            let id: ElementId = serde_json::from_value(v.clone()).unwrap();
+            ifc_guid(doc.get(id).unwrap().uid.0)
+        };
+        let group = |guid: &str| {
+            ents.iter()
+                .find(|(_, e)| e.starts_with("IFCGROUP(") && e.contains(guid))
+                .map(|(n, e)| (*n, *e))
+                .unwrap()
+        };
+        let (g1, e1) = group(&guid_of(&first));
+        let (g2, e2) = group(&guid_of(&facade));
+        assert!(e1.contains("'Workset1',$,'Workset')"), "{e1}");
+        assert!(e2.ends_with("'Workset');"), "{e2}");
+        assert_eq!(ifc.matches("IFCGROUP(").count(), 2);
+
+        let members = |g: usize| -> Vec<usize> {
+            let rel = ents
+                .values()
+                .find(|e| {
+                    e.starts_with("IFCRELASSIGNSTOGROUP(") && e.ends_with(&format!(",#{g});"))
+                })
+                .unwrap();
+            let mut r = refs(rel);
+            r.pop();
+            r
+        };
+        let wall_product = ents
+            .iter()
+            .find(|(_, e)| e.contains(&ifc_guid(wall_uid.0)) && e.starts_with("IFCWALL"))
+            .map(|(n, _)| *n)
+            .unwrap();
+        assert_eq!(members(g2), [wall_product]);
+        let rest = members(g1);
+        assert!(!rest.contains(&wall_product));
+        let products = ents
+            .values()
+            .filter(|e| {
+                e.starts_with("IFCWALL") || e.starts_with("IFCSLAB") || e.starts_with("IFCDOOR")
+            })
+            .count();
+        assert!(rest.len() + 1 >= products, "{} of {products}", rest.len());
+        assert!(
+            rest.iter()
+                .all(|n| !ents[n].starts_with("IFCBUILDINGSTOREY")),
+            "levels are storeys, not products"
+        );
     }
 
     #[test]

@@ -3819,6 +3819,11 @@ Project parameters in IFC (ADR 0004 §2.3, ADR 0029 §3): each value of a key wi
 
 - fn `group_property_set` — Property set of a group's parameters: the group's title in Revit's
 
+### `ferro_io::ifc::worksets`
+
+User worksets as `IfcGroup`s with `ObjectType` `"Workset"` (ADR 0020 §10).
+
+
 ### `ferro_io::json`
 
 - fn `element_to_value` — Element → JSON with references rewritten as uids and the local id dropped.
@@ -4088,6 +4093,7 @@ Roofs, ceilings and floor slopes → Revit operations (ADR 0015 §5): `NewFootPr
 Revit → Ferro: apply a snapshot of the Revit model to a session as ordinary commands (so it is undoable, journaled, and can be a proposal).
 
 - struct `RevitSnapshot` — Lengths in the snapshot are Revit feet.
+- struct `RevitWorkset` — A Revit user workset (view, family and standards worksets are not sent).
 - struct `RevitLevel`
 - struct `RevitLayer`
 - struct `RevitType`
@@ -4136,6 +4142,17 @@ Ferro → Revit: the operations that make a Revit model match a document.
 - fn `p3`
 - fn `signed_area`
 - fn `plan` — Operations that bring a Revit model holding `state` up to date with
+
+### `ferro_revit::worksets`
+
+User worksets to a workshared Revit document (ADR 0020 §10): created by name (`Workset.Create`) and set on each element (`ELEM_PARTITION_PARAM`). Revit worksets are not elements, so neither op is tagged or deleted.
+
+- const `WORKSET_ASSIGNMENTS_UID` — Uid of the single [`OpWorksetAssignments`] op.
+- struct `OpWorkset` — A user workset, found by its Ferro uid (or name) or created.
+- struct `OpAssignment` — One element's workset: both by Ferro uid.
+- struct `OpWorksetAssignments` — The workset of every sent element that has one, sent after all elements.
+- fn `workset_ops` — The workset ops of `doc`, none when it is not workshared.
+- fn `assignment_op` — The assignments of the elements whose uids are in `sent`, if any.
 
 ## `ferro-scene`
 
