@@ -1854,6 +1854,10 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-25.6 qa-release: packaging: `llama-server` per platform in the installer (owner D1), llama.cpp licence in notices, `ferro.mcpb` Desktop Extension built and signed with the app · verify: ai-agents
     - scope: `packaging/**`, `.github/**` · accept: CI artefacts contain `llama-server` and `ferro.mcpb`; installer size reported in the PR
   - [ ] M7-25.7 qa-release: clean-account end to end: install → first run downloads (2B under `FERRO_E2E_LOCAL`) → chip ready → test message OK; Claude Code and Claude Desktop connected in one click each and a tool call creates a wall; by a non-author (blocked: M7-25.2–.6)
+- [ ] **M7-26 Headless interaction layer** (director 2026-12-03): tool state machines, selection, active view, edit modes and temporary hide move out of `ferro-app` into a headless part driven by abstract input events that returns commands plus state, with no window or GPU; goals: fast `cargo test` coverage instead of ui-run (qa/ui scripts only for visuals), and AI / MCP can drive tools as a user does
+  - [ ] M7-26.1 coordinator: ADR 0038 (proposed): the glossary name (from 05-naming, no invented synonym), crate boundaries, layer direction, team ownership, and an incremental migration one tool at a time starting with Wall or Select; also decides whether HQ todo #25 (ADR 0022 amendment `Run::ToolMethod(ToolKind, key)`) folds into it · start when work resumes after the move, before #25 · review: drawing-tools, app-ui, ai-agents, viewport-render · director accepts
+    - accept: ADR 0038 written with options and a recommendation, reviewed by the four teams (their points folded in or answered), glossary row proposed, leaves listed per team in the split order of the teams README; `python3 scripts/lint.py` clean
+
 
 ## M8 Closed core, project setup, site and analysis (owner requests 2026-11-30 #2 and C)
 
