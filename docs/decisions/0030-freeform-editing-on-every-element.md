@@ -400,7 +400,9 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    numbered deterministically from the lowest face id). fold and extrude record the soft
    edges they make in `soft_edges`. Edge ids follow lineage as today: a command that keeps
    an edge id keeps its flag, an erased edge leaves both sets, and an edge the kernel or a
-   rebuild makes anew is neither soft nor hidden. A rebuild from face specs reuses edge ids by
+   rebuild makes anew is neither soft nor hidden: only fold and extrude record soft edges, a
+   rebuild does not soften a new edge between two faces of one group, and an imprint line or a
+   boolean cut across a softened surface is drawn, as in SketchUp (HQ 2026-12-03). A rebuild from face specs reuses edge ids by
    vertex pair, so it keeps flags; an edge gets a new id only when a command splits or joins
    it (`imprint_face` splitting an edge, *Clean up* joining collinear pieces), and then its
    flag is lost by this rule. M7-24.12.1 pins it with a `push_pull_face` test (a kept id
