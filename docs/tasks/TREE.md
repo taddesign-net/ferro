@@ -881,23 +881,32 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app ux_double_click_edits_any_element -- --ignored` passes; on screen, double-clicking a wall ghosts the rest and shows the banner, Esc leaves
   - [x] M7-11.6 Editing is free and direct (owner wave 3 item 2): the edited element emphasised (stronger tint, thick outline) above the type's other instances; tools pick faces / edges of the edited element only; Push/Pull in every editing state; banner *Edit freely* (`set_geometry_source` direct → Form editing) (ADR 0010 amendment §6 (g)) @agent-edit-ux · branch `m7/w3-edit-ux`
     - accept: `cargo test -p ferro-app ux_edited_element_is_emphasised_and_edits_freely -- --ignored` and `the_edited_element_is_tinted_more_than_the_selection` pass
+    - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `ux_edited_element_is_emphasised_and_edits_freely` (--ignored) 1 passed; `the_edited_element_is_tinted_more_than_the_selection` 1 passed
   - [x] M7-11.7 Section Box remembers its extents (owner item 3): `View.section_box_active` (ADR 0021 §3, built ahead of M7-16.2 with the same name and meaning), toggle off keeps the box, on restores it, one `set_view` each @agent-edit-ux · branch `m7/w3-edit-ux`
     - accept: `cargo test -p ferro-core section_box` and `cargo test -p ferro-app ux_section_box_grip_drag_and_undo -- --ignored` pass
+    - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `cargo test -p ferro-core section_box` 2 passed; `ux_section_box_grip_drag_and_undo` (--ignored) 1 passed
   - [x] M7-11.8 Align like Revit (owner item 4): hovered and picked faces / edges / corners highlighted; edge references aligned along the perpendicular from the target (work plane in plan / elevation), motion arrow (ADR 0017 amendment) @agent-edit-ux · branch `m7/w3-edit-ux`
     - accept: `cargo test -p ferro-app align_` passes; `ux_align_highlights_references_and_ghosts_the_result -- --ignored` passes
+    - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `cargo test -p ferro-app align_` 7 passed (1 ignored = the ux test); `ux_align_highlights_references_and_ghosts_the_result` (--ignored) 1 passed
   - [x] M7-11.9 Ghost preview (owner item 4): Move, Rotate, Scale, Mirror, Align draw the result as a translucent ghost with the original in place; Mirror and Align wait for a confirming click or Enter, Esc goes back one pick (ADR 0017 amendment) @agent-edit-ux · branch `m7/w3-edit-ux`
     - accept: `cargo test -p ferro-app ux_mirror_shows_a_ghost_until_confirmed -- --ignored` passes (no document change before Enter)
+    - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `ux_mirror_shows_a_ghost_until_confirmed` (--ignored) 1 passed
   - [x] M7-11.10 Undo / redo like Revit (owner wave 4 item c; ADR 0010 2026-11-25 amendment "Undo and redo") @agent-app-ui · branch `m7/w4-undo`
     - [x] M7-11.10.1 Keys: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Cmd on macOS and Ctrl there too, read from the key event; a focused text box keeps them; plain Z never undoes; "Cmd+Z" shown on macOS @agent-app-ui
       - accept: `cargo test -p ferro-app history::` and `cargo test -p ferro-app undo_ux_keys_on_mac_and_elsewhere undo_ux_text_box_keeps_ctrl_z -- --ignored` pass
+      - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `cargo test -p ferro-app history::` 9 passed; `undo_ux_keys_on_mac_and_elsewhere` + `undo_ux_text_box_keeps_ctrl_z` (--ignored) 2 passed
     - [x] M7-11.10.2 Steps named for people ("Undo Move") in status and tooltips; Quick Access undo list / redo list (`undo_list`, `redo_list`) undo or redo to a chosen step @agent-app-ui
       - accept: `cargo test -p ferro-app undo_ux_step_names_are_readable undo_ux_list_undoes_to_a_chosen_step -- --ignored` and `cargo test -p ferro-app undo_list` pass
+      - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `undo_ux_step_names_are_readable` + `undo_ux_list_undoes_to_a_chosen_step` (--ignored) 2 passed; `cargo test -p ferro-app undo_list` 2 passed
     - [x] M7-11.10.3 Undo takes back unfinished input first (drags, last point, pending input) @agent-app-ui
       - accept: `cargo test -p ferro-app undo_ux_unfinished_input_goes_first -- --ignored` passes
+      - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `undo_ux_unfinished_input_goes_first` (--ignored) 1 passed
     - [x] M7-11.10.4 Edit modes: undo stops at the edit's start, Finish makes the edit one step (`Session::assimilate`), Cancel undoes exactly the edit's steps @agent-app-ui
       - accept: `cargo test -p ferro-core assimilate` and `cargo test -p ferro-app undo_ux_edit_mode_is_one_step -- --ignored` pass
+      - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `cargo test -p ferro-core assimilate` 2 passed; `undo_ux_edit_mode_is_one_step` (--ignored) 1 passed
     - [x] M7-11.10.5 Not undo steps: camera (view switch keeps it in app state; only Save camera writes it), a new project's template (`Session::clear_history`); "5x" amends only a Move-copy that is still the last step @agent-app-ui
       - accept: `cargo test -p ferro-app undo_ux_camera_is_not_an_undo_step undo_ux_template_is_not_undoable undo_ux_copy_amend_only_amends_the_copy -- --ignored` and `cargo test -p ferro-core clear_history` pass
+      - ✓ verified @bim-model (retro, 2026-12-03, at m7/integrate-1203 db715ad): `undo_ux_camera_is_not_an_undo_step` + `undo_ux_template_is_not_undoable` + `undo_ux_copy_amend_only_amends_the_copy` (--ignored) 3 passed; `cargo test -p ferro-core clear_history` 1 passed
     - verify: on screen, by a non-author: Cmd+Z on a Mac undoes the last edit, not the camera; the arrow beside Undo lists "Move", "Wall"…; Cmd+Z inside the Properties name box only undoes the typing
 
 - [ ] **M7-10 AI panel** (ADR 0010, second and third amendments): the AI Console becomes a chat · branch `m7/ai-panel`
