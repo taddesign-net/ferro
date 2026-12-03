@@ -304,7 +304,7 @@ mod tests {
             (&json!("user"), &json!(true))
         );
         assert!(
-            !fams.iter().any(|f| f["id"] == "standard/doors/basic_door"),
+            !fams.iter().any(|f| f["id"] == id.as_str()),
             "the user door overrides the bundled one"
         );
         assert!(user.path().join(ferro_io::LIBRARY_CACHE).is_file());

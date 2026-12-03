@@ -704,12 +704,12 @@ mod tests {
                 .collect()
         };
         assert_eq!(names(q(Some("BASIC door"), None, None)), ["Basic Door"]);
-        let windows = [
-            "Basic Window",
-            "Casement Window",
-            "Fixed Window",
-            "Sliding Window",
-        ];
+        let mut windows: Vec<String> = fam::BUILTIN_DOORS_WINDOWS
+            .iter()
+            .filter(|(folder, _, _)| *folder == "windows")
+            .filter_map(|(_, _, t)| fam::builtin(t).map(|p| p.family.name))
+            .collect();
+        windows.sort();
         assert_eq!(names(q(None, Some(Category::Windows), None)), windows);
         assert!(names(q(None, None, Some(FamilyHost::Wall))).len() >= 2);
         assert!(names(q(Some("zzz"), None, None)).is_empty());

@@ -28,7 +28,8 @@ import json
 import pathlib
 import sys
 
-from family_uid import uid
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from family_uid import uid  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "library" / "standard" / "mep"
