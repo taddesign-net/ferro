@@ -1707,21 +1707,15 @@ impl ToolState {
             v
         };
         if let Some((element, parts)) = &self.geom {
-            let mut cmd = MoveGeometry {
+            let (vertices, edges, faces) = Self::geom_parts(parts);
+            return MoveGeometry {
                 element: *element,
-                vertices: vec![],
-                edges: vec![],
-                faces: vec![],
+                vertices,
+                edges,
+                faces,
                 vector: v,
-            };
-            for p in parts {
-                match p {
-                    SubPick::Vertex(x) => cmd.vertices.push(*x),
-                    SubPick::Edge(x) => cmd.edges.push(*x),
-                    SubPick::Face(x) => cmd.faces.push(*x),
-                }
             }
-            return cmd.into();
+            .into();
         }
         if ctx.copy || self.paste || self.opts.copy {
             CopyElements {
@@ -1737,6 +1731,67 @@ impl ToolState {
             }
             .into()
         }
+    }
+
+    /// The picked faces / edges / corners of an editing pick, sorted by kind.
+    fn geom_parts(parts: &[SubPick]) -> (Vec<VertexId>, Vec<EdgeId>, Vec<FaceId>) {
+        let (mut v, mut e, mut f) = (vec![], vec![], vec![]);
+        for p in parts {
+            match p {
+                SubPick::Vertex(x) => v.push(*x),
+                SubPick::Edge(x) => e.push(*x),
+                SubPick::Face(x) => f.push(*x),
+            }
+        }
+        (v, e, f)
+    }
+
+    /// Rotate by `angle` (radians, counter-clockwise about +Z) about `c`:
+    /// the picked sub-elements in editing, else the elements.
+    fn rotate_cmd(&self, c: Point3, angle: f64) -> AnyCommand {
+        if let Some((element, parts)) = &self.geom {
+            let (vertices, edges, faces) = Self::geom_parts(parts);
+            return RotateGeometry {
+                element: *element,
+                vertices,
+                edges,
+                faces,
+                center: c,
+                axis: None,
+                angle: Angle::from_rad(angle),
+            }
+            .into();
+        }
+        RotateElements {
+            elements: self.move_elems.clone(),
+            center: c,
+            angle: Angle::from_rad(angle),
+        }
+        .into()
+    }
+
+    /// Scale by `f` about `c`: the picked sub-elements in editing, else the elements.
+    fn scale_cmd(&self, c: Point3, f: f64) -> AnyCommand {
+        if let Some((element, parts)) = &self.geom {
+            let (vertices, edges, faces) = Self::geom_parts(parts);
+            return ScaleGeometry {
+                element: *element,
+                vertices,
+                edges,
+                faces,
+                center: c,
+                factor: Some(f),
+                factors: None,
+            }
+            .into();
+        }
+        ScaleElements {
+            elements: self.move_elems.clone(),
+            center: c,
+            factor: Some(f),
+            factors: None,
+        }
+        .into()
     }
 
     /// Horizontal angle from the pivot to the reference and to the cursor.
@@ -1874,14 +1929,8 @@ impl ToolState {
             }
             ToolKind::Rotate => {
                 let a = self.rotate_angle(ctx)?;
-                (a.abs() > 1e-4).then(|| {
-                    RotateElements {
-                        elements: self.move_elems.clone(),
-                        center: self.pivot.expect("pivot"),
-                        angle: Angle::from_rad(a),
-                    }
-                    .into()
-                })
+                let c = self.pivot?;
+                (a.abs() > 1e-4).then(|| self.rotate_cmd(c, a))
             }
             ToolKind::Mirror => {
                 if let Some((a, b, copy)) = self.mirror_set {
@@ -1903,15 +1952,8 @@ impl ToolState {
             }
             ToolKind::Scale => {
                 let f = self.scale_factor(ctx)?;
-                ((f - 1.0).abs() > 1e-4).then(|| {
-                    ScaleElements {
-                        elements: self.move_elems.clone(),
-                        center: self.pivot.expect("pivot"),
-                        factor: Some(f),
-                        factors: None,
-                    }
-                    .into()
-                })
+                let c = self.pivot?;
+                ((f - 1.0).abs() > 1e-4).then(|| self.scale_cmd(c, f))
             }
             _ => None,
         }
@@ -2855,10 +2897,22 @@ impl ToolState {
                 }
                 (Some(_), Some(_)) => ToolEvent::None,
             },
-            ToolKind::Rotate | ToolKind::Scale if ctx.editing.is_some() && !ctx.sub.is_empty() => {
-                ToolEvent::Message(
-                    "Rotate and Scale of faces, edges and corners are not available yet: Move them, or finish editing to rotate or scale the whole element".into(),
-                )
+            ToolKind::Rotate | ToolKind::Scale if ctx.editing.is_some() && self.pivot.is_none() => {
+                let Some(e) = ctx.editing else {
+                    return ToolEvent::None;
+                };
+                let parts: Vec<SubPick> = if ctx.sub.is_empty() {
+                    pick_sub(ctx.doc, e, &s).into_iter().collect()
+                } else {
+                    ctx.sub.to_vec()
+                };
+                if parts.is_empty() {
+                    return ToolEvent::None;
+                }
+                self.geom = Some((e, parts));
+                self.move_elems = vec![e];
+                self.pivot = Some(s.point);
+                ToolEvent::None
             }
             ToolKind::Rotate | ToolKind::Scale => match (self.pivot, self.reference) {
                 (None, _) => {
@@ -3135,16 +3189,11 @@ impl ToolState {
                 let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
                     .ok_or("type an angle, e.g. 90 or 90°")?;
                 let c = self.pivot.ok_or("click the centre first")?;
+                let cmd = self.rotate_cmd(c, rad);
                 self.pivot = None;
                 self.reference = None;
-                return Ok(ToolEvent::Commit(
-                    RotateElements {
-                        elements: self.move_elems.clone(),
-                        center: c,
-                        angle: Angle::from_rad(rad),
-                    }
-                    .into(),
-                ));
+                self.geom = None;
+                return Ok(ToolEvent::Commit(cmd));
             }
             ToolKind::Mirror => {
                 let rad = crate::units::parse_angle(&ctx.doc.project().settings.units, text)
@@ -3169,17 +3218,11 @@ impl ToolState {
                     .parse()
                     .map_err(|_| "type a factor such as 2 or 0.5")?;
                 let c = self.pivot.ok_or("click the fixed point first")?;
+                let cmd = self.scale_cmd(c, f);
                 self.pivot = None;
                 self.reference = None;
-                return Ok(ToolEvent::Commit(
-                    ScaleElements {
-                        elements: self.move_elems.clone(),
-                        center: c,
-                        factor: Some(f),
-                        factors: None,
-                    }
-                    .into(),
-                ));
+                self.geom = None;
+                return Ok(ToolEvent::Commit(cmd));
             }
             _ => {}
         }

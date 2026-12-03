@@ -42,7 +42,9 @@ Ctrl/Cmd = copy. Shift / arrows lock the direction; ↑ Z works.
 Shared snap, raw 3D, anchor = base. Moving elements are excluded.
 
 ## Commands emitted
-`move_elements`, `copy_elements`, `move_geometry`.
+`move_elements`, `copy_elements`, `move_geometry`. Rotate and Scale take
+the same editing pick and run `rotate_geometry` / `scale_geometry`
+([rotate](rotate.md), [scale](scale.md); M7-24.7.2).
 
 ## Failures surfaced
 `ferro.model.pinned`, `ferro.ops.invalid_count`, `ferro.ops.nothing_selected`,
