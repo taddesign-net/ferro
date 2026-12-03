@@ -2314,3 +2314,124 @@ fn ux_value_typed_after_a_commit_amends_it() {
     let r2 = shape(&h);
     assert!((r2.max.x - r2.min.x - 3000.0).abs() < 1e-6, "unchanged");
 }
+
+#[test]
+#[ignore]
+fn ux_outer_shell_unites_two_forms_by_clicks() {
+    let mut h = Harness::new("outer-shell");
+    let mut forms = Vec::new();
+    for x in [0, 1500] {
+        assert!(h.run(
+            "create_box",
+            json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
+        ));
+        forms.push(*h.app.selection.iter().next().expect("the box"));
+    }
+    h.app.selection.clear();
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    let n = h.app.doc().elements().count();
+    let depth = h.app.session.undo_depth();
+
+    h.app.set_tool(ToolKind::OuterShell);
+    h.frames(1);
+    h.click(h.screen(Point3::new(300.0, 1000.0, 1000.0)));
+    assert!(h.app.tool.is_active(), "the target is picked");
+    h.click(h.screen(Point3::new(3200.0, 1000.0, 1000.0)));
+    h.frames(1);
+    let doc = h.app.doc();
+    assert_eq!(doc.elements().count(), n - 1, "the other Form is deleted");
+    assert!(doc.get(forms[1]).is_none());
+    let g = doc
+        .get(forms[0])
+        .and_then(|e| e.geometry())
+        .expect("the shell");
+    let v = g.volume();
+    assert!((v - 3500.0 * 2000.0 * 1000.0).abs() < 1.0, "{v}");
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one undo step");
+    assert_eq!(h.app.session.undo_name(), Some("outer_shell"));
+}
+
+#[test]
+#[ignore]
+fn ux_trim_keeps_the_cutter_and_split_makes_three_forms() {
+    let boxes = |h: &mut Harness| -> Vec<ElementId> {
+        let mut forms = Vec::new();
+        for x in [0, 1500] {
+            assert!(h.run(
+                "create_box",
+                json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 1000}),
+            ));
+            forms.push(*h.app.selection.iter().next().expect("the box"));
+        }
+        h.app.selection.clear();
+        let bounds = crate::scene::doc_bounds(h.app.doc());
+        h.app.camera.zoom_extents(bounds);
+        h.frames(2);
+        forms
+    };
+    let vol = |h: &Harness, e: ElementId| {
+        h.app
+            .doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .map_or(0.0, |g| g.volume())
+    };
+    let near = |a: f64, b: f64| (a - b).abs() < 1.0;
+    let (left, right) = (
+        Point3::new(300.0, 1000.0, 1000.0),
+        Point3::new(3200.0, 1000.0, 1000.0),
+    );
+
+    // Trim: the left box loses the overlap; the right box (the cutter) stays whole.
+    let mut h = Harness::new("trim");
+    let f = boxes(&mut h);
+    let n = h.app.doc().elements().count();
+    h.app.set_tool(ToolKind::Trim);
+    h.frames(1);
+    h.click(h.screen(left));
+    h.click(h.screen(right));
+    h.frames(1);
+    assert_eq!(h.app.doc().elements().count(), n, "the cutter is kept");
+    assert!(
+        near(vol(&h, f[0]), 1500.0 * 2000.0 * 1000.0),
+        "{}",
+        vol(&h, f[0])
+    );
+    assert!(near(vol(&h, f[1]), 2000.0 * 2000.0 * 1000.0));
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("Trim"),
+        "the step is named for the tool"
+    );
+    drop(h);
+
+    // Split: both boxes lose the overlap and a new Form holds it.
+    let mut h = Harness::new("split");
+    let f = boxes(&mut h);
+    let n = h.app.doc().elements().count();
+    let depth = h.app.session.undo_depth();
+    h.app.set_tool(ToolKind::Split);
+    h.frames(1);
+    h.click(h.screen(left));
+    h.click(h.screen(right));
+    h.frames(1);
+    assert_eq!(
+        h.app.doc().elements().count(),
+        n + 1,
+        "the overlap is a new Form"
+    );
+    assert!(near(vol(&h, f[0]), 1500.0 * 2000.0 * 1000.0));
+    assert!(near(vol(&h, f[1]), 1500.0 * 2000.0 * 1000.0));
+    let overlap = h
+        .app
+        .doc()
+        .elements()
+        .filter(|e| e.as_form().is_some() && !f.contains(&e.id))
+        .map(|e| e.id)
+        .next()
+        .expect("the overlap");
+    assert!(near(vol(&h, overlap), 500.0 * 2000.0 * 1000.0));
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one step");
+}

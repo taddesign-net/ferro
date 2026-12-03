@@ -92,6 +92,8 @@ mod set_level_tests;
 #[cfg(test)]
 mod solid_commands_tests;
 #[cfg(test)]
+mod split_forms_tests;
+#[cfg(test)]
 mod stress_tests;
 #[cfg(test)]
 mod type_edit_tests;

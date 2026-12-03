@@ -1454,6 +1454,21 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.model.not_found",
         ),
         (
+            "split_forms",
+            json!({"target": bx, "other": bx}),
+            "ferro.ops.same_element",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": wall}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "split_forms",
+            json!({"target": bx, "other": sheet}),
+            "ferro.kernel.not_solid",
+        ),
+        (
             "outer_shell",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -2082,6 +2097,7 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
             "outer_shell",
             json!({"target": f.bx, "other": f.cut, "keep_other": true}),
         ),
+        ("split_forms", json!({"target": f.bx, "other": f.inner})),
         (
             "set_geometry_source",
             json!({"element": f.wall, "source": "direct"}),
@@ -2673,7 +2689,8 @@ fn pinned_fixture_refuses_moves_and_deletes_only() {
 /// `valid_calls` (parameters, types, phases, shape edits, copies, option
 /// layers that do not move or delete) passes.
 /// (`erase_faces` erases the sheet's only face, which deletes it;
-/// `subtract_forms` deletes its cutter; this `set_wall` drags an end;
+/// `subtract_forms` deletes its cutter; `split_forms` deletes the inner box,
+/// whose own piece comes out empty; this `set_wall` drags an end;
 /// `regenerate_mep_fittings` replaces the pinned elbow.)
 const PINNED_REFUSED: &[&str] = &[
     "align_elements",
@@ -2691,6 +2708,7 @@ const PINNED_REFUSED: &[&str] = &[
     "rotate_elements",
     "set_level_elevation",
     "set_wall",
+    "split_forms",
     "subtract_forms",
 ];
 
