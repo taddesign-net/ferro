@@ -18,6 +18,7 @@
 //! | 9 | M7 | wave 3 (one shared bump): bodies `foundation` / `foundation_type` (ADR 0015 §5); `mirrored` on columns and beams (ADR 0017 §1.6; omitted when false); MEP (ADR 0019): the 17 MEP categories, bodies `mep_curve`, `mep_curve_type`, `mep_system`, `mep_system_type`, `connectors` on `connect` rows, the `mep` block of family definitions; views and worksets (ADR 0021 §3, ADR 0020 §2): `View` fields `scale`, `detail_level`, `crop_region`, `crop_view`, `show_crop_region`, `section_box_active`, `hidden_categories`, `workset_visibility` (workset uids), `worksharing_display` (each omitted at its default), category `worksets` with `{"kind":"workset"}` bodies, `"workset"` (a uid) on elements of a workshared project |
 //! | 10 | M7 | wave 5 (ADR 0013 §8): no `opening` bodies; doors and windows are `family_instance`s of the built-in Basic Door / Basic Window, with the family and one type per size (`W × H`) in the file |
 //! | 11 | M7 | curve edges (ADR 0030 amendment 2): `curve_edges` on Form bodies (omitted when empty), runs of facet edges kept with their exact curve |
+//! | 12 | M7 | work planes (ADR 0037): category `work_planes` with `{"kind":"work_plane"}` bodies (host as a level / reference plane uid, a face reference or a free plane; offset; resolved plane), `work_plane` (a uid) on views (omitted when none) |
 //!
 //! Versions 2 to 7 only add data, so older files need no rewriting; the
 //! steps are still listed so every version has one and the chain is tested.
@@ -40,13 +41,16 @@
 //! Version 11 is additive like 7: a format 10 reader ignores the unknown
 //! `curve_edges` key and would silently turn imprinted arcs back into plain
 //! segments on its next save; the bump makes it refuse.
+//! Version 12 is additive: a format 11 reader refuses the `work_planes`
+//! category and `work_plane` body, and would drop a view's `work_plane` on
+//! its next save.
 
 use crate::IoError;
 use ferro_core::model::Document;
 use serde_json::Value;
 
 /// Current file format version.
-pub const FORMAT_VERSION: u32 = 11;
+pub const FORMAT_VERSION: u32 = 12;
 
 /// One migration: from version `n` to `n + 1`, on the raw JSON of the project
 /// and the elements (before they are parsed).
@@ -55,7 +59,7 @@ type Step = fn(&mut Value, &mut Vec<Value>) -> Result<(), IoError>;
 /// `STEPS[i]` migrates version `i + 1` to `i + 2`.
 const STEPS: [Step; (FORMAT_VERSION - 1) as usize] = [
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11,
+    v10_to_v11, v11_to_v12,
 ];
 
 /// 1 → 2: additive (new optional fields and parameter types); nothing to rewrite.
@@ -119,6 +123,12 @@ fn v9_to_v10(_project: &mut Value, elements: &mut Vec<Value>) -> Result<(), IoEr
 /// 10 → 11: additive (`curve_edges` on bodies, ADR 0030 amendment 2); a
 /// format 10 body has none. Nothing to rewrite.
 fn v10_to_v11(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
+    Ok(())
+}
+
+/// 11 → 12: additive (work planes and `View.work_plane`, ADR 0037); a
+/// format 11 file has none. Nothing to rewrite.
+fn v11_to_v12(_project: &mut Value, _elements: &mut Vec<Value>) -> Result<(), IoError> {
     Ok(())
 }
 
@@ -290,6 +300,113 @@ mod file_tests {
         assert!(document_to_json(&old)
             .unwrap()
             .contains(&format!("\"format_version\": {}", super::FORMAT_VERSION)));
+    }
+
+    /// Format 12: work planes of each host kind and a view's work plane
+    /// survive a save and load byte for byte (ids become uids in the file); a
+    /// format 11 file (none) opens and saves as the current version.
+    #[test]
+    fn work_planes_round_trip_and_format_11_opens() {
+        use ferro_core::model::{Document, ElementBody};
+        use ferro_core::ops::{AnyCommand, ExecContext, SequentialIds, Session};
+        let mut s = Session::new(
+            document_from_json(M4_HOUSE).unwrap(),
+            Box::new(SequentialIds::new(10_000)),
+        );
+        let user = ExecContext::user();
+        let run = |s: &mut Session, name: &str, args: serde_json::Value| {
+            s.execute(AnyCommand::from_tool(name, &args).unwrap(), &user)
+                .unwrap_or_else(|f| panic!("{name}: {f:?}"))
+                .output
+        };
+        let id = |o: &serde_json::Value| -> ferro_core::ElementId {
+            serde_json::from_value(o["element"].clone()).unwrap()
+        };
+        let level = s
+            .doc()
+            .elements()
+            .find(|e| e.as_level().is_some())
+            .map(|e| e.id)
+            .unwrap();
+        let rp = id(&run(
+            &mut s,
+            "create_reference_plane",
+            serde_json::json!({"origin": {"x": 0, "y": 0, "z": 0}, "normal": {"x": 0, "y": 1, "z": 0}}),
+        ));
+        let view = id(&run(
+            &mut s,
+            "create_view",
+            serde_json::json!({"name": "WP plan", "view_type": "plan_view", "level": level}),
+        ));
+        let on_level = id(&run(
+            &mut s,
+            "create_work_plane",
+            serde_json::json!({"host": {"level": level}, "offset": 1200, "view": view}),
+        ));
+        run(
+            &mut s,
+            "create_work_plane",
+            serde_json::json!({"host": {"reference_plane": rp}}),
+        );
+        run(
+            &mut s,
+            "create_work_plane",
+            serde_json::json!({"host": {"points": [{"x": 0, "y": 0, "z": 0}, {"x": 1000, "y": 0, "z": 500}, {"x": 0, "y": 1000, "z": 0}]}}),
+        );
+        let boxed = id(&run(
+            &mut s,
+            "create_box",
+            serde_json::json!({"origin": {"x": 20000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+        ));
+        let top = {
+            let g = s.doc().get(boxed).and_then(|e| e.geometry()).unwrap();
+            g.face_ids()
+                .find(|f| g.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+                .unwrap()
+        };
+        let on_face = id(&run(
+            &mut s,
+            "create_work_plane",
+            serde_json::json!({"host": {"face": {"element": boxed, "face": top}}, "offset": 50}),
+        ));
+        let text = document_to_json(s.doc()).unwrap();
+        assert!(text.contains("\"work_planes\"") && text.contains("\"work_plane\""));
+        let back: Document = document_from_json(&text).unwrap();
+        assert_eq!(
+            document_to_json(&back).unwrap(),
+            text,
+            "byte-equal round trip"
+        );
+        let wps = back
+            .elements()
+            .filter(|e| matches!(e.body, ElementBody::WorkPlane(_)))
+            .count();
+        assert_eq!(wps, 4);
+        let ElementBody::WorkPlane(face_wp) = &back.get(on_face).unwrap().body else {
+            panic!("face work plane")
+        };
+        assert_eq!(
+            Some(face_wp),
+            s.doc().get(on_face).and_then(|e| match &e.body {
+                ElementBody::WorkPlane(w) => Some(w),
+                _ => None,
+            }),
+            "the face reference and its status survive the round trip"
+        );
+        let v = back.get(view).unwrap();
+        let ElementBody::View(v) = &v.body else {
+            panic!("view")
+        };
+        assert_eq!(v.work_plane, Some(on_level));
+        // Format 11: the M4 house as format 11 wrote it (no work planes).
+        let doc = document_from_json(M4_HOUSE).unwrap();
+        let v11 = document_to_json(&doc).unwrap().replace(
+            &format!("\"format_version\": {}", super::FORMAT_VERSION),
+            "\"format_version\": 11",
+        );
+        assert!(v11.contains("\"format_version\": 11"));
+        let old = document_from_json(&v11).expect("format 11 opens");
+        assert_eq!(old, doc);
     }
 
     /// Format 8: a wave 1 category round-trips, and a format 7 file still

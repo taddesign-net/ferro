@@ -466,6 +466,8 @@ pub enum RevitOp {
     Workset(crate::worksets::OpWorkset),
     /// The workset of each sent element (ADR 0020 §10).
     WorksetAssignments(crate::worksets::OpWorksetAssignments),
+    /// A work plane as a Revit `SketchPlane` (ADR 0037 §6).
+    SketchPlane(crate::work_plane::OpSketchPlane),
 }
 
 impl RevitOp {
@@ -501,6 +503,7 @@ impl RevitOp {
             RevitOp::MepSystem(o) => &o.uid,
             RevitOp::Workset(o) => &o.uid,
             RevitOp::WorksetAssignments(o) => &o.uid,
+            RevitOp::SketchPlane(o) => &o.uid,
         }
     }
 
@@ -535,6 +538,7 @@ impl RevitOp {
             RevitOp::MepSystem(o) => Some(&mut o.signature),
             RevitOp::Workset(o) => Some(&mut o.signature),
             RevitOp::WorksetAssignments(o) => Some(&mut o.signature),
+            RevitOp::SketchPlane(o) => Some(&mut o.signature),
         }
     }
 
@@ -581,6 +585,7 @@ impl RevitOp {
             RevitOp::MepSystem(o) => &o.signature,
             RevitOp::Workset(o) => &o.signature,
             RevitOp::WorksetAssignments(o) => &o.signature,
+            RevitOp::SketchPlane(o) => &o.signature,
         }
     }
 }
@@ -829,8 +834,8 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Worksets are mapped by the worksharing export (ADR 0020 §10),
             // not as Revit elements.
             ElementBody::Workset(_) => continue,
-            // Work planes (ADR 0037) map to `SketchPlane.Create` in
-            // M7-7.4.3.4 (interop); not sent until then.
+            // Sent by `sketch_plane_ops` once every level and reference
+            // plane is in.
             ElementBody::WorkPlane(_) => continue,
             ElementBody::Material(m) => (
                 0,
@@ -1341,6 +1346,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         }
         groups[group].push(op);
     }
+    groups[1].extend(crate::work_plane::sketch_plane_ops(doc));
     // Shared parameters before the elements that carry their values.
     groups[0].extend(crate::parameters::parameter_ops(doc, &categories));
     // Join rows (M5-5.2), after every element they name.
@@ -1812,6 +1818,7 @@ mod tests {
                 | RevitOp::MepSystem(_) => "direct_shape",
                 RevitOp::Workset(_) => "material",
                 RevitOp::WorksetAssignments(_) => "direct_shape",
+                RevitOp::SketchPlane(_) => "reference_plane",
             })
             .collect();
         let mut sorted = kinds.clone();

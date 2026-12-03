@@ -63,6 +63,7 @@ namespace Ferro.Revit
                         case "direct_shape": DirectShape(op); break;
                         case "grid": GridOp(op); break;
                         case "reference_plane": ReferencePlaneOp(op); break;
+                        case "sketch_plane": SketchPlaneOp(op); break;
                         case "site_location": SiteLocationOf(op); break;
                         case "phase": PhaseOp(op); break;
                         case "join_geometry": JoinGeometry(op); break;
@@ -143,6 +144,11 @@ namespace Ferro.Revit
         {
             var e = _doc.GetElement(Str(op, "unique_id"));
             if (e == null) return;
+            if (e is SketchPlane sp && !RetireSketchPlane(sp))
+            {
+                _byUid.Remove(Str(op, "ferro_uid"));
+                return;
+            }
             Unpin(e);
             _doc.Delete(e.Id);
             _byUid.Remove(Str(op, "ferro_uid"));
@@ -696,6 +702,54 @@ namespace Ferro.Revit
             var name = OptStr(op, "name");
             if (!string.IsNullOrEmpty(name)) rp.Name = name;
             Tag(rp, op, old == null);
+        }
+
+        /// <summary>A work plane (ADR 0037 §6): a `SketchPlane` from the op's
+        /// plane, then `View.SketchPlane` on each named view. Revit cannot move
+        /// a sketch plane, so a changed plane makes a new one and retires the
+        /// old.</summary>
+        private void SketchPlaneOp(JsonObject op)
+        {
+            var plane = Plane.CreateByOriginAndBasis(Xyz(op["origin"]), Xyz(op["x_axis"]), Xyz(op["y_axis"]));
+            var old = Existing(op) as SketchPlane;
+            var sp = old != null && SamePlane(old.GetPlane(), plane) ? old : SketchPlane.Create(_doc, plane);
+            if (old != null && sp.Id != old.Id) RetireSketchPlane(old);
+            var name = Name(op);
+            if (sp.Name != name)
+            {
+                try { sp.Name = UniqueName<SketchPlane>(name, sp); }
+                catch (Autodesk.Revit.Exceptions.ArgumentException ex) { _report.Problems.Add($"work plane {name}: not renamed ({ex.Message})"); }
+            }
+            foreach (var v in op["views"]?.AsArray() ?? new JsonArray())
+            {
+                var vname = v!["name"]!.GetValue<string>();
+                var vtype = Enum.TryParse<ViewType>(v["view_type"]!.GetValue<string>(), out var t) ? t : ViewType.Undefined;
+                var view = new FilteredElementCollector(_doc).OfClass(typeof(View)).Cast<View>()
+                    .FirstOrDefault(x => !x.IsTemplate && x.ViewType == vtype && x.Name == vname);
+                if (view == null) { _report.Problems.Add($"work plane {name}: no {vtype} view named {vname}"); continue; }
+                try { view.SketchPlane = sp; }
+                catch (Autodesk.Revit.Exceptions.ArgumentException ex) { _report.Problems.Add($"work plane {name}: not set in {vname} ({ex.Message})"); }
+            }
+            Tag(sp, op, created: old == null);
+        }
+
+        private static bool SamePlane(Plane a, Plane b) =>
+            a.Origin.IsAlmostEqualTo(b.Origin) && a.XVec.IsAlmostEqualTo(b.XVec) && a.YVec.IsAlmostEqualTo(b.YVec);
+
+        /// <summary>Deletes a sketch plane nothing is drawn on; otherwise keeps
+        /// it (deleting it would delete what Revit users drew on it) and says
+        /// so. True when deleted.</summary>
+        private bool RetireSketchPlane(SketchPlane sp)
+        {
+            if (sp.GetDependentElements(null).Any(id => id != sp.Id))
+            {
+                _report.Problems.Add($"work plane {sp.Name}: kept in Revit, elements are drawn on it");
+                Tags.Clear(sp);
+                return false;
+            }
+            Unpin(sp);
+            _doc.Delete(sp.Id);
+            return true;
         }
 
         private void DirectShape(JsonObject op)

@@ -2360,6 +2360,28 @@ pub(crate) mod tests {
         assert!(!plain.contains("IFCDERIVEDUNIT(") && !plain.contains("'Phasing'"));
     }
 
+    #[test]
+    fn work_planes_are_not_exported() {
+        let plain = export_ifc(house().doc(), None).unwrap();
+        let mut s = house();
+        let view = exec(
+            &mut s,
+            "create_view",
+            json!({"name": "WP", "view_type": "plan_view", "level": 1}),
+        );
+        let wp = exec(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": 1}, "offset": 900, "name": "Shelf", "view": view}),
+        );
+        let wp: ElementId = serde_json::from_value(wp).unwrap();
+        let uid = s.doc().get(wp).unwrap().uid;
+        let ifc = export_ifc(s.doc(), None).unwrap();
+        assert!(!ifc.contains("IFCVIRTUALELEMENT") && !ifc.contains("'Shelf'"));
+        assert!(!ifc.contains(&ifc_guid(uid.0)));
+        assert_eq!(entities(&ifc).len(), entities(&plain).len());
+    }
+
     fn s_guid(name: &str) -> String {
         s(&derived(name))
     }

@@ -4305,6 +4305,13 @@ User worksets to a workshared Revit document (ADR 0020 §10): created by name (`
 - struct `OpWorksetAssignments` — The workset of every sent element that has one, sent after all elements.
 - fn `workset_ops` — The workset ops of `doc`, none when it is not workshared.
 - fn `assignment_op` — The assignments of the elements whose uids are in `sent`, if any.
+### `ferro_revit::work_plane`
+
+Work planes → Revit `SketchPlane` (ADR 0037 §6). A work plane is sent as a sketch plane made from its resolved plane; the views that use it get it as `View.SketchPlane`. Lengths in feet.
+
+- struct `OpViewRef` — A Revit view, found by name and `ViewType` member (`"FloorPlan"`,
+- struct `OpSketchPlane` — `SketchPlane.Create(doc, Plane.CreateByOriginAndBasis(origin, x_axis,
+- fn `sketch_plane_ops` — `sketch_plane` ops for every work plane, in document order, each with the
 
 ## `ferro-scene`
 

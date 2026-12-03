@@ -8,6 +8,8 @@
 //! * [`import`]: Revit → Ferro. Applies a snapshot of the Revit model to a
 //!   session as commands (creates, updates, deletes) and returns the uids of
 //!   new Ferro elements so the add-in can tag them.
+//! * [`work_plane`]: work planes as `SketchPlane`s and the views that use
+//!   them.
 //! * [`parameters`]: project parameter definitions as shared parameters
 //!   bound under their group's `GroupTypeId`.
 //! * [`worksets`]: user worksets and element assignments to and from a
@@ -21,6 +23,7 @@ mod import;
 mod mep;
 mod parameters;
 mod plan;
+mod work_plane;
 mod worksets;
 
 pub use envelope::{OpRoofEdge, OpSlope};
@@ -33,6 +36,7 @@ pub use mep::{
 };
 pub use parameters::PARAMETER_UID_PREFIX;
 pub use plan::{plan, RevitOp, RevitRecord, RevitState};
+pub use work_plane::{OpSketchPlane, OpViewRef};
 pub use worksets::{OpAssignment, OpWorkset, OpWorksetAssignments, WORKSET_ASSIGNMENTS_UID};
 
 /// Millimetres per foot.
