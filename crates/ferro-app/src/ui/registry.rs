@@ -997,6 +997,12 @@ pub const ENTRIES: &[RegistryEntry] = &[
         run: App(A::FlipAlong(2)),
         ..E
     },
+    head(
+        "flip_along",
+        "Flip Along",
+        Icon::FlipAlong,
+        "Flip the selection along the red, green or blue axis about its centre",
+    ),
     RegistryEntry {
         tip: "Align: pick the reference edge or face, then the edge or face to move",
         aliases: &["AL"],
@@ -1485,6 +1491,15 @@ pub const ENTRIES: &[RegistryEntry] = &[
         tip: "Move several faces together along their normals, out or in; the faces around them follow (SketchUp Joint Push Pull)",
         mcp: &["thicken_faces"],
         run: Pending("The Thicken Faces tool is coming; AI agents can already run thicken_faces"),
+        ..E
+    },
+    RegistryEntry {
+        id: "follow_me",
+        label: "Follow Me",
+        icon: Icon::FollowMe,
+        tip: "Sweep a flat face along a path of edges or a model curve (SketchUp Follow Me)",
+        mcp: &["follow_me"],
+        run: Pending("The Follow Me tool is coming; AI agents can already run follow_me"),
         ..E
     },
     RegistryEntry {
@@ -2726,6 +2741,7 @@ const GEOMETRY: RibbonGroup = group(
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
         Stack(&["intersect_faces", "chamfer_edges", "fillet_edges"]),
+        Stack(&["follow_me"]),
     ],
 );
 
@@ -2955,9 +2971,12 @@ pub const RIBBON: &[TabLayout] = &[
                 "Edit",
                 &[
                     Large("push_pull"),
-                    Stack(&["thicken_faces"]),
+                    Stack(&["thicken_faces", "follow_me"]),
                     Stack(&["offset", "move", "eraser"]),
-                    Stack(&["flip_red", "flip_green", "flip_blue"]),
+                    Rows(&[Small::Split(
+                        "flip_along",
+                        &["flip_red", "flip_green", "flip_blue"],
+                    )]),
                 ],
             ),
             group(

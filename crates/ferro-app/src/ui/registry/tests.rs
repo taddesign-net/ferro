@@ -558,3 +558,15 @@ fn edit_free_is_enabled_on_a_column_and_disabled_with_a_reason_on_a_pipe() {
         "Edit free has its registry place"
     );
 }
+
+#[test]
+fn each_flip_axis_keeps_its_own_searchable_entry_under_the_split() {
+    for id in ["flip_red", "flip_green", "flip_blue"] {
+        let e = get(id);
+        assert!(e.is_some_and(|e| e.action().is_some()), "{id} searchable");
+    }
+    assert!(
+        get("flip_along").is_some_and(|e| e.action().is_none()),
+        "the split head runs nothing"
+    );
+}
