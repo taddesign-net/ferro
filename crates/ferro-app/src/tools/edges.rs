@@ -1,15 +1,19 @@
-//! The edge pick of Chamfer Edges and Fillet Edges: click edges of one
-//! Form, then type the distance or radius.
+//! The part picks of Chamfer Edges and Fillet Edges (edges) and Thicken
+//! Faces (faces): click parts of one Form, then type or drag the value.
 
 use super::{sub, RefMark, SubPick, ToolCtx, ToolKind};
 use ferro_core::math::Length;
 use ferro_core::model::ElementId;
-use ferro_core::ops::solid_commands::{ChamferEdges, FilletEdges};
-use ferro_core::topo::EdgeId;
+use ferro_core::ops::solid_commands::{ChamferEdges, FilletEdges, ThickenFaces};
+use ferro_core::topo::{EdgeId, FaceId};
 use ferro_core::AnyCommand;
 
-/// Add `picks` of `element` to the edge pick (another Form restarts it), or drop them if all are picked.
-pub fn toggle(pick: &mut Option<(ElementId, Vec<EdgeId>)>, element: ElementId, picks: &[EdgeId]) {
+/// Add `picks` of `element` to a part pick (another Form restarts it), or drop them if all are picked.
+pub fn toggle<T: Copy + PartialEq>(
+    pick: &mut Option<(ElementId, Vec<T>)>,
+    element: ElementId,
+    picks: &[T],
+) {
     if picks.is_empty() {
         return;
     }
@@ -79,6 +83,30 @@ pub fn marks(ctx: &ToolCtx, pick: Option<&(ElementId, Vec<EdgeId>)>) -> Vec<(Ref
                     v.push((m, false));
                 }
             }
+        }
+    }
+    v
+}
+
+/// The `thicken_faces` command for the face pick, `distance` in mm (+ outward).
+pub fn thicken(element: ElementId, faces: Vec<FaceId>, distance: f64) -> AnyCommand {
+    ThickenFaces {
+        element,
+        faces,
+        distance: Length::from_mm(distance),
+    }
+    .into()
+}
+
+/// Picked faces (`true`) and the face under the cursor (`false`).
+pub fn face_marks(ctx: &ToolCtx, pick: Option<&(ElementId, Vec<FaceId>)>) -> Vec<(RefMark, bool)> {
+    let mut v: Vec<(RefMark, bool)> = pick
+        .into_iter()
+        .flat_map(|(e, faces)| faces.iter().map(move |f| (RefMark::Face(*e, *f), true)))
+        .collect();
+    if let Some((e, f)) = ctx.snap.and_then(|s| Some((s.element?, s.face?))) {
+        if !v.iter().any(|(m, _)| *m == RefMark::Face(e, f)) {
+            v.push((RefMark::Face(e, f), false));
         }
     }
     v

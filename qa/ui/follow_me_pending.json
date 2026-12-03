@@ -1,0 +1,86 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:massing"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "hover",
+   "id": "tool_strip:follow_me"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "massing-follow-me-pending"
+  },
+  {
+   "do": "click_registry",
+   "id": "tool_strip:follow_me"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "invoked": "",
+   "undo_label": null
+  },
+  {
+   "do": "screenshot",
+   "name": "massing-follow-me-clicked"
+  },
+  {
+   "do": "click_registry",
+   "id": "flip_along:arrow"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "massing-flip-along-menu"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

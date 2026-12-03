@@ -668,12 +668,14 @@ The plane a drawing tool draws on, with an in-plane frame.
 
 ### `ferro_app::tools::edges`
 
-The edge pick of Chamfer Edges and Fillet Edges: click edges of one Form, then type the distance or radius.
+The part picks of Chamfer Edges and Fillet Edges (edges) and Thicken Faces (faces): click parts of one Form, then type or drag the value.
 
-- fn `toggle` — Add `picks` of `element` to the edge pick (another Form restarts it), or drop them if all are picked.
+- fn `toggle` — Add `picks` of `element` to a part pick (another Form restarts it), or drop them if all are picked.
 - fn `expanded` — The edges a click on `element` picks: a whole curve for one of its facets.
 - fn `command` — The `fillet_edges` (Fillet Edges) or `chamfer_edges` command for the pick, `value` in mm.
 - fn `marks` — Picked edges (`true`) and the edge under the cursor (`false`).
+- fn `thicken` — The `thicken_faces` command for the face pick, `distance` in mm (+ outward).
+- fn `face_marks` — Picked faces (`true`) and the face under the cursor (`false`).
 
 ### `ferro_app::tools::elements`
 
@@ -1251,7 +1253,11 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 - const `TAB_ROW` — The right end of the tab row, on every tab: the one AI button (ADR 0010,
 - const `VIEW_CONTROL_BAR` — The View Control Bar under the viewport, in Revit's order (ADR 0021 §1);
 - const `QUICK_ACCESS` — The Quick Access Toolbar; `None` is a divider. Undo stays live while a
-- const `TOOL_STRIP` — The Tool Strip: modify tools, then drawing tools; `None` is a gap.
+- enum `StripItem` — One place of the Tool Strip.
+- fn `StripItem::ids` — The entry ids of this place: the head first, then the members.
+- const `TOOL_STRIP` — The Tool Strip: SketchUp's shape tools, which edit shape after creation
+- const `STRIP_ANNOTATION` — Tool Strip tools that create BIM annotation elements, so they are also
+- const `CREATE_TABS` — The Ribbon tabs whose panels create elements (ADR 0030 §7).
 - enum `MenuItem` — One row of the File (application) menu.
 - const `FILE_MENU` — The File (application) menu.
 - enum `Elsewhere` — Where a user-reachable MCP tool lives when it has no Ribbon entry.
@@ -3663,6 +3669,9 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
 - struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
+- struct `ThickenFaces` — Move faces of one Form together along their normals (SketchUp Joint
+- enum `FollowPath` — The path of [`FollowMe`]: edges of the same Form, or one model curve.
+- struct `FollowMe` — Sweep a face of a Form along a path and unite the result into the same
 
 ### `ferro_core::ops::stair_commands`
 
@@ -3969,6 +3978,19 @@ Edge blends on solidcore: chamfers (M7-24.11.4) and fillets (M7-24.11.5) of plan
 
 - fn `chamfer_edges` — `body` with `edges` chamfered `distance` mm back along both faces (see
 - fn `fillet_edges` — `body` with `edges` rounded at `radius` mm (see `Kernel::fillet_edges`):
+- fn `smooth_rounds` — `r` with one smooth group per `FromB` tag (a curved record face, or a
+
+### `ferro_kernel::follow`
+
+Follow Me (M7-24.11.7): a profile carried along a path. A path of lines is built exactly here, mitred at each corner; a path with curves goes through solidcore's sweep.
+
+- fn `follow_me` — `profile` carried along `path` (see `Kernel::follow_me`).
+
+### `ferro_kernel::offset`
+
+Face offsets on solidcore: faces of a solid moved along their normals as one joined set (M7-24.11.6), with solidcore's face history read back as Ferro lineage.
+
+- fn `thicken_faces` — `body` with `faces` moved `distance` mm along their outward normals as
 
 ### `ferro_kernel::record`
 

@@ -58,6 +58,8 @@ mod cut_tests;
 #[cfg(test)]
 mod design_option_tests;
 #[cfg(test)]
+mod follow_me_tests;
+#[cfg(test)]
 mod form_tests;
 #[cfg(test)]
 mod fuzz_tests;

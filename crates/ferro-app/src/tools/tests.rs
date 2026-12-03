@@ -1162,3 +1162,100 @@ fn fillet_edges_tool_shares_the_edge_pick_and_takes_the_typed_radius() {
     );
     assert_eq!(s.undo_name(), Some("fillet_edges"));
 }
+
+#[test]
+fn thicken_faces_tool_picks_faces_then_takes_a_typed_or_dragged_distance() {
+    use ferro_core::ops::{ExecContext, SequentialIds};
+    let mut s = ferro_core::Session::new(Document::new("Thicken"), Box::new(SequentialIds::new(1)))
+        .with_kernel(std::sync::Arc::new(ferro_kernel::SolidcoreKernel::new()));
+    let args =
+        serde_json::json!({"origin": [0, 0, 0], "width": 1000, "depth": 1000, "height": 1000});
+    let out = s
+        .execute(
+            AnyCommand::from_tool("create_box", &args).unwrap(),
+            &ExecContext::user(),
+        )
+        .unwrap();
+    let e: ElementId = serde_json::from_value(out.output["element"].clone()).unwrap();
+    let face = |s: &ferro_core::Session, n: [f64; 3]| {
+        let b = s.doc().get(e).and_then(|x| x.geometry()).expect("body");
+        b.face_ids()
+            .find(|f| {
+                b.face_area_vector(*f)
+                    .ok()
+                    .and_then(|v| v.normalize())
+                    .is_some_and(|u| u.as_vec().dot(Vec3::new(n[0], n[1], n[2])) > 0.99)
+            })
+            .expect("face")
+    };
+    let on = |p: Point3, f, n: UnitVec3| {
+        let mut x = snap(p, SnapKind::OnFace, Some(e));
+        x.face = Some(f);
+        x.normal = Some(n);
+        x
+    };
+    let volume = |s: &ferro_core::Session| {
+        s.doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .expect("body")
+            .volume()
+    };
+    let sel = HashSet::new();
+    // Typed: the top and, Shift+clicked, the +X side out 200 mm together.
+    let (top, side) = (face(&s, [0.0, 0.0, 1.0]), face(&s, [1.0, 0.0, 0.0]));
+    let top_at = on(Point3::new(500.0, 500.0, 1000.0), top, UnitVec3::Z);
+    let side_at = on(Point3::new(1000.0, 500.0, 500.0), side, UnitVec3::X);
+    let mut t = ToolState::new(ToolKind::ThickenFaces);
+    assert!(ToolKind::ThickenFaces.stays_active());
+    assert!(t.hint().contains("Click a face"));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, top_at, false), false),
+        ToolEvent::None
+    ));
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, side_at, false), true),
+        ToolEvent::None
+    ));
+    let c = ctx_at(s.doc(), &sel, side_at, false);
+    assert_eq!(t.marks(&c).iter().filter(|(_, picked)| *picked).count(), 2);
+    let ToolEvent::Commit(cmd) = t.typed("200", &c).expect("typed") else {
+        panic!("no command")
+    };
+    s.execute(cmd, &ExecContext::user()).expect("thickens");
+    assert!(
+        (volume(&s) - 1200.0 * 1000.0 * 1200.0).abs() < 1.0,
+        "{}",
+        volume(&s)
+    );
+    assert_eq!(s.undo_name(), Some("thicken_faces"));
+    s.undo().expect("undo");
+    // Dragged: the top picked, the cursor 300 mm below it, a click pushes it in.
+    let mut t = ToolState::new(ToolKind::ThickenFaces);
+    assert!(matches!(
+        t.click(&ctx_at(s.doc(), &sel, top_at, false), false),
+        ToolEvent::None
+    ));
+    let mut c = ctx_at(s.doc(), &sel, top_at, false);
+    c.snap = None;
+    c.ray = Ray {
+        origin: Point3::new(-5000.0, 500.0, 700.0),
+        dir: UnitVec3::X,
+    };
+    assert!(matches!(t.preview(&c), Some(AnyCommand::ThickenFaces(_))));
+    let ToolEvent::Commit(cmd) = t.click(&c, false) else {
+        panic!("no drag commit")
+    };
+    s.execute(cmd, &ExecContext::user()).expect("pushes in");
+    assert!((volume(&s) - 0.7e9).abs() < 1.0, "{}", volume(&s));
+    // Shift+click on a picked face drops it; the empty pick ends.
+    let mut t = ToolState::new(ToolKind::ThickenFaces);
+    let top_at = on(
+        Point3::new(500.0, 500.0, 700.0),
+        face(&s, [0.0, 0.0, 1.0]),
+        UnitVec3::Z,
+    );
+    t.click(&ctx_at(s.doc(), &sel, top_at, false), false);
+    t.click(&ctx_at(s.doc(), &sel, top_at, false), true);
+    assert!(!t.is_active());
+}

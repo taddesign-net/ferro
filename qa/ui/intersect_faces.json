@@ -103,7 +103,7 @@
   },
   {
    "do": "click_registry",
-   "id": "tab:massing"
+   "id": "tab:modify"
   },
   {
    "do": "wait_frames",

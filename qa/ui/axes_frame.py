@@ -18,12 +18,12 @@ S=[{"do":"resize","size":[1400,900]},{"do":"key","name":"Escape"},W(2),{"do":"ke
    {"do":"run_command","command":{"command":"set_project_name","name":"Axes"}},
    {"do":"run_command","command":{"command":"create_reference_line","origin":{"x":0,"y":0,"z":0},"direction":{"x":0,"y":1,"z":0}}},
    {"do":"select","category":""},{"do":"wait_idle"},
-   {"do":"click_registry","id":"axes"},W(20),{"do":"assert","tool_active":"axes"}]
+   {"do":"click_registry","id":"construction:arrow"},W(20),{"do":"click_registry","id":"tool_strip:axes"},W(20),{"do":"assert","tool_active":"axes"}]
 S+=click(O)+click(RED)+[{"do":"move","at":GREEN},W(4),{"do":"screenshot","name":"01-axes-green-pick"},{"do":"click","at":GREEN},W(6)]
 S+=[{"do":"assert","tool_active":"Modify"},{"do":"click_registry","id":"rectangle"},W(20),{"do":"assert","tool_active":"rectangle"}]
 S+=click([640,520])+[{"do":"move","at":[820,560]},W(4),{"do":"screenshot","name":"02-rectangle-on-turned-axes"},{"do":"click","at":[820,560]},W(6),
    {"do":"assert","undo_label":"Rectangle"},{"do":"key","name":"Escape"},W(4)]
-S+=[{"do":"click_registry","id":"tab:massing"},W(10),{"do":"click","at":[955,85]},W(10),{"do":"screenshot","name":"03a-tools-reset-axes"},{"do":"click_registry","id":"reset_axes"},W(20),{"do":"key","name":"Escape"},W(6),{"do":"click_registry","id":"rectangle"},W(20)]
+S+=[{"do":"click_registry","id":"construction:arrow"},W(20),{"do":"screenshot","name":"03a-construction-reset-axes"},{"do":"click_registry","id":"tool_strip:reset_axes"},W(20),{"do":"key","name":"Escape"},W(6),{"do":"click_registry","id":"rectangle"},W(20)]
 S+=click([900,600])+[{"do":"move","at":[1000,650]},W(4),{"do":"screenshot","name":"03-rectangle-after-reset"},{"do":"click","at":[1000,650]},W(6),
    {"do":"assert","undo_label":"Rectangle"},{"do":"key","name":"Escape"},W(4)]
 S+=[{"do":"select","category":""},{"do":"wait_idle"},{"do":"click_registry","id":"line"},W(20),{"do":"assert","tool_active":"line"},{"do":"move","at":[762,428]},W(6),{"do":"screenshot","name":"04-line-cursor-near-reference-line"},

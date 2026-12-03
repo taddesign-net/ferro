@@ -1524,6 +1524,51 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.kernel.failed",
         ),
         (
+            "thicken_faces",
+            json!({"element": bx, "faces": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [5], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": wall, "faces": [5], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "thicken_faces",
+            json!({"element": bx, "faces": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 99999, "path": {"edges": [53]}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"edges": []}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"edges": [99999]}}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "follow_me",
+            json!({"element": bx, "face": 29, "path": {"curve": wall}}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "follow_me",
+            json!({"element": wall, "face": 29, "path": {"edges": [53]}}),
+            "ferro.model.not_a_form",
+        ),
+        (
             "outer_shell",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -2161,6 +2206,18 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         (
             "fillet_edges",
             json!({"element": f.bx, "edges": [53], "radius": 50}),
+        ),
+        (
+            "thicken_faces",
+            json!({"element": f.bx, "faces": [5], "distance": 50}),
+        ),
+        (
+            "follow_me",
+            json!({"element": f.bx, "face": 29, "path": {"edges": [54]}}),
+        ),
+        (
+            "follow_me",
+            json!({"element": f.bx, "face": 29, "path": {"curve": f.mc}}),
         ),
         (
             "set_geometry_source",

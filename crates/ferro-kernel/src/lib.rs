@@ -7,6 +7,8 @@
 //! `Session::new(doc, ids).with_kernel(Arc::new(SolidcoreKernel::new()))`.
 
 mod blend;
+mod follow;
+mod offset;
 mod record;
 mod solidcore_kernel;
 mod sweep;

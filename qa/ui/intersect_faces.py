@@ -15,7 +15,7 @@ S=[{"do":"resize","size":[1400,900]},{"do":"key","name":"Escape"},W(2),{"do":"ke
    {"do":"key","name":"Escape"},W(2),{"do":"key","name":"Escape"},W(2),
    {"do":"assert","element_count":3},
    {"do":"screenshot","name":"01-two-boxes"},
-   {"do":"click_registry","id":"tab:massing"},W(4),
+   {"do":"click_registry","id":"tab:modify"},W(4),
    {"do":"click_registry","id":"intersect_faces"},W(4),
    {"do":"assert","tool_active":"intersect_faces"},
    {"do":"click","at":A},W(6),{"do":"screenshot","name":"02-first-picked-prompt-other"},

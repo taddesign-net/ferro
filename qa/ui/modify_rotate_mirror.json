@@ -27,7 +27,9 @@
   {"do": "assert", "undo_label": "", "redo_label": "Rotate", "selection_count": 1},
   {"do": "screenshot", "name": "04-rotate-undone"},
 
-  {"do": "click_registry", "id": "mirror"},
+  {"do": "click_registry", "id": "tab:modify"},
+  {"do": "wait_frames", "n": 6},
+  {"do": "click_registry", "id": "ribbon:mirror"},
   {"do": "assert", "tool_active": "mirror"},
   {"do": "click", "at": [800, 600]},
   {"do": "move", "at": [850, 560]},
@@ -42,7 +44,9 @@
   {"do": "wait_idle"},
   {"do": "assert", "undo_label": "", "redo_label": "Mirror", "selection_count": 1},
 
-  {"do": "click_registry", "id": "mirror"},
+  {"do": "click_registry", "id": "tab:modify"},
+  {"do": "wait_frames", "n": 6},
+  {"do": "click_registry", "id": "ribbon:mirror"},
   {"do": "click", "at": [800, 600]},
   {"do": "move", "at": [850, 560]},
   {"do": "text", "text": "0\n"},

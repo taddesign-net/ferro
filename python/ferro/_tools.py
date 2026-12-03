@@ -2214,6 +2214,76 @@ def fillet_edges(
     return _call("fillet_edges", args)
 
 
+def thicken_faces(
+    *,
+    element: ElementId,
+    faces: Sequence[int],
+    distance: Length,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Move faces of a Form together along their normals (SketchUp Joint Push Pull):
+    `distance` is signed (+ outward, - inward), the faces move as one set and the faces
+    around them are extended or trimmed to meet them. Every face that survives keeps its
+    id. Closed solids with flat faces only; get face ids from get_element. Returns
+    element, lineage and faces (new faces, if any). Fails with
+    ferro.model.invalid_parameter_value (no faces, or a distance within 0.01 mm of 0),
+    ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a face not
+    in the body, or a distance moving faces in past the material behind them).
+
+    Args:
+        element: Form id.
+        faces: Face ids.
+        distance: Length: number = millimetres, or a string with units ("3m", "300cm").
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "faces": faces, "distance": distance}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("thicken_faces", args)
+
+
+def follow_me(
+    *,
+    element: ElementId,
+    face: int,
+    path: Dict[str, Any],
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Sweep a flat face of a Form along a path and unite the result into the same Form
+    (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end
+    to end in any order, open or closed]} or {curve: model curve id, followed as drawn}.
+    Straight edges give a mitred solid; a curved path uses the kernel's sweep. Get face
+    and edge ids from get_element. Returns element, lineage and faces (the new faces).
+    Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat,
+    no path edges, an edge not in the Form or given twice, a path that branches or falls
+    apart), ferro.model.wrong_type (a curve that is not a model curve),
+    ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path
+    turning too tightly for the profile, or a profile lying along it).
+
+    Args:
+        element: Form id.
+        face: Face of the Form to sweep (the profile).
+        path: Exactly one of edges or curve.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "face": face, "path": path}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("follow_me", args)
+
+
 def outer_shell(
     *,
     target: int,
@@ -9703,6 +9773,8 @@ TOOL_NAMES = (
     "intersect_forms",
     "chamfer_edges",
     "fillet_edges",
+    "thicken_faces",
+    "follow_me",
     "outer_shell",
     "split_forms",
     "intersect_faces",

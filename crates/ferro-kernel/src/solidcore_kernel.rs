@@ -230,6 +230,19 @@ impl Kernel for SolidcoreKernel {
         crate::blend::fillet_edges(body, edges, radius)
     }
 
+    fn thicken_faces(
+        &self,
+        body: &Body,
+        faces: &[FaceId],
+        distance: f64,
+    ) -> Result<KernelResult, KernelError> {
+        crate::offset::thicken_faces(body, faces, distance)
+    }
+
+    fn follow_me(&self, profile: &Profile, path: &[Curve]) -> Result<KernelResult, KernelError> {
+        crate::follow::follow_me(profile, path)
+    }
+
     fn sweep_profile_rail(
         &self,
         profile: &Profile,

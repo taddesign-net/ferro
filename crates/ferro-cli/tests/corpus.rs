@@ -233,6 +233,30 @@ fn oracle_quantities() {
         faces("3")
     );
     assert!(faces("2") > faces("1"));
+
+    let f = fingerprint("thicken-faces.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    let faces = |id: &str| f["elements"][id]["faces"].as_array().map_or(0, Vec::len);
+    // A 1 m cube with its top moved out 200 mm: 1 × 1 × 1.2 m, still six
+    // faces (the sides extend, ids kept).
+    assert!(close(vol("1"), 1.2e9), "top out {}", vol("1"));
+    // Top and front moved in 100 mm together: 1 × 0.9 × 0.9 m.
+    assert!(close(vol("2"), 0.81e9), "top and front in {}", vol("2"));
+    // Rotated 30° 5 km out, top and +x side out 250 mm: 1.25 × 1 × 1.25 m.
+    assert!(close(vol("3"), 1.5625e9), "far {}", vol("3"));
+    for id in ["1", "2", "3"] {
+        assert_eq!(faces(id), 6, "thicken {id}");
+    }
+
+    let f = fingerprint("follow-me.json", &dir);
+    let vol = |id: &str| f["elements"][id]["volume"].as_f64().unwrap_or(f64::NAN);
+    // The 1 m front face carried 2 m out and 2 m along, mitred: a square
+    // profile centred on its path sweeps area × centre line, 1e6 × 4000,
+    // united with the 1 m cube it starts on (ids 2 and 5 are the paths).
+    assert!(close(vol("1"), 5.0e9), "L path {}", vol("1"));
+    // Its own edge back along the cube: the sweep is the cube again.
+    assert!(close(vol("3"), 1.0e9), "own edge {}", vol("3"));
+    assert!(close(vol("4"), 5.0e9), "far {}", vol("4"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

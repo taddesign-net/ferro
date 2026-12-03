@@ -318,6 +318,10 @@ pub fn list() -> Vec<Value> {
             json!({"element": id("Form id"), "edges": ids("Edge ids"), "distance": length()}), &["element", "edges", "distance"]),
         tool("fillet_edges", "Round solid edges of a Form (SketchUp / Revit fillet): each edge becomes a round of `radius` between its two faces, faceted and smooth (one smooth group); where rounds meet, the corner is filled too. Faces cut back keep their ids; round and corner facets are new. Closed solids with flat faces only; get edge ids from get_element. Returns element, lineage and faces (the new round and corner facets). Fails with ferro.model.invalid_parameter_value (no edges, or a radius not above 0.01 mm), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (an edge not in the body, a radius too small for its facets, or one the faces have no room for).",
             json!({"element": id("Form id"), "edges": ids("Edge ids"), "radius": length()}), &["element", "edges", "radius"]),
+        tool("thicken_faces", "Move faces of a Form together along their normals (SketchUp Joint Push Pull): `distance` is signed (+ outward, - inward), the faces move as one set and the faces around them are extended or trimmed to meet them. Every face that survives keeps its id. Closed solids with flat faces only; get face ids from get_element. Returns element, lineage and faces (new faces, if any). Fails with ferro.model.invalid_parameter_value (no faces, or a distance within 0.01 mm of 0), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a face not in the body, or a distance moving faces in past the material behind them).",
+            json!({"element": id("Form id"), "faces": ids("Face ids"), "distance": length()}), &["element", "faces", "distance"]),
+        tool("follow_me", "Sweep a flat face of a Form along a path and unite the result into the same Form (SketchUp Follow Me). path is exactly one of {edges: [edge ids of the same Form, end to end in any order, open or closed]} or {curve: model curve id, followed as drawn}. Straight edges give a mitred solid; a curved path uses the kernel's sweep. Get face and edge ids from get_element. Returns element, lineage and faces (the new faces). Fails with ferro.model.invalid_parameter_value (a face not in the Form or not flat, no path edges, an edge not in the Form or given twice, a path that branches or falls apart), ferro.model.wrong_type (a curve that is not a model curve), ferro.model.not_a_form, ferro.kernel.unavailable, or ferro.kernel.failed (a path turning too tightly for the profile, or a profile lying along it).",
+            json!({"element": id("Form id"), "face": {"type": "integer", "description": "Face of the Form to sweep (the profile)"}, "path": {"type": "object", "description": "Exactly one of edges or curve", "properties": {"edges": ids("Path edge ids"), "curve": id("Model curve id")}}}), &["element", "face", "path"]),
         tool("outer_shell", "Keep only the outer shell of a Form (SketchUp Outer Shell): with other, the target becomes the outer skin of target plus other; without it, the target alone is cleaned. Void shells and solids inside a void are dropped. Closed solids with flat faces only. The other Form is deleted unless keep_other is true. Faces of the target that survive keep their ids; returns element, other_deleted, lineage and faces as unite_forms. Fails with ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable (with other only) or the kernel's codes.",
             json!({"target": id("Form to keep the outer shell of"), "other": id("Optional Form to add first"), "keep_other": {"type":"boolean","description":"Keep the other Form (default false: it is deleted)"}}), &["target"]),
         tool("split_forms", "Split two overlapping Forms into three (SketchUp Split): the target becomes target minus other, the other becomes other minus target, and a new Form holds the common part (with the target's category, level, phase, workset, design option and material). A side piece that comes out empty deletes its element. Closed solids with flat faces only. Returns element (target), other, common (the new Form), deleted (ids of empty pieces removed) and lineage {element, common, other} (target and common in the target's face ids, other in its own; null for a deleted piece). Fails with ferro.kernel.empty_result when they do not overlap, ferro.ops.same_element, ferro.model.not_a_form, ferro.kernel.unavailable or the kernel's codes.",
@@ -2273,6 +2277,93 @@ mod tests {
             json!({"element": id, "edges": [5], "radius": "5cm"}),
         );
         assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// `thicken_faces` checks its arguments before the kernel: no faces or a
+    /// zero distance fail with invalid_parameter_value; a negative distance
+    /// is valid and needs a kernel.
+    #[test]
+    fn thicken_faces_checks_arguments_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let fail = |s: &mut Session, args: Value| {
+            call(s, &ExecContext::user(), "thicken_faces", &args)
+                .expect("handled")
+                .unwrap_err()
+        };
+        let e = fail(
+            &mut s,
+            json!({"element": id, "faces": [], "distance": "5cm"}),
+        );
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(&mut s, json!({"element": id, "faces": [1], "distance": 0}));
+        assert_eq!(
+            e["failures"][0]["code"], "ferro.model.invalid_parameter_value",
+            "{e}"
+        );
+        let e = fail(
+            &mut s,
+            json!({"element": id, "faces": [1], "distance": "-5cm"}),
+        );
+        assert_eq!(e["failures"][0]["code"], "ferro.kernel.unavailable", "{e}");
+    }
+
+    /// `follow_me` refuses bad paths before the kernel and takes both path
+    /// shapes; a valid edge path needs a kernel.
+    #[test]
+    fn follow_me_checks_paths_and_needs_a_kernel() {
+        let mut s = session();
+        let b = ok(
+            &mut s,
+            "create_box",
+            json!({"origin": [0, 0, 0], "width": "1m", "depth": "1m", "height": "1m"}),
+        );
+        let id = b["result"]["element"].clone();
+        let wall = ok(
+            &mut s,
+            "create_wall",
+            json!({"start": [0, "5m"], "end": ["3m", "5m"], "height": "3m"}),
+        )["result"]["element"]
+            .clone();
+        let body = s
+            .doc()
+            .get(serde_json::from_value(id.clone()).unwrap())
+            .and_then(|e| e.as_form())
+            .map(|f| f.body.clone())
+            .unwrap();
+        let face = body.face_ids().next().unwrap();
+        let (edge, _, _) = body.edges().next().unwrap();
+        let fail = |s: &mut Session, path: Value| {
+            call(
+                s,
+                &ExecContext::user(),
+                "follow_me",
+                &json!({"element": id, "face": face, "path": path}),
+            )
+            .expect("handled")
+            .unwrap_err()["failures"][0]["code"]
+                .clone()
+        };
+        assert_eq!(
+            fail(&mut s, json!({"edges": []})),
+            "ferro.model.invalid_parameter_value"
+        );
+        assert_eq!(
+            fail(&mut s, json!({"curve": wall})),
+            "ferro.model.wrong_type"
+        );
+        assert_eq!(
+            fail(&mut s, json!({"edges": [edge]})),
+            "ferro.kernel.unavailable"
+        );
     }
 
     /// ADR 0008 through the tool surface: pins show in summaries, block
