@@ -1,6 +1,6 @@
 # 0037. Work plane element and Set Work Plane
 
-- **Status:** Proposed
+- **Status:** Accepted (director, 2026-12-03)
 - **Date:** 2026-12-03
 - **Affects:** D-106 (this ADR, completes chapter 2 §2.3 and ADR 0012 §3 rule 3); spec 03
   (`WorkPlane` body, hosting), spec 04 (commands, codes), `View` (new field); category
@@ -74,3 +74,11 @@ command for it (only `FamilyHost::WorkPlane`, a family host kind). The spec does
   Work Plane* tool; app-ui: Ribbon *Work Plane* panel (*Set*, *Show* placeholder, *Ref Plane*);
   qa-release: corpus and UI script.
 - Glossary: `WorkPlane` row gains "per view, set with *Set Work Plane*"; no new term.
+
+## Acceptance (2026-12-03)
+
+The director accepted this ADR in full and said yes to each owner question:
+
+- The set work plane is per view (`View.work_plane`, §3).
+- When its host element is deleted, the work plane is kept as `Free` with its last frame (§4).
+- The *Set Work Plane* keymap code is `WP` (§5).
