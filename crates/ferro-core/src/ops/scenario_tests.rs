@@ -1484,6 +1484,26 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             "ferro.kernel.not_solid",
         ),
         (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [], "distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [53], "distance": 0}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": wall, "edges": [53], "distance": 50}),
+            "ferro.model.not_a_form",
+        ),
+        (
+            "chamfer_edges",
+            json!({"element": bx, "edges": [99999], "distance": 50}),
+            "ferro.kernel.failed",
+        ),
+        (
             "outer_shell",
             json!({"target": bx, "other": bx}),
             "ferro.ops.same_element",
@@ -2114,6 +2134,10 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         ("split_forms", json!({"target": f.bx, "other": f.inner})),
         ("intersect_faces", json!({"target": f.bx, "other": f.cut})),
+        (
+            "chamfer_edges",
+            json!({"element": f.bx, "edges": [53], "distance": 50}),
+        ),
         (
             "set_geometry_source",
             json!({"element": f.wall, "source": "direct"}),
