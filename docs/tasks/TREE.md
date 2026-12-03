@@ -30,10 +30,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-core geometry_source` (7 tests) passes
   - [x] M5-1.2 `set_geometry_source`: freeze walls (with openings) and floors; recognise plain walls / slabs · PR #11 @lead
   - [x] M5-1.3 `set_category` keeps fitting types; `set_element_type` on direct walls / floors · PR #11 @lead
+    - ✗ not verified @core-geometry (2026-12-03, retro, at audit 794e997; code at integrate-1203 db715ad): `set_category` is covered (`free_form_box_classified_as_wall_uses_a_matching_type`, `reclassifying_drops_a_type_that_no_longer_fits_and_a_door_edits_its_family`); `set_element_type` on a direct floor runs only inside ferro-io `roundtrip.rs` `house()`, and no test runs it on a frozen wall. Fix: M5-1.6
   - [x] M5-1.4 Properties panel switch (Edit freely / Make parametric) · PR #11 @lead
     - accept: select a wall, "Edit freely" → Geometry shows Direct, Push/Pull on its faces edits the solid; "Make parametric" on a plain box wall returns it
+    - ✗ not verified @core-geometry (2026-12-03, retro, at audit 794e997; code at integrate-1203 db715ad): *Edit freely* is covered (`qa/ui/edit_free_enabled.json`: `prop:geometry_source` on a column, undo "Set geometry source"; `qa/ui/edit_freely.json`: push / pull edits the solid); no ui step clicks *Make parametric* (`properties.rs:281`); only core `frozen_wall_becomes_parametric_again` covers it. Fix: M5-1.7
   - [x] M5-1.5 Type selector and type data shown for direct walls / floors in the properties panel @lead
     - accept: select a frozen wall: the Properties panel shows a Type combo listing wall types; picking one runs `set_element_type`
+    - ✗ not verified @core-geometry (2026-12-03, retro, at audit 794e997; code at integrate-1203 db715ad): `qa/ui/properties_revit_groups.json` opens `prop:type_selector` on a parametric wall only; nothing picks a type on a frozen wall. Fix: M5-1.7
   - [ ] M5-1.6 bim-model: tests in `geometry_source_tests.rs`: `set_element_type` on a frozen wall and on a frozen floor keeps the solid, sets `type_id`, undoes in one step; a type of the wrong category is refused (from core-geometry's retro of M5-1.3, 2026-12-03; low priority) · verify: core-geometry
   - [ ] M5-1.7 app-ui: a qa/ui script on a frozen plain wall: *Make parametric* (`prop:geometry_source`) gives undo "Set geometry source" and Geometry back to Parametric; freeze again, open `prop:type_selector`, pick another wall type: the `set_element_type` undo label, screenshot (from core-geometry's retro of M5-1.4 / M5-1.5, 2026-12-03; low priority, after M7-20.14.1 and M7-16.12) · verify: core-geometry
     - accept: `scripts/ui-run` on the script passes on the integration head, screenshots in the PR
