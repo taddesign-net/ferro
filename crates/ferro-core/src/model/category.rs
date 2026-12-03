@@ -97,10 +97,19 @@ pub enum Category {
     /// Cabinets, counters and built-in storage (ADR 0015 §2, wave C):
     /// loadable families placed with `place_family_instance`.
     Casework,
+    /// Sinks, toilets, basins and showers (ADR 0015 §2): loadable families.
+    PlumbingFixtures,
+    /// Site furniture and objects such as benches and bollards (ADR 0015
+    /// §2): loadable families.
+    Site,
+    /// Parking spaces and their markings (ADR 0015 §2): loadable families.
+    Parking,
+    /// Trees, shrubs and other plants (ADR 0015 §2): loadable families.
+    Planting,
 }
 
 impl Category {
-    pub const ALL: [Category; 47] = [
+    pub const ALL: [Category; 51] = [
         Category::Levels,
         Category::Grids,
         Category::ReferencePlanes,
@@ -148,6 +157,10 @@ impl Category {
         Category::ElectricalSystems,
         Category::Worksets,
         Category::Casework,
+        Category::PlumbingFixtures,
+        Category::Site,
+        Category::Parking,
+        Category::Planting,
     ];
 
     /// Revit `BuiltInCategory` name. For `AnnotationTags` it is the
@@ -202,6 +215,10 @@ impl Category {
             Category::ElectricalSystems => "OST_ElectricalCircuit",
             Category::Worksets => "WorksetTable",
             Category::Casework => "OST_Casework",
+            Category::PlumbingFixtures => "OST_PlumbingFixtures",
+            Category::Site => "OST_Site",
+            Category::Parking => "OST_Parking",
+            Category::Planting => "OST_Planting",
         }
     }
 
@@ -260,6 +277,9 @@ impl Category {
             Category::ElectricalSystems => "IfcDistributionCircuit",
             Category::Worksets => "IfcGroup",
             Category::Casework => "IfcFurniture",
+            Category::PlumbingFixtures => "IfcSanitaryTerminal",
+            Category::Site | Category::Parking => "IfcBuildingElementProxy",
+            Category::Planting => "IfcGeographicElement",
         }
     }
 
@@ -449,7 +469,51 @@ mod tests {
         assert_eq!(c.revit_builtin(), "OST_Casework");
         assert_eq!(c.ifc_class(), "IfcFurniture");
         assert!(c.classifiable_form() && c.ifc_product_by_default() && c.is_hideable());
-        assert_eq!(Category::ALL.last(), Some(&c));
+        let rows = [
+            (
+                Category::PlumbingFixtures,
+                "plumbing_fixtures",
+                "OST_PlumbingFixtures",
+                "IfcSanitaryTerminal",
+            ),
+            (
+                Category::Site,
+                "site",
+                "OST_Site",
+                "IfcBuildingElementProxy",
+            ),
+            (
+                Category::Parking,
+                "parking",
+                "OST_Parking",
+                "IfcBuildingElementProxy",
+            ),
+            (
+                Category::Planting,
+                "planting",
+                "OST_Planting",
+                "IfcGeographicElement",
+            ),
+        ];
+        for (c, key, revit, ifc) in rows {
+            assert_eq!(c.to_string(), key);
+            assert_eq!(
+                serde_json::from_value::<Category>(serde_json::json!(key)).ok(),
+                Some(c)
+            );
+            assert_eq!((c.revit_builtin(), c.ifc_class()), (revit, ifc), "{key}");
+            assert!(c.classifiable_form() && c.ifc_product_by_default() && c.is_hideable());
+        }
+        assert_eq!(
+            &Category::ALL[46..],
+            [
+                Category::Casework,
+                Category::PlumbingFixtures,
+                Category::Site,
+                Category::Parking,
+                Category::Planting
+            ]
+        );
         assert!(!Category::ModelLines.is_annotation());
         assert!(Category::Walls.ifc_product_by_default());
         assert!(!Category::Views.ifc_product_by_default());
