@@ -6253,6 +6253,7 @@ def set_view(
     crop_region: Optional[Dict[str, Any]] = None,
     crop_view: Optional[bool] = None,
     depth: Optional[Length] = None,
+    design_options: Optional[Sequence[int]] = None,
     detail_level: Optional[Literal["coarse", "medium", "fine"]] = None,
     display_style: Optional[Literal["shaded", "x_ray", "wireframe", "hidden_line"]] = None,
     hidden_tags: Optional[Sequence[str]] = None,
@@ -6277,8 +6278,12 @@ def set_view(
     """Change a view. Omit a field to keep it. `section_plane`, `section_box` and
     `phase` accept null to clear (a section view keeps its plane). `hide` / `unhide` add
     / remove elements from the view's hidden list (`unhide_all` empties it first);
-    `hidden_tags` replaces the tags hidden in the view. Deleting an element removes it
-    from every view.
+    `hidden_tags` replaces the tags hidden in the view. `design_options` replaces the
+    design option combination the view shows: at most one option per option set (stored
+    sorted); a set not named shows its primary option, and [] shows every set's primary.
+    Deleting an element removes it from every view; closing a design option (accept /
+    delete) removes it from every view's list. Fails with ferro.model.invalid_view (a
+    design_options id that is not an open design option, or two options of one set).
 
     Args:
         view: View id.
@@ -6289,6 +6294,8 @@ def set_view(
             Optional.
         depth: Length: number = millimetres, or a string with units ("3m", "300cm").
             Optional.
+        design_options: Design option ids shown in the view, at most one per option set
+            ([] = primaries). Optional.
         detail_level: Revit detail level (default medium). One of: coarse, medium, fine.
             Optional.
         display_style: One of: shaded, x_ray, wireframe, hidden_line. Optional.
@@ -6339,6 +6346,8 @@ def set_view(
         args["crop_view"] = crop_view
     if depth is not None:
         args["depth"] = depth
+    if design_options is not None:
+        args["design_options"] = design_options
     if detail_level is not None:
         args["detail_level"] = detail_level
     if display_style is not None:
