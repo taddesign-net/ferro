@@ -146,8 +146,26 @@ impl Body {
                 ..Lineage::default()
             });
         }
+        let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
+        let pieces: Vec<bool> = specs.iter().map(|s| s.id.is_none()).collect();
         let vertices = self.vertex_map();
         let ids = self.rebuild(vertices, specs)?;
+        // The pieces of a folded face (the kept piece is the one with the
+        // face's id among them) are joined by soft edges.
+        let folded: BTreeSet<FaceId> = ids
+            .iter()
+            .zip(&parents)
+            .filter_map(|(id, p)| p.map(|p| [*id, p]))
+            .flatten()
+            .collect();
+        let (made, made_groups): (Vec<FaceId>, Vec<Option<u32>>) = ids
+            .iter()
+            .zip(&groups)
+            .zip(&pieces)
+            .filter(|((id, _), piece)| **piece || folded.contains(id))
+            .map(|((id, g), _)| (*id, *g))
+            .unzip();
+        self.soften_spec_groups(&made, &made_groups);
         for (id, parent) in ids.into_iter().zip(parents) {
             if let Some(p) = parent {
                 lineage.created.push((id, Some(p)));

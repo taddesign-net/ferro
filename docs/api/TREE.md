@@ -3570,6 +3570,7 @@ Topology layer (Foundation Spec §2.6): half-edge boundary representation.
 - fn `Body::is_soft` — Whether `e` is a soft edge.
 - fn `Body::is_hidden` — Whether `e` is a hidden edge.
 - fn `Body::edge_faces` — The faces on the two sides of edge `e` (`None` for an open side);
+- fn `Body::soften_spec_groups` — Make soft every edge between two of `faces` whose `groups` entries
 - fn `Body::set_soft` — Make `edges` soft (`soft`) or hard. Softening a hidden edge shows it.
 - fn `Body::set_hidden` — Hide `edges` (`hidden`) or show them. Hiding a soft edge makes it
 - fn `Body::alloc_smooth_group` — Allocate a fresh smooth-group number.

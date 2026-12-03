@@ -648,8 +648,10 @@ fn extrude_sheet(
     base.holes = base_loops[1..].to_vec();
     let mut all = vec![cap, base];
     all.extend(specs);
+    let groups: Vec<Option<u32>> = all.iter().map(|s| s.smooth_group).collect();
     let verts = work.vertex_map();
     let ids = work.rebuild(verts, all)?;
+    work.soften_spec_groups(&ids[2..], &groups[2..]);
     let created = ids[1..].iter().map(|f| (*f, Some(face))).collect();
     Ok((
         PushPullMode::Extrude,
@@ -803,8 +805,10 @@ fn prism(
     let side_start = specs.len() + 1;
     specs.push(cap);
     specs.extend(sides);
+    let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
     let verts = work.vertex_map();
     let ids = work.rebuild(verts, specs)?;
+    work.soften_spec_groups(&ids[side_start..], &groups[side_start..]);
     if heal {
         // A merged side pushed below an old corner of its neighbour leaves
         // that corner as a spike tip (e.g. half of a split top pushed down):

@@ -45,6 +45,9 @@ pub struct FaceSpec {
     pub holes: Vec<Vec<VertexId>>,
     /// `None` = plane through the outer loop.
     pub surface: Option<Surface>,
+    /// Not kept by `rebuild`: groups follow the soft edges, and a face with no
+    /// soft edge has none (a one-facet arc side too). A producer that makes
+    /// soft edges passes these to [`Body::soften_spec_groups`].
     pub smooth_group: Option<u32>,
 }
 
@@ -115,9 +118,11 @@ impl From<BodyFile> for Body {
             next_id: f.next_id,
         };
         // Groups are derived from soft edges, so an empty set with grouped
-        // faces is a body written before soft edges were stored.
+        // faces is a body written before soft edges were stored (interop's
+        // 12 → 13 migration gives the same set). Its group numbers stay as
+        // written until the next rebuild.
         if b.soft_edges.is_empty() {
-            b.soft_edges = b.same_group_edges(|_| true);
+            b.soft_edges = b.same_group_edges();
         }
         b
     }
@@ -183,7 +188,9 @@ impl Body {
 
     /// Replace all faces. Vertices not referenced by any face are dropped.
     /// Edge, half-edge and loop ids are reused where the same vertex pair /
-    /// face loop existed before, so ids stay stable across edits.
+    /// face loop existed before, so ids stay stable across edits. A kept edge
+    /// keeps its soft or hidden flag; a new edge is neither; smooth groups are
+    /// then derived from the soft edges (ADR 0030 amendment 4 §2).
     pub fn rebuild(
         &mut self,
         vertices: BTreeMap<VertexId, Vertex>,
@@ -337,25 +344,10 @@ impl Body {
             .into_iter()
             .filter(|(_, c)| c.edges.iter().all(|e| nb.edges.contains_key(e)))
             .collect();
-        // A kept edge id keeps its flag. An edge between two faces given one
-        // smooth group (fold, extrude, a sweep's curved part) is soft, unless
-        // it was already there, hard, between two faces of one group (made
-        // hard by `set_soft` while the faces stay joined elsewhere).
-        let old_soft = std::mem::take(&mut self.soft_edges);
-        let old: &Body = self;
-        let hard_in_group = |e: EdgeId| {
-            !old_soft.contains(&e)
-                && old.edge_faces_pair(e).is_some_and(|(a, b)| {
-                    let g = |f: FaceId| old.faces.get(&f).and_then(|f| f.smooth_group);
-                    g(a).is_some() && g(a) == g(b)
-                })
-        };
-        let mut soft = nb.same_group_edges(|e| !hard_in_group(e));
-        soft.extend(
-            old_soft
-                .into_iter()
-                .filter(|e| nb.edge_faces_pair(*e).is_some()),
-        );
+        let soft: BTreeSet<EdgeId> = std::mem::take(&mut self.soft_edges)
+            .into_iter()
+            .filter(|e| nb.edge_faces_pair(*e).is_some())
+            .collect();
         nb.hidden_edges = std::mem::take(&mut self.hidden_edges)
             .into_iter()
             .filter(|e| nb.edges.contains_key(e) && !soft.contains(e))
@@ -566,13 +558,12 @@ impl Body {
         }
     }
 
-    /// Edges passing `keep` whose two faces share a smooth group.
-    fn same_group_edges(&self, keep: impl Fn(EdgeId) -> bool) -> BTreeSet<EdgeId> {
+    /// Edges whose two faces share a smooth group.
+    fn same_group_edges(&self) -> BTreeSet<EdgeId> {
         let group = |f: FaceId| self.faces.get(&f).and_then(|f| f.smooth_group);
         self.edges
             .keys()
             .copied()
-            .filter(|e| keep(*e))
             .filter(|e| {
                 self.edge_faces_pair(*e)
                     .is_some_and(|(a, b)| group(a).is_some() && group(a) == group(b))
@@ -616,6 +607,34 @@ impl Body {
                 face.smooth_group = g;
             }
         }
+    }
+
+    /// Make soft every edge between two of `faces` whose `groups` entries
+    /// (same order) are one smooth group: what fold, extrude and sweep call
+    /// after `rebuild` for the faces they made.
+    pub fn soften_spec_groups(&mut self, faces: &[FaceId], groups: &[Option<u32>]) {
+        let of: BTreeMap<FaceId, u32> = faces
+            .iter()
+            .zip(groups)
+            .filter_map(|(f, g)| g.map(|g| (*f, g)))
+            .collect();
+        let add: Vec<EdgeId> = self
+            .edges
+            .keys()
+            .copied()
+            .filter(|e| {
+                self.edge_faces_pair(*e)
+                    .is_some_and(|(a, b)| of.get(&a).is_some_and(|g| of.get(&b) == Some(g)))
+            })
+            .collect();
+        if add.is_empty() {
+            return;
+        }
+        for e in add {
+            self.hidden_edges.remove(&e);
+            self.soft_edges.insert(e);
+        }
+        self.derive_smooth_groups();
     }
 
     /// Make `edges` soft (`soft`) or hard. Softening a hidden edge shows it.

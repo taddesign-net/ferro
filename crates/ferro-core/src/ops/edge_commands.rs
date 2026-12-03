@@ -84,7 +84,7 @@ impl Command for SoftenEdges {
         check_edges(&body, self.element, &self.edges)?;
         let still = body.set_soft(&self.edges, self.soft).map_err(|e| match e {
             TopoError::NotClosed => {
-                CommandError::new(INVALID, "a soft edge needs a different face on each side")
+                CommandError::new(INVALID, "an edge has a face on one side only; a soft edge needs a different face on each side")
                     .on(self.element)
             }
             e => CommandError::from(e).on(self.element),
