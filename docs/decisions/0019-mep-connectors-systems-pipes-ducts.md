@@ -821,8 +821,9 @@ end, as `connect_mep` does. Brain approved the inline split:
   connector. Everything happens in one transaction.
 - A flex curve target, or a connector point off the axis, fails with
   `ferro.mep.cannot_connect`, and nothing changes.
-- A single connector on the body is refused (taps and branches are
-  outside this amendment), as in spec 04.
+- A single connector on the body (no target connector) is refused with
+  `ferro.mep.cannot_connect`, because an inline split needs two; taps and
+  branches are outside this amendment. Spec 04 says the same.
 - No new term, key, code or format.
 
 ## Amendment 7 (2026-12-03, M7-14.25 fitting families hosted by a work plane)
