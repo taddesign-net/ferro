@@ -1,218 +1,53 @@
 {
  "steps": [
-  {
-   "do": "open",
-   "path": "fixtures/house.fro"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "double_click",
-   "at": [
-    780,
-    640
-   ]
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "click_registry",
-   "id": "edit:type"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "type",
-   "selection_count": 1
-  },
-  {
-   "do": "click_registry",
-   "id": "rectangle"
-  },
-  {
-   "do": "click",
-   "at": [
-    740,
-    600
-   ]
-  },
-  {
-   "do": "click",
-   "at": [
-    810,
-    650
-   ]
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "form",
-   "undo_label": "Rectangle"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "tool_active": "modify",
-   "edit_state": "form"
-  },
-  {
-   "do": "screenshot",
-   "name": "01-floor-rectangle"
-  },
-  {
-   "do": "click_registry",
-   "id": "push_pull"
-  },
-  {
-   "do": "click",
-   "at": [
-    775,
-    625
-   ]
-  },
-  {
-   "do": "move",
-   "at": [
-    775,
-    580
-   ]
-  },
-  {
-   "do": "text",
-   "text": "400\n"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "form",
-   "undo_label": "Push/Pull"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "tool_active": "modify",
-   "edit_state": "form"
-  },
-  {
-   "do": "screenshot",
-   "name": "02-floor-pushed"
-  },
-  {
-   "do": "text",
-   "text": "FE"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "none",
-   "undo_label": "Edit Floors #8"
-  },
-  {
-   "do": "screenshot",
-   "name": "03-floor-finished"
-  },
-  {
-   "do": "double_click",
-   "at": [
-    845,
-    440
-   ]
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "screenshot",
-   "name": "04a-door-asks-before-editing-freely"
-  },
-  {
-   "do": "click",
-   "at": {
-    "drawn": "family_edit:continue"
-   }
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "element",
-   "selection_count": 1
-  },
-  {
-   "do": "click_registry",
-   "id": "prop:height"
-  },
-  {
-   "do": "wait_frames",
-   "n": 3
-  },
-  {
-   "do": "key",
-   "name": "a",
-   "mods": [
-    "cmd"
-   ]
-  },
-  {
-   "do": "text",
-   "text": "2400\n"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "element",
-   "undo_label": "Set opening"
-  },
-  {
-   "do": "screenshot",
-   "name": "04-door-taller"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "none"
-  },
-  {
-   "do": "screenshot",
-   "name": "05-door-cancelled"
-  },
-  {
-   "do": "assert",
-   "no_panic": true
-  },
-  {
-   "do": "quit"
-  }
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "double_click", "at": [780, 640]},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "edit:type"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "type", "selection_count": 1},
+  {"do": "click_registry", "id": "rectangle"},
+  {"do": "click", "at": [740, 600]},
+  {"do": "click", "at": [810, 650]},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "form", "undo_label": "Rectangle"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "tool_active": "modify", "edit_state": "form"},
+  {"do": "screenshot", "name": "01-floor-rectangle"},
+  {"do": "click_registry", "id": "push_pull"},
+  {"do": "click", "at": [775, 625]},
+  {"do": "move", "at": [775, 580]},
+  {"do": "text", "text": "400\n"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "form", "undo_label": "Push/Pull"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "tool_active": "modify", "edit_state": "form"},
+  {"do": "screenshot", "name": "02-floor-pushed"},
+  {"do": "text", "text": "FE"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "none", "undo_label": "Edit Floors #8"},
+  {"do": "screenshot", "name": "03-floor-finished"},
+  {"do": "double_click", "at": [845, 440]},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "04a-door-asks-before-editing-freely"},
+  {"do": "click", "at": {"drawn": "family_edit:continue"}},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "element", "selection_count": 1},
+  {"do": "click_registry", "id": "prop:height"},
+  {"do": "wait_frames", "n": 3},
+  {"do": "key", "name": "a", "mods": ["cmd"]},
+  {"do": "text", "text": "2400\n"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "element", "undo_label": "Set geometry source"},
+  {"do": "screenshot", "name": "04-direct-door-height-refused"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "none"},
+  {"do": "screenshot", "name": "05-door-cancelled"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
  ]
 }

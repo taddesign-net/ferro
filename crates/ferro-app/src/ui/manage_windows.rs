@@ -379,6 +379,13 @@ impl FerroApp {
                                     egui::TextEdit::singleline(buf)
                                         .hint_text(if field == 0 { "" } else { DATE_HINT }),
                                 );
+                                let field_name = ["name", "start", "end"][field as usize];
+                                crate::ui::drawn::note(
+                                    ui,
+                                    &format!("phases:{}:{field_name}", i + 1),
+                                    field_name,
+                                    r.rect,
+                                );
                                 if cut && !r.has_focus() {
                                     r = r.on_hover_text(current.as_str());
                                 }
@@ -394,33 +401,34 @@ impl FerroApp {
                                     self.manage.phase_edits.insert((*id, field), current);
                                 }
                             }
+                            let row = i + 1;
+                            let noted = |ui: &egui::Ui, r: egui::Response, what: &str, label: &str| {
+                                crate::ui::drawn::note(ui, &format!("phases:{row}:{what}"), label, r.rect);
+                                r
+                            };
                             ui.horizontal(|ui| {
-                                if ui
-                                    .add_enabled(i > 0, egui::Button::new("Up").small())
-                                    .on_hover_text("Move earlier")
-                                    .clicked()
-                                {
+                                let r = ui.add_enabled(i > 0, egui::Button::new("Up").small());
+                                if noted(ui, r, "up", "Up").on_hover_text("Move earlier").clicked() {
                                     run.extend(cmd("set_phase", json!({"phase": id, "position": i - 1})));
                                 }
-                                if ui
-                                    .add_enabled(i + 1 < n, egui::Button::new("Down").small())
-                                    .on_hover_text("Move later")
-                                    .clicked()
-                                {
+                                let r = ui.add_enabled(i + 1 < n, egui::Button::new("Down").small());
+                                if noted(ui, r, "down", "Down").on_hover_text("Move later").clicked() {
                                     run.extend(cmd("set_phase", json!({"phase": id, "position": i + 1})));
                                 }
                             });
                             ui.horizontal(|ui| {
-                                if ui
-                                    .small_button("Delete")
+                                let r = ui.small_button("Delete");
+                                if noted(ui, r, "delete", "Delete")
                                     .on_hover_text("Delete the phase (refused while elements use it: merge instead)")
                                     .clicked()
                                 {
                                     run.extend(cmd("delete_phase", json!({ "phase": id })));
                                 }
                                 if i > 0
-                                    && ui
-                                        .small_button("Merge back")
+                                    && {
+                                        let r = ui.small_button("Merge back");
+                                        noted(ui, r, "merge_back", "Merge back")
+                                    }
                                         .on_hover_text("Delete it; its elements and views use the phase before")
                                         .clicked()
                                 {
@@ -430,8 +438,10 @@ impl FerroApp {
                                     ));
                                 }
                                 if i + 1 < n
-                                    && ui
-                                        .small_button("Merge on")
+                                    && {
+                                        let r = ui.small_button("Merge on");
+                                        noted(ui, r, "merge_on", "Merge on")
+                                    }
                                         .on_hover_text("Delete it; its elements and views use the phase after")
                                         .clicked()
                                 {
@@ -446,16 +456,16 @@ impl FerroApp {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.add(
+                    let r = ui.add(
                         egui::TextEdit::singleline(&mut self.manage.new_phase)
                             .hint_text("New phase name")
                             .desired_width(200.0),
                     );
+                    crate::ui::drawn::note(ui, "phases:new", "New phase name", r.rect);
                     let name = self.manage.new_phase.trim().to_string();
-                    if ui
-                        .add_enabled(!name.is_empty(), egui::Button::new("Add phase"))
-                        .clicked()
-                    {
+                    let r = ui.add_enabled(!name.is_empty(), egui::Button::new("Add phase"));
+                    crate::ui::drawn::note(ui, "phases:add", "Add phase", r.rect);
+                    if r.clicked() {
                         run.extend(cmd("create_phase", json!({ "name": name })));
                         self.manage.new_phase.clear();
                     }
@@ -528,11 +538,12 @@ impl FerroApp {
                     .num_columns(2)
                     .show(ui, |ui| {
                         ui.label("Key");
-                        ui.add(
+                        let r = ui.add(
                             egui::TextEdit::singleline(&mut draft.key)
                                 .hint_text("company.topic.name")
                                 .desired_width(220.0),
                         );
+                        crate::ui::drawn::note(ui, "parameters:key", "Key", r.rect);
                         ui.end_row();
                         ui.label("Data type");
                         data_type_combo(ui, "new", &mut draft.data_type);
@@ -548,10 +559,9 @@ impl FerroApp {
                         ui.end_row();
                     });
                 let key = draft.key.trim().to_string();
-                if ui
-                    .add_enabled(!key.is_empty(), egui::Button::new("Add parameter"))
-                    .clicked()
-                {
+                let r = ui.add_enabled(!key.is_empty(), egui::Button::new("Add parameter"));
+                crate::ui::drawn::note(ui, "parameters:add", "Add parameter", r.rect);
+                if r.clicked() {
                     run.extend(cmd(
                         "set_parameter_definition",
                         json!({"key": key, "data_type": draft.data_type, "group": draft.group,
@@ -660,8 +670,9 @@ impl FerroApp {
                                     .weak(),
                                 );
                                 let again = loaded.contains(&it.package.family.uid);
-                                if ui
-                                    .button(if again { "Reload" } else { "Load" })
+                                let r = ui.button(if again { "Reload" } else { "Load" });
+                                crate::ui::drawn::note(ui, &format!("load_family:{}", it.name), &it.name, r.rect);
+                                if r
                                     .on_hover_text(if again {
                                         "Reload: new parameters and types arrive, the project's type values stay"
                                     } else {
@@ -733,10 +744,10 @@ impl FerroApp {
                 }
                 for c in &present {
                     let mut on = d.chosen.contains(c);
-                    if ui
-                        .checkbox(&mut on, crate::ui::category_label(*c))
-                        .changed()
-                    {
+                    let label = crate::ui::category_label(*c);
+                    let r = ui.checkbox(&mut on, label.as_str());
+                    crate::ui::drawn::note(ui, &format!("tag_all:{label}"), &label, r.rect);
+                    if r.changed() {
                         if on {
                             d.chosen.insert(*c);
                         } else {
@@ -746,10 +757,9 @@ impl FerroApp {
                 }
                 ui.checkbox(&mut d.leader, "Leader");
                 ui.horizontal(|ui| {
-                    if ui
-                        .add_enabled(!d.chosen.is_empty(), egui::Button::new("Tag"))
-                        .clicked()
-                    {
+                    let r = ui.add_enabled(!d.chosen.is_empty(), egui::Button::new("Tag"));
+                    crate::ui::drawn::note(ui, "tag_all:tag", "Tag", r.rect);
+                    if r.clicked() {
                         go = true;
                     }
                     if ui.button("Cancel").clicked() {

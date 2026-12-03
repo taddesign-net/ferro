@@ -1,179 +1,45 @@
 {
  "steps": [
-  {
-   "do": "open",
-   "path": "fixtures/house.fro"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "double_click",
-   "at": [
-    845,
-    440
-   ]
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "screenshot",
-   "name": "00-door-asks-before-editing-freely"
-  },
-  {
-   "do": "click",
-   "at": {
-    "drawn": "family_edit:continue"
-   }
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "element",
-   "selection_count": 1
-  },
-  {
-   "do": "screenshot",
-   "name": "01-door-element-editing"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "none",
-   "undo_label": ""
-  },
-  {
-   "do": "double_click",
-   "at": [
-    780,
-    640
-   ]
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "click_registry",
-   "id": "edit:type"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "type",
-   "selection_count": 1
-  },
-  {
-   "do": "screenshot",
-   "name": "02-floor-editing"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "none"
-  },
-  {
-   "do": "double_click",
-   "at": [
-    620,
-    405
-   ]
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "form"
-  },
-  {
-   "do": "screenshot",
-   "name": "03-form-editing"
-  },
-  {
-   "do": "click_registry",
-   "id": "push_pull"
-  },
-  {
-   "do": "click",
-   "at": [
-    620,
-    405
-   ]
-  },
-  {
-   "do": "move",
-   "at": [
-    620,
-    380
-   ]
-  },
-  {
-   "do": "text",
-   "text": "500\n"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "screenshot",
-   "name": "04-form-pushed"
-  },
-  {
-   "do": "assert",
-   "edit_state": "form",
-   "undo_label": "Push/Pull"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "tool_active": "modify",
-   "edit_state": "form"
-  },
-  {
-   "do": "key",
-   "name": "Escape"
-  },
-  {
-   "do": "wait_idle"
-  },
-  {
-   "do": "assert",
-   "edit_state": "none",
-   "undo_label": ""
-  },
-  {
-   "do": "screenshot",
-   "name": "05-form-cancelled"
-  },
-  {
-   "do": "assert",
-   "no_panic": true
-  },
-  {
-   "do": "quit"
-  }
+  {"do": "open", "path": "fixtures/house.fro"},
+  {"do": "wait_idle"},
+  {"do": "double_click", "at": [845, 440]},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "00-door-asks-before-editing-freely"},
+  {"do": "click", "at": {"drawn": "family_edit:continue"}},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "element", "selection_count": 1},
+  {"do": "screenshot", "name": "01-door-element-editing"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "none", "undo_label": ""},
+  {"do": "double_click", "at": [780, 640]},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "edit:type"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "type", "selection_count": 1},
+  {"do": "screenshot", "name": "02-floor-editing"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "none"},
+  {"do": "double_click", "at": [620, 405]},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "form"},
+  {"do": "screenshot", "name": "03-form-editing"},
+  {"do": "click_registry", "id": "push_pull"},
+  {"do": "click", "at": [620, 405]},
+  {"do": "move", "at": [620, 380]},
+  {"do": "text", "text": "500\n"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "04-form-pushed"},
+  {"do": "assert", "edit_state": "form", "undo_label": "Push/Pull"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "tool_active": "modify", "edit_state": "form"},
+  {"do": "key", "name": "Escape"},
+  {"do": "wait_idle"},
+  {"do": "assert", "edit_state": "none", "undo_label": ""},
+  {"do": "screenshot", "name": "05-form-cancelled"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
  ]
 }
