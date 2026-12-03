@@ -147,6 +147,8 @@ pub struct SceneCache {
     /// out of every view and of picking. App state, set by the Worksets
     /// dialog.
     pub closed_worksets: HashSet<ElementId>,
+    /// Glyph atlas key last sent to the renderer for scene text.
+    pub text_atlas: Option<u64>,
     /// Elements being edited: tinted more strongly than the selection (ADR 0010 §8).
     pub emphasis: HashSet<ElementId>,
 }

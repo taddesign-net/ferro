@@ -414,6 +414,8 @@ Offscreen wgpu renderer for the viewport (D-48). Draws into its own colour (4× 
 
 - const `COLOR_FORMAT`
 - struct `Vertex`
+- struct `TextVertex` — A vertex of scene text: position (camera-relative mm), glyph atlas
+- struct `GlyphAtlas` — The glyph atlas scene text samples: size in texels and RGBA8 pixels
 - struct `FrameData` — Geometry for one frame. `scene_*` change rarely (keyed by `scene_version`);
 - struct `Renderer`
 - fn `Renderer::new`
@@ -976,7 +978,7 @@ The AI Console conversation: message bubbles (the user's on the right, Ferro AI'
 
 ### `ferro_app::ui::annotation_overlay`
 
-Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper-basis sizes (text, arrowheads, ticks, tag frames) are paper mm × the view's scale in parallel views (plan, section, parallel 3D) and a constant screen size in perspective (1 paper mm = 1 mm on screen at 100 % UI scale; ADR 0021 §3); model text scales with the camera; `plane` facing text is rotated to its projected baseline.
+Annotation overlay (ADR 0016 §8, wave 1): text notes, dimensions and tags drawn with the egui painter after the 3D pass and before edit handles, always on top. Paper-basis sizes (text, arrowheads, ticks, tag frames) are paper mm × the view's scale in parallel views (plan, section, parallel 3D) and a constant screen size in perspective (1 paper mm = 1 mm on screen at 100 % UI scale; ADR 0021 §3); model text scales with the camera. `plane` facing `model` text is scene text, painted on its plane in the 3D pass (viewport `scene_text`); `plane` facing paper text is rotated to its projected baseline.
 
 - const `POINTS_PER_MM` — Screen points per paper millimetre at 100 % UI scale (96 dpi).
 - fn `install_fonts` — Register the bundled faces, each as its own font family (once per
@@ -1456,6 +1458,9 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - fn `OverlayHit::distance` — Screen distance (points) from `p` to it; 0 inside a bubble or box.
 - fn `OverlayHit::in_selection_rect` — Window (fully inside `r`) or crossing (touching `r`) selection.
 - fn `overlay_pick` — The overlay element nearest to `p` within the pick distance; the last
+- struct `SceneText` — Scene text of one frame: glyph quads (model mm, atlas uv, colour), the
+- fn `frame_outline` — The closed outline (block points) of tag frame `frame` around a block at
+- fn `plane_point` — The model point of text-block point (`u`, `v`) (points, `v` down) on a
 
 ### `ferro_app::ui::visibility_graphics`
 
@@ -4222,6 +4227,7 @@ Annotation draw records (ADR 0016 §8): what a renderer needs to draw a text not
 - fn `annotation_records` — Records of every annotation element of `doc`, ordered by id.
 - fn `annotation_record` — The record of one element, or `None` when it is not annotation.
 - const `DEFAULT_VIEW_SCALE` — Scale a view without a `View` element (the default 3D view) draws at:
+- fn `is_scene_text` — Whether `r`'s text is scene text (ADR 0016 §8 wave 2): `plane` facing
 - fn `paper_scale` — Model mm per paper mm for paper-basis annotation in a view (ADR 0021
 
 ### `ferro_scene::color`

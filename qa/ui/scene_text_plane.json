@@ -1,0 +1,117 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/scene_text.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "00-top-and-front-painted-back-hidden"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "annotation:FRONT"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "selection_count": 1
+  },
+  {
+   "do": "screenshot",
+   "name": "01-front-selected"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:compass:e"
+  },
+  {
+   "do": "wait_frames",
+   "n": 40
+  },
+  {
+   "do": "screenshot",
+   "name": "02a-from-east-framed-tag"
+  },
+  {
+   "do": "click_registry",
+   "id": "view_cube:compass:n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 40
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "02-from-north-back-text-shows"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

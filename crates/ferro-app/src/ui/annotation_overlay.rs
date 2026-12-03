@@ -4,8 +4,9 @@
 //! frames) are paper mm × the view's scale in parallel views (plan,
 //! section, parallel 3D) and a constant screen size in perspective (1 paper
 //! mm = 1 mm on screen at 100 % UI scale; ADR 0021 §3); model text scales
-//! with the camera; `plane` facing text is rotated to its projected
-//! baseline.
+//! with the camera. `plane` facing `model` text is scene text, painted on
+//! its plane in the 3D pass (viewport `scene_text`); `plane` facing paper
+//! text is rotated to its projected baseline.
 //!
 //! The bundled Noto Sans faces (regular, bold, italic, bold italic; SIL Open
 //! Font License, `assets/fonts/OFL.txt`) are registered on first use. Every
@@ -312,6 +313,10 @@ impl FerroApp {
                 draw_mark(&painter, &fc, m.at, m.dir, m.kind, stroke, k(m.at));
             }
             for t in &r.texts {
+                // Drawn on its plane in the 3D pass (viewport `scene_text`).
+                if ferro_scene::annotation::is_scene_text(r) {
+                    continue;
+                }
                 let Some(size) = screen_height(&fc, r.basis, r.height, t.anchor, right, paper)
                 else {
                     continue;
