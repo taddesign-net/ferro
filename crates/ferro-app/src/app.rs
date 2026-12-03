@@ -690,7 +690,8 @@ impl FerroApp {
 
     pub(crate) fn run(&mut self, cmd: AnyCommand) -> bool {
         let method = self.tool.method().map(|m| m.key);
-        let label = history::tool_step_label(cmd.name(), self.tool.kind, method);
+        let label = history::tool_step_label(cmd.name(), self.tool.kind, method)
+            .or_else(|| history::command_step_label(&cmd));
         self.run_as(cmd, label)
     }
 
