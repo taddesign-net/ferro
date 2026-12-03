@@ -1505,7 +1505,9 @@ impl FerroApp {
                 }
                 RowValue::Bool => {
                     let mut on = row.value.as_bool().unwrap_or(false);
-                    ui.checkbox(&mut on, "").changed().then(|| json!(on))
+                    let r = ui.checkbox(&mut on, "");
+                    note(ui, &r);
+                    r.changed().then(|| json!(on))
                 }
                 RowValue::Choice(names) => {
                     let current = row.value.as_str().unwrap_or_default().to_string();
