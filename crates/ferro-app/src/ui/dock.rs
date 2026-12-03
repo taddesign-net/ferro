@@ -312,7 +312,10 @@ impl TabViewer for Viewer<'_> {
             | DockPanel::Library => {
                 let dim = super::options_bar::dim_now(app);
                 app.dimmed.panels = dim;
-                ui.add_enabled_ui(!dim, |ui| match tab {
+                // Picking another family while the Component tool is armed re-arms it.
+                let live = *tab == DockPanel::Library
+                    && app.tool.kind == crate::tools::ToolKind::FamilyPlace;
+                ui.add_enabled_ui(!dim || live, |ui| match tab {
                     // Revit's palette always shows its scroll bar: a short dock
                     // never looks cut off.
                     DockPanel::Properties => {

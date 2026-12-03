@@ -681,6 +681,13 @@ Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance o
 - fn `FamilyEditWarning::of` — The warning for editing `instance`, or `None` when it is not an
 - fn `FamilyEditWarning::count_text` — "3 instances of Basic Door will change" ("1 instance" for one).
 
+### `ferro_app::tools::family_place`
+
+Component tool (ADR 0013 §12, families README *Place and draw UX*): place the armed family type with the free grammar. Host and level come from what is under the cursor; Space rotates 90°, a typed angle sets the rotation, a typed width picks or creates the type of that width.
+
+- fn `armed_type` — The type the tool places: the armed one, else the first loaded family
+- fn `rotate_quarter` — Space while placing (Revit): the rotation turns 90° counter-clockwise.
+
 ### `ferro_app::tools::geometry`
 
 Pure geometry helpers of the drawing tools (mm, radians).
@@ -1068,7 +1075,7 @@ Vector icons for the Ribbon and the Tool Strip, drawn with egui shapes (no image
 
 ### `ferro_app::ui::library_panel`
 
-The Library dock panel (ADR 0013 §12): the family library by category, family and type, with search, previews and *Update available*. A click loads the family unless the project has it, then starts placement through [`FerroApp::start_family_placement`].
+The Library dock panel (ADR 0013 §12): the family library by category, family and type, with search, previews and *Update available*. A click loads the family unless the project has it, then arms the Component tool with the chosen type.
 
 - struct `LibraryPanel` — The panel's scanned index, filters and thumbnail cache.
 - fn `LibraryPanel::refresh` — Forget the index and thumbnails; the next show scans again.

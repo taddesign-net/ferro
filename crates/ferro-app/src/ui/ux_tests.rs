@@ -2931,41 +2931,22 @@ fn ux_riser_end_grip_moves_along_the_riser() {
 }
 
 /// Library panel click (ADR 0013 §12): the first click loads the family
-/// (one step); a wall-hosted family needs a wall, and with one a click
-/// places one instance in it, selected; later clicks reuse the project's
-/// family without loading it again.
+/// (one step) and arms the Component tool with its type, placing nothing
+/// yet; a later click reuses the project's family without loading again,
+/// and a type chip arms that type.
 #[test]
 #[ignore]
 fn ux_library_click_loads_then_places() {
+    use crate::tools::ToolKind;
     let mut h = Harness::new("libplace");
     let id = "standard/doors/basic_door";
-    let count = |h: &Harness| {
+    let instances = |h: &Harness| {
         h.app
             .doc()
             .elements()
             .filter(|e| e.as_family_instance().is_some())
             .count()
     };
-    h.app.place_from_library(id, None);
-    h.frames(1);
-    assert_eq!(count(&h), 0, "no wall: nothing placed");
-    assert_eq!(
-        h.app.session.undo_name(),
-        Some("load_family"),
-        "the click loads the family"
-    );
-    assert!(h.run(
-        "create_wall",
-        json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000})
-    ));
-    h.app.place_from_library(id, None);
-    h.frames(1);
-    assert_eq!(count(&h), 1);
-    assert_eq!(h.app.session.undo_name(), Some("place_family_instance"));
-    let placed: Vec<_> = h.app.selection.iter().copied().collect();
-    assert_eq!(placed.len(), 1);
-    let inst = h.app.doc().get(placed[0]).expect("placed");
-    assert!(inst.host_id.is_some(), "hosted by the wall");
     let families = |h: &Harness| {
         h.app
             .doc()
@@ -2973,26 +2954,35 @@ fn ux_library_click_loads_then_places() {
             .filter(|e| e.as_family().is_some())
             .count()
     };
+    h.app.place_from_library(id, None);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("load_family"));
+    assert_eq!(h.app.tool.kind, ToolKind::FamilyPlace);
+    let t = h.app.tool.opts.family_type.expect("armed with a type");
+    assert!(h
+        .app
+        .doc()
+        .get(t)
+        .is_some_and(|e| e.as_family_type().is_some()));
+    assert_eq!(instances(&h), 0, "arming places nothing");
+    h.app.set_tool(ToolKind::Select);
     let before = families(&h);
     h.app.place_from_library(id, None);
     h.frames(1);
     assert_eq!(families(&h), before, "the project's family is reused");
-    assert_ne!(
+    assert_eq!(
         h.app.session.undo_name(),
         Some("load_family"),
-        "no second load"
+        "no new step"
     );
-    while count(&h) > 1 {
-        h.app.session.undo().expect("undo");
-    }
-    h.app.session.undo().expect("undo");
-    assert_eq!(count(&h), 0, "placing is one undo step");
-    assert_eq!(h.app.session.undo_name(), Some("create_wall"));
+    assert_eq!(h.app.tool.kind, ToolKind::FamilyPlace);
+    assert_eq!(h.app.tool.opts.family_type, Some(t));
 }
 
 /// Library *Update available* (ADR 0013 §12): a user-library Basic Door
 /// with a higher `version` overrides the bundled one; with the bundled
-/// version in the project the row shows the badge, placing never reloads,
+/// version in the project the row shows the badge, arming the Component
+/// tool never reloads,
 /// and only the badge's reload brings the library version in.
 #[test]
 #[ignore]
@@ -3048,8 +3038,13 @@ fn ux_library_update_available_reloads_only_on_click() {
     ));
     h.app.place_from_library(&row.id, None);
     h.frames(1);
-    assert_eq!(h.app.session.undo_name(), Some("place_family_instance"));
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_wall"),
+        "arming adds no step"
+    );
     assert!(door(&mut h).update_available, "placing never reloads");
+    h.app.set_tool(crate::tools::ToolKind::Select);
     assert!(h.app.load_library_family(&row.id));
     let row = door(&mut h);
     assert_eq!(row.project_version.map(u64::from), Some(bundled + 1));

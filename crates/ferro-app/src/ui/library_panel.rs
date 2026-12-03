@@ -1,13 +1,13 @@
 //! The Library dock panel (ADR 0013 §12): the family library by category,
 //! family and type, with search, previews and *Update available*. A click
-//! loads the family unless the project has it, then starts placement
-//! through [`FerroApp::start_family_placement`].
+//! loads the family unless the project has it, then arms the Component
+//! tool with the chosen type.
 
 use crate::app::FerroApp;
 use base64::Engine as _;
 use eframe::egui::{self, Pos2, RichText, Stroke, Vec2};
 use ferro_core::model::family::{FamilyHost, FamilyPackage};
-use ferro_core::model::{Category, Document, ElementBody};
+use ferro_core::model::{Category, Document};
 use ferro_core::{AnyCommand, ElementId};
 use ferro_io::{LibraryFamily, LibraryIndex, LibraryQuery};
 use serde_json::json;
@@ -386,81 +386,10 @@ impl FerroApp {
         self.start_family_placement(t);
     }
 
-    /// Start placing instances of `family_type`. The family placement tool
-    /// (M7-7.3.13.1) takes over here; until then one instance is placed in
-    /// the first wall on the active level, else any wall (wall-hosted), or at the active
-    /// level's origin, and selected so it can be moved.
+    /// Start placing instances of `family_type` with the Component tool
+    /// (one `place_family_instance` per click until Esc).
     pub(crate) fn start_family_placement(&mut self, family_type: ElementId) {
-        let doc = self.session.doc();
-        let Some(fam) = doc
-            .get(family_type)
-            .and_then(|t| ferro_core::model::family_type::family_of(doc, t))
-            .and_then(|f| doc.get(f))
-        else {
-            return;
-        };
-        let Some((name, host)) = fam
-            .as_family()
-            .map(|f| (f.family.name.clone(), f.family.host))
-        else {
-            return;
-        };
-        let level = self.active_level;
-        let (point, host_arg) = match host {
-            FamilyHost::Wall => {
-                let mid = |on_level: bool| {
-                    doc.elements().find_map(|w| {
-                        let wl = w.as_wall().filter(|_| !on_level || w.level_id == level)?;
-                        let lay = ferro_core::model::generate::wall_layout(doc, w, wl).ok()?;
-                        let (s, d, _) = lay.frame()?;
-                        Some((w.id, s + d * (lay.length() * 0.5)))
-                    })
-                };
-                let wall = mid(true).or_else(|| mid(false));
-                let Some((w, m)) = wall else {
-                    self.say(format!("{name} goes in a wall: draw a wall first"), true);
-                    return;
-                };
-                ([m.x, m.y, 0.0], Some(json!({ "element": w })))
-            }
-            FamilyHost::Level | FamilyHost::WorkPlane => ([0.0, 0.0, 0.0], None),
-            other => {
-                self.say(
-                    format!(
-                        "{name} is hosted by {}: pick the host with the placement tool",
-                        host_label(other)
-                    ),
-                    true,
-                );
-                return;
-            }
-        };
-        let mut args = json!({ "type": family_type, "point": point });
-        if let Some(h) = host_arg {
-            args["host"] = h;
-        } else if let Some(l) = level {
-            args["level"] = json!(l);
-        }
-        let Ok(cmd) = AnyCommand::from_tool("place_family_instance", &args) else {
-            return;
-        };
-        let before: std::collections::HashSet<ElementId> =
-            self.session.doc().elements().map(|e| e.id).collect();
-        if !self.run(cmd) {
-            return;
-        }
-        let placed: Vec<ElementId> = self
-            .session
-            .doc()
-            .elements()
-            .filter(|e| !before.contains(&e.id) && matches!(e.body, ElementBody::FamilyInstance(_)))
-            .map(|e| e.id)
-            .collect();
-        if !placed.is_empty() {
-            self.selection.clear();
-            self.selection.extend(placed);
-            self.say(format!("Placed {name}: move it where you want it"), false);
-        }
+        self.place_family_type(family_type);
     }
 }
 
