@@ -718,7 +718,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - plan (families, 2026-12-03): Fixed, Casement and Sliding Window from a generator, plus the plan's catalog sizes as types on Basic Window (version 4); coarse / medium / fine; flex all in tests; compiled in
       - accept: as M7-7.12.3, and the default sill is 900
       - status (families audit, 2026-12-03): PARTIAL, one family: Basic Window (sill = `ferro.family.offset` default 900, as the accept asks; frame and glass M7-7.12.13, handle M7-7.12.16), one type 1200 × 1200; no starter set
-    - [x] M7-7.12.5 Furniture starter set (M7-7.3.6 done) @families · branch `m7/families-furniture` (base `m7/families-door-window-sets` c8f21b7) · done 5e72cef; `scripts/ferro-check` (full) pending, held for disk · verify: bim-model (HQ 2026-12-03)
+    - [x] M7-7.12.5 Furniture starter set (M7-7.3.6 done) @families · branch `m7/families-furniture` (base `m7/families-door-window-sets` c8f21b7) · done 5e72cef; `scripts/ferro-check` (full) passed at 5e72cef ("all checks passed (5e72cef)", exit 0); ready for integration · verify: bim-model (HQ 2026-12-03)
       - plan (families, 2026-12-03): generator `scripts/gen_furniture.py`; six level-hosted families (bed, sofa, dining table, desk, wardrobe, bookcase), nominal sizes from the plan (labelled *nominal*), coarse / medium / fine; flex and place-on-floor tests; compiled in
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
       - status (families audit, 2026-12-03): NOT STARTED
