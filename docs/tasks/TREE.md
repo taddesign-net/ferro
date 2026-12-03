@@ -702,6 +702,9 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - rule (HQ 2026-12-03): no standards claim without the source text; types and their descriptions say *nominal*, and no family's `standards` names TCVN here
       - accept: every door family places in a wall, cuts it and passes flex all
       - status (families audit, 2026-12-03): PARTIAL, one family: Basic Door (compiled in; frame M7-7.12.13, fine handles M7-7.12.16), one catalog type 900 × 2100; no standards / TCVN check, no starter set
+      - review OK @interop (2026-12-03, on 0a64a65, ferro-io test edits, diff read only, tests not rerun): `migrate_openings` finds the Wide type by name; library ids, counts and versions derive from `BUILTIN_DOORS_WINDOWS` / `basic_door()`. Nits: the window list in the query test is still hand-written; old files now migrate with 4 catalog types (expected, deterministic)
+      - generator review OK @qa-release (2026-12-03, on 0a64a65, `scripts/`): `family_uid.py` is the shared `uid()`, both MEP generators import it with unchanged output (`--check` 0); `gen_doors_windows.py --check` deterministic (0 twice and under another hash seed). Nit: the import fails under `python3 -I` / `-P` (script folder not on `sys.path`); nothing runs them that way today
+      - ai-agents review of its test edits: pending
     - [x] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts); common nominal sizes, labelled *nominal*, as M7-7.12.3 (M7-7.3.7 done) @families · branch `m7/families-door-window-sets` (base `m7/families-mep-accessories` 759dc77) · done 24f6ea7 + 880aa96 + 83d1069 (head 0a64a65); `scripts/ferro-check` (full) passed at 83d1069 · verify: bim-model (HQ 2026-12-03) · reviews: interop and ai-agents (their test edits), qa-release (generator)
       - plan (families, 2026-12-03): Fixed, Casement and Sliding Window from a generator, plus the plan's catalog sizes as types on Basic Window (version 4); coarse / medium / fine; flex all in tests; compiled in
       - accept: as M7-7.12.3, and the default sill is 900
@@ -1543,6 +1546,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: `cargo test -p ferro-io` round trip with both sets; a format 12 file migrates and draws unchanged
     - [ ] M7-24.12.3 ai-agents: MCP schemas and `gen_python` for `soften_edges`, `hide_edges`, `merge_coplanar_faces`, `create_faces` (blocked: M7-24.12.1) · verify: bim-model
       - accept: `cargo test -p ferro-tools`, `every_command_has_a_tool_with_the_same_name`; `python3 scripts/gen_python.py --check`
+      - note (HQ 2026-12-03): the `soften_edges` / `hide_edges` corpus steps of M7-24.12.1 wait for this leaf: ferro-tools reads `edges` as roof edges today
     - [ ] M7-24.12.4 viewport-render: neither set drawn in shaded and hidden-line styles; soft edges dashed in wireframe and editing; hidden edges only in editing, dashed and pickable (ADR 0030 amendment 4 §4) (blocked: M7-24.12.1) · verify: drawing-tools
       - accept: `cargo test -p ferro-scene` (per style: which set adds a line, and that a hidden edge is a pick target only in editing); ui-run screenshots before / after hide and soften
     - [ ] M7-24.12.5 drawing-tools: Eraser + Ctrl softens, + Shift hides, + Ctrl + Shift un-softens; *Unhide edges* on the edited Form; *Clean up* runs `merge_coplanar_faces` on the edited Form, *Make Faces* `create_faces` on picked edges; tool brief `docs/tools/eraser.md` updated (blocked: M7-24.12.1, .4) · verify: app-ui

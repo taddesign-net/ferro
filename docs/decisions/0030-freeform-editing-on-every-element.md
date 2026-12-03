@@ -448,12 +448,17 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    Review notes from bim-model on 4747a52, folded in: `still_soft` (§5.1), *Unhide edges*,
    and flags lost when an edge is split or joined (§2, reworded from bim-model's build on 22d884b:
    a rebuild does not renumber).
-6. **3D Text** stays in M7-24.12 for a later leaf, with its own amendment.
-7. **Split** (TREE M7-24.12): .1 bim-model, the verbs plus the `topo::Body` changes (the
+6. **No undo step without a change** (spec 04 §4.3 rule 4, added by bim-model with
+   M7-24.12.1): a command that leaves the document unchanged commits no transaction and makes
+   no undo step, for every command, not only the verbs here. It changes the behaviour of
+   existing commands that can end with nothing done: `divide_curves` without a split no longer
+   adds an undo step.
+7. **3D Text** stays in M7-24.12 for a later leaf, with its own amendment.
+8. **Split** (TREE M7-24.12): .1 bim-model, the verbs plus the `topo::Body` changes (the
    sets, the derived groups, the loop-to-face routine), with core-geometry reviewing the
    `topo/` part; .2 interop, the format; .3 ai-agents, MCP; .4 viewport-render, drawing;
    .5 drawing-tools, the Eraser modifiers and *Unhide edges*; .6 app-ui, the registry rows.
-8. **Choices for the director** (recommendation first, as in bim-model's proposal):
+9. **Choices for the director** (recommendation first, as in bim-model's proposal):
    (i) two sets in `Body`, not one `edge_display` map; (ii) `smooth_group` derived from
    soft edges (one source of truth), not kept separate; (iii) `merge_coplanar_faces` leaves
    loose edges.
