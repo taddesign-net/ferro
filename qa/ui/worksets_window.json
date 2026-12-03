@@ -1,0 +1,321 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/house.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:collaborate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "worksets"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Enable worksharing"
+  },
+  {
+   "do": "click_registry",
+   "id": "worksets"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "00-worksets-window"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:new"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "text",
+   "text": "Facade\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "undo_label": "New workset"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:row:Facade"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:rename"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:rename:name"
+   }
+  },
+  {
+   "do": "key",
+   "name": "a",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "text",
+   "text": "Exterior\n"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "undo_label": "Rename workset"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:row:Exterior"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:default"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "undo_label": "Default workset"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:row:Workset1"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:delete"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-delete-moves-to-exterior"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:delete:ok"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "undo_label": "Delete workset"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:row:Shared Levels and Grids"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:close"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "02-shared-levels-closed"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:open"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:visible:Shared Levels and Grids"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "undo_label": "Workset visibility"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:done"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "visibility_graphics"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "vg:tab:worksets"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "vg:workset:Exterior"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "vg:workset:Exterior:hide"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set view"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-vg-worksets-exterior-hidden"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "vg:tab:model_categories"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "04-vg-model-categories"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "vg:done"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -20,6 +20,10 @@ use std::path::{Path, PathBuf};
 #[derive(Default)]
 pub struct ManageWindows {
     pub phases_open: bool,
+    /// The Worksets window.
+    pub worksets: crate::ui::worksets_window::WorksetsDraft,
+    /// The Visibility/Graphics window.
+    pub vg: crate::ui::visibility_graphics::VgDraft,
     pub parameters_open: bool,
     pub load_family_open: bool,
     tag_all: Option<TagAllDraft>,
@@ -309,6 +313,8 @@ impl FerroApp {
         self.parameters_window(ctx);
         self.load_family_window(ctx);
         self.tag_all_window(ctx);
+        self.worksets_window(ctx);
+        self.visibility_graphics_window(ctx);
     }
 
     /// Phases: one row per phase in order, edited in place.

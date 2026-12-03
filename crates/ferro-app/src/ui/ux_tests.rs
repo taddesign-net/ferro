@@ -596,6 +596,78 @@ fn ux_worksets_active_workset_and_visibility() {
     assert!(!h.app.scene.hidden.contains(&a));
 }
 
+/// Worksets window: a closed workset's elements leave every view and stay
+/// hidden while revealing; the active workset cannot be closed; deleting
+/// with a move is one step that keeps the elements on the other workset;
+/// the V/G Worksets tab hides a workset in this view only.
+#[test]
+#[ignore]
+fn ux_worksets_window_open_close_delete_and_vg_tab() {
+    use crate::ui::visibility_graphics::{with_workset_setting, WorksetSetting};
+    use ferro_core::ops::workset_commands::{CreateWorkset, DeleteWorkset};
+    let mut h = Harness::new("ws_window");
+    let (a, _) = two_boxes(&mut h);
+    h.app.enable_worksharing();
+    assert!(h.app.run_as(
+        CreateWorkset {
+            name: "Facade".into(),
+            visible_by_default: true,
+        }
+        .into(),
+        Some("New workset"),
+    ));
+    assert_eq!(h.app.session.undo_name(), Some("New workset"));
+    let ws: Vec<ElementId> = h.app.doc().worksets().iter().map(|e| e.id).collect();
+    let facade = *ws.last().expect("Facade");
+    h.app.set_active_workset(facade);
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 9000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+    ));
+    let c = h.app.doc().elements().map(|e| e.id).max().expect("box");
+    assert!(
+        !h.app.set_workset_open(facade, false),
+        "the active workset stays open"
+    );
+    h.app.set_active_workset(ws[0]);
+    assert!(h.app.set_workset_open(facade, false));
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&c));
+    assert!(!h.app.scene.hidden.contains(&a));
+    h.app.toggle_reveal_hidden();
+    h.frames(1);
+    assert!(
+        h.app.scene.hidden.contains(&c),
+        "closed worksets are not revealed"
+    );
+    h.app.toggle_reveal_hidden();
+    assert!(h.app.set_workset_open(facade, true));
+    h.frames(1);
+    assert!(!h.app.scene.hidden.contains(&c));
+    let list = with_workset_setting(&[], facade, WorksetSetting::Hide);
+    assert!(h
+        .app
+        .edit_view(|v| v.settings.workset_visibility = Some(list)));
+    h.frames(1);
+    assert!(h.app.scene.hidden.contains(&c));
+    let list = with_workset_setting(&[], facade, WorksetSetting::Global);
+    assert!(h
+        .app
+        .edit_view(|v| v.settings.workset_visibility = Some(list)));
+    assert!(h.app.run_as(
+        DeleteWorkset {
+            workset: facade,
+            move_to: Some(ws[0]),
+        }
+        .into(),
+        Some("Delete workset"),
+    ));
+    assert_eq!(h.app.session.undo_name(), Some("Delete workset"));
+    assert_eq!(h.app.doc().get(c).and_then(|e| e.workset), Some(ws[0]));
+    h.frames(1);
+    assert!(!h.app.scene.hidden.contains(&c));
+}
+
 /// The id of the first element of the selection matching `f`.
 fn selected(h: &Harness, f: impl Fn(&ferro_core::Element) -> bool) -> ElementId {
     *h.app

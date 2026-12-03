@@ -202,6 +202,9 @@ pub struct ViewControlState {
     new_workset: String,
     /// Workset being renamed and the name typed.
     rename_workset: Option<(ElementId, String)>,
+    /// Worksets this user closed (ADR 0020 §2.7: per user, never in the
+    /// document).
+    closed_worksets: BTreeSet<ElementId>,
 }
 
 /// The crop region the app proposes: the view's elements plus 5 % per
@@ -273,6 +276,9 @@ impl FerroApp {
         {
             self.view_control.active_workset = None;
         }
+        self.view_control
+            .closed_worksets
+            .retain(|w| doc.get(*w).and_then(|e| e.as_workset()).is_some());
     }
 
     /// Forget all View tab app state (new or opened file).
@@ -625,9 +631,48 @@ impl FerroApp {
             .or_else(|| doc.default_workset())
     }
 
-    /// Pick the active workset (app state, never in the document).
+    /// Pick the active workset (app state, never in the document); a
+    /// closed workset is opened first.
     pub(crate) fn set_active_workset(&mut self, w: ElementId) {
+        self.view_control.closed_worksets.remove(&w);
         self.view_control.active_workset = Some(w);
+    }
+
+    /// `true` when this user closed workset `w`.
+    pub(crate) fn workset_closed(&self, w: ElementId) -> bool {
+        self.view_control.closed_worksets.contains(&w)
+    }
+
+    /// Open or close workset `w` for this user (Revit *Open* / *Close*):
+    /// app state, no undo step. The active workset cannot be closed.
+    pub(crate) fn set_workset_open(&mut self, w: ElementId, open: bool) -> bool {
+        if open {
+            return self.view_control.closed_worksets.remove(&w);
+        }
+        if self.active_workset() == Some(w) {
+            return false;
+        }
+        let closed = self.view_control.closed_worksets.insert(w);
+        if closed {
+            let gone = self.closed_workset_elements();
+            self.selection.retain(|id| !gone.contains(id));
+        }
+        closed
+    }
+
+    /// Elements on a closed workset: hidden in every view, never revealed
+    /// (ADR 0020 §2.7, ADR 0021 §5).
+    pub(crate) fn closed_workset_elements(&self) -> HashSet<ElementId> {
+        let closed = &self.view_control.closed_worksets;
+        if closed.is_empty() {
+            return HashSet::new();
+        }
+        self.session
+            .doc()
+            .elements()
+            .filter(|e| e.workset.is_some_and(|w| closed.contains(&w)))
+            .map(|e| e.id)
+            .collect()
     }
 
     /// *Enable worksharing* (Revit's first *Worksets…*): "Workset1" and
