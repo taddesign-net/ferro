@@ -336,11 +336,11 @@ fn built_in_door_and_window_add_a_frame_at_medium_and_a_handle_at_fine() {
         );
         i
     };
-    for (pkg, framed_faces, handle_faces) in [
-        (basic_door().expect("door"), 10 + 6, 2 * 8),
-        (basic_window().expect("window"), 10 + 6 + 6, 8),
+    for (pkg, version, framed_faces, pull_faces, handle_faces) in [
+        (basic_door().expect("door"), 5, 10 + 6, 2 * 6, 2 * 8),
+        (basic_window().expect("window"), 4, 10 + 6 + 6, 0, 8),
     ] {
-        assert_eq!(pkg.family.version, 4);
+        assert_eq!(pkg.family.version, version);
         for (w, h) in [
             (900.0, 2100.0),
             (60.0, 60.0),
@@ -349,7 +349,7 @@ fn built_in_door_and_window_add_a_frame_at_medium_and_a_handle_at_fine() {
         ] {
             for (detail, faces) in [
                 (DetailLevel::Coarse, 6),
-                (DetailLevel::Medium, framed_faces),
+                (DetailLevel::Medium, framed_faces + pull_faces),
                 (DetailLevel::Fine, framed_faces + handle_faces),
             ] {
                 let what = format!("{} {w} × {h} {detail:?}", pkg.family.name);

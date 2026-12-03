@@ -8,7 +8,7 @@
     "category": "doors",
     "kind": "model",
     "host": "wall",
-    "version": 4,
+    "version": 5,
     "parameters": [
       {
         "name": "Width",
@@ -295,6 +295,62 @@
         "detail": [
           "medium",
           "fine"
+        ]
+      },
+      {
+        "name": "pull_front",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_rose"
+          ],
+          [
+            "handle_x_outer",
+            "handle_front_lever"
+          ],
+          [
+            "handle_x_neck",
+            "handle_front_lever"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(100mm, Height / 20)",
+        "end": "min(1000mm, Height / 2) + min(100mm, Height / 20)",
+        "detail": [
+          "medium"
+        ]
+      },
+      {
+        "name": "pull_back",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "handle_x_neck",
+            "handle_back_lever"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_lever"
+          ],
+          [
+            "handle_x_outer",
+            "handle_back_rose"
+          ],
+          [
+            "handle_x_neck",
+            "handle_back_rose"
+          ]
+        ],
+        "start": "min(1000mm, Height / 2) - min(100mm, Height / 20)",
+        "end": "min(1000mm, Height / 2) + min(100mm, Height / 20)",
+        "detail": [
+          "medium"
         ]
       },
       {

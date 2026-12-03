@@ -712,7 +712,11 @@ fn instance_bodies_per_detail_level_are_cached_and_fine_is_the_model() {
     let medium = at(&s, DetailLevel::Medium);
     let fine = at(&s, DetailLevel::Fine);
     assert_eq!(coarse.face_ids().count(), 6, "the panel only");
-    assert_eq!(medium.face_ids().count(), 16, "frame and leaf");
+    assert_eq!(
+        medium.face_ids().count(),
+        16 + 2 * 6,
+        "frame, leaf and the latch-side pulls"
+    );
     assert_eq!(fine.face_ids().count(), 32, "fine adds the two handles");
     assert_eq!(
         Some(&fine),
@@ -989,4 +993,60 @@ fn bundled_base_cabinets_run_along_a_wall_with_backs_on_its_face() {
         tol::eq_len(geometry(&s, wall).volume(), wall_volume),
         "cabinets do not cut the wall"
     );
+}
+
+#[test]
+fn basic_door_handle_moves_to_the_other_jamb_under_flip_hand_at_medium_and_fine() {
+    use crate::model::family::{basic_door, DetailLevel, FamilyCache};
+    use crate::model::family_instance::instance_body_at;
+    let (mut s, _, wall) = fixture();
+    let (_, types) = load(&mut s, serde_json::to_value(basic_door()).unwrap());
+    let place = |s: &mut Session, x: f64, flip: bool| {
+        id(&run(
+            s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(x, 0.0, 0.0), "host": {"element": wall},
+                   "flip_hand": flip}),
+        ))
+    };
+    let doors = [
+        (1500.0, place(&mut s, 1500.0, false)),
+        (4500.0, place(&mut s, 4500.0, true)),
+    ];
+    let cache = FamilyCache::new();
+    for level in [DetailLevel::Medium, DetailLevel::Fine] {
+        let mut sides = Vec::new();
+        for (x, d) in doors {
+            let e = s.doc().get(d).expect("door");
+            let (b, issues) = instance_body_at(s.doc(), e, level, None, &cache);
+            assert!(issues.is_empty(), "{issues:?}");
+            let local: Vec<_> = b
+                .expect("a body")
+                .vertices()
+                .map(|(_, q)| (q.x - x, q.y, q.z))
+                .collect();
+            let mirrored = |a: &(f64, f64, f64)| {
+                local.iter().any(|b| {
+                    tol::eq_len(a.0, -b.0) && tol::eq_len(a.1, b.1) && tol::eq_len(a.2, b.2)
+                })
+            };
+            let handle: Vec<f64> = local.iter().filter(|v| !mirrored(v)).map(|v| v.0).collect();
+            assert!(
+                !handle.is_empty(),
+                "{level:?}: the handle breaks the symmetry"
+            );
+            let right = handle.iter().all(|&hx| hx > 0.0);
+            let left = handle.iter().all(|&hx| hx < 0.0);
+            assert!(
+                right || left,
+                "{level:?}: the handle is on one side: {handle:?}"
+            );
+            sides.push(right);
+        }
+        assert_eq!(
+            sides,
+            vec![true, false],
+            "{level:?}: the handle is at +x, and flip_hand moves it to -x"
+        );
+    }
 }
