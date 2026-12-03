@@ -400,10 +400,11 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    numbered deterministically from the lowest face id). fold and extrude record the soft
    edges they make in `soft_edges`. Edge ids follow lineage as today: a command that keeps
    an edge id keeps its flag, an erased edge leaves both sets, and an edge the kernel or a
-   rebuild makes anew is neither soft nor hidden. Where `erase_edges` or another Form command
-   rebuilds the body from face specs and renumbers an edge, its flag is lost by this rule;
-   M7-24.12.1 pins it with a `push_pull_face` test (a kept id keeps the flag) and an
-   `erase_edges` test (a renumbered edge comes back visible).
+   rebuild makes anew is neither soft nor hidden. A rebuild from face specs reuses edge ids by
+   vertex pair, so it keeps flags; an edge gets a new id only when a command splits or joins
+   it (`imprint_face` splitting an edge, *Clean up* joining collinear pieces), and then its
+   flag is lost by this rule. M7-24.12.1 pins it with a `push_pull_face` test (a kept id
+   keeps the flag) and an `imprint_face` split test (the pieces come back visible).
    Known limit: a hard edge whose two faces stay connected through other soft edges (one
    seam of a cylinder ring) is drawn, but shading across it stays smooth, because the faces
    are still one group.
@@ -445,7 +446,8 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    over all its hidden edges; a single hidden edge can also be picked in editing and shown
    with `hide_edges hidden: false`) are app entries for these verbs, not new verbs.
    Review notes from bim-model on 4747a52, folded in: `still_soft` (§5.1), *Unhide edges*,
-   and flags lost on renumbering (§2).
+   and flags lost when an edge is split or joined (§2, reworded from bim-model's build on 22d884b:
+   a rebuild does not renumber).
 6. **3D Text** stays in M7-24.12 for a later leaf, with its own amendment.
 7. **Split** (TREE M7-24.12): .1 bim-model, the verbs plus the `topo::Body` changes (the
    sets, the derived groups, the loop-to-face routine), with core-geometry reviewing the
