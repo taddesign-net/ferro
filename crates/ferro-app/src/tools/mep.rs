@@ -1085,7 +1085,7 @@ pub(super) enum Typed {
     /// Text for the method engine (all of it when no MEP field was typed).
     Rest(String),
     /// Every token was an MEP field; this is the result.
-    Done(ToolEvent),
+    Done(Box<ToolEvent>),
 }
 
 /// A slope typed as `1%`, `1:100`, `0.5°` (or a bare number: percent),
@@ -1167,7 +1167,7 @@ pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Resu
     let units = ctx.doc.project().settings.units.clone();
     let length = |v: &str| crate::units::parse_length(&units, v);
     if let Some(ev) = parallel_spacing(state, t, length(text.trim()), ctx)? {
-        return Ok(Typed::Done(ev));
+        return Ok(Typed::Done(Box::new(ev)));
     }
     let mut rest: Vec<&str> = Vec::new();
     let mut ev = ToolEvent::None;
@@ -1257,7 +1257,7 @@ pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Resu
                     if (up.z - last.z).abs() > VERTEX_TOL {
                         ev = state.add_pick(ctx, Pick::at(up));
                         if matches!(ev, ToolEvent::Message(_)) {
-                            return Ok(Typed::Done(ev));
+                            return Ok(Typed::Done(Box::new(ev)));
                         }
                     }
                 }
@@ -1273,7 +1273,7 @@ pub(super) fn pretyped(state: &mut ToolState, text: &str, ctx: &ToolCtx) -> Resu
         return Ok(Typed::Rest(text.to_string()));
     }
     if rest.is_empty() || !matches!(ev, ToolEvent::None) {
-        return Ok(Typed::Done(ev));
+        return Ok(Typed::Done(Box::new(ev)));
     }
     Ok(Typed::Rest(rest.join(" ")))
 }

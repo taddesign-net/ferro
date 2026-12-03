@@ -589,7 +589,7 @@ impl ToolState {
     pub(super) fn method_typed(&mut self, text: &str, ctx: &ToolCtx) -> Result<ToolEvent, String> {
         let text = match super::mep::pretyped(self, text, ctx)? {
             super::mep::Typed::Rest(t) => t,
-            super::mep::Typed::Done(ev) => return Ok(ev),
+            super::mep::Typed::Done(ev) => return Ok(*ev),
         };
         let text = text.as_str();
         let units = &ctx.doc.project().settings.units;

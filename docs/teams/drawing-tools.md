@@ -28,6 +28,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+
+- **Check clippy by its exit code, not by grepping `^error`** (2026-12-03, M7-14.14.4.3): cargo colours its output, so `grep -E "^(error|warning)"` never matched, and two `-D warnings` failures (`dead_code`, `large_enum_variant`) only showed up in ferro-check. Use `cargo clippy --color never …` or test `$?`.
 - M7-24.24: after a Rectangle commit the new rectangle stayed selected, so after one Esc the selection disabled the drawing buttons (they start only with nothing selected) and a Ribbon click did nothing; it took a second Esc. Ending a strip drawing tool now drops the selection its commits made, and a click on the running tool restarts it. Look at the button's enabled state before blaming a toggle. Test: `ux_one_esc_after_a_commit_ends_the_tool_and_its_button_restarts_it`; `qa/ui/shift_face_plane.json` uses one Esc.
 - M7-14.14.4 (kernel review, twice in a day): a new function inserted just above an existing `fn` line lands between that function's `///` and its signature, so the old doc goes to the new item and the API map shows the wrong text (`parallel_spacing` / `pretyped`, `seed_pick` / `add_pick`). Insert above the existing doc comment, and before a PR scan the diff for an added `///` line right under an unchanged `///` line.
 - M7-14.14.4 (kernel review): MEP end grips kept the old end's height, which slants a riser and changes a sloped run's slope. A riser end now moves along its axis and other ends keep the slope (`tools::mep::end_moved_to`). Tests: `end_grips_move_one_end_and_plus_glyphs_draw_on_from_open_ends`, `ux_riser_end_grip_moves_along_the_riser`.
