@@ -56,6 +56,7 @@ pub mod section_grip;
 pub mod start;
 pub mod status;
 pub mod structure_props;
+pub mod text_edit;
 pub mod tool_strip;
 pub mod type_edit;
 pub mod undo_list;

@@ -1309,6 +1309,16 @@ Read-only Properties rows of columns, beams, foundations, their types, grids and
 
 - fn `structure_info` — The read-only rows of one structure or datum element: group, Revit
 
+### `ferro_app::ui::text_edit`
+
+The in-place text editor (ADR 0016 §9): double-clicking a text note opens a multi-line editor over it at its size and alignment. Enter adds a line; Ctrl / Cmd + Enter or a click outside commits one `set_text_note` (`content`); Esc cancels with nothing changed. A commit the command refuses (empty text) keeps the editor open with the reason.
+
+- struct `TextEditState` — The open editor (app state, not saved).
+- struct `TextPlacement` — Where the edited note is drawn this frame: its text box on screen
+- fn `placement_id` — The egui memory key the annotation overlay writes the edited note and
+- fn `content_of` — The content of text note `id`, if it is one.
+- fn `commit_command` — The `set_text_note` that writes `text` into note `id`; `None` when the
+
 ### `ferro_app::ui::tool_strip`
 
 The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the left of the viewport, inside the Viewport dock tab.
