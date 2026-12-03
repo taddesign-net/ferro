@@ -14,6 +14,40 @@ namespace Ferro.Revit
     {
         private static readonly Guid ElementSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d11");
         private static readonly Guid ProjectSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d12");
+        private static readonly Guid TextSchemaId = new("8b3c2f4e-6a1d-4d7e-9f20-5c4b1a7e3d14");
+
+        private static Schema TextSchema()
+        {
+            var s = Schema.Lookup(TextSchemaId);
+            if (s != null) return s;
+            var b = new SchemaBuilder(TextSchemaId);
+            b.SetSchemaName("FerroText");
+            b.SetReadAccessLevel(AccessLevel.Public);
+            b.SetWriteAccessLevel(AccessLevel.Public);
+            b.SetVendorId("FERRO");
+            b.AddSimpleField("Content", typeof(string));
+            b.AddSimpleField("Case", typeof(string));
+            return b.Finish();
+        }
+
+        /// <summary>The Ferro text and case of a text note (Revit shows a
+        /// transformed string for lower / title case; ADR 0016 §7).</summary>
+        public static void SetText(Element e, string content, string textCase)
+        {
+            var ent = new Entity(TextSchema());
+            ent.Set("Content", content);
+            ent.Set("Case", textCase);
+            e.SetEntity(ent);
+        }
+
+        /// <summary>The stored Ferro text and case of a text note, or null.</summary>
+        public static (string Content, string Case)? Text(Element e)
+        {
+            var s = Schema.Lookup(TextSchemaId);
+            if (s == null) return null;
+            var ent = e.GetEntity(s);
+            return ent.IsValid() ? (ent.Get<string>("Content") ?? "", ent.Get<string>("Case") ?? "as_typed") : null;
+        }
 
         private static Schema ElementSchema()
         {

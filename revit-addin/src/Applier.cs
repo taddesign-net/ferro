@@ -22,7 +22,7 @@ namespace Ferro.Revit
             (Problems.Count == 0 ? "" : $"\n{Problems.Count} problem(s):\n- " + string.Join("\n- ", Problems.Take(12)));
     }
 
-    internal sealed class Applier
+    internal sealed partial class Applier
     {
         private readonly Document _doc;
         private readonly Dictionary<string, Element> _byUid;
@@ -66,6 +66,11 @@ namespace Ferro.Revit
                         case "join_geometry": JoinGeometry(op); break;
                         case "room": RoomOp(op); break;
                         case "room_separation_line": RoomSeparationLineOp(op); break;
+                        case "text_note_type": TextNoteTypeOp(op); break;
+                        case "text_note": TextNoteOp(op); break;
+                        case "dimension_type": DimensionTypeOp(op); break;
+                        case "dimension": DimensionOp(op); break;
+                        case "annotation_tag": AnnotationTagOp(op); break;
                         case "warning": _report.Problems.Add(Str(op, "message")); break;
                         default: _report.Problems.Add($"unknown operation {kind}"); break;
                     }

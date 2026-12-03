@@ -341,7 +341,7 @@ fn literal(w: &mut Writer, t: &Text, styles: &mut HashMap<String, usize>) -> usi
                 s(&family),
                 s(&family),
                 s(if fm.italic { "italic" } else { "normal" }),
-                s(if fm.bold { "bold" } else { "normal" }),
+                s(if fm.bold { "700" } else { "normal" }),
                 f(t.height)
             ));
             let transform = match fm.case {
@@ -431,7 +431,11 @@ mod tests {
             .unwrap()
             .id;
         let wall = doc.elements().find(|e| e.as_wall().is_some()).unwrap().id;
-        let door = doc.elements().find(|e| e.category == Category::Doors && !e.is_definition()).unwrap().id;
+        let door = doc
+            .elements()
+            .find(|e| e.category == Category::Doors && !e.is_definition())
+            .unwrap()
+            .id;
         let view = run(
             &mut s,
             "create_view",
@@ -478,12 +482,15 @@ mod tests {
             2,
             "model text note and dimension"
         );
-        assert!(plain.contains(&super::s("PHÒNG KHÁCH")), "display text, upper case");
+        assert!(
+            plain.contains(&super::s("PHÒNG KHÁCH")),
+            "display text, upper case"
+        );
         assert!(plain.contains("'Dimension'") && plain.contains("'TextNote'"));
         assert!(!plain.contains("'Tag'"));
         assert_eq!(count(&plain, "IFCTEXTLITERALWITHEXTENT"), 2);
         assert!(plain.contains(
-            "IFCTEXTSTYLEFONTMODEL('Noto Sans',('Noto Sans'),'normal',$,'bold',IFCLENGTHMEASURE("
+            "IFCTEXTSTYLEFONTMODEL('Noto Sans',('Noto Sans'),'normal',$,'700',IFCLENGTHMEASURE("
         ));
         assert!(plain.contains(",'uppercase',$)"), "TextTransform");
         assert_eq!(count(&plain, "IFCGEOMETRICREPRESENTATIONSUBCONTEXT"), 2);
@@ -499,7 +506,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(count(&all, "IFCANNOTATION"), 4);
-        assert!(all.contains(&super::s("ghi chú\nhai dòng")), "line break kept");
+        assert!(
+            all.contains(&super::s("ghi chú\nhai dòng")),
+            "line break kept"
+        );
         assert!(all.contains(",'top-middle')"), "box alignment from align");
         assert!(all.contains("'Tag'"));
         // Every annotation is contained in the first storey.
@@ -567,6 +577,25 @@ mod tests {
             "dimension lines and the leader"
         );
         assert!(text.contains("'bottom-middle'"));
+    }
+
+    /// Writes the full export of [`annotated`] for an external validator
+    /// (`FERRO_IFC_OUT=<path>`; `cargo test -p ferro-io write_annotated_ifc -- --ignored`).
+    #[test]
+    #[ignore]
+    fn write_annotated_ifc() {
+        let s = annotated();
+        let text = export_ifc_with(
+            s.doc(),
+            None,
+            &IfcOptions {
+                view_annotation: true,
+            },
+            None,
+        )
+        .unwrap();
+        let path = std::env::var("FERRO_IFC_OUT").unwrap_or_else(|_| "annotated.ifc".into());
+        std::fs::write(path, text).unwrap();
     }
 
     #[test]
