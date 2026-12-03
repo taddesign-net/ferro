@@ -691,28 +691,40 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-7.12 Packaged starter family library (blocked: M7-7.3) ([plan](../families/README.md), ADR 0013 §12)
     - [ ] M7-7.12.1 `library/` layout, `pack.json` (CC0-1.0), index script, packaging copies it into app resources (blocked: M7-7.3.4)
       - accept: the index script regenerates `library/index.json` with no diff; the packaged app lists the bundled packs
+      - status (families audit, 2026-12-03): PARTIAL: `library/standard/{doors,windows,mep/...}` exists (3b54ea3); the macOS release copies `library/` into Resources (`release.yml`, 8d76fac); the index is built at runtime by ferro-io `scan_library` (M7-7.3.12 a75484f, ✓ ai-agents). Missing: `pack.json` (CC0-1.0), the index script and `library/index.json`, and the Windows zip does not copy `library/` (qa-release)
     - [ ] M7-7.12.2 Family templates: generic level / face / work plane / wall, door, window, furniture, casework, plumbing fixture, column, structural framing (blocked: M7-7.3.14)
       - accept: File > New > Family offers each template and each passes flex all
+      - status (families audit, 2026-12-03): NOT STARTED (needs M7-7.3.14, still open)
     - [ ] M7-7.12.3 Doors starter set with types per the plan; sizes checked against the cited TCVN (blocked: M7-7.3.7)
       - accept: every door family places in a wall, cuts it and passes flex all
+      - status (families audit, 2026-12-03): PARTIAL, one family: Basic Door (compiled in; frame M7-7.12.13, fine handles M7-7.12.16), one catalog type 900 × 2100; no standards / TCVN check, no starter set
     - [ ] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (blocked: M7-7.3.7)
       - accept: as M7-7.12.3, and the default sill is 900
+      - status (families audit, 2026-12-03): PARTIAL, one family: Basic Window (sill = `ferro.family.offset` default 900, as the accept asks; frame and glass M7-7.12.13, handle M7-7.12.16), one type 1200 × 1200; no starter set
     - [ ] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6)
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
+      - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.6 Casework starter set (blocked: ADR 0015 category)
       - accept: base cabinets place along a wall; `*n` fills a typed run length
+      - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.7 Plumbing fixtures starter set (blocked: ADR 0015 category)
       - accept: a wall-hung WC hosts on a wall, a floor WC on a floor; both pass flex all
+      - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.8 Columns and structural sections (blocked: ADR 0015 structural categories)
       - accept: each section type's area matches its section table within 1 %
+      - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.9 Site, planting, parking (blocked: ADR 0015 categories)
       - accept: a tree places on a toposolid or floor face; a parking stall arrays along an edge
+      - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.10 Annotation symbols (blocked: ADR 0016)
       - accept: per ADR 0016
+      - status (families audit, 2026-12-03): NOT STARTED
     - [ ] M7-7.12.11 Library gate in CI: every shipped family loads, flexes all types and extremes without a `Failure`, has a preview, and maps to Revit and IFC (qa-release)
       - accept: the gate fails on a planted broken family and passes on `main`
+      - status (families audit, 2026-12-03): PARTIAL, as tests, not a CI gate: every library `.ffa` round-trips byte-identical (3b54ea3); every bundled family has a valid PNG preview ≤ 64 KB (c08e698, M7-7.3.13.3); the repo library equals the compiled-in set; door / window / accessory flex tests over sizes and detail levels; `gen_family_previews` / `gen_mep_fittings` / `gen_mep_accessories --check`. Missing: flex of all types and extremes for every family as one gate, the Revit / IFC mapping check, the planted-broken-family proof
     - [ ] M7-7.12.12 Vietnam region pack (D-67): TCVN sizes per group recorded in each family's `standards`
       - accept: every family in `library/vn/` names at least one standard and its types match it
+      - status (families audit, 2026-12-03): NOT STARTED (no families; no family has a standards key yet)
     - [x] M7-7.12.13 families: Basic Door gets a frame (jambs and head) and Basic Window a frame and a glass pane, as `detail` medium / fine forms; the panel stays at every level (ADR 0013 §5 `detail`); both families go to `version` 2, so projects see *Update available* and never reload silently; regenerate the bundled previews (`scripts/gen_family_previews.py`, M7-7.3.13.3) · low priority (HQ approved 2026-12-03) · reviewer: interop (IFC / Revit test updates) @families · branch `m7/families-door-frame` · done 4fa6d0b (TREE 57ab081) · verify: viewport-render (tests, previews and the script; the on-screen detail check is M7-7.12.15) · ✓ verified @agent-viewport-render (57ab081): cargo test -p ferro-core 802 passed (built_in_door_and_window_add_a_frame_at_medium_and_fine: 2 families × 4 sizes × 3 levels closed valid solids, opening stays Width × Height); ferro-io --lib library 14 passed (version 2, update rules); `scripts/gen_family_previews.py --check` exit 0, previews show the frame (door jambs + head + leaf, window frame + glass); qa/ui/door_window_detail.json --debug PASS (28), screenshots alike across levels as expected until M7-7.12.15
       - scope: `library/standard/{doors,windows}/*.ffa`, `crates/ferro-core/src/model/family*.rs` tests, compiled-in test expectations as needed · no new term, key or format
       - accept: door and window regenerate at coarse (panel only) and at medium / fine (panel + frame, window + glass) as closed solids; `host_cut` unchanged (opening = Width × Height); ferro-io `.ffa` round trip byte-identical; `gen_family_previews.py --check` clean; `cargo test -p ferro-core family`, `cargo test -p ferro-io ffa roundtrip`, `cargo test -p ferro-kernel family` green
@@ -978,6 +990,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - [ ] M7-14.29 families: basic pipe and duct accessory families, hosted by a work plane (ADR 0019 amendment 7): a gate valve and a ball valve in DN 15–100, a volume damper for rectangular and round ducts; two connectors each, previews, coarse / medium / fine forms; made by a generator script (the bundled library ships no accessory, so snap-into has nothing real to place) (HQ 2026-12-03; not urgent, after M7-7.12.16) · verify: drawing-tools
     - scope: `library/standard/**` accessory `.ffa` files, the generator in `scripts/` (qa-release reviews, like `gen_mep_fittings.py`), previews, `crates/ferro-core/src/model/family*.rs` tests · no new term, key or format
     - accept: `cargo test -p ferro-core family` (each accessory loads, has two connectors on one axis with the right DN or duct size, and gives valid bodies at every detail level); the generator's `--check` and `scripts/gen_family_previews.py --check` exit 0; drawing-tools verifies by snap-into of a valve on a level pipe and on a sloped pipe (M7-14.14.4.3, .4.4), and of a damper on a duct
+    - status (families, 2026-12-03): 4 accessories in progress on `m7/families-mep-accessories` (generator `gen_mep_accessories`); not claimed yet
   - note (2026-12-03, Brain): angled tees (wyes) for `upgrade_fitting` are a later leaf; today the built-in tee takes a 90° branch only (M7-14.19.3)
   - note: later ADRs: MEP calculation (flow, velocity, pressure, sizing), electrical circuits and panels, Generate Layout, placeholders, fabrication parts (ADR 0019 §1)
 
