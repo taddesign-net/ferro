@@ -956,3 +956,147 @@ fn place_family_instance_connect_works_rotated_and_far_out() {
     assert!(e[0].code.starts_with("ferro.mep."), "{}", e[0].code);
     assert_eq!(snapshot(&s), before);
 }
+
+// ---------------------------- inline split on place (ADR 0019 amendment 6)
+
+/// An inline valve: two DN 50 piping connectors 300 mm apart along x.
+fn valve_type(s: &mut Session) -> ElementId {
+    let mut fam = fixture_family();
+    fam["family"]["uid"] = json!("01934d2c-0000-7000-8000-00000000f1a2");
+    fam["family"]["name"] = json!("Valve");
+    fam["family"]["mep"]["connectors"] = json!([
+        {"name": "in", "domain": "piping", "shape": "round", "origin": [-150, 0, 0],
+         "direction": "-x", "size": {"diameter": "Outlet"}, "flow": "bidirectional"},
+        {"name": "out", "domain": "piping", "shape": "round", "origin": [150, 0, 0],
+         "direction": "x", "size": {"diameter": "Outlet"}, "flow": "bidirectional"}
+    ]);
+    let o = run(s, "load_family", json!({ "family": fam }));
+    serde_json::from_value(o.output["types"][0].clone()).expect("type")
+}
+
+fn rows_of(s: &Session, e: ElementId) -> Vec<(ElementId, u32, ElementId, u32)> {
+    s.doc()
+        .relationships()
+        .filter_map(|r| {
+            let c = r.connectors?;
+            r.elements
+                .contains(&e)
+                .then(|| (r.elements[0], c[0], r.elements[1], c[1]))
+        })
+        .collect()
+}
+
+#[test]
+fn an_inline_valve_placed_on_a_pipe_body_splits_it() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = valve_type(&mut s);
+    for (k, (deg, far)) in [(0.0_f64, 0.0), (30.0, 0.0), (45.0, 5.0e6), (30.0, -5.0e6)]
+        .into_iter()
+        .enumerate()
+    {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        let y0 = far + 20_000.0 * k as f64;
+        let at = |u: f64| Point3::new(far + u * cos, y0 + u * sin, 0.0);
+        // A 4 m DN 50 pipe whose far end joins a second pipe at an elbow.
+        let (c, f, _) = pipe(
+            &mut s,
+            json!({"level": l, "points": [at(0.0), at(4000.0), Point3::new(far + 4000.0 * cos - 2000.0 * sin, y0 + 4000.0 * sin + 2000.0 * cos, 0.0)], "size": {"diameter": 50}}),
+        );
+        let (a, elbow) = (c[0], f[0]);
+        assert!(rows_of(&s, elbow).iter().any(|r| r.0 == a || r.2 == a));
+        let before = snapshot(&s);
+        let o = run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": at(2000.0), "level": l, "rotation": deg.to_radians(),
+                   "connect": [{"connector": 0, "target": {"element": a}},
+                               {"connector": 1, "target": {"element": a}}]}),
+        );
+        let v = id(&o);
+        let pipes: Vec<ElementId> = s
+            .doc()
+            .elements()
+            .filter(|e| {
+                matches!(e.body, ElementBody::MepCurve(_))
+                    && e.id != c[1]
+                    && (rows_of(&s, v).iter().any(|r| r.0 == e.id || r.2 == e.id))
+            })
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(pipes.len(), 2, "{deg}° at {far}: two halves");
+        let b = *pipes.iter().find(|p| **p != a).expect("far half");
+        assert_eq!(rows_of(&s, v).len(), 2, "two rows on the valve");
+        let tol_ok = |p: Point3, q: Point3| p.distance_to(q) < tol::VERTEX_TOL;
+        assert!(
+            tol_ok(curve(&s, a).curve.end(), at(1850.0)),
+            "{deg}° at {far}"
+        );
+        assert!(
+            tol_ok(curve(&s, b).curve.start(), at(2150.0)),
+            "{deg}° at {far}"
+        );
+        assert!(
+            tol_ok(curve(&s, b).curve.end(), at(4000.0)),
+            "{deg}° at {far}"
+        );
+        // The far half keeps the old far-end row (the elbow).
+        let er = rows_of(&s, elbow);
+        assert!(
+            er.iter()
+                .any(|r| (r.0 == b && r.1 == 1) || (r.2 == b && r.3 == 1)),
+            "{er:?}"
+        );
+        assert!(!er.iter().any(|r| r.0 == a || r.2 == a), "{er:?}");
+        s.undo().expect("undo");
+        assert_eq!(snapshot(&s), before, "{deg}° at {far}: undo byte-equal");
+        s.redo().expect("redo");
+    }
+}
+
+#[test]
+fn inline_split_refusals_change_nothing() {
+    let mut s = kernel_session();
+    let l = level(&mut s);
+    let t = valve_type(&mut s);
+    let (c, _, _) = pipe(
+        &mut s,
+        json!({"level": l, "points": [p(0.0, 0.0, 0.0), p(4000.0, 0.0, 0.0)], "size": {"diameter": 50}}),
+    );
+    let flex = id(&run(
+        &mut s,
+        "create_flex_pipe",
+        json!({"level": l, "points": [p(0.0, 5000.0, 0.0), p(2000.0, 5000.0, 0.0), p(4000.0, 5000.0, 0.0)]}),
+    ));
+    let both = |e: ElementId| json!([{"connector": 0, "target": {"element": e}}, {"connector": 1, "target": {"element": e}}]);
+    for (point, target, why) in [
+        (p(150.4, 0.0, 0.0), c[0], "0.4 mm from the start"),
+        (p(2000.0, 0.02, 0.0), c[0], "0.02 mm off the axis"),
+        (p(2000.0, 5000.0, 0.0), flex, "a flex pipe"),
+    ] {
+        let before = snapshot(&s);
+        let e = try_run(
+            &mut s,
+            "place_family_instance",
+            json!({"type": t, "point": point, "level": l, "connect": both(target)}),
+        )
+        .expect_err(why);
+        assert_eq!(
+            e[0].code, "ferro.mep.cannot_connect",
+            "{why}: {}",
+            e[0].message
+        );
+        assert_eq!(snapshot(&s), before, "{why}");
+    }
+    // One connector on the body cannot split it.
+    let before = snapshot(&s);
+    let e = try_run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": t, "point": p(2000.0, 0.0, 0.0), "level": l,
+               "connect": [{"connector": 0, "target": {"element": c[0]}}]}),
+    )
+    .expect_err("one connector");
+    assert_eq!(e[0].code, "ferro.mep.cannot_connect");
+    assert_eq!(snapshot(&s), before);
+}

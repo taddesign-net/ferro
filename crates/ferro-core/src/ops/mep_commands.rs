@@ -952,6 +952,33 @@ fn reresolve_with(
     apply_plan(tx, &plan)
 }
 
+/// Move the connection rows at curve `from`'s end (connector 1) to `to`'s
+/// end, after a split made `to` the far half.
+fn move_end_rows(tx: &mut Transaction, from: ElementId, to: ElementId) -> Result<(), CommandError> {
+    let moved: Vec<crate::model::Relationship> = tx
+        .doc()
+        .relationships()
+        .filter(|r| {
+            r.connectors.is_some_and(|idx| {
+                r.elements
+                    .iter()
+                    .zip(idx)
+                    .any(|(x, i)| *x == from && i == 1)
+            })
+        })
+        .cloned()
+        .collect();
+    for mut r in moved {
+        for (k, x) in r.elements.iter_mut().enumerate() {
+            if *x == from && r.connectors.is_some_and(|c| c[k] == 1) {
+                *x = to;
+            }
+        }
+        tx.put_relationship(r)?;
+    }
+    Ok(())
+}
+
 /// A curve end onto another curve's body: split the target at the foot
 /// point (ADR 0019 §7.5 last row), then resolve the three-curve node.
 fn split_into(
@@ -1000,27 +1027,7 @@ fn split_into(
         }
         Ok(())
     })?;
-    let moved: Vec<crate::model::Relationship> = tx
-        .doc()
-        .relationships()
-        .filter(|r| {
-            r.connectors.is_some_and(|idx| {
-                r.elements
-                    .iter()
-                    .zip(idx)
-                    .any(|(x, i)| *x == target && i == 1)
-            })
-        })
-        .cloned()
-        .collect();
-    for mut r in moved {
-        for (k, x) in r.elements.iter_mut().enumerate() {
-            if *x == target && r.connectors.is_some_and(|c| c[k] == 1) {
-                *x = new_id;
-            }
-        }
-        tx.put_relationship(r)?;
-    }
+    move_end_rows(tx, target, new_id)?;
     let ends = [
         NodeEnd {
             curve: target,
@@ -1038,6 +1045,90 @@ fn split_into(
     let mut ids = apply_plan(tx, &plan)?;
     ids.push(new_id);
     Ok(ids)
+}
+
+/// Where a family connector at `p` meets the body of the curve `target`
+/// (ADR 0019 amendment 6): `None` when this is not a body target (a given
+/// connector, not an MEP curve, or `p` nearest one of its ends), else the
+/// line parameter, or `ferro.mep.cannot_connect` for a flex curve, a point
+/// off the axis or one within `SHORT_CURVE_TOL` of an end.
+pub(crate) fn inline_param(
+    doc: &Document,
+    target: &ConnectorRef,
+    p: Point3,
+) -> Option<Result<f64, CommandError>> {
+    if target.connector.is_some() {
+        return None;
+    }
+    let te = doc.get(target.element)?;
+    let ElementBody::MepCurve(c) = &te.body else {
+        return None;
+    };
+    let foot = c.curve.closest_point(p);
+    let (s, e) = (c.curve.start(), c.curve.end());
+    if foot.distance_to(s) <= tol::VERTEX_TOL || foot.distance_to(e) <= tol::VERTEX_TOL {
+        return None;
+    }
+    let refuse = |m: String| Some(Err(err("ferro.mep.cannot_connect", m).on(target.element)));
+    let Curve::Line(l) = &c.curve else {
+        return refuse(format!("{} is flexible and cannot be split", te.label()));
+    };
+    if foot.distance_to(p) > tol::VERTEX_TOL {
+        return refuse(format!("the connector is off the axis of {}", te.label()));
+    }
+    if foot.distance_to(s) <= tol::SHORT_CURVE_TOL || foot.distance_to(e) <= tol::SHORT_CURVE_TOL {
+        return refuse(format!(
+            "the connector is too close to an end of {}",
+            te.label()
+        ));
+    }
+    Some(Ok(l.closest_param(p)))
+}
+
+/// Split the line curve `target` at parameters `t[0] < t[1]`, drop the
+/// piece between, and join the two halves to the instance connectors at
+/// those points (ADR 0019 amendment 6). The far half is a new curve that
+/// keeps the old far-end rows. Returns the new curve.
+pub(crate) fn split_inline(
+    tx: &mut Transaction,
+    target: ElementId,
+    instance: ElementId,
+    at: [(f64, u32); 2],
+) -> Result<ElementId, CommandError> {
+    let te = tx.element(target)?.clone();
+    let ElementBody::MepCurve(tc) = &te.body else {
+        return Err(err("ferro.mep.cannot_connect", "not an MEP curve").on(target));
+    };
+    let Curve::Line(l) = &tc.curve else {
+        return Err(err("ferro.mep.cannot_connect", "a flex curve cannot be split").on(target));
+    };
+    let [(t0, c0), (t1, c1)] = at;
+    let first = line_of(l.start(), l.point_at(t0))?;
+    let second = line_of(l.point_at(t1), l.end())?;
+    let new_id = tx.duplicate(target)?;
+    for (id, curve) in [(target, first), (new_id, second)] {
+        tx.modify(id, |el| {
+            if let ElementBody::MepCurve(m) = &mut el.body {
+                m.curve = curve;
+            }
+            Ok(())
+        })?;
+    }
+    move_end_rows(tx, target, new_id)?;
+    for (curve, end, connector) in [(target, 1, c0), (new_id, 0, c1)] {
+        ConnectMep {
+            a: ConnectorRef {
+                element: curve,
+                connector: Some(end),
+            },
+            b: ConnectorRef {
+                element: instance,
+                connector: Some(connector),
+            },
+        }
+        .execute(tx)?;
+    }
+    Ok(new_id)
 }
 
 // ------------------------------------------------------------- create run

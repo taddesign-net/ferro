@@ -575,7 +575,9 @@ fn resolve_host(
 /// `category_not_loadable`, `host_required`, `wrong_host`, the
 /// regeneration codes and, for host cuts, `ferro.opening.*`. `connect`
 /// joins its connectors to others by the `connect_mep` rules in the same
-/// transaction (ADR 0019 §12.3), failing with its `ferro.mep.*` codes.
+/// transaction (ADR 0019 §12.3), failing with its `ferro.mep.*` codes; two
+/// connectors on the body of a line curve (no target connector) split it
+/// and drop the piece between (amendment 6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceFamilyInstance {
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
@@ -724,7 +726,39 @@ impl Command for PlaceFamilyInstance {
             Ok(())
         })?;
         apply_params(tx, id, params)?;
+        let points: BTreeMap<u32, Point3> = {
+            let e = tx.element(id)?;
+            crate::model::mep::fitting::instance_connectors(tx.doc(), e)
+                .into_iter()
+                .map(|c| (c.index, c.origin))
+                .collect()
+        };
+        let mut inline: BTreeMap<ElementId, Vec<(f64, u32)>> = BTreeMap::new();
+        let mut direct = Vec::new();
         for c in &self.connect {
+            let hit = points
+                .get(&c.connector)
+                .and_then(|p| super::mep_commands::inline_param(tx.doc(), &c.target, *p));
+            match hit {
+                Some(t) => inline
+                    .entry(c.target.element)
+                    .or_default()
+                    .push((t?, c.connector)),
+                None => direct.push(*c),
+            }
+        }
+        for (curve, mut at) in inline {
+            at.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let [a, b] = at[..] else {
+                return Err(err(
+                    "ferro.mep.cannot_connect",
+                    "an inline split takes two connectors on the curve",
+                )
+                .on(curve));
+            };
+            super::mep_commands::split_inline(tx, curve, id, [a, b])?;
+        }
+        for c in &direct {
             super::mep_commands::ConnectMep {
                 a: super::mep_commands::ConnectorRef {
                     element: id,
