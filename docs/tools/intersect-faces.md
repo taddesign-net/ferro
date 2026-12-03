@@ -15,3 +15,7 @@
 
 - Forms that do not cross fail with `ferro.kernel.empty_result`, shown on the status line; pick again.
 - Never use it to cut volume: that is Subtract, Trim or Split.
+
+## Proof
+
+`qa/ui/intersect_faces.json` (PASS 36): two boxes poking into each other, click one then the other; undo "Intersect Faces"; `python3 qa/ui/intersect_faces.py --check <out>/empty.fro`: both Forms 6 → 10 faces, 4.0 m³ each, unchanged.
