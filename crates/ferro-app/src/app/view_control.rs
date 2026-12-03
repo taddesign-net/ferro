@@ -169,9 +169,9 @@ impl TemporaryView {
 }
 
 /// `true` for elements a view can hide (`set_view` `hide`): drawn in the
-/// model, levels and annotation.
+/// model, datums and annotation.
 pub fn is_hideable(e: &Element) -> bool {
-    e.geometry().is_some() || e.as_level().is_some() || annotation_scope(e).is_some()
+    e.geometry().is_some() || e.category.is_datum() || annotation_scope(e).is_some()
 }
 
 /// Why an element is hidden in a view (reveal mode's label and actions).
@@ -983,6 +983,37 @@ mod tests {
             pinned: false,
             workset: None,
         }
+    }
+
+    #[test]
+    fn reference_lines_and_points_are_hideable() {
+        let mut s = ferro_core::Session::new(
+            ferro_core::model::Document::new("t"),
+            Box::new(ferro_core::ops::SequentialIds::new(1)),
+        );
+        for (tool, args) in [
+            (
+                "create_reference_line",
+                serde_json::json!({"name": "RL",
+                "origin": {"x": 0, "y": 0, "z": 0}, "direction": {"x": 1, "y": 0, "z": 0}}),
+            ),
+            (
+                "create_reference_point",
+                serde_json::json!({"name": "RP",
+                "point": {"x": 1000, "y": 0, "z": 0}}),
+            ),
+        ] {
+            let cmd = ferro_core::AnyCommand::from_tool(tool, &args).expect("command json");
+            s.execute(cmd, &ferro_core::ops::ExecContext::user())
+                .expect("datum created");
+        }
+        let datums: Vec<&Element> = s
+            .doc()
+            .elements()
+            .filter(|e| e.category == Category::ReferencePlanes)
+            .collect();
+        assert_eq!(datums.len(), 2);
+        assert!(datums.iter().all(|e| is_hideable(e)));
     }
 
     #[test]

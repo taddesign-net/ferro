@@ -213,11 +213,11 @@
   },
   {
    "do": "screenshot",
-   "name": "06-corner-refused-until-fold"
+   "name": "06-corner-up-folded"
   },
   {
    "do": "assert",
-   "undo_label": "Set geometry source"
+   "undo_label": "Move"
   },
   {
    "do": "key",

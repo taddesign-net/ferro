@@ -294,14 +294,11 @@
    "selection_count": 2
   },
   {
-   "do": "run_command",
-   "command": {
-    "command": "set_view",
-    "view": 7,
-    "hide_categories": [
-     "reference_planes"
-    ]
-   }
+   "do": "text",
+   "text": "VH"
+  },
+  {
+   "do": "wait_idle"
   },
   {
    "do": "wait_frames",
