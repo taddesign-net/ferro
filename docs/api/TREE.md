@@ -2280,6 +2280,8 @@ The change format (M5-26, F10 of the foundation review, D-34, D-55, ADR 0006): e
 - fn `escape` — RFC 6901 escaping of one path segment (`~` → `~0`, `/` → `~1`).
 - fn `unescape_segment` — RFC 6901 unescaping of one path segment (`~1` → `/`, `~0` → `~`).
 - fn `diff` — The edits that turn `a` into `b`, sorted by path. `diff(a, a)` is empty.
+- fn `diff_results` — [`diff`] without derived data ([`is_derived_path`]): the results a
+- fn `is_derived_path` — `true` for a path of derived data inside an element: regenerated
 - fn `apply` — Apply edits to `doc`. Elements keep their `ElementId`; new elements get
 - type `Partition` — Edits that apply (in order) and edits that do not, each with the reason.
 - fn `partition_applicable` — Split `changes` into those that apply to `doc` one after the other and
@@ -2352,7 +2354,6 @@ Design options (ADR 0006 §Design options, M5-23.9): option sets, options as lay
 - struct `LayerCounts` — What a layer does to the shared model: elements added, shared elements
 - fn `layer_counts` — Count what a layer adds, removes and overrides in `doc`.
 - fn `apply_layers` — Elements of `doc` as seen with the layers of `options` (each an open
-- fn `is_derived_path` — `true` for paths of derived data that a layer must not store: the
 - fn `layer_from_edit` — The layer that turns `base` into `edited` (both seen in the same
 - fn `stale_layers` — Open options whose layer no longer applies to the shared model, each
 - fn `check_design_options` — Structural rules of option sets: every option is hosted by an option
