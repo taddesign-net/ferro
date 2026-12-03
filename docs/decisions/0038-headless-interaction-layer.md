@@ -1,6 +1,8 @@
 # 0038. Headless interaction layer
 
-- **Status:** Proposed (coordinator, 2026-12-04; director-approved request 2026-12-03, TREE M7-26.1)
+- **Status:** Proposed (coordinator, 2026-12-04; director-approved request 2026-12-03, TREE M7-26.1);
+  reviewed by drawing-tools, app-ui, ai-agents and viewport-render (2026-12-04), all
+  findings folded in
 - **Date:** 2026-12-04
 - **Affects:** D-107 (this ADR); amends D-72 (where the tool state machines live) and
   ADR 0022 (`Run::ToolMethod`, HQ todo #25, folded in here); ADR 0023 (what UI scripts
@@ -104,10 +106,12 @@ Each input is a plain serde enum, so tests, MCP and replay logs share one form:
 | `Key` | `Tab`, `Esc`, `Enter`, `Backspace`, arrow locks, `Delete`, plus the modifiers. |
 | `Text` | Typed VCB text (`"3000"`, `"3m"`, `"*4"`). Units are converted at this edge, as today. |
 | `StartTool` | `{ tool, method }`: a tool kind plus an optional `DrawingMethod` key (`wall.chain`). This is what Ribbon, Tool Strip, keymap and MCP send. |
-| `SetOption` | `{ option, value }`: an Options Bar value (`chain`, `height`, `type`, `multiple`…). |
+| `SetOptions` | The whole typed `ToolOptions` (type ids, mm values, `chain`, `multiple`, curve, MEP and family options), as `apply_tool_options` takes it today; no string keys (app-ui review, 2026-12-04). |
 | `Select` | Set / toggle / clear by `ElementId`s; for the Project Browser, schedules and MCP, and for box select: the host computes the box hits (it needs the scene meshes, the hidden set and the annotation overlay rects) and sends them as `Select { ids, op }`. A sub-pick box needs only `Projection` and stays inside. |
 | `Edit` | Enter or leave Form, Element or Type editing (`Finish`, `Cancel`). |
 | `View` | Activate, open or close a view; temporary hide / isolate / reset; reveal hidden. |
+| `Answer` | `{ choice }`: the user's answer to the last `Output.ask` (§4). |
+| `Undone` / `Redone` | `{ step }`: the host ran undo or redo on its `Session`; `Interaction` restores the selection around that step and cancels a running tool. |
 
 #### 3.1 `Projection`
 
@@ -148,6 +152,11 @@ One `Interaction::input(&mut self, doc: &Document, input: Input) -> Output`, whe
 - **`message`**: `Option<Message>`, for the status bar and the Messages panel.
 - **`refusal`**: `Option<Failure>`. This is an input that is not valid now (an unknown
   method, or text that does not parse), with a stable code (§7).
+- **`ask`**: `Option<Question { code, choices }>`. A step that needs the user's
+  confirmation, e.g. "Edit family freely?" on double-clicking a parametric family instance
+  (M7-24.16, `FamilyEditWarning`). The host shows its modal and sends `Input::Answer`; the
+  harness and MCP answer it directly, so an agent sees the question instead of a silent
+  no-op.
 
 The host loop is three steps: translate the event, call `input`, run `commit` through
 `Session`, and draw from `Output` plus `Interaction`'s read accessors.
@@ -158,11 +167,19 @@ The host loop is three steps: translate the event, call `input`, run `commit` th
 
 - `tools/**` except the `impl FerroApp` blocks: `ToolState`, `ToolKind`, `ToolOptions`,
   `DrawingMethod`, `DrawPlane`, `sub`, `axes`, `geometry` and the per-tool modules;
-- `EditState` (from `ui/type_edit.rs`);
-- `selection` and `sub_sel`;
-- the active view id, the open View tabs and the section-indicator hide (from
-  `app/views.rs`);
-- `TemporaryView` and the active workset (from `app/view_control.rs`);
+- `EditState` (from `ui/type_edit.rs`), the Esc ladder (ADR 0030 amendment 1 §2: Esc →
+  Select, a second Esc leaves editing) and `converted_direct` (the banner's "converted to
+  Direct while editing" note), so the banner keeps no copy of its own. The 1.9k lines of
+  the Type panel stay as widgets;
+- `selection` and `sub_sel`, with the selection history (`app/history.rs`
+  `SelectionSteps`) that restores the selection around each undo step;
+- from `app/views.rs` `ViewState`, only `active`, `open` (the View tabs) and
+  `section_hidden`. `cameras` (per-view camera memory, viewport-render's), `loaded` (the
+  last view applied to the screen) and `rename` (the tab's text buffer) stay in
+  `ferro-app`;
+- `TemporaryView` and the `is_hideable` rule (datums included, M7-20.14.1), so VH / HH are
+  tested headless, and the active workset as a value (from `app/view_control.rs`; the
+  worksets window stays);
 - the active level, the axis frames and the current material;
 - the snap inputs, so a headless `click_at` snaps exactly as the app does
   (viewport-render review, 2026-12-04): the `SnapScene` cache (excluding moving elements,
@@ -180,8 +197,10 @@ The host loop is three steps: translate the event, call `input`, run `commit` th
 **Stays in `ferro-app`:**
 
 - egui input reading and translation;
-- every widget, including the Options Bar's drawing (it reads `ToolOptions` from
-  `Interaction`);
+- every widget, including the Options Bar's drawing: it reads `ToolOptions`, the tool,
+  editing, the active view and `converted_direct` from `Interaction`, and writes through
+  `SetOptions`, `StartTool { method }` and `Text`. The live VCB text buffer while typing,
+  display-unit conversion and the bar's layout rect stay app-side;
 - the camera and the view cube;
 - the scene, ghosts and rendering: preview evaluation (start / rollback on a copy) and its
   tessellation into the ghost mesh stay in `scene.rs`, so `ferro-interaction` never
@@ -215,7 +234,7 @@ command. `ferro-mcp`'s parity test (`every_command_has_a_tool_with_the_same_name
 - `send_interaction_input`: `{inputs: [...], projection?}`, the §3 enum with points in
   the MCP form (`[x, y, z]` in mm, or strings with units, as `point()`), e.g.
   `{"click_at": [3000, 0, 0]}`, `{"text": "3000"}`, `{"key": "tab"}`. It also carries
-  `select`, `edit`, `view` and `set_option`.
+  `select`, `edit`, `view`, `set_options` and `answer`.
 - `get_interaction_state`: the prompt, the picks, a preview summary, the selection, the
   editing state and the active view.
 
@@ -362,7 +381,8 @@ The team docs get these globs when this ADR is accepted.
   - the team-doc globs;
   - AGENTS.md team map (drawing-tools: + `ferro-interaction`).
 - **Stable strings:** §7's three tool names, three codes and the `Input` serde tags.
-- **Open questions for the reviewers:**
+- **Reviewers' questions** (all four answered 2026-12-04; nothing left open for the
+  director except acceptance):
   - (a) drawing-tools: answered 2026-12-04: one crate (tools read editing and sub-picks on the
     hot path; a second crate would force a trait boundary there), on condition that the
     team-doc globs give `editing.rs` and `view_state.rs` to app-ui and tools use only their
@@ -375,5 +395,7 @@ The team docs get these globs when this ADR is accepted.
   - (c) ai-agents: answered 2026-12-04 and folded into §7 (no hard-rule conflict;
     registry rows; linked concurrency; MCP projection; headless lifetime; `interaction`
     names; one result entry per input).
-  - (d) app-ui: does the Options Bar read `ToolOptions` from `Interaction` cleanly, or must
-    some options stay app-side?
+  - (d) app-ui: answered 2026-12-04 and folded into §3, §4 and §5 (the `ViewState` split,
+    selection history with `Undone` / `Redone`, `Output.ask` with `Answer`, the Esc ladder
+    and `converted_direct`, `is_hideable`, typed `SetOptions`; the Options Bar reads and
+    writes `Interaction` cleanly). On (a), app-ui agrees: one crate with clear globs.
