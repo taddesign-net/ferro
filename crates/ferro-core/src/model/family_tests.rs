@@ -382,3 +382,135 @@ fn keys_and_loadable_categories() {
     assert!(!is_loadable(Category::Walls) && !is_loadable(Category::Columns));
     assert!(is_profile_category(Category::StructuralFraming));
 }
+
+const ACCESSORIES: [&str; 4] = [
+    include_str!("../../../../library/standard/mep/pipe_accessories/gate_valve.ffa"),
+    include_str!("../../../../library/standard/mep/pipe_accessories/ball_valve.ffa"),
+    include_str!("../../../../library/standard/mep/duct_accessories/round_volume_damper.ffa"),
+    include_str!("../../../../library/standard/mep/duct_accessories/rectangular_volume_damper.ffa"),
+];
+
+/// A catalog type's values as regeneration inputs (by parameter key, mm).
+fn catalog_inputs(def: &FamilyDefinition, t: &CatalogType) -> FamilyInputs {
+    let mut i = FamilyInputs::default();
+    for (name, v) in &t.values {
+        let p = def.parameter(name).expect("catalog parameter");
+        let mm = value_of(p, v).ok().and_then(|e| e.mm()).expect("a length");
+        i.type_values.insert(
+            p.key.clone(),
+            ParamValue::Quantity {
+                spec: QuantitySpec::Length,
+                value: mm,
+            },
+        );
+    }
+    i
+}
+
+#[test]
+fn bundled_accessories_are_valid_solids_at_every_level_for_every_type() {
+    for text in ACCESSORIES {
+        let pkg = builtin(text).expect("accessory parses");
+        let def = &pkg.family;
+        assert_eq!(def.host, FamilyHost::WorkPlane, "{}", def.name);
+        assert!(matches!(
+            def.category,
+            Category::PipeAccessories | Category::DuctAccessories
+        ));
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        crate::model::mep::fitting::validate_mep(def)
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert!(def.varies_by_detail(), "{}", def.name);
+        assert!(pkg.types.len() >= 6, "{}", def.name);
+        for t in &pkg.types {
+            let inputs = catalog_inputs(def, t);
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {} {detail:?}", def.name, t.name);
+                let r = regenerate_family(def, &inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {}: each level adds parts {faces:?}",
+                def.name,
+                t.name
+            );
+        }
+    }
+}
+
+#[test]
+fn bundled_accessories_have_two_connectors_on_one_axis_of_their_type_size() {
+    use crate::model::mep::ConnectorShape;
+    use crate::ops::{AnyCommand, ExecContext, SequentialIds};
+    use crate::{Document, Session};
+    let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+    let run = |s: &mut Session, tool: &str, args: serde_json::Value| {
+        let cmd = AnyCommand::from_tool(tool, &args).expect("arguments");
+        s.execute(cmd, &ExecContext::user())
+            .unwrap_or_else(|e| panic!("{tool}: {e:?}"))
+            .output
+    };
+    let level = run(&mut s, "create_level", json!({"name": "L1", "elevation": 0}))["element"].clone();
+    for (k, text) in ACCESSORIES.iter().enumerate() {
+        let pkg = builtin(text).expect("accessory parses");
+        let o = run(&mut s, "load_family", json!({"family": serde_json::to_value(&pkg).unwrap()}));
+        let types: Vec<ElementId> = serde_json::from_value(o["types"].clone()).unwrap();
+        assert_eq!(types.len(), pkg.types.len());
+        for (j, (tid, t)) in types.iter().zip(&pkg.types).enumerate() {
+            let what = format!("{} {}", pkg.family.name, t.name);
+            let at = Point3::new(1000.0 * j as f64, 5000.0 * k as f64, 3000.0);
+            let o = run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": tid, "point": at, "level": level}),
+            );
+            let e: ElementId = serde_json::from_value(o["element"].clone()).unwrap();
+            let doc = s.doc();
+            let cs = crate::model::mep::connectors_of(doc, doc.get(e).unwrap());
+            assert_eq!(cs.len(), 2, "{what}");
+            let (a, b) = (&cs[0], &cs[1]);
+            for c in [a, b] {
+                assert!(
+                    tol::eq_len(c.origin.y, at.y) && tol::eq_len(c.origin.z, at.z),
+                    "{what}: connector {} on the run axis",
+                    c.index
+                );
+            }
+            assert!(
+                tol::eq_len(at.x - a.origin.x, b.origin.x - at.x) && b.origin.x - a.origin.x > 50.0,
+                "{what}: connectors either side of the point"
+            );
+            assert!(a.direction.as_vec().dot(Vec3::X) < -0.999, "{what}");
+            assert!(b.direction.as_vec().dot(Vec3::X) > 0.999, "{what}");
+            let mm = |n: &str| {
+                let p = pkg.family.parameter(n).unwrap();
+                value_of(p, &t.values[n]).ok().and_then(|e| e.mm()).unwrap()
+            };
+            let want = match a.shape {
+                ConnectorShape::Round { .. } => {
+                    let n = if pkg.family.parameter("Diameter").is_some() {
+                        "Diameter"
+                    } else {
+                        "Nominal diameter"
+                    };
+                    ConnectorShape::Round { diameter: mm(n) }
+                }
+                ConnectorShape::Rectangular { .. } => ConnectorShape::Rectangular {
+                    width: mm("Width"),
+                    height: mm("Height"),
+                },
+                ref other => panic!("{what}: shape {other:?}"),
+            };
+            assert_eq!(a.shape, want, "{what}");
+            assert_eq!(b.shape, want, "{what}");
+        }
+    }
+}

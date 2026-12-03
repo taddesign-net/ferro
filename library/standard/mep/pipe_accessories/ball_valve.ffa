@@ -1,0 +1,307 @@
+{
+  "format": "ferro-family",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "family": {
+    "uid": "3451d747-37b9-801b-b55a-cbb3eac8a20d",
+    "name": "Ferro Ball Valve",
+    "category": "pipe_accessories",
+    "kind": "model",
+    "host": "work_plane",
+    "version": 1,
+    "parameters": [
+      {
+        "name": "Nominal diameter",
+        "key": "ferro.mep.diameter",
+        "scope": "type",
+        "data_type": {
+          "quantity": "length"
+        },
+        "default": 50.0
+      }
+    ],
+    "forms": [
+      {
+        "name": "body_coarse",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.6 * [Nominal diameter] + 24mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.6 * [Nominal diameter] + 24mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.6 * [Nominal diameter] + 24mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.6 * [Nominal diameter] + 24mm) / 2"
+            ]
+          }
+        ],
+        "start": "-([Nominal diameter] + 60mm) / 2",
+        "end": "([Nominal diameter] + 60mm) / 2",
+        "detail": [
+          "coarse"
+        ]
+      },
+      {
+        "name": "end_1",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.3 * [Nominal diameter] + 16mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.3 * [Nominal diameter] + 16mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.3 * [Nominal diameter] + 16mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.3 * [Nominal diameter] + 16mm) / 2"
+            ]
+          }
+        ],
+        "start": "-([Nominal diameter] + 60mm) / 2",
+        "end": "-([Nominal diameter] + 60mm) / 2 + (0.3 * [Nominal diameter] + 10mm)",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "end_2",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.3 * [Nominal diameter] + 16mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.3 * [Nominal diameter] + 16mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.3 * [Nominal diameter] + 16mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.3 * [Nominal diameter] + 16mm) / 2"
+            ]
+          }
+        ],
+        "start": "([Nominal diameter] + 60mm) / 2 - (0.3 * [Nominal diameter] + 10mm)",
+        "end": "([Nominal diameter] + 60mm) / 2",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "body",
+        "kind": "extrusion",
+        "normal": "x",
+        "profile": [
+          {
+            "at": [
+              "(1.6 * [Nominal diameter] + 24mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(1.6 * [Nominal diameter] + 24mm) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(1.6 * [Nominal diameter] + 24mm) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(1.6 * [Nominal diameter] + 24mm) / 2"
+            ]
+          }
+        ],
+        "start": "-([Nominal diameter] + 60mm) / 2 + (0.3 * [Nominal diameter] + 10mm) + 1mm",
+        "end": "([Nominal diameter] + 60mm) / 2 - (0.3 * [Nominal diameter] + 10mm) - 1mm",
+        "detail": [
+          "medium",
+          "fine"
+        ]
+      },
+      {
+        "name": "stem",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          {
+            "at": [
+              "(max(6mm, 0.12 * [Nominal diameter])) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "(max(6mm, 0.12 * [Nominal diameter])) / 2"
+            ]
+          },
+          {
+            "at": [
+              "-(max(6mm, 0.12 * [Nominal diameter])) / 2",
+              0.0
+            ],
+            "through": [
+              0.0,
+              "-(max(6mm, 0.12 * [Nominal diameter])) / 2"
+            ]
+          }
+        ],
+        "start": "(1.6 * [Nominal diameter] + 24mm) / 2 + 1mm",
+        "end": "(1.6 * [Nominal diameter] + 24mm) / 2 + 1mm + 0.3 * [Nominal diameter] + 15mm",
+        "detail": [
+          "fine"
+        ]
+      },
+      {
+        "name": "lever",
+        "kind": "extrusion",
+        "normal": "z",
+        "profile": [
+          [
+            "-max(5mm, 0.1 * [Nominal diameter])",
+            "-max(5mm, 0.1 * [Nominal diameter])"
+          ],
+          [
+            "2 * [Nominal diameter] + 80mm",
+            "-max(5mm, 0.1 * [Nominal diameter])"
+          ],
+          [
+            "2 * [Nominal diameter] + 80mm",
+            "max(5mm, 0.1 * [Nominal diameter])"
+          ],
+          [
+            "-max(5mm, 0.1 * [Nominal diameter])",
+            "max(5mm, 0.1 * [Nominal diameter])"
+          ]
+        ],
+        "start": "(1.6 * [Nominal diameter] + 24mm) / 2 + 1mm + 0.3 * [Nominal diameter] + 15mm + 1mm",
+        "end": "(1.6 * [Nominal diameter] + 24mm) / 2 + 1mm + 0.3 * [Nominal diameter] + 15mm + 1mm + max(4mm, 0.06 * [Nominal diameter])",
+        "detail": [
+          "fine"
+        ]
+      }
+    ],
+    "mep": {
+      "connectors": [
+        {
+          "name": "c1",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "-([Nominal diameter] + 60mm) / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "-x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        },
+        {
+          "name": "c2",
+          "domain": "piping",
+          "shape": "round",
+          "origin": [
+            "([Nominal diameter] + 60mm) / 2",
+            0.0,
+            0.0
+          ],
+          "direction": "+x",
+          "size": {
+            "diameter": "Nominal diameter"
+          },
+          "flow": "bidirectional"
+        }
+      ]
+    }
+  },
+  "types": [
+    {
+      "name": "DN 15",
+      "values": {
+        "Nominal diameter": 15
+      }
+    },
+    {
+      "name": "DN 20",
+      "values": {
+        "Nominal diameter": 20
+      }
+    },
+    {
+      "name": "DN 25",
+      "values": {
+        "Nominal diameter": 25
+      }
+    },
+    {
+      "name": "DN 32",
+      "values": {
+        "Nominal diameter": 32
+      }
+    },
+    {
+      "name": "DN 40",
+      "values": {
+        "Nominal diameter": 40
+      }
+    },
+    {
+      "name": "DN 50",
+      "values": {
+        "Nominal diameter": 50
+      }
+    },
+    {
+      "name": "DN 65",
+      "values": {
+        "Nominal diameter": 65
+      }
+    },
+    {
+      "name": "DN 80",
+      "values": {
+        "Nominal diameter": 80
+      }
+    },
+    {
+      "name": "DN 100",
+      "values": {
+        "Nominal diameter": 100
+      }
+    }
+  ]
+}
