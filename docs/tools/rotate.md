@@ -1,6 +1,6 @@
 # Rotate
 
-Purpose: rotate elements about a vertical axis. Team: drawing-tools. Shortcut: Q,
+Purpose: rotate elements, or Form sub-elements in editing, about a vertical axis. Team: drawing-tools. Shortcut: Q,
 RO. Status: partial. Code: `ferro-app/src/tools/mod.rs` (`ToolKind::Rotate`).
 Shared mechanics: [README](README.md#shared-mechanics-every-tool-today).
 
@@ -10,6 +10,11 @@ One method: pivot, reference, angle. No Tab.
 ## Click sequence
 - Pivot (targets = selection or the element under the cursor, any element
   with geometry).
+- In Form editing (or Element editing of a Direct element) the first
+  click picks the sub-selection (or the vertex / edge / face under the
+  cursor) and is the pivot; the rest is the same and runs
+  `rotate_geometry` (M7-24.7.2). Bent faces fold (auto-fold); a fold
+  that would cross itself is refused and its failure shown.
 - Reference direction (≥ 1 mm).
 - Angle: plan only (atan2 on XY), snaps to 15° within 1.5°. The click
   sets a ghost; a click, Enter or `FE` commits, Esc goes back a step; a
@@ -36,23 +41,27 @@ Shift / arrows lock from the pivot / reference.
 Shared snap, anchor = reference or pivot.
 
 ## Commands emitted
-`rotate_elements`, always about a vertical axis (MCP schema too).
+`rotate_elements`, always about a vertical axis; in editing
+`rotate_geometry` (vertices / edges / faces, `axis` +Z).
 
 ## Failures surfaced
-`ferro.model.pinned`.
+`ferro.model.pinned`; in editing `ferro.topo.self_intersecting` ("this edit
+would make the solid cross itself"), `ferro.geom.degenerate`,
+`ferro.ops.nothing_selected`.
 
 ## Preview / feedback
 Live command preview.
 
 ## Never / pitfalls
-- `preview()` uses `self.pivot.expect("pivot")`: safe by invariant but an
-  `expect` on an input path (AGENTS.md); replace with a match.
 
 ## Lessons
 - Rotation in plan only surprises users rotating a Form on its side.
 
 ## Tests / acceptance
-None at tool level.
+`tools::tests::rotate_and_scale_act_on_the_picked_sub_elements_in_editing`;
+`ux_rotate_and_scale_a_picked_face_in_editing` (`-- --ignored`: ghost,
+typed 30° commits one `rotate_geometry`, a crossing fold is refused with
+its message).
 
 ## Gaps vs free-3D principle
 1. 3D axis: protractor aligns to the face under the cursor; arrow keys pick
@@ -67,4 +76,4 @@ Run in the app (`m7/wave5` 4f21179); full tables and method in
 
 | Check | Result | Screenshot |
 |---|---|---|
-| Rotate a sub-selection | missing: element rotate runs | `form/f18-rotate-face-selected` |
+| Rotate a sub-selection | works (M7-24.7.2): `rotate_geometry` | `form/f18-rotate-face-selected` |

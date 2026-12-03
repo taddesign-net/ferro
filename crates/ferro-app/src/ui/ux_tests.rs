@@ -2619,3 +2619,313 @@ fn ux_cancel_on_warning_changes_nothing() {
     assert!(h.app.family_warning.is_none() && h.app.editing.is_none());
     assert_eq!(h.app.doc(), &before);
 }
+
+#[test]
+#[ignore]
+fn ux_rotate_and_scale_a_picked_face_in_editing() {
+    use crate::tools::SubPick;
+    let mut h = Harness::new("sub-rotate");
+    assert!(h.run(
+        "create_box",
+        json!({"origin": {"x": 0, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+    ));
+    let e = *h.app.selection.iter().next().expect("the box");
+    let bounds = crate::scene::doc_bounds(h.app.doc());
+    h.app.camera.zoom_extents(bounds);
+    h.frames(2);
+    super::type_edit::on_double_click(&mut h.app, e);
+    let body = h
+        .app
+        .doc()
+        .get(e)
+        .and_then(|x| x.geometry())
+        .expect("box")
+        .clone();
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top");
+    let volume = |h: &Harness| {
+        h.app
+            .doc()
+            .get(e)
+            .and_then(|x| x.geometry())
+            .expect("box")
+            .volume()
+    };
+    let pick_top = |h: &mut Harness| {
+        h.app.sub_sel = vec![SubPick::Face(top)];
+    };
+    let centre = Point3::new(1000.0, 1000.0, 2000.0);
+    let edge = Point3::new(1900.0, 1000.0, 2000.0);
+
+    // Rotate the top 30° about its centre: a ghost first, then the typed
+    // value commits one rotate_geometry step and the sides fold.
+    pick_top(&mut h);
+    h.app.set_tool(ToolKind::Rotate);
+    h.frames(1);
+    h.click(h.screen(centre));
+    h.click(h.screen(edge));
+    h.step(vec![Event::PointerMoved(
+        h.screen(Point3::new(1500.0, 1700.0, 2000.0)),
+    )]);
+    h.frames(1);
+    assert!(
+        matches!(
+            h.app.preview_memo.as_ref().map(|m| &m.1),
+            Some(ferro_core::AnyCommand::RotateGeometry(_))
+        ),
+        "the ghost previews rotate_geometry"
+    );
+    let depth = h.app.session.undo_depth();
+    h.type_text("30", 0.05);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one step");
+    assert_eq!(h.app.session.undo_name(), Some("rotate_geometry"));
+    assert!(
+        (volume(&h) - 8.0e9).abs() > 1.0,
+        "the twisted top changed the solid"
+    );
+    assert_eq!(h.app.editing, Some(EditState::Form(e)), "still editing");
+
+    // A fold that would cross itself fails, says why, and changes nothing.
+    h.app.session.undo();
+    h.app.refresh_view();
+    let before = h.app.doc().clone();
+    // A top corner turned 180° about the top's centre lands on the opposite
+    // corner: the folded sides would cross.
+    let corner = body
+        .vertices()
+        .find(|(_, p)| p.z > 1999.0 && p.x < 1.0 && p.y < 1.0)
+        .map(|(v, _)| v)
+        .expect("a top corner");
+    h.app.sub_sel = vec![SubPick::Vertex(corner)];
+    h.app.set_tool(ToolKind::Rotate);
+    h.click(h.screen(centre));
+    h.click(h.screen(edge));
+    h.type_text("180", 0.05);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.doc(), &before, "nothing changed");
+    assert!(
+        h.app
+            .status
+            .as_ref()
+            .is_some_and(|s| s.error && s.text.contains("cross itself")),
+        "the failure is shown: {:?}",
+        h.app.status.as_ref().map(|s| &s.text)
+    );
+
+    // Scale the top by 0.5 about its centre: a frustum.
+    h.key(Key::Escape);
+    pick_top(&mut h);
+    h.app.set_tool(ToolKind::Scale);
+    h.click(h.screen(centre));
+    h.click(h.screen(edge));
+    h.type_text("0.5", 0.05);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("scale_geometry"));
+    let frustum = 2000.0 * (4.0e6 + 1.0e6 + 2.0e6) / 3.0;
+    assert!((volume(&h) - frustum).abs() < 1.0, "{}", volume(&h));
+}
+
+/// Parallel Pipes `*3` then a typed `300` gives three copies in one step;
+/// Connect Into from a run's open end into a riser's top gives one
+/// `create_pipe` with `start` and `end` (ADR 0019 §12 methods 4 and 6).
+#[test]
+#[ignore]
+fn ux_parallel_pipes_and_connect_into() {
+    use ferro_core::model::{Category, ElementBody};
+    let mut h = Harness::new("mepm");
+    let pipes = |app: &FerroApp| {
+        app.doc()
+            .elements()
+            .filter(|e| {
+                e.category == Category::PipeCurves && matches!(e.body, ElementBody::MepCurve(_))
+            })
+            .count()
+    };
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 100.0}}),
+    ));
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[-2000.0, -2000.0, 0.0], [-2000.0, -2000.0, 1000.0]], "size": {"diameter": 100.0}}),
+    ));
+    h.app.selection.clear();
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-3000.0, -3000.0, 0.0),
+        max: Point3::new(5000.0, 4000.0, 2700.0),
+    }));
+    h.frames(2);
+    assert_eq!(pipes(&h.app), 3);
+
+    h.app.set_tool(ToolKind::Pipe);
+    h.frames(1);
+    for _ in 0..6 {
+        h.key(Key::Tab);
+    }
+    assert_eq!(
+        h.app.tool.method().map(|m| m.key),
+        Some("pipe.parallel"),
+        "Tab order"
+    );
+    h.type_text("*3", 0.0);
+    h.key(Key::Enter);
+    let journal = h.app.session.journal().len();
+    h.click(h.screen(Point3::new(1500.0, 0.0, 2750.0)));
+    assert_eq!(h.app.tool.picks().len(), 1, "the run is picked");
+    h.hover(h.screen(Point3::new(1500.0, 1500.0, 2700.0)));
+    h.type_text("300", 0.0);
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(pipes(&h.app), 3 + 3 * 2, "three L copies");
+    assert_eq!(h.app.session.journal().len(), journal + 1, "one undo step");
+
+    h.app.set_tool(ToolKind::Pipe);
+    h.frames(1);
+    // The tool keeps its last method; Tab cycles on to Connect into.
+    for _ in 0..7 {
+        if h.app.tool.method().map(|m| m.key) == Some("pipe.to_connector") {
+            break;
+        }
+        h.key(Key::Tab);
+    }
+    assert_eq!(
+        h.app.tool.method().map(|m| m.key),
+        Some("pipe.to_connector")
+    );
+    let journal = h.app.session.journal().len();
+    h.click(h.screen(Point3::new(0.0, 0.0, 2700.0)));
+    assert!(
+        h.app.tool.picks()[0].connector.is_some(),
+        "the run's open start"
+    );
+    h.click(h.screen(Point3::new(-2000.0, -2000.0, 1000.0)));
+    h.frames(1);
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_pipe"),
+        "{}",
+        h.app.status.as_ref().map_or("", |s| s.text.as_str())
+    );
+    assert_eq!(h.app.session.journal().len(), journal + 1);
+    let j = h
+        .app
+        .session
+        .journal()
+        .last()
+        .map(|e| serde_json::to_value(e).unwrap_or_default());
+    let text = j.map(|v| v.to_string()).unwrap_or_default();
+    assert!(
+        text.contains("\"start\"") && text.contains("\"end\""),
+        "{text}"
+    );
+}
+
+/// A selected pipe shows end grips and a `+` on its open end (ADR 0019
+/// §12.4): dragging the open start moves it (`set_pipe`, the elbow stays);
+/// clicking the `+` starts Pipe on From connector there.
+#[test]
+#[ignore]
+fn ux_pipe_end_grip_and_plus_glyph() {
+    let mut h = Harness::new("mepgrip");
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 2700.0], [4000.0, 0.0, 2700.0], [4000.0, 3000.0, 2700.0]],
+            "size": {"diameter": 100.0}}),
+    ));
+    let first = h
+        .app
+        .doc()
+        .elements()
+        .find(|e| {
+            crate::tools::mep::curve_ends(h.app.doc(), e.id)
+                .is_some_and(|(a, _)| a.distance_to(Point3::new(0.0, 0.0, 2700.0)) < 1.0)
+        })
+        .map(|e| e.id)
+        .expect("the first pipe");
+    h.app.selection = std::iter::once(first).collect();
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-3000.0, -2000.0, 0.0),
+        max: Point3::new(5000.0, 4000.0, 2700.0),
+    }));
+    h.frames(3);
+    let (a, b) = (
+        h.screen(Point3::new(0.0, 0.0, 2700.0)),
+        h.screen(Point3::new(-1000.0, 0.0, 2700.0)),
+    );
+    h.press(a);
+    h.drag_to(a, b, 10);
+    h.release(b);
+    h.frames(2);
+    assert_eq!(h.app.session.undo_name(), Some("set_pipe"));
+    let (start, _) = crate::tools::mep::curve_ends(h.app.doc(), first).expect("ends");
+    assert!(
+        start.distance_to(Point3::new(-1000.0, 0.0, 2700.0)) < 50.0,
+        "{start:?}"
+    );
+    assert!(
+        (start.z - 2700.0).abs() <= ferro_core::math::tol::VERTEX_TOL,
+        "the height is kept"
+    );
+    // The + sits 24 points beyond the open start; a click draws on from it.
+    h.frames(2);
+    let (s0, s1) = (h.screen(start), h.screen(Point3::new(4000.0, 0.0, 2700.0)));
+    h.click(s0 + (s0 - s1).normalized() * 24.0);
+    assert_eq!(h.app.tool.kind, ToolKind::Pipe);
+    assert_eq!(
+        h.app.tool.method().map(|m| m.key),
+        Some("pipe.from_connector")
+    );
+    assert_eq!(h.app.tool.picks().len(), 1);
+    assert_eq!(h.app.tool.picks()[0].connector, Some(0));
+    h.click(h.screen(Point3::new(-1000.0, -1500.0, 2700.0)));
+    h.key(Key::Enter);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("create_pipe"));
+    // From connector: the new pipe joins the first pipe's open start.
+    assert!(
+        !ferro_core::model::mep::resolve::connected_to(h.app.doc(), first, 0).is_empty(),
+        "the first pipe's start connects to the new run"
+    );
+    assert!(crate::tools::mep::open_ends(h.app.doc(), first).is_empty());
+}
+
+/// A riser's top grip drags along the riser: a drag up the screen makes it
+/// longer and it stays plumb (ADR 0019 §12.4).
+#[test]
+#[ignore]
+fn ux_riser_end_grip_moves_along_the_riser() {
+    let mut h = Harness::new("risergrip");
+    assert!(h.run(
+        "create_pipe",
+        json!({"points": [[0.0, 0.0, 0.0], [0.0, 0.0, 2000.0]], "size": {"diameter": 100.0}}),
+    ));
+    let riser = *h.app.selection.iter().next().expect("the riser");
+    h.app.camera.zoom_extents(Some(ferro_core::BoundingBox3 {
+        min: Point3::new(-2000.0, -2000.0, 0.0),
+        max: Point3::new(2000.0, 2000.0, 4000.0),
+    }));
+    h.frames(3);
+    let (a, b) = (
+        h.screen(Point3::new(0.0, 0.0, 2000.0)),
+        h.screen(Point3::new(0.0, 0.0, 3000.0)),
+    );
+    h.press(a);
+    h.drag_to(a, b, 10);
+    h.release(b);
+    h.frames(2);
+    assert_eq!(h.app.session.undo_name(), Some("set_pipe"));
+    let (foot, top) = crate::tools::mep::curve_ends(h.app.doc(), riser).expect("ends");
+    let tol = ferro_core::math::tol::VERTEX_TOL;
+    assert!(
+        (top.x - foot.x).abs() <= tol && (top.y - foot.y).abs() <= tol,
+        "plumb: {top:?}"
+    );
+    assert!((top.z - 3000.0).abs() < 50.0, "longer: {top:?}");
+}

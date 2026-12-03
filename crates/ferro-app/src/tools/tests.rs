@@ -920,3 +920,104 @@ fn outer_shell_cleans_one_form_or_unites_two() {
         .expect("runs");
     assert_eq!(o.output["element"], serde_json::json!(a));
 }
+
+#[test]
+fn rotate_and_scale_act_on_the_picked_sub_elements_in_editing() {
+    use ferro_core::ops::ExecContext;
+    let (mut s, e) = box_session();
+    let body = s
+        .doc()
+        .get(e)
+        .and_then(|x| x.geometry())
+        .expect("box")
+        .clone();
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top");
+    let sub = [SubPick::Face(top)];
+    let sel = HashSet::new();
+    let at = |doc, p: Point3| ToolCtx {
+        editing: Some(e),
+        sub: &sub,
+        ..ctx_at(doc, &sel, snap(p, SnapKind::OnFace, Some(e)), false)
+    };
+    let centre = Point3::new(500.0, 500.0, 1000.0);
+
+    // Rotate: centre, reference, typed angle → rotate_geometry of the face.
+    let mut t = ToolState::new(ToolKind::Rotate);
+    let doc = s.doc().clone();
+    assert!(matches!(t.click(&at(&doc, centre), false), ToolEvent::None));
+    t.click(&at(&doc, Point3::new(1000.0, 500.0, 1000.0)), false);
+    let c = match t.typed("45", &at(&doc, centre)) {
+        Ok(ToolEvent::Commit(AnyCommand::RotateGeometry(c))) => c,
+        _ => panic!("not a rotate_geometry commit"),
+    };
+    assert_eq!(
+        (c.element, c.faces.clone(), c.center),
+        (e, vec![top], centre)
+    );
+    assert!(c.vertices.is_empty() && c.edges.is_empty() && c.axis.is_none());
+    assert!((c.angle.rad() - 45f64.to_radians()).abs() < 1e-12);
+    // The side faces fold with the twisted top; one step.
+    let depth = s.undo_depth();
+    s.execute(AnyCommand::RotateGeometry(c), &ExecContext::user())
+        .expect("a twisted top folds its sides");
+    assert_eq!(s.undo_depth(), depth + 1);
+    s.undo().expect("undo");
+
+    // Scale: fixed point, reference, typed factor → scale_geometry of the face.
+    let mut t = ToolState::new(ToolKind::Scale);
+    t.click(&at(&doc, centre), false);
+    t.click(&at(&doc, Point3::new(1000.0, 1000.0, 1000.0)), false);
+    let c = match t.typed("0.5", &at(&doc, centre)) {
+        Ok(ToolEvent::Commit(AnyCommand::ScaleGeometry(c))) => c,
+        _ => panic!("not a scale_geometry commit"),
+    };
+    assert_eq!((c.faces.clone(), c.factor), (vec![top], Some(0.5)));
+    s.execute(AnyCommand::ScaleGeometry(c), &ExecContext::user())
+        .expect("a smaller top makes a frustum");
+    let v = s
+        .doc()
+        .get(e)
+        .and_then(|x| x.geometry())
+        .expect("box")
+        .volume();
+    // Frustum of a 1000 mm square base and a 500 mm square top, 1000 mm high.
+    assert!(
+        (v - 1000.0 * (1.0e6 + 2.5e5 + 5.0e5) / 3.0).abs() < 1.0,
+        "{v}"
+    );
+
+    // A click on nothing in editing picks nothing; outside editing the
+    // element is rotated whole.
+    let empty_sub: [SubPick; 0] = [];
+    let mut t = ToolState::new(ToolKind::Rotate);
+    let miss = ToolCtx {
+        editing: Some(e),
+        sub: &empty_sub,
+        ..ctx_at(&doc, &sel, snap(centre, SnapKind::Ground, None), false)
+    };
+    t.click(&miss, false);
+    assert!(!t.is_active());
+    let mut t = ToolState::new(ToolKind::Rotate);
+    let whole = ctx_at(&doc, &sel, snap(centre, SnapKind::OnFace, Some(e)), false);
+    t.click(&whole, false);
+    t.click(
+        &ctx_at(
+            &doc,
+            &sel,
+            snap(
+                Point3::new(1000.0, 500.0, 1000.0),
+                SnapKind::OnFace,
+                Some(e),
+            ),
+            false,
+        ),
+        false,
+    );
+    assert!(matches!(
+        t.typed("90", &whole),
+        Ok(ToolEvent::Commit(AnyCommand::RotateElements(_)))
+    ));
+}
