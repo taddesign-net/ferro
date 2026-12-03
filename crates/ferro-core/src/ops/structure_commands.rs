@@ -334,6 +334,9 @@ impl Command for CreateColumn {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetColumn {
     pub column: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub location: Option<Point3>,
     #[serde(default)]
@@ -398,6 +401,9 @@ impl Command for SetColumn {
             }
             Ok(())
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.column, l)?;
+        }
         Ok(json!({ "element": id }))
     }
 }
@@ -599,6 +605,9 @@ impl Command for CreateBeam {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetBeam {
     pub beam: ElementId,
+    /// Move to this level (Revit Base Constraint / Level); offsets are kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<ElementId>,
     #[serde(default)]
     pub start: Option<Point3>,
     #[serde(default)]
@@ -661,6 +670,9 @@ impl Command for SetBeam {
             }
             Ok(())
         })?;
+        if let Some(l) = self.level {
+            tx.set_level(self.beam, l)?;
+        }
         Ok(json!({ "element": id }))
     }
 }

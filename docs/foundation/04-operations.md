@@ -49,6 +49,16 @@ and the output adds `family`. A family that is not Direct fails with
 `ferro.family.not_direct`, except that `push_pull_face` still resizes a
 parametric door or window through its parameters (width, height, sill).
 
+Level of level-hosted elements (Revit Base Constraint / Level, M7-23.7):
+`set_wall`, `set_floor`, `set_column`, `set_beam`, `set_roof`,
+`set_ceiling`, `set_stair`, `set_foundation`, `set_railing` and `set_room`
+take `level?`, the same key as their `create_*`. The element moves to the
+new level with its offsets kept, so it moves by the difference in
+elevation; a top constraint (`top_level`) stays. A hosted railing or wall
+foundation takes its level from its host and refuses `level`
+(`ferro.model.level_from_host`). Unknown ids fail with
+`ferro.model.not_found`, other elements with `ferro.model.not_a_level`.
+
 ## 4.3 Transactions
 
 Revit's transaction model, simplified:
@@ -147,6 +157,7 @@ Pin code (ADR 0008, chapter 3 §3.13):
 | Code | Meaning |
 |---|---|
 | `ferro.model.pinned` | The transaction would move or delete a pinned element, delete the host of a pinned hosted element, or move / remove a pinned element in an option layer; the first element of the failure is the pinned one. Nothing changed |
+| `ferro.model.level_from_host` | `level` was given to an element that takes its level from its host (a hosted railing, a wall foundation); move the host |
 
 Wave 1 element codes (ADRs 0013–0016). Each element's PR adds its codes
 to the table of its area, as the ADR proposes them:
