@@ -611,3 +611,9 @@ fn hold_and_unhold_parse() {
     assert!(step::parse(r#"[{"do":"hold"}]"#).is_err());
     assert!(step::parse(r#"[{"do":"unhold","mods":["shift"]}]"#).is_err());
 }
+
+#[test]
+fn a_top_level_profile_is_for_ui_run_and_the_driver_ignores_it() {
+    let steps = step::parse(r#"{"profile": "release", "steps": [{"do": "quit"}]}"#).unwrap();
+    assert_eq!(steps, vec![Step::Quit]);
+}

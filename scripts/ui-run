@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Run a UI script (ADR 0023) in the real windowed app and print the out dir.
 #
-#   scripts/ui-run qa/ui/smoke.json            # release build
-#   scripts/ui-run --debug qa/ui/zoom.json
+#   scripts/ui-run qa/ui/smoke.json            # debug build (the default)
+#   scripts/ui-run --release qa/ui/zoom.json   # release build
 #   scripts/ui-run --bin path/to/ferro --out /tmp/ui qa/ui/undo_redo.json
+#
+# A script that needs release timings asks for it with a top-level
+# `"profile": "release"` (the perf_* scripts); --debug / --release override it.
+# Debug is the default so each team keeps one target, not a second ~4 GB one.
 #
 # Uses a scratch FERRO_HOME and a scratch HOME (APPDATA, LOCALAPPDATA, XDG_CONFIG_HOME),
 # so your settings, recent files and agent configs (Claude Desktop, Claude Code,
@@ -12,7 +16,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-profile=release
+profile=""
 bin=""
 out=""
 while [[ $# -gt 1 ]]; do
@@ -27,6 +31,15 @@ done
 script="${1:?usage: scripts/ui-run [--debug|--release] [--bin FILE] [--out DIR] SCRIPT.json}"
 script="$(cd "$(dirname "$script")" && pwd)/$(basename "$script")"
 name="$(basename "$script" .json)"
+if [[ -z "$profile" ]]; then
+  profile="$(python3 -I -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+print(d.get("profile","debug") if isinstance(d,dict) else "debug")' "$script")"
+fi
+case "$profile" in
+  debug|release) ;;
+  *) echo "ui-run: $script: profile must be \"debug\" or \"release\", not \"$profile\"" >&2; exit 2 ;;
+esac
 
 if [[ -z "$bin" ]]; then
   flag=""
@@ -70,6 +83,11 @@ checksums() {
   done
 }
 before="$(checksums)"
+
+# A debug app runs the long draw scripts several times slower (qa-release lesson M7-20.1).
+if [[ -z "${FERRO_UI_TIMEOUT:-}" && "$profile" == debug && -z "$bin" ]]; then
+  export FERRO_UI_TIMEOUT=1500
+fi
 
 status=0
 HOME="$home/user" APPDATA="$home/user/AppData/Roaming" LOCALAPPDATA="$home/user/AppData/Local" \

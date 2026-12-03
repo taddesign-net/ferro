@@ -36,9 +36,14 @@ Screen Recording permission is needed, because the input is injected inside
 the app and screenshots come from the GPU frame.
 
 ```
-scripts/ui-run qa/ui/smoke.json          # builds release, runs, prints the out dir
-scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
+scripts/ui-run qa/ui/smoke.json          # builds debug, runs, prints the out dir
+scripts/ui-run --release --out /tmp/ui qa/ui/zoom.json
 ```
+
+- Debug is the default build: one target per team, not a second ~4 GB release one.
+  A script that needs release timings asks for it with a top-level
+  `"profile": "release"` (`perf_house.json`, `perf_stress.json`); `--debug` / `--release`
+  override the script. A debug run gets `FERRO_UI_TIMEOUT=1500` unless you set it.
 
 - The out dir (default `ui-out/<script>/`) holds `log.txt` (one line per step,
   then `PASS` or `FAIL`) and one PNG per `screenshot` step. Exit status 0 means
@@ -48,7 +53,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   scratch `FERRO_HOME` and a scratch `HOME` (`APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`),
   so no agent config is written; the log ends with the checksums of the real Claude Desktop,
   Claude Code and Codex configs before and after. Never run the app for a test without
-  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180) fails a hung run.
+  `ui-run` (or the same scratch variables). `FERRO_UI_TIMEOUT` (s, default 180; `ui-run` sets 1500 for debug) fails a hung run.
 - A script is `{"steps": [{"do": "<kind>", ...}]}`. Kinds: `wait_frames n`,
   `wait_idle [timeout_s]` (until no script, AI request, AI setup job, drag,
   scroll or View Cube animation runs, a drag the script holds excepted;
@@ -91,7 +96,8 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
   wall preview, delete + undo; p95 build budget 50 ms, on the stress model
   80 ms for the wall preview and 100 ms for delete + undo). The stress
   fixture (2000 walls, 500 pipe segments, 48 MB) is not committed: build it
-  with the commands in `qa/ui/fixtures/gen_stress.py` first.
+  with the commands in `qa/ui/fixtures/gen_stress.py` first. Both scripts carry
+  `"profile": "release"`: frame budgets mean nothing on a debug build.
 - Positions are window points `[x, y]`, `{"viewport": [fx, fy]}` (fractions of
   the viewport) or `{"drawn": id, "offset": [dx, dy]}` (the centre of a drawn
   widget such as `section:box_grip:z_max`, moved by `offset` points). Mods: `cmd` (Command on macOS, Ctrl elsewhere), `ctrl`,
@@ -142,6 +148,7 @@ scripts/ui-run --debug --out /tmp/ui qa/ui/zoom.json
 - M7-24.18: ADR 0023 amendment 2 was rewritten after the first build (`modifiers`, `release at`, no new asserts): re-read the leaf and the ADR on the coordinator branch right before marking a leaf done. Wall grips record no drawn id, so `hold_grip.json` presses window points at the default window size (it resizes to 1440 × 900 first). A value typed while a grip is held goes to type-to-search until the tool takes typed values (M7-24.5).
 - M7-24.23: every `--debug` ui-run exited 101 right after `PASS`: `raw_input` returned before adding the script's click clock once the script was finished, so egui's time jumped back ("Time shouldn't move backwards", a debug assert). The clock now applies after the end too, tested by `time_never_goes_back_after_the_last_step`. A non-zero exit after `PASS` means a panic after `quit`: read stderr. Release-only runs hide debug asserts, so run a `--debug` smoke after driver changes.
 - PR #38 (Windows CI): CRLF checkouts broke byte-for-byte tests one at a time (brand SVGs, then `ffa::tests::every_library_family_reads_and_writes_back_byte_identical` on `basic_door.ffa`), because only a few generated files had `eol=lf`. The root `.gitattributes` now sets `* text=auto eol=lf` and marks binaries (png, ttf, icns, fro, ...); `brand/.gitattributes` was folded into it. Fix line endings repo-wide, not per failing file. To check without Windows: `git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=<tmp>/`, then `grep -rlI $'\r' <tmp>` must find nothing. Python generators write with `newline="\n"`. Add new binary types to `.gitattributes`.
+- 2026-12-03 disk alerts: `ui-run` built release by default, so every team kept a second ~4 GB target next to its debug one and the shared disk fell under 15 GB again. Debug is now the default; only scripts that measure time (`perf_*`) ask for release with `"profile": "release"`. A new build profile or target in a shared script costs every team's disk: default to the one the team already builds.
 
 ## Interfaces
 - Every team: the gate, the corpus scripts, CI.
