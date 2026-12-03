@@ -33,6 +33,7 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 - M7-7.3.13.3: the index took the compiled-in families first with no `preview`, and the first entry per `uid` wins, so no bundled family ever showed its preview (the packaged `library/` copy lost too). Compiled-in entries now read `preview` from their `.ffa` text. When a family file gains a field the index shows, carry it on the compiled-in path as well.
 - M7-14.25: changing the fittings' host from `face` to `work_plane` looked equivalent because `place_family_instance` treats both alike without a host, but regeneration did not: a hostless work-plane instance went back to its level and lost its `up`, which would have flattened every riser. A hostless work-plane instance with an explicit `up` now keeps point and up (ADR 0019 am. 7). Before claiming two host kinds behave the same, read the regeneration path (`family_instance.rs`), not only the command.
 - M7-7.12.13: forms of one family are separate solids with no union, so two forms that touch (a leaf against its frame, a rail against a jamb) fail `validate_solid` as `SelfIntersecting`. Keep a joint between parts (3 mm clearance for a leaf or glass, 1 mm at frame joints), written as `min(.., Width / 20, Height / 20)` so tiny sizes never invert a profile.
+- M7-7.12.13 / .16: the door and window content changes passed the team verify and `ferro-check --quick`, but broke `cargo test -p ferro-cli --test corpus` (the corpus fingerprints every element's faces and volume); viewport-render found it. Any change to bundled family geometry runs the full corpus and re-blesses it in its own commit (`FERRO_BLESS=1 cargo test -p ferro-cli --test corpus`), listing each changed number for qa-release.
 
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.
@@ -55,4 +56,5 @@ cargo test -p ferro-io ffa
 cargo test -p ferro-io --test roundtrip
 cargo test -p ferro-kernel --test family
 python3 scripts/gen_family_previews.py --check   # bundled previews are current
+cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 ```
