@@ -285,7 +285,9 @@ in its storey (`IfcRelContainedInSpatialStructure`), representation
   `RIGHT`, `BoxAlignment` from `align`, extent measured with the bundled
   font's metrics at export), styled by `IfcTextStyle` with
   `IfcTextStyleFontModel` (`FontFamily`, `FontStyle` `italic`, `FontWeight`
-  `bold`, `FontSize` = height in mm) and `IfcTextStyleTextModel`
+  `700` for bold, `FontSize` = height in mm; *correction 2026-12-03, from
+  interop's M7-7.13.6: IFC4 rule `IfcFontWeight.WR1` allows only `normal`,
+  `small-caps` and `100`–`900`, so the earlier `bold` was invalid*) and `IfcTextStyleTextModel`
   (`TextAlign`, `TextDecoration` `underline`, `TextTransform` `uppercase` /
   `lowercase` / `capitalize`);
 - leaders and dimension lines: `IfcGeometricCurveSet` of `IfcPolyline`s;
