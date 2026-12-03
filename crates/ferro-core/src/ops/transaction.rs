@@ -453,6 +453,41 @@ impl<'a> Transaction<'a> {
     /// (ADR 0016 §5). A reference that is lost in this transaction (or on a
     /// dimension this transaction made) keeps its last point and is
     /// reported as a `ferro.annotation.dimension_reference_lost` warning.
+    /// Regenerate work planes from their hosts (ADR 0037 §4): a face host
+    /// lost in this commit reports `ferro.reference.lost` (a warning).
+    fn refresh_work_planes(&mut self) {
+        use crate::model::work_plane::refresh;
+        let ids: Vec<ElementId> = self
+            .work
+            .by_category(Category::WorkPlanes)
+            .map(|e| e.id)
+            .collect();
+        for id in ids {
+            let Some(mut e) = self.work.get(id).cloned() else {
+                continue;
+            };
+            let ElementBody::WorkPlane(w) = &e.body else {
+                continue;
+            };
+            let Some(r) = refresh(&self.work, w) else {
+                continue;
+            };
+            if r.lost {
+                let host = match r.work_plane.host {
+                    crate::model::work_plane::WorkPlaneHost::Face(f) => vec![id, f.element],
+                    _ => vec![id],
+                };
+                self.warnings.push(Failure::warning(
+                    "ferro.reference.lost",
+                    format!("{} lost its host face; it keeps its last plane", e.label()),
+                    host,
+                ));
+            }
+            e.body = ElementBody::WorkPlane(r.work_plane);
+            self.work.put(e);
+        }
+    }
+
     fn refresh_dimensions(&mut self, pre: &DocumentChanged) {
         use crate::model::dimension::refresh;
         if self.work.by_category(Category::Dimensions).next().is_none() {
@@ -494,6 +529,7 @@ impl<'a> Transaction<'a> {
             .filter(|e| {
                 e.as_view().is_some_and(|v| {
                     v.phase == Some(id)
+                        || v.work_plane == Some(id)
                         || v.hides(id)
                         || v.design_options.contains(&id)
                         || v.workset_visibility.iter().any(|o| o.workset == id)
@@ -509,6 +545,9 @@ impl<'a> Transaction<'a> {
                     v.workset_visibility.retain(|o| o.workset != id);
                     if v.phase == Some(id) {
                         v.phase = None;
+                    }
+                    if v.work_plane == Some(id) {
+                        v.work_plane = None;
                     }
                 }
                 self.work.put(e);
@@ -743,6 +782,7 @@ impl<'a> Transaction<'a> {
         }
 
         self.refresh_dimensions(&pre);
+        self.refresh_work_planes();
 
         // 3. Computed parameters and validation of changed elements.
         let changed = DocumentChanged::between(&self.name, &self.base, &self.work);

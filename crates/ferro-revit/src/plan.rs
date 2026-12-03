@@ -462,6 +462,8 @@ pub enum RevitOp {
     MepConnection(crate::mep::OpMepConnection),
     /// An MEP system (ADR 0019 §11).
     MepSystem(crate::mep::OpMepSystem),
+    /// A work plane as a Revit `SketchPlane` (ADR 0037 §6).
+    SketchPlane(crate::work_plane::OpSketchPlane),
 }
 
 impl RevitOp {
@@ -495,6 +497,7 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.uid,
             RevitOp::MepConnection(o) => &o.uid,
             RevitOp::MepSystem(o) => &o.uid,
+            RevitOp::SketchPlane(o) => &o.uid,
         }
     }
 
@@ -527,6 +530,7 @@ impl RevitOp {
             RevitOp::MepFitting(o) => Some(&mut o.signature),
             RevitOp::MepConnection(o) => Some(&mut o.signature),
             RevitOp::MepSystem(o) => Some(&mut o.signature),
+            RevitOp::SketchPlane(o) => Some(&mut o.signature),
         }
     }
 
@@ -571,6 +575,7 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.signature,
             RevitOp::MepConnection(o) => &o.signature,
             RevitOp::MepSystem(o) => &o.signature,
+            RevitOp::SketchPlane(o) => &o.signature,
         }
     }
 }
@@ -819,6 +824,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
             // Worksets are mapped by the worksharing export (ADR 0020 §10),
             // not as Revit elements.
             ElementBody::Workset(_) => continue,
+            // Sent by `sketch_plane_ops` once every level and reference
+            // plane is in.
+            ElementBody::WorkPlane(_) => continue,
             ElementBody::Material(m) => (
                 0,
                 RevitOp::Material {
@@ -1328,6 +1336,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
         }
         groups[group].push(op);
     }
+    groups[1].extend(crate::work_plane::sketch_plane_ops(doc));
     // Shared parameters before the elements that carry their values.
     groups[0].extend(crate::parameters::parameter_ops(doc, &categories));
     // Join rows (M5-5.2), after every element they name.
@@ -1789,6 +1798,7 @@ mod tests {
                 | RevitOp::MepFitting(_)
                 | RevitOp::MepConnection(_)
                 | RevitOp::MepSystem(_) => "direct_shape",
+                RevitOp::SketchPlane(_) => "reference_plane",
             })
             .collect();
         let mut sorted = kinds.clone();

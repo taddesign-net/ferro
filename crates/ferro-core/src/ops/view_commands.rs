@@ -176,12 +176,20 @@ pub struct ViewSettings {
     pub workset_visibility: Option<Vec<WorksetVisibility>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worksharing_display: Option<WorksharingDisplay>,
+    /// The view's work plane (ADR 0037 §3); `null` clears it.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub work_plane: Option<Option<ElementId>>,
 }
 
 impl ViewSettings {
     /// Apply to `view`, validating against its view type. Fails with
     /// `ferro.model.invalid_view`, `ferro.model.not_hideable`,
-    /// `ferro.model.invalid_workset`.
+    /// `ferro.model.invalid_workset`, `ferro.model.wrong_type` (a
+    /// `work_plane` that is not one).
     fn apply(&self, tx: &Transaction, view: &mut View) -> Result<(), CommandError> {
         let kind = view.view_type.as_str();
         let no = |what: &str| invalid(format!("a {kind} has no {what}"));
@@ -232,6 +240,19 @@ impl ViewSettings {
         }
         if let Some(w) = self.worksharing_display {
             view.worksharing_display = w;
+        }
+        if let Some(w) = self.work_plane {
+            if let Some(id) = w {
+                let e = tx.element(id)?;
+                if !crate::model::work_plane::is_work_plane(e) {
+                    return Err(CommandError::new(
+                        "ferro.model.wrong_type",
+                        format!("{} is not a work plane", e.label()),
+                    )
+                    .on(id));
+                }
+            }
+            view.work_plane = w;
         }
         Ok(())
     }

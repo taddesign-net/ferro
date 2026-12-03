@@ -81,6 +81,8 @@ struct Fx {
     /// Worksets "Workset1" (default, holds the model) and "Shell" (empty).
     ws: ElementId,
     ws2: ElementId,
+    /// A work plane on `l1` (ADR 0037).
+    wp: ElementId,
     /// Text note "Note" in `view` (default "2.5 mm" type).
     text: ElementId,
     /// Model dimension from `wall`'s location start to its end.
@@ -412,6 +414,11 @@ impl Fx {
         ));
         let ws = id(&run(&mut s, "create_workset", json!({"name": "Workset1"})));
         let ws2 = id(&run(&mut s, "create_workset", json!({"name": "Shell"})));
+        let wp = id(&run(
+            &mut s,
+            "create_work_plane",
+            json!({"host": {"level": l1}, "name": "L1 deck"}),
+        ));
         check_document(s.doc()).expect("fixture is valid");
         Fx {
             s,
@@ -475,6 +482,7 @@ impl Fx {
             flex_duct,
             ws,
             ws2,
+            wp,
         }
     }
 
@@ -1590,6 +1598,31 @@ fn every_command_rejects_degenerate_and_wrong_inputs_with_rollback() {
             json!({"elements": [bx]}),
             "ferro.model.wrong_type",
         ),
+        (
+            "create_work_plane",
+            json!({"host": {"points": [p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), p(2.0, 0.0, 0.0)]}}),
+            "ferro.work_plane.degenerate",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"level": bx}}),
+            "ferro.model.not_a_level",
+        ),
+        (
+            "create_work_plane",
+            json!({"host": {"level": f.l1}, "name": "l1 deck"}),
+            "ferro.work_plane.name_taken",
+        ),
+        (
+            "set_work_plane",
+            json!({"work_plane": bx, "offset": 10}),
+            "ferro.model.wrong_type",
+        ),
+        (
+            "set_view",
+            json!({"view": f.view, "work_plane": bx}),
+            "ferro.model.wrong_type",
+        ),
     ];
     let mut failures = Vec::new();
     for (tool, args, code) in cases {
@@ -2159,9 +2192,18 @@ fn valid_calls(f: &Fx) -> Vec<(&'static str, Value)> {
         ),
         (
             "set_view",
-            json!({"view": f.view, "hide": [f.bx], "display_style": "wireframe", "phase": f.ph_new}),
+            json!({"view": f.view, "hide": [f.bx], "display_style": "wireframe", "phase": f.ph_new, "work_plane": f.wp}),
         ),
         ("delete_view", json!({"view": f.view})),
+        // work planes (ADR 0037)
+        (
+            "create_work_plane",
+            json!({"host": {"reference_plane": f.rp}, "offset": 100, "view": f.view}),
+        ),
+        (
+            "set_work_plane",
+            json!({"work_plane": f.wp, "name": "Deck", "offset": 300}),
+        ),
         // design options (M5-23.9) and change lists (M5-26.2)
         ("create_option_set", json!({"name": "Facade"})),
         (

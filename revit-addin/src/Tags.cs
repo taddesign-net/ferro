@@ -71,6 +71,13 @@ namespace Ferro.Revit
             e.SetEntity(ent);
         }
 
+        /// <summary>Remove an element's tag (inside a transaction).</summary>
+        public static void Clear(Element e)
+        {
+            var s = Schema.Lookup(ElementSchemaId);
+            if (s != null) e.DeleteEntity(s);
+        }
+
         /// <summary>All tagged elements, by Ferro uid.</summary>
         public static Dictionary<string, Element> Index(Document doc)
         {

@@ -1100,6 +1100,12 @@ pub fn summary_of(doc: &Document, category: Option<&str>, only: Option<&[Element
                 | ElementBody::ReferencePlane(_)
                 | ElementBody::ReferenceLine(_)
                 | ElementBody::ReferencePoint(_) => structure::summarize(doc, e, &mut m),
+                // Work planes (ADR 0037): host, offset and resolved plane.
+                ElementBody::WorkPlane(w) => {
+                    m.insert("host".into(), json!(w.host));
+                    m.insert("offset_mm".into(), json!(w.offset.mm()));
+                    m.insert("plane".into(), json!(w.plane));
+                }
                 ElementBody::RoofType(t) => {
                     m.insert("thickness_mm".into(), json!(t.structure.thickness()));
                     m.insert("layers".into(), json!(t.structure.layers));

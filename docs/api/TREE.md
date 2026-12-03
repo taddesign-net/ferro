@@ -3171,6 +3171,21 @@ Views as elements (D-33, M5-22): `View3D`, `PlanView` and `SectionView`.
 - fn `Document::views` — The project's views, sorted by name (then id).
 - fn `Document::view_cut_plane` — The plane cutting view element `view` ([`View::cut_plane`], with a
 
+### `ferro_core::model::work_plane`
+
+Work planes (ADR 0037, D-106): the plane Revit-classic methods draw on in a view (Revit `SketchPlane`). A work plane is hosted by a level, a reference plane or a planar face, or is free; its `plane` is regenerated from the host on every commit. A view points at one through `View::work_plane`. Not drawn, not exported to IFC.
+
+- enum `ReferenceStatus` — How a stored face reference resolved (ADR 0027 §1; `unverified` comes
+- struct `FaceReference` — A stored reference to one face of one element's body (ADR 0027 §1,
+- enum `WorkPlaneHost` — What a work plane is hosted by (ADR 0037 §1).
+- struct `WorkPlane` — A work plane (category `WorkPlanes`). Its name is the element's name.
+- fn `shifted` — `p` moved by `d` mm along its normal.
+- fn `face_plane` — The plane of a planar face of an element's current geometry.
+- fn `host_frame` — The host's frame (before the offset). `Ok(None)` when the host element
+- struct `Refreshed` — What a commit changes on a work plane (ADR 0037 §4).
+- fn `refresh` — Regenerate `wp` from its host: a level or reference plane gives its
+- fn `is_work_plane` — `true` when `e` is a work plane.
+
 ### `ferro_core::model::workset`
 
 Worksets (ADR 0020 §2, phase 1): the user worksets of a project and the workset every element belongs to.
@@ -3652,6 +3667,14 @@ View commands (D-33, M5-22): create, change and delete views. Each `NAME` is als
 - struct `SetView` — Change a view. Every field is optional; a missing field is left as it
 - fn `SetView::new` — A command changing nothing on `view` (set fields afterwards).
 - struct `DeleteView` — Delete a view. Same as `delete_elements` on it, but refuses other
+
+### `ferro_core::ops::work_plane_commands`
+
+Work plane commands (ADR 0037 §2): `create_work_plane` and `set_work_plane`. A view's work plane is set with `set_view`'s `work_plane` key; a work plane is deleted with `delete_elements`, which clears the views that point at it. Lengths in mm.
+
+- enum `WorkPlaneHostArgs` — What a work plane is hosted by, as given to a command: a level, a
+- struct `CreateWorkPlane` — Create a work plane (Revit `SketchPlane.Create`, ADR 0037 §2) hosted by
+- struct `SetWorkPlane` — Change a work plane (ADR 0037 §2): its name, host or offset. The plane
 
 ### `ferro_core::ops::workset_commands`
 
@@ -4153,6 +4176,14 @@ Ferro → Revit: the operations that make a Revit model match a document.
 - fn `p3`
 - fn `signed_area`
 - fn `plan` — Operations that bring a Revit model holding `state` up to date with
+
+### `ferro_revit::work_plane`
+
+Work planes → Revit `SketchPlane` (ADR 0037 §6). A work plane is sent as a sketch plane made from its resolved plane; the views that use it get it as `View.SketchPlane`. Lengths in feet.
+
+- struct `OpViewRef` — A Revit view, found by name and `ViewType` member (`"FloorPlan"`,
+- struct `OpSketchPlane` — `SketchPlane.Create(doc, Plane.CreateByOriginAndBasis(origin, x_axis,
+- fn `sketch_plane_ops` — `sketch_plane` ops for every work plane, in document order, each with the
 
 ## `ferro-scene`
 
