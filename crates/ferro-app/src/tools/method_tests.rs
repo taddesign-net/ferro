@@ -1477,8 +1477,8 @@ fn component_typed_width_picks_or_creates_the_type_of_that_width() {
         e.as_family_type().expect("family type").family
     })
     .iter()
+    .find(|e| e.name.as_deref() == Some("1200 × 2100"))
     .map(|e| e.id)
-    .find(|id| *id != door)
     .expect("the 1200 type");
     // Still armed with 1200: the next click finds the type it made.
     let v = one(on_wall(&h, &mut t, wall, 4000.0, 0.0));
