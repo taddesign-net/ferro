@@ -503,6 +503,7 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
 - fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
+- fn `slider` — Add `slider` with a rail that shows on the window fill: the rail in the
 
 ### `ferro_app::theme::spacing`
 
@@ -513,6 +514,7 @@ The layout grid (`brand/README.md`, Type and grid): gaps, paddings, row heights 
 - const `TAB_BAR` — Height of a dock tab bar and of the view tab bar (points).
 - const `STATUS_BAR` — Height of the status bar (points).
 - const `GAP_X` — Horizontal gap between controls in a row (points).
+- const `SLIDER_WIDTH` — Length of a slider's rail, points (30 grid steps).
 - const `GAP_Y` — Vertical gap between rows (points).
 - const `PANEL_PAD` — Inner margin of a dock panel's body (points).
 - const `GRID_GAP` — Column and row gap of a property grid: rows sit close, as in Revit's
