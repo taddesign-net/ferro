@@ -808,6 +808,67 @@ mod tests {
         assert_eq!(e.unwrap_err().code, "ferro.io.file");
     }
 
+    #[test]
+    fn library_version_1_fittings_report_an_update_and_keep_their_place_until_and_after_it() {
+        use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
+        let run = |s: &mut Session, tool: &str, args: Value| {
+            let cmd = AnyCommand::from_tool(tool, &args).unwrap();
+            s.execute(cmd, &ExecContext::user()).unwrap().output
+        };
+        let (_, _, text) = BUILTIN_FITTINGS
+            .iter()
+            .find(|(d, p, _)| *d == "pipe" && *p == "elbow")
+            .unwrap();
+        let mut old: Value = serde_json::from_str(text).unwrap();
+        old["family"]["version"] = json!(1);
+        old["family"]["host"] = json!("face");
+        let mut s = Session::new(Document::new("P"), Box::new(SequentialIds::new(1)));
+        run(&mut s, "load_family", json!({ "family": old }));
+        let o = run(
+            &mut s,
+            "create_pipe",
+            json!({"points": [[0, 0, 500], [2000, 0, 500], [2000, 0, 3000]], "size": {"diameter": 50}}),
+        );
+        let elbow: ferro_core::ElementId =
+            serde_json::from_value(o["fittings"][0].clone()).unwrap();
+        let placed = |s: &Session| {
+            let e = s.doc().get(elbow).unwrap();
+            let fi = e.as_family_instance().unwrap();
+            (fi.point, fi.up, e.geometry().cloned())
+        };
+        let at_first = placed(&s);
+        assert!(at_first.1.is_some(), "a riser elbow has an explicit up");
+        let index = scan_library(&[]);
+        let before = document_json(s.doc());
+        let e = list_library_families(&index, s.doc(), &LibraryQuery::default())
+            .into_iter()
+            .find(|f| f.id == "standard/mep/pipe/elbow")
+            .unwrap();
+        assert_eq!(
+            (e.version, e.project_version, e.update_available),
+            (2, Some(1), true)
+        );
+        assert_eq!(document_json(s.doc()), before, "listing changes nothing");
+        assert!(ferro_core::model::generate::regenerate(s.doc())
+            .updates
+            .is_empty());
+        let args = crate::resolve_load_family(
+            &json!({"library": "standard/mep/pipe/elbow"}),
+            &crate::library_roots(),
+        )
+        .unwrap();
+        run(&mut s, "load_family", args);
+        let fam = s.doc().elements().find_map(|e| e.as_family()).unwrap();
+        assert_eq!(
+            (fam.family.version, fam.family.host),
+            (2, FamilyHost::WorkPlane)
+        );
+        assert_eq!(placed(&s), at_first, "the update keeps point, up and body");
+        assert!(ferro_core::model::generate::regenerate(s.doc())
+            .updates
+            .is_empty());
+    }
+
     fn document_json(doc: &Document) -> String {
         crate::document_to_json(doc).unwrap()
     }

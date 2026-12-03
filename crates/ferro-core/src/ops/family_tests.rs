@@ -558,3 +558,108 @@ fn undo_restores_exact_documents_for_family_commands() {
     assert_eq!(*s.doc(), before);
     let _ = ElementBody::FamilyType(crate::model::FamilyType { family: f });
 }
+
+fn fitting_json(domain: &str, part: &str) -> Value {
+    let (_, _, text) = crate::model::mep::fitting::BUILTIN_FITTINGS
+        .iter()
+        .find(|(d, p, _)| *d == domain && *p == part)
+        .expect("built-in fitting");
+    serde_json::from_str(text).expect("fitting json")
+}
+
+#[test]
+fn hostless_work_plane_instances_without_up_stay_on_their_level() {
+    let (mut s, l1, _) = fixture();
+    let mut fam = table_json(1, false);
+    fam["family"]["host"] = json!("work_plane");
+    let (_, types) = load(&mut s, fam);
+    let free = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(0.0, 9000.0, 300.0), "level": l1}),
+    ));
+    assert!(instance(&s, free).up.is_none());
+    run(
+        &mut s,
+        "set_level_elevation",
+        json!({"level": l1, "elevation": 1000}),
+    );
+    assert!(
+        tol::eq_len(instance(&s, free).point.z, 1300.0),
+        "follows its level"
+    );
+}
+
+#[test]
+fn a_fitting_placed_by_hand_without_a_host_is_valid() {
+    let (mut s, l1, _) = fixture();
+    let fam = fitting_json("pipe", "elbow");
+    assert_eq!(fam["family"]["host"], "work_plane");
+    assert_eq!(fam["family"]["version"], 2);
+    let (_, types) = load(&mut s, fam);
+    let e = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 9000.0, 2500.0), "level": l1}),
+    ));
+    assert!(instance(&s, e).host.is_none());
+    assert!(tol::eq_len(instance(&s, e).point.z, 2500.0));
+    assert!(geometry(&s, e).is_closed());
+}
+
+#[test]
+fn routed_riser_and_tilted_fittings_keep_point_and_up_on_regeneration() {
+    let (mut s, l1, _) = fixture();
+    let mut fittings = Vec::new();
+    for (y, end) in [
+        (20_000.0, p(2000.0, 20_000.0, 3000.0)),
+        (25_000.0, p(3000.0, 25_000.0, 1000.0)),
+    ] {
+        let o = run(
+            &mut s,
+            "create_pipe",
+            json!({"level": l1, "points": [p(0.0, y, 500.0), p(2000.0, y, 500.0), end], "size": {"diameter": 50}}),
+        );
+        let f: Vec<ElementId> =
+            serde_json::from_value(o.output["fittings"].clone()).expect("fittings");
+        assert_eq!(f.len(), 1, "one elbow");
+        fittings.push(f[0]);
+    }
+    for &f in &fittings {
+        let fi = instance(&s, f);
+        let up = fi.up.expect("routing sets up");
+        assert!(!up.is_almost_equal(crate::math::Vec3::Z), "not upright");
+        assert!(fi.host.is_none());
+        let fam =
+            crate::model::family_type::definition_of(s.doc(), s.doc().get(f).expect("fitting"))
+                .expect("family");
+        assert_eq!(fam.host, family::FamilyHost::WorkPlane);
+    }
+    let before: Vec<_> = fittings
+        .iter()
+        .map(|&f| {
+            (
+                instance(&s, f).point,
+                instance(&s, f).up,
+                geometry(&s, f).clone(),
+            )
+        })
+        .collect();
+    let regen = crate::model::generate::regenerate(s.doc());
+    assert!(
+        regen.updates.is_empty(),
+        "regeneration changes {:?}",
+        regen.updates.iter().map(|(id, _)| *id).collect::<Vec<_>>()
+    );
+    let after: Vec<_> = fittings
+        .iter()
+        .map(|&f| {
+            (
+                instance(&s, f).point,
+                instance(&s, f).up,
+                geometry(&s, f).clone(),
+            )
+        })
+        .collect();
+    assert_eq!(before, after);
+}

@@ -187,7 +187,8 @@ pub fn resolve_placement(
         FamilyHost::Level => (Some(on_level(fi)), issues),
         FamilyHost::WorkPlane | FamilyHost::Face => {
             let Some(h) = &fi.host else {
-                if def.host == FamilyHost::Face {
+                // An explicit `up` (set by MEP routing) keeps point and up (ADR 0019 am. 7).
+                if def.host == FamilyHost::Face || fi.up.is_some() {
                     return (Some(keep(fi, None)), issues);
                 }
                 return (Some(on_level(fi)), issues);

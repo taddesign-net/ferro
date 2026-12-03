@@ -7,8 +7,8 @@
     "name": "Ferro Conduit Tee",
     "category": "conduit_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Nominal diameter",

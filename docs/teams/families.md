@@ -31,6 +31,7 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 - ADR 0002 §6: doors and windows currently use the first loaded family of their category in Revit. Families must replace this.
 - M7-7.3.12: `library` ids were looked up bundled-first, so a user file at the same path never won over the bundled one. Id lookup and listing now share one precedence (user over bundled, compiled-in last); keep `library_roots` and `scan_library` in step.
 - M7-7.3.13.3: the index took the compiled-in families first with no `preview`, and the first entry per `uid` wins, so no bundled family ever showed its preview (the packaged `library/` copy lost too). Compiled-in entries now read `preview` from their `.ffa` text. When a family file gains a field the index shows, carry it on the compiled-in path as well.
+- M7-14.25: changing the fittings' host from `face` to `work_plane` looked equivalent because `place_family_instance` treats both alike without a host, but regeneration did not: a hostless work-plane instance went back to its level and lost its `up`, which would have flattened every riser. A hostless work-plane instance with an explicit `up` now keeps point and up (ADR 0019 am. 7). Before claiming two host kinds behave the same, read the regeneration path (`family_instance.rs`), not only the command.
 
 ## Interfaces
 - [bim-model](bim-model.md): types and instances.

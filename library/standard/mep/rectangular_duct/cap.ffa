@@ -7,8 +7,8 @@
     "name": "Ferro Rectangular Duct Cap",
     "category": "duct_fittings",
     "kind": "model",
-    "host": "face",
-    "version": 1,
+    "host": "work_plane",
+    "version": 2,
     "parameters": [
       {
         "name": "Width",
