@@ -147,8 +147,8 @@ pub fn library_sources() -> Vec<LibraryRoot> {
 }
 
 /// The families compiled into `ferro-core` (Basic Door, Basic Window, the
-/// MEP fittings) with their `library` ids under `standard/`.
-fn compiled_in() -> Vec<(String, FamilyPackage)> {
+/// MEP fittings) with their `library` ids under `standard/` and previews.
+fn compiled_in() -> Vec<(String, FamilyPackage, Option<String>)> {
     use ferro_core::model::mep::fitting::BUILTIN_FITTINGS;
     let mut out: Vec<(String, &str)> = vec![
         ("standard/doors/basic_door".into(), fam::BASIC_DOOR_FFA),
@@ -163,7 +163,10 @@ fn compiled_in() -> Vec<(String, FamilyPackage)> {
             .map(|(d, p, t)| (format!("standard/mep/{d}/{p}"), *t)),
     );
     out.into_iter()
-        .filter_map(|(id, t)| fam::builtin(t).map(|p| (id, p)))
+        .filter_map(|(id, t)| {
+            let preview = crate::ffa::read_ffa(t).ok().and_then(|f| f.preview);
+            fam::builtin(t).map(|p| (id, p, preview))
+        })
         .collect()
 }
 
@@ -171,8 +174,8 @@ fn compiled_in() -> Vec<(String, FamilyPackage)> {
 pub(crate) fn compiled_in_family(id: &str) -> Option<FamilyPackage> {
     compiled_in()
         .into_iter()
-        .find(|(i, _)| i == id)
-        .map(|(_, p)| p)
+        .find(|(i, _, _)| i == id)
+        .map(|(_, p, _)| p)
 }
 
 /// A length parameter value of a catalog type (or the parameter default) in mm.
@@ -359,8 +362,11 @@ pub fn scan_library(roots: &[LibraryRoot]) -> LibraryIndex {
         Some(_) => {}
         None => index.families.push(e),
     };
-    for (id, pkg) in compiled_in() {
-        add(entry(&id, &pkg, None, LibrarySource::Bundled), &mut index);
+    for (id, pkg, preview) in compiled_in() {
+        add(
+            entry(&id, &pkg, preview, LibrarySource::Bundled),
+            &mut index,
+        );
     }
     for root in roots {
         let user = root.source == LibrarySource::User;
@@ -707,6 +713,43 @@ mod tests {
         );
         let all = list_library_families(&index, &doc, &LibraryQuery::default());
         assert!(all.len() > 2, "door, window and the MEP fittings");
+    }
+
+    #[test]
+    fn library_bundled_families_carry_their_png_preview() {
+        let b64 = |c: u8| {
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                .iter()
+                .position(|&x| x == c)
+                .expect("base64") as u32
+        };
+        let index = scan_library(&[]);
+        assert_eq!(index.families.len(), 32);
+        for f in &index.families {
+            let url = f
+                .preview
+                .as_deref()
+                .unwrap_or_else(|| panic!("{} has no preview", f.id));
+            let data = url
+                .strip_prefix("data:image/png;base64,")
+                .expect("PNG data URL");
+            assert!(url.len() <= 64 * 1024, "{}", f.id);
+            let head: Vec<u8> = data.as_bytes()[..44]
+                .chunks(4)
+                .flat_map(|q| {
+                    let n = q.iter().fold(0, |n, &c| n << 6 | b64(c));
+                    [(n >> 16) as u8, (n >> 8) as u8, n as u8]
+                })
+                .collect();
+            assert_eq!(&head[..8], b"\x89PNG\r\n\x1a\n", "{}", f.id);
+            let w = u32::from_be_bytes([head[16], head[17], head[18], head[19]]);
+            let h = u32::from_be_bytes([head[20], head[21], head[22], head[23]]);
+            assert!(
+                (1..=256).contains(&w) && (1..=256).contains(&h),
+                "{}: {w} x {h}",
+                f.id
+            );
+        }
     }
 
     #[test]
