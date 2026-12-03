@@ -253,7 +253,8 @@ impl Command for IntersectFaces {
 /// Output: `element`, `lineage` and `faces` (the new chamfer faces). Fails
 /// with `ferro.model.not_found`, `ferro.model.not_a_form`,
 /// `ferro.model.invalid_parameter_value` (no edges, a distance not finite
-/// or not above `VERTEX_TOL`), `ferro.kernel.unavailable`, or the kernel's
+/// or not above `VERTEX_TOL`, any `second_distance` until the kernel takes
+/// two), `ferro.kernel.unavailable`, or the kernel's
 /// codes (`ferro.kernel.failed` for an edge not in the body or a distance
 /// the faces have no room for).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -261,6 +262,8 @@ pub struct ChamferEdges {
     pub element: ElementId,
     pub edges: Vec<crate::topo::EdgeId>,
     pub distance: crate::math::Length,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_distance: Option<crate::math::Length>,
 }
 
 impl Command for ChamferEdges {
@@ -279,6 +282,13 @@ impl Command for ChamferEdges {
             return Err(CommandError::new(
                 "ferro.model.invalid_parameter_value",
                 "the chamfer distance must be a finite length above 0.01 mm",
+            )
+            .on(id));
+        }
+        if self.second_distance.is_some() {
+            return Err(CommandError::new(
+                "ferro.model.invalid_parameter_value",
+                "unequal chamfer distances (second_distance) are not supported yet",
             )
             .on(id));
         }

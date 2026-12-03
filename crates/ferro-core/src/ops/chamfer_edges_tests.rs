@@ -114,6 +114,14 @@ fn chamfer_edges_refusals_change_nothing() {
             "ferro.model.invalid_parameter_value",
         ),
         (
+            json!({"element": a, "edges": [53], "distance": 50, "second_distance": 80}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            json!({"element": a, "edges": [53], "distance": 50, "second_distance": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
             json!({"element": a, "edges": [53], "distance": 999}),
             "ferro.kernel.failed",
         ),
