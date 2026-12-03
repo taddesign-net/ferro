@@ -21,6 +21,7 @@ mod curves;
 mod draw_plane;
 mod elements;
 pub mod family_edit;
+pub mod family_place;
 mod geometry;
 pub(crate) mod mep;
 mod method;
@@ -181,6 +182,24 @@ impl crate::app::FerroApp {
         true
     }
 
+    /// Arm the Component tool with family type `t` (the Library panel's
+    /// hook): it places `t` until Esc.
+    pub(crate) fn place_family_type(&mut self, t: ElementId) {
+        self.tool_options.family_type = Some(t);
+        self.tool_options.family_width = None;
+        self.set_tool(ToolKind::FamilyPlace);
+    }
+
+    /// Space while placing a component turns it 90°; `true` when used.
+    pub(crate) fn space_rotates(&mut self) -> bool {
+        if self.tool.kind != ToolKind::FamilyPlace {
+            return false;
+        }
+        family_place::rotate_quarter(&mut self.tool);
+        self.tool_options.family_rotation = self.tool.opts.family_rotation;
+        true
+    }
+
     /// Start tool `k` on its method `key`, without changing the method the
     /// tool remembers for its own button.
     pub(crate) fn set_tool_method(&mut self, k: ToolKind, key: &str) {
@@ -273,12 +292,13 @@ pub enum ToolKind {
     Conduit,
     FlexPipe,
     FlexDuct,
+    FamilyPlace,
 }
 
 impl ToolKind {
     /// Every tool (tests check icons, shortcuts and labels against it).
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [ToolKind; 64] = [
+    pub const ALL: [ToolKind; 65] = [
         ToolKind::Select,
         ToolKind::Line,
         ToolKind::Rectangle,
@@ -343,6 +363,7 @@ impl ToolKind {
         ToolKind::Conduit,
         ToolKind::FlexPipe,
         ToolKind::FlexDuct,
+        ToolKind::FamilyPlace,
     ];
     /// Tools that draw a chain of clicked points, or run drawing methods
     /// (Backspace steps back, an empty Enter finishes).
@@ -466,6 +487,7 @@ impl ToolKind {
             ToolKind::Conduit => "Conduit",
             ToolKind::FlexPipe => "Flex Pipe",
             ToolKind::FlexDuct => "Flex Duct",
+            ToolKind::FamilyPlace => "Component",
         }
     }
 }
@@ -602,6 +624,13 @@ pub struct ToolOptions {
     pub curve: CurveOptions,
     /// The MEP tools' values, by [`MepTool::index`].
     pub mep: [MepOptions; 6],
+    /// The family type the Component tool places (armed from the library).
+    pub family_type: Option<ElementId>,
+    /// The Component tool's rotation about Z, radians (Space adds 90°).
+    pub family_rotation: f64,
+    /// The width of the type the Component tool places, mm (typed; `None`
+    /// = the armed type).
+    pub family_width: Option<f64>,
 }
 
 impl Default for ToolOptions {
@@ -623,6 +652,9 @@ impl Default for ToolOptions {
             mirror_draw: false,
             curve: CurveOptions::default(),
             mep: mep::default_options(),
+            family_type: None,
+            family_rotation: 0.0,
+            family_width: None,
         }
     }
 }
@@ -704,6 +736,7 @@ impl ToolKind {
         self == ToolKind::Select
             || self.stays_active()
             || MepTool::of(self).is_some()
+            || self == ToolKind::FamilyPlace
             || (opts.contains(&ToolOption::Chain) && o.chain)
             || (opts.contains(&ToolOption::Multiple) && o.multiple)
     }

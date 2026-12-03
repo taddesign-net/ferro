@@ -295,6 +295,7 @@ impl Icon {
             ToolKind::Conduit => Icon::Conduit,
             ToolKind::FlexPipe => Icon::FlexPipe,
             ToolKind::FlexDuct => Icon::FlexDuct,
+            ToolKind::FamilyPlace => Icon::FamilyPlace,
         }
     }
 }

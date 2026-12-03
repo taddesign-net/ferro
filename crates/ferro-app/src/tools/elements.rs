@@ -552,6 +552,7 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Dimension => &DIMENSION,
         ToolKind::Door => &DOOR,
         ToolKind::Window => &WINDOW,
+        ToolKind::FamilyPlace => &super::family_place::FAMILY_PLACE,
         k => super::curves::methods_of(k).unwrap_or_else(|| super::mep::methods_of(k)),
     }
 }

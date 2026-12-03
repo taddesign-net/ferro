@@ -1202,6 +1202,12 @@ pub const ENTRIES: &[RegistryEntry] = &[
         "Rebuild or divide a model line",
     ),
     RegistryEntry {
+        tip: "Place a loaded family type: click a wall, face or level; Space rotates 90°, type a width for that type",
+        long: "Place a Component",
+        mcp: &["place_family_instance"],
+        ..tool("family_place", "Component", Icon::FamilyPlace, Target::FamilyPlace)
+    },
+    RegistryEntry {
         id: "place_basic_door",
         label: "Door Family",
         icon: Icon::FamilyPlace,
@@ -2780,6 +2786,7 @@ pub const RIBBON: &[TabLayout] = &[
                     Slot::Menu(
                         "components",
                         &[
+                            "family_place",
                             "family_library",
                             "place_basic_door",
                             "place_basic_window",
