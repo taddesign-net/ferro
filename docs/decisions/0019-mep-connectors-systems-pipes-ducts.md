@@ -822,3 +822,20 @@ end, as `connect_mep` does. Brain approved the inline split:
 - A flex curve target, or a connector point off the axis, fails with
   `ferro.mep.cannot_connect`, and nothing changes.
 - No new term, key, code or format.
+
+## Amendment 7 (2026-12-03, M7-14.25 fitting families hosted by a work plane)
+
+Brain decided this; it is not urgent.
+
+- **Host kind.** The built-in fitting families change from `host: face`
+  (amendment 1) to `host: work_plane`. Placement still keeps `point` and
+  `up`, so a fitting can sit in any 3D orientation, and routing (§7.3,
+  §7.5) is unchanged.
+- **Placed by hand.** Users can place a fitting freely, unhosted, as in
+  Revit, where fittings are work-plane based.
+- **Update, never silent.** `scripts/gen_mep_fittings.py` emits the new
+  host and bumps the 30 family files to `version` 2. Open projects see
+  *Update available* (ADR 0013); nothing reloads silently.
+- **Revit.** interop checks that the export still maps fittings correctly
+  (work-plane based rather than face based).
+- No new term, key, code or format.
