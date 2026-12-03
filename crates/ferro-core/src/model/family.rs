@@ -1752,6 +1752,35 @@ pub const BUILTIN_DOORS_WINDOWS: [(&str, &str, &str); 7] = [
     ),
 ];
 
+/// The bundled furniture compiled in, as `(name, .ffa text)` of
+/// `library/standard/furniture/<name>.ffa`.
+pub const BUILTIN_FURNITURE: [(&str, &str); 6] = [
+    (
+        "bed",
+        include_str!("../../../../library/standard/furniture/bed.ffa"),
+    ),
+    (
+        "sofa",
+        include_str!("../../../../library/standard/furniture/sofa.ffa"),
+    ),
+    (
+        "dining_table",
+        include_str!("../../../../library/standard/furniture/dining_table.ffa"),
+    ),
+    (
+        "desk",
+        include_str!("../../../../library/standard/furniture/desk.ffa"),
+    ),
+    (
+        "wardrobe",
+        include_str!("../../../../library/standard/furniture/wardrobe.ffa"),
+    ),
+    (
+        "bookcase",
+        include_str!("../../../../library/standard/furniture/bookcase.ffa"),
+    ),
+];
+
 /// The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
 /// of `library/standard/mep/<folder>/<name>.ffa`.
 pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [

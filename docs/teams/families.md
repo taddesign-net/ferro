@@ -35,6 +35,7 @@ Loadable families, Form Types (D-71) and the packaged library. Content is in [`d
 - M7-7.12.13: forms of one family are separate solids with no union, so two forms that touch (a leaf against its frame, a rail against a jamb) fail `validate_solid` as `SelfIntersecting`. Keep a joint between parts (3 mm clearance for a leaf or glass, 1 mm at frame joints), written as `min(.., Width / 20, Height / 20)` so tiny sizes never invert a profile.
 - M7-7.12.13 / .16: the door and window content changes passed the team verify and `ferro-check --quick`, but broke `cargo test -p ferro-cli --test corpus` (the corpus fingerprints every element's faces and volume); viewport-render found it. Any change to bundled family geometry runs the full corpus and re-blesses it in its own commit (`FERRO_BLESS=1 cargo test -p ferro-cli --test corpus`), listing each changed number for qa-release.
 - M7-7.12.3 / .4: adding catalog types to Basic Door / Basic Window broke tests in other crates that found a type by its position (ferro-io migrate_openings took `elements[2]`) or listed the windows by hand. Keep a Basic family's first type first (scripts place `types.0`); tests find types by name and derive versions and counts from the bundled packages.
+- M7-7.12.5: ferro-cli scripts go through the MCP tool layer, where `rotation` is in degrees; core's `Angle` is radians. The preview script first turned level families by `math.pi` (3°); a previews change is checked by looking at the images, not only by `--check`.
 - M7-14.29: a generator expression spliced into another (`f"{b} - {end}"` with `end = "0.3 * D + 10mm"`) lost its parentheses and moved a form into its neighbour (`SelfIntersecting` at DN 15 only). Parenthesise every compound sub-expression a generator splices; test every catalog type at every detail level, not one size.
 - M7-7.12.13 / .16: the same version bump (Basic Door 1 → 3) broke ferro-mcp and ferro-tools tests that wrote a user override with a literal version (2, 4) and expected *Update available* (a project version 1). Tests outside the team read the bundled version at runtime (`bundled + 1`), and any bundled-content change runs the full `scripts/ferro-check` before hand-off (HQ).
 
@@ -61,6 +62,7 @@ cargo test -p ferro-kernel --test family
 python3 scripts/gen_family_previews.py --check   # bundled previews are current
 python3 scripts/gen_mep_accessories.py --check    # bundled valves and dampers are current
 python3 scripts/gen_doors_windows.py --check      # bundled doors and windows are current
+python3 scripts/gen_furniture.py --check          # bundled furniture is current
 cargo test -p ferro-cli --test corpus             # after any bundled family geometry change
 scripts/ferro-check                               # FULL, not --quick, before handing off any bundled-content change
 ```

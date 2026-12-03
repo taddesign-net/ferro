@@ -502,3 +502,81 @@ fn bundled_doors_and_windows_flex_all_types_and_extremes_at_every_level() {
         }
     }
 }
+
+#[test]
+fn bundled_furniture_flexes_all_types_and_extremes_at_every_level() {
+    for (_, text) in BUILTIN_FURNITURE {
+        let pkg = builtin(text).expect("furniture parses");
+        let def = &pkg.family;
+        def.validate()
+            .unwrap_or_else(|e| panic!("{}: {e:?}", def.name));
+        assert_eq!(def.host, FamilyHost::Level, "{}", def.name);
+        assert_eq!(def.category, Category::Furniture, "{}", def.name);
+        let keys = [
+            "ferro.family.width",
+            "ferro.family.depth",
+            "ferro.family.height",
+        ];
+        let range = |key: &str| {
+            let p = def.parameter_by_key(key).expect("size parameter");
+            let mm = |v: &FamilyValue| value_of(p, v).ok().and_then(|e| e.mm());
+            let default = p.default.as_ref().and_then(mm).expect("default");
+            (
+                default,
+                mm(p.min.as_ref().expect("min")).expect("min"),
+                mm(p.max.as_ref().expect("max")).expect("max"),
+            )
+        };
+        let ranges: Vec<_> = keys.iter().map(|k| range(k)).collect();
+        let mut cases: Vec<(String, FamilyInputs)> = pkg
+            .types
+            .iter()
+            .map(|t| (t.name.clone(), catalog_inputs(def, t)))
+            .collect();
+        for corner in 0..8 {
+            let mut i = FamilyInputs::default();
+            for (k, key) in keys.iter().enumerate() {
+                let (_, lo, hi) = ranges[k];
+                let v = if corner >> k & 1 == 0 { lo } else { hi };
+                i.type_values.extend(with_type(key, v).type_values);
+            }
+            cases.push((format!("extreme {corner:03b}"), i));
+        }
+        for (case, inputs) in &cases {
+            let size = |k: usize| match inputs.type_values.get(keys[k]) {
+                Some(ParamValue::Quantity { value, .. }) => *value,
+                _ => ranges[k].0,
+            };
+            let (w, d, h) = (size(0), size(1), size(2));
+            let mut faces = Vec::new();
+            for detail in [DetailLevel::Coarse, DetailLevel::Medium, DetailLevel::Fine] {
+                let what = format!("{} {case} {detail:?}", def.name);
+                let r = regenerate_family(def, inputs, detail, None)
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                assert!(r.body.is_closed(), "{what}");
+                r.body
+                    .validate_solid()
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                if detail == DetailLevel::Medium {
+                    let b = r.body.bounding_box().expect("bounds");
+                    let ok = |a: f64, b: f64| tol::eq_len(a, b);
+                    assert!(
+                        ok(b.min.x, -w / 2.0)
+                            && ok(b.max.x, w / 2.0)
+                            && ok(b.min.y, 0.0)
+                            && ok(b.max.y, d)
+                            && ok(b.min.z, 0.0)
+                            && ok(b.max.z, h),
+                        "{what}: back at y = 0, Width × Depth × Height: {b:?}"
+                    );
+                }
+                faces.push(r.body.face_ids().count());
+            }
+            assert!(
+                faces[0] < faces[1] && faces[1] < faces[2],
+                "{} {case}: each level adds parts {faces:?}",
+                def.name
+            );
+        }
+    }
+}

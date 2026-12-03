@@ -74,7 +74,10 @@ def scene(library_id, family):
                       "args": {"element": {"$ref": "h.result.element"}}})
         place["host"] = {"element": {"$ref": "h.result.element"},
                          "face": {"$ref": "g.faces.0.face"}}
-    elif host != "level":
+    elif host == "level":
+        # Level families face +y (their back goes on a wall): turn the front to the camera.
+        place["rotation"] = 180  # degrees at the tool layer
+    else:
         raise SystemExit(f"{library_id}: no preview scene for host {host!r}")
     steps += [load, {"tool": "place_family_instance", "args": place}]
     return steps

@@ -864,3 +864,47 @@ fn bundled_doors_and_windows_place_in_a_wall_and_cut_width_by_height() {
         }
     }
 }
+
+#[test]
+fn bundled_furniture_places_on_a_floor_at_its_level() {
+    use crate::model::family::{builtin, BUILTIN_FURNITURE};
+    let mut s = kernel_session();
+    let l = id(&run(
+        &mut s,
+        "create_level",
+        json!({"name": "L2", "elevation": 3000}),
+    ));
+    let floor = id(&run(
+        &mut s,
+        "create_floor",
+        json!({"points": [{"x": -1000, "y": -1000}, {"x": 40000, "y": -1000},
+                          {"x": 40000, "y": 30000}, {"x": -1000, "y": 30000}], "level": l}),
+    ));
+    let top = geometry(&s, floor).bounding_box().expect("floor").max.z;
+    for (k, (_, text)) in BUILTIN_FURNITURE.iter().enumerate() {
+        let pkg = builtin(text).expect("furniture parses");
+        let (_, types) = load(&mut s, serde_json::to_value(&pkg).unwrap());
+        for (j, t) in types.iter().enumerate() {
+            let what = format!("{} {}", pkg.family.name, pkg.types[j].name);
+            let y = 4000.0 * k as f64;
+            let at = p(3000.0 * j as f64, y, top);
+            let e = id(&run(
+                &mut s,
+                "place_family_instance",
+                json!({"type": t, "point": at, "level": l}),
+            ));
+            let el = s.doc().get(e).expect("instance");
+            assert_eq!(el.level_id, Some(l), "{what}");
+            let b = el
+                .geometry()
+                .and_then(|g| g.bounding_box())
+                .unwrap_or_else(|| panic!("{what}: no body"));
+            assert!(
+                tol::eq_len(b.min.z, top),
+                "{what}: stands on the floor top {top}, not {}",
+                b.min.z
+            );
+            assert!(tol::eq_len(b.min.y, y), "{what}: back on the point");
+        }
+    }
+}
