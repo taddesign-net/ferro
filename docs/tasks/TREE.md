@@ -688,7 +688,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - accept: every door family places in a wall, cuts it and passes flex all
     - [x] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (blocked: M7-7.3.7) · done @families · branch `m7/families-door-window-sets` (on `m7/families-mep-accessories` 759dc77) · commits 24f6ea7, 880aa96, 83d1069 · `scripts/ferro-check` all checks passed (83d1069) · nominal sizes, no `standards` (TCVN moved to M7-7.12.12, HQ) · verify: bim-model
       - accept: as M7-7.12.3, and the default sill is 900
-    - [ ] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6)
+    - [~] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6) · claimed @families · branch `m7/families-furniture` (on `m7/families-door-window-sets` c8f21b7)
       - accept: every furniture family places on a floor face at the inferred level and passes flex all
     - [ ] M7-7.12.6 Casework starter set (blocked: ADR 0015 category)
       - accept: base cabinets place along a wall; `*n` fills a typed run length
