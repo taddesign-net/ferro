@@ -20,6 +20,8 @@ Scene, renderer, camera, view cube.
 - Agents read the document, not the scene.
 - Budgets (D-62): 60 fps for a house of about 2k elements; tool feedback under 16 ms.
 
+- Show Work Plane (ADR 0037 §1, M7-7.4.3.8): the active open view's toggle (`SceneCache::show_work_plane`, app state, never saved) draws its `work_plane`'s 1 000 mm grid (`ferro_scene::work_plane`) each frame as guide overlay lines over what the view's corners and centre see (capped at 200 lines per direction), pushed behind the model like the ground grid. It is never a draw record, so never picked or snapped.
+
 ## Never
 - Write to the document. Orbiting never writes (M5-22.4).
 - Put GPU types in `ferro-scene`; it stays pure.

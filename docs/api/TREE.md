@@ -463,6 +463,8 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - fn `clip_to_kept` — The part of segment `a`–`b` on the kept side of every cut (within
 - fn `line_vertex` — An edge vertex (drawn over its faces).
 - fn `guide_vertex` — A grid / guide vertex: pushed slightly away from the camera, so faces
+- const `WORK_PLANE_GRID` — Colour of the work plane grid: light, so the model reads over it.
+- fn `work_plane_lines` — The *Show Work Plane* grid of `plane` for this frame, relative to
 - fn `grid_lines` — Grid (major every 5 cells) in the XY plane of `frame` (the active
 - fn `face_triangles` — Triangles of one face, for hover highlighting.
 - fn `doc_bounds` — Bounds of everything drawn (bodies, datums, annotation), mm: what Zoom
@@ -1197,6 +1199,7 @@ The command registry (ADR 0022): every user-facing function of the app is one [`
 
 - enum `StandardView` — One of the six standard 3D view directions of the View tab.
 - fn `StandardView::yaw_pitch` — Camera yaw and pitch, degrees.
+- enum `WorkPlaneAction` — What the Work Plane panel does to the active view's work plane.
 - enum `AppCommand` — An app function that is neither a tool nor a keymap target.
 - const `DRAW_GATE` — Disabled reason of drawing tools outside a Form with a selection.
 - fn `single_selected` — The one selected element, if exactly one is selected.
@@ -4234,6 +4237,16 @@ Edges to draw for a body.
 Section cut of a mesh by a plane.
 
 - fn `section_segments` — Segments (mm) where the plane through `p` with normal `n` crosses the
+
+### `ferro_scene::work_plane`
+
+The *Show Work Plane* grid (ADR 0037 §1): the active view's work plane drawn as a light grid over the part of it the view can see. View geometry only: never a draw record, so never picked or snapped.
+
+- const `GRID_STEP` — Grid spacing in the work plane's frame (mm).
+- const `MAX_LINES` — Most grid lines per direction: a plane seen edge-on is cut to this.
+- fn `view_work_plane` — The plane of the work plane set on `view` (`None` = the default 3D view,
+- fn `visible_region` — Where rays from the view (origin, unit direction) meet `plane`, in its
+- fn `plane_grid` — Grid segments (model mm) on `plane`: lines every [`GRID_STEP`] of its
 
 ## `ferro-services`
 
