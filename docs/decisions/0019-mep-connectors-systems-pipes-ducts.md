@@ -793,6 +793,11 @@ not change a fitting's part type.
   different values takes the larger thickness. Removing the covering from
   the curve removes it from those fittings too. `set_parameter` on a
   fitting still edits that one fitting.
+- **Every node resolve applies it** (from kernel's verify of M7-14.22).
+  The same rule runs whenever a node is resolved: `create_<noun>` joining
+  a covered run, `connect_mep`, `regenerate_mep_fittings`, and a type
+  default given at creation. A new or replaced fitting therefore always
+  carries its curves' covering.
 - **The scene reads the fitting's own values.** The shell of a fitting is
   drawn from its stored parameters, never inferred from a neighbour, so
   the drawing, the Revit link and IFC agree.
