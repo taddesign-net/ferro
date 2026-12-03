@@ -228,7 +228,12 @@ fn oracle_quantities() {
             chamfer(r, n)
         );
     }
-    assert!(faces("1") > 7 && faces("3") > 7, "{} {}", faces("1"), faces("3"));
+    assert!(
+        faces("1") > 7 && faces("3") > 7,
+        "{} {}",
+        faces("1"),
+        faces("3")
+    );
     assert!(faces("2") > faces("1"));
     let _ = std::fs::remove_dir_all(&dir);
 }
