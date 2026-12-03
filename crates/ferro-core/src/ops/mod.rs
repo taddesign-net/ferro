@@ -11,6 +11,7 @@
 pub mod bim_commands;
 pub mod commands;
 pub mod design_option_commands;
+pub mod edge_commands;
 mod events;
 mod failure;
 pub mod form_commands;
@@ -58,6 +59,8 @@ mod change_tests;
 mod cut_tests;
 #[cfg(test)]
 mod design_option_tests;
+#[cfg(test)]
+mod edge_commands_tests;
 #[cfg(test)]
 mod follow_me_tests;
 #[cfg(test)]

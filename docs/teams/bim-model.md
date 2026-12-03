@@ -51,6 +51,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
   - exact undo and redo.
 
   `valid_calls_cover_every_command` must list the new command.
+- M7-24.12.1: an empty `DocumentChanged` doesn't mean the document is unchanged; project-level edits such as `set_project_name` report no element. The no-undo-step rule (04 §4.3 rule 4) also compares the documents.
 
 ## Element recipe
 

@@ -386,6 +386,8 @@ impl Session {
         let before = std::mem::replace(&mut self.doc, after);
         match &mut self.group {
             Some(g) => g.commands.extend(cmds),
+            // A command that changed nothing leaves no undo step.
+            None if changed.is_empty() && before == self.doc => {}
             None => {
                 self.redo.clear();
                 self.undo.push(Step {
