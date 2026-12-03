@@ -274,6 +274,15 @@ impl crate::algo::Kernel for DisjointKernel {
     fn name(&self) -> &'static str {
         "disjoint-test"
     }
+    /// Stand-in fillet: as the stand-in chamfer.
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[crate::topo::EdgeId],
+        radius: f64,
+    ) -> Result<crate::algo::KernelResult, crate::algo::KernelError> {
+        self.chamfer_edges(body, edges, radius)
+    }
     /// Stand-in chamfer: checks the edges, then splits the top face like
     /// the imprint stand-in (the real chamfer is `ferro-kernel`'s).
     fn chamfer_edges(

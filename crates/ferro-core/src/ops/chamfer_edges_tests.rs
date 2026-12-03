@@ -1,4 +1,5 @@
-//! `chamfer_edges` (M7-24.11.4.1, ADR 0030 amendment 3): one transaction on
+//! `chamfer_edges` (M7-24.11.4.1) and `fillet_edges` (M7-24.11.5.1), ADR
+//! 0030 amendment 3: one transaction on
 //! one Form, `faces` lists the new chamfer faces, the argument checks come
 //! before the kernel and its failures name the element. The real chamfer is
 //! tested in `ferro-kernel` and the `chamfer-edges` corpus script; here a
@@ -22,6 +23,14 @@ impl Kernel for ChamferKernel {
     }
     fn boolean(&self, _: BooleanOp, _: &Body, _: &Body) -> Result<KernelResult, KernelError> {
         Err(KernelError::new(KernelError::UNSUPPORTED, "chamfer only"))
+    }
+    fn fillet_edges(
+        &self,
+        body: &Body,
+        edges: &[EdgeId],
+        radius: f64,
+    ) -> Result<KernelResult, KernelError> {
+        self.chamfer_edges(body, edges, radius)
     }
     fn chamfer_edges(
         &self,
@@ -157,4 +166,50 @@ fn e_of(s: &mut Session, a: crate::model::ElementId) -> Vec<crate::model::Elemen
     .expect_err("refused")[0]
         .elements
         .clone()
+}
+
+#[test]
+fn fillet_edges_replaces_the_body_in_one_step_and_refuses_like_chamfer() {
+    let k = Arc::new(ChamferKernel(Mutex::new(Vec::new())));
+    let mut s = session().with_kernel(k.clone());
+    let a = boxed(&mut s, [0.0, 0.0, 0.0], 1000.0, 1000.0, 1000.0);
+    let before = snapshot(&s);
+    let depth = s.undo_depth();
+    let o = run(
+        &mut s,
+        "fillet_edges",
+        json!({"element": a, "edges": [53], "radius": 100}),
+    );
+    let faces: Vec<crate::topo::FaceId> =
+        serde_json::from_value(o.output["faces"].clone()).expect("faces");
+    assert_eq!(faces.len(), 1);
+    assert!(geometry(&s, a).face(faces[0]).is_ok());
+    assert_eq!(s.undo_depth(), depth + 1);
+    let asked = k.0.lock().map(|v| v.clone()).unwrap_or_default();
+    assert_eq!(asked, vec![(vec![EdgeId(53)], 100.0)]);
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before, "undo byte-equal");
+    for (args, code) in [
+        (
+            json!({"element": a, "edges": [], "radius": 50}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            json!({"element": a, "edges": [53], "radius": -1}),
+            "ferro.model.invalid_parameter_value",
+        ),
+        (
+            json!({"element": a, "edges": [53], "radius": 999}),
+            "ferro.kernel.failed",
+        ),
+        (
+            json!({"element": 9999, "edges": [53], "radius": 50}),
+            "ferro.model.not_found",
+        ),
+    ] {
+        let e = try_run(&mut s, "fillet_edges", args.clone()).expect_err("refused");
+        assert_eq!(e[0].code, code, "{args}");
+        assert_eq!(snapshot(&s), before, "{args}");
+    }
+    assert_eq!(k.0.lock().map(|v| v.len()).unwrap_or_default(), 2);
 }

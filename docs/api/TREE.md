@@ -3577,6 +3577,7 @@ Solid tools on Forms (SketchUp Solid Tools, ADR 0030, M7-24.11): each command is
 - struct `SplitForms` — Split two Forms into three (SketchUp Split, ADR 0030 amendment 3).
 - struct `IntersectFaces` — Imprint the lines where two Forms' faces cross on both (SketchUp
 - struct `ChamferEdges` — Chamfer solid edges of one Form (ADR 0030 amendment 3): each edge
+- struct `FilletEdges` — Round solid edges of one Form (ADR 0030 amendment 3): each edge becomes
 
 ### `ferro_core::ops::stair_commands`
 
