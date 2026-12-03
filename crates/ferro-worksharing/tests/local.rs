@@ -202,3 +202,32 @@ fn detaching_keeps_the_model_and_drops_the_link() {
     assert_eq!(json_of(&doc), json_of(s.doc()));
     assert_eq!(doc.worksets().len(), 1, "worksets stay");
 }
+
+#[test]
+fn a_local_copy_opens_with_its_central_folder_removed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut s = office();
+    let root = tmp.path().join("office.ferro-central");
+    let path = tmp.path().join("an.fro");
+    create_central(&root, s.doc(), s.journal(), &path, "an").unwrap();
+    fs::remove_dir_all(&root).unwrap();
+
+    let (doc, journal) = ferro_io::load_fro(&path).unwrap();
+    assert_eq!(json_of(&doc), json_of(s.doc()));
+    assert_eq!(journal.len(), s.journal().len());
+    let local = ferro_io::load_local_copy(&path)
+        .unwrap()
+        .expect("the table stays");
+    assert_eq!(
+        local.central,
+        std::path::absolute(&root).unwrap().display().to_string()
+    );
+    assert!(local_changes(&local, &doc).unwrap().is_empty());
+
+    let l1 = level_named(s.doc(), "L1").unwrap().id;
+    run(&mut s, "set_name", json!({"element": l1, "name": "Ground"}));
+    assert!(!local_changes(&local, s.doc()).unwrap().is_empty());
+
+    let e = Central::open(&root).unwrap_err();
+    assert_eq!(e.code, CENTRAL_UNREACHABLE, "{}", e.message);
+}
