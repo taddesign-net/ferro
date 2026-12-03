@@ -91,7 +91,7 @@ pub enum AppCommand {
     ManagePlugins,
     ReloadPlugins,
     NewPlugin,
-    /// Enable worksharing, or open the Project Browser's Worksets (ADR 0020).
+    /// Enable worksharing, or open the Worksets window (ADR 0020).
     Worksets,
     /// Cap the open ends of the selected MEP curves, else of all (ADR 0019).
     MepCaps,
@@ -761,7 +761,7 @@ impl FerroApp {
             C::NewPlugin => self.plugins.new_name = Some(String::new()),
             C::Worksets => {
                 if self.session.doc().is_workshared() {
-                    super::dock::open_panel(self, super::dock::DockPanel::ProjectBrowser);
+                    self.open_worksets_window();
                 } else {
                     self.enable_worksharing();
                 }
@@ -1399,7 +1399,7 @@ pub const ENTRIES: &[RegistryEntry] = &[
         id: "worksets",
         label: "Worksets",
         icon: Icon::Worksets,
-        tip: "Enable worksharing, or manage worksets in the Project Browser",
+        tip: "Enable worksharing, or manage worksets: new, rename, delete, open / close",
         run: App(A::Worksets),
         mcp: &["create_workset"],
         ..E
@@ -2403,12 +2403,16 @@ pub const ENTRIES: &[RegistryEntry] = &[
     head("tags", "Tag", Icon::Tag, "Tag one element, or every untagged one"),
     pending("toposolid", "Toposolid", Icon::Toposolid, SITE),
     pending("site_component", "Site Component", Icon::FamilyPlace, SITE),
-    pending(
-        "visibility_graphics",
-        "Visibility/ Graphics",
-        Icon::VisibilityGraphics,
-        "A Visibility/Graphics window needs category overrides in view state (ADR 0021 follow-up)",
-    ),
+    RegistryEntry {
+        tip: "Show or hide categories and worksets in this view",
+        mcp: &["set_view"],
+        ..tool(
+            "visibility_graphics",
+            "Visibility/ Graphics",
+            Icon::VisibilityGraphics,
+            Target::VisibilityGraphics,
+        )
+    },
     pending(
         "thin_lines",
         "Thin Lines",

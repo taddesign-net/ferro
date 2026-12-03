@@ -63,6 +63,8 @@ pub enum Target {
     RevealHidden,
     /// Hide the selection's categories in the view (view state; Revit `VH`).
     HideCategory,
+    /// The Visibility/Graphics window (ADR 0021 §3; Revit `VG`).
+    VisibilityGraphics,
     ZoomExtents,
     Delete,
     /// Pin the selection (ADR 0008; Revit `PN`).
@@ -131,7 +133,7 @@ pub enum Target {
 
 impl Target {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: [Target; 78] = [
+    pub const ALL: [Target; 79] = [
         Target::Select,
         Target::Line,
         Target::Rectangle,
@@ -165,6 +167,7 @@ impl Target {
         Target::ResetTemporaryHide,
         Target::RevealHidden,
         Target::HideCategory,
+        Target::VisibilityGraphics,
         Target::ZoomExtents,
         Target::Delete,
         Target::Pin,
@@ -288,6 +291,7 @@ impl Target {
             | Target::ResetTemporaryHide
             | Target::RevealHidden
             | Target::HideCategory
+            | Target::VisibilityGraphics
             | Target::ZoomExtents
             | Target::Delete
             | Target::Pin
@@ -321,6 +325,7 @@ impl Target {
                 Target::ResetTemporaryHide => "Reset temporary hide / isolate",
                 Target::RevealHidden => "Reveal hidden elements",
                 Target::HideCategory => "Hide category in view",
+                Target::VisibilityGraphics => "Visibility/Graphics",
                 Target::ZoomExtents => "Zoom extents",
                 Target::Pin => "Pin",
                 Target::Unpin => "Unpin",
@@ -398,6 +403,7 @@ const REVIT: &[(&str, Target)] = &[
     ("RH", Target::RevealHidden),
     ("EH", Target::Hide),
     ("VH", Target::HideCategory),
+    ("VG", Target::VisibilityGraphics),
     ("ZE", Target::ZoomExtents),
     ("ZF", Target::ZoomExtents),
     ("ZX", Target::ZoomExtents),

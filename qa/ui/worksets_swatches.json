@@ -1,0 +1,134 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/worksets_two.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "click",
+   "at": [
+    60,
+    839
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:view"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "zoom_extents"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_view",
+    "view": 6,
+    "worksharing_display": "worksets"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:collaborate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click_registry",
+   "id": "worksets"
+  },
+  {
+   "do": "wait_frames",
+   "n": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "00-swatches-match-the-box-colours"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:row:Facade"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:close"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "01-facade-closed-leaves-the-scene"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:open"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "02-facade-open-again"
+  },
+  {
+   "do": "click",
+   "at": {
+    "drawn": "worksets:done"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

@@ -1446,11 +1446,28 @@ The viewport (Viewport dock tab): navigation, snapping, selection, tool interact
 - fn `OverlayHit::in_selection_rect` — Window (fully inside `r`) or crossing (touching `r`) selection.
 - fn `overlay_pick` — The overlay element nearest to `p` within the pick distance; the last
 
+### `ferro_app::ui::visibility_graphics`
+
+Visibility/Graphics window (Revit `VG`, ADR 0021 §3, ADR 0020 §2.6) for the active view: *Model Categories* (a visibility check per category in the project) and *Worksets* (Use global setting / Show / Hide per workset). Each change is one `set_view`. Graphic overrides (lines, patterns, halftone) wait for category overrides in view state.
+
+- enum `VgTab` — The tabs of the Visibility/Graphics window.
+- struct `VgDraft` — The Visibility/Graphics window's state.
+- enum `WorksetSetting` — A workset's setting in one view (Revit's *Visibility Setting*).
+- fn `with_workset_setting` — The view's workset list with workset `w` set to `s`, sorted by workset
+
 ### `ferro_app::ui::windows`
 
 Floating windows: command palette, problem report, project settings, About, *Connect an AI agent*, the account and Marketplace windows, and the family edit warning.
 
 - fn `centred` — `w` first opened centred over the window, as Revit opens its dialogs
+
+### `ferro_app::ui::worksets_window`
+
+Worksets window (Revit *Worksets…*, ADR 0020 §2): the active workset, one row per workset with its element count, opened state and *Visible in all views*, and New / Rename / Delete (elements moved) / Open / Close / Default. Document changes are one command each; open / closed and the active workset are this user's app state.
+
+- struct `WorksetsDraft` — The Worksets window's state while it is open.
+- fn `swatch_color` — The swatch colour of user workset `ws`: the colour the scene gives its
+- fn `display_color` — A scene colour as the viewport shows it: its channels are written to
 
 ### `ferro_app::ui_script`
 

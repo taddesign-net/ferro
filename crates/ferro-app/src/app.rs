@@ -934,13 +934,16 @@ impl FerroApp {
         }
     }
 
-    /// Elements not shown: [`Self::view_hidden_elements`], or none while
-    /// reveal hidden elements is on (they are drawn and pickable then).
+    /// Elements not shown: [`Self::view_hidden_elements`] and closed
+    /// worksets' elements; only the latter while reveal hidden elements is
+    /// on (the others are drawn and pickable then).
     pub(crate) fn hidden_elements(&self) -> HashSet<ElementId> {
         if self.revealing() {
-            return HashSet::new();
+            return self.closed_workset_elements();
         }
-        self.view_hidden_elements()
+        let mut h = self.view_hidden_elements();
+        h.extend(self.closed_workset_elements());
+        h
     }
 
     /// Elements the active view hides: by id, on a hidden Tag, by
@@ -1624,6 +1627,7 @@ impl FerroApp {
             (None, Target::ResetTemporaryHide) => self.reset_temporary_hide(),
             (None, Target::RevealHidden) => self.toggle_reveal_hidden(),
             (None, Target::HideCategory) => self.hide_selected_categories(),
+            (None, Target::VisibilityGraphics) => self.open_visibility_graphics(),
             (None, Target::ZoomExtents) => self.camera.zoom_extents(scene::doc_bounds(self.doc())),
             (None, Target::Pin) => self.pin_selection(true),
             (None, Target::Unpin) => self.pin_selection(false),
