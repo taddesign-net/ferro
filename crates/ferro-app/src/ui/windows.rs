@@ -40,6 +40,11 @@ impl FerroApp {
         if !ctx.input(|i| i.key_pressed(Key::Escape)) {
             return false;
         }
+        if self.text_edit.is_some() {
+            self.cancel_text_edit();
+            ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+            return true;
+        }
         let top = ctx.memory(|m| {
             m.layer_ids()
                 .filter(|l| m.areas().visible_last_frame(l))
@@ -239,6 +244,7 @@ impl FerroApp {
 
     pub(crate) fn windows(&mut self, ctx: &egui::Context) {
         self.family_warning_ui(ctx);
+        self.text_edit_ui(ctx);
         self.project_settings_window(ctx);
         self.manage_windows(ctx);
         self.plugins_windows(ctx);

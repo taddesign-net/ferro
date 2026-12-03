@@ -304,6 +304,10 @@ pub fn on_double_click(app: &mut FerroApp, element: ElementId) {
     if app.family_edit_entry(element) {
         return;
     }
+    // A text note edits its text in place (ADR 0016 §9), not its type.
+    if app.editing.is_none() && app.open_text_edit(element) {
+        return;
+    }
     let target = edit_target(app.doc(), element);
     if target.is_some() {
         app.end_command();

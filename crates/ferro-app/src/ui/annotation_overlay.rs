@@ -294,6 +294,22 @@ impl FerroApp {
                 }
                 let angle = baseline_angle(&fc, r.facing, t.anchor);
                 if let Some(bb) = draw_text(&painter, &fc, r, t, size, angle, color) {
+                    if self.text_edit.as_ref().is_some_and(|e| e.note == r.element) {
+                        let placed = super::text_edit::TextPlacement {
+                            rect: bb,
+                            size,
+                            align: match t.align.horizontal {
+                                HorizontalAlign::Left => egui::Align::LEFT,
+                                HorizontalAlign::Center => egui::Align::Center,
+                                HorizontalAlign::Right => egui::Align::RIGHT,
+                            },
+                            bold: r.format.bold,
+                            italic: r.format.italic,
+                        };
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(super::text_edit::placement_id(), (r.element, placed))
+                        });
+                    }
                     draw_frame(&painter, r.frame, bb, stroke);
                     hit.rects.push(bb);
                     let first = t.lines.first().map_or("", String::as_str);

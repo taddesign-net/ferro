@@ -446,6 +446,8 @@ pub struct FerroApp {
     pub(crate) edit_base: history::EditBase,
     /// The warning up before a family becomes Direct (family freeform editing).
     pub(crate) family_warning: Option<crate::tools::family_edit::FamilyEditWarning>,
+    /// The in-place text editor, while open (ADR 0016 §9).
+    pub(crate) text_edit: Option<crate::ui::text_edit::TextEditState>,
     /// The selection around each undo step, restored by undo and redo.
     pub(crate) sel_steps: history::SelectionSteps,
     /// The edited element was converted to Direct while editing (banner note).
@@ -577,6 +579,7 @@ impl FerroApp {
             search: Default::default(),
             edit_base: Default::default(),
             family_warning: None,
+            text_edit: None,
             sel_steps: Default::default(),
             converted_direct: None,
             ghost: Default::default(),

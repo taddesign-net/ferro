@@ -1,0 +1,232 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note_type",
+    "name": "Paper 5",
+    "height": 5,
+    "size_basis": "paper"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 3
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_text_note",
+    "content": "Ferro note",
+    "scope": "model",
+    "text_note_type": 2,
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "format": {}
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:annotate"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "text",
+   "text": "tx"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "text_note"
+  },
+  {
+   "do": "screenshot",
+   "name": "00-annotate-tab-tx-starts-text"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "double_click",
+   "at": {
+    "drawn": "annotation:Ferro note"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "screenshot",
+   "name": "01-double-click-opens-the-editor"
+  },
+  {
+   "do": "key",
+   "name": "A",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "text",
+   "text": "Edited\nin place"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "02-typed-two-lines"
+  },
+  {
+   "do": "key",
+   "name": "Enter",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set text note"
+  },
+  {
+   "do": "screenshot",
+   "name": "03-ctrl-enter-commits-one-set-text-note"
+  },
+  {
+   "do": "double_click",
+   "at": {
+    "drawn": "annotation:Edited"
+   }
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "key",
+   "name": "A",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Backspace"
+  },
+  {
+   "do": "key",
+   "name": "Enter",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set text note"
+  },
+  {
+   "do": "screenshot",
+   "name": "04-empty-commit-refused-editor-stays-open"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set text note"
+  },
+  {
+   "do": "screenshot",
+   "name": "05-esc-cancels-nothing-changed"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "key",
+   "name": "Z",
+   "mods": [
+    "cmd"
+   ]
+  },
+  {
+   "do": "wait_frames",
+   "n": 8
+  },
+  {
+   "do": "assert",
+   "redo_label": "Set text note"
+  },
+  {
+   "do": "screenshot",
+   "name": "06-ctrl-z-restores-the-text"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
