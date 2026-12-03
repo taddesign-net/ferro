@@ -15,7 +15,9 @@ snap-into needs: the run is split there and the piece between dropped
 (amendment 6). The size is a type parameter, one type per catalog size;
 other sizes are new types. Coarse is one body, medium adds the ends,
 fine adds the stem and handle. Parts stand 1 mm apart: a family body is not
-unioned, and touching shells are not a valid solid.
+unioned, and touching shells are not a valid solid. Files are written in
+ferro-io's canonical form (floats, sorted value keys), so the .ffa round
+trip is byte-identical.
 Each family's uid is Uid::from_name("ferro.mep.accessory.<name>"), as in
 gen_mep_fittings.py. A file's `preview` (written by
 scripts/gen_family_previews.py) is kept.
@@ -142,7 +144,7 @@ def valve(name, label, forms, length):
         name, label, "pipe_accessories",
         [size_param("Nominal diameter", "ferro.mep.diameter", 50)],
         forms, connectors("piping", "round", size, length),
-        [{"name": f"DN {dn}", "values": {"Nominal diameter": dn}} for dn in VALVE_DN],
+        [{"name": f"DN {dn}", "values": {"Nominal diameter": float(dn)}} for dn in VALVE_DN],
     )
 
 
@@ -166,7 +168,7 @@ def round_damper():
         "round_volume_damper", "Ferro Round Volume Damper", "duct_accessories",
         [size_param("Diameter", "ferro.mep.diameter", 200)],
         forms, connectors("duct", "round", {"diameter": "Diameter"}, length),
-        [{"name": f"Ø{d}", "values": {"Diameter": d}} for d in ROUND_DUCTS],
+        [{"name": f"Ø{d}", "values": {"Diameter": float(d)}} for d in ROUND_DUCTS],
     )
 
 
@@ -180,7 +182,8 @@ def rectangular_damper():
         "rectangular_volume_damper", "Ferro Rectangular Volume Damper", "duct_accessories",
         [size_param("Width", "ferro.mep.width", 400), size_param("Height", "ferro.mep.height", 200)],
         forms, connectors("duct", "rectangular", {"width": "Width", "height": "Height"}, length),
-        [{"name": f"{a} × {b}", "values": {"Width": a, "Height": b}} for a, b in RECT_DUCTS],
+        [{"name": f"{a} × {b}", "values": {"Height": float(b), "Width": float(a)}}
+         for a, b in RECT_DUCTS],
     )
 
 

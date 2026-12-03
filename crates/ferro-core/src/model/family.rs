@@ -1720,6 +1720,33 @@ pub const BASIC_DOOR_FFA: &str = include_str!("../../../../library/standard/door
 pub const BASIC_WINDOW_FFA: &str =
     include_str!("../../../../library/standard/windows/basic_window.ffa");
 
+/// The bundled MEP accessories compiled in, as `(folder, name, .ffa text)`
+/// of `library/standard/mep/<folder>/<name>.ffa`.
+pub const BUILTIN_ACCESSORIES: [(&str, &str, &str); 4] = [
+    (
+        "pipe_accessories",
+        "gate_valve",
+        include_str!("../../../../library/standard/mep/pipe_accessories/gate_valve.ffa"),
+    ),
+    (
+        "pipe_accessories",
+        "ball_valve",
+        include_str!("../../../../library/standard/mep/pipe_accessories/ball_valve.ffa"),
+    ),
+    (
+        "duct_accessories",
+        "round_volume_damper",
+        include_str!("../../../../library/standard/mep/duct_accessories/round_volume_damper.ffa"),
+    ),
+    (
+        "duct_accessories",
+        "rectangular_volume_damper",
+        include_str!(
+            "../../../../library/standard/mep/duct_accessories/rectangular_volume_damper.ffa"
+        ),
+    ),
+];
+
 /// A built-in family package parsed from its `.ffa` text; `None` only if
 /// the compiled-in text is broken (a test guards it).
 pub fn builtin(text: &str) -> Option<FamilyPackage> {

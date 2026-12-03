@@ -12,8 +12,9 @@ PNG goes into the family file's `preview` key as a data URL.
 
 Headless and deterministic: no GPU and no window, the same pixels every run.
 A preview whose pixels are unchanged is left as it is, so a different zlib
-build never rewrites the files. ferro-cli is built with cargo, or taken from
---cli PATH.
+build never rewrites the files; a corrupt one counts as stale. ferro-cli is
+built with cargo, or taken from --cli PATH; it reads library/ as the bundled
+library (FERRO_LIBRARY), so families that are not compiled in load too.
 """
 
 import base64
@@ -207,19 +208,23 @@ def pixels(url):
     """The (width, height, raw rows) of a preview data URL, or None."""
     if not isinstance(url, str) or not url.startswith(PREFIX):
         return None
-    data = base64.b64decode(url[len(PREFIX):])
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
+    try:
+        data = base64.b64decode(url[len(PREFIX):], validate=True)
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
+            return None
+        pos, idat, size = 8, b"", None
+        while pos < len(data):
+            (length,) = struct.unpack(">I", data[pos:pos + 4])
+            kind, body = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + length]
+            if kind == b"IHDR":
+                size = struct.unpack(">II", body[:8])
+            elif kind == b"IDAT":
+                idat += body
+            pos += 12 + length
+        return size + (zlib.decompress(idat),) if size else None
+    except (ValueError, struct.error, zlib.error):
+        # A corrupt preview is stale, not a crash.
         return None
-    pos, idat, size = 8, b"", None
-    while pos < len(data):
-        (length,) = struct.unpack(">I", data[pos:pos + 4])
-        kind, body = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + length]
-        if kind == b"IHDR":
-            size = struct.unpack(">II", body[:8])
-        elif kind == b"IDAT":
-            idat += body
-        pos += 12 + length
-    return size + (zlib.decompress(idat),) if size else None
 
 
 def ferro_cli(arg):
@@ -240,8 +245,9 @@ def preview(cli, path):
     with tempfile.TemporaryDirectory() as tmp:
         script, obj = pathlib.Path(tmp) / "scene.json", pathlib.Path(tmp) / "scene.obj"
         script.write_text(json.dumps(scene(library_id, doc["family"])), encoding="utf-8")
+        env = dict(os.environ, FERRO_LIBRARY=str(LIBRARY))
         run = subprocess.run([cli, "run", str(script), "--obj", str(obj)],
-                             cwd=ROOT, capture_output=True, text=True)
+                             cwd=ROOT, capture_output=True, text=True, env=env)
         if run.returncode != 0 or not obj.exists():
             raise SystemExit(f"{library_id}: ferro-cli failed\n{run.stdout}{run.stderr}")
         tris = instance_mesh(obj.read_text(encoding="utf-8"), doc["family"]["category"])
@@ -253,6 +259,8 @@ def preview(cli, path):
 def main():
     args = sys.argv[1:]
     check = "--check" in args
+    if "--cli" in args and args.index("--cli") + 1 >= len(args):
+        raise SystemExit("--cli needs the path of a ferro-cli executable")
     cli = ferro_cli(args[args.index("--cli") + 1] if "--cli" in args else None)
     stale = []
     for path in sorted(LIBRARY.rglob("*.ffa")):

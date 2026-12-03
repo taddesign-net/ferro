@@ -383,13 +383,6 @@ fn keys_and_loadable_categories() {
     assert!(is_profile_category(Category::StructuralFraming));
 }
 
-const ACCESSORIES: [&str; 4] = [
-    include_str!("../../../../library/standard/mep/pipe_accessories/gate_valve.ffa"),
-    include_str!("../../../../library/standard/mep/pipe_accessories/ball_valve.ffa"),
-    include_str!("../../../../library/standard/mep/duct_accessories/round_volume_damper.ffa"),
-    include_str!("../../../../library/standard/mep/duct_accessories/rectangular_volume_damper.ffa"),
-];
-
 /// A catalog type's values as regeneration inputs (by parameter key, mm).
 fn catalog_inputs(def: &FamilyDefinition, t: &CatalogType) -> FamilyInputs {
     let mut i = FamilyInputs::default();
@@ -409,7 +402,7 @@ fn catalog_inputs(def: &FamilyDefinition, t: &CatalogType) -> FamilyInputs {
 
 #[test]
 fn bundled_accessories_are_valid_solids_at_every_level_for_every_type() {
-    for text in ACCESSORIES {
+    for (_, _, text) in BUILTIN_ACCESSORIES {
         let pkg = builtin(text).expect("accessory parses");
         let def = &pkg.family;
         assert_eq!(def.host, FamilyHost::WorkPlane, "{}", def.name);
@@ -458,10 +451,19 @@ fn bundled_accessories_have_two_connectors_on_one_axis_of_their_type_size() {
             .unwrap_or_else(|e| panic!("{tool}: {e:?}"))
             .output
     };
-    let level = run(&mut s, "create_level", json!({"name": "L1", "elevation": 0}))["element"].clone();
-    for (k, text) in ACCESSORIES.iter().enumerate() {
+    let level = run(
+        &mut s,
+        "create_level",
+        json!({"name": "L1", "elevation": 0}),
+    )["element"]
+        .clone();
+    for (k, (_, _, text)) in BUILTIN_ACCESSORIES.iter().enumerate() {
         let pkg = builtin(text).expect("accessory parses");
-        let o = run(&mut s, "load_family", json!({"family": serde_json::to_value(&pkg).unwrap()}));
+        let o = run(
+            &mut s,
+            "load_family",
+            json!({"family": serde_json::to_value(&pkg).unwrap()}),
+        );
         let types: Vec<ElementId> = serde_json::from_value(o["types"].clone()).unwrap();
         assert_eq!(types.len(), pkg.types.len());
         for (j, (tid, t)) in types.iter().zip(&pkg.types).enumerate() {

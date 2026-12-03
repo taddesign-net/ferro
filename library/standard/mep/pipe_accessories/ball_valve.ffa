@@ -252,56 +252,57 @@
     {
       "name": "DN 15",
       "values": {
-        "Nominal diameter": 15
+        "Nominal diameter": 15.0
       }
     },
     {
       "name": "DN 20",
       "values": {
-        "Nominal diameter": 20
+        "Nominal diameter": 20.0
       }
     },
     {
       "name": "DN 25",
       "values": {
-        "Nominal diameter": 25
+        "Nominal diameter": 25.0
       }
     },
     {
       "name": "DN 32",
       "values": {
-        "Nominal diameter": 32
+        "Nominal diameter": 32.0
       }
     },
     {
       "name": "DN 40",
       "values": {
-        "Nominal diameter": 40
+        "Nominal diameter": 40.0
       }
     },
     {
       "name": "DN 50",
       "values": {
-        "Nominal diameter": 50
+        "Nominal diameter": 50.0
       }
     },
     {
       "name": "DN 65",
       "values": {
-        "Nominal diameter": 65
+        "Nominal diameter": 65.0
       }
     },
     {
       "name": "DN 80",
       "values": {
-        "Nominal diameter": 80
+        "Nominal diameter": 80.0
       }
     },
     {
       "name": "DN 100",
       "values": {
-        "Nominal diameter": 100
+        "Nominal diameter": 100.0
       }
     }
-  ]
+  ],
+  "preview": "data:image/png;base64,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"
 }
