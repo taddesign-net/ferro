@@ -5,8 +5,9 @@
 use ferro_core::model::{Document, Element, ElementId, View};
 use std::collections::HashSet;
 
-/// Colours (linear RGBA) given to user worksets in order, repeating after
-/// the last; also the swatches of the Worksets dialog.
+/// Colours (RGBA 0–1, written to the screen as they are, like element
+/// colours) given to user worksets in order, repeating after the last; also
+/// the swatches of the Worksets dialog.
 pub const WORKSET_PALETTE: [[f32; 4]; 8] = [
     [0.20, 0.45, 0.80, 1.0],
     [0.85, 0.45, 0.15, 1.0],

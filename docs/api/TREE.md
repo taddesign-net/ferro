@@ -4210,7 +4210,7 @@ Section cut of a mesh by a plane.
 
 Workset display (ADR 0020 §2.6–§2.8): which elements a view leaves out because their workset is hidden in it or closed, and the colour each user workset gets under worksharing display *Worksets*.
 
-- const `WORKSET_PALETTE` — Colours (linear RGBA) given to user worksets in order, repeating after
+- const `WORKSET_PALETTE` — Colours (RGBA 0–1, written to the screen as they are, like element
 - enum `WorksetHide` — Why a view leaves an element out because of its workset.
 - fn `workset_hide` — Whether `e` is left out of `view` because of its workset: closed
 - fn `closed_elements` — The elements of the closed worksets `closed`; empty when none is
