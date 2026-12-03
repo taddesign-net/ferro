@@ -452,7 +452,12 @@ fn migrate_reuses_a_loaded_basic_door_and_its_matching_type() {
         .unwrap()
         .clone();
     let family_uid = loaded[0]["uid"].as_str().unwrap().to_string();
-    let wide_uid = loaded[2]["uid"].as_str().unwrap().to_string();
+    let wide_uid = loaded
+        .iter()
+        .find(|e| e["name"] == "Wide")
+        .and_then(|e| e["uid"].as_str())
+        .expect("the Wide type")
+        .to_string();
     let mut elements = loaded;
     let mut openings = raw()["elements"].as_array().unwrap().clone();
     let odd = openings.iter().position(|e| e["uid"] == ODD_DOOR).unwrap();
