@@ -10,16 +10,22 @@
 //!   new Ferro elements so the add-in can tag them.
 //! * [`parameters`]: project parameter definitions as shared parameters
 //!   bound under their group's `GroupTypeId`.
+//! * `annotation`: text notes, dimensions and tags in plan views (ADR 0016 §7).
 //!
 //! This module is a unit edge (D-01): Revit works in decimal **feet** and
 //! radians; everything crossing to the add-in is in feet.
 
+mod annotation;
 mod envelope;
 mod import;
 mod mep;
 mod parameters;
 mod plan;
 
+pub use annotation::{
+    OpAnnotationTag, OpDimension, OpDimensionReference, OpDimensionType, OpLeader, OpTextNote,
+    OpTextNoteType, ANNOTATION_NOT_SENT, DIMENSION_NOT_SENT, MODEL_TEXT_NOT_SENT,
+};
 pub use envelope::{OpRoofEdge, OpSlope};
 pub use import::{
     import, ImportReport, RevitCurve, RevitFloor, RevitLayer, RevitLevel, RevitOpening,

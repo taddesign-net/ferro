@@ -462,6 +462,16 @@ pub enum RevitOp {
     MepConnection(crate::mep::OpMepConnection),
     /// An MEP system (ADR 0019 §11).
     MepSystem(crate::mep::OpMepSystem),
+    /// A text note type (ADR 0016 §7).
+    TextNoteType(crate::annotation::OpTextNoteType),
+    /// A text note in the plan view of its level (ADR 0016 §7).
+    TextNote(crate::annotation::OpTextNote),
+    /// A dimension type (ADR 0016 §7).
+    DimensionType(crate::annotation::OpDimensionType),
+    /// A dimension from element references (ADR 0016 §7).
+    Dimension(crate::annotation::OpDimension),
+    /// A tag of a sent element (ADR 0016 §7).
+    AnnotationTag(crate::annotation::OpAnnotationTag),
 }
 
 impl RevitOp {
@@ -495,6 +505,11 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.uid,
             RevitOp::MepConnection(o) => &o.uid,
             RevitOp::MepSystem(o) => &o.uid,
+            RevitOp::TextNoteType(o) => &o.uid,
+            RevitOp::TextNote(o) => &o.uid,
+            RevitOp::DimensionType(o) => &o.uid,
+            RevitOp::Dimension(o) => &o.uid,
+            RevitOp::AnnotationTag(o) => &o.uid,
         }
     }
 
@@ -527,6 +542,11 @@ impl RevitOp {
             RevitOp::MepFitting(o) => Some(&mut o.signature),
             RevitOp::MepConnection(o) => Some(&mut o.signature),
             RevitOp::MepSystem(o) => Some(&mut o.signature),
+            RevitOp::TextNoteType(o) => Some(&mut o.signature),
+            RevitOp::TextNote(o) => Some(&mut o.signature),
+            RevitOp::DimensionType(o) => Some(&mut o.signature),
+            RevitOp::Dimension(o) => Some(&mut o.signature),
+            RevitOp::AnnotationTag(o) => Some(&mut o.signature),
         }
     }
 
@@ -571,6 +591,11 @@ impl RevitOp {
             RevitOp::MepFitting(o) => &o.signature,
             RevitOp::MepConnection(o) => &o.signature,
             RevitOp::MepSystem(o) => &o.signature,
+            RevitOp::TextNoteType(o) => &o.signature,
+            RevitOp::TextNote(o) => &o.signature,
+            RevitOp::DimensionType(o) => &o.signature,
+            RevitOp::Dimension(o) => &o.signature,
+            RevitOp::AnnotationTag(o) => &o.signature,
         }
     }
 }
@@ -1282,7 +1307,7 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                     },
                 )
             }
-            // Annotation has no Revit operation yet (ADR 0016 §7).
+            // Planned by `annotation::annotation_ops` (ADR 0016 §7).
             ElementBody::TextNote(_)
             | ElementBody::TextNoteType(_)
             | ElementBody::Dimension(_)
@@ -1335,6 +1360,16 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
     groups[7] = joins;
     // MEP after every element its rows name (ADR 0019 §11).
     groups[7].extend(crate::mep::mep_ops(doc, &level_uid));
+    // Annotation after every element it names (ADR 0016 §7).
+    let sent: std::collections::HashSet<String> = groups
+        .iter()
+        .flatten()
+        .map(|o| o.uid().to_string())
+        .collect();
+    let (annotation_types, annotation, annotation_warnings) =
+        crate::annotation::annotation_ops(doc, &sent);
+    groups[0].extend(annotation_types);
+    groups[7].extend(annotation);
 
     let records: HashMap<&str, &RevitRecord> = state
         .elements
@@ -1393,6 +1428,9 @@ fn plan_resolved(doc: &Document, state: &RevitState) -> Vec<RevitOp> {
                 ),
             },
         );
+    }
+    for (i, w) in annotation_warnings.into_iter().enumerate() {
+        out.insert(i, w);
     }
     if natively_cut > 0 {
         out.insert(
@@ -1788,7 +1826,11 @@ mod tests {
                 | RevitOp::MepCurve(_)
                 | RevitOp::MepFitting(_)
                 | RevitOp::MepConnection(_)
-                | RevitOp::MepSystem(_) => "direct_shape",
+                | RevitOp::MepSystem(_)
+                | RevitOp::TextNote(_)
+                | RevitOp::Dimension(_)
+                | RevitOp::AnnotationTag(_) => "direct_shape",
+                RevitOp::TextNoteType(_) | RevitOp::DimensionType(_) => "material",
             })
             .collect();
         let mut sorted = kinds.clone();
