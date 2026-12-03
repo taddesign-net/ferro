@@ -1,4 +1,4 @@
-use super::{Body, FaceId, FaceSpec, Lineage, TopoError, VertexId};
+use super::{Body, EdgeId, FaceId, FaceSpec, Lineage, TopoError, VertexId};
 use crate::geom::{polygon, predicates, Plane, Surface};
 use crate::math::{tol, BoundingBox3, Point2, Point3};
 use std::collections::BTreeSet;
@@ -148,6 +148,7 @@ impl Body {
         }
         let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
         let pieces: Vec<bool> = specs.iter().map(|s| s.id.is_none()).collect();
+        let kept: BTreeSet<EdgeId> = self.edges().map(|(e, _, _)| e).collect();
         let vertices = self.vertex_map();
         let ids = self.rebuild(vertices, specs)?;
         // The pieces of a folded face (the kept piece is the one with the
@@ -165,7 +166,7 @@ impl Body {
             .filter(|((id, _), piece)| **piece || folded.contains(id))
             .map(|((id, g), _)| (*id, *g))
             .unzip();
-        self.soften_spec_groups(&made, &made_groups);
+        self.soften_spec_groups(&made, &made_groups, &kept);
         for (id, parent) in ids.into_iter().zip(parents) {
             if let Some(p) = parent {
                 lineage.created.push((id, Some(p)));

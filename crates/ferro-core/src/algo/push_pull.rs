@@ -2,7 +2,7 @@ use super::AlgoError;
 use crate::geom::Curve;
 use crate::math::{tol, Point3};
 use crate::math::{Transform, Vec3};
-use crate::topo::{Body, CurveEdgeId, FaceId, FaceSpec, Lineage, VertexId};
+use crate::topo::{Body, CurveEdgeId, EdgeId, FaceId, FaceSpec, Lineage, VertexId};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// How a push / pull was carried out (useful for UI hints and tests).
@@ -649,9 +649,10 @@ fn extrude_sheet(
     let mut all = vec![cap, base];
     all.extend(specs);
     let groups: Vec<Option<u32>> = all.iter().map(|s| s.smooth_group).collect();
+    let old_edges: BTreeSet<EdgeId> = work.edges().map(|(e, _, _)| e).collect();
     let verts = work.vertex_map();
     let ids = work.rebuild(verts, all)?;
-    work.soften_spec_groups(&ids[2..], &groups[2..]);
+    work.soften_spec_groups(&ids[2..], &groups[2..], &old_edges);
     let created = ids[1..].iter().map(|f| (*f, Some(face))).collect();
     Ok((
         PushPullMode::Extrude,
@@ -806,9 +807,10 @@ fn prism(
     specs.push(cap);
     specs.extend(sides);
     let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
+    let old_edges: BTreeSet<EdgeId> = work.edges().map(|(e, _, _)| e).collect();
     let verts = work.vertex_map();
     let ids = work.rebuild(verts, specs)?;
-    work.soften_spec_groups(&ids[side_start..], &groups[side_start..]);
+    work.soften_spec_groups(&ids[side_start..], &groups[side_start..], &old_edges);
     if heal {
         // A merged side pushed below an old corner of its neighbour leaves
         // that corner as a spike tip (e.g. half of a split top pushed down):

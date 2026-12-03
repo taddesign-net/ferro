@@ -609,10 +609,16 @@ impl Body {
         }
     }
 
-    /// Make soft every edge between two of `faces` whose `groups` entries
-    /// (same order) are one smooth group: what fold, extrude and sweep call
-    /// after `rebuild` for the faces they made.
-    pub fn soften_spec_groups(&mut self, faces: &[FaceId], groups: &[Option<u32>]) {
+    /// Make soft every edge not in `kept` between two of `faces` whose
+    /// `groups` entries (same order) are one smooth group: what fold,
+    /// extrude and sweep call after `rebuild` for the faces they made, with
+    /// `kept` the edge ids from before it (a kept edge keeps its flag).
+    pub fn soften_spec_groups(
+        &mut self,
+        faces: &[FaceId],
+        groups: &[Option<u32>],
+        kept: &BTreeSet<EdgeId>,
+    ) {
         let of: BTreeMap<FaceId, u32> = faces
             .iter()
             .zip(groups)
@@ -623,8 +629,10 @@ impl Body {
             .keys()
             .copied()
             .filter(|e| {
-                self.edge_faces_pair(*e)
-                    .is_some_and(|(a, b)| of.get(&a).is_some_and(|g| of.get(&b) == Some(g)))
+                !kept.contains(e)
+                    && self
+                        .edge_faces_pair(*e)
+                        .is_some_and(|(a, b)| of.get(&a).is_some_and(|g| of.get(&b) == Some(g)))
             })
             .collect();
         if add.is_empty() {

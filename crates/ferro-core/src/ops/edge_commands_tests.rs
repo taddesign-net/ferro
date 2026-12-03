@@ -674,3 +674,95 @@ fn create_faces_makes_a_hole_from_a_loop_inside_the_new_face() {
         assert!(((b.volume() - want) / want).abs() < 1e-9, "{}", b.volume());
     }
 }
+
+#[test]
+fn a_fold_softens_its_new_diagonals_and_keeps_a_hardened_seam_hard() {
+    let (n, r, h) = (12, 1000.0, 1000.0);
+    for (deg, far) in PLACES {
+        let t = place(deg, far);
+        let (mut s, e) = with_form(prism(n, r, h, &t));
+        let sides = side_edges(&geometry(&s, e), n, r, h, &t);
+        expect_ok(
+            &mut s,
+            "soften_edges",
+            json!({"element": e, "edges": sides}),
+        );
+        let o = expect_ok(
+            &mut s,
+            "soften_edges",
+            json!({"element": e, "edges": [sides[0]], "soft": false}),
+        );
+        assert_eq!(edge_ids(&o.output["still_soft"]), vec![sides[0]]);
+        let before = geometry(&s, e);
+        let old: Vec<EdgeId> = before.edges().map(|(id, _, _)| id).collect();
+        let top0 = t.apply(Point3::new(r, 0.0, h));
+        let v = before
+            .vertices()
+            .find(|(_, p)| p.distance_to(top0) < 1.0)
+            .map(|(v, _)| v)
+            .expect("top vertex");
+        // Pulling a top corner outward bends the two sides beside the seam
+        // (the top stays flat): each folds into flat pieces.
+        run_undoable(
+            &mut s,
+            "move_geometry",
+            json!({"element": e, "vertices": [v], "vector": t.apply_vec(Vec3::new(200.0, 0.0, 0.0))}),
+        );
+        let b = geometry(&s, e);
+        b.validate_solid().expect("solid");
+        let new: Vec<EdgeId> = b
+            .edges()
+            .map(|(id, _, _)| id)
+            .filter(|id| !old.contains(id))
+            .collect();
+        assert_eq!(new.len(), 2, "{deg}° {far}: two sides folded");
+        for d in &new {
+            assert!(b.is_soft(*d), "{deg}° {far}: fold diagonal {d} soft");
+        }
+        assert!(
+            !b.is_soft(sides[0]),
+            "{deg}° {far}: hardened seam stays hard"
+        );
+        for side in &sides[1..] {
+            assert!(b.is_soft(*side), "{deg}° {far}: other seams stay soft");
+        }
+    }
+}
+
+#[test]
+fn pushing_a_face_with_an_arc_gives_soft_arc_sides_and_hard_rings() {
+    let (n, r, up) = (12, 1000.0, 500.0);
+    for (deg, far) in PLACES {
+        let t = place(deg, far);
+        let at = |x: f64, y: f64, z: f64| t.apply(Point3::new(x, y, z));
+        // A half disc: the arc in n segments, closed by its diameter.
+        let pts: Vec<Point3> = (0..=n)
+            .map(|k| {
+                let a = std::f64::consts::PI * k as f64 / n as f64;
+                Point3::new(r * a.cos(), r * a.sin(), 0.0)
+            })
+            .collect();
+        let (mut sheet, _) =
+            Body::from_polygons(&pts, &[(0..=n).collect::<Vec<_>>()]).expect("half disc");
+        sheet.transform(&t);
+        let (mut s, e) = with_form(sheet);
+        let face = geometry(&s, e).face_ids().next().expect("face");
+        run_undoable(
+            &mut s,
+            "push_pull_face",
+            json!({"element": e, "face": face, "distance": up}),
+        );
+        let b = geometry(&s, e);
+        b.validate_solid().expect("solid");
+        for (k, p) in pts.iter().enumerate() {
+            let vertical = edge_at(&b, at(p.x, p.y, 0.0), at(p.x, p.y, up));
+            let arc_joint = k != 0 && k != n;
+            assert_eq!(b.is_soft(vertical), arc_joint, "{deg}° {far}: vertical {k}");
+            let q = pts[(k + 1) % pts.len()];
+            for z in [0.0, up] {
+                let ring = edge_at(&b, at(p.x, p.y, z), at(q.x, q.y, z));
+                assert!(!b.is_soft(ring), "{deg}° {far}: ring {k} at {z} hard");
+            }
+        }
+    }
+}

@@ -123,7 +123,7 @@ pub fn extrude_profile(
     let groups: Vec<Option<u32>> = specs.iter().map(|s| s.smooth_group).collect();
     let verts = body.vertex_map();
     let ids = body.rebuild(verts, specs)?;
-    body.soften_spec_groups(&ids, &groups);
+    body.soften_spec_groups(&ids, &groups, &Default::default());
     debug_assert!(body.validate_solid().is_ok(), "{:?}", body.validate_solid());
     Ok((
         body,

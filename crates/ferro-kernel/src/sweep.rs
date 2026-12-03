@@ -251,7 +251,7 @@ pub(crate) fn solid_of(f: &Facets) -> Result<KernelResult, KernelError> {
             format!("the facets do not make a solid: {e}"),
         )
     })?;
-    body.soften_spec_groups(&ids, &groups);
+    body.soften_spec_groups(&ids, &groups, &Default::default());
     body.validate_solid().map_err(|e| {
         KernelError::new(
             KernelError::INVALID_RESULT,
