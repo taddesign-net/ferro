@@ -1117,7 +1117,8 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-15.2.9 qa-release: multi-client test harness on a temporary folder (concurrent syncs, killed sync, broken change set), CI job; verification by a non-author (blocked: M7-15.2.5)
       - accept: the CI job runs 100 random two-client sessions and every final central resolves to one document equal in both local copies
     - [ ] M7-15.2.10 bim-model: `change::diff` leaves derived data out (ADR 0020 §5): regenerated body geometry of elements whose source did not change (e.g. walls after a level elevation move) is not in the diff, so a change set holds only source fields (interop 2026-12-03, from M7-15.2.3) · verify: interop
-      - accept: `cargo test -p ferro-core change` with a test that moves a level hosting walls and gets a diff with the level only (no `/body/geometry/…` paths), plus a wall edit that still diffs its source fields; derived fields named in the diff's doc comment
+      - design (bim-model 2026-12-03): in `model/change.rs` add `change::diff_results` (a diff without derived paths) and move `design_option::is_derived_path` into `change.rs`, so option layers and change sets share one rule (ADR 0020 §5, D-34); no ADR (the rule is already in §5)
+      - accept: `cargo test -p ferro-core change` with a test that moves a level hosting walls (`set_level_elevation`) and gets a diff with the level path only (no `/body/geometry/…` paths), that applying it to another copy regenerates that copy's walls, and that a wall edit still diffs its source fields
   - [ ] M7-15.3 Phase 3: Ferro sync server (blocked: M7-15.2)
     - [ ] M7-15.3.1 coordinator: server ADR (transport on Ferro Link, auth, roles Q-I4, hosting, Ferro Cloud), `ownership_mode` soft rules in detail
       - accept: ADR accepted by the owner
