@@ -1398,7 +1398,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
       - [ ] M7-24.11.4.1 bim-model: command `chamfer_edges` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.4) · verify: kernel
       - [ ] M7-24.11.4.2 drawing-tools: the chamfer_edges tool (blocked: M7-24.11.4.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.4.3 ai-agents: `chamfer_edges` schema and `gen_python` (blocked: M7-24.11.4.1) · verify: bim-model
-    - [ ] M7-24.11.5 kernel: fillet_edges: solidcore blend: curved faces faceted at the facet preset with smooth groups (as phase 2); lineage from history; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km · verify: core-geometry
+    - [~] M7-24.11.5 kernel: fillet_edges: solidcore blend: curved faces faceted at the facet preset with smooth groups (as phase 2); lineage from history; basic, degenerate and tolerance-edge tests at 0° / 30° / 45° and 5 km @kernel · branch `m7/kernel-fillet-edges` (on `m7/kernel-chamfer-edges` 920e2af) · verify: core-geometry
       - [ ] M7-24.11.5.1 bim-model: command `fillet_edges` on Forms (one transaction, `ferro.kernel.*` failures), spec 04, corpus script (blocked: M7-24.11.5) · verify: kernel
       - [ ] M7-24.11.5.2 drawing-tools: the fillet_edges tool (blocked: M7-24.11.5.1, M7-24.4) · verify: qa-release
       - [ ] M7-24.11.5.3 ai-agents: `fillet_edges` schema and `gen_python` (blocked: M7-24.11.5.1) · verify: bim-model
