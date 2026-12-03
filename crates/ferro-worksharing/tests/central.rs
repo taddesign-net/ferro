@@ -398,13 +398,16 @@ fn racing_writers_publish_each_seq_exactly_once() {
     let c = new_central(tmp.path());
     let root = c.root().to_path_buf();
     let writers = 8;
+    let start = std::sync::Barrier::new(writers);
     let results: Vec<Result<u64, String>> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..writers)
             .map(|i| {
                 let root = root.clone();
+                let start = &start;
                 scope.spawn(move || {
                     let me = owner(&format!("user{i}"), i as u128 + 1);
                     let central = Central::open(&root).unwrap();
+                    start.wait();
                     let guard = central
                         .lock_sync(&me, Duration::from_secs(20))
                         .map_err(|f| f.code.clone())?;
@@ -420,7 +423,7 @@ fn racing_writers_publish_each_seq_exactly_once() {
     });
     for r in &results {
         assert!(
-            matches!(r, Ok(_)) || r.as_ref().err().map(String::as_str) == Some(CENTRAL_BUSY),
+            r.is_ok() || r.as_ref().err().map(String::as_str) == Some(CENTRAL_BUSY),
             "{r:?}"
         );
     }
