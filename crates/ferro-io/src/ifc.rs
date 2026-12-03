@@ -28,6 +28,11 @@
 //!   are not exported. An option layer that does not apply fails the export
 //!   with `ferro.io.design_option` rather than writing a wrong model.
 //!
+//! * Annotation (ADR 0016 §7): model-scope text notes and dimensions as
+//!   `IfcAnnotation`s with `IfcTextLiteralWithExtent` + `IfcTextStyle` and
+//!   curve sets; view-scope annotation and tags with
+//!   [`IfcOptions::view_annotation`] ([`export_ifc_with`]).
+//!
 //! GlobalIds are the element uids in IFC's base-64 encoding, so a re-export
 //! keeps the same ids.
 
@@ -44,9 +49,12 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
+mod annotation;
 mod envelope;
 mod mep;
 mod params;
+
+pub use annotation::IfcOptions;
 
 const IFC_B64: &[u8; 64] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 
@@ -411,7 +419,7 @@ pub fn export_ifc_combination(
             )
         },
     )?;
-    export_resolved(&seen, phase)
+    export_resolved(&seen, phase, &IfcOptions::default())
 }
 
 /// IFC4 export of the document as it is in `phase` (`None` = the last
@@ -425,19 +433,44 @@ pub fn export_ifc_phase(
     phase: Option<ElementId>,
     kernel: Option<&Arc<dyn Kernel>>,
 ) -> Result<String, IoError> {
+    export_ifc_with(doc, phase, &IfcOptions::default(), kernel)
+}
+
+/// [`export_ifc_phase`] with export `options` (view annotation, ADR 0016 §7).
+///
+/// Fails with `ferro.io.design_option` (see [`export_ifc_combination`]).
+pub fn export_ifc_with(
+    doc: &Document,
+    phase: Option<ElementId>,
+    options: &IfcOptions,
+    kernel: Option<&Arc<dyn Kernel>>,
+) -> Result<String, IoError> {
     if doc.option_sets().is_empty() {
-        return export_resolved(doc, phase);
+        return export_resolved(doc, phase, options);
     }
-    export_ifc_combination(
+    let seen = ferro_core::ops::design_option_commands::resolve(
         doc,
         &ferro_core::model::Combination::primary(),
-        phase,
         kernel,
     )
+    .map_err(|f| {
+        IoError::new(
+            "ferro.io.design_option",
+            f.iter()
+                .map(|x| format!("{} ({})", x.message, x.code))
+                .collect::<Vec<_>>()
+                .join("; "),
+        )
+    })?;
+    export_resolved(&seen, phase, options)
 }
 
 /// Export a document whose design options are already resolved.
-fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, IoError> {
+fn export_resolved(
+    doc: &Document,
+    phase: Option<ElementId>,
+    options: &IfcOptions,
+) -> Result<String, IoError> {
     let export_phase = phase
         .filter(|p| doc.phase_index(*p).is_some())
         .or_else(|| doc.phases().last().map(|p| p.id));
@@ -542,8 +575,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         ));
     }
     // Elements on a non-storey level go to the storey below it (or the building).
-    let container = |e: &Element| -> Option<ElementId> {
-        let lvl = e.level_id?;
+    let storey_below = |lvl: ElementId| -> Option<ElementId> {
         let z = generate::level_elevation(doc, Some(lvl));
         doc.levels()
             .into_iter()
@@ -552,6 +584,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             .map(|l| l.id)
             .next_back()
     };
+    let container = |e: &Element| e.level_id.and_then(storey_below);
 
     // Materials.
     let mut material_of: HashMap<ElementId, usize> = HashMap::new();
@@ -977,6 +1010,13 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
     grids(&mut w, doc, body_ctx, &mut contained);
     // MEP ports, port connections and systems (ADR 0019 §10).
     mep::write(&mut w, doc, &ifc_of, building);
+    // Annotation (ADR 0016 §7): in the storey of its level or its view's.
+    for (lvl, id) in annotation::write(&mut w, doc, options, ctx) {
+        contained
+            .entry(lvl.and_then(storey_below))
+            .or_default()
+            .push(id);
+    }
 
     // Openings: void the wall, filled by the door / window.
     for e in doc.elements() {
