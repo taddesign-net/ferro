@@ -353,6 +353,22 @@ mod file_tests {
             "create_work_plane",
             serde_json::json!({"host": {"points": [{"x": 0, "y": 0, "z": 0}, {"x": 1000, "y": 0, "z": 500}, {"x": 0, "y": 1000, "z": 0}]}}),
         );
+        let boxed = id(&run(
+            &mut s,
+            "create_box",
+            serde_json::json!({"origin": {"x": 20000, "y": 0, "z": 0}, "width": 1000, "depth": 1000, "height": 1000}),
+        ));
+        let top = {
+            let g = s.doc().get(boxed).and_then(|e| e.geometry()).unwrap();
+            g.face_ids()
+                .find(|f| g.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+                .unwrap()
+        };
+        let on_face = id(&run(
+            &mut s,
+            "create_work_plane",
+            serde_json::json!({"host": {"face": {"element": boxed, "face": top}}, "offset": 50}),
+        ));
         let text = document_to_json(s.doc()).unwrap();
         assert!(text.contains("\"work_planes\"") && text.contains("\"work_plane\""));
         let back: Document = document_from_json(&text).unwrap();
@@ -365,7 +381,18 @@ mod file_tests {
             .elements()
             .filter(|e| matches!(e.body, ElementBody::WorkPlane(_)))
             .count();
-        assert_eq!(wps, 3);
+        assert_eq!(wps, 4);
+        let ElementBody::WorkPlane(face_wp) = &back.get(on_face).unwrap().body else {
+            panic!("face work plane")
+        };
+        assert_eq!(
+            Some(face_wp),
+            s.doc().get(on_face).and_then(|e| match &e.body {
+                ElementBody::WorkPlane(w) => Some(w),
+                _ => None,
+            }),
+            "the face reference and its status survive the round trip"
+        );
         let v = back.get(view).unwrap();
         let ElementBody::View(v) = &v.body else {
             panic!("view")
