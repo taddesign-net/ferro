@@ -446,6 +446,7 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 - const `EMPHASIS_OUTLINE` — Thick outline of the element being edited, depth-tested like the model
 - const `EMPHASIS_OUTLINE_WIDTH` — Width of the emphasis outline, screen points.
 - const `CUT` — Section cut lines.
+- const `CUT_LAYER` — Layer boundary lines inside a cut (medium and fine detail): lighter than
 - const `DEMOLISHED` — Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 - const `DEMOLISHED_EDGE`
 - const `EXISTING_GREY` — Existing elements: faces blended towards this grey, lighter edges.
@@ -4201,6 +4202,14 @@ Datum draw records: what a renderer needs to draw a grid or a reference plane, w
 Edges to draw for a body.
 
 - fn `visible_edges` — Edges to draw (model coordinates, mm): every edge of the body except one
+
+### `ferro_scene::layers`
+
+Layer lines in a cut (ADR 0021 §3 `detail_level`, D-69): at medium and fine detail a layered wall or floor cut by a section shows the boundary between each pair of its `CompoundLayer`s. Bodies stay one solid; each boundary is a thin ribbon surface (a wall's location curve offset to the boundary, extruded over its height; a floor's horizontal plane), cut by the section plane and kept only inside the element's own cut outline, which already follows joins, slopes and openings.
+
+- fn `DisplayScene::layer_segments` — Layer boundary lines (model mm) of the layered walls and floors the
+- fn `boundary_depths` — Offsets (mm from the exterior side) of the boundaries between layers of
+- fn `inside` — The pieces of segment `a`–`b` inside the closed `outline` (segments in
 
 ### `ferro_scene::section`
 

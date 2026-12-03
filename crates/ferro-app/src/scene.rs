@@ -32,6 +32,9 @@ const SELECT_TINT: f32 = 0.3;
 const EMPHASIS_TINT: f32 = 0.55;
 /// Section cut lines.
 pub const CUT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+/// Layer boundary lines inside a cut (medium and fine detail): lighter than
+/// the cut outline.
+pub const CUT_LAYER: [f32; 4] = [0.25, 0.25, 0.28, 0.8];
 /// Demolished / temporary faces (translucent) and their dashed edges (M5-23).
 pub const DEMOLISHED: [f32; 4] = [0.86, 0.32, 0.26, 0.35];
 pub const DEMOLISHED_EDGE: [f32; 4] = [0.70, 0.12, 0.08, 1.0];
@@ -85,8 +88,8 @@ struct ListKey {
 }
 
 /// What the cut lines were built for: scene revision, origin, hidden,
-/// plane and box bits.
-type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>);
+/// plane and box bits, layer lines on.
+type CutKey = (u64, u64, Vec<ElementId>, Vec<u64>, bool);
 
 #[derive(Default)]
 pub struct SceneCache {
@@ -116,6 +119,9 @@ pub struct SceneCache {
     pub section: Option<(Point3, UnitVec3)>,
     /// Section box (Revit): only what is inside is drawn. View state only.
     pub section_box: Option<BoundingBox3>,
+    /// Draw layer boundary lines in cuts (the view's detail level is medium
+    /// or fine; coarse cuts show the outline only). View state only.
+    pub layers_in_cut: bool,
     /// Where the section plane and box cut faces (drawn over everything else).
     pub cut: Vec<Vertex>,
     /// Chunks rebuilt by the last `update` (for tests and diagnostics).
@@ -275,7 +281,13 @@ impl SceneCache {
             })
             .map(f64::to_bits)
             .collect();
-        let key = (self.scene.revision(), style.0, hidden.to_vec(), bits);
+        let key = (
+            self.scene.revision(),
+            style.0,
+            hidden.to_vec(),
+            bits,
+            self.layers_in_cut,
+        );
         if self.cut_key.as_ref() == Some(&key) {
             return;
         }
@@ -300,6 +312,23 @@ impl SceneCache {
                 if let Some((a, b)) = clip_to_kept(a, b, &others) {
                     self.cut.push(line_vertex(rel(a), CUT));
                     self.cut.push(line_vertex(rel(b), CUT));
+                }
+            }
+            if self.layers_in_cut {
+                let others: Vec<(Point3, UnitVec3)> = planes
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != k)
+                    .map(|(_, q)| *q)
+                    .collect();
+                for (a, b) in self
+                    .scene
+                    .layer_segments(*p, *n, |e| self.hidden.contains(&e))
+                {
+                    if let Some((a, b)) = clip_to_kept(a, b, &others) {
+                        self.cut.push(line_vertex(rel(a), CUT_LAYER));
+                        self.cut.push(line_vertex(rel(b), CUT_LAYER));
+                    }
                 }
             }
         }
@@ -720,6 +749,54 @@ mod tests {
             ids.push(serde_json::from_value(out["element"].clone()).unwrap());
         }
         (s, ids)
+    }
+
+    #[test]
+    fn scene_cut_shows_wall_layers_at_medium_and_one_outline_at_coarse() {
+        let mut s = Session::new(Document::new("t"), Box::new(SequentialIds::new(1)));
+        let mut run = |tool: &str, args: serde_json::Value| -> serde_json::Value {
+            let out = s
+                .execute(
+                    AnyCommand::from_tool(tool, &args).unwrap(),
+                    &ExecContext::user(),
+                )
+                .unwrap()
+                .output;
+            out["element"].clone()
+        };
+        let l = run("create_level", json!({"name": "L", "elevation": 0}));
+        let t = run(
+            "create_wall_type",
+            json!({"name": "Ext 300", "layers": [
+                {"function": "finish", "thickness": 20},
+                {"function": "structure", "thickness": 260},
+                {"function": "finish", "thickness": 20}]}),
+        );
+        run(
+            "create_wall",
+            json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000,
+                   "level": l, "wall_type": t}),
+        );
+        let mut c = SceneCache::default();
+        let none = HashSet::new();
+        c.section = Some((Point3::new(0.0, 0.0, 1200.0), UnitVec3::Z));
+        let layer_lines =
+            |c: &SceneCache| c.cut.iter().filter(|v| v.color == CUT_LAYER).count() / 2;
+        // Coarse: the outline only.
+        c.layers_in_cut = false;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        let outline = c.cut.len();
+        assert!(outline > 0);
+        assert_eq!(layer_lines(&c), 0);
+        // Medium: the outline and the two layer boundaries.
+        c.layers_in_cut = true;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(layer_lines(&c), 2);
+        assert_eq!(c.cut.len(), outline + 4);
+        // Back to coarse: rebuilt without them.
+        c.layers_in_cut = false;
+        c.update(s.doc(), Point3::ORIGIN, &none);
+        assert_eq!(c.cut.len(), outline);
     }
 
     #[test]
