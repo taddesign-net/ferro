@@ -400,7 +400,10 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    numbered deterministically from the lowest face id). fold and extrude record the soft
    edges they make in `soft_edges`. Edge ids follow lineage as today: a command that keeps
    an edge id keeps its flag, an erased edge leaves both sets, and an edge the kernel or a
-   rebuild makes anew is neither soft nor hidden.
+   rebuild makes anew is neither soft nor hidden. Where `erase_edges` or another Form command
+   rebuilds the body from face specs and renumbers an edge, its flag is lost by this rule;
+   M7-24.12.1 pins it with a `push_pull_face` test (a kept id keeps the flag) and an
+   `erase_edges` test (a renumbered edge comes back visible).
    Known limit: a hard edge whose two faces stay connected through other soft edges (one
    seam of a cylinder ring) is drawn, but shading across it stays smooth, because the faces
    are still one group.
@@ -418,7 +421,9 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
    1. **`soften_edges {element, edges, soft?: true}`**: adds the edges to `soft_edges`
       (`soft: false` removes them). An edge without exactly two faces:
       `ferro.model.invalid_parameter_value`. Softening a hidden edge un-hides it. Output:
-      `element`, `edges`.
+      `element`, `edges`, and with `soft: false` also `still_soft`: the edges made hard whose
+      two faces stay one smooth group through other soft edges (the known limit of §2; drawn,
+      shading still smooth). Those are listed, not refused.
    2. **`hide_edges {element, edges, hidden?: true}`**: adds the edges to `hidden_edges`
       (`hidden: false` shows them again). Hiding a soft edge un-softens it. Output:
       `element`, `edges`.
@@ -437,7 +442,10 @@ it. Three verbs are new (`hide_edges`, `merge_coplanar_faces`, `create_faces`); 
       `skipped`.
    The Eraser modifiers (Ctrl: `soften_edges`; Ctrl + Shift: `soften_edges soft: false`;
    Shift: `hide_edges`) and *Unhide edges* on the edited Form (`hide_edges hidden: false`
-   over all its hidden edges) are app entries for these verbs, not new verbs.
+   over all its hidden edges; a single hidden edge can also be picked in editing and shown
+   with `hide_edges hidden: false`) are app entries for these verbs, not new verbs.
+   Review notes from bim-model on 4747a52, folded in: `still_soft` (§5.1), *Unhide edges*,
+   and flags lost on renumbering (§2).
 6. **3D Text** stays in M7-24.12 for a later leaf, with its own amendment.
 7. **Split** (TREE M7-24.12): .1 bim-model, the verbs plus the `topo::Body` changes (the
    sets, the derived groups, the loop-to-face routine), with core-geometry reviewing the
