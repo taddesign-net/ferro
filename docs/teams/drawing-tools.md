@@ -28,6 +28,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+- M7-7.13.8.3: ferro-check failed `every_command_has_a_tool_with_the_same_name` ("missing tool for split_forms") on a branch with no `split_forms` at all. Two worktrees share `target-drawing-tools`; cargo hashes workspace crates by their workspace-relative path, so the other worktree's newer ferro-core build looked fresh and was linked. After switching worktrees or branches on a shared target, `touch crates/ferro-core/src/lib.rs` (or the crate that differs) before a check, and treat an impossible failure as a stale build first.
 - M7-7.13.8.2: a dimension reference on a thin wall took its back face: the snap point landed nearer the far face than the clicked one. Take the side from the clicked face's normal (`tools::dimension::reference`) and the nearest face only for edge or corner clicks. Test: `dimension_between_two_walls_references`.
 - M7-20.6: a qa/ui script clicked the SketchUp Line tool in a project and nothing ran: free drawing is gated outside a Form (`tool_strip::tool_drawable`). Draw lines in project scripts with Model Line (`model_curve`).
 - a7d9285: in a plan view, a top corner and the corner below it share a pixel, so drawing from a roof corner started at z=0. Same-kind candidates within 0.5 px now prefer the one nearer the camera. Test: `in_plan_view_the_nearer_of_two_coincident_corners_wins`.
