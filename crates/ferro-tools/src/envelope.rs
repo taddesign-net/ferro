@@ -42,8 +42,8 @@ pub(crate) fn slope_radians(v: &Value, field: &str) -> Result<f64, String> {
 }
 
 /// Converts the envelope arguments of `obj` in place: `cut_off` (`null`
-/// kept), `slope` (an angle, or `{edge, angle}`), `edges[].slope`,
-/// `edges[].overhang` and `profile` points.
+/// kept), `slope` (an angle, or `{edge, angle}`) and `profile` points.
+/// Roof `edges` are converted by [`roof_edges_to_core`].
 pub(crate) fn normalize(obj: &mut Map<String, Value>) -> Result<(), String> {
     if let Some(v) = obj.get("cut_off").cloned().filter(|v| !v.is_null()) {
         obj.insert("cut_off".into(), json!(parse_length(&v, "cut_off")?));
@@ -60,6 +60,20 @@ pub(crate) fn normalize(obj: &mut Map<String, Value>) -> Result<(), String> {
         }
         _ => {}
     }
+    if let Some(Value::Array(pts)) = obj.get("profile").cloned() {
+        let conv = pts
+            .iter()
+            .map(|p| parse_point(p, "profile"))
+            .collect::<Result<Vec<_>, _>>()?;
+        obj.insert("profile".into(), Value::Array(conv));
+    }
+    Ok(())
+}
+
+/// Converts the roof edge settings of `create_roof` / `set_roof` in place:
+/// `edges[].slope` and `edges[].overhang`. Other tools' `edges` are edge
+/// ids and are not touched.
+pub(crate) fn roof_edges_to_core(obj: &mut Value) -> Result<(), String> {
     if let Some(Value::Array(edges)) = obj.get("edges").cloned() {
         let mut out = Vec::with_capacity(edges.len());
         for e in edges {
@@ -77,14 +91,7 @@ pub(crate) fn normalize(obj: &mut Map<String, Value>) -> Result<(), String> {
             }
             out.push(Value::Object(e));
         }
-        obj.insert("edges".into(), Value::Array(out));
-    }
-    if let Some(Value::Array(pts)) = obj.get("profile").cloned() {
-        let conv = pts
-            .iter()
-            .map(|p| parse_point(p, "profile"))
-            .collect::<Result<Vec<_>, _>>()?;
-        obj.insert("profile".into(), Value::Array(conv));
+        obj["edges"] = Value::Array(out);
     }
     Ok(())
 }
@@ -135,15 +142,20 @@ mod tests {
         .cloned()
         .unwrap_or_default();
         normalize(&mut o).unwrap();
+        let mut o = Value::Object(o);
+        roof_edges_to_core(&mut o).unwrap();
         let q = std::f64::consts::FRAC_PI_4;
         assert!((o["slope"]["angle"].as_f64().unwrap() - q).abs() < 1e-12);
         assert!((o["edges"][0]["slope"].as_f64().unwrap() - q).abs() < 1e-12);
         assert_eq!(o["edges"][0]["overhang"], json!(600.0));
         assert_eq!(o["profile"][1], json!({"x": 1000.0, "y": 0.0, "z": 2000.0}));
-        let mut bad = json!({"edges": [3]})
+        assert!(roof_edges_to_core(&mut json!({"edges": [3]})).is_err());
+        // Edge ids of other tools are not roof edges.
+        let mut ids = json!({"edges": [3, 4]})
             .as_object()
             .cloned()
             .unwrap_or_default();
-        assert!(normalize(&mut bad).is_err());
+        normalize(&mut ids).unwrap();
+        assert_eq!(ids["edges"], json!([3, 4]));
     }
 }
