@@ -338,6 +338,23 @@ mod tests {
     }
 
     #[test]
+    fn view_cube_settings_round_trip_keeps_changed_values() {
+        let s = ViewCubeSettings {
+            size: ViewCubeSize::Large,
+            idle_opacity: 0.25,
+            position: ViewCubePosition::BottomLeft,
+            keep_upright: false,
+            snap_to_closest: true,
+            fit_on_change: true,
+            ..ViewCubeSettings::default()
+        };
+        let back = serde_json::to_value(&s)
+            .ok()
+            .and_then(|v| serde_json::from_value::<ViewCubeSettings>(v).ok());
+        assert_eq!(back, Some(s));
+    }
+
+    #[test]
     fn orbit_style_keys_are_stable() {
         assert_eq!(
             serde_json::to_value(OrbitStyle::SketchUp).ok(),
