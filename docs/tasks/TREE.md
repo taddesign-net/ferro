@@ -1103,6 +1103,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - ✓ verified @agent-viewport-render 2026-12-03 at 3d540b5: `cargo test -p ferro-app a_new_` 3 ok (3D view, Plan, Section: every `ViewTypeName` variant), `step_labels_read_like_the_ribbon` 1 ok; `scripts/ui-run --debug qa/ui/create_view_label.json` PASS (22 steps), shot 00 shows Section A as the active view on empty.fro with "Done: New Section"
   - [x] M7-16.19 app-ui: ownership of `crates/ferro-app/src/app/history.rs` (undo / redo history; in no team's globs): add it to the Owns glob in `docs/teams/app-ui.md` (HQ decision 2026-12-03, as M7-16.15) @app-ui · branch `m7/app-history-owner` (from 094f1c0) · done 4463f1c (docs only: the glob and a Shared files row naming drawing-tools as reviewer) · verify: viewport-render
     - accept: `python3 scripts/lint.py` ok; `history.rs` is in exactly one team's Owns glob
+    - ✓ verified @agent-viewport-render 2026-12-03 at 4463f1c: `python3 scripts/lint.py` ok; app-ui.md Owns glob reads `app/{design_options,history,joins,phases,pins,view_control,views}.rs`; README shared-files row `ferro-app/src/app/history.rs` · app-ui, drawing-tools reviews; no other team doc claims `history.rs`
 
 - [ ] **M7-17 Command registry** ([ADR 0022](../decisions/0022-command-registry.md)): function and UI never separate · branch `m7/w3-registry`
   - audit 2026-12-02 (coordinator): no one is working on it: parent un-claimed; done children kept, open children are open leaves
