@@ -1450,6 +1450,17 @@ pub const ENTRIES: &[RegistryEntry] = &[
         ..tool("outer_shell", "Outer Shell", Icon::Unite, Target::OuterShell)
     },
     RegistryEntry {
+        id: "intersect_faces",
+        label: "Intersect Faces",
+        icon: Icon::IntersectFaces,
+        tip: "Imprint the lines where two Forms' faces cross onto both (SketchUp Intersect Faces); no volume changes",
+        mcp: &["intersect_faces"],
+        run: Pending(
+            "The Intersect Faces tool is coming; AI agents can already run intersect_faces",
+        ),
+        ..E
+    },
+    RegistryEntry {
         tip: "Cut one element with another; the cutter stays",
         mcp: &["create_relationship"],
         ..tool("cut_geometry", "Cut (keep cutter)", Icon::Cut, Target::CutGeometry)
@@ -2687,6 +2698,7 @@ const GEOMETRY: RibbonGroup = group(
         Separator,
         Stack(&["subtract", "unite", "intersect"]),
         Stack(&["trim", "split_forms", "outer_shell"]),
+        Stack(&["intersect_faces"]),
     ],
 );
 
@@ -2933,6 +2945,7 @@ pub const RIBBON: &[TabLayout] = &[
                 &[
                     Stack(&["subtract", "unite", "intersect"]),
                     Stack(&["trim", "split_forms", "outer_shell"]),
+                    Stack(&["intersect_faces"]),
                 ],
             ),
             group(
