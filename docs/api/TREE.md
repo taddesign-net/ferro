@@ -683,10 +683,11 @@ Family freeform editing entry (ADR 0030 amendment 3 §11): editing an instance o
 
 ### `ferro_app::tools::family_place`
 
-Component tool (ADR 0013 §12, families README *Place and draw UX*): place the armed family type with the free grammar. Host and level come from what is under the cursor; Space rotates 90°, a typed angle sets the rotation, a typed width picks or creates the type of that width.
+Component tool (ADR 0013 §12, families README *Place and draw UX*): place the armed family type with the free grammar. Host and level come from what is under the cursor; Space rotates 90°, a typed angle sets the rotation, a typed width picks or creates the type of that width. Tab: single, along a wall, array, two points (size-driven).
 
 - fn `armed_type` — The type the tool places: the armed one, else the first loaded family
 - fn `rotate_quarter` — Space while placing (Revit): the rotation turns 90° counter-clockwise.
+- fn `wall_hosted` — Whether the armed type follows its wall's direction (Space and typed
 
 ### `ferro_app::tools::geometry`
 

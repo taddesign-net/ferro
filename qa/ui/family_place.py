@@ -4,6 +4,7 @@ import json, sys
 # A wall and the Basic Door loaded. Architecture › Component › Component:
 # click the wall: one place_family_instance (900 × 2100). Type 1200, Enter,
 # click again: the 1200 × 2100 type is created and placed in one step.
+# Tab, Tab: Array; 900 *2, click two points on the wall: 2 doors in one step.
 # The tool stays armed; Esc leaves.
 DOOR = json.load(open("library/standard/doors/basic_door.ffa"))
 def W(n=8): return {"do": "wait_frames", "n": n}
@@ -20,5 +21,9 @@ S += [{"do": "move", "at": [700, 540]}, W(4), {"do": "click", "at": [700, 540]},
 S += [{"do": "text", "text": "1200"}, {"do": "key", "name": "Enter"}, W(4),
       {"do": "move", "at": [640, 565]}, W(4), {"do": "click", "at": [640, 565]}, {"do": "wait_idle"}, {"do": "assert", "undo_label": "Create family type"},
       {"do": "assert", "tool_active": "family_place"}] + shot("02-door-1200")
+S += [{"do": "key", "name": "Tab"}, W(2), {"do": "key", "name": "Tab"}, W(4),
+      {"do": "text", "text": "900 *2"}, {"do": "key", "name": "Enter"}, W(4),
+      {"do": "click", "at": [765, 562]}, W(4), {"do": "move", "at": [815, 580]}, W(4), {"do": "click", "at": [815, 580]}, {"do": "wait_idle"},
+      {"do": "assert", "undo_label": "Component"}] + shot("03-array-2")
 S += [{"do": "key", "name": "Escape"}, W(4), {"do": "assert", "tool_active": "modify"}, {"do": "assert", "no_panic": True}, {"do": "quit"}]
 json.dump({"steps": S}, open(sys.argv[1], "w"), indent=1)

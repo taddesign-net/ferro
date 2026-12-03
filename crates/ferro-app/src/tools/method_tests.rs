@@ -174,6 +174,10 @@ fn mm(v: &Value) -> f64 {
     v.as_f64().expect("a number")
 }
 
+fn p3(v: &Value) -> Point3 {
+    serde_json::from_value(v.clone()).expect("a point")
+}
+
 fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-6
 }
@@ -1532,4 +1536,150 @@ fn component_on_a_level_takes_the_level_space_rotation_and_typed_angle() {
     assert!(near(r(&one(h.ground(&mut t, 0.0, 0.0))), deg(45.0)));
     h.typed(&mut t, "r=30").expect("angle");
     assert!(near(r(&one(h.ground(&mut t, 0.0, 0.0))), deg(30.0)));
+}
+
+#[test]
+fn component_along_a_wall_puts_its_back_on_the_face() {
+    let (mut h, wall) = wall_h();
+    let mut pkg = ferro_core::model::family::basic_door().expect("door");
+    pkg.family.host = ferro_core::model::family::FamilyHost::Level;
+    load(&mut h, pkg);
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.along_wall");
+    // The face looks to -Y: local Y (facing) turns to -Y, a half turn.
+    let v = one(on_wall(&h, &mut t, wall, 2000.0, 500.0));
+    assert!(near(mm(&v["rotation"]), std::f64::consts::PI), "{v}");
+    assert_eq!(eid(&v["level"]), Some(h.l1));
+    assert!(near(p3(&v["point"]).x, 2000.0) && near(p3(&v["point"]).y, -100.0));
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.along_wall");
+    assert!(refused(h.ground(&mut t, 0.0, 3000.0)).contains("wall face"));
+}
+
+#[test]
+fn component_array_places_n_evenly_in_one_step() {
+    let (mut h, wall) = wall_h();
+    load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.array");
+    h.typed(&mut t, "*3").expect("count");
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 5000.0, 0.0));
+    let xs: Vec<f64> = v.iter().map(|c| p3(&c["point"]).x).collect();
+    assert_eq!(xs, [1000.0, 3000.0, 5000.0]);
+    assert!(v.iter().all(|c| eid(&c["host"]["element"]) == Some(wall)));
+    for c in &v {
+        h.exec(AnyCommand::from_tool("place_family_instance", c).expect("args"));
+    }
+    // Default 2; with a typed width the new type comes first.
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.array");
+    t.opts.family_width = Some(1200.0);
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 5000.0, 0.0));
+    assert_eq!(v.len(), 3);
+    assert_eq!(v[0]["command"], "create_family_type");
+}
+
+#[test]
+fn component_two_points_picks_or_creates_the_type_of_that_size() {
+    let (mut h, wall) = wall_h();
+    let door = load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    on_wall(&h, &mut t, wall, 1000.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 1900.0, 2100.0));
+    assert_eq!(v.len(), 1, "900 × 2100 exists: {v:?}");
+    assert_eq!(eid(&v[0]["type"]), Some(door));
+    assert!(near(p3(&v[0]["point"]).x, 1450.0));
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    on_wall(&h, &mut t, wall, 2200.0, 0.0);
+    let v = all(on_wall(&h, &mut t, wall, 1000.0, 2200.0));
+    assert_eq!(v[0]["name"], "1200 × 2200");
+    assert!(near(mm(&v[0]["values"]["Height"]), 2200.0));
+    for c in &v {
+        let name = c["command"].as_str().expect("name").to_string();
+        h.exec(AnyCommand::from_tool(&name, c).expect("round trip"));
+    }
+    // A window: the lower corner sets the offset above the wall's base.
+    let win = load(
+        &mut h,
+        ferro_core::model::family::basic_window().expect("window"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    t.opts.family_type = Some(win);
+    on_wall(&h, &mut t, wall, 3000.0, 900.0);
+    let v = all(on_wall(&h, &mut t, wall, 4200.0, 2100.0));
+    let place = v.last().expect("place");
+    assert!(near(mm(&place["offset"]), 900.0), "{place}");
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.two_points");
+    on_wall(&h, &mut t, wall, 3000.0, 0.0);
+    assert!(refused(on_wall(&h, &mut t, wall, 3000.0, 2100.0)).contains("no width"));
+}
+
+#[test]
+fn component_on_a_face_or_floor_host_turns_about_its_normal() {
+    let mut h = h();
+    let bx = h.box_at([0.0, 0.0, 0.0], [4000.0, 3000.0, 3000.0]);
+    let body =
+        h.s.doc()
+            .get(bx)
+            .and_then(|e| e.geometry())
+            .cloned()
+            .expect("body");
+    let top = body
+        .face_ids()
+        .find(|f| body.face_normal(*f).is_ok_and(|n| n.as_vec().z > 0.9))
+        .expect("top face");
+    let mut face = ferro_core::model::family::basic_door().expect("door");
+    face.family.host = ferro_core::model::family::FamilyHost::Face;
+    let face_ty = load(&mut h, face);
+    let mut fs = snap_at(Point3::new(2000.0, 1500.0, 3000.0), SnapKind::OnFace);
+    fs.element = Some(bx);
+    fs.face = Some(top);
+    fs.normal = Some(UnitVec3::Z);
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    t.opts.family_type = Some(face_ty);
+    super::family_place::rotate_quarter(&mut t);
+    let v = one(t.click(&h.ctx(Some(fs)), false));
+    assert_eq!(eid(&v["host"]["element"]), Some(bx));
+    assert_eq!(v["host"]["face"], serde_json::to_value(top).expect("face"));
+    assert!(near(mm(&v["rotation"]), std::f64::consts::FRAC_PI_2), "{v}");
+    assert!(refused(h.ground(&mut t, 0.0, 0.0)).contains("face"));
+    // A floor family: the floor under the cursor hosts it.
+    let floor = id(&run(
+        &mut h.s,
+        "create_floor",
+        json!({"points": [[0, 5000], [4000, 5000], [4000, 9000], [0, 9000]]}),
+    ));
+    let mut fl = ferro_core::model::family::basic_door().expect("door");
+    fl.family.host = ferro_core::model::family::FamilyHost::Floor;
+    fl.family.name = "Floor Door".into();
+    fl.family.uid = ferro_core::model::Uid(0xF100_D00E);
+    let floor_ty = load(&mut h, fl);
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    t.opts.family_type = Some(floor_ty);
+    let mut s = snap_at(Point3::new(2000.0, 7000.0, 0.0), SnapKind::OnFace);
+    s.element = Some(floor);
+    let v = one(t.click(&h.ctx(Some(s)), false));
+    assert_eq!(eid(&v["host"]["element"]), Some(floor));
+    assert!(v.get("rotation").is_none());
+    let mut s = snap_at(Point3::new(2000.0, 1500.0, 3000.0), SnapKind::OnFace);
+    s.element = Some(bx);
+    assert!(refused(t.click(&h.ctx(Some(s)), false)).contains("floor"));
+}
+
+#[test]
+fn component_space_and_angles_say_why_a_wall_family_does_not_turn() {
+    let (mut h, wall) = wall_h();
+    load(
+        &mut h,
+        ferro_core::model::family::basic_door().expect("door"),
+    );
+    let mut t = tool(ToolKind::FamilyPlace, "family_place.single");
+    assert!(refused(h.typed(&mut t, "<45").expect("typed")).contains("follows its wall"));
+    t.opts.family_rotation = 1.0;
+    let v = one(on_wall(&h, &mut t, wall, 1500.0, 0.0));
+    assert!(v.get("rotation").is_none(), "the wall decides: {v}");
 }
