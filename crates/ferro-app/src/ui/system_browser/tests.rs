@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::ui::routing_editor;
+use ferro_core::math::tol;
 use ferro_core::model::mep::curve::JunctionKind;
 use ferro_core::model::mep::fitting::FittingPartType;
 use ferro_core::ops::{ExecContext, SequentialIds};
@@ -214,16 +215,30 @@ fn an_elbow_rule_edit_is_one_set_pipe_type() {
     let ElementBody::MepCurveType(ct) = &p.s.doc().get(t).expect("type").body else {
         panic!("not a curve type");
     };
+    let rule = &ct.routing.elbow[0];
+    assert!(rule.min.is_some_and(|v| tol::eq_len(v, 15.0)), "{rule:?}");
+    assert!(rule.max.is_some_and(|v| tol::eq_len(v, 150.0)), "{rule:?}");
+    let fittings = |r: &[ferro_core::model::mep::curve::RoutingRule]| -> Vec<ElementId> {
+        r.iter().map(|x| x.family_type).collect()
+    };
     assert_eq!(
-        (ct.routing.elbow[0].min, ct.routing.elbow[0].max),
-        (Some(15.0), Some(150.0))
+        fittings(&ct.routing.junction),
+        fittings(&routing.junction),
+        "other groups kept"
     );
-    assert_eq!(ct.routing.junction, routing.junction, "other groups kept");
+    assert!(ct
+        .routing
+        .junction
+        .iter()
+        .all(|r| r.min.is_none() && r.max.is_none()));
     p.s.undo();
     let ElementBody::MepCurveType(ct) = &p.s.doc().get(t).expect("type").body else {
         panic!("not a curve type");
     };
-    assert_eq!(ct.routing.elbow[0].min, None, "one undo restores the rule");
+    assert!(
+        ct.routing.elbow[0].min.is_none(),
+        "one undo restores the rule"
+    );
     assert_eq!(routing_editor::target(p.s.doc(), &[p.sink]), None);
     assert_eq!(
         routing_editor::target(p.s.doc(), &p.pipes),

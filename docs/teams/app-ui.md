@@ -51,6 +51,7 @@ Shell, dock, ribbon, panels, theme, brand, settings. Integrator of `app.rs`.
 - Put model logic in a panel.
 
 ## Lessons
+- M7-14.16 review: `assert_eq!` on a struct or `Option` that holds an `f64` (a `RoutingRule`, `Some(15.0)`) is an `==` on floats and breaks the hard rule. Unwrap and use `math::tol` (`is_some_and(|v| tol::eq_len(v, 15.0))`), and compare ids, not whole rules.
 - M7-14.16: a new dock panel goes into `default_layout` without bumping `LAYOUT_VERSION`. A bump replaces every saved layout once, which wipes users' arrangements for one tab; existing layouts open the panel from its Ribbon entry or *View → Panels* instead. Labels for unnamed elements in a panel come from `category_label` / the family name ("Pipes #7", "Basin #4"), never `Element::label`, which prints the stable key (`pipe_curves #7`).
 - Wave 4 (owner): "tool layout exactly like Revit, from big icons to stacked icons". The Ribbon is laid out panel by panel in Revit's order with Ferro's own names and icons (no Autodesk assets); narrow windows collapse groups instead of scrolling.
 - M7-17: roof, column, stair, grid, text, dimension, tag and more were built but had no Ribbon button (only the palette), and the Ribbon still said "arrives in milestone 3". Six hand-written lists drifted apart; the command registry (ADR 0022) replaced them and its test fails the build on a function without UI.
