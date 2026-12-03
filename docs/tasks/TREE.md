@@ -23,7 +23,7 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 ## Integration log
 
 - `m7/integrate-1204` 41aa349 (local, 2026-12-03): `scripts/ferro-check` "all checks passed (41aa349)", 1957 tests passed, 0 failed (HQ); blockers on the way fixed and verified: M7-7.12.27, M7-24.25.6; merged to `main` as 44ba981 via PR #41 (merge commit, director-approved, 2026-12-04; CI green on 41aa349)
-- next integration branch: from `main` 44ba981, taking `m7/coord-tree-audit` 0f23479 onwards (HQ 2026-12-04); queued for it: qa-release 308dffc (`m7/qa-ui-green-fix`, ui-run builds a missing generated fixture)
+- next integration branch: from `main` 44ba981, taking `m7/coord-tree-audit` 0f23479 onwards (HQ 2026-12-04); queued for it: qa-release 308dffc (`m7/qa-ui-green-fix`, ui-run builds a missing generated fixture); its PR body lists the qa/ui fix or re-bless per script from M7-20.14 (today only in commit messages), incl. 308dffc (HQ 2026-12-04)
 
 ---
 
