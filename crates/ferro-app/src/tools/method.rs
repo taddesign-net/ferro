@@ -625,6 +625,11 @@ impl ToolState {
                 return Ok(ev);
             }
         }
+        if self.kind == ToolKind::FamilyPlace {
+            if let Some(ev) = super::family_place::typed(self, ctx.doc, &values) {
+                return Ok(ev);
+            }
+        }
         if let Some(ev) = super::curves::typed(self, ctx, &values)? {
             return Ok(ev);
         }
