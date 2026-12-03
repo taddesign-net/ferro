@@ -1,0 +1,17 @@
+[package]
+name = "ferro-worksharing"
+description = "Worksharing for Ferro: central folder, change sets, ownership (ADR 0020)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ferro-core = { path = "../ferro-core" }
+ferro-io = { path = "../ferro-io" }
+serde.workspace = true
+serde_json.workspace = true
+uuid = { version = "1", features = ["v7"] }
+
+[dev-dependencies]
+tempfile = "3"

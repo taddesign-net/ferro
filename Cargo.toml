@@ -13,6 +13,7 @@ members = [
     "crates/ferro-app",
     "crates/ferro-kernel",
     "crates/ferro-services",
+    "crates/ferro-worksharing",
 ]
 
 [workspace.package]

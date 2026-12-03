@@ -4809,3 +4809,81 @@ Structure and datum tools (ADR 0015 §5, WP4): columns, beams, foundations, thei
 - fn `tools` — Tool definitions for columns, beams, foundations, grids and reference
 - fn `normalize` — Convert the nested user units of these tools: profile sizes and custom
 - fn `summarize` — Summary fields of a column, beam, foundation, their types, a grid or a
+
+## `ferro-worksharing`
+
+### `ferro_worksharing`
+
+Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, change sets and ownership records. Core stays pure; all IO of worksharing lives here.
+
+- const `CENTRAL_UNREACHABLE` — `ferro.worksharing.central_unreachable`: the central folder cannot be read or written.
+- const `CENTRAL_BUSY` — `ferro.worksharing.central_busy`: another sync held `sync.lock` past the wait.
+- const `UNSUPPORTED_SHARE` — `ferro.worksharing.unsupported_share`: the folder cannot give exclusive create across machines.
+- const `INVALID_CENTRAL` — `ferro.worksharing.invalid_central`: unknown format or a broken file in the central.
+- const `OWNED_BY_OTHER` — `ferro.worksharing.owned_by_other`: the key is owned by someone else.
+- fn `failure`
+- fn `unreachable`
+
+### `ferro_worksharing::central`
+
+- const `CENTRAL_FORMAT` — `format` key of `central.json`.
+- const `CENTRAL_FORMAT_VERSION` — Central folder format this crate reads and writes.
+- enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
+- struct `CentralInfo` — The contents of `central.json`.
+- struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
+- fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
+- fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
+- fn `Central::root` — The central's folder.
+- fn `Central::info` — Read and check `central.json`.
+- fn `Central::write_info` — Replace `central.json` (under `sync.lock`).
+- fn `Central::lock_sync` — Take `sync.lock`, waiting up to `wait` before `central_busy`.
+- fn `Central::base_path` — Path of the base snapshot `base/<seq>.fro`.
+- fn `Central::read_base` — Read the base snapshot `base/<seq>.fro`.
+- fn `Central::write_base` — Write the base snapshot `base/<seq>.fro` (under `sync.lock`); never replaces one.
+- fn `Central::change_sets_after` — The change sets after `seq`, oldest first; stops at a sync still writing.
+- fn `Central::last_seq` — Highest seq claimed or written, or the base seq when there is none.
+- fn `Central::write_change_set` — Write `set` as the next change set (under `sync.lock`): claim the seq, then publish.
+- fn `Central::owner_of` — Who owns `key`, if anyone.
+- fn `Central::claim_ownership` — Take ownership of `key` for `owner`: granted when free or already theirs.
+- fn `Central::release_ownership` — Give back `key` if `owner` holds it; `Ok(false)` when they did not.
+- fn `Central::ownership` — Every ownership record in the central, sorted by key.
+
+### `ferro_worksharing::change_set`
+
+- const `CHANGE_SET_FORMAT` — `format` key of a change set file.
+- const `CHANGE_SET_FORMAT_VERSION` — Change set format this crate reads and writes.
+- struct `Author` — Who wrote a change set: user name, local copy uid and the agent, if any.
+- struct `ChangeSet` — The changes of one Synchronize with Central (ADR 0020 §5).
+- fn `ChangeSet::new` — A format 1 change set; `seq` is set when it is written to a central.
+- fn `ChangeSet::to_bytes` — The JSON written to `changes/<seq>.json`.
+- fn `ChangeSet::from_bytes` — Parse and check a change set read as `changes/<seq>.json`.
+
+### `ferro_worksharing::files`
+
+- fn `unix_now` — Seconds since the Unix epoch on this machine's clock.
+- const `TEMP_PREFIX` — Prefix of temp files; readers skip names that start with it.
+- fn `temp_path` — A unique temp path in `dir`, ending in `ext`.
+- fn `write_atomic` — Replace `path` with `bytes`: write a temp file next to it, then rename.
+- fn `create_exclusive` — Create `path` with `bytes` only if it does not exist: `Ok(false)` when it does.
+- fn `read_optional` — Read a file; `Ok(None)` when it does not exist.
+- fn `list` — Names of the entries of `dir` ending in `.{ext}`, temp files left out.
+
+### `ferro_worksharing::ownership`
+
+- struct `Owner` — An owner: user name and local copy uid, so one person on two machines is two owners.
+- enum `OwnershipKey` — What ownership is held on (ADR 0020 §3.1).
+- fn `OwnershipKey::file_stem` — File stem under `locks/`: the key with `/` written as `+`.
+- fn `OwnershipKey::from_file_stem` — The key a `locks/` file stem names.
+- struct `OwnershipRecord` — One `locks/<key>.json` file: who owns the key and since when.
+
+### `ferro_worksharing::share`
+
+- fn `cloud_drive_marker` — The cloud drive a path lies in, if a folder name or marker file shows one.
+- fn `check_share` — Refuse a folder that cannot hold a central: a cloud drive, or no exclusive create.
+
+### `ferro_worksharing::sync_lock`
+
+- const `SYNC_LOCK_STALE` — Age after which a `sync.lock` is taken to be left by a killed sync, in seconds.
+- struct `SyncGuard` — Holding `sync.lock` of a central; dropping it releases the file.
+- fn `SyncGuard::owner` — The owner holding the lock.
+- fn `SyncGuard::is_held` — Whether this guard still holds `sync.lock` (it can be broken once stale).
