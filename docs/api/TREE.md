@@ -4842,13 +4842,14 @@ Structure and datum tools (ADR 0015 §5, WP4): columns, beams, foundations, thei
 
 ### `ferro_worksharing`
 
-Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, change sets and ownership records. Core stays pure; all IO of worksharing lives here.
+Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, change sets, ownership records, local copies and synchronize / reload. Core stays pure; all IO of worksharing lives here.
 
 - const `CENTRAL_UNREACHABLE` — `ferro.worksharing.central_unreachable`: the central folder cannot be read or written.
 - const `CENTRAL_BUSY` — `ferro.worksharing.central_busy`: another sync held `sync.lock` past the wait.
 - const `UNSUPPORTED_SHARE` — `ferro.worksharing.unsupported_share`: the folder cannot give exclusive create across machines.
 - const `INVALID_CENTRAL` — `ferro.worksharing.invalid_central`: unknown format or a broken file in the central.
 - const `OWNED_BY_OTHER` — `ferro.worksharing.owned_by_other`: the key is owned by someone else.
+- const `SYNC_CONFLICT` — `ferro.worksharing.sync_conflict`: a sync stopped with an unresolved conflict list.
 - fn `failure`
 - fn `unreachable`
 
@@ -4903,7 +4904,7 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 - fn `central_state` — The central's state now: the newest base with every change set after it
 - fn `create_central` — Save as central (`create_central`): `doc` becomes `base/0.fro` of a new
 - fn `create_local` — A new local copy of `central` at `local_path` (`create_local`): the
-- fn `local_changes` — This copy's unsynchronised changes: `diff(sync base, current)`.
+- fn `local_changes` — This copy's unsynchronised changes: `diff_results(sync base, current)`
 - fn `detach` — Detach the local copy at `local_path` from its central; its elements and
 
 ### `ferro_worksharing::ownership`
@@ -4918,6 +4919,20 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 
 - fn `cloud_drive_marker` — The cloud drive a path lies in, if a folder name or marker file shows one.
 - fn `check_share` — Refuse a folder that cannot hold a central: a cloud drive, or no exclusive create.
+
+### `ferro_worksharing::sync`
+
+Synchronize with Central and Reload Latest (ADR 0020 §4.4, §4.5) and compaction (§4.8).
+
+- enum `Side` — Which side wins a conflicting path.
+- struct `Conflict` — One path both sides changed differently, with each side's changes there.
+- struct `Relinquish` — What a sync gives back (Revit's checkboxes; all on by default).
+- struct `SyncOptions` — Options of `synchronize_central` (ADR 0020 §4.4).
+- const `COMPACT_AFTER` — Default of [`SyncOptions::compact_after`].
+- struct `Synced` — A finished sync or reload.
+- struct `SyncError` — A sync or reload that stopped: its failure, and the conflict list when
+- fn `synchronize_central` — Synchronize with Central (`synchronize_central`, ADR 0020 §4.4): pull,
+- fn `reload_central` — Reload Latest (`reload_central`, ADR 0020 §4.5): pull and merge as a
 
 ### `ferro_worksharing::sync_lock`
 
