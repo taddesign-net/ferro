@@ -677,22 +677,27 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
         if mesh.indices.is_empty() {
             continue;
         }
-        let pts: Vec<String> = mesh
-            .positions
-            .iter()
-            .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
-            .collect();
-        let tris: Vec<String> = mesh
-            .indices
-            .iter()
-            .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
-            .collect();
-        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
-        let closed = if g.is_closed() { ".T." } else { ".F." };
-        let faces = w.add(format!(
-            "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
-            tris.join(",")
-        ));
+        // Roofs and stairs are written without a body: their aggregated
+        // parts carry it, and an unused shape is invalid IFC.
+        let has_body = !matches!(e.body, ElementBody::Roof(_) | ElementBody::Stair(_));
+        let faces = has_body.then(|| {
+            let pts: Vec<String> = mesh
+                .positions
+                .iter()
+                .map(|p| format!("({},{},{})", f(p.x), f(p.y), f(p.z)))
+                .collect();
+            let tris: Vec<String> = mesh
+                .indices
+                .iter()
+                .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
+                .collect();
+            let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
+            let closed = if g.is_closed() { ".T." } else { ".F." };
+            w.add(format!(
+                "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
+                tris.join(",")
+            ))
+        });
         let c = color(doc, e);
         let key = c.map(|x| (x * 1000.0).round() as u16);
         let style = match styles.get(&key) {
@@ -718,11 +723,17 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
                 st
             }
         };
-        w.add(format!("IFCSTYLEDITEM(#{faces},(#{style}),$)"));
-        let rep = w.add(format!(
-            "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','Tessellation',(#{faces}))"
-        ));
-        let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
+        let shape = match faces {
+            Some(faces) => {
+                w.add(format!("IFCSTYLEDITEM(#{faces},(#{style}),$)"));
+                let rep = w.add(format!(
+                    "IFCSHAPEREPRESENTATION(#{body_ctx},'Body','Tessellation',(#{faces}))"
+                ));
+                w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"))
+            }
+            // Not referenced: roof and stair entities write `$`.
+            None => 0,
+        };
         let pl = w.placement(None, 0.0);
         let guid = s(&ifc_guid(e.uid.0));
         let name = opt(Some(&e.label()));
@@ -1089,7 +1100,7 @@ fn export_resolved(doc: &Document, phase: Option<ElementId>) -> Result<String, I
             .iter()
             .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
             .collect();
-        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+        let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
         let faces = w.add(format!(
             "IFCTRIANGULATEDFACESET(#{list},$,.T.,({}),$)",
             tris.join(",")
@@ -1404,7 +1415,7 @@ fn tessellated_shape(
         .iter()
         .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
         .collect();
-    let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}),$)", pts.join(",")));
+    let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", pts.join(",")));
     let closed = if body.is_closed() { ".T." } else { ".F." };
     let faces = w.add(format!(
         "IFCTRIANGULATEDFACESET(#{list},$,{closed},({}),$)",
