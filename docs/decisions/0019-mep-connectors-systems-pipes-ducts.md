@@ -804,3 +804,21 @@ not change a fitting's part type.
 - No new term, key, command or format.
 - Approved by HQ (2026-12-03): the fitting stores the values because
   schedules and quantities read them.
+
+## Amendment 6 (2026-12-03, M7-14.24 inline split on place)
+
+Amendment 2 listed accessory snap-into-curve as "not yet", and §12.3's
+`connect` argument (M7-14.8) only joins connectors or moves an open curve
+end, as `connect_mep` does. Brain approved the inline split:
+
+- When a `place_family_instance` `connect` pair names a family connector
+  and a **line** curve's body as its target, and the connector point lies
+  on the curve's axis within `VERTEX_TOL` and more than `SHORT_CURVE_TOL`
+  from both ends, the curve is split at the connector points.
+- With two connectors on the curve (an inline valve or damper), the piece
+  between them is dropped. The far half keeps the old far-end connection
+  rows (as the split of §7.5 does), and each half connects to its nearer
+  connector. Everything happens in one transaction.
+- A flex curve target, or a connector point off the axis, fails with
+  `ferro.mep.cannot_connect`, and nothing changes.
+- No new term, key, code or format.
