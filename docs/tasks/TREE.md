@@ -20,6 +20,10 @@ agents pick a **leaf**, work on it, and tick it here in the same PR.
 Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
 `(blocked: …)` waiting on another task.
 
+## Integration log
+
+- `m7/integrate-1204` 41aa349 (local, 2026-12-03): `scripts/ferro-check` "all checks passed (41aa349)", 1957 tests passed, 0 failed (HQ); blockers on the way fixed and verified: M7-7.12.27, M7-24.25.6; push and PR wait for the director's approval
+
 ---
 
 ## M5 Foundation 2 (ADR 0004)
