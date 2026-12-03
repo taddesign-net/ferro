@@ -261,6 +261,17 @@ An `AnnotationTag` (category `AnnotationTags`, Revit `IndependentTag` /
 | `Dimension` with point references only | Not sent, `ferro.revit.dimension_not_sent` (Revit needs references) |
 | `AnnotationTag` | `IndependentTag.Create` (rooms: `NewRoomTag`) with the first loaded tag family of that category |
 
+*Amendment (proposed 2026-12-03, coordinator, from interop's M7-7.13.6; waiting for HQ):*
+- **Mapped view.** Ferro views are not sent to Revit (M5-22), so the *mapped view* of a
+  view-scope annotation is the Revit plan view of its Ferro plan view's level. The add-in
+  finds it, as it already does for room separation lines.
+- **New code `ferro.revit.annotation_not_sent`** (one warning with a count), for
+  annotation Revit cannot take:
+  - (a) a text note or tag scoped to a section or 3D view, until views are mapped;
+  - (b) a tag whose tagged element is not sent (a model curve, a void, a reference line).
+- The two existing codes keep their meaning: `model_text_not_sent` for model-scope text
+  and `dimension_not_sent` for point-only dimensions. Nothing is skipped silently.
+
 Import from Revit brings `TextNote`s of imported views as view text notes;
 tags and dimensions are imported when their references resolve.
 
