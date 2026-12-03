@@ -887,15 +887,19 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
   - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-8-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
   - [x] M7-8.1 Default dock layout: Properties / Type / Project Browser / Materials column on the left, AI Console full height on the right with Messages under it; `dock_layout_version` replaces an old saved layout once @agent-layout
     - accept: `cargo test -p ferro-app dock` passes; with a `settings.json` from the old default the app opens in the new layout
+    - ✓ verified @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): `ui::dock::` 6 passed, incl. `a_layout_saved_from_an_older_default_is_replaced_once` and `a_version_2_layout_opens_as_version_3_once`
   - [x] M7-8.2 Ribbon rows as Revit: Quick Access row (logo, File, Open / Save / Undo / Redo / Measure / Section, project and view name centred), tab row, ribbon panel @agent-layout
     - accept: the app opens with the three rows; the Quick Access buttons work
     - note: Section left the Quick Access row in M7-9.1
+    - ✗ @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): the three rows show in every qa/ui screenshot, but the only check that the Quick Access buttons work is `qa/ui/ribbon_exercise.json`'s `quick_access` exercise, and that script stops on ui-run's 180 s budget at step 354 of 396 (still on the Architecture tab, every step ok before it). `ribbon_contextual.json` stops the same way at 277 of 337. The registry test only checks Quick Access placement. Fix leaf proposed to the coordinator (qa-release for the budget, or app-ui to split the scripts; may fold into M7-20.14.1): make both scripts finish in the debug build
   - [x] M7-8.3 Fixed ribbon height (145 pt in all; panel 92 pt); groups that do not fit scroll horizontally @agent-layout
     - accept: `cargo test -p ferro-app viewport_does_not_move_with_the_ribbon -- --ignored` passes (viewport rect equal with and without a selection at 1440 and 1024 wide)
     - note: groups scroll; collapsing them into dropdowns as Revit is not done
+    - ✓ verified @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): `viewport_does_not_move_with_the_ribbon -- --ignored` passes
   - [x] M7-8.4 View tabs above the viewport: click activates the view, × closes, Project Browser adds or focuses, + creates a 3D view (`create_view`); open tabs are app state @agent-layout
     - accept: `cargo test -p ferro-app view_tabs_open_switch_and_close -- --ignored` passes
     - note: all tabs share one camera and renderer; switching restores the view's saved camera
+    - ✓ verified @agent-viewport-render at `m7/integrate-1203` db715ad (retro, HQ rule-4 sweep, 2026-12-03): `view_tabs_open_switch_and_close -- --ignored` passes
 
 - [x] **M7-9 Section visibility** (ADR 0010, 2026-11-24 amendment §5) @agent-fix-render · branch `m7/fix-render`
   - retro-verify (HQ 2026-12-03, rule-4 sweep): viewport-render (M8-4.2 spike paused); one pass per parent, low priority; per child name the current test or ui-run step that covers its accept and mark ✓ on `m7/verify-m7-9-retro` from audit; a child with no covering test gets a ✗ line and a small fix leaf for its owner team
