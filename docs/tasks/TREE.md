@@ -697,10 +697,13 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - [ ] M7-7.12.2 Family templates: generic level / face / work plane / wall, door, window, furniture, casework, plumbing fixture, column, structural framing (blocked: M7-7.3.14)
       - accept: File > New > Family offers each template and each passes flex all
       - status (families audit, 2026-12-03): NOT STARTED (needs M7-7.3.14, still open)
-    - [ ] M7-7.12.3 Doors starter set with types per the plan; sizes checked against the cited TCVN (blocked: M7-7.3.7)
+    - [~] M7-7.12.3 Doors starter set with types per the plan; sizes checked against the cited TCVN (M7-7.3.7 done) @families · branch `m7/families-door-window-sets` (base `m7/families-mep-accessories` 759dc77) · verify: bim-model (coordinator's pick, HQ may change)
+      - plan (families, 2026-12-03): Double Swing Door and Sliding Door from a generator, plus the plan's catalog sizes as types on Basic Door (version 4); coarse / medium / fine; flex all (every type, Width / Height at min and max) in tests; compiled in
+      - open (flagged to HQ): the leaf cites no standard and families doesn't have TCVN 9366's text, so no standards claim is recorded until HQ names the source or drops the clause
       - accept: every door family places in a wall, cuts it and passes flex all
       - status (families audit, 2026-12-03): PARTIAL, one family: Basic Door (compiled in; frame M7-7.12.13, fine handles M7-7.12.16), one catalog type 900 × 2100; no standards / TCVN check, no starter set
-    - [ ] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (blocked: M7-7.3.7)
+    - [~] M7-7.12.4 Windows starter set (sill via `ferro.family.offset`; skylight waits for roof hosts) (M7-7.3.7 done) @families · branch `m7/families-door-window-sets` (base `m7/families-mep-accessories` 759dc77) · verify: bim-model (coordinator's pick, HQ may change)
+      - plan (families, 2026-12-03): Fixed, Casement and Sliding Window from a generator, plus the plan's catalog sizes as types on Basic Window (version 4); coarse / medium / fine; flex all in tests; compiled in
       - accept: as M7-7.12.3, and the default sill is 900
       - status (families audit, 2026-12-03): PARTIAL, one family: Basic Window (sill = `ferro.family.offset` default 900, as the accept asks; frame and glass M7-7.12.13, handle M7-7.12.16), one type 1200 × 1200; no starter set
     - [ ] M7-7.12.5 Furniture starter set (blocked: M7-7.3.6)
