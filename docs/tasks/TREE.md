@@ -1382,17 +1382,17 @@ Legend: `[ ]` open · `[~]` in progress · `[x]` done · `✓` verified ·
     - accept: `cargo test -p ferro-app method_tests`; ui-run: a window over grids places one isolated foundation per intersection; picking 4 walls gives 4 wall foundations; a line snaps to a reference plane
     - note (2026-12-03, coordinator, Brain confirmed): "(blocked: M7-7.3.13.1)" is lane order only (same `tools/**` files), not a code dependency; M7-20.6 may start before M7-7.3.13.1, which then rebases on it
 
-- [ ] **M7-21 Properties: "Flip hand" has no checkbox on doors and windows** (bug; "Flip facing" on the same instance shows one) · app-ui · verify: qa-release · not assigned yet
+- [~] **M7-21 Properties: "Flip hand" has no checkbox on doors and windows** (bug; "Flip facing" on the same instance shows one) · app-ui @app-ui · branch `m7/app-flip-hand` (from `m7/integrate-1203` db715ad) · verify: drawing-tools (HQ 2026-12-03, was qa-release)
   - context: the `FAMILY_INSTANCE` rows in `crates/ferro-app/src/ui/property_grid.rs` declare both flips the same way (`RowValue::Bool`, edited through `set_family_instance`), see commit 7b11180 on branch `m7/app-ui-property-grid-tests` (door / window rows edited through `set_opening`); `FamilyInstance.flip_hand` skips serialising when false, like `flip_facing`
   - scope: find why the "Flip hand" row of a door or window family instance draws without a checkbox, fix it in the property grid, and add a test that pins both flip rows as checkboxes for a door and a window placed by `create_opening`; ticking it is one undo step and flips the instance's hand in the viewport
   - accept: `cargo test -p ferro-app property_grid` passes with the new test; ui-run (ADR 0023): select a door and a window, both "Flip facing" and "Flip hand" show checkboxes, ticking "Flip hand" swaps the hinge side on screen and Ctrl+Z restores it (screenshots attached)
   ```
-  Task: M7-21 Flip hand checkbox   Team: app-ui   Owner: (not assigned)
+  Task: M7-21 Flip hand checkbox   Team: app-ui   Owner: @app-ui
   ADR / spec: ADR 0013 §4 (flip_hand), ADR 0022 (registry), ADR 0023 (ui-run)   New term/code/verb/format? no
   Scope (may touch): crates/ferro-app/src/ui/property_grid.rs, crates/ferro-app/src/ui/property_grid/tests.rs, qa/ui script for the check, docs/teams/app-ui.md (lesson)
   Must not touch: ferro-core (if the cause is in a command or the model, stop and ask the coordinator for a bim-model or families leaf)
   Inputs from: commit 7b11180 (branch m7/app-ui-property-grid-tests)
-  Outputs to: qa-release (verify)
+  Outputs to: drawing-tools (verify)
   Acceptance: see accept line
   Tests: both flips on door and window; one undo step
   Stable strings added: none
