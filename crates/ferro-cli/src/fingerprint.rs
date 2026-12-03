@@ -53,11 +53,40 @@ fn element(doc: &Document, e: &Element) -> Value {
         if !v.workset_visibility.is_empty() {
             m.insert("workset_visibility".into(), json!(v.workset_visibility));
         }
+        if let Some(w) = v.work_plane {
+            m.insert("work_plane".into(), json!(w));
+        }
     }
     if let Some(w) = e.as_workset() {
         m.insert(
             "workset_settings".into(),
             json!({"order": w.order, "visible_by_default": w.visible_by_default, "is_default": w.is_default}),
+        );
+    }
+    if let ferro_core::model::ElementBody::WorkPlane(wp) = &e.body {
+        use ferro_core::model::work_plane::WorkPlaneHost;
+        let host = match &wp.host {
+            WorkPlaneHost::Level(id) => json!({"kind": "level", "element": id}),
+            WorkPlaneHost::ReferencePlane(id) => json!({"kind": "reference_plane", "element": id}),
+            WorkPlaneHost::Face(f) => {
+                json!({"kind": "face", "element": f.element, "face": f.face, "status": f.status})
+            }
+            WorkPlaneHost::Free(_) => json!({"kind": "free"}),
+        };
+        let v = |u: ferro_core::math::UnitVec3| {
+            let u = u.as_vec();
+            json!([r(u.x), r(u.y), r(u.z)])
+        };
+        let o = wp.plane.origin();
+        m.insert(
+            "work_plane".into(),
+            json!({
+                "host": host,
+                "offset": r(wp.offset.mm()),
+                "origin": [r(o.x), r(o.y), r(o.z)],
+                "x_axis": v(wp.plane.x_axis()),
+                "normal": v(wp.plane.normal()),
+            }),
         );
     }
     if let Some(o) = e.as_design_option() {

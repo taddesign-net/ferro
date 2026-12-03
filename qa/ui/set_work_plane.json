@@ -1,0 +1,284 @@
+{
+ "steps": [
+  {
+   "do": "resize",
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "open",
+   "path": "fixtures/empty.fro"
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_box",
+    "origin": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "width": 6000,
+    "depth": 4000,
+    "height": 1000,
+    "name": "Host box"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_reference_plane",
+    "origin": {
+     "x": 0,
+     "y": -3000,
+     "z": 0
+    },
+    "normal": {
+     "x": 0,
+     "y": 1,
+     "z": 0
+    },
+    "name": "RP"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_work_plane",
+    "host": {
+     "level": 1
+    },
+    "offset": 1200,
+    "name": "On Ground"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_work_plane",
+    "host": {
+     "reference_plane": 3
+    },
+    "offset": 300,
+    "name": "On RP"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "create_work_plane",
+    "host": {
+     "face": {
+      "element": 2,
+      "face": 5
+     }
+    },
+    "name": "On box top"
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set Work Plane",
+   "element_count": 6
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "00-three-hosts"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "click_registry",
+   "id": "tab:architecture"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "click_registry",
+   "id": "group:work plane"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "click_registry",
+   "id": "work_plane_set"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "tool_active": "work_plane_set"
+  },
+  {
+   "do": "click",
+   "at": [
+    760,
+    520
+   ]
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "undo_label": "Set Work Plane",
+   "element_count": 8
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "01-view-work-plane-on-box-top"
+  },
+  {
+   "do": "key",
+   "name": "Escape"
+  },
+  {
+   "do": "wait_frames",
+   "n": 2
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "set_level_elevation",
+    "level": 1,
+    "elevation": 500
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "move_elements",
+    "elements": [
+     2
+    ],
+    "vector": {
+     "x": 0,
+     "y": 0,
+     "z": 500
+    }
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Move"
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "screenshot",
+   "name": "02-hosts-moved-planes-follow"
+  },
+  {
+   "do": "run_command",
+   "command": {
+    "command": "delete_elements",
+    "elements": [
+     3
+    ]
+   }
+  },
+  {
+   "do": "wait_idle"
+  },
+  {
+   "do": "assert",
+   "undo_label": "Delete",
+   "element_count": 7
+  },
+  {
+   "do": "wait_frames",
+   "n": 6
+  },
+  {
+   "do": "select",
+   "category": "work_planes"
+  },
+  {
+   "do": "wait_frames",
+   "n": 4
+  },
+  {
+   "do": "assert",
+   "selection_count": 4
+  },
+  {
+   "do": "screenshot",
+   "name": "03-host-deleted-plane-free"
+  },
+  {
+   "do": "assert",
+   "no_panic": true
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
