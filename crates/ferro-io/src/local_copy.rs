@@ -164,3 +164,91 @@ pub fn detach_local_copy(path: &Path) -> Result<(), IoError> {
     let (doc, journal) = crate::fro::load_fro(path)?;
     crate::fro::save_fro_with(path, &doc, &journal, None)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fro::{load_fro, save_fro};
+    use crate::json::tests::sample;
+
+    fn local(doc: &Document) -> LocalCopy {
+        LocalCopy {
+            central: "/Volumes/office/house.ferro-central".into(),
+            local_copy: Uid::from_name("an's laptop"),
+            user: "an".into(),
+            synced_seq: 7,
+            closed_worksets: vec![Uid::from_name("Facade")],
+            sync_base: doc.clone(),
+        }
+    }
+
+    /// The table as text: the sync base compares by its file form (the
+    /// in-memory edit counter is not saved).
+    fn text(l: &Option<LocalCopy>) -> Option<(String, String)> {
+        l.as_ref().map(|l| {
+            let [a, b] = l.rows().unwrap();
+            (a.1, b.1)
+        })
+    }
+
+    #[test]
+    fn a_local_copy_keeps_its_table_through_saves_until_detached() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("house_an.fro");
+        let s = sample();
+        let lc = local(s.doc());
+        save_local_copy(&path, s.doc(), s.journal(), &lc).unwrap();
+        assert_eq!(text(&load_local_copy(&path).unwrap()), text(&Some(lc.clone())));
+        let (doc, journal) = load_fro(&path).unwrap();
+        assert_eq!(doc.len(), s.doc().len());
+        assert_eq!(journal.len(), s.journal().len());
+
+        save_fro(&path, &doc, &journal).unwrap();
+        assert_eq!(
+            text(&load_local_copy(&path).unwrap()),
+            text(&Some(lc.clone())),
+            "a full save keeps the local copy"
+        );
+
+        let mut moved = lc.clone();
+        moved.synced_seq = 9;
+        FroStore::open(&path)
+            .unwrap()
+            .write_local_copy(Some(&moved))
+            .unwrap();
+        assert_eq!(load_local_copy(&path).unwrap().unwrap().synced_seq, 9);
+
+        detach_local_copy(&path).unwrap();
+        assert!(load_local_copy(&path).unwrap().is_none());
+        let (after, _) = load_fro(&path).unwrap();
+        assert_eq!(
+            document_to_json(&after).unwrap(),
+            document_to_json(&doc).unwrap(),
+            "detaching keeps every element"
+        );
+    }
+
+    #[test]
+    fn plain_files_are_not_local_copies_and_a_half_table_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("plain.fro");
+        let s = sample();
+        save_fro(&path, s.doc(), s.journal()).unwrap();
+        assert!(load_local_copy(&path).unwrap().is_none());
+        let other = dir.path().join("other.fro");
+        save_local_copy(&other, s.doc(), s.journal(), &local(s.doc())).unwrap();
+        save_fro(&path, s.doc(), s.journal()).unwrap();
+        assert!(
+            load_local_copy(&path).unwrap().is_none(),
+            "saving a plain document over a plain file adds no table"
+        );
+
+        let conn = Connection::open(&other).unwrap();
+        conn.execute("DELETE FROM worksharing WHERE key = 'sync_base'", [])
+            .unwrap();
+        drop(conn);
+        let e = load_local_copy(&other).unwrap_err();
+        assert_eq!(e.code, "ferro.io.schema");
+        assert!(load_local_copy(&dir.path().join("absent.fro")).is_err());
+    }
+}
