@@ -580,3 +580,92 @@ and an `IfcRelDefinesByType`:
 - Glossary: `FamilyInstance`, label, type catalog, family document, flex
   test, Form type, family library, verbs `load` and `place`. Spec chapters
   3 and 6 point here.
+
+
+## Amendment: symbolic lines (proposed 2026-12-03, coordinator; HQ, from M7-21 and M7-7.12.18)
+
+- **Status:** Proposed, waiting for the director. No code until it is accepted.
+- **Affects:** §2 (a new definition item), §3 (regeneration output), §6 (`.ffa` and `.fro`
+  keys), §9 and §10 (not exported), 05-naming (new term *Symbolic line*), ADR 0021 (what a
+  plan view draws), TREE M7-7.12 (door swing, window sash).
+
+**Context.** A plan drawing shows a door's swing (the open leaf and its arc) and a window's
+opening direction. These are lines, not solids. All five form kinds of §2.5 are 3D, and
+`kind: annotation` is a whole 2D family (ADR 0016), not lines inside a model family. A thin
+3D arc solid would be wrong: it would show in 3D views, be counted in quantities, and be
+exported to IFC. Without symbolic lines, `flip_hand` and `flip_facing` change nothing a plan
+shows for symmetric leaves (M7-21). Revit's equivalent is the family's *symbolic lines*.
+
+**Decision.**
+
+1. **Term.** A *symbolic line* is a 2D line of a model family's definition, drawn only in
+   views parallel to its plane and never part of the instance's body. Revit name: *Symbolic
+   Line*. Not a model curve (an element of its own), and not an edge.
+2. **Data** (a new §2 item, after Forms). `symbolic_lines` is a list. Each entry has:
+   - `name` (unique among the family's forms and symbolic lines);
+   - `plane`: `plan` (the family's `ref_level` plane, seen from above) or `front` (the
+     `center_fb` plane, seen along the facing). Left and right views are reserved;
+   - `points`: profile vertices `[u, v]`, bound like §2.5 (a plane name or a formula). An
+     edge may carry `through: [u, v]` to make it a 3-point arc;
+   - `closed` (default false), `dashed` (default false; a window sash direction in `front`);
+   - `detail` (a subset of coarse, medium, fine; D-69) and an optional `visible` (a bool
+     parameter name), as forms have.
+   The door swing is two entries in `plan`: the open leaf, a line from the hinge plane to
+   `Width` along Y, and the arc from the leaf's end to the latch side through the point at
+   45°. Both are bound to `left`, `right` and `Width`, so they flex with the type.
+3. **Regeneration** (§3). After forms, symbolic lines are evaluated in local coordinates into
+   polylines, with arcs kept as arcs. They have no face ids and take no part in voids.
+   - An unknown plane name fails with `ferro.family.unknown_reference`.
+   - Fewer than two distinct points fails with `ferro.family.empty_form`.
+   - No new failure codes.
+   `FamilyBody` gains the evaluated lines next to the body. Output stays deterministic.
+4. **Placement.** The instance's placement transform applies to the lines exactly as to the
+   body, including the `flip_hand` and `flip_facing` mirrors (§4). So a hand flip moves the
+   swing to the other jamb, and a facing flip opens it to the other side.
+5. **Drawing** (viewport-render; ADR 0021).
+   - A `plan_view` draws the `plan` lines of every instance its view range shows, at the
+     instance's level. They are drawn on top of the instance's own projection, not depth
+     tested against it.
+   - A `section_view` whose direction is parallel to an instance's facing (within
+     `ANGLE_TOL`) draws its `front` lines.
+   - 3D views never draw symbolic lines.
+   - Lines follow the element's visibility: category, workset, phase, hidden elements, and
+     the view's detail level.
+   - Picking a symbolic line picks its instance.
+6. **Not geometry.** Symbolic lines are not in the body, in quantities, in clash or snap
+   targets, or in the IFC geometry. They are not sent to Revit in this version (§9 and §10
+   unchanged). The Revit add-in writing them as symbolic lines is a later leaf.
+7. **Format.**
+   - `.ffa`: `format_version` 1 → 2 with `migrate_ffa_v1_to_v2`, which adds an empty
+     `symbolic_lines`. An app that only reads version 1 refuses a version 2 file with
+     `ferro.family.unsupported_version`, so it never silently drops the lines on save.
+   - `.fro`: the `Family` body carries the same key. It takes the shared unreleased
+     12 → 13 step of ADR 0030 amendment 4 §3 (whichever lands first creates 13; one
+     migration function per step), or the next free step if 13 has shipped. Interop assigns
+     the number.
+8. **Commands and tools.** There are no new verbs.
+   - `load_family` and `get_family` carry the new key.
+   - The library generators write it.
+   - A *Symbolic Line* tool in the family editor (§11) is a later leaf.
+9. **Content.**
+   - Basic Door: the plan swing at every detail level (an open leaf at 90° and the arc).
+   - Basic Window: plan glazing lines at coarse, and the front sash direction (dashed) for
+     opening types.
+   - Double Swing Door: two leaves. Sliding Door: an arrow along the track, no arc.
+   These are families' leaves after acceptance. M7-7.12.18 (handles) stays separate.
+
+**Choices for the director.**
+- (i) Is the 90° open leaf drawn always, or at medium and fine only (Revit shows it at all
+  levels)?
+- (ii) Should `front` lines ship now with window sashes, or wait, leaving only `plan`?
+- (iii) Should Revit export of symbolic lines join this amendment, or stay a later leaf?
+
+**Leaves after acceptance** (split order of the teams README):
+- interop: `.ffa` v2 and `.fro` keys plus migration;
+- families (with bim-model review of `model/family*.rs`): definition, regeneration and
+  placement;
+- viewport-render: plan and section drawing, and picking;
+- families: content;
+- ai-agents: the `get_family` schema;
+- qa-release: a corpus plan check.
+Each leaf gets a verifier who is not its author.
