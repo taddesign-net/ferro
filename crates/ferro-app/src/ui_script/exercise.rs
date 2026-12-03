@@ -95,9 +95,6 @@ pub fn expand(
                 match *item {
                     registry::StripItem::Tool(id) => raw.push((id, None, format!("{place}:{id}"))),
                     registry::StripItem::Flyout(head, ids) => {
-                        if let Some(first) = ids.first() {
-                            raw.push((first, None, head.to_string()));
-                        }
                         for id in ids {
                             raw.push((id, Some(drawn::arrow_key(head)), format!("{place}:{id}")));
                         }
