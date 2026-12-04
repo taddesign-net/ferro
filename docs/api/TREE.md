@@ -3621,13 +3621,17 @@ Editing state (ADR 0010 §8, ADR 0030 amendment 1, ADR 0038 §5): what a double-
 
 Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, driven as the app drives them. It plays the host: it runs each undo step, merges or undoes an edit's steps when editing ends, and reports undo and redo back as `Undone` / `Redone`.
 
+- const `RECT` — The harness view's viewport `[x, y, width, height]` (points).
+- const `MM_PER_POINT` — The harness plan view's scale (mm per point).
 - struct `Harness` — A session and an interaction on it, with Level 1 at 0 mm.
 - fn `Harness::new` — An empty project with Level 1.
 - fn `Harness::run` — Run a command as setup (a panel or an agent would), and let the
 - fn `Harness::box_at` — A box Form from `origin` with `size` (mm).
 - fn `Harness::send` — Send one input, then do what the host does with its output.
-- fn `Harness::hover` — Move the pointer over `p`: the nearest face hit by a ray straight
-- fn `Harness::hover_corner` — Move the pointer over corner `p` of `element` (an endpoint snap).
+- fn `Harness::hover` — Move the pointer over `p` in a plan view centred on it: it snaps
+- fn `Harness::hover_from` — Move the pointer over `p` seen from `eye` (a perspective view).
+- fn `Harness::hover_in` — Move the pointer over `p` in `view`.
+- fn `Harness::click_at_scale` — Hover over `p` in a plan view at `mm_per_point` and click: a fine
 - fn `Harness::click_at` — Hover over `p` and click with `modifiers`.
 - fn `Harness::double_click_at` — Hover over `p` and double-click.
 - fn `Harness::key` — Press `key` with no modifiers.
@@ -3643,13 +3647,11 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - const `ASK_EDIT_FAMILY_FREELY` — Code of the question asked before a parametric family is edited freely.
 - const `ANSWER_CONTINUE` — The answer that goes ahead.
 - const `ANSWER_CANCEL` — The answer that changes nothing.
-- struct `Modifiers` — The modifier keys held with an input (macOS Cmd arrives as `ctrl`).
 - enum `Button` — A pointer button.
 - enum `InputKey` — A key with a meaning for the interaction.
-- struct `Pointer` — Where the pointer is: the picking ray and the host's snap under the
 - enum `SelectionOp` — How [`Input::Select`] changes the selection.
 - enum `EditInput` — Enter or leave editing.
-- enum `Input` — One abstract user event (ADR 0038 §3).
+- enum `Input` — One abstract user event (ADR 0038 §3). Its serde tags are stable
 - struct `UndoStep` — The commands that finish one step, run by the host as one undo step
 - struct `EditEnd` — How editing ended: what the host does with the edit's undo steps.
 - enum `Change` — One part of the interaction state that an input changed.
@@ -3658,6 +3660,10 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - struct `Interaction` — The headless app state: the running tool, the selection and
 - fn `Interaction::new` — Idle, with the Select tool.
 - fn `Interaction::tool` — The running tool.
+- fn `Interaction::hover` — The snap under the pointer after the locks, as the last
+- fn `Interaction::locks` — The direction locks that hold.
+- fn `Interaction::set_snap_inputs` — The host's level, axis frame and hidden elements for snapping.
+- fn `Interaction::press_snap` — The snap of a press at `pointer` (a drag's first pick): no anchor,
 - fn `Interaction::selection` — The selected elements.
 - fn `Interaction::sub_selection` — The picked faces, edges and vertices of the edited element.
 - fn `Interaction::editing` — What is being edited, if anything.
@@ -3672,6 +3678,24 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - fn `Interaction::set_converted_direct` — Interim host bridge (step 2): note that *Edit freely* converted the
 - fn `Interaction::observe` — Notice the undo steps the host ran since the last call, from any
 - fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
+
+### `ferro_interaction::pointer`
+
+The pointer and the snap under it (ADR 0038 §3, §5): `Interaction` runs `ferro_snap::snap`, the direction locks and the connector snap itself, so a headless pick snaps as the app's does.
+
+- struct `Modifiers` — The modifier keys held with an input (macOS Cmd arrives as `ctrl`).
+- struct `Pointer` — Where the pointer is: the cursor in the view's points, the view's
+- fn `Pointer::at` — The pointer over model point `point` (mm) in `projection`, as an
+- fn `Pointer::ray` — The picking ray through the cursor (mm); `None` for a degenerate
+- struct `SnapInputs` — What the host still owns that snapping reads: the active level, the
+- struct `Hover` — The snap under the pointer after the locks.
+- struct `Locks` — The direction locks (SketchUp inference locking).
+- fn `Locks::any` — Any lock holds.
+- struct `Snapper` — The snap state kept between inputs: the scene caches, the last hovered
+- fn `Snapper::press` — The snap of a press (the first pick of a drag): where the button
+- fn `Snapper::hover` — The hover at `pointer`: the snap from the tool's anchor, the
+- fn `Snapper::toggle_axis` — An arrow key: lock to its axis, or release it when it holds.
+- fn `Snapper::cycle_edge` — ↓: parallel to the reference edge, then perpendicular, then off.
 
 ### `ferro_interaction::projection`
 
@@ -3699,7 +3723,7 @@ The selection history: the selection before and after each undo step, so undo an
 
 Drawing tools (D-72): headless state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
 
-- enum `ToolKind` — A tool of the Ribbon, Tool Strip or keymap (D-72).
+- enum `ToolKind` — A tool of the Ribbon, Tool Strip or keymap (D-72). Its serde form
 - fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
 - fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
 - fn `ToolKind::tab_cycles` — Whether Tab cycles something in this tool (methods or variants).
