@@ -5017,6 +5017,7 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 - fn `key_of_path` — The ownership key a change path is under: `/elements/<uid>…` and
 - fn `workset_key` — The workset key an element is under in `doc`, if the document has worksets.
 - fn `element_ownership` — Who owns the element `uid` of `doc`: its own record, else its workset's
+- struct `Relinquished` — What `relinquish_elements` gave back.
 - fn `relinquish_elements` — Give back my ownership (`relinquish_elements`): of `elements`, or of
 
 ### `ferro_worksharing::central`

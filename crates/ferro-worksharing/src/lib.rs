@@ -17,7 +17,7 @@ mod share;
 mod sync;
 mod sync_lock;
 
-pub use borrow::{element_ownership, relinquish_elements, CentralOwnership};
+pub use borrow::{element_ownership, relinquish_elements, CentralOwnership, Relinquished};
 pub use central::{Central, CentralInfo, OwnershipMode, CENTRAL_FORMAT, CENTRAL_FORMAT_VERSION};
 pub use change_set::{Author, ChangeSet, CHANGE_SET_FORMAT, CHANGE_SET_FORMAT_VERSION};
 pub use local::{central_state, create_central, create_local, detach, local_changes};

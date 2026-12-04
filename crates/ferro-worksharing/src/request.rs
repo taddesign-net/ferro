@@ -29,12 +29,15 @@ pub enum RequestStatus {
 /// One `requests/<uid>.json`: who asks whom for which elements.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EditingRequest {
+    /// The request's uid, also its file name under `requests/`.
     pub uid: Uid,
     /// The requester.
     pub from: Owner,
     /// The owner asked.
     pub to: Owner,
+    /// The elements asked for, by uid.
     pub elements: Vec<Uid>,
+    /// The requester's note to the owner.
     pub message: Option<String>,
     /// Unix time in seconds when the request was made.
     pub since: u64,
@@ -182,20 +185,55 @@ pub fn set_editing_request(
                 }
             }
         }
-        for key in hand_over {
-            central.transfer_ownership(key, me, &r.from)?;
+        r.status = RequestStatus::Granted;
+        let mut moved = Vec::new();
+        let mut claimed = Vec::new();
+        let res = grant(
+            central,
+            &r,
+            me,
+            &hand_over,
+            &claim,
+            &mut moved,
+            &mut claimed,
+        );
+        if res.is_err() {
+            // All or nothing: give back what moved before the failure.
+            for key in moved {
+                let _ = central.transfer_ownership(key, &r.from, me);
+            }
+            for key in claimed {
+                let _ = central.release_ownership(key, &r.from);
+            }
         }
-        for key in claim {
-            central.claim_ownership(key, &r.from)?;
-        }
+        res?;
+        return Ok(r);
     }
-    r.status = if granted {
-        RequestStatus::Granted
-    } else {
-        RequestStatus::Denied
-    };
+    r.status = RequestStatus::Denied;
     central.write_request(r.uid, &r.to_bytes()?)?;
     Ok(r)
+}
+
+/// Move the keys to the requester, then mark the request granted; what
+/// moved is recorded for the rollback.
+fn grant(
+    central: &Central,
+    r: &EditingRequest,
+    me: &Owner,
+    hand_over: &[OwnershipKey],
+    claim: &[OwnershipKey],
+    moved: &mut Vec<OwnershipKey>,
+    claimed: &mut Vec<OwnershipKey>,
+) -> Result<(), Failure> {
+    for &key in hand_over {
+        central.transfer_ownership(key, me, &r.from)?;
+        moved.push(key);
+    }
+    for &key in claim {
+        central.claim_ownership(key, &r.from)?;
+        claimed.push(key);
+    }
+    central.write_request(r.uid, &r.to_bytes()?)
 }
 
 /// Every editing request in the central, oldest first (`list_editing_requests`).

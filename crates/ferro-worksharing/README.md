@@ -90,14 +90,19 @@ sync.lock               {owner, token, since} while a sync runs
 - `relinquish_elements` (given uids, or all mine) refuses the whole call
   with `unsynced_changes` when a key has changes since the sync base: the
   uid, the workset of a changed element, `project_settings` for `/project`
-  or a phase or workset element.
+  or a phase or workset element. Asked-for elements I hold only through a
+  workset are kept and listed in `through_workset` (relinquish the workset
+  for them).
 - `request_elements` writes one pending request per owner (element record,
   else its workset's); free or own elements are skipped. Default expiry
   `REQUEST_EXPIRES_AFTER` (24 h). `set_editing_request` is answered only by
   the owner asked; granting needs those elements synchronised and moves
   them to the requester (my element record is rewritten, an element I hold
-  through a workset gets its own record). Answered or expired requests are
-  `request_expired`.
+  through a workset gets its own record). All or nothing: a failed write
+  moves the keys already moved back and leaves the request pending.
+  Answered or expired requests are `request_expired`.
+- `claim_workset` on a key that is not a workset is
+  `ferro.model.invalid_workset`.
 - Sync relinquish: `project_settings` goes with the standards checkbox.
 - Offline mode (§3.6, unconfirmed edits) is not here yet: an unreachable
   central refuses the commit with `central_unreachable`.

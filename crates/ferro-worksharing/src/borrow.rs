@@ -3,7 +3,7 @@
 
 use crate::central::Central;
 use crate::ownership::{Owner, OwnershipKey, OwnershipRecord};
-use crate::{failure, INVALID_CENTRAL, OUT_OF_DATE, OWNED_BY_OTHER, UNSYNCED_CHANGES};
+use crate::{failure, OUT_OF_DATE, OWNED_BY_OTHER, UNSYNCED_CHANGES};
 use ferro_core::model::change::diff_results;
 use ferro_core::model::workset::workset_of;
 use ferro_core::model::{Category, Document, Element, Uid, WorksetKind, WorksetRef};
@@ -11,6 +11,9 @@ use ferro_core::ops::{Failure, OwnershipCheck, TouchedKind, TouchedUid, UidChang
 use ferro_io::LocalCopy;
 use std::collections::BTreeSet;
 use std::path::Path;
+
+/// `ferro.model.invalid_workset` (ADR 0020 §9): the key does not name a workset.
+const INVALID_WORKSET: &str = "ferro.model.invalid_workset";
 
 /// The ownership check of one local copy against its central (strict mode):
 /// owned by me or new here is granted, free and up to date is borrowed,
@@ -104,7 +107,7 @@ impl CentralOwnership {
         doc: &Document,
     ) -> Result<OwnershipRecord, Failure> {
         if matches!(key, OwnershipKey::Uid(_) | OwnershipKey::ProjectSettings) {
-            return Err(failure(INVALID_CENTRAL, format!("{key} is not a workset")));
+            return Err(failure(INVALID_WORKSET, format!("{key} is not a workset")));
         }
         let members: BTreeSet<OwnershipKey> = doc
             .elements()
@@ -238,17 +241,27 @@ pub fn element_ownership(
     }
 }
 
+/// What `relinquish_elements` gave back.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Relinquished {
+    /// The keys released.
+    pub released: Vec<OwnershipKey>,
+    /// Asked-for elements I hold only through a workset: kept, since
+    /// giving them back means relinquishing that workset.
+    pub through_workset: Vec<Uid>,
+}
+
 /// Give back my ownership (`relinquish_elements`): of `elements`, or of
 /// every key I hold when `None`. Refused with `unsynced_changes`, releasing
 /// nothing, when one of them has changes not yet synchronised in `current`.
-/// The keys released.
 pub fn relinquish_elements(
     ownership: &CentralOwnership,
     current: &Document,
     elements: Option<&[Uid]>,
-) -> Result<Vec<OwnershipKey>, Failure> {
+) -> Result<Relinquished, Failure> {
     let me = ownership.owner();
     let central = ownership.central();
+    let mut through_workset = Vec::new();
     let mine: Vec<OwnershipKey> = match elements {
         None => central
             .ownership()?
@@ -260,8 +273,15 @@ pub fn relinquish_elements(
             let mut keys = Vec::new();
             for u in uids {
                 let key = OwnershipKey::Uid(*u);
-                if central.owner_of(key)?.is_some_and(|r| r.owner == *me) {
-                    keys.push(key);
+                match central.owner_of(key)? {
+                    Some(r) if r.owner == *me => keys.push(key),
+                    Some(_) => {}
+                    None => {
+                        if element_ownership(central, current, *u)?.is_some_and(|r| r.owner == *me)
+                        {
+                            through_workset.push(*u);
+                        }
+                    }
                 }
             }
             keys
@@ -282,11 +302,14 @@ pub fn relinquish_elements(
             ),
         ));
     }
-    let mut out = Vec::new();
+    let mut released = Vec::new();
     for key in mine {
         if central.release_ownership(key, me)? {
-            out.push(key);
+            released.push(key);
         }
     }
-    Ok(out)
+    Ok(Relinquished {
+        released,
+        through_workset,
+    })
 }

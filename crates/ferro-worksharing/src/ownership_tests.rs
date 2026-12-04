@@ -304,9 +304,10 @@ fn relinquish_with_unsynced_changes_is_refused() {
     assert_eq!(o.owner_of(OwnershipKey::Uid(w0)).as_deref(), Some("an"));
     o.a.sync(KEEP);
     assert_eq!(o.owner_of(OwnershipKey::Uid(w0)).as_deref(), Some("an"));
-    // Binh's uid is not An's to give back.
-    let released = relinquish_elements(&o.a.check, o.a.s.doc(), Some(&[w0, Uid(9)])).unwrap();
-    assert_eq!(released, vec![OwnershipKey::Uid(w0)]);
+    // A uid An does not hold is not An's to give back.
+    let r = relinquish_elements(&o.a.check, o.a.s.doc(), Some(&[w0, Uid(9)])).unwrap();
+    assert_eq!(r.released, vec![OwnershipKey::Uid(w0)]);
+    assert!(r.through_workset.is_empty());
     assert!(o.central.ownership().unwrap().is_empty());
     // Free again; Binh must reload to edit it.
     assert_eq!(o.b.rename(0, "Mine").unwrap_err().code, OUT_OF_DATE);
@@ -327,7 +328,9 @@ fn relinquish_all_mine_gives_back_every_key_of_this_copy() {
         o.owner_of(OwnershipKey::ProjectSettings).as_deref(),
         Some("an")
     );
-    let mut released = relinquish_elements(&o.a.check, o.a.s.doc(), None).unwrap();
+    let mut released = relinquish_elements(&o.a.check, o.a.s.doc(), None)
+        .unwrap()
+        .released;
     released.sort();
     assert_eq!(released.len(), 3);
     assert!(released.contains(&OwnershipKey::ProjectSettings));
@@ -447,7 +450,7 @@ fn a_workset_with_an_element_borrowed_by_another_cannot_be_claimed() {
         o.a.check
             .claim_workset(OwnershipKey::Uid(o.core), o.a.s.doc())
             .unwrap_err();
-    assert_eq!(f.code, crate::INVALID_CENTRAL);
+    assert_eq!(f.code, "ferro.model.invalid_workset");
     // Changed in the central since An's sync: out of date.
     o.b.sync(Relinquish::default());
     let f = o.a.check.claim_workset(core, o.a.s.doc()).unwrap_err();
@@ -520,4 +523,48 @@ fn an_unreachable_central_refuses_without_a_panic() {
     let f = o.a.rename(0, "North").unwrap_err();
     assert_eq!(f.code, crate::CENTRAL_UNREACHABLE);
     assert_eq!(o.a.name_of(0), None);
+}
+
+#[test]
+fn relinquish_reports_elements_held_only_through_a_workset() {
+    let mut o = office();
+    let core = OwnershipKey::Workset(o.core);
+    o.a.check.claim_workset(core, o.a.s.doc()).unwrap();
+    let (w1, w2) = (o.a.wall_uid(1), o.a.wall_uid(2));
+    o.a.rename(1, "East").unwrap();
+    o.a.sync(KEEP);
+    let r = relinquish_elements(&o.a.check, o.a.s.doc(), Some(&[w1, w2])).unwrap();
+    assert_eq!(r.released, vec![OwnershipKey::Uid(w1)]);
+    assert_eq!(r.through_workset, vec![w2]);
+    assert_eq!(o.owner_of(core).as_deref(), Some("an"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_grant_that_fails_part_way_moves_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut o = office();
+    let core = OwnershipKey::Workset(o.core);
+    o.a.rename(0, "North").unwrap();
+    o.a.check.claim_workset(core, o.a.s.doc()).unwrap();
+    o.a.sync(KEEP);
+    let (w0, w2) = (o.b.wall_uid(0), o.b.wall_uid(2));
+    let asked = request_elements(&o.b.check, o.b.s.doc(), &[w0, w2], None, 3600).unwrap();
+    assert_eq!(asked.len(), 1);
+    // The request cannot be marked granted: the keys already moved go back.
+    let requests = o.central.root().join("requests");
+    std::fs::set_permissions(&requests, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let res = set_editing_request(&o.a.check, o.a.s.doc(), asked[0].uid, true);
+    std::fs::set_permissions(&requests, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(res.unwrap_err().code, crate::CENTRAL_UNREACHABLE);
+    assert_eq!(o.owner_of(OwnershipKey::Uid(w0)).as_deref(), Some("an"));
+    assert_eq!(o.owner_of(OwnershipKey::Uid(w2)), None);
+    assert_eq!(
+        list_editing_requests(&o.central).unwrap()[0].status,
+        RequestStatus::Pending
+    );
+    // Retried with a writable folder, it goes through.
+    set_editing_request(&o.a.check, o.a.s.doc(), asked[0].uid, true).unwrap();
+    assert_eq!(o.owner_of(OwnershipKey::Uid(w0)).as_deref(), Some("binh"));
+    assert_eq!(o.owner_of(OwnershipKey::Uid(w2)).as_deref(), Some("binh"));
 }
