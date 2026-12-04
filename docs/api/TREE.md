@@ -3505,6 +3505,7 @@ Family commands (ADR 0013 §7): load a family, create and edit its types, place 
 - struct `SetFamilyType` — Set type parameter values of a family type (a type edit, ADR 0018) and
 - struct `HostArgument` — A host given to a placement: an element and, for faces, a face id.
 - struct `PlaceFamilyInstance` — Place one instance of a family type at `point` (ADR 0013 §4, §7). The
+- struct `PlaceConnect` — One connection made by `place_family_instance` (ADR 0019 §12.3): the new
 - struct `SetFamilyInstance` — Change a family instance: re-host it at its current place (`host`),
 - fn `builtin_placement` — The command that puts a built-in Basic Door (`door`) or Basic Window in
 
@@ -3570,6 +3571,8 @@ MEP commands (ADR 0019 §9): pipes, ducts, cable trays, conduits and flex curves
 - fn `noun` — The command noun of a curve category (`pipe`, `duct`, …).
 - struct `ConnectorRef` — A connector of an element; `connector` omitted = the nearest open one.
 - enum `SlopeDirection` — Which way a sloped run goes from its first point.
+- fn `inline_param` — Where a family connector at `p` meets the body of the curve `target`
+- fn `split_inline` — Split the line curve `target` at parameters `t[0] < t[1]`, drop the
 - struct `CreateRunArgs` — The shared body of `create_pipe`, `create_duct`, `create_cable_tray`
 - struct `SetCurveArgs` — The shared body of `set_pipe`, `set_duct`, `set_cable_tray` and
 - struct `CreateFlexArgs` — The shared body of `create_flex_pipe` and `create_flex_duct`.

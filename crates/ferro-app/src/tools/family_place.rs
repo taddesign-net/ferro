@@ -10,6 +10,7 @@ use ferro_core::math::format_number;
 use ferro_core::math::tol::VERTEX_TOL;
 use ferro_core::model::family::FamilyDefinition;
 use ferro_core::model::family::{size_type_name, FamilyHost};
+use ferro_core::model::family_instance;
 use ferro_core::model::family_type::{definition_of, length_by_key, types_of};
 use ferro_core::model::generate;
 use ferro_core::model::{Category, Document, ElementBody, ElementId};
@@ -229,8 +230,82 @@ fn single(i: &MethodInput) -> Built {
         return Ok(None);
     };
     let (t, def) = armed(i)?;
+    if let Some(built) = snap_into(i, t, def, p) {
+        return built;
+    }
     let args = placement(i, def, p, p.point, i.opts.family_rotation)?;
     place_all(typed_type(i, t)?, vec![args])
+}
+
+/// Snap-into (ADR 0019 §12.3): a type with two or more MEP connectors
+/// clicked on a straight MEP curve sits on the curve's axis, connectors 0
+/// and 1 along it, and splits the curve (`connect` to the curve body);
+/// `None` when the pick or the type does not snap in.
+fn snap_into(i: &MethodInput, t: ElementId, def: &FamilyDefinition, p: &Pick) -> Option<Built> {
+    use ferro_core::geom::Curve;
+    if !matches!(def.host, FamilyHost::Level | FamilyHost::WorkPlane) {
+        return None;
+    }
+    let curve = p.element?;
+    let ElementBody::MepCurve(m) = &i.doc.get(curve)?.body else {
+        return None;
+    };
+    let ty = i.doc.get(t)?;
+    let inputs = ferro_core::model::family::FamilyInputs {
+        type_values: ty.params.clone(),
+        instance_values: Default::default(),
+    };
+    let local = ferro_core::model::mep::fitting::local_directions(def, &inputs)?;
+    let (Some(c0), Some(c1)) = (local.first(), local.get(1)) else {
+        return None;
+    };
+    let Curve::Line(l) = &m.curve else {
+        return Some(Err("An accessory snaps into straight runs only.".into()));
+    };
+    let d = l.direction().as_vec();
+    let sloped = d.z.abs() > 1e-6;
+    if sloped && def.host != FamilyHost::WorkPlane {
+        return Some(Err(
+            "Make this family work-plane based to place it on a sloped run.".into(),
+        ));
+    }
+    let v = c1.0 - c0.0;
+    if v.x.hypot(v.y) <= VERTEX_TOL || v.z.abs() > VERTEX_TOL {
+        return Some(Err(
+            "This family's first two connectors are not side by side.".into(),
+        ));
+    }
+    let z = ferro_core::Vec3::Z;
+    let square = z - d * d.dot(z);
+    let up = if !sloped {
+        z
+    } else if square.length() > 1e-6 {
+        square * (1.0 / square.length())
+    } else {
+        ferro_core::Vec3::X
+    };
+    let r = family_instance::rotation_of(up, d).rad() - v.y.atan2(v.x) + i.opts.family_rotation;
+    let foot = l.point_at(l.closest_param(p.point));
+    let mid = Point3::midpoint(c0.0, c1.0).to_vec();
+    let hand = family_instance::hand_of(up, ferro_core::math::Angle::from_rad(r));
+    let side = up.cross(hand);
+    let point = foot - (hand * mid.x + side * mid.y + up * mid.z);
+    let mut args = match placement(i, def, p, point, r) {
+        Ok(a) => a,
+        Err(e) => return Some(Err(e)),
+    };
+    if sloped {
+        args["up"] = json!([up.x, up.y, up.z]);
+    }
+    args["connect"] = json!([
+        {"connector": 0, "target": {"element": curve}},
+        {"connector": 1, "target": {"element": curve}},
+    ]);
+    let placed = match typed_type(i, t) {
+        Ok(pl) => pl,
+        Err(e) => return Some(Err(e)),
+    };
+    Some(place_all(placed, vec![args]))
 }
 
 /// A wall's location frame: origin and direction in plan, base height.
