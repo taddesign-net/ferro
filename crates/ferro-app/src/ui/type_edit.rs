@@ -34,6 +34,8 @@ use ferro_core::ops::bim_commands::{
 };
 use ferro_core::ops::commands::{AnyCommand, SetParameter};
 use ferro_core::{ElementId, ParamValue};
+use ferro_interaction::interaction::EditInput;
+use ferro_interaction::Input;
 use std::collections::{HashMap, HashSet};
 
 pub use ferro_interaction::editing::{
@@ -282,7 +284,23 @@ pub fn editable(app: &FerroApp, element: ElementId) -> bool {
 /// Cancel, Revit Edit Group *Cancel*). The undone steps stay on the redo
 /// list.
 pub fn cancel(app: &mut FerroApp) {
-    let n = app.edit_steps();
+    if app.interaction.editing().is_some() {
+        app.interact(Input::Edit(EditInput::Cancel));
+    } else {
+        leave(app);
+    }
+}
+
+/// Apply an edit that `Interaction` ended: Finish merges its `n` undo steps
+/// into one named `name`; Cancel undoes them (they stay on the redo list).
+pub(crate) fn edit_ended(app: &mut FerroApp, keep: bool, n: usize, name: &str) {
+    if keep {
+        if n > 0 {
+            app.session.assimilate(n, name.to_string());
+        }
+        leave(app);
+        return;
+    }
     if n > 0 {
         // Unfinished input first, so undo goes straight to the steps.
         app.interaction.tool_mut().cancel();
@@ -327,16 +345,15 @@ pub fn enter_type(app: &mut FerroApp, category: Category, type_id: ElementId) {
 /// edit ("Edit Form Box", "Edit type Generic 200", "Edit Door 1"; Revit
 /// Edit Group *Finish*).
 pub fn finish(app: &mut FerroApp) {
-    let n = app.edit_steps();
-    if n > 0 {
-        let name = edit_step_name(app);
-        app.session.assimilate(n, name);
+    if app.interaction.editing().is_some() {
+        app.interact(Input::Edit(EditInput::Finish));
+    } else {
+        leave(app);
     }
-    leave(app);
 }
 
 /// The undo step name of the current edit.
-fn edit_step_name(app: &FerroApp) -> String {
+pub(crate) fn edit_step_name(app: &FerroApp) -> String {
     let name = match app.interaction.editing() {
         Some(EditState::Form(e)) | Some(EditState::Element(e)) => {
             format!("Edit {}", edited_label(app, e))

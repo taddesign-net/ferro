@@ -11,7 +11,7 @@ use crate::link::{self, LinkServer};
 use crate::material_editor::MaterialDraft;
 use crate::render::Renderer;
 use crate::scene::{self, SceneCache};
-use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions, ToolState};
+use crate::tools::{SectionPlane, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions};
 use crate::ui::type_edit::EditState;
 use eframe::egui::{self, Key, Pos2, Rect};
 use ferro_core::model::keys;
@@ -19,7 +19,8 @@ use ferro_core::ops::commands::*;
 use ferro_core::ops::Actor;
 use ferro_core::ops::{ExecContext, Failure};
 use ferro_core::{AnyCommand, Document, ElementId, ParamValue, Point3, Session};
-use ferro_interaction::Interaction;
+use ferro_interaction::interaction::{Change, InputKey, Modifiers};
+use ferro_interaction::{Input, Interaction, Output};
 use ferro_io::FroStore;
 use ferro_snap::{SnapKind, SnapResult, SnapScene};
 use ferro_tools::link::{AgentInfo, LinkRequest, LinkResponse};
@@ -843,11 +844,16 @@ impl FerroApp {
     /// `ToolKind::Select`), with the Options Bar values.
     pub(crate) fn set_tool(&mut self, k: ToolKind) {
         self.camera_tools.tool = None;
-        *self.interaction.tool_mut() = ToolState::new(k);
-        self.interaction.tool_mut().opts = self.tool_options.clone();
-        if let Some(key) = self.settings.tool_methods.get(k.label()) {
-            self.interaction.tool_mut().set_method_key(key);
+        let method = self.settings.tool_methods.get(k.label()).cloned();
+        let out = self.interact(Input::StartTool { tool: k, method });
+        if out.refusal.is_some() {
+            // A remembered method the tool no longer has: its default.
+            self.interact(Input::StartTool {
+                tool: k,
+                method: None,
+            });
         }
+        self.interaction.tool_mut().opts = self.tool_options.clone();
         self.vcb.clear();
         self.search.close();
         if k != ToolKind::Select {
@@ -885,6 +891,31 @@ impl FerroApp {
             self.interaction.tool_mut().cancel();
             self.vcb.clear();
         }
+    }
+
+    /// Send `input` to the interaction (ADR 0038 §4) and apply what the host
+    /// owns: an edit that ended keeps or undoes its undo steps, counted and
+    /// named here from before the input.
+    pub(crate) fn interact(&mut self, input: Input) -> Output {
+        let steps = self.edit_steps();
+        let name = crate::ui::type_edit::edit_step_name(self);
+        let doc = design_options::view_doc(&self.session, &self.options);
+        // Editing whose element is gone ends without touching the steps.
+        let live = self
+            .interaction
+            .editing()
+            .is_some_and(|e| ferro_interaction::editing::still_there(doc, e));
+        let out = self.interaction.input(doc, input);
+        for c in &out.changes {
+            if let Change::EditingLeft(end) = c {
+                if live {
+                    crate::ui::type_edit::edit_ended(self, end.keep, steps, &name);
+                } else {
+                    crate::ui::type_edit::leave(self);
+                }
+            }
+        }
+        out
     }
 
     /// Finish (FE, the Mode group's button): confirm a waiting ghost, finish
@@ -1566,26 +1597,27 @@ impl FerroApp {
             && self.section_grip.box_drag.is_none()
         {
             self.axis_lock = None;
-            if self.interaction.tool_mut().cancel_held()
-                || self.interaction.tool_mut().cancel_pending()
-            {
-                self.vcb.clear();
-            } else if self.command_active()
-                || self.interaction.tool().is_active()
-                || !self.vcb.is_empty()
-            {
+            let idle = !self.command_active() && !self.interaction.tool().is_active();
+            if idle && !self.vcb.is_empty() {
                 self.end_command();
-            } else if self.interaction.editing().is_some() {
-                if self.interaction.sub_selection().is_empty() || self.sub_editing().is_none() {
-                    crate::ui::type_edit::cancel(self);
-                } else {
-                    self.interaction.sub_selection_mut().clear();
-                }
-            } else if self.revealing() {
+            } else if idle && self.interaction.editing().is_none() && self.revealing() {
                 self.leave_reveal_hidden();
             } else {
-                self.interaction.selection_mut().clear();
-                self.section_grip.selected = false;
+                let was = self.interaction.tool().kind;
+                let out = self.interact(Input::Key {
+                    key: InputKey::Esc,
+                    modifiers: Modifiers::default(),
+                });
+                if out.changes.contains(&Change::Tool) {
+                    self.vcb.clear();
+                    if was != self.interaction.tool().kind {
+                        self.interaction.tool_mut().opts = self.tool_options.clone();
+                        self.search.close();
+                    }
+                }
+                if out.changes.contains(&Change::Selection) {
+                    self.section_grip.selected = false;
+                }
             }
         }
         if pressed(Key::Backspace) {

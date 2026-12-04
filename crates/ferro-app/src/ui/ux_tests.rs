@@ -3480,3 +3480,62 @@ fn ux_library_update_available_reloads_only_on_click() {
         "badge gone"
     );
 }
+
+/// A tool starts through `Interaction` (`Input::StartTool`) on the method
+/// it remembers; a remembered method the tool no longer has falls back to
+/// its default instead of refusing the tool; Esc ends it again.
+#[test]
+#[ignore]
+fn ux_interaction_start_tool_falls_back_on_a_stale_method() {
+    let mut h = Harness::new("stale-method");
+    let wall = ToolKind::Wall;
+    let default = crate::tools::ToolState::new(wall).method().map(|m| m.key);
+    let other = wall
+        .methods()
+        .iter()
+        .map(|m| m.key)
+        .find(|k| Some(*k) != default)
+        .expect("a second wall method");
+    h.app
+        .settings
+        .tool_methods
+        .insert(wall.label().to_string(), other.to_string());
+    h.app.set_tool(wall);
+    assert_eq!(h.app.interaction.tool().kind, wall);
+    assert_eq!(
+        h.app.interaction.tool().method().map(|m| m.key),
+        Some(other)
+    );
+    h.app
+        .settings
+        .tool_methods
+        .insert(wall.label().to_string(), "wall.no_such_method".to_string());
+    h.app.set_tool(wall);
+    assert_eq!(h.app.interaction.tool().kind, wall);
+    assert_eq!(h.app.interaction.tool().method().map(|m| m.key), default);
+    h.frames(1);
+    h.key(Key::Escape);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Select);
+}
+
+/// Editing whose element is gone ends through `Interaction` without
+/// merging or undoing any undo step (only Finish and Cancel do).
+#[test]
+#[ignore]
+fn ux_interaction_edit_of_a_gone_element_keeps_the_steps() {
+    let mut h = Harness::new("edit-gone");
+    for x in [0, 6000] {
+        assert!(h.run(
+            "create_box",
+            json!({"origin": {"x": x, "y": 0, "z": 0}, "width": 2000, "depth": 2000, "height": 2000}),
+        ));
+    }
+    let names = h.app.session.undo_names().len();
+    h.app
+        .interaction
+        .set_editing(Some(EditState::Form(ElementId(999_999))));
+    h.app.set_tool(ToolKind::Line);
+    assert_eq!(h.app.interaction.editing(), None);
+    assert_eq!(h.app.session.undo_names().len(), names);
+    assert_eq!(h.app.interaction.tool().kind, ToolKind::Line);
+}
