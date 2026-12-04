@@ -338,6 +338,14 @@ Order:
 - Step 6 follows steps 4 and 5.
 - Step 7 runs alongside steps 4–6.
 
+*Interim host bridge (Brain, 2026-12-04, for step 2):* from step 2, `Interaction` is the
+single owner of the tool, the selection and the editing state; `ferro-app` keeps no copy.
+Code not yet moved (the snap and locks in `ui/viewport.rs`, grips in `ui/handles.rs`, the
+tools of steps 4 and 8+) reaches that state through a host bridge on `Interaction`:
+`tool_mut`, `selection_mut` and `set_editing`. The bridge is not part of `Input` /
+`Output`, has no MCP shape and no stable strings, and each part goes when its step moves
+the caller in (steps 3, 4 and 8+); it is removed with the last of them.
+
 ### 10. Ownership
 
 | Path | Owner |
