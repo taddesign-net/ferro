@@ -111,9 +111,10 @@ sync.lock               {owner, token, since} while a sync runs
 
 - `get_element_history` lists the change sets whose changes touch
   `/elements/<uid>` or a path under it, newest first, with author, time,
-  comment and those paths.
+  comment and those paths. Relationship rows linking the element (join,
+  cut, host) are not in its history.
 - `get_blame` replays the sets in order: a set at a path replaces every
-  line at or under it; a whole value (an element added or brought back,
+  line at or under it, and a former leaf line above it; a whole value (an element added or brought back,
   an object field) gives one line per leaf (objects walked, arrays and
   scalars are leaves, as the change format replaces arrays whole); a
   removal leaves one `removed` line. Paths only base 0 holds have none.

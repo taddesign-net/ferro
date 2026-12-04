@@ -16,9 +16,11 @@ pub struct HistoryEntry {
     pub seq: u64,
     /// The change set's uid.
     pub uid: Uid,
+    /// Who wrote the change set.
     pub author: Author,
     /// UTC time, RFC 3339.
     pub time: String,
+    /// The comment given at Synchronize with Central.
     pub comment: Option<String>,
     /// The element's paths the set changed, in set order.
     pub paths: Vec<String>,
@@ -32,9 +34,11 @@ pub struct BlameLine {
     pub path: String,
     /// The change set's seq in the central.
     pub seq: u64,
+    /// Who wrote the change set.
     pub author: Author,
     /// UTC time, RFC 3339.
     pub time: String,
+    /// The comment given at Synchronize with Central.
     pub comment: Option<String>,
     /// `true` when the set removed this path.
     pub removed: bool,
@@ -57,7 +61,9 @@ fn change_sets(central: &Central) -> Result<Vec<ChangeSet>, Failure> {
 }
 
 /// The change sets that touched `element`, newest first, with the paths
-/// each one changed (`get_element_history`).
+/// each one changed (`get_element_history`). Only the element's own paths
+/// count: a relationship row linking it (join, cut, host) is not in its
+/// history.
 pub fn get_element_history(central: &Central, element: Uid) -> Result<Vec<HistoryEntry>, Failure> {
     let prefix = element_path(element);
     let mut out: Vec<HistoryEntry> = change_sets(central)?
@@ -102,15 +108,21 @@ fn leaves(path: &str, value: &Value, out: &mut Vec<String>) {
 /// back) blames each of its properties on that set; paths no change set
 /// touched (the state of base 0) have no line.
 pub fn get_blame(central: &Central, element: Uid) -> Result<Vec<BlameLine>, Failure> {
+    Ok(blame(&change_sets(central)?, element))
+}
+
+fn blame(sets: &[ChangeSet], element: Uid) -> Vec<BlameLine> {
     let prefix = element_path(element);
     let mut lines: BTreeMap<String, BlameLine> = BTreeMap::new();
-    for set in change_sets(central)? {
+    for set in sets {
         for change in &set.changes {
             let path = change.path();
             if !under(path, &prefix) {
                 continue;
             }
-            lines.retain(|p, _| !under(p, path));
+            // The set replaces what is at or below `path`, and a former
+            // leaf above it (an empty object or null) is no longer a leaf.
+            lines.retain(|p, _| !under(p, path) && !under(path, p));
             let mut paths = Vec::new();
             let removed = match change {
                 Change::Set { value, .. } => {
@@ -137,7 +149,7 @@ pub fn get_blame(central: &Central, element: Uid) -> Result<Vec<BlameLine>, Fail
             }
         }
     }
-    Ok(lines.into_values().collect())
+    lines.into_values().collect()
 }
 
 #[cfg(test)]
@@ -314,6 +326,64 @@ mod tests {
             .map(|h| h.seq)
             .collect();
         assert_eq!(seqs, vec![3, 2, 1]);
+    }
+
+    #[test]
+    fn history_blame_drops_a_former_leaf_above_a_later_set() {
+        let author = Author {
+            user: "an".into(),
+            local_copy: Uid(1),
+            agent: None,
+        };
+        let e = Uid(9);
+        let p = element_path(e);
+        let set = |seq: u64, changes: Vec<Change>| {
+            let mut s = ChangeSet::new(
+                Uid(seq.into()),
+                seq - 1,
+                author.clone(),
+                "t".into(),
+                None,
+                changes,
+            );
+            s.seq = seq;
+            s
+        };
+        let sets = vec![
+            set(
+                1,
+                vec![Change::Set {
+                    path: p.clone(),
+                    value: json!({"name": "A", "params": {}, "mark": null}),
+                }],
+            ),
+            set(
+                2,
+                vec![Change::Set {
+                    path: format!("{p}/params/fire"),
+                    value: json!("EI 60"),
+                }],
+            ),
+            set(
+                3,
+                vec![Change::Set {
+                    path: format!("{p}/mark/text"),
+                    value: json!("D1"),
+                }],
+            ),
+        ];
+        let lines: Vec<(String, u64)> = blame(&sets, e)
+            .into_iter()
+            .map(|l| (l.path, l.seq))
+            .collect();
+        assert_eq!(
+            lines,
+            vec![
+                (format!("{p}/mark/text"), 3),
+                (format!("{p}/name"), 1),
+                (format!("{p}/params/fire"), 2),
+            ]
+        );
     }
 
     #[test]
