@@ -14,6 +14,9 @@ use ferro_core::model::ElementId;
 use ferro_core::Point3;
 use serde_json::json;
 
+/// A plan scale (mm per point) at which a snap reaches 0.5 mm.
+const FINE: f64 = 0.05;
+
 const NONE: Modifiers = Modifiers {
     shift: false,
     ctrl: false,
@@ -303,8 +306,11 @@ fn select_double_click_on_a_parametric_family_instance_asks_and_answer_decides()
     ));
     let depth = h.session.undo_depth();
     let corner = Point3::new(4500.0, 0.0, 0.0);
+    // Seen from the front: from above the wall's top hides the door.
+    let front = Point3::new(4500.0, -6000.0, 1000.0);
+    let on_door = Point3::new(4500.0, 0.0, 1000.0);
     let double_click_door = |h: &mut Harness| {
-        h.hover_corner(door, corner);
+        h.hover_from(front, on_door, NONE);
         h.send(Input::DoubleClick {
             button: crate::interaction::Button::Primary,
             modifiers: NONE,
@@ -445,7 +451,8 @@ fn select_degenerate_inputs_are_refused_not_panics() {
 
 #[test]
 fn select_5_km_out_and_rotated_0_30_45_degrees() {
-    // Far from the origin, a click lands on the right box by a millimetre.
+    // Far from the origin, a click lands on the right box by a millimetre
+    // (a plan view fine enough that the edge 1 mm away does not snap).
     let Two {
         mut h, a, over_a, ..
     } = two_at([5.0e6, -5.0e6, 0.0]);
@@ -453,9 +460,9 @@ fn select_5_km_out_and_rotated_0_30_45_degrees() {
     assert_eq!(h.selected(), vec![a]);
     let inside = Point3::new(5.0e6 + 999.0, -5.0e6 + 500.0, 0.0);
     let outside = Point3::new(5.0e6 + 1001.0, -5.0e6 + 500.0, 0.0);
-    h.click_at(inside, NONE);
+    h.click_at_scale(inside, FINE);
     assert_eq!(h.selected(), vec![a]);
-    h.click_at(outside, NONE);
+    h.click_at_scale(outside, FINE);
     assert!(h.selected().is_empty());
     // A box turned about its corner: a point 1 mm inside its far side
     // picks it, 1 mm outside does not.
@@ -468,9 +475,9 @@ fn select_5_km_out_and_rotated_0_30_45_degrees() {
         );
         let (s, c) = deg.to_radians().sin_cos();
         let at = |u: f64, v: f64| Point3::new(u * c - v * s, u * s + v * c, 0.0);
-        h.click_at(at(1999.0, 500.0), NONE);
+        h.click_at_scale(at(1999.0, 500.0), FINE);
         assert_eq!(h.selected(), vec![b], "{deg}° inside");
-        h.click_at(at(2001.0, 500.0), NONE);
+        h.click_at_scale(at(2001.0, 500.0), FINE);
         assert!(h.selected().is_empty(), "{deg}° outside");
     }
 }

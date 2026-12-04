@@ -6,15 +6,16 @@
 use crate::interaction::{
     Button, Change, Input, InputKey, Interaction, Modifiers, Output, Pointer,
 };
-use ferro_core::math::UnitVec3;
+use crate::projection::Projection;
 use ferro_core::model::{Document, ElementId};
 use ferro_core::ops::{ExecContext, SequentialIds};
-use ferro_core::{AnyCommand, Point3, Session};
-use ferro_snap::{ray_triangle, Ray, SnapKind, SnapResult, SnapScene};
+use ferro_core::{AnyCommand, Point3, Session, Vec3};
 use serde_json::Value;
 
-/// Height the harness casts its downward picking rays from (mm).
-const EYE: f64 = 50_000.0;
+/// The harness view's viewport `[x, y, width, height]` (points).
+pub const RECT: [f32; 4] = [0.0, 0.0, 1200.0, 800.0];
+/// The harness plan view's scale (mm per point).
+pub const MM_PER_POINT: f64 = 2.0;
 
 /// A session and an interaction on it, with Level 1 at 0 mm.
 pub struct Harness {
@@ -102,32 +103,35 @@ impl Harness {
         self.session.end_group();
     }
 
-    /// Move the pointer over `p`: the nearest face hit by a ray straight
-    /// down through it, else the ground.
+    /// Move the pointer over `p` in a plan view centred on it: it snaps
+    /// as the app's does there.
     pub fn hover(&mut self, p: Point3, modifiers: Modifiers) -> Output {
-        let snap = Some(hit_below(self.session.doc(), p));
-        self.pointer(p, snap, modifiers)
+        let view = Projection::plan(p, MM_PER_POINT, RECT).expect("a plan view");
+        self.hover_in(view, p, modifiers)
     }
 
-    /// Move the pointer over corner `p` of `element` (an endpoint snap).
-    pub fn hover_corner(&mut self, element: ElementId, p: Point3) -> Output {
-        let snap = SnapResult {
-            point: p,
-            kind: SnapKind::Endpoint,
-            element: Some(element),
-            face: None,
-            normal: None,
-            edge_dir: None,
-        };
-        self.pointer(p, Some(snap), Modifiers::default())
+    /// Move the pointer over `p` seen from `eye` (a perspective view).
+    pub fn hover_from(&mut self, eye: Point3, p: Point3, modifiers: Modifiers) -> Output {
+        let view = Projection::looking(eye, p, Vec3::Z, 0.8, false, RECT).expect("a view");
+        self.hover_in(view, p, modifiers)
     }
 
-    fn pointer(&mut self, p: Point3, snap: Option<SnapResult>, modifiers: Modifiers) -> Output {
-        self.send(Input::Pointer(Pointer {
-            ray: down_through(p),
-            snap,
-            modifiers,
-        }))
+    /// Move the pointer over `p` in `view`.
+    pub fn hover_in(&mut self, view: Projection, p: Point3, modifiers: Modifiers) -> Output {
+        let mut pointer = Pointer::at(p, view).expect("in front of the eye");
+        pointer.modifiers = modifiers;
+        self.send(Input::Pointer(pointer))
+    }
+
+    /// Hover over `p` in a plan view at `mm_per_point` and click: a fine
+    /// scale keeps edges a pixel's width from snapping.
+    pub fn click_at_scale(&mut self, p: Point3, mm_per_point: f64) -> Output {
+        let view = Projection::plan(p, mm_per_point, RECT).expect("a plan view");
+        self.hover_in(view, p, Modifiers::default());
+        self.send(Input::Click {
+            button: Button::Primary,
+            modifiers: Modifiers::default(),
+        })
     }
 
     /// Hover over `p` and click with `modifiers`.
@@ -190,41 +194,4 @@ impl Default for Harness {
 /// The element id a create command returned.
 pub fn id(out: &Value) -> ElementId {
     serde_json::from_value(out["element"].clone()).expect("element id")
-}
-
-fn down_through(p: Point3) -> Ray {
-    Ray {
-        origin: Point3::new(p.x, p.y, p.z + EYE),
-        dir: -UnitVec3::Z,
-    }
-}
-
-/// What a plan view's snap gives over `p`: the nearest face below the eye,
-/// else the ground at `p`.
-fn hit_below(doc: &Document, p: Point3) -> SnapResult {
-    let ray = down_through(p);
-    let scene = SnapScene::from_document(doc, &[]);
-    let hit = scene
-        .triangles
-        .iter()
-        .filter_map(|t| ray_triangle(&ray, &t.tri).map(|d| (d, t)))
-        .min_by(|a, b| a.0.total_cmp(&b.0));
-    match hit {
-        Some((d, t)) => SnapResult {
-            point: ray.at(d),
-            kind: SnapKind::OnFace,
-            element: Some(t.element),
-            face: Some(t.face),
-            normal: Some(t.normal),
-            edge_dir: None,
-        },
-        None => SnapResult {
-            point: p,
-            kind: SnapKind::Ground,
-            element: None,
-            face: None,
-            normal: None,
-            edge_dir: None,
-        },
-    }
 }

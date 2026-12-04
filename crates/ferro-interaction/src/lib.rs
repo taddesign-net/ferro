@@ -6,6 +6,9 @@ pub mod editing;
 #[cfg(test)]
 mod harness;
 pub mod interaction;
+pub mod pointer;
+#[cfg(test)]
+mod pointer_tests;
 pub mod projection;
 #[cfg(test)]
 mod select_tests;
@@ -14,4 +17,5 @@ pub mod tools;
 pub mod units;
 
 pub use interaction::{Input, Interaction, Output, UndoStep};
+pub use pointer::{Pointer, SnapInputs};
 pub use projection::Projection;

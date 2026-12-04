@@ -5,7 +5,7 @@ use ferro_snap::{Projector, Ray};
 
 /// A view's projection: an origin-relative view-projection matrix and the
 /// viewport rect in points, as the host's camera keeps them.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Projection {
     /// Model point the matrix is relative to (mm), so far-off models keep
     /// sub-millimetre picks.

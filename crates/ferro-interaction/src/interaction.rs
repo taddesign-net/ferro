@@ -2,6 +2,8 @@
 //! (ADR 0038 §1, §4).
 
 use crate::editing::{self, EditState};
+use crate::pointer::{Hover, Locks, SnapInputs, Snapper};
+pub use crate::pointer::{Modifiers, Pointer};
 use crate::selection::SelectionSteps;
 use crate::tools::family_edit::FamilyEditWarning;
 use crate::tools::sub::{self, SubOp};
@@ -10,7 +12,8 @@ use ferro_core::model::{Document, ElementId, GeometrySource};
 use ferro_core::ops::geometry_source::SetGeometrySource;
 use ferro_core::ops::Failure;
 use ferro_core::{AnyCommand, Session};
-use ferro_snap::{Ray, SnapResult};
+use ferro_snap::{Axis, SnapResult};
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 /// Code of the question asked before a parametric family is edited freely.
@@ -20,19 +23,9 @@ pub const ANSWER_CONTINUE: &str = "continue";
 /// The answer that changes nothing.
 pub const ANSWER_CANCEL: &str = "cancel";
 
-/// The modifier keys held with an input (macOS Cmd arrives as `ctrl`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Modifiers {
-    /// Shift: toggles a pick, locks the inferred direction.
-    pub shift: bool,
-    /// Ctrl (Cmd on macOS): adds a pick, copies while moving.
-    pub ctrl: bool,
-    /// Alt (Option on macOS).
-    pub alt: bool,
-}
-
 /// A pointer button.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Button {
     /// The left button: picks.
     #[default]
@@ -44,7 +37,8 @@ pub enum Button {
 }
 
 /// A key with a meaning for the interaction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum InputKey {
     /// Next drawing method, or next candidate under the cursor.
     Tab,
@@ -57,23 +51,19 @@ pub enum InputKey {
     Backspace,
     /// Delete the selection.
     Delete,
-}
-
-/// Where the pointer is: the picking ray and the host's snap under the
-/// cursor. The snap runs in the host until `Interaction` runs it from a
-/// `Projection` (ADR 0038 §5, step 3).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pointer {
-    /// The picking ray in model space (mm).
-    pub ray: Ray,
-    /// What the cursor snaps to, if anything.
-    pub snap: Option<SnapResult>,
-    /// The modifiers held.
-    pub modifiers: Modifiers,
+    /// Lock drawing to the red axis (press again to release).
+    ArrowRight,
+    /// Lock drawing to the green axis (press again to release).
+    ArrowLeft,
+    /// Lock drawing to the blue axis (press again to release).
+    ArrowUp,
+    /// Lock parallel to the reference edge, then perpendicular, then off.
+    ArrowDown,
 }
 
 /// How [`Input::Select`] changes the selection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SelectionOp {
     /// The ids become the selection (none: it empties).
     Set,
@@ -84,7 +74,8 @@ pub enum SelectionOp {
 }
 
 /// Enter or leave editing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EditInput {
     /// Edit this element as a double-click does (Form, Type or Element
     /// editing).
@@ -95,29 +86,40 @@ pub enum EditInput {
     Cancel,
 }
 
-/// One abstract user event (ADR 0038 §3).
-#[derive(Debug, Clone, PartialEq)]
+/// One abstract user event (ADR 0038 §3). Its serde tags are stable
+/// strings (ADR 0038 §7).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Input {
     /// Start `tool`, on the drawing method or variant with stable key
     /// `method` if given (`wall.chain`).
     StartTool {
         tool: ToolKind,
+        #[serde(default)]
         method: Option<String>,
     },
     /// The pointer moved.
     Pointer(Pointer),
     /// A click at the last pointer position.
     Click {
+        #[serde(default)]
         button: Button,
+        #[serde(default)]
         modifiers: Modifiers,
     },
     /// A double-click at the last pointer position.
     DoubleClick {
+        #[serde(default)]
         button: Button,
+        #[serde(default)]
         modifiers: Modifiers,
     },
     /// A key press.
-    Key { key: InputKey, modifiers: Modifiers },
+    Key {
+        key: InputKey,
+        #[serde(default)]
+        modifiers: Modifiers,
+    },
     /// Select by id: the Project Browser, schedules, MCP, and box select,
     /// whose hits the host computes.
     Select {
@@ -186,6 +188,8 @@ pub struct Question {
 pub struct Output {
     /// The commands the host runs as one undo step.
     pub undo_step: Option<UndoStep>,
+    /// The command the host evaluates on a copy for the ghost (D-72).
+    pub preview: Option<AnyCommand>,
     /// What changed in the interaction state.
     pub changes: Vec<Change>,
     /// A message for the status bar.
@@ -218,6 +222,9 @@ impl Output {
 pub struct Interaction {
     tool: ToolState,
     pointer: Option<Pointer>,
+    hover: Option<Hover>,
+    snapper: Snapper,
+    snap_inputs: SnapInputs,
     selection: HashSet<ElementId>,
     sub_selection: Vec<SubPick>,
     editing: Option<EditState>,
@@ -233,6 +240,9 @@ impl Default for Interaction {
         Interaction {
             tool: ToolState::new(ToolKind::Select),
             pointer: None,
+            hover: None,
+            snapper: Snapper::default(),
+            snap_inputs: SnapInputs::default(),
             selection: HashSet::new(),
             sub_selection: Vec::new(),
             editing: None,
@@ -253,6 +263,30 @@ impl Interaction {
     /// The running tool.
     pub fn tool(&self) -> &ToolState {
         &self.tool
+    }
+
+    /// The snap under the pointer after the locks, as the last
+    /// [`Input::Pointer`] left it.
+    pub fn hover(&self) -> Option<&Hover> {
+        self.hover.as_ref()
+    }
+
+    /// The direction locks that hold.
+    pub fn locks(&self) -> Locks {
+        self.snapper.locks
+    }
+
+    /// The host's level, axis frame and hidden elements for snapping.
+    /// Interim until those move into `Interaction` (ADR 0038 §5).
+    pub fn set_snap_inputs(&mut self, inputs: SnapInputs) {
+        self.snap_inputs = inputs;
+    }
+
+    /// The snap of a press at `pointer` (a drag's first pick): no anchor,
+    /// the editing filter applied. Interim until drags are inputs.
+    pub fn press_snap(&mut self, doc: &Document, pointer: &Pointer) -> Option<SnapResult> {
+        self.snapper
+            .press(doc, pointer, &self.tool, self.editing, &self.snap_inputs)
     }
 
     /// The selected elements.
@@ -353,10 +387,7 @@ impl Interaction {
         }
         let rest = match input {
             Input::StartTool { tool, method } => self.start_tool(tool, method),
-            Input::Pointer(p) => {
-                self.pointer = Some(p);
-                Output::default()
-            }
+            Input::Pointer(p) => self.pointer_moved(doc, p),
             Input::Click { button, modifiers } => self.click(doc, button, modifiers),
             Input::DoubleClick { button, modifiers } => self.double_click(doc, button, modifiers),
             Input::Key { key, .. } => self.key(doc, key),
@@ -369,7 +400,45 @@ impl Interaction {
             Input::Redone { step, depth } => self.history_moved(doc, &step, depth, false),
         };
         merge(&mut out, rest);
+        out.preview = self.preview(doc);
         out
+    }
+
+    /// Snap at the new pointer position and let the tool track it.
+    fn pointer_moved(&mut self, doc: &Document, p: Pointer) -> Output {
+        self.pointer = Some(p);
+        self.hover = self
+            .snapper
+            .hover(doc, &p, &mut self.tool, self.editing, &self.snap_inputs);
+        let Some(h) = self.hover else {
+            return Output::bad_input("the pointer's projection gives no picking ray");
+        };
+        let ctx = tool_ctx(
+            doc,
+            &p,
+            &h,
+            &self.snap_inputs,
+            &self.selection,
+            self.editing,
+            &self.sub_selection,
+        );
+        self.tool.track(&ctx);
+        Output::default()
+    }
+
+    /// The ghost of the running tool at the pointer.
+    fn preview(&self, doc: &Document) -> Option<AnyCommand> {
+        let (p, h) = (self.pointer?, self.hover?);
+        let ctx = tool_ctx(
+            doc,
+            &p,
+            &h,
+            &self.snap_inputs,
+            &self.selection,
+            self.editing,
+            &self.sub_selection,
+        );
+        self.tool.preview(&ctx)
     }
 
     fn start_tool(&mut self, tool: ToolKind, method: Option<String>) -> Output {
@@ -403,7 +472,7 @@ impl Interaction {
                 ..
             } => ANSWER_CONTINUE.to_string(),
             Input::Pointer(p) => {
-                self.pointer = Some(p);
+                merge(&mut out, self.pointer_moved(doc, p));
                 return out;
             }
             _ => {
@@ -432,15 +501,18 @@ impl Interaction {
         if button != Button::Primary || m.alt {
             return Output::default();
         }
-        let Some(p) = self.pointer else {
+        let (Some(p), Some(h)) = (self.pointer, self.hover) else {
             return Output::bad_input("a click needs a pointer position first");
         };
+        // A click releases the arrow and ↓ locks.
+        self.snapper.locks.axis = None;
+        self.snapper.locks.edge = None;
         let mut out = Output::default();
         let sub_edit = editing::sub_editing(doc, self.editing);
         if let (ToolKind::Select, Some(e)) = (self.tool.kind, sub_edit) {
             // Click picks, Ctrl adds, Shift toggles, Ctrl+Shift removes
             // (ADR 0030 amendment 1 §3); a plain click off it clears.
-            match self.sub_under(doc, e, p.snap) {
+            match self.sub_under(doc, e, h.snap) {
                 Some(pick) => {
                     let picks = sub::expand(doc, e, &[pick]);
                     sub::apply(
@@ -459,7 +531,15 @@ impl Interaction {
             return out;
         }
         let event = {
-            let ctx = tool_ctx(doc, &p, &self.selection, self.editing, &self.sub_selection);
+            let ctx = tool_ctx(
+                doc,
+                &p,
+                &h,
+                &self.snap_inputs,
+                &self.selection,
+                self.editing,
+                &self.sub_selection,
+            );
             self.tool.track(&ctx);
             self.tool.click(&ctx, m.shift)
         };
@@ -547,24 +627,34 @@ impl Interaction {
         if button != Button::Primary {
             return Output::default();
         }
-        let Some(p) = self.pointer else {
+        let (Some(p), Some(h)) = (self.pointer, self.hover) else {
             return Output::bad_input("a double-click needs a pointer position first");
         };
         if self.tool.kind != ToolKind::Select {
             let mut out = Output::default();
             let event = {
-                let ctx = tool_ctx(doc, &p, &self.selection, self.editing, &self.sub_selection);
+                let ctx = tool_ctx(
+                    doc,
+                    &p,
+                    &h,
+                    &self.snap_inputs,
+                    &self.selection,
+                    self.editing,
+                    &self.sub_selection,
+                );
                 self.tool.double_click(&ctx)
             };
             self.apply_event(doc, event, &mut out);
             return out;
         }
-        let Some(e) = p.snap.and_then(|s| s.element) else {
+        // The element under the cursor, before the editing filter: a
+        // double-click on a ghosted element says why it does not open.
+        let Some(e) = h.under else {
             return Output::default();
         };
         // In editing, a double-click on a face picks it with its edges.
         if editing::sub_editing(doc, self.editing) == Some(e) {
-            let picks = match p.snap.and_then(|s| s.face) {
+            let picks = match h.snap.and_then(|s| s.face) {
                 Some(f) => sub::face_with_edges(doc, e, f),
                 None => Vec::new(),
             };
@@ -764,6 +854,19 @@ impl Interaction {
                     Output::default()
                 }
             }
+            InputKey::ArrowRight | InputKey::ArrowLeft | InputKey::ArrowUp => {
+                let axis = match key {
+                    InputKey::ArrowRight => Axis::X,
+                    InputKey::ArrowLeft => Axis::Y,
+                    _ => Axis::Z,
+                };
+                self.snapper.toggle_axis(axis);
+                self.relock(doc)
+            }
+            InputKey::ArrowDown => {
+                self.snapper.cycle_edge();
+                self.relock(doc)
+            }
             other => Output::bad_input(format!("{other:?} has no meaning here yet")),
         }
     }
@@ -773,6 +876,7 @@ impl Interaction {
     /// steps), then the selection. Grip drags and dialogs are the host's
     /// and take Esc before it is sent.
     fn escape(&mut self, doc: &Document) -> Output {
+        self.snapper.locks.axis = None;
         if self.tool.cancel_held() || self.tool.cancel_pending() {
             return Output {
                 changes: vec![Change::Tool],
@@ -801,6 +905,14 @@ impl Interaction {
             };
         }
         self.select(doc, Vec::new(), SelectionOp::Clear)
+    }
+
+    /// Snap again at the pointer after a lock changed.
+    fn relock(&mut self, doc: &Document) -> Output {
+        match self.pointer {
+            Some(p) => self.pointer_moved(doc, p),
+            None => Output::default(),
+        }
     }
 
     /// After the host's undo or redo: the running tool is cancelled and
@@ -848,26 +960,28 @@ impl Interaction {
 fn tool_ctx<'a>(
     doc: &'a Document,
     p: &Pointer,
+    h: &Hover,
+    inputs: &SnapInputs,
     selection: &'a HashSet<ElementId>,
     editing: Option<EditState>,
     sub: &'a [SubPick],
 ) -> ToolCtx<'a> {
     ToolCtx {
         doc,
-        snap: p.snap,
-        ray: p.ray,
+        snap: h.snap,
+        ray: h.ray,
         selection,
-        level: None,
+        level: inputs.level,
         copy: p.modifiers.ctrl,
-        near_first_px: None,
+        near_first_px: h.near_first_px,
         material: None,
         editing: match editing {
             Some(EditState::Form(e)) => Some(e),
             _ => None,
         },
         sub,
-        connector: None,
-        frame: None,
+        connector: h.connector,
+        frame: inputs.frame,
     }
 }
 

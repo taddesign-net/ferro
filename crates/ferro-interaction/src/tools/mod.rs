@@ -46,8 +46,10 @@ pub use method::{DrawingMethod, MethodRun};
 pub use shapes::{flip_along, MethodName};
 pub use solid::{join_command, outer_shell_command, solid_command};
 
-/// A tool of the Ribbon, Tool Strip or keymap (D-72).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A tool of the Ribbon, Tool Strip or keymap (D-72). Its serde form
+/// (`push_pull`) is a stable string (ADR 0038 §7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ToolKind {
     Select,
     Line,
