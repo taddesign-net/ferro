@@ -29,6 +29,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+- **Integration merges: keep main's TREE** (2026-12-04, integrate-1205): merging older verified branches into main pulled their stale TREE lines in through hunks that did not conflict (leaves back to `[ ]`, a duplicated M8 leaf), and `lint.py` failed. Their marks were already in main, so `git checkout <main> -- docs/tasks/TREE.md` fixed it. After resolving, diff the TREE against main before ferro-check.
+- **An ADR's type names still go through the glossary lint** (2026-12-04, M7-26.2): ADR 0038 §4 names `Commit`, but the glossary lists `Commit` under Don't use (Change set), and `lint.py` refused the struct. Run `python3 scripts/lint.py` as soon as a new type exists, and send the naming clash to coordinator rather than inventing a synonym.
 
 - **Never prune the target while one of your own builds may run** (2026-12-03, M7-24.11.5.2): a disk-alert prune of `debug/deps` ran just as a gated background ferro-check started, deleted `libferro_core`, and the check failed with `can't find crate for ferro_core`. Check `pgrep -fl target-<team>` and your queued background jobs first, or let the job's own tail do the cleanup.
 - **Find a type by its name, not as "the one that isn't the original"** (2026-12-04, integrate-1204): the built-in Basic Door grew from one type to four (families' door sets), and `component_typed_width_picks_or_creates_the_type_of_that_width` took the 700 × 2200 type for the 1200 × 2100 it had just made. Tests that load a library family must not assume how many types it ships.
