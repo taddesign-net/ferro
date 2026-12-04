@@ -133,8 +133,13 @@ while `snap` is there, so the interim field never becomes a stable string.
   `Pointer::at(point, projection)` uses `ray()`, so headless and app rays match, and an
   agent can "click at (3000, 0, 0)" and still get the user's snapping.
 - The host builds it from its camera, which stays viewport-render's. Tests and MCP build
-  it with `Projection::plan(level, mm_per_point, rect)` or
-  `Projection::looking(eye, target, …, rect)`.
+  it with `Projection::plan(centre, mm_per_point, rect)`, a plan view down onto the
+  horizontal plane through `centre` (a `Point3`; for a level, its `z` is the level
+  elevation), screen up along +Y, or `Projection::looking(eye, target, up, fov_y, parallel,
+  rect)`, perspective with the vertical field of view `fov_y` (radians) or, with
+  `parallel`, the parallel view framed as the perspective one at the target. Both return
+  `None` on degenerate input. `view_proj` is f64, because an f32 inverse loses depth
+  precision (wording as built in M7-26.4, 2026-12-05).
 
 ### 4. Output (`Output`)
 
