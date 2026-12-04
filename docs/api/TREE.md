@@ -5027,6 +5027,7 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 - enum `OwnershipMode` — How edits are guarded (ADR 0020 §3.8); a folder central is always strict.
 - struct `CentralInfo` — The contents of `central.json`.
 - struct `Central` — A central folder `<project>.ferro-central/` on a file share (ADR 0020 §4.1).
+- struct `ReadSets` — What [`Central::read_after`] read.
 - fn `Central::create` — Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
 - fn `Central::open` — Open the central at `root`, checking the share and `central.json`.
 - fn `Central::root` — The central's folder.
@@ -5037,6 +5038,7 @@ Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.
 - fn `Central::read_base` — Read the base snapshot `base/<seq>.fro`.
 - fn `Central::write_base` — Write the base snapshot `base/<seq>.fro` (under `sync.lock`); never replaces one.
 - fn `Central::change_sets_after` — The change sets after `seq`, oldest first; stops at a sync still writing.
+- fn `Central::read_after` — The change sets after `seq` up to a fresh claim, and the sets written
 - fn `Central::last_seq` — Highest seq claimed or written, or the base seq when there is none.
 - fn `Central::write_change_set` — Write `set` as the next change set (under `sync.lock`): claim the seq, then publish.
 - fn `Central::owner_of` — Who owns `key`, if anyone.

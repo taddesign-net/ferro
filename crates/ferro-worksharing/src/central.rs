@@ -43,6 +43,18 @@ pub struct Central {
     root: PathBuf,
 }
 
+/// What [`Central::read_after`] read.
+#[derive(Debug, Clone)]
+pub struct ReadSets {
+    /// The change sets in order, up to `blocked`.
+    pub sets: Vec<ChangeSet>,
+    /// The seq of a fresh claim the reading stopped at: a sync still
+    /// writing, or one that died less than a stale period ago.
+    pub blocked: Option<u64>,
+    /// The sets written after `blocked`; not yet in order to apply.
+    pub after_claim: Vec<ChangeSet>,
+}
+
 impl Central {
     /// Make a new central at `root` (absent or empty) with `base` as `base/0.fro`.
     pub fn create(root: &Path, project: Uid, base: &Document) -> Result<Central, Failure> {
@@ -208,6 +220,12 @@ impl Central {
 
     /// The change sets after `seq`, oldest first; stops at a sync still writing.
     pub fn change_sets_after(&self, seq: u64) -> Result<Vec<ChangeSet>, Failure> {
+        Ok(self.read_after(seq)?.sets)
+    }
+
+    /// The change sets after `seq` up to a fresh claim, and the sets written
+    /// after that claim.
+    pub fn read_after(&self, seq: u64) -> Result<ReadSets, Failure> {
         let written = self.seqs("json")?;
         let claims: BTreeMap<u64, PathBuf> = self
             .seqs("claim")?
@@ -223,14 +241,19 @@ impl Central {
             .unwrap_or(0);
         while want <= last {
             if written.binary_search(&want).is_ok() {
-                let path = self.change_set_path(want);
-                let bytes = read_optional(&path)?.ok_or_else(|| {
-                    failure(INVALID_CENTRAL, format!("{} vanished", path.display()))
-                })?;
-                out.push(ChangeSet::from_bytes(&bytes, want)?);
+                out.push(self.read_change_set(want)?);
             } else if let Some(claim) = claims.get(&want) {
                 if !is_stale(claim) {
-                    break;
+                    let after_claim = written
+                        .iter()
+                        .filter(|s| **s > want)
+                        .map(|s| self.read_change_set(*s))
+                        .collect::<Result<_, _>>()?;
+                    return Ok(ReadSets {
+                        sets: out,
+                        blocked: Some(want),
+                        after_claim,
+                    });
                 }
             } else {
                 return Err(failure(
@@ -240,7 +263,18 @@ impl Central {
             }
             want += 1;
         }
-        Ok(out)
+        Ok(ReadSets {
+            sets: out,
+            blocked: None,
+            after_claim: Vec::new(),
+        })
+    }
+
+    fn read_change_set(&self, seq: u64) -> Result<ChangeSet, Failure> {
+        let path = self.change_set_path(seq);
+        let bytes = read_optional(&path)?
+            .ok_or_else(|| failure(INVALID_CENTRAL, format!("{} vanished", path.display())))?;
+        ChangeSet::from_bytes(&bytes, seq)
     }
 
     /// Highest seq claimed or written, or the base seq when there is none.

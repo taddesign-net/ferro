@@ -205,11 +205,16 @@ fn apply(
 /// Pulled state: the central now, the base with my own interrupted sets,
 /// the others' changes, and the seqs read.
 struct Pulled {
+    /// The central at `last`.
+    read_base: Document,
+    /// `read_base` with my own sets written past a fresh claim.
     central_now: Document,
     my_base: Document,
     theirs: Vec<Change>,
     seqs: Vec<u64>,
     last: u64,
+    /// A fresh claim the pull stopped at: sets after it are not read yet.
+    blocked: Option<u64>,
 }
 
 fn pull(
@@ -217,12 +222,13 @@ fn pull(
     local: &LocalCopy,
     kernel: Option<&Arc<dyn Kernel>>,
 ) -> Result<Pulled, Failure> {
-    let sets = central.change_sets_after(local.synced_seq)?;
+    let read = central.read_after(local.synced_seq)?;
+    let sets = &read.sets;
     let mut central_now = local.sync_base.clone();
     let mut my_base = local.sync_base.clone();
     let mut theirs = Vec::new();
     let mut seqs = Vec::new();
-    for set in &sets {
+    for set in sets {
         let what = format!("change set {}", set.seq);
         central_now = apply(&central_now, &set.changes, kernel, &what)?.0;
         if set.author.local_copy == local.local_copy {
@@ -233,12 +239,21 @@ fn pull(
         seqs.push(set.seq);
     }
     let last = sets.last().map_or(local.synced_seq, |s| s.seq);
+    let read_base = central_now.clone();
+    let mine = |s: &&ChangeSet| s.author.local_copy == local.local_copy;
+    for set in read.after_claim.iter().filter(mine) {
+        let what = format!("change set {}", set.seq);
+        central_now = apply(&central_now, &set.changes, kernel, &what)?.0;
+        my_base = apply(&my_base, &set.changes, kernel, &what)?.0;
+    }
     Ok(Pulled {
+        read_base,
         central_now,
         my_base,
         theirs,
         seqs,
         last,
+        blocked: read.blocked,
     })
 }
 
@@ -302,11 +317,14 @@ fn merge(
         .into_iter()
         .filter(|c| take_theirs.iter().any(|p| related(c.path(), p)))
         .collect();
+    // An edit both sides made (the same element deleted twice) is already in
+    // mine.
     changes.extend(
         pulled
             .theirs
             .iter()
             .filter(|c| !keep_mine.iter().any(|p| related(c.path(), p)))
+            .filter(|c| !mine.contains(c))
             .cloned(),
     );
     let (merged, warnings) = apply(current, &changes, kernel, "the pulled changes")?;
@@ -372,8 +390,8 @@ pub fn synchronize_central(
     let mine =
         diff_results(&pulled.central_now, &merged).map_err(|e| failure(e.code, e.message))?;
     checkpoint("Merged")?;
-    let (written, synced_seq) = if mine.is_empty() {
-        (None, pulled.last)
+    let written = if mine.is_empty() {
+        None
     } else {
         let set = ChangeSet::new(
             Uid(uuid::Uuid::now_v7().as_u128()),
@@ -387,13 +405,19 @@ pub fn synchronize_central(
             options.comment.clone(),
             mine,
         );
-        let set = central.write_change_set(&guard, set)?;
-        (Some(set.seq), set.seq)
+        Some(central.write_change_set(&guard, set)?.seq)
+    };
+    // Past a fresh claim the copy stays synced to the last set it read, with
+    // that central as its base: its own set comes back as one of its
+    // interrupted sets once the sets between can be read.
+    let (synced_seq, sync_base) = match pulled.blocked {
+        Some(_) => (pulled.last, pulled.read_base.clone()),
+        None => (written.unwrap_or(pulled.last), merged.clone()),
     };
     checkpoint("Written")?;
     // Compaction is an optimisation: a failure leaves the old base in use.
     let mut compacted = None;
-    if let Ok(mut info) = central.info() {
+    if let (Ok(mut info), None) = (central.info(), pulled.blocked) {
         if synced_seq.saturating_sub(info.base_seq) >= options.compact_after.max(1)
             && central.write_base(&guard, synced_seq, &merged).is_ok()
         {
@@ -411,7 +435,7 @@ pub fn synchronize_central(
     drop(guard);
     let local = LocalCopy {
         synced_seq,
-        sync_base: merged.clone(),
+        sync_base,
         ..local
     };
     ferro_io::save_local_copy(local_path, &merged, journal, &local).map_err(io)?;
@@ -440,7 +464,7 @@ pub fn reload_central(
     let (merged, warnings) = merge(&pulled, current, resolutions, kernel)?;
     let local = LocalCopy {
         synced_seq: pulled.last,
-        sync_base: pulled.central_now.clone(),
+        sync_base: pulled.read_base.clone(),
         ..local
     };
     ferro_io::save_local_copy(local_path, &merged, journal, &local).map_err(io)?;
@@ -790,6 +814,88 @@ mod tests {
             .document
             .elements()
             .any(|e| e.name.as_deref() == Some("A")));
+    }
+
+    /// Both copies delete one wall offline: the second sync finds the delete
+    /// already made and writes nothing.
+    #[test]
+    fn both_copies_delete_the_same_wall() {
+        let mut o = office(false);
+        let wa = o.a.wall(0);
+        run(&mut o.a.s, "delete_elements", json!({"elements": [wa]}));
+        o.a.sync(&SyncOptions::default()).unwrap();
+        let wb = o.b.wall(0);
+        run(&mut o.b.s, "delete_elements", json!({"elements": [wb]}));
+        let r = o.b.sync(&SyncOptions::default()).unwrap();
+        assert_eq!((r.pulled, r.written), (vec![1], None));
+        same(o.a.s.doc(), o.b.s.doc());
+    }
+
+    /// A dead sync's fresh claim on seq 1 stops every pull: each copy still
+    /// writes, stays synced to seq 0, and reads every set once the claim
+    /// is stale; nothing is compacted past it.
+    #[test]
+    fn a_sync_past_a_fresh_claim_keeps_reading_from_before_it() {
+        let mut o = office(false);
+        let claim = o.central.root().join("changes").join("1.claim");
+        std::fs::write(
+            &claim,
+            r#"{"owner":{"user":"dead","local_copy":"0"},"since":0}"#,
+        )
+        .unwrap();
+        let options = SyncOptions {
+            compact_after: 1,
+            ..SyncOptions::default()
+        };
+        let wa = o.a.wall(0);
+        run(&mut o.a.s, "set_name", json!({"element": wa, "name": "A"}));
+        let r = o.a.sync(&options).unwrap();
+        assert_eq!((r.pulled, r.written, r.compacted), (vec![], Some(2), None));
+        assert_eq!(o.a.stored().0, 0, "synced to the last set read");
+        let wb = o.b.wall(1);
+        run(&mut o.b.s, "set_name", json!({"element": wb, "name": "B"}));
+        let r = o.b.sync(&options).unwrap();
+        assert_eq!((r.pulled, r.written), (vec![], Some(3)));
+        assert_eq!(
+            o.b.name_of(o.b.wall(0)),
+            None,
+            "A's set is behind the claim"
+        );
+        let r = o.b.sync(&options).unwrap();
+        assert_eq!(
+            (r.pulled, r.written),
+            (vec![], None),
+            "nothing written twice"
+        );
+        let wall = o.b.wall(0);
+        let level = o.b.s.doc().get(wall).unwrap().level_id;
+        run(
+            &mut o.b.s,
+            "create_wall",
+            json!({"start": [0, 9000, 0], "end": [3000, 9000, 0], "level": level, "height": 3000}),
+        );
+        let r = o.b.sync(&options).unwrap();
+        assert_eq!(r.written, Some(4));
+        let four = o.central.read_after(3).unwrap().sets;
+        assert!(
+            four[0].changes.iter().all(|c| !c.path().contains("name")),
+            "only the new wall: {:?}",
+            four[0].changes
+        );
+        assert_eq!(o.central.info().unwrap().base_seq, 0);
+        std::fs::File::options()
+            .write(true)
+            .open(&claim)
+            .and_then(|f| f.set_modified(std::time::UNIX_EPOCH))
+            .unwrap();
+        for desk in [&mut o.a, &mut o.b] {
+            let r = desk.sync(&SyncOptions::default()).unwrap();
+            assert_eq!((r.pulled, r.written), (vec![2, 3, 4], None));
+            assert_eq!(desk.stored().0, 4);
+        }
+        same(o.a.s.doc(), o.b.s.doc());
+        assert_eq!(o.b.name_of(o.b.wall(0)).as_deref(), Some("A"));
+        assert_eq!(o.a.name_of(o.a.wall(1)).as_deref(), Some("B"));
     }
 
     #[test]

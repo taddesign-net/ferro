@@ -220,8 +220,8 @@ impl Desk {
                     json!({"start": [x, y, 0.0], "end": end, "level": level, "height": 3000}),
                 )
             }
-            // Offline, only An deletes: two deletes of one element are
-            // `both_copies_delete_the_same_wall_offline` (ignored).
+            // Offline, only An deletes: a delete against the other copy's new
+            // reference to the element still fails the merge.
             4 if walls.len() > 4 && (self.owned || self.who() == "an") => {
                 self.edit("delete_elements", json!({"elements": [pick]}))
             }
@@ -528,7 +528,6 @@ fn a_sync_process_killed_at_a_random_moment_is_recovered() {
 }
 
 #[test]
-#[ignore = "M7-15.2.9: a fresh claim makes pulls stop while the next write skips past it (lost update); handed to interop"]
 fn a_sync_killed_between_claim_and_write_does_not_lose_changes() {
     let mut rng = Rng::new(5);
     let mut o = office("claim", false);
@@ -563,7 +562,6 @@ fn a_sync_killed_between_claim_and_write_does_not_lose_changes() {
 }
 
 #[test]
-#[ignore = "M7-15.2.9: the merge re-applies a delete the local copy already made (ferro.change.missing); handed to interop"]
 fn both_copies_delete_the_same_wall_offline() {
     let mut rng = Rng::new(23);
     let mut o = office("double-delete", false);
