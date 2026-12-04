@@ -61,6 +61,25 @@ trạng thái (mở/đã xử lý), giao cho người/agent. Nhập/xuất chu�
 với Revit, Navisworks, Solibri. Khách hàng bình luận qua link web (Q-L1).
 **TaD trả lời:** ☐ Đồng ý ☐ Sửa · ghi chú:
 
+### Q-I6. Xóa element trong khi máy khác thêm thứ tham chiếu tới nó 🟠
+
+**Tình huống:** máy A xóa một bức tường; máy B (offline) thêm một cửa vào tường đó
+(hoặc nối, gắn tag). Khi đồng bộ, hai thay đổi đều hợp lệ riêng lẻ nhưng không thể
+cùng tồn tại. Hiện tại đồng bộ báo lỗi `dangling_reference` (gặp 1/100 phiên thử ngẫu
+nhiên, M7-15.2.18).
+
+| Phương án | Được | Mất | Ai dùng |
+|---|---|---|---|
+| **A. Xung đột:** dừng đồng bộ, người dùng chọn *của tôi* (giữ tường) hoặc *của họ* (bỏ cửa) | Không mất gì âm thầm; đúng với ADR 0020 §4.4 (sửa thứ người khác đã xóa = xung đột) | Thêm một lần hỏi người dùng | Revit (không cho mượn tường đã bị xóa), git merge |
+| **B. Xóa thắng, xóa dây chuyền** cửa mới | Không hỏi | Mất việc của máy B âm thầm | |
+| **C. Thêm thắng**, khôi phục tường | Không hỏi | Tường "sống lại" âm thầm, trái ý máy A | |
+
+**Khuyến nghị:** **A**: giữ nguyên tắc "không trộn âm thầm" của ADR 0020.
+**Độ khó đổi:** 🟠 (đổi sau được, nhưng thay đổi hành vi người dùng đã quen)
+**TaD trả lời:** ☐ A ☐ B ☐ C · ghi chú:
+
+---
+
 ## J. Interop
 
 ### Q-J1. IFC 🔴
