@@ -867,18 +867,12 @@ The Options Bar (glossary, Revit Options Bar): a fixed-height row under the Ribb
 
 ### `ferro_app::ui::palette_create`
 
-Command palette create entries (`Target::Create`), listed after the built-in targets, each with its Ribbon button through the command registry (ADR 0022). An entry with a drawing method (`tools::entry_method`) starts that tool on it; any other entry builds one command with default parameters from the document and the active level.
+Command palette create entries (`Target::Create`), listed after the built-in targets, each with its Ribbon button through the command registry (ADR 0022). Each entry builds one command with default parameters from the document and the active level; functions that start a tool on a drawing method are `Run::ToolMethod` entries instead.
 
 - struct `CreateEntry` — One palette entry: its label and how it builds its command. `build`
 - const `ENTRIES` — Palette entries, in palette order.
 - fn `index_of` — Index of the entry with stable id `id`.
 - fn `label` — Label of entry `i`; empty when there is no such entry.
-
-### `ferro_app::ui::palette_create::envelope`
-
-Palette default for the roof by extrusion (ADR 0015 §5): over the walls of the active level, or a 6 × 4 m outline at the origin when it has none.
-
-- fn `extrusion_roof` — A 30° gable roof by extrusion over the walls of the level: the profile
 
 ### `ferro_app::ui::panel`
 
@@ -1147,8 +1141,10 @@ Double-click editing (ADR 0010 §8 and amendment §6, Revit Edit Group): Form ed
 - fn `on_double_click` — The viewport calls this when `element` is double-clicked while no
 - fn `editable` — Whether `element` may be picked while editing: the edited Form or
 - fn `cancel` — Leave editing and undo every step made since it started (the banner's
+- fn `edit_ended` — Apply an edit that `Interaction` ended: Finish merges its `n` undo steps
 - fn `enter_type` — Enter (or switch) Type editing of `type_id` and focus the Type panel.
 - fn `finish` — Leave editing, keeping the changes as one undo step named for the
+- fn `edit_step_name` — The undo step name of the current edit.
 - fn `leave` — Leave editing without touching the undo steps (the edited element is
 - fn `ghost_alpha` — Opacity to draw `element` with while something is edited (`Some(a)`,
 - fn `highlighted` — Elements the viewport tints with the accent colour: during Type
@@ -3668,6 +3664,12 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - fn `Interaction::converted_direct` — The edited element that *Edit freely* converted to Direct in this
 - fn `Interaction::edit_steps` — Undo steps made since editing started (0 when not editing).
 - fn `Interaction::asked` — The warning waiting for an [`Input::Answer`].
+- fn `Interaction::tool_mut` — Interim host bridge (ADR 0038 §9 step 2): the running tool, for the
+- fn `Interaction::tool_parts_mut` — Interim host bridge (step 2): the running tool with the selection
+- fn `Interaction::selection_mut` — Interim host bridge (step 2): the selection, for host paths not
+- fn `Interaction::sub_selection_mut` — Interim host bridge (step 2): the sub-selection, for host paths not
+- fn `Interaction::set_editing` — Interim host bridge (step 2): set the editing state from the host's
+- fn `Interaction::set_converted_direct` — Interim host bridge (step 2): note that *Edit freely* converted the
 - fn `Interaction::observe` — Notice the undo steps the host ran since the last call, from any
 - fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
 
@@ -3692,7 +3694,6 @@ The selection history: the selection before and after each undo step, so undo an
 
 Drawing tools (D-72): headless state machines. Each tool previews by evaluating a command on a copy of the document, and commits exactly one named command, so a human and an AI agent produce identical history.
 
-- fn `entry_method` — The tool and drawing method that a Ribbon create entry starts, by the
 - enum `ToolKind` — A tool of the Ribbon, Tool Strip or keymap (D-72).
 - fn `ToolKind::is_chain` — Tools that draw a chain of clicked points, or run drawing methods
 - fn `ToolKind::variants` — The Tab variants of a tool without drawing methods (SketchUp
