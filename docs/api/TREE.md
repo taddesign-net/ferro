@@ -1227,6 +1227,7 @@ The View Cube (glossary, ADR 0010 §6, ADR 0028), in a corner of the viewport si
 - fn `orient_pick` — The viewport click of an *Orient to a Plane* pick: `snap` is what lies
 - fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
 - fn `open_options` — *Options…*: the cube's options window.
+- fn `close_options` — Close the cube's options window (its ✕, Esc).
 - fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
 - fn `view_cube` — Draw the View Cube in its corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
