@@ -4,6 +4,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 
 ## Owns
 - `crates/ferro-snap/**`
+- `crates/ferro-interaction/**` (ADR 0038 §10), except `src/editing.rs` and `src/view_state.rs` ([app-ui](app-ui.md)) and `src/projection.rs` ([viewport-render](viewport-render.md), drawing-tools reviews). Tools use app-ui's modules through their `pub` API only.
 - `crates/ferro-app/src/tools/**`
 - `crates/ferro-app/src/ui/handles.rs`
 - `crates/ferro-app/src/ui/tool_strip.rs`: the behaviour. Its layout belongs to [app-ui](app-ui.md).
@@ -28,6 +29,8 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - Put model logic in the app.
 
 ## Lessons
+- **Integration merges: keep main's TREE** (2026-12-04, integrate-1205): merging older verified branches into main pulled their stale TREE lines in through hunks that did not conflict (leaves back to `[ ]`, a duplicated M8 leaf), and `lint.py` failed. Their marks were already in main, so `git checkout <main> -- docs/tasks/TREE.md` fixed it. After resolving, diff the TREE against main before ferro-check.
+- **An ADR's type names still go through the glossary lint** (2026-12-04, M7-26.2): ADR 0038 §4 names `Commit`, but the glossary lists `Commit` under Don't use (Change set), and `lint.py` refused the struct. Run `python3 scripts/lint.py` as soon as a new type exists, and send the naming clash to coordinator rather than inventing a synonym.
 
 - **Never prune the target while one of your own builds may run** (2026-12-03, M7-24.11.5.2): a disk-alert prune of `debug/deps` ran just as a gated background ferro-check started, deleted `libferro_core`, and the check failed with `can't find crate for ferro_core`. Check `pgrep -fl target-<team>` and your queued background jobs first, or let the job's own tail do the cleanup.
 - **Find a type by its name, not as "the one that isn't the original"** (2026-12-04, integrate-1204): the built-in Basic Door grew from one type to four (families' door sets), and `component_typed_width_picks_or_creates_the_type_of_that_width` took the 700 × 2200 type for the 1200 × 2100 it had just made. Tests that load a library family must not assume how many types it ships.
@@ -35,10 +38,16 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 - M7-7.4.3.5: `ToolState` is rebuilt on every tool switch (`command_finished` → `set_tool`), so nothing a tool sets survives its commit. A step that needs the app (create a view, group several commands) is left in a `ToolState` field and run from `edit_handles` the next frame, before the switch. Per-view state belongs in the document (HQ: create the 3D view element like `edit_view`), never in `ToolOptions`.
 - M7-7.4.3.5: ui-run asserts on an undo label alone can pass on an earlier step's label. Pair them with `element_count`.
 - M7-7.13.8.3 (follow-up): the undo step of a tool is named for its registry entry's long name; renaming the long name changes the qa/ui `undo_label` asserts.
+- **Two worktrees on one target dir: build in one at a time** (2026-12-03, M7-14.14.4.3): both write the same `ferro-app` test binary name, so a `cargo test` in the second worktree replaced the binary a ferro-check was about to run, and it reported the other branch's failing keymap test. Check the ferro-app `running N tests` count against your branch's before trusting a run.
+
+- **Check clippy by its exit code, not by grepping `^error`** (2026-12-03, M7-14.14.4.3): cargo colours its output, so `grep -E "^(error|warning)"` never matched, and two `-D warnings` failures (`dead_code`, `large_enum_variant`) only showed up in ferro-check. Use `cargo clippy --color never …` or test `$?`.
 - M7-24.24: after a Rectangle commit the new rectangle stayed selected, so after one Esc the selection disabled the drawing buttons (they start only with nothing selected) and a Ribbon click did nothing; it took a second Esc. Ending a strip drawing tool now drops the selection its commits made, and a click on the running tool restarts it. Look at the button's enabled state before blaming a toggle. Test: `ux_one_esc_after_a_commit_ends_the_tool_and_its_button_restarts_it`; `qa/ui/shift_face_plane.json` uses one Esc.
 - M7-14.14.4 (kernel review, twice in a day): a new function inserted just above an existing `fn` line lands between that function's `///` and its signature, so the old doc goes to the new item and the API map shows the wrong text (`parallel_spacing` / `pretyped`, `seed_pick` / `add_pick`). Insert above the existing doc comment, and before a PR scan the diff for an added `///` line right under an unchanged `///` line.
 - M7-14.14.4 (kernel review): MEP end grips kept the old end's height, which slants a riser and changes a sloped run's slope. A riser end now moves along its axis and other ends keep the slope (`tools::mep::end_moved_to`). Tests: `end_grips_move_one_end_and_plus_glyphs_draw_on_from_open_ends`, `ux_riser_end_grip_moves_along_the_riser`.
 - M7-14.14.4 (kernel verify): Parallel runs skewed risers: `offset_run` offset each vertex by the normals of its two adjacent legs only, so a riser (no horizontal normal) got its foot moved by the leg before and its top by the leg after (424 mm off plumb), and a riser at a run's end used the cursor side. Each vertex now takes the plan mitre of the nearest horizontal legs before and after it, looking past risers. My own 5 km test had asserted the skewed points: when a test pins a geometric result, check it against the drawing (a riser must stay plumb), not against what the code returns. Test: `chains_corners_and_offsets_degenerate_tolerance_and_5_km`.
+- **Dimension witness points sit where the faces were clicked** (2026-12-03, kernel verify of M7-7.13.8.2): wall face anchors resolved at the wall's start section, so Offset was measured from x = 0 (9689 mm for a line about 1 m off the walls). The tool now sends the click as `at`; core keeps that position along the wall (clamped to it). Duplicate-reference checks compare element and anchor, never the whole JSON. Assert dimension values in qa scripts with `annotation_text` (display text, with the unit), not only by screenshot.
+- M7-7.13.8.3: ferro-check failed `every_command_has_a_tool_with_the_same_name` ("missing tool for split_forms") on a branch with no `split_forms` at all. Two worktrees share `target-drawing-tools`; cargo hashes workspace crates by their workspace-relative path, so the other worktree's newer ferro-core build looked fresh and was linked. After switching worktrees or branches on a shared target, `touch crates/ferro-core/src/lib.rs` (or the crate that differs) before a check, and treat an impossible failure as a stale build first.
+- M7-7.13.8.2: a dimension reference on a thin wall took its back face: the snap point landed nearer the far face than the clicked one. Take the side from the clicked face's normal (`tools::dimension::reference`) and the nearest face only for edge or corner clicks. Test: `dimension_between_two_walls_references`.
 - M7-20.6: a qa/ui script clicked the SketchUp Line tool in a project and nothing ran: free drawing is gated outside a Form (`tool_strip::tool_drawable`). Draw lines in project scripts with Model Line (`model_curve`).
 - a7d9285: in a plan view, a top corner and the corner below it share a pixel, so drawing from a roof corner started at z=0. Same-kind candidates within 0.5 px now prefer the one nearer the camera. Test: `in_plan_view_the_nearer_of_two_coincident_corners_wins`.
 - M5-15.11: faces ranked above directions meant an axis inference could never win. Directions now rank above faces (SketchUp's order).
@@ -93,6 +102,7 @@ Inference, tool state machines, VCB, grips. Free 3D drawing is the product.
 ## Verify
 ```
 cargo test -p ferro-snap --test scenarios
+cargo test -p ferro-interaction
 cargo test -p ferro-app tools
 cargo test -p ferro-app -- --ignored
 ```

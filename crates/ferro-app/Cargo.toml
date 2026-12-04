@@ -15,6 +15,7 @@ ferro-core = { path = "../ferro-core" }
 ferro-io = { path = "../ferro-io" }
 ferro-kernel = { path = "../ferro-kernel" }
 ferro-snap = { path = "../ferro-snap" }
+ferro-interaction = { path = "../ferro-interaction" }
 ferro-scene = { path = "../ferro-scene" }
 ferro-tools = { path = "../ferro-tools" }
 ferro-mcp = { path = "../ferro-mcp" }

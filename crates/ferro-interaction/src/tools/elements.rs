@@ -421,19 +421,6 @@ pub static ROOM: [DrawingMethod; 5] = [
     ),
 ];
 
-/// Text note methods.
-pub static TEXT_NOTE: [DrawingMethod; 1] = [method!(
-    "text_note.click",
-    "Click and type",
-    PickRule::Fixed(1),
-    [I],
-    [
-        "Click where the text goes.",
-        "Type the text and press Enter."
-    ],
-    text_note_click
-)];
-
 /// Door methods.
 pub static DOOR: [DrawingMethod; 3] = [
     method!(
@@ -503,7 +490,22 @@ pub static WINDOW: [DrawingMethod; 3] = [
 ];
 
 /// Dimension methods.
-pub static DIMENSION: [DrawingMethod; 2] = [
+pub static DIMENSION: [DrawingMethod; 3] = [
+    method!(
+        "dimension.references",
+        "Pick walls and openings",
+        PickRule::Chain {
+            min: 2,
+            region: false
+        },
+        [I],
+        [
+            "Click a wall face, an opening or a point: the first reference.",
+            "Click the next reference.",
+            "Click more references, or off them where the line goes; finish (Enter, double-click)."
+        ],
+        super::dimension::references
+    ),
     method!(
         "dimension.three_points",
         "2 references, then place",
@@ -549,7 +551,8 @@ pub fn methods_of(kind: ToolKind) -> &'static [DrawingMethod] {
         ToolKind::Stair => &STAIR,
         ToolKind::Railing => &RAILING,
         ToolKind::Room => &ROOM,
-        ToolKind::TextNote => &TEXT_NOTE,
+        ToolKind::TextNote => &super::text_note::TEXT_NOTE,
+        ToolKind::AnnotationTag => &super::annotation_tag::ANNOTATION_TAG,
         ToolKind::Dimension => &DIMENSION,
         ToolKind::Door => &DOOR,
         ToolKind::Window => &WINDOW,
@@ -667,7 +670,7 @@ fn rect_corners(a: Point3, b: Point3) -> Result<Vec<Point3>, String> {
 }
 
 /// The edge of an element's geometry through the pick (within 0.5 mm).
-pub(super) fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
+pub fn edge_of(doc: &Document, p: &Pick) -> Option<(Point3, Point3)> {
     let body = doc.get(p.element?)?.geometry()?;
     body.edges()
         .find(|(_, a, b)| {
@@ -1158,7 +1161,7 @@ fn level_pick_face(i: &MethodInput) -> Built {
 
 /// The Level tool's typed values: `3000 *4` adds 4 levels 3000 apart above
 /// the top level. `None` lets the shared grammar handle the text.
-pub(super) fn level_typed(
+pub fn level_typed(
     t: &mut ToolState,
     ctx: &ToolCtx,
     values: &[VcbValue],
@@ -1777,17 +1780,6 @@ fn room_separator_3d(i: &MethodInput) -> Built {
 }
 
 // ------------------------------------------------------------ annotation
-
-fn text_note_click(i: &MethodInput) -> Built {
-    let [p] = i.points()[..] else {
-        return Ok(None);
-    };
-    let Some(text) = i.fields.text.as_deref().filter(|t| !t.is_empty()) else {
-        return Ok(None);
-    };
-    let args = json!({"content": text, "scope": "model", "origin": [p.x, p.y, p.z]});
-    AnyCommand::from_tool("create_text_note", &args).map(|c| Some(vec![c]))
-}
 
 fn dimension_cmd(a: Point3, b: Point3, offset: f64) -> Built {
     if a.distance_to(b) < SHORT_CURVE_TOL {

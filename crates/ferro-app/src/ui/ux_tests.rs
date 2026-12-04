@@ -1228,14 +1228,19 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
     assert!(walls(&h) >= 2, "FE finishes the chain");
     assert!(!h.app.tool.is_active());
 
-    // A text note: typed letters are text (FE included); Esc drops it, Enter places it.
+    // A text note: typed letters are text (FE included); Esc drops it,
+    // Ctrl / Cmd + Enter places it (Enter is a new line, ADR 0016 §9).
     h.app.selection.clear();
     h.app.set_tool(ToolKind::TextNote);
     h.frames(1);
     h.click(at(200.0, -200.0));
     assert!(h.app.text_entry());
     h.type_text("Fe x", 0.1);
-    assert_eq!(h.app.vcb, "Fe x", "typed text stays text");
+    assert_eq!(
+        h.app.handles.note_draft(),
+        Some("Fe x"),
+        "typed text stays text"
+    );
     h.key(Key::Escape);
     h.frames(1);
     assert_eq!(
@@ -1247,12 +1252,85 @@ fn ux_esc_cancels_while_fe_and_enter_finish() {
     h.frames(1);
     h.click(at(200.0, -200.0));
     h.type_text("Hi", 0.1);
-    h.key(Key::Enter);
+    h.key_with(Modifiers::COMMAND, Key::Enter);
     h.frames(1);
     assert_eq!(
         h.app.session.undo_name(),
         Some("create_text_note"),
-        "Enter places it"
+        "Ctrl+Enter places it"
+    );
+}
+
+/// The in-place text editor (ADR 0016 §9): Enter is a new line; Ctrl /
+/// Cmd + Enter, ✓ and a click outside each place one note; the first Esc
+/// drops the note with no journal entry, the second leaves the tool.
+#[test]
+#[ignore]
+fn ux_text_note_in_place_editor() {
+    let mut h = Harness::new("noteedit");
+    h.frames(2);
+    let at = |x: f64, y: f64| h.screen(Point3::new(x, y, 0.0));
+    let (a, b, c) = (at(0.0, 0.0), at(2000.0, 0.0), at(0.0, 2000.0));
+    let notes = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter_map(|e| match &e.body {
+                ferro_core::model::ElementBody::TextNote(n) => Some(n.content.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let start = |h: &mut Harness, p: Pos2| {
+        h.app.set_tool(ToolKind::TextNote);
+        h.frames(1);
+        h.click(p);
+        h.frames(2);
+        assert!(
+            h.app.tool.awaits_text(),
+            "the click at {p:?} waits for text"
+        );
+    };
+    // Enter: a new line; Ctrl+Enter: one create_text_note with both lines.
+    start(&mut h, a);
+    h.type_text("Kitchen", 0.05);
+    h.key(Key::Enter);
+    h.type_text("12 m2 fe", 0.05);
+    assert_eq!(h.app.handles.note_draft(), Some("Kitchen\n12 m2 fe"));
+    assert!(notes(&h).is_empty(), "Enter never commits");
+    let depth = h.app.session.undo_depth();
+    h.key_with(Modifiers::COMMAND, Key::Enter);
+    h.frames(1);
+    assert_eq!(notes(&h), ["Kitchen\n12 m2 fe"]);
+    assert_eq!(h.app.session.undo_depth(), depth + 1, "one journal entry");
+    // A click outside places it (and is no new pick).
+    start(&mut h, b);
+    h.type_text("Bath", 0.05);
+    h.click(c);
+    h.frames(2);
+    assert_eq!(notes(&h).len(), 2);
+    assert!(!h.app.tool.awaits_text(), "the click outside is no pick");
+    // Esc: the note is dropped, nothing in the journal; the tool stays.
+    // (Not at `c` again: two clicks there read as a double-click.)
+    let d = h.screen(Point3::new(-1500.0, -1500.0, 0.0));
+    start(&mut h, d);
+    h.type_text("draft", 0.05);
+    let depth = h.app.session.undo_depth();
+    h.key(Key::Escape);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_depth(), depth);
+    assert_eq!(notes(&h).len(), 2);
+    assert_eq!(
+        h.app.tool.kind,
+        ToolKind::TextNote,
+        "the first Esc keeps the tool"
+    );
+    h.key(Key::Escape);
+    h.frames(1);
+    assert_eq!(
+        h.app.tool.kind,
+        ToolKind::Select,
+        "the second Esc leaves it"
     );
 }
 
@@ -3048,4 +3126,130 @@ fn ux_riser_end_grip_moves_along_the_riser() {
         "plumb: {top:?}"
     );
     assert!((top.z - 3000.0).abs() < 50.0, "longer: {top:?}");
+}
+
+/// Library panel click (ADR 0013 §12): the first click loads the family
+/// (one step) and arms the Component tool with its type, placing nothing
+/// yet; a later click reuses the project's family without loading again,
+/// and a type chip arms that type.
+#[test]
+#[ignore]
+fn ux_library_click_loads_then_places() {
+    use crate::tools::ToolKind;
+    let mut h = Harness::new("libplace");
+    let id = "standard/doors/basic_door";
+    let instances = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter(|e| e.as_family_instance().is_some())
+            .count()
+    };
+    let families = |h: &Harness| {
+        h.app
+            .doc()
+            .elements()
+            .filter(|e| e.as_family().is_some())
+            .count()
+    };
+    h.app.place_from_library(id, None);
+    h.frames(1);
+    assert_eq!(h.app.session.undo_name(), Some("load_family"));
+    assert_eq!(h.app.tool.kind, ToolKind::FamilyPlace);
+    let t = h.app.tool.opts.family_type.expect("armed with a type");
+    assert!(h
+        .app
+        .doc()
+        .get(t)
+        .is_some_and(|e| e.as_family_type().is_some()));
+    assert_eq!(instances(&h), 0, "arming places nothing");
+    h.app.set_tool(ToolKind::Select);
+    let before = families(&h);
+    h.app.place_from_library(id, None);
+    h.frames(1);
+    assert_eq!(families(&h), before, "the project's family is reused");
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("load_family"),
+        "no new step"
+    );
+    assert_eq!(h.app.tool.kind, ToolKind::FamilyPlace);
+    assert_eq!(h.app.tool.opts.family_type, Some(t));
+}
+
+/// Library *Update available* (ADR 0013 §12): a user-library Basic Door
+/// with a higher `version` overrides the bundled one; with the bundled
+/// version in the project the row shows the badge, arming the Component
+/// tool never reloads,
+/// and only the badge's reload brings the library version in.
+#[test]
+#[ignore]
+fn ux_library_update_available_reloads_only_on_click() {
+    let mut h = Harness::new("libupdate");
+    let mut v: serde_json::Value =
+        serde_json::from_str(ferro_core::model::family::BASIC_DOOR_FFA).expect("door ffa");
+    let bundled = v["family"]["version"].as_u64().expect("version");
+    v["family"]["version"] = json!(bundled + 1);
+    let dir = h.home.join("families/standard/doors");
+    std::fs::create_dir_all(&dir).expect("user library");
+    std::fs::write(
+        dir.join("basic_door.ffa"),
+        serde_json::to_string_pretty(&v).expect("json"),
+    )
+    .expect("write");
+    h.app.library.refresh();
+    let door = |h: &mut Harness| {
+        let doc = h.app.session.doc().clone();
+        h.app
+            .library
+            .rows(&doc)
+            .into_iter()
+            .find(|f| f.name == "Basic Door")
+            .expect("door row")
+    };
+    let row = door(&mut h);
+    assert_eq!(
+        row.source,
+        ferro_io::LibrarySource::User,
+        "user overrides bundled"
+    );
+    assert_eq!(u64::from(row.version), bundled + 1);
+    assert!(row.project_version.is_none() && !row.update_available);
+    let pkg =
+        serde_json::to_value(ferro_core::model::family::basic_door().expect("door")).expect("json");
+    assert!(h.run("load_family", json!({ "family": pkg })));
+    let row = door(&mut h);
+    assert_eq!(row.project_version.map(u64::from), Some(bundled));
+    assert!(row.update_available, "the badge shows");
+    super::drawn::enable(&h.ctx);
+    super::dock::open_panel(&mut h.app, super::dock::DockPanel::Library);
+    h.app.library.query = "door".into();
+    h.frames(3);
+    let badge = format!("library_update:{}", row.id);
+    assert!(
+        super::drawn::rect_of(&h.ctx, &badge).is_some(),
+        "badge drawn"
+    );
+    assert!(h.run(
+        "create_wall",
+        json!({"start": [0, 0, 0], "end": [6000, 0, 0], "height": 3000})
+    ));
+    h.app.place_from_library(&row.id, None);
+    h.frames(1);
+    assert_eq!(
+        h.app.session.undo_name(),
+        Some("create_wall"),
+        "arming adds no step"
+    );
+    assert!(door(&mut h).update_available, "placing never reloads");
+    h.app.set_tool(crate::tools::ToolKind::Select);
+    assert!(h.app.load_library_family(&row.id));
+    let row = door(&mut h);
+    assert_eq!(row.project_version.map(u64::from), Some(bundled + 1));
+    assert!(!row.update_available);
+    h.frames(2);
+    assert!(
+        super::drawn::rect_of(&h.ctx, &badge).is_none(),
+        "badge gone"
+    );
 }

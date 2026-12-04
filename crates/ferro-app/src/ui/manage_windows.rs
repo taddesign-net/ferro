@@ -113,7 +113,7 @@ pub struct LibraryItem {
 
 /// Edges of `pkg` regenerated with default values, in an isometric view
 /// fitted to the unit square.
-fn thumbnail(pkg: &FamilyPackage) -> Vec<[[f32; 2]; 2]> {
+pub(crate) fn thumbnail(pkg: &FamilyPackage) -> Vec<[[f32; 2]; 2]> {
     let Ok(fb) = ferro_core::model::family::regenerate_family(
         &pkg.family,
         &FamilyInputs::default(),

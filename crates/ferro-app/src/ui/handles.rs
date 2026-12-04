@@ -72,6 +72,17 @@ enum GripKind {
     /// The `+` of an open connector of an MEP curve: dragging it draws on
     /// from there (`<tool>.from_connector`).
     MepPlus(u32),
+    /// A text note's origin: moves the text, its leaders keep their ends
+    /// (`set_text_note`).
+    NoteMove,
+    /// The end of a text note's leader `i` (`set_text_note`).
+    NoteLeaderEnd(usize),
+    /// The right edge of a wrapped note lying in a plane: its width
+    /// (`set_text_note`).
+    NoteWidth,
+    /// A dimension's line: its offset from the witness points
+    /// (`set_dimension`).
+    DimensionLine,
 }
 
 /// How far beyond an open end its `+` glyph sits on screen, points.
@@ -118,6 +129,8 @@ pub struct HandleState {
     /// click that closed the menu), so the press does not reach the
     /// viewport.
     swallow: bool,
+    /// The text being typed in the in-place editor of a text note.
+    note: Option<String>,
 }
 
 impl HandleState {
@@ -125,12 +138,23 @@ impl HandleState {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
     }
+    /// The text typed so far in the in-place editor of a text note.
+    #[cfg(test)]
+    pub fn note_draft(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
 }
 
 /// Cancel what the edit handles are doing (a drag, the radial menu, *Add
 /// point on edge*). Returns `true` when something was cancelled: the
 /// caller then does not treat Esc as "clear the selection".
 pub fn cancel(app: &mut FerroApp) -> bool {
+    if app.tool.awaits_text() {
+        app.tool.cancel_note();
+        app.handles.note = None;
+        app.vcb.clear();
+        return true;
+    }
     let h = &mut app.handles;
     let any = h.drag.is_some() || h.menu_for.is_some() || h.add_point.is_some();
     if h.drag.is_some() {
@@ -206,6 +230,9 @@ pub fn edit_handles(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) 
             !doc.get(*id)
                 .is_some_and(ferro_core::model::work_plane::is_work_plane)
         });
+    }
+    if note_editor(app, ui, viewport_rect) {
+        return true;
     }
     let ids = handled_selection(app);
     let idle =
@@ -520,10 +547,115 @@ fn handled_selection(app: &FerroApp) -> Vec<ElementId> {
         .iter()
         .copied()
         .filter(|id| !app.scene.hidden.contains(id))
-        .filter(|id| doc.get(*id).is_some_and(|e| e.geometry().is_some()))
+        .filter(|id| {
+            doc.get(*id).is_some_and(|e| {
+                e.geometry().is_some()
+                    || matches!(e.body, ElementBody::TextNote(_) | ElementBody::Dimension(_))
+            })
+        })
         .collect();
     ids.sort();
     ids
+}
+
+/// Width of the in-place text editor (points).
+const NOTE_WIDTH: f32 = 240.0;
+
+/// The in-place editor of a text note waiting for its text (ADR 0016 §9):
+/// Enter is a new line; Ctrl / Cmd + Enter, ✓ or a click outside commits
+/// one `create_text_note`; Esc drops the note; Ctrl / Cmd + B, I, U toggle
+/// the format. `true` while it is open: the viewport does not pick.
+fn note_editor(app: &mut FerroApp, ui: &mut egui::Ui, viewport_rect: Rect) -> bool {
+    let Some(anchor) = app.tool.text_anchor() else {
+        app.handles.note = None;
+        return false;
+    };
+    let ctx = ui.ctx().clone();
+    let fresh = app.handles.note.is_none();
+    if fresh {
+        app.handles.note = Some(std::mem::take(&mut app.vcb));
+    }
+    let at = app
+        .frame_camera(viewport_rect)
+        .project(anchor)
+        .map(|q| Pos2::new(q[0], q[1]))
+        .unwrap_or(viewport_rect.center());
+    let at = (at + Vec2::new(8.0, -8.0)).clamp(
+        viewport_rect.min,
+        viewport_rect.max - Vec2::new(NOTE_WIDTH + 40.0, 60.0),
+    );
+    let (commit_key, esc) = ctx.input_mut(|i| {
+        (
+            i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter),
+            i.key_pressed(egui::Key::Escape),
+        )
+    });
+    for (key, flag) in [(egui::Key::B, 0), (egui::Key::I, 1), (egui::Key::U, 2)] {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key)) {
+            let f = app.tool.note_format_mut();
+            let v = match flag {
+                0 => &mut f.bold,
+                1 => &mut f.italic,
+                _ => &mut f.underline,
+            };
+            *v = if v.unwrap_or(false) { None } else { Some(true) };
+        }
+    }
+    let format = *app.tool.note_format_mut();
+    let id = egui::Id::unique("text_note_in_place_editor");
+    let mut ok = false;
+    let area = egui::Area::new(id.with("area"))
+        .fixed_pos(at)
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal_top(|ui| {
+                    let draft = app.handles.note.get_or_insert_with(String::new);
+                    let mut font = egui::TextStyle::Body.resolve(ui.style());
+                    font.size *= if format.bold == Some(true) { 1.05 } else { 1.0 };
+                    let edit = egui::TextEdit::multiline(draft)
+                        .id(id)
+                        .desired_rows(1)
+                        .desired_width(NOTE_WIDTH)
+                        .font(font)
+                        .hint_text("Type the text");
+                    let resp = ui.add(edit);
+                    let nothing_focused = ui.ctx().memory(|m| m.focused().is_none());
+                    if fresh || nothing_focused {
+                        resp.request_focus();
+                    }
+                    ok = ui
+                        .button("✓")
+                        .on_hover_text("Place the text (Ctrl+Enter)")
+                        .clicked();
+                });
+            });
+        });
+    let outside = ctx.input(|i| {
+        i.pointer.primary_pressed()
+            && i.pointer
+                .interact_pos()
+                .is_some_and(|p| viewport_rect.contains(p) && !area.response.rect.contains(p))
+    });
+    if esc {
+        app.tool.cancel_note();
+        app.handles.note = None;
+        app.vcb.clear();
+        return true;
+    }
+    if commit_key || ok || (outside && !fresh) {
+        let text = app.handles.note.take().unwrap_or_default();
+        if text.trim().is_empty() {
+            app.tool.cancel_note();
+        } else {
+            app.vcb = text;
+            app.apply_vcb();
+        }
+        if outside {
+            app.handles.swallow = true;
+        }
+    }
+    true
 }
 
 /// Screen and model position of the selection's top corner (of the union
@@ -826,8 +958,81 @@ fn grips_of(doc: &Document, e: &Element) -> Vec<Grip> {
             );
             v
         }
+        ElementBody::TextNote(n) => {
+            let mut v = vec![grip(GripKind::NoteMove, n.origin)];
+            v.extend(
+                n.leaders
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| grip(GripKind::NoteLeaderEnd(i), l.end)),
+            );
+            if let (Some(w), Some(x)) = (n.width, note_x(n)) {
+                v.push(grip(GripKind::NoteWidth, n.origin + x * w.mm()));
+            }
+            v
+        }
+        ElementBody::Dimension(d) => match (d.segments().first(), d.segments().last()) {
+            (Some(a), Some(b)) => vec![grip(GripKind::DimensionLine, a[0] + (b[1] - a[0]) * 0.5)],
+            _ => Vec::new(),
+        },
         _ => Vec::new(),
     }
+}
+
+/// The text direction of a note lying in a plane (`None`: camera-facing).
+fn note_x(n: &ferro_core::model::text_note::TextNote) -> Option<Vec3> {
+    match n.facing {
+        ferro_core::model::text_note::TextFacing::Plane { x_dir, .. } => {
+            x_dir.normalize().map(|u| u.as_vec())
+        }
+        _ => None,
+    }
+}
+
+/// The unit direction a positive offset moves a dimension line: the plane
+/// normal × the measured direction (as `Dimension::segments`).
+fn dimension_side(d: &ferro_core::model::dimension::Dimension) -> Option<Vec3> {
+    let p = d.points();
+    let n = d.unit_normal()?;
+    let raw = match (d.kind, d.direction) {
+        (ferro_core::model::dimension::DimensionKind::Linear, Some(v)) => v,
+        _ => *p.last()? - *p.first()?,
+    };
+    let a = (raw - n * raw.dot(n)).normalize()?.as_vec();
+    Some(n.cross(a))
+}
+
+/// A text note's command after its grip `k` moved to `to`.
+fn note_moved(
+    id: ElementId,
+    n: &ferro_core::model::text_note::TextNote,
+    k: GripKind,
+    to: Point3,
+) -> Option<AnyCommand> {
+    let mut args = serde_json::json!({ "text_note": id });
+    match k {
+        GripKind::NoteMove => args["origin"] = serde_json::json!(to),
+        GripKind::NoteLeaderEnd(i) => {
+            let mut leaders = n.leaders.clone();
+            leaders.get_mut(i)?.end = to;
+            args["leaders"] = serde_json::to_value(leaders).ok()?;
+        }
+        GripKind::NoteWidth => {
+            let w = (to - n.origin).dot(note_x(n)?);
+            if w <= SHORT_CURVE_TOL {
+                return None;
+            }
+            args["width"] = serde_json::json!(w);
+        }
+        _ => return None,
+    }
+    AnyCommand::from_tool("set_text_note", &args).ok()
+}
+
+/// A dimension's offset after its line grip moved by `delta`, mm.
+fn dimension_offset(d: &ferro_core::model::dimension::Dimension, delta: Vec3) -> Option<f64> {
+    let t = delta.dot(dimension_side(d)?);
+    (t.abs() > VERTEX_TOL).then(|| d.offset.mm() + t)
 }
 
 /// Tooltip of a grip.
@@ -841,6 +1046,10 @@ fn grip_tip(k: GripKind) -> &'static str {
         GripKind::CurvePoint(_) => "Drag the model line's point (snaps)",
         GripKind::MepEnd { .. } => "Drag the end (snaps; connected fittings follow)",
         GripKind::MepPlus(_) => "Drag to draw on from this open end",
+        GripKind::NoteMove => "Drag to move the text (leaders keep their ends)",
+        GripKind::NoteLeaderEnd(_) => "Drag the leader's end (snaps)",
+        GripKind::NoteWidth => "Drag to change the text width",
+        GripKind::DimensionLine => "Drag to move the dimension line",
     }
 }
 
@@ -1050,6 +1259,12 @@ fn drag_command(doc: &Document, d: &Drag) -> Option<AnyCommand> {
         (ElementBody::ModelCurve(m), GripKind::CurvePoint(i)) if moved => {
             curve_point_moved(e.id, m, i, d.current).map(|(c, _)| c.into())
         }
+        (ElementBody::TextNote(n), k) if moved => note_moved(e.id, n, k, d.current),
+        (ElementBody::Dimension(dim), GripKind::DimensionLine) => {
+            let offset = dimension_offset(dim, delta)?;
+            let args = serde_json::json!({"dimension": e.id, "offset": offset});
+            AnyCommand::from_tool("set_dimension", &args).ok()
+        }
         (ElementBody::Form(_), GripKind::ShapeFace(face)) => {
             let n = shape_normal(doc, &d.grip)?;
             let t = delta.dot(n);
@@ -1243,6 +1458,26 @@ fn preview_segments(doc: &Document, d: &Drag) -> Vec<(Point3, Point3)> {
                 })
                 .unwrap_or_default()
         }
+        (ElementBody::TextNote(n), GripKind::NoteMove) => {
+            let mut v = vec![(d.grip.at, d.current)];
+            v.extend(n.leaders.iter().map(|l| (d.current, l.end)));
+            v
+        }
+        (ElementBody::TextNote(n), GripKind::NoteLeaderEnd(_) | GripKind::NoteWidth) => {
+            vec![(n.origin, d.current)]
+        }
+        (ElementBody::Dimension(dim), GripKind::DimensionLine) => {
+            let shift = dimension_side(dim).map_or(Vec3::ZERO, |s| s * delta.dot(s));
+            let segs: Vec<[Point3; 2]> = dim
+                .segments()
+                .iter()
+                .map(|s| [s[0] + shift, s[1] + shift])
+                .collect();
+            let ends = segs.iter().map(|s| s[0]).chain(segs.last().map(|s| s[1]));
+            let mut v: Vec<(Point3, Point3)> = segs.iter().map(|s| (s[0], s[1])).collect();
+            v.extend(dim.points().into_iter().zip(ends));
+            v
+        }
         (ElementBody::Form(f), GripKind::ShapeFace(face)) => {
             let (Some(n), Some(t)) = (shape_normal(doc, &d.grip), outward(doc, d)) else {
                 return Vec::new();
@@ -1327,7 +1562,9 @@ fn paint_grip(
         GripKind::WallEnd { .. }
         | GripKind::FloorVertex(_)
         | GripKind::CurvePoint(_)
-        | GripKind::MepEnd { .. } => {
+        | GripKind::MepEnd { .. }
+        | GripKind::NoteLeaderEnd(_)
+        | GripKind::DimensionLine => {
             let r = Rect::from_center_size(c, Vec2::splat((GRIP + grow) * 2.0));
             painter.rect_filled(r, 1.0, fill);
             painter.rect_stroke(r, 1.0, outline, egui::StrokeKind::Outside);
@@ -1340,12 +1577,12 @@ fn paint_grip(
             painter.line_segment([c - Vec2::new(4.0, 0.0), c + Vec2::new(4.0, 0.0)], w);
             painter.line_segment([c - Vec2::new(0.0, 4.0), c + Vec2::new(0.0, 4.0)], w);
         }
-        GripKind::FloorEdge(_) => {
+        GripKind::FloorEdge(_) | GripKind::NoteWidth => {
             let r = 3.5 + grow;
             painter.circle_filled(c, r, Color32::WHITE);
             painter.circle_stroke(c, r, Stroke::new(1.5, fill));
         }
-        GripKind::WallMove => {
+        GripKind::WallMove | GripKind::NoteMove => {
             let r = 9.0 + grow;
             painter.circle_filled(c, r, fill);
             painter.circle_stroke(c, r, outline);
@@ -1872,6 +2109,139 @@ mod tests {
         ));
         assert!(drag_command(s.doc(), &drag(g[0].at)).is_none());
         assert!(drag_command(s.doc(), &drag(g[1].at)).is_none());
+    }
+
+    fn session() -> ferro_core::Session {
+        ferro_core::Session::new(
+            Document::new("t"),
+            Box::new(ferro_core::ops::SequentialIds::new(1)),
+        )
+    }
+
+    fn exec(s: &mut ferro_core::Session, c: AnyCommand) -> serde_json::Value {
+        s.execute(c, &ferro_core::ops::ExecContext::user())
+            .expect("runs")
+            .output
+    }
+
+    fn make(s: &mut ferro_core::Session, tool: &str, args: serde_json::Value) -> ElementId {
+        let o = exec(s, AnyCommand::from_tool(tool, &args).expect("args"));
+        serde_json::from_value(o["element"].clone()).expect("element")
+    }
+
+    fn dragged(grip: Grip, current: Point3) -> Drag {
+        Drag {
+            grip,
+            current,
+            scene: None,
+            ends_add_point: false,
+            from: None,
+            snapped: None,
+        }
+    }
+
+    fn xyz(x: f64, y: f64, z: f64) -> serde_json::Value {
+        serde_json::json!({"x": x, "y": y, "z": z})
+    }
+
+    #[test]
+    fn text_note_grips() {
+        let mut s = session();
+        let note = make(
+            &mut s,
+            "create_text_note",
+            serde_json::json!({
+                "content": "Hello", "scope": "model", "origin": xyz(1000.0, 1000.0, 0.0),
+                "facing": {"kind": "plane", "x_dir": xyz(1.0, 0.0, 0.0), "up": xyz(0.0, 1.0, 0.0)},
+                "width": 2000, "leaders": [{"end": xyz(0.0, 0.0, 0.0)}],
+            }),
+        );
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        let kinds: Vec<GripKind> = g.iter().map(|g| g.kind).collect();
+        assert!(matches!(
+            kinds[..],
+            [
+                GripKind::NoteMove,
+                GripKind::NoteLeaderEnd(0),
+                GripKind::NoteWidth
+            ]
+        ));
+        assert!(
+            g[2].at.is_almost_equal(Point3::new(3000.0, 1000.0, 0.0)),
+            "right edge"
+        );
+        let n = |s: &ferro_core::Session| match &s.doc().get(note).expect("note").body {
+            ElementBody::TextNote(n) => n.clone(),
+            _ => panic!("not a note"),
+        };
+        // Move: the origin moves, the leader keeps its end.
+        let c = drag_command(s.doc(), &dragged(g[0], Point3::new(1500.0, 2000.0, 0.0)));
+        exec(&mut s, c.expect("set_text_note"));
+        assert!(n(&s)
+            .origin
+            .is_almost_equal(Point3::new(1500.0, 2000.0, 0.0)));
+        assert!(n(&s).leaders[0].end.is_almost_equal(Point3::ORIGIN));
+        // Leader end.
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        let c = drag_command(s.doc(), &dragged(g[1], Point3::new(-500.0, 300.0, 0.0)));
+        exec(&mut s, c.expect("set_text_note"));
+        assert!(n(&s).leaders[0]
+            .end
+            .is_almost_equal(Point3::new(-500.0, 300.0, 0.0)));
+        // Width: along the text direction; zero or negative is no command.
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        let c = drag_command(s.doc(), &dragged(g[2], Point3::new(2700.0, 2600.0, 0.0)));
+        exec(&mut s, c.expect("set_text_note"));
+        assert!(tol::eq_len(n(&s).width.expect("width").mm(), 1200.0));
+        let g = grips_of(s.doc(), s.doc().get(note).expect("note"));
+        assert!(drag_command(s.doc(), &dragged(g[2], Point3::new(1000.0, 2000.0, 0.0))).is_none());
+        // No move, no command; a camera-facing note has no width grip.
+        assert!(drag_command(s.doc(), &dragged(g[0], g[0].at)).is_none());
+        let cam = make(
+            &mut s,
+            "create_text_note",
+            serde_json::json!({"content": "A", "scope": "model", "origin": xyz(0.0, 0.0, 0.0), "width": 1000}),
+        );
+        assert_eq!(grips_of(s.doc(), s.doc().get(cam).expect("note")).len(), 1);
+    }
+
+    #[test]
+    fn dimension_grips() {
+        let mut s = session();
+        let dim = make(
+            &mut s,
+            "create_dimension",
+            serde_json::json!({
+                "references": [{"kind": "point", "at": xyz(0.0, 0.0, 0.0)}, {"kind": "point", "at": xyz(4000.0, 0.0, 0.0)}],
+                "scope": "model", "offset": 500,
+            }),
+        );
+        let g = grips_of(s.doc(), s.doc().get(dim).expect("dim"));
+        assert_eq!(g.len(), 1);
+        assert!(matches!(g[0].kind, GripKind::DimensionLine));
+        let off = |s: &ferro_core::Session| match &s.doc().get(dim).expect("dim").body {
+            ElementBody::Dimension(d) => d.offset.mm(),
+            _ => panic!("not a dimension"),
+        };
+        let line_y = g[0].at.y;
+        assert!(tol::eq_len(line_y.abs(), 500.0), "{line_y}");
+        // Dragging the line 700 mm further out (and along it) sets the offset.
+        let out = Point3::new(g[0].at.x + 900.0, line_y + line_y.signum() * 700.0, 0.0);
+        let d = dragged(g[0], out);
+        assert_eq!(preview_segments(s.doc(), &d).len(), 3, "line + 2 witnesses");
+        let c = drag_command(s.doc(), &d).expect("set_dimension");
+        exec(&mut s, c);
+        assert!(tol::eq_len(off(&s), 1200.0), "{}", off(&s));
+        // Back across the witness points: a negative offset.
+        let g = grips_of(s.doc(), s.doc().get(dim).expect("dim"));
+        let to = Point3::new(g[0].at.x, -line_y.signum() * 300.0, 0.0);
+        let c = drag_command(s.doc(), &dragged(g[0], to)).expect("set_dimension");
+        exec(&mut s, c);
+        assert!(tol::eq_len(off(&s), -300.0), "{}", off(&s));
+        // Along the line only: no command.
+        let g = grips_of(s.doc(), s.doc().get(dim).expect("dim"));
+        let along = g[0].at + Vec3::new(1000.0, 0.0, 0.0);
+        assert!(drag_command(s.doc(), &dragged(g[0], along)).is_none());
     }
 
     #[test]

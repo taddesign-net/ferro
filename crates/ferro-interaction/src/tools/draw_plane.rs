@@ -18,7 +18,7 @@ pub struct DrawPlane {
 }
 
 impl DrawPlane {
-    pub(super) fn horizontal(z: f64, level: Option<ElementId>) -> Self {
+    pub fn horizontal(z: f64, level: Option<ElementId>) -> Self {
         DrawPlane {
             origin: Point3::new(0.0, 0.0, z),
             u: Vec3::X,
@@ -29,7 +29,7 @@ impl DrawPlane {
         }
     }
 
-    pub(super) fn on_face(p: Point3, n: UnitVec3, face: Option<(ElementId, FaceId)>) -> Self {
+    pub fn on_face(p: Point3, n: UnitVec3, face: Option<(ElementId, FaceId)>) -> Self {
         // u: world X projected into the plane (world Y for faces facing X).
         let a = if n.as_vec().x.abs() > 0.9 {
             Vec3::Y
@@ -55,7 +55,7 @@ impl DrawPlane {
     /// The plane with u along `frame`'s red laid into it (v = n × u), when
     /// red is more than `ANGLE_TOL` off the normal; unchanged otherwise or
     /// without a frame.
-    pub(super) fn aligned(mut self, frame: Option<&ferro_core::geom::Plane>) -> Self {
+    pub fn aligned(mut self, frame: Option<&ferro_core::geom::Plane>) -> Self {
         let Some(f) = frame else { return self };
         let (n, red) = (self.n.as_vec(), f.x_axis().as_vec());
         let laid = red - n * red.dot(n);
@@ -78,23 +78,23 @@ impl DrawPlane {
         self.n.as_vec().z.abs() > 1.0 - 1e-9
     }
 
-    pub(super) fn local(&self, p: Point3) -> (f64, f64) {
+    pub fn local(&self, p: Point3) -> (f64, f64) {
         let d = p - self.origin;
         (d.dot(self.u), d.dot(self.v))
     }
 
-    pub(super) fn at(&self, a: f64, b: f64) -> Point3 {
+    pub fn at(&self, a: f64, b: f64) -> Point3 {
         self.origin + self.u * a + self.v * b
     }
 
-    pub(super) fn project(&self, p: Point3) -> Point3 {
+    pub fn project(&self, p: Point3) -> Point3 {
         let d = p - self.origin;
         p - self.n.as_vec() * d.dot(self.n.as_vec())
     }
 }
 
 /// Closest distance from `p` to the polygon boundary (2D in `plane`).
-pub(super) fn distance_to_boundary(plane: &DrawPlane, p: Point3, boundary: &[Point3]) -> f64 {
+pub fn distance_to_boundary(plane: &DrawPlane, p: Point3, boundary: &[Point3]) -> f64 {
     let (px, py) = plane.local(p);
     let q = Point2::new(px, py);
     let n = boundary.len();

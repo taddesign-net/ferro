@@ -699,6 +699,17 @@ impl ScriptRun {
                 s.clone(),
                 self.invoked.clone().unwrap_or_default(),
             ),
+            Check::AnnotationText(s) => {
+                let texts: Vec<String> = ferro_scene::annotation::annotation_records(app.doc())
+                    .into_iter()
+                    .flat_map(|r| r.texts.into_iter().flat_map(|t| t.lines))
+                    .collect();
+                if texts.iter().any(|t| t == s) {
+                    Ok(format!("annotation_text = {s}"))
+                } else {
+                    Err(format!("annotation_text: no {s:?} in {texts:?}"))
+                }
+            }
             Check::NoPanic => {
                 let now = crate::report::pending_crashes().len();
                 if now > self.crashes_at_start {

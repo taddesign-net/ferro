@@ -61,7 +61,7 @@ pub static WORK_PLANE: [DrawingMethod; 4] =
     ];
 
 /// The host the picks of method `key` give, once they are complete.
-pub(super) fn host(key: &str, i: &MethodInput) -> Option<WorkPlaneHostArgs> {
+pub fn host(key: &str, i: &MethodInput) -> Option<WorkPlaneHostArgs> {
     match key {
         "work_plane.level" => level(i).ok(),
         "work_plane.reference_plane" => reference_plane(i).ok(),
@@ -136,7 +136,7 @@ fn set(i: &MethodInput, host: WorkPlaneHostArgs) -> Built {
 /// The first work plane without an offset that `host` would make: the
 /// same level, reference plane or face; for three points a free plane
 /// through them.
-pub(super) fn matching(doc: &Document, host: &WorkPlaneHostArgs) -> Option<ElementId> {
+pub fn matching(doc: &Document, host: &WorkPlaneHostArgs) -> Option<ElementId> {
     let through = match host {
         WorkPlaneHostArgs::Points([a, b, c]) => Plane::from_three_points(*a, *b, *c).ok(),
         _ => None,

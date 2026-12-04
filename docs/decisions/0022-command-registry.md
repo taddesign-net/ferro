@@ -1,6 +1,7 @@
 # 0022. Command registry
 
 - **Status:** Accepted (2026-11-24, owner asked for it; review at wave build)
+- **Amended by:** ADR 0038 §6 (`Run::ToolMethod(ToolKind, key)` replaces `tools::entry_method`, HQ #25; three `ELSEWHERE` rows for the interaction MCP tools)
 - **Date:** 2026-11-24
 - **Affects:** D-91 (this ADR), ADR 0010 §3 (Ribbon), §4 (Tool Strip) and its
   amendment §6 (Options Bar, type-to-search), ADR 0009 (plugin commands),

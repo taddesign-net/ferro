@@ -50,8 +50,9 @@ skeleton only, **planned** nothing yet.
 | Stair | [stair](stair.md) | drawing-tools | ST | partial |
 | Railing | [railing](railing.md) | drawing-tools | RA | partial |
 | Room | [room](room.md) | drawing-tools | RM | partial |
-| Text | [text-note](text-note.md) | drawing-tools | TX | partial |
+| Text | [text-note](text-note.md) | drawing-tools | TX | methods 1–4 |
 | Dimension | [dimension](dimension.md) | drawing-tools | DM | partial |
+| Tag | [tag](tag.md) | drawing-tools | TG | partial |
 | Pipe / Flex Pipe | [pipe](pipe.md) | drawing-tools | PI / FP | partial |
 | Duct / Flex Duct | [duct](duct.md) | drawing-tools | DT / FD | partial |
 | Cable Tray | [cable-tray](cable-tray.md) | drawing-tools | CT | partial |
