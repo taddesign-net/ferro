@@ -1,0 +1,14 @@
+[
+  {"id": "l1", "tool": "create_level", "args": {"name": "Ground", "elevation": 0}},
+  {"id": "w1", "tool": "create_wall", "args": {"start": [0, 0], "end": [6000, 0], "level": {"$ref": "l1.result.element"}}},
+  {"id": "v1", "tool": "create_view", "args": {"name": "Plan", "view_type": "plan_view", "level": {"$ref": "l1.result.element"}}},
+  {"tool": "create_text_note", "args": {"content": "kept", "scope": {"view": {"$ref": "v1.result.element"}}, "origin": [0, 1000, 0]}},
+  {"tool": "create_dimension", "args": {"kind": "aligned", "scope": {"view": {"$ref": "v1.result.element"}}, "start": [0, -1000, 0], "end": [6000, -1000, 0]}},
+  {"tool": "create_annotation_tag", "args": {"tagged": {"$ref": "w1.result.element"}, "scope": {"view": {"$ref": "v1.result.element"}}, "head": [3000, 500, 0], "leader": true, "end": [3000, 500.02, 0]}},
+  {"tool": "create_text_note", "args": {"content": "   ", "scope": {"view": {"$ref": "v1.result.element"}}, "origin": [0, 0, 0]}},
+  {"tool": "create_dimension", "args": {"kind": "aligned", "scope": {"view": {"$ref": "v1.result.element"}}, "start": [1000, 1000, 0], "end": [1000, 1000, 0]}},
+  {"tool": "create_dimension", "args": {"kind": "angular", "scope": {"view": {"$ref": "v1.result.element"}}, "references": [{"kind": "point", "at": [0, 0, 0]}, {"kind": "point", "at": [1000, 0, 0]}, {"kind": "point", "at": [2000, 0, 0]}]}},
+  {"tool": "create_annotation_tag", "args": {"tagged": {"$ref": "w1.result.element"}, "scope": {"view": {"$ref": "v1.result.element"}}, "head": [3000, 500, 0], "leader": true, "end": [3000, 500.005, 0]}},
+  {"tool": "create_annotation_tag", "args": {"tagged": {"$ref": "l1.result.element"}, "scope": {"view": {"$ref": "v1.result.element"}}, "head": [0, 0, 0]}},
+  {"tool": "create_text_note", "args": {"content": "too far", "scope": "model", "origin": [1e12, 0, 0]}}
+]
