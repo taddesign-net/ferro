@@ -251,6 +251,7 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `CameraTools::previous` — Previous view: put `cam` back in the view before the last change
 - struct `FrameCamera` — Camera snapshot for one frame: projection and picking in a viewport rect.
 - fn `FrameCamera::new`
+- fn `FrameCamera::projection` — This frame's view as a [`Projection`] (ADR 0038 §3.1); `None` for a
 - fn `FrameCamera::ray` — Picking ray through a screen position (egui points), in `f64` from
 - fn `FrameCamera::mm_per_point` — Model length (mm) one screen point spans at `p`, measured across
 - fn `FrameCamera::toward_eye` — Unit direction from `p` towards the eye (in parallel projection,
@@ -3662,6 +3663,7 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - fn `Interaction::tool` — The running tool.
 - fn `Interaction::hover` — The snap under the pointer after the locks, as the last
 - fn `Interaction::locks` — The direction locks that hold.
+- fn `Interaction::locks_mut` — Interim host bridge (step 3): the direction locks, for the host's
 - fn `Interaction::set_snap_inputs` — The host's level, axis frame and hidden elements for snapping.
 - fn `Interaction::press_snap` — The snap of a press at `pointer` (a drag's first pick): no anchor,
 - fn `Interaction::selection` — The selected elements.

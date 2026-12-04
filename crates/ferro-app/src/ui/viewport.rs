@@ -17,8 +17,11 @@ use eframe::egui::{self, Color32, Key, PointerButton, Pos2, Rect, Sense, Vec2};
 use eframe::wgpu;
 use ferro_core::algo::Mesh;
 use ferro_core::model::Document;
+use ferro_core::AnyCommand;
 use ferro_core::{ElementId, Point3, Vec3};
-use ferro_snap::{snap, Projector, SnapKind, SnapResult, SnapScene, SnapSettings};
+use ferro_interaction::pointer::{Hover, Modifiers, Pointer, SnapInputs};
+use ferro_interaction::Input;
+use ferro_snap::{Projector, SnapKind, SnapResult, SnapScene};
 use std::collections::HashMap;
 
 /// Ghost faces of a transform tool's result (accent, translucent).
@@ -318,8 +321,6 @@ impl FerroApp {
         let grip_busy = super::section_grip::section_grip(self, ui, rect, handles_busy);
         let primary_free = !handles_busy && !grip_busy && !camera_busy;
 
-        // Snapping against the committed document (excluding moved elements).
-        let mut moving: Vec<ElementId> = self.interaction.tool().moving().to_vec();
         let mut hidden = self.hidden_elements();
         let phased = self.phase_display();
         hidden.extend(phased.hidden.iter().copied());
@@ -351,9 +352,6 @@ impl FerroApp {
             self.interaction.selection(),
             self.show_voids,
         ));
-        moving.extend(hidden.iter().copied());
-        moving.sort();
-        moving.dedup();
         self.interaction
             .selection_mut()
             .retain(|id| !hidden.contains(id));
@@ -365,138 +363,48 @@ impl FerroApp {
             std::collections::HashSet::new()
         };
         self.scene.hidden = hidden;
-        let rebuild = match &self.snap_scene {
-            Some((d, m, _)) => !scene::same_doc(d, self.doc()) || *m != moving,
-            None => true,
-        };
-        if rebuild {
-            self.snap_scene = Some((
-                self.doc().clone(),
-                moving.clone(),
-                SnapScene::from_document(self.doc(), &moving),
-            ));
-        }
         let hover = resp.hover_pos().or_else(|| {
             ctx.input(|i| i.pointer.latest_pos())
                 .filter(|p| rect.contains(*p))
         });
         let level = self.level_info();
         let axes = self.axis_frame();
+        let modifiers = ctx.input(|i| Modifiers {
+            shift: i.modifiers.shift,
+            ctrl: i.modifiers.ctrl || i.modifiers.mac_cmd,
+            alt: i.modifiers.alt,
+        });
+        let projection = fc.projection();
+        let pointer_at = |p: Pos2| {
+            projection.map(|projection| Pointer {
+                cursor: [p.x, p.y],
+                projection,
+                modifiers,
+            })
+        };
+        // `Interaction` snaps (ADR 0038 §5), skipping the tool's moving
+        // elements and what the view hides.
+        let mut hidden_ids: Vec<ElementId> = self.scene.hidden.iter().copied().collect();
+        hidden_ids.sort();
+        self.interaction.set_snap_inputs(SnapInputs {
+            level,
+            frame: axes,
+            hidden: hidden_ids,
+        });
         let mut snap_res = None;
         let mut ray = fc.ray([rect.center().x, rect.center().y]);
-        let mut near_first = None;
-        if let Some(p) = hover {
-            ray = fc.ray([p.x, p.y]);
-            let settings = SnapSettings {
-                ground_z: level.map(|l| l.1).unwrap_or(0.0),
-                reference: self.ref_dir,
-                frame: axes,
-                ..Default::default()
-            };
-            if let Some((_, _, sc)) = &self.snap_scene {
-                snap_res = snap(
-                    sc,
-                    &ray,
-                    [p.x, p.y],
-                    &fc,
-                    self.interaction.tool().anchor(),
-                    &settings,
-                );
+        let (mut near_first, mut connector, mut under_raw) = (None, None, None);
+        let mut preview = None;
+        if let Some(pointer) = hover.and_then(pointer_at) {
+            let (h, ghost) = self.send_pointer(pointer);
+            preview = ghost;
+            if let Some(h) = h {
+                ray = h.ray;
+                snap_res = h.snap;
+                near_first = h.near_first_px;
+                connector = h.connector;
+                under_raw = h.under;
             }
-            if let Some(d) = snap_res.and_then(|s| s.edge_dir) {
-                self.ref_dir = Some(d);
-            }
-            // Inference locking: Shift keeps the axis currently inferred;
-            // arrow keys force one.
-            let shift = ctx.input(|i| i.modifiers.shift);
-            let on_form = snap_res
-                .and_then(|s| s.element)
-                .is_some_and(|e| self.doc().get(e).is_some_and(|x| x.as_form().is_some()));
-            self.interaction.tool_mut().hold_shift(
-                shift && self.shift_lock.is_none(),
-                snap_res,
-                on_form,
-            );
-            if shift
-                && self.interaction.tool().anchor().is_some()
-                && self.interaction.tool().shift_face().is_none()
-            {
-                if self.shift_lock.is_none() {
-                    if let (Some(s), Some(a)) = (snap_res, self.interaction.tool().anchor()) {
-                        let lockable = matches!(
-                            s.kind,
-                            SnapKind::OnAxis(_) | SnapKind::Parallel | SnapKind::Perpendicular
-                        );
-                        if let (true, Some(d)) = (lockable, (s.point - a).normalize()) {
-                            self.shift_lock = Some((s.kind, d.as_vec()));
-                        }
-                    }
-                }
-            } else {
-                self.shift_lock = None;
-            }
-            let arrow = self
-                .axis_lock
-                .map(|axis| (SnapKind::OnAxis(axis), axis.dir_in(axes.as_ref()).as_vec()));
-            let edge = match (self.edge_lock, self.ref_dir) {
-                (Some(SnapKind::Parallel), Some(r)) => Some((SnapKind::Parallel, r.as_vec())),
-                (Some(SnapKind::Perpendicular), Some(r)) => {
-                    let blue = ferro_snap::Axis::Z.dir_in(axes.as_ref()).as_vec();
-                    let p = blue.cross(r.as_vec());
-                    let p = if p.length() > 1e-9 {
-                        p
-                    } else {
-                        ferro_snap::Axis::X.dir_in(axes.as_ref()).as_vec()
-                    };
-                    Some((SnapKind::Perpendicular, p))
-                }
-                _ => None,
-            };
-            if let (Some((kind, d)), Some(anchor)) = (
-                arrow.or(edge).or(self.shift_lock),
-                self.interaction.tool().anchor(),
-            ) {
-                // Closest point on the locked line to the cursor ray; a
-                // snapped point is projected onto the line instead.
-                let point = match snap_res.filter(|s| {
-                    !matches!(
-                        s.kind,
-                        SnapKind::Ground
-                            | SnapKind::OnFace
-                            | SnapKind::OnAxis(_)
-                            | SnapKind::Parallel
-                            | SnapKind::Perpendicular
-                    )
-                }) {
-                    Some(s) => anchor + d * (s.point - anchor).dot(d),
-                    None => {
-                        let r = ray.dir.as_vec();
-                        let w = ray.origin - anchor;
-                        let (dr, rr, dw, rw) = (d.dot(r), r.dot(r), d.dot(w), r.dot(w));
-                        let den = rr - dr * dr;
-                        let t = if den.abs() < 1e-9 {
-                            0.0
-                        } else {
-                            (rr * dw - dr * rw) / den
-                        };
-                        anchor + d * t
-                    }
-                };
-                snap_res = Some(SnapResult {
-                    point,
-                    kind,
-                    element: None,
-                    face: None,
-                    normal: None,
-                    edge_dir: None,
-                });
-            }
-            near_first = self
-                .interaction
-                .tool()
-                .polygon_first()
-                .and_then(|f| fc.project(f))
-                .map(|s| ((s[0] - p.x).powi(2) + (s[1] - p.y).powi(2)).sqrt());
         }
         // Datums and annotation are drawn on top and have no mesh: under
         // the cursor, the Select tool picks them before the model.
@@ -512,25 +420,10 @@ impl FerroApp {
                     normal: None,
                     edge_dir: None,
                 });
-            }
-        }
-        // While editing, faces, edges and elements of anything but the
-        // edited element (or the type's instances) are not picked; their
-        // points still snap.
-        let under_raw = snap_res.and_then(|s| s.element);
-        if self.interaction.editing().is_some() {
-            if let Some(s) = snap_res.as_mut() {
-                if s.element
-                    .is_some_and(|e| !super::type_edit::editable(self, e))
-                {
-                    s.element = None;
-                    s.face = None;
-                    s.normal = None;
-                }
+                under_raw = Some(e);
             }
         }
         self.last_snap = snap_res;
-        let connector = self.connector_snap(hover, &fc, ray);
 
         // View Cube *Orient to a Plane*: this click picks the plane, not
         // the tool.
@@ -674,23 +567,10 @@ impl FerroApp {
             // The element is a Form now, with its own faces: snap again so
             // this same click lands on the face (drawing on it) instead of
             // the plane under the old wall / floor.
-            if let Some(p) = hover {
-                let sc = SnapScene::from_document(self.doc(), &moving);
-                let settings = SnapSettings {
-                    ground_z: level.map(|l| l.1).unwrap_or(0.0),
-                    reference: self.ref_dir,
-                    frame: axes,
-                    ..Default::default()
-                };
-                snap_res = snap(
-                    &sc,
-                    &ray,
-                    [p.x, p.y],
-                    &fc,
-                    self.interaction.tool().anchor(),
-                    &settings,
-                );
-                self.snap_scene = Some((self.doc().clone(), moving.clone(), sc));
+            if let Some(pointer) = hover.and_then(pointer_at) {
+                let (h, ghost) = self.send_pointer(pointer);
+                preview = ghost;
+                snap_res = h.and_then(|h| h.snap);
                 self.last_snap = snap_res;
             }
         }
@@ -708,27 +588,14 @@ impl FerroApp {
                 if !self.interaction.tool().is_active()
                     && !self.interaction.tool().awaiting_confirm()
                 {
-                    if let (Some(o), Some((_, _, sc))) =
-                        (ctx.input(|i| i.pointer.press_origin()), &self.snap_scene)
+                    if let Some(pointer) =
+                        ctx.input(|i| i.pointer.press_origin()).and_then(pointer_at)
                     {
-                        ray = fc.ray([o.x, o.y]);
-                        let settings = SnapSettings {
-                            ground_z: level.map(|l| l.1).unwrap_or(0.0),
-                            reference: self.ref_dir,
-                            frame: axes,
-                            ..Default::default()
-                        };
-                        snap_res = snap(sc, &ray, [o.x, o.y], &fc, None, &settings);
-                        if let Some(s) = snap_res.as_mut() {
-                            if self.interaction.editing().is_some()
-                                && s.element
-                                    .is_some_and(|e| !super::type_edit::editable(self, e))
-                            {
-                                s.element = None;
-                                s.face = None;
-                                s.normal = None;
-                            }
+                        if let Some(r) = pointer.ray() {
+                            ray = r;
                         }
+                        let doc = design_options::view_doc(&self.session, &self.options);
+                        snap_res = self.interaction.press_snap(doc, &pointer);
                     }
                     press_pick = true;
                 }
@@ -754,7 +621,12 @@ impl FerroApp {
             _ => None,
         };
         let editing_form = self.editing_form();
-        let (preview_cmd, hover_face, rubber, section_live, marks, arrow, refusal) = {
+        let acted = press_pick
+            || release_pick
+            || raw_double
+            || resp.clicked_by(PointerButton::Primary)
+            || resp.double_clicked_by(PointerButton::Primary);
+        let (typed_ghost, hover_face, rubber, section_live, marks, arrow, refusal) = {
             let (tool, selection, sub) = self.interaction.tool_parts_mut();
             let tctx = ToolCtx {
                 doc: design_options::view_doc(&self.session, &self.options),
@@ -806,8 +678,7 @@ impl FerroApp {
                 event = tool.click(&tctx, shift);
             }
             (
-                tool.typed_preview(&self.vcb, &tctx)
-                    .or_else(|| tool.preview(&tctx)),
+                tool.typed_preview(&self.vcb, &tctx),
                 tool.hover_face(&tctx),
                 tool.rubber_band(&tctx),
                 tool.section_preview(&tctx),
@@ -828,6 +699,13 @@ impl FerroApp {
                 tool.refusal(&tctx),
             )
         };
+        // A pick changed the tool: its ghost comes from the pointer again.
+        if acted || !matches!(event, ToolEvent::None) {
+            if let Some(pointer) = hover.and_then(pointer_at) {
+                preview = self.send_pointer(pointer).1;
+            }
+        }
+        let preview_cmd = typed_ghost.or(preview);
         // While editing, only the edited element (or the type's instances)
         // can be picked.
         if self.interaction.editing().is_some() {
@@ -865,8 +743,9 @@ impl FerroApp {
         if !matches!(event, ToolEvent::None)
             || (primary_free && resp.clicked_by(PointerButton::Primary))
         {
-            self.axis_lock = None;
-            self.edge_lock = None;
+            let locks = self.interaction.locks_mut();
+            locks.axis = None;
+            locks.edge = None;
         }
         match (double_clicked, sub_edit) {
             // In editing, a double-click on a face picks it with its edges,
@@ -1469,29 +1348,12 @@ impl FerroApp {
         }
     }
 
-    /// The open connector of the running MEP tool's domain under the
-    /// cursor (ADR 0019 §12), unless a direction lock holds. Rebuilds the
-    /// connector cache when the document changed.
-    fn connector_snap(
-        &mut self,
-        hover: Option<Pos2>,
-        fc: &FrameCamera,
-        ray: ferro_snap::Ray,
-    ) -> Option<ferro_snap::connector::OpenConnector> {
-        let t = crate::tools::MepTool::of(self.interaction.tool().kind)?;
-        if self.shift_lock.is_some() || self.axis_lock.is_some() || self.edge_lock.is_some() {
-            return None;
-        }
-        let p = hover?;
-        let scene = self.connectors_now();
-        ferro_snap::connector::snap_connector(
-            scene,
-            t.domain(),
-            [p.x, p.y],
-            fc,
-            &|q| ray.param_of(q),
-            CONNECTOR_SNAP_PX,
-        )
+    /// Send the pointer to `Interaction` (ADR 0038 §5): it snaps, applies
+    /// the locks and tracks the tool. The hover it leaves, and the ghost.
+    fn send_pointer(&mut self, pointer: Pointer) -> (Option<Hover>, Option<AnyCommand>) {
+        let doc = design_options::view_doc(&self.session, &self.options);
+        let out = self.interaction.input(doc, Input::Pointer(pointer));
+        (self.interaction.hover().copied(), out.preview)
     }
 
     /// The open connectors of the committed document (cached).
@@ -1620,10 +1482,10 @@ impl FerroApp {
                 let r = [rect.min.x, rect.min.y, rect.width(), rect.height()];
                 let centre = [(a[0] + p.x) * 0.5, (a[1] + p.y) * 0.5];
                 let ray = self.frame_camera(rect).ray(centre);
-                let focus = self
-                    .snap_scene
-                    .as_ref()
-                    .and_then(|(_, _, sc)| sc.raycast(&ray))
+                // Built on demand: the snap cache now lives in `Interaction`.
+                let skip: Vec<ElementId> = self.scene.hidden.iter().copied().collect();
+                let focus = SnapScene::from_document(self.doc(), &skip)
+                    .raycast(&ray)
                     .map(|(t, _)| ray.at(t));
                 if self.camera.zoom_window(r, a, [p.x, p.y], focus) {
                     self.camera_tools.tool = None;
@@ -1776,10 +1638,6 @@ const WALK_MM_PER_POINT_S: f64 = 20.0;
 const WALK_TURN_PER_POINT_S: f64 = 0.01;
 /// Walk speed factor with Ctrl (run).
 const WALK_RUN: f64 = 3.0;
-
-/// Screen tolerance of connector snapping, pixels (a little wider than
-/// point snaps: the `+` glyph is the target).
-const CONNECTOR_SNAP_PX: f32 = 12.0;
 
 /// An empty connector scene, the fallback of `connectors_now`.
 fn no_connectors() -> &'static ferro_snap::connector::ConnectorScene {

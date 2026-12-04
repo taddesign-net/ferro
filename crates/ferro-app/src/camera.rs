@@ -458,6 +458,12 @@ impl FrameCamera {
         }
     }
 
+    /// This frame's view as a [`Projection`] (ADR 0038 §3.1); `None` for a
+    /// camera with no view direction.
+    pub fn projection(&self) -> Option<Projection> {
+        self.projection
+    }
+
     /// Picking ray through a screen position (egui points), in `f64` from
     /// the camera: from the eye in perspective; in parallel projection
     /// along the view from the far distance behind the eye. The one ray
@@ -889,7 +895,7 @@ mod tests {
         for (i, cam) in cams.iter().enumerate() {
             let origin = Point3::new(cam.target.x.round(), cam.target.y.round(), 0.0);
             let fc = FrameCamera::new(cam, origin, rect);
-            let pr = fc.projection.expect("a view");
+            let pr = fc.projection().expect("a view");
             assert_eq!(pr.is_parallel(), cam.parallel, "cam {i}");
             for pos in [
                 [20.0, 40.0],

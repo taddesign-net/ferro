@@ -276,6 +276,12 @@ impl Interaction {
         self.snapper.locks
     }
 
+    /// Interim host bridge (step 3): the direction locks, for the host's
+    /// click and Esc paths not sent as inputs yet; removed by steps 4 and 8+.
+    pub fn locks_mut(&mut self) -> &mut Locks {
+        &mut self.snapper.locks
+    }
+
     /// The host's level, axis frame and hidden elements for snapping.
     /// Interim until those move into `Interaction` (ADR 0038 §5).
     pub fn set_snap_inputs(&mut self, inputs: SnapInputs) {

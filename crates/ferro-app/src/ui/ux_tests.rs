@@ -2241,7 +2241,7 @@ fn ux_arrow_locks_xyz() {
     ] {
         h.key(k);
         h.hover(h.screen(Point3::new(1600.0, 400.0, 2300.0)));
-        assert_eq!(h.app.axis_lock, Some(a));
+        assert_eq!(h.app.interaction.locks().axis, Some(a));
         let s = h.app.last_snap.expect("a snap");
         assert_eq!(s.kind, SnapKind::OnAxis(a));
         let d = s.point - base;
