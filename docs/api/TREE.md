@@ -3678,6 +3678,11 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 The view projection that snapping reads (ADR 0038 §3.1).
 
 - struct `Projection` — A view's projection: an origin-relative view-projection matrix and the
+- fn `Projection::looking` — A view from `eye` towards `target` with `up` as the screen up:
+- fn `Projection::plan` — A plan view down onto the horizontal plane through `centre`, screen
+- fn `Projection::is_parallel` — Whether the view is parallel (orthographic): every ray has the same
+- fn `Projection::ray` — The picking ray through the screen point `cursor` (points): from the
+- fn `Projection::mm_per_point` — Model length (mm) one screen point spans at `p`, across the screen:
 
 ### `ferro_interaction::selection`
 
