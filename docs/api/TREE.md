@@ -216,6 +216,11 @@ App settings (ADR 0010): the dock layout, recent projects and the `OrbitStyle`, 
 - struct `RecentProject` — A project opened or saved recently (Start screen list).
 - struct `AppSettings` — The app's own settings (`app` key of `settings.json`).
 - struct `ViewCubeSettings` — The View Cube's preferences (ADR 0028 §2): compass and redefined fronts.
+- enum `ViewCubeSize` — The View Cube's size on screen (Revit's names).
+- fn `ViewCubeSize::scale` — Scale of the cube's drawing against Normal.
+- fn `ViewCubeSize::label` — UI label.
+- enum `ViewCubePosition` — The viewport corner the View Cube sits in.
+- fn `ViewCubePosition::label` — UI label.
 - struct `HomeView` — A saved camera pose: the View Cube's Home view.
 - fn `settings_path` — `~/.ferro/settings.json` (or `$FERRO_HOME/settings.json`).
 - fn `write_key` — Replace one top-level key of `settings.json`, keeping the others.
@@ -236,6 +241,7 @@ Orbit camera (Z up). Rendering is camera-relative (D-05): GPU positions are `f32
 - fn `OrbitCamera::roll_for_up` — The roll (radians) that makes `up` the screen up for this yaw and
 - fn `OrbitCamera::look_along` — Turn so the eye lies along `eye_dir` from the target (the view looks
 - fn `OrbitCamera::orbit`
+- fn `OrbitCamera::tumble` — Turn freely by screen pixels about the screen up (`dx`) and screen
 - fn `OrbitCamera::pan` — Pan by screen pixels.
 - fn `OrbitCamera::zoom` — Zoom by a factor (> 1 = closer), moving towards `focus` when given.
 - fn `OrbitCamera::zoom_extents`
@@ -476,11 +482,12 @@ Turns the display scene (`ferro-scene`) into GPU vertex lists.
 
 ### `ferro_app::settings_window`
 
-The *Project settings…* window (M5-24.2): display units and decimals per quantity, site location, currency and auto-pinning of new levels (ADR 0008).
+The *Project settings…* window (M5-24.2): display units and decimals per quantity, site location, currency and auto-pinning of new levels (ADR 0008), and the View Cube section of the app settings.
 
 - const `LISTED` — Quantities listed in the window, in this order: the geometric ones first,
 - struct `ProjectSettingsDraft` — Text being edited in the window; reloaded from the document whenever the
 - fn `ProjectSettingsDraft::ui` — Draw the window contents. Returns the commands to run (empty when
+- fn `view_cube_section` — The View Cube section of the app settings (ADR 0028 §2): size, idle
 - fn `format_utc_offset` — `"+07:00"` for 420 minutes, `"-03:30"` for −210.
 - fn `parse_utc_offset` — Read `"+7"`, `"7"`, `"+07:00"`, `"-3:30"`, `"5.5"` or `"UTC+7"` as
 
@@ -504,6 +511,7 @@ The app's brand colours (ADR 0011): one [`Theme`] for light mode and one for dar
 - fn `of` — The theme `ui` is drawn with.
 - fn `of_painter` — The theme a painter's context is drawn with (icons, viewport overlays).
 - fn `install` — Give `ctx` the Ferro fonts, type scale, grid and visuals for both light
+- fn `slider` — Add `slider` with a rail that shows on the window fill: the rail in the
 
 ### `ferro_app::theme::spacing`
 
@@ -514,6 +522,7 @@ The layout grid (`brand/README.md`, Type and grid): gaps, paddings, row heights 
 - const `TAB_BAR` — Height of a dock tab bar and of the view tab bar (points).
 - const `STATUS_BAR` — Height of the status bar (points).
 - const `GAP_X` — Horizontal gap between controls in a row (points).
+- const `SLIDER_WIDTH` — Length of a slider's rail, points (30 grid steps).
 - const `GAP_Y` — Vertical gap between rows (points).
 - const `PANEL_PAD` — Inner margin of a dock panel's body (points).
 - const `GRID_GAP` — Column and row gap of a property grid: rows sit close, as in Revit's
@@ -1202,7 +1211,7 @@ The View Control Bar (ADR 0021 §1): a one-row strip at the bottom of the Viewpo
 
 ### `ferro_app::ui::view_cube`
 
-The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
+The View Cube (glossary, ADR 0010 §6, ADR 0028), in a corner of the viewport sized and placed by `app.settings.view_cube`, and its orbit settings (`app.settings.orbit_style`, saved with `app.settings.save()`).
 
 - type `CubeDir` — A cube direction: each component −1, 0 or 1, not all 0. A face has one
 - fn `target_view` — The camera yaw and pitch (radians, cube space) looking from cube
@@ -1235,7 +1244,7 @@ The View Cube (glossary, ADR 0010 §6, ADR 0028), top right of the viewport, and
 - fn `start_save_view` — *Save View*: ask for a name, then create a 3D view from the screen.
 - fn `open_options` — *Options…*: the cube's options window.
 - fn `cube_box` — The screen rect the View Cube's box (cube, ring, Home and menu buttons,
-- fn `view_cube` — Draw the View Cube in the top-right corner of `viewport_rect` and
+- fn `view_cube` — Draw the View Cube in its corner of `viewport_rect` and
 - fn `orbit_about` — Orbit the camera by a screen drag `(dx, dy)` about `pivot` instead of
 - fn `navigate` — Camera navigation by mouse drags on the viewport, per `OrbitStyle`:
 

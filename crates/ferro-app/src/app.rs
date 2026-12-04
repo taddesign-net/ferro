@@ -357,6 +357,8 @@ pub struct FerroApp {
     pub(crate) manage: crate::ui::manage_windows::ManageWindows,
     /// The Library panel's index, filters and thumbnails.
     pub(crate) library: crate::ui::library_panel::LibraryPanel,
+    /// The egui context, for commands that animate or open windows.
+    pub(crate) egui_ctx: egui::Context,
     pub(crate) clipboard: Vec<ElementId>,
     /// Last Move-copy, for arrays typed afterwards (`5x`, `/5`).
     pub(crate) last_copy: Option<CopyElements>,
@@ -535,6 +537,7 @@ impl FerroApp {
             project_settings: None,
             manage: Default::default(),
             library: Default::default(),
+            egui_ctx: ctx.clone(),
             clipboard: Vec::new(),
             last_copy: None,
             select_drag: None,
@@ -1625,6 +1628,7 @@ impl FerroApp {
 
     /// Do what a shortcut or the command palette asks.
     pub(crate) fn run_target(&mut self, t: Target) {
+        use crate::ui::view_cube as cube;
         match (t.tool(), t) {
             (Some(ToolKind::Select), _) => self.end_command(),
             (Some(k), _) => self.set_tool(k),
@@ -1644,6 +1648,23 @@ impl FerroApp {
             (None, Target::Plugin(slot)) => self.run_plugin_slot(slot),
             (None, Target::Create(i)) => self.run_create_entry(i),
             (None, Target::Finish) => self.finish_current(),
+            (None, Target::GoHome) => cube::go_home(self, &self.egui_ctx.clone()),
+            (None, Target::SaveView) => cube::start_save_view(self, &self.egui_ctx),
+            (None, Target::LockToSelection) => cube::toggle_lock_to_selection(&self.egui_ctx),
+            (None, Target::Perspective) => cube::set_orthographic(self, false),
+            (None, Target::Orthographic) => cube::set_orthographic(self, true),
+            (None, Target::SetHomeView) => cube::set_home(self),
+            (None, Target::SetFrontView) => cube::set_front(self),
+            (None, Target::ResetFront) => cube::reset_front(self),
+            (None, Target::ShowCompass) => cube::toggle_compass(self),
+            (None, Target::OrientToPlane) => {
+                cube::start_orient_to_plane(self, &self.egui_ctx.clone())
+            }
+            (None, Target::ViewCubeOptions) => cube::open_options(&self.egui_ctx),
+            (None, Target::RollClockwise) => cube::roll_view(self, &self.egui_ctx.clone(), true),
+            (None, Target::RollCounterclockwise) => {
+                cube::roll_view(self, &self.egui_ctx.clone(), false)
+            }
             (None, _) => self.delete_selection(),
         }
     }

@@ -2094,12 +2094,77 @@ pub const ENTRIES: &[RegistryEntry] = &[
     },
     RegistryEntry {
         id: "parallel",
-        label: "Parallel",
-        long: "Parallel projection",
+        label: "Orthographic",
+        long: "Orthographic / Perspective toggle",
         icon: Icon::Parallel,
-        tip: "Parallel projection (off = perspective)",
+        tip: "Orthographic projection (off = Perspective)",
         run: App(A::Parallel),
         ..E
+    },
+    head(
+        "view_cube",
+        "View Cube",
+        Icon::ViewIso,
+        "The View Cube's commands: Home, Front, projection, compass, orient and roll",
+    ),
+    RegistryEntry {
+        tip: "The View Cube's Home view",
+        ..tool("cube_go_home", "Go Home", Icon::Home, Target::GoHome)
+    },
+    RegistryEntry {
+        long: "Save View (View Cube)",
+        tip: "Save the screen as a new 3D view",
+        ..tool("cube_save_view", "Save View", Icon::Save, Target::SaveView)
+    },
+    RegistryEntry {
+        tip: "Orbiting and View Cube clicks centre on the selection (toggle)",
+        ..tool("cube_lock_to_selection", "Lock to Selection", Icon::Pin, Target::LockToSelection)
+    },
+    RegistryEntry {
+        long: "Perspective projection",
+        tip: "Show the active view in perspective",
+        ..tool("projection_perspective", "Perspective", Icon::ViewIso, Target::Perspective)
+    },
+    RegistryEntry {
+        long: "Orthographic (Parallel Projection)",
+        tip: "Show the active view without perspective (parallel projection)",
+        ..tool("projection_orthographic", "Orthographic", Icon::Parallel, Target::Orthographic)
+    },
+    RegistryEntry {
+        tip: "Make the current view the View Cube's Home",
+        ..tool("cube_set_home", "Set Current View as Home", Icon::Home, Target::SetHomeView)
+    },
+    RegistryEntry {
+        tip: "Turn the View Cube so FRONT faces the current view direction",
+        ..tool("cube_set_front", "Set View as Front", Icon::ViewFront, Target::SetFrontView)
+    },
+    RegistryEntry {
+        tip: "FRONT faces −Y again in this view",
+        ..tool("cube_reset_front", "Reset Front", Icon::ViewFront, Target::ResetFront)
+    },
+    RegistryEntry {
+        tip: "Show or hide the compass ring under the View Cube",
+        ..tool("cube_show_compass", "Show Compass", Icon::Protractor, Target::ShowCompass)
+    },
+    RegistryEntry {
+        long: "Orient to a Plane…",
+        tip: "Look straight at a face, reference plane or level: click it next",
+        ..tool("cube_orient_to_plane", "Orient to a Plane", Icon::WorkPlane, Target::OrientToPlane)
+    },
+    RegistryEntry {
+        long: "Roll view 90° clockwise",
+        tip: "Roll the view 90° clockwise about the view direction",
+        ..tool("cube_roll_clockwise", "Roll Clockwise", Icon::Rotate, Target::RollClockwise)
+    },
+    RegistryEntry {
+        long: "Roll view 90° counterclockwise",
+        tip: "Roll the view 90° counterclockwise about the view direction",
+        ..tool("cube_roll_counterclockwise", "Roll Counterclockwise", Icon::Rotate, Target::RollCounterclockwise)
+    },
+    RegistryEntry {
+        long: "View Cube Options…",
+        tip: "Compass, orbit style, Home and Front",
+        ..tool("cube_options", "View Cube Options", Icon::Options, Target::ViewCubeOptions)
     },
     RegistryEntry {
         id: "show_voids",
@@ -3120,6 +3185,7 @@ pub const RIBBON: &[TabLayout] = &[
                         Small::Button("thin_lines"),
                         Small::Check("show_voids"),
                     ]),
+                    Rows(&[Small::Check("parallel")]),
                 ],
             ),
             group(
@@ -3142,10 +3208,28 @@ pub const RIBBON: &[TabLayout] = &[
                         &["view_iso", "view_top", "view_front"],
                         &["view_right", "view_back", "view_left"],
                     ]),
-                    Rows(&[
-                        Small::Check("parallel"),
-                        Small::Combo("orbit_styles", &["orbit_sketchup", "orbit_revit"]),
-                    ]),
+                    Rows(&[Small::Combo(
+                        "orbit_styles",
+                        &["orbit_sketchup", "orbit_revit"],
+                    )]),
+                    Slot::Menu(
+                        "view_cube",
+                        &[
+                            "cube_go_home",
+                            "cube_save_view",
+                            "cube_lock_to_selection",
+                            "projection_perspective",
+                            "projection_orthographic",
+                            "cube_set_home",
+                            "cube_set_front",
+                            "cube_reset_front",
+                            "cube_show_compass",
+                            "cube_orient_to_plane",
+                            "cube_roll_clockwise",
+                            "cube_roll_counterclockwise",
+                            "cube_options",
+                        ],
+                    ),
                 ],
             ),
             group(
@@ -3259,6 +3343,7 @@ pub const VIEW_CONTROL_BAR: &[&str] = &[
     "view_scale",
     "detail_level",
     "display_style",
+    "parallel",
     "sun_path",
     "shadows",
     "crop_view",

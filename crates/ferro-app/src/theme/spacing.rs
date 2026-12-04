@@ -13,6 +13,8 @@ pub const TAB_BAR: f32 = 32.0;
 pub const STATUS_BAR: f32 = 26.0;
 /// Horizontal gap between controls in a row (points).
 pub const GAP_X: f32 = 8.0;
+/// Length of a slider's rail, points (30 grid steps).
+pub const SLIDER_WIDTH: f32 = 30.0 * GRID;
 /// Vertical gap between rows (points).
 pub const GAP_Y: f32 = 4.0;
 /// Inner margin of a dock panel's body (points).

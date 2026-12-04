@@ -1,0 +1,33 @@
+{
+ "steps": [
+  {"do": "resize", "size": [1400, 900]},
+  {"do": "open", "path": "fixtures/empty.fro"},
+  {"do": "wait_idle"},
+  {"do": "run_command", "command": {"command": "create_box", "origin": {"x": 0, "y": 0, "z": 0}, "width": 6000, "depth": 4000, "height": 3000}},
+  {"do": "wait_idle"},
+  {"do": "key", "name": "Z"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "01_perspective"},
+  {"do": "click_registry", "id": "tab:view"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "parallel"},
+  {"do": "wait_idle"},
+  {"do": "assert", "undo_label": "Set view"},
+  {"do": "screenshot", "name": "02_orthographic_from_view_tab"},
+  {"do": "key", "name": "Z", "mods": ["cmd"]},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "03_undo_back_to_perspective"},
+  {"do": "click_registry", "id": "vcb:parallel"},
+  {"do": "wait_idle"},
+  {"do": "screenshot", "name": "04_orthographic_from_view_control_bar"},
+  {"do": "click_registry", "id": "group:navigate"},
+  {"do": "wait_idle"},
+  {"do": "click_registry", "id": "view_cube"},
+  {"do": "wait_idle"},
+  {"do": "wait_frames", "n": 20},
+  {"do": "screenshot", "name": "05_view_cube_menu"},
+  {"do": "key", "name": "Escape"},
+  {"do": "assert", "no_panic": true},
+  {"do": "quit"}
+ ]
+}

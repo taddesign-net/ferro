@@ -85,6 +85,100 @@ pub struct ViewCubeSettings {
     /// unsaved 3D view) → radians the cube's FRONT is turned about Z.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub fronts: std::collections::BTreeMap<String, f64>,
+    /// The cube's size on screen.
+    #[serde(default)]
+    pub size: ViewCubeSize,
+    /// Opacity of the cube while the pointer is away, 0 to 1.
+    #[serde(default = "idle_opacity")]
+    pub idle_opacity: f32,
+    /// The viewport corner the cube sits in.
+    #[serde(default)]
+    pub position: ViewCubePosition,
+    /// Dragging the cube never turns the scene upside down.
+    #[serde(default = "yes")]
+    pub keep_upright: bool,
+    /// On releasing a cube drag, turn to the closest face, edge or corner view.
+    #[serde(default)]
+    pub snap_to_closest: bool,
+    /// Zoom to the model after a cube click or *Go Home*.
+    #[serde(default)]
+    pub fit_on_change: bool,
+}
+
+/// The View Cube's size on screen (Revit's names).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewCubeSize {
+    Tiny,
+    Small,
+    #[default]
+    Normal,
+    Large,
+}
+
+impl ViewCubeSize {
+    /// Every size, smallest first.
+    pub const ALL: [ViewCubeSize; 4] = [
+        ViewCubeSize::Tiny,
+        ViewCubeSize::Small,
+        ViewCubeSize::Normal,
+        ViewCubeSize::Large,
+    ];
+
+    /// Scale of the cube's drawing against Normal.
+    pub fn scale(self) -> f32 {
+        match self {
+            ViewCubeSize::Tiny => 0.6,
+            ViewCubeSize::Small => 0.8,
+            ViewCubeSize::Normal => 1.0,
+            ViewCubeSize::Large => 1.3,
+        }
+    }
+
+    /// UI label.
+    pub fn label(self) -> &'static str {
+        match self {
+            ViewCubeSize::Tiny => "Tiny",
+            ViewCubeSize::Small => "Small",
+            ViewCubeSize::Normal => "Normal",
+            ViewCubeSize::Large => "Large",
+        }
+    }
+}
+
+/// The viewport corner the View Cube sits in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewCubePosition {
+    #[default]
+    TopRight,
+    TopLeft,
+    BottomRight,
+    BottomLeft,
+}
+
+impl ViewCubePosition {
+    /// Every corner, in Revit's order.
+    pub const ALL: [ViewCubePosition; 4] = [
+        ViewCubePosition::TopRight,
+        ViewCubePosition::TopLeft,
+        ViewCubePosition::BottomRight,
+        ViewCubePosition::BottomLeft,
+    ];
+
+    /// UI label.
+    pub fn label(self) -> &'static str {
+        match self {
+            ViewCubePosition::TopRight => "Top right",
+            ViewCubePosition::TopLeft => "Top left",
+            ViewCubePosition::BottomRight => "Bottom right",
+            ViewCubePosition::BottomLeft => "Bottom left",
+        }
+    }
+}
+
+fn idle_opacity() -> f32 {
+    0.72
 }
 
 fn yes() -> bool {
@@ -96,6 +190,12 @@ impl Default for ViewCubeSettings {
         ViewCubeSettings {
             show_compass: true,
             fronts: Default::default(),
+            size: ViewCubeSize::Normal,
+            idle_opacity: idle_opacity(),
+            position: ViewCubePosition::TopRight,
+            keep_upright: true,
+            snap_to_closest: false,
+            fit_on_change: false,
         }
     }
 }
@@ -201,6 +301,37 @@ mod tests {
                 .filter(|r| r.path == Path::new("/p/5.fro"))
                 .count(),
             1
+        );
+    }
+
+    #[test]
+    fn view_cube_settings_default_to_todays_cube_and_load_from_old_files() {
+        let old: Result<ViewCubeSettings, _> =
+            serde_json::from_value(serde_json::json!({ "show_compass": false }));
+        let Ok(old) = old else {
+            panic!("an old view_cube block must load");
+        };
+        let d = ViewCubeSettings::default();
+        assert!(!old.show_compass);
+        assert_eq!(old.size, ViewCubeSize::Normal);
+        assert_eq!(old.position, ViewCubePosition::TopRight);
+        assert!((old.idle_opacity - 0.72).abs() < 1e-6);
+        assert!(old.keep_upright && !old.snap_to_closest && !old.fit_on_change);
+        assert_eq!(
+            ViewCubeSettings {
+                show_compass: true,
+                ..old
+            },
+            d
+        );
+        assert!((ViewCubeSize::Normal.scale() - 1.0).abs() < 1e-6);
+        assert_eq!(
+            serde_json::to_value(ViewCubePosition::BottomLeft).ok(),
+            Some(Value::from("bottom_left"))
+        );
+        assert_eq!(
+            serde_json::to_value(ViewCubeSize::Tiny).ok(),
+            Some(Value::from("tiny"))
         );
     }
 
