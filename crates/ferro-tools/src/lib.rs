@@ -2196,6 +2196,20 @@ mod tests {
         assert_eq!(r["failures"][0]["code"], "ferro.model.wrong_type", "{r}");
     }
 
+    /// M7-24.12.13: the `imprint_face` description lists the codes the
+    /// command returns for an off-plane point and a line that splits nothing.
+    #[test]
+    fn imprint_face_description_lists_not_planar_and_degenerate() {
+        let t = list()
+            .into_iter()
+            .find(|t| t["name"] == "imprint_face")
+            .expect("imprint_face");
+        let d = t["description"].as_str().unwrap_or_default();
+        for code in ["ferro.geom.not_planar", "ferro.geom.degenerate"] {
+            assert!(d.contains(code), "{code} missing: {d}");
+        }
+    }
+
     /// `imprint_face` `curves` as {start, end, mid?}: the arc splits the top
     /// face and stays one curve edge; a gap or both inputs fail cleanly.
     #[test]
