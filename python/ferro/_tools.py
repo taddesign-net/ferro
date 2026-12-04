@@ -8428,11 +8428,12 @@ def create_dimension(
     plane) to +Z; offset moves the dimension line off the witness points. The value is
     always measured; text_override replaces it. When an anchor disappears later the
     dimension keeps its last points and warns ferro.annotation.dimension_reference_lost;
-    deleting a referenced element turns its reference into a point. Returns {element,
-    values} (mm, radians for angular). Fails with ferro.annotation.invalid_dimension
-    (too few references, coincident points within 0.01 mm, zero normal, linear without
-    direction, unknown anchor), invalid_text_height, ferro.model.not_a_view, not_found,
-    wrong_type, out_of_extent.
+    deleting a referenced element turns its reference into a point. Wall face anchors
+    measure at the reference's `at` projected onto the wall, clamped to it; give `at`
+    for a place along the wall. Returns {element, values} (mm, radians for angular).
+    Fails with ferro.annotation.invalid_dimension (too few references, coincident points
+    within 0.01 mm, zero normal, linear without direction, unknown anchor),
+    invalid_text_height, ferro.model.not_a_view, not_found, wrong_type, out_of_extent.
 
     Args:
         dimension_type: Dimension type id. Optional.
@@ -8455,8 +8456,10 @@ def create_dimension(
             Optional.
         prefix: Text. Optional.
         references: Witness points in order: {"kind": "point", "at": [x, y, z]} or an
-            associative {"kind": "element", "element": id, "anchor": name}. Anchors:
-            wall location_start, location_end, face_exterior, face_interior,
+            associative {"kind": "element", "element": id, "anchor": name, "at"?: [x, y,
+            z]}. Wall face anchors measure at `at` projected onto the wall, clamped to
+            it (default the wall's start): give `at` for a place along the wall.
+            Anchors: wall location_start, location_end, face_exterior, face_interior,
             core_exterior, core_interior; level / grid datum; door / window center,
             edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3
             (vertex, then one point on each arm).. Each item: {anchor?: str, at?: Point,
@@ -8554,8 +8557,10 @@ def set_dimension(
             Optional.
         prefix: Text. Optional.
         references: Witness points in order: {"kind": "point", "at": [x, y, z]} or an
-            associative {"kind": "element", "element": id, "anchor": name}. Anchors:
-            wall location_start, location_end, face_exterior, face_interior,
+            associative {"kind": "element", "element": id, "anchor": name, "at"?: [x, y,
+            z]}. Wall face anchors measure at `at` projected onto the wall, clamped to
+            it (default the wall's start): give `at` for a place along the wall.
+            Anchors: wall location_start, location_end, face_exterior, face_interior,
             core_exterior, core_interior; level / grid datum; door / window center,
             edge_left, edge_right. Aligned / linear: 2 or more (a chain); angular: 3
             (vertex, then one point on each arm).. Each item: {anchor?: str, at?: Point,

@@ -170,6 +170,12 @@ fn eid(v: &Value) -> Option<ElementId> {
     serde_json::from_value(v.clone()).ok()
 }
 
+/// Coordinate `i` of a point or vector written `[x, y, z]` or `{x, y, z}`.
+fn xyz(v: &Value, i: usize) -> f64 {
+    let c = v.get(i).or_else(|| v.get(["x", "y", "z"][i]));
+    c.and_then(Value::as_f64).expect("a coordinate")
+}
+
 fn mm(v: &Value) -> f64 {
     v.as_f64().expect("a number")
 }
@@ -972,6 +978,134 @@ fn text_notes_take_the_typed_text_and_dimensions_two_references() {
 }
 
 #[test]
+fn text_note_methods_click_box_leader_face() {
+    let mut h = h();
+    let v3 = id(&run(
+        &mut h.s,
+        "create_view",
+        json!({"name": "3D", "view_type": "view_3d"}),
+    ));
+    let plan = id(&run(
+        &mut h.s,
+        "create_view",
+        json!({"name": "L1 plan", "view_type": "plan_view", "level": h.l1}),
+    ));
+    // 1. Click: model text facing the screen without a saved view, view
+    // text in a 3D view, lying in the view plane in a plan.
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    h.ground(&mut t, 100.0, 200.0);
+    assert!(t.awaits_text());
+    assert!(t
+        .text_anchor()
+        .is_some_and(|p| p.distance_to(Point3::new(100.0, 200.0, 0.0)) < 1e-6));
+    let v = one(h.typed(&mut t, "Kitchen\nLevel 1").expect("text"));
+    assert_eq!(v["content"], "Kitchen\nLevel 1");
+    assert_eq!(v["scope"], "model");
+    assert_eq!(v["facing"]["kind"], "camera");
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    t.view = Some(v3);
+    h.ground(&mut t, 0.0, 0.0);
+    let v = one(h.typed(&mut t, "A").expect("text"));
+    assert_eq!(v["scope"]["view"], json!(v3));
+    assert_eq!(v["facing"]["kind"], "camera");
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    t.view = Some(plan);
+    h.ground(&mut t, 0.0, 0.0);
+    let c = match h.typed(&mut t, "Bedroom").expect("text") {
+        ToolEvent::Commit(c) => c,
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["scope"]["view"], json!(plan));
+    assert_eq!(v["facing"]["kind"], "plane");
+    let up = &v["facing"]["up"];
+    assert!(xyz(up, 1) > 0.99, "plan text reads up the sheet: {v}");
+    h.exec(c);
+    // 2. Box: the text wraps at the box width; a box with no width refused.
+    let mut t = tool(ToolKind::TextNote, "text_note.box");
+    t.view = Some(plan);
+    h.ground(&mut t, 1000.0, 0.0);
+    assert!(!t.awaits_text());
+    h.ground(&mut t, 4000.0, 1500.0);
+    assert!(t.awaits_text());
+    let v = one(h.typed(&mut t, "a long line that wraps").expect("text"));
+    assert!(near(mm(&v["width"]), 3000.0), "{v}");
+    assert!(
+        near(xyz(&v["origin"], 0), 1000.0) && near(xyz(&v["origin"], 1), 1500.0),
+        "top left: {v}"
+    );
+    let mut t = tool(ToolKind::TextNote, "text_note.box");
+    t.view = Some(plan);
+    h.ground(&mut t, 1000.0, 0.0);
+    assert!(refused(h.ground(&mut t, 1000.0, 1500.0)).contains("no width"));
+    // 3. Leader: the end first, then the text point.
+    let mut t = tool(ToolKind::TextNote, "text_note.leader");
+    h.ground(&mut t, 0.0, 0.0);
+    h.ground(&mut t, 1500.0, 900.0);
+    let c = match h.typed(&mut t, "Door").expect("text") {
+        ToolEvent::Commit(c) => c,
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["leaders"].as_array().map(Vec::len), Some(1));
+    assert!(near(xyz(&v["origin"], 0), 1500.0));
+    h.exec(c);
+    let mut t = tool(ToolKind::TextNote, "text_note.leader");
+    h.ground(&mut t, 0.0, 0.0);
+    // A text point on the leader end is dropped as a double pick.
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(!t.awaits_text());
+    // 4. On a face: model text lying on the face, h= its height.
+    let b = h.box_at([0.0, 0.0, 0.0], [2000.0, 1000.0, 3000.0]);
+    let mut t = tool(ToolKind::TextNote, "text_note.face");
+    assert!(h.typed(&mut t, "h=400").is_ok());
+    let mut s = snap_at(Point3::new(1000.0, 0.0, 1500.0), SnapKind::OnFace);
+    s.element = Some(b);
+    s.normal = Some(Vec3::new(0.0, -1.0, 0.0).normalize().expect("unit"));
+    t.click(&h.ctx(Some(s)), false);
+    assert!(t.awaits_text());
+    let c = match h.typed(&mut t, "NORTH").expect("text") {
+        ToolEvent::Commit(c) => c,
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["scope"], "model");
+    assert_eq!(v["facing"]["kind"], "plane");
+    assert!(near(mm(&v["height"]), 400.0), "{v}");
+    assert!(
+        near(xyz(&v["facing"]["up"], 2), 1.0),
+        "upright on a wall face: {v}"
+    );
+    h.exec(c);
+    let mut t = tool(ToolKind::TextNote, "text_note.face");
+    assert!(refused(h.ground(&mut t, 0.0, 0.0)).contains("face"));
+    // While the text is typed the prompt names only the editor's keys.
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    h.ground(&mut t, 0.0, 0.0);
+    assert!(
+        !t.prompt().contains("Backspace") && t.prompt().contains("Esc cancels"),
+        "{}",
+        t.prompt()
+    );
+    // Esc drops the note: picks and text gone, the tool stays.
+    let mut t = tool(ToolKind::TextNote, "text_note.click");
+    h.ground(&mut t, 0.0, 0.0);
+    t.cancel_note();
+    assert!(!t.awaits_text() && t.kind == ToolKind::TextNote);
+    // Tab keeps the method cycle in order 1 → 4.
+    let keys: Vec<_> = ToolKind::TextNote.methods().iter().map(|m| m.key).collect();
+    assert_eq!(
+        keys,
+        [
+            "text_note.click",
+            "text_note.box",
+            "text_note.leader",
+            "text_note.face"
+        ]
+    );
+}
+
+#[test]
 fn every_method_commit_runs_on_the_document() {
     // The commands the methods build are valid for the core: a wall chain,
     // a sloped floor and a level array all execute.
@@ -1004,6 +1138,154 @@ fn every_method_commit_runs_on_the_document() {
         ToolKind::Floor.methods()[2].picks,
         PickRule::Fixed(1)
     ));
+}
+
+#[test]
+fn dimension_between_two_walls_references() {
+    let mut h = h();
+    let wall = |h: &mut H, y: f64| {
+        let c = AnyCommand::from_tool(
+            "create_wall",
+            &json!({"start": [0, y, 0], "end": [6000, y, 0], "height": 3000}),
+        )
+        .expect("args");
+        id(&h.exec(c))
+    };
+    let (a, b, c) = (
+        wall(&mut h, 0.0),
+        wall(&mut h, 4000.0),
+        wall(&mut h, 7000.0),
+    );
+    let on = |h: &H, t: &mut ToolState, w: ElementId, x: f64, y: f64| {
+        let mut s = snap_at(Point3::new(x, y, 1000.0), SnapKind::OnFace);
+        s.element = Some(w);
+        t.click(&h.ctx(Some(s)), false)
+    };
+    // Two wall faces, then a click off them: one linear dimension across
+    // the walls, face to face (200 mm walls on their location lines).
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 3000.0, 100.0);
+    on(&h, &mut t, b, 2000.0, 3900.0);
+    h.ground(&mut t, 1000.0, 2000.0);
+    let cmd = match h.finish(&mut t) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&cmd).expect("json");
+    assert_eq!(v["kind"], "linear");
+    let refs = v["references"].as_array().expect("references");
+    assert_eq!(refs.len(), 2);
+    // The faces nearer the clicks: those facing each other (3800 apart).
+    assert_ne!(refs[0]["anchor"], refs[1]["anchor"], "{v}");
+    let out = h.exec(cmd);
+    let dim = id(&out);
+    assert!(near(mm(&out["values"][0]), 3800.0), "{out}");
+    // Associative: moving a wall changes the value.
+    run(
+        &mut h.s,
+        "move_elements",
+        json!({"elements": [b], "vector": [0, 500, 0]}),
+    );
+    let d = h.s.doc().get(dim).expect("dimension");
+    let values = match &d.body {
+        ferro_core::model::ElementBody::Dimension(d) => d.values(),
+        _ => panic!("not a dimension"),
+    };
+    assert!(near(values[0], 4300.0), "{values:?}");
+    // A chain of three walls: two segments.
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 3000.0, -100.0);
+    on(&h, &mut t, b, 3000.0, 4400.0);
+    on(&h, &mut t, c, 3000.0, 6900.0);
+    h.ground(&mut t, 7000.0, 3000.0);
+    let out = h.exec(match h.finish(&mut t) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    });
+    assert_eq!(out["values"].as_array().map(Vec::len), Some(2), "{out}");
+    // The clicked face decides the side, wherever the snap lands: a click
+    // on the near (-Y) face of wall b snapped at its far edge.
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 3000.0, -100.0);
+    let mut s = snap_at(Point3::new(3000.0, 4600.0, 3000.0), SnapKind::OnFace);
+    s.element = Some(b);
+    s.normal = Some(-UnitVec3::Y);
+    t.click(&h.ctx(Some(s)), false);
+    let v = match h.finish(&mut t) {
+        ToolEvent::Commit(c) => serde_json::to_value(&c).expect("json"),
+        _ => panic!("nothing committed"),
+    };
+    assert_eq!(
+        v["references"][0]["anchor"], v["references"][1]["anchor"],
+        "both -Y faces: {v}"
+    );
+    // The same face twice is refused.
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    on(&h, &mut t, a, 1000.0, 100.0);
+    on(&h, &mut t, a, 5000.0, 100.0);
+    assert!(refused(h.finish(&mut t)).contains("picked already"));
+    // Tab order: references first.
+    assert_eq!(ToolKind::Dimension.methods()[0].key, "dimension.references");
+}
+
+#[test]
+fn tag_on_a_door() {
+    let (mut h, wall) = wall_h();
+    let door = id(&h.exec(
+        AnyCommand::from_tool(
+            "create_opening",
+            &json!({"wall": wall, "kind": "door", "position": 3000}),
+        )
+        .expect("args"),
+    ));
+    let on_door = |h: &H, t: &mut ToolState| {
+        let mut s = snap_at(Point3::new(3000.0, -100.0, 1000.0), SnapKind::OnFace);
+        s.element = Some(door);
+        t.click(&h.ctx(Some(s)), false)
+    };
+    // Click the door: one tag on it, no leader, head at the click.
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.click");
+    let c = match on_door(&h, &mut t) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["command"], "create_annotation_tag");
+    assert_eq!(v["tagged"], json!(door));
+    assert_eq!(v["leader"], false);
+    h.exec(c);
+    // With a leader: the end on the door, then the head.
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.leader");
+    on_door(&h, &mut t);
+    let c = match h.ground(&mut t, 3000.0, -1500.0) {
+        ToolEvent::Commit(c) => c,
+        ToolEvent::Message(m) => panic!("refused: {m}"),
+        _ => panic!("nothing committed"),
+    };
+    let v = serde_json::to_value(&c).expect("json");
+    assert_eq!(v["leader"], true);
+    assert!(
+        near(xyz(&v["end"], 0), 3000.0) && near(xyz(&v["head"], 1), -1500.0),
+        "{v}"
+    );
+    h.exec(c);
+    let tags =
+        h.s.doc()
+            .elements()
+            .filter(|e| matches!(e.body, ferro_core::model::ElementBody::AnnotationTag(_)))
+            .count();
+    assert_eq!(tags, 2);
+    // A click on empty ground is refused, in both methods.
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.click");
+    assert!(refused(h.ground(&mut t, 500.0, -2000.0)).contains("element to tag"));
+    // With a leader it is refused at the head click (a method refuses at
+    // its last pick).
+    let mut t = tool(ToolKind::AnnotationTag, "annotation_tag.leader");
+    h.ground(&mut t, 500.0, -2000.0);
+    assert!(refused(h.ground(&mut t, 900.0, -2500.0)).contains("element to tag"));
 }
 
 // ------------------------------------------------------------ openings
@@ -1970,4 +2252,66 @@ fn work_plane_three_points_level_and_reference_plane() {
     s.element = Some(rp);
     let v = one(t.click(&h.ctx(Some(s)), false));
     assert_eq!(eid(&v["host"]["reference_plane"]), Some(rp), "{v}");
+}
+
+#[test]
+fn dimension_offset_is_measured_from_the_clicked_witness_points() {
+    let mut h = h();
+    let mut ids = vec![];
+    for y in [0.0, 4000.0] {
+        let c = AnyCommand::from_tool(
+            "create_wall",
+            &json!({"start": [0, y, 0], "end": [6000, y, 0], "height": 3000}),
+        )
+        .expect("args");
+        ids.push(id(&h.exec(c)));
+    }
+    let mut t = tool(ToolKind::Dimension, "dimension.references");
+    for (w, x, y) in [(ids[0], 3000.0, 100.0), (ids[1], 2000.0, 3900.0)] {
+        let mut s = snap_at(Point3::new(x, y, 1000.0), SnapKind::OnFace);
+        s.element = Some(w);
+        t.click(&h.ctx(Some(s)), false);
+    }
+    // The line 1 m past the walls' end, 4 m from the first click.
+    h.ground(&mut t, 7000.0, 2000.0);
+    let ToolEvent::Commit(cmd) = h.finish(&mut t) else {
+        panic!("nothing committed")
+    };
+    let out = h.exec(cmd);
+    let dim = id(&out);
+    let d = |h: &H| {
+        h.s.doc()
+            .get(dim)
+            .and_then(|e| match &e.body {
+                ferro_core::model::ElementBody::Dimension(d) => Some(d.clone()),
+                _ => None,
+            })
+            .expect("dimension")
+    };
+    let first = d(&h);
+    assert!(near(first.offset.mm().abs(), 4000.0), "{:?}", first.offset);
+    let p = first.points();
+    assert!(near(p[0].x, 3000.0) && near(p[1].x, 2000.0), "{p:?}");
+    let seg = first.segments()[0];
+    assert!(near(seg[0].x, 7000.0) && near(seg[1].x, 7000.0), "{seg:?}");
+    // Moving the second wall keeps the witness points along the walls.
+    h.exec(
+        AnyCommand::from_tool(
+            "move_elements",
+            &json!({"elements": [ids[1]], "vector": [0, 500, 0]}),
+        )
+        .expect("args"),
+    );
+    let moved = d(&h);
+    assert!(near(moved.values()[0], 4300.0), "{:?}", moved.values());
+    assert!(near(moved.points()[1].x, 2000.0));
+    // Past the wall's end the witness point stays on the wall.
+    h.exec(
+        AnyCommand::from_tool(
+            "set_wall",
+            &json!({"wall": ids[1], "start": [0, 4500, 0], "end": [1500, 4500, 0]}),
+        )
+        .expect("args"),
+    );
+    assert!(near(d(&h).points()[1].x, 1500.0), "{:?}", d(&h).points());
 }

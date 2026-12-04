@@ -72,6 +72,8 @@ pub struct Fields {
     pub array: Option<u32>,
     /// Typed text that is not a value (text notes).
     pub text: Option<String>,
+    /// Bold, italic and underline of the text note being typed.
+    pub format: ferro_core::model::text_note::TextFormatOverride,
 }
 
 impl Fields {
@@ -217,6 +219,40 @@ fn hits(target: PickTarget, ctx: &ToolCtx) -> Option<Pick> {
 }
 
 impl ToolState {
+    /// A text note waits for its text: every point of its method is picked.
+    pub fn awaits_text(&self) -> bool {
+        self.kind == ToolKind::TextNote
+            && matches!(self.method().map(|m| m.picks), Some(PickRule::Fixed(n)) if self.run.picks.len() == n)
+    }
+
+    /// Where the in-place editor of a waiting text note sits: the box's
+    /// first corner, else the text point (the last pick).
+    pub fn text_anchor(&self) -> Option<Point3> {
+        if !self.awaits_text() {
+            return None;
+        }
+        let first = self.method().is_some_and(|m| m.key == "text_note.box");
+        let pick = if first {
+            self.run.picks.first()
+        } else {
+            self.run.picks.last()
+        };
+        pick.map(|p| p.point)
+    }
+
+    /// The format (bold, italic, underline) of the text note being typed.
+    pub fn note_format_mut(&mut self) -> &mut ferro_core::model::text_note::TextFormatOverride {
+        &mut self.run.fields.format
+    }
+
+    /// Drop the text note being typed: its picks, text and format (Esc);
+    /// the tool stays.
+    pub fn cancel_note(&mut self) {
+        self.cancel();
+        self.run.fields.text = None;
+        self.run.fields.format = Default::default();
+    }
+
     /// The running drawing method, for tools that declare methods.
     pub fn method(&self) -> Option<&'static DrawingMethod> {
         self.kind.methods().get(self.run.index)

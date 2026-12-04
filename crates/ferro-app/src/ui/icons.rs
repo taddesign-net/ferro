@@ -294,6 +294,7 @@ impl Icon {
             ToolKind::Room => Icon::Room,
             ToolKind::TextNote => Icon::TextNote,
             ToolKind::Dimension => Icon::Dimension,
+            ToolKind::AnnotationTag => Icon::Tag,
             ToolKind::ModelCurve => Icon::ModelLine,
             ToolKind::CurveTrim => Icon::CurveTrim,
             ToolKind::CurveSplit => Icon::CurveSplit,

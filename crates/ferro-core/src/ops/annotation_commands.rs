@@ -772,6 +772,9 @@ fn resolve_references(
 /// (`{"kind": "point", "at": [x, y, z]}` or `{"kind": "element", "element":
 /// id, "anchor": "location_start"}`) or, as ADR 0003, `start` + `end`.
 /// `scope` defaults to `"model"`, `normal` to +Z, `kind` to `aligned`.
+/// A wall face anchor measures at the reference's `at` projected onto the
+/// wall, clamped to it (default the origin): give `at` for a place along
+/// the wall.
 /// Fails with `ferro.annotation.invalid_dimension`,
 /// `ferro.annotation.invalid_text_height`, `ferro.model.not_a_view`,
 /// `ferro.model.wrong_type`, `ferro.model.not_found`,

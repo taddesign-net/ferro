@@ -85,6 +85,9 @@ pub enum Check {
     /// The registry entry the latest click ran (`""`: none since the
     /// latest `click_registry` or `click_label`).
     Invoked(String),
+    /// Some annotation in the document shows exactly this text (a
+    /// dimension value, a note line, a tag).
+    AnnotationText(String),
     /// No crash report was written since the script started.
     NoPanic,
 }
@@ -100,6 +103,7 @@ pub struct Checks {
     pub tool_active: Option<String>,
     pub edit_state: Option<String>,
     pub invoked: Option<String>,
+    pub annotation_text: Option<String>,
     /// `true` checks that nothing panicked.
     #[serde(default)]
     pub no_panic: bool,
@@ -129,6 +133,9 @@ impl Checks {
         }
         if let Some(s) = &self.invoked {
             v.push(Check::Invoked(s.clone()));
+        }
+        if let Some(s) = &self.annotation_text {
+            v.push(Check::AnnotationText(s.clone()));
         }
         if self.no_panic {
             v.push(Check::NoPanic);
