@@ -1,6 +1,6 @@
 use crate::{failure, INVALID_CENTRAL};
 use ferro_core::model::Uid;
-use ferro_core::ops::Failure;
+use ferro_core::ops::{Failure, PROJECT_SETTINGS_KEY};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
@@ -31,6 +31,8 @@ pub enum OwnershipKey {
     ViewWorkset(Uid),
     /// A family's workset: `workset/family/<uid>`.
     FamilyWorkset(Uid),
+    /// The document-level settings: `project_settings` (ADR 0020 §12).
+    ProjectSettings,
 }
 
 impl fmt::Display for OwnershipKey {
@@ -41,6 +43,7 @@ impl fmt::Display for OwnershipKey {
             OwnershipKey::Standards => write!(f, "workset/standards"),
             OwnershipKey::ViewWorkset(u) => write!(f, "workset/view/{u}"),
             OwnershipKey::FamilyWorkset(u) => write!(f, "workset/family/{u}"),
+            OwnershipKey::ProjectSettings => f.write_str(PROJECT_SETTINGS_KEY),
         }
     }
 }
@@ -51,6 +54,7 @@ impl FromStr for OwnershipKey {
         let uid = |u: &str| Uid::from_str(u).map_err(|_| format!("bad ownership key {s:?}"));
         let parts: Vec<&str> = s.split('/').collect();
         match parts.as_slice() {
+            [k] if *k == PROJECT_SETTINGS_KEY => Ok(OwnershipKey::ProjectSettings),
             [u] => uid(u).map(OwnershipKey::Uid),
             ["workset", "standards"] => Ok(OwnershipKey::Standards),
             ["workset", u] => uid(u).map(OwnershipKey::Workset),
@@ -105,3 +109,7 @@ impl OwnershipRecord {
         (r.key == key).then_some(r)
     }
 }
+
+#[cfg(test)]
+#[path = "ownership_tests.rs"]
+mod tests;

@@ -361,6 +361,56 @@ impl Central {
         }
     }
 
+    /// Hand `key` from `from`, who must hold it, to `to` (a granted request).
+    pub fn transfer_ownership(
+        &self,
+        key: OwnershipKey,
+        from: &Owner,
+        to: &Owner,
+    ) -> Result<OwnershipRecord, Failure> {
+        match self.owner_of(key)? {
+            Some(r) if r.owner == *from => {
+                let record = OwnershipRecord {
+                    key,
+                    owner: to.clone(),
+                    since: unix_now(),
+                };
+                write_atomic(&self.lock_path(key), &record.to_bytes()?)?;
+                Ok(record)
+            }
+            Some(r) => Err(failure(
+                OWNED_BY_OTHER,
+                format!("{key} is owned by {}", r.owner),
+            )),
+            None => Err(failure(
+                OWNED_BY_OTHER,
+                format!("{key} is not owned by {from}"),
+            )),
+        }
+    }
+
+    fn request_path(&self, uid: Uid) -> PathBuf {
+        self.root.join("requests").join(format!("{uid}.json"))
+    }
+
+    /// Write `requests/<uid>.json` (create or answer).
+    pub(crate) fn write_request(&self, uid: Uid, bytes: &[u8]) -> Result<(), Failure> {
+        write_atomic(&self.request_path(uid), bytes)
+    }
+
+    /// Read `requests/<uid>.json`, if it exists.
+    pub(crate) fn read_request(&self, uid: Uid) -> Result<Option<Vec<u8>>, Failure> {
+        read_optional(&self.request_path(uid))
+    }
+
+    /// The uids of every file under `requests/`.
+    pub(crate) fn request_uids(&self) -> Result<Vec<Uid>, Failure> {
+        Ok(list(&self.root.join("requests"), "json")?
+            .iter()
+            .filter_map(|s| s.parse().ok())
+            .collect())
+    }
+
     /// Every ownership record in the central, sorted by key.
     pub fn ownership(&self) -> Result<Vec<OwnershipRecord>, Failure> {
         let mut out = Vec::new();

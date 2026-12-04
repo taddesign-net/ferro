@@ -11,7 +11,7 @@ base/<seq>.fro          base snapshot; never replaced
 changes/<seq>.claim     exclusive create: this seq is taken (kept)
 changes/<seq>.json      the change set (format "ferro-change-set", version 1)
 locks/<key>.json        one ownership record {key, owner {user, local_copy}, since}
-requests/               editing requests (M7-15.2.5)
+requests/<uid>.json     editing request {uid, from, to, elements, message, since, expires, status}
 sync.lock               {owner, token, since} while a sync runs
 ```
 
@@ -69,8 +69,41 @@ sync.lock               {owner, token, since} while a sync runs
 - The caller replaces its session with the returned model: undo is
   cleared, the journal is kept.
 
+## Ownership (ADR 0020 §3, §4.6, §4.7)
+
+- `CentralOwnership` is the local copy's `OwnershipCheck`, made from its
+  `LocalCopy` and made again after every sync or reload (the sync base and
+  seq change). Attach it with `Session::with_ownership`.
+- Per touched uid, at commit: added, or not in the sync base (new in this
+  copy) → granted, no record. Otherwise the key is the uid (element or
+  relationship row) or `project_settings`. Changed in the central by
+  another copy after my seq → `out_of_date`; my own record → granted;
+  another's → `owned_by_other` naming the owner; no record but my workset
+  → granted; another's workset → `owned_by_other` "through workset/…";
+  else borrowed (exclusive create). A refused commit releases what it
+  borrowed.
+- Up to date is asked of my own records too: they can only be stale after
+  a granted request or a workset claim, and then the user reloads.
+- `claim_workset` (Revit *Editable*) needs no other owner on the workset or
+  on an element in it, and no element in it changed in the central since
+  my seq.
+- `relinquish_elements` (given uids, or all mine) refuses the whole call
+  with `unsynced_changes` when a key has changes since the sync base: the
+  uid, the workset of a changed element, `project_settings` for `/project`
+  or a phase or workset element.
+- `request_elements` writes one pending request per owner (element record,
+  else its workset's); free or own elements are skipped. Default expiry
+  `REQUEST_EXPIRES_AFTER` (24 h). `set_editing_request` is answered only by
+  the owner asked; granting needs those elements synchronised and moves
+  them to the requester (my element record is rewritten, an element I hold
+  through a workset gets its own record). Answered or expired requests are
+  `request_expired`.
+- Sync relinquish: `project_settings` goes with the standards checkbox.
+- Offline mode (§3.6, unconfirmed edits) is not here yet: an unreachable
+  central refuses the commit with `central_unreachable`.
+
 ## Failure codes
 
 `ferro.worksharing.central_unreachable`, `central_busy`,
-`unsupported_share`, `invalid_central`, `owned_by_other`, `sync_conflict`
-(ADR 0020 §9).
+`unsupported_share`, `invalid_central`, `owned_by_other`, `out_of_date`,
+`unsynced_changes`, `request_expired`, `sync_conflict` (ADR 0020 §9).

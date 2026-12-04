@@ -4997,9 +4997,27 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - const `UNSUPPORTED_SHARE` — `ferro.worksharing.unsupported_share`: the folder cannot give exclusive create across machines.
 - const `INVALID_CENTRAL` — `ferro.worksharing.invalid_central`: unknown format or a broken file in the central.
 - const `OWNED_BY_OTHER` — `ferro.worksharing.owned_by_other`: the key is owned by someone else.
+- const `OUT_OF_DATE` — `ferro.worksharing.out_of_date`: the key changed in the central after this copy's last sync.
+- const `UNSYNCED_CHANGES` — `ferro.worksharing.unsynced_changes`: the key has changes not yet synchronised.
+- const `REQUEST_EXPIRED` — `ferro.worksharing.request_expired`: the editing request expired or was already answered.
 - const `SYNC_CONFLICT` — `ferro.worksharing.sync_conflict`: a sync stopped with an unresolved conflict list.
 - fn `failure`
 - fn `unreachable`
+
+### `ferro_worksharing::borrow`
+
+Strict ownership at commit (ADR 0020 §3.5), workset claims and relinquish (§4.6): the `OwnershipCheck` of a local copy.
+
+- struct `CentralOwnership` — The ownership check of one local copy against its central (strict mode):
+- fn `CentralOwnership::new` — The check of `local`, talking to `central`.
+- fn `CentralOwnership::open` — The check of `local`, opening its central.
+- fn `CentralOwnership::owner` — The owner this local copy edits as.
+- fn `CentralOwnership::central` — The central the check asks.
+- fn `CentralOwnership::claim_workset` — Make a workset editable (Revit *Editable*): claim its key when no
+- fn `key_of_path` — The ownership key a change path is under: `/elements/<uid>…` and
+- fn `workset_key` — The workset key an element is under in `doc`, if the document has worksets.
+- fn `element_ownership` — Who owns the element `uid` of `doc`: its own record, else its workset's
+- fn `relinquish_elements` — Give back my ownership (`relinquish_elements`): of `elements`, or of
 
 ### `ferro_worksharing::central`
 
@@ -5023,6 +5041,7 @@ Worksharing for Ferro (ADR 0020 §4, §5): the central folder on a file share, c
 - fn `Central::owner_of` — Who owns `key`, if anyone.
 - fn `Central::claim_ownership` — Take ownership of `key` for `owner`: granted when free or already theirs.
 - fn `Central::release_ownership` — Give back `key` if `owner` holds it; `Ok(false)` when they did not.
+- fn `Central::transfer_ownership` — Hand `key` from `from`, who must hold it, to `to` (a granted request).
 - fn `Central::ownership` — Every ownership record in the central, sorted by key.
 
 ### `ferro_worksharing::change_set`
@@ -5062,6 +5081,18 @@ Save as central, local copies and detach (ADR 0020 §4.2, §4.3, §4.9).
 - fn `OwnershipKey::file_stem` — File stem under `locks/`: the key with `/` written as `+`.
 - fn `OwnershipKey::from_file_stem` — The key a `locks/` file stem names.
 - struct `OwnershipRecord` — One `locks/<key>.json` file: who owns the key and since when.
+
+### `ferro_worksharing::request`
+
+Editing requests (ADR 0020 §4.7): `requests/<uid>.json` names the owner; the owner grants (ownership moves to the requester) or denies; a pending request expires.
+
+- const `REQUEST_EXPIRES_AFTER` — Default life of an editing request, in seconds (24 h).
+- enum `RequestStatus` — Where an editing request stands.
+- struct `EditingRequest` — One `requests/<uid>.json`: who asks whom for which elements.
+- fn `EditingRequest::is_expired` — `true` when still pending at `now` (Unix seconds) but past its expiry.
+- fn `request_elements` — Ask the owners of `elements` for them (`request_elements`): one pending
+- fn `set_editing_request` — Answer a request made to me (`set_editing_request`). Granting needs the
+- fn `list_editing_requests` — Every editing request in the central, oldest first (`list_editing_requests`).
 
 ### `ferro_worksharing::share`
 

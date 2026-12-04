@@ -65,7 +65,7 @@ impl Relinquish {
         match key {
             OwnershipKey::Uid(_) => self.borrowed,
             OwnershipKey::Workset(_) => self.user_worksets,
-            OwnershipKey::Standards => self.standards,
+            OwnershipKey::Standards | OwnershipKey::ProjectSettings => self.standards,
             OwnershipKey::ViewWorkset(_) => self.view_worksets,
             OwnershipKey::FamilyWorkset(_) => self.family_worksets,
         }
