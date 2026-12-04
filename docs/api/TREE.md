@@ -1131,6 +1131,7 @@ The Tool Strip (glossary, ADR 0010 §4): SketchUp's vertical icon column at the 
 - const `WIDTH` — Width of the strip, points.
 - fn `drawing_enabled` — Drawing tools are enabled while a Form or a parametric element that converts to Direct is edited, or nothing is selected.
 - fn `tool_drawable` — Whether `k` can start: drawing tools per [`drawing_enabled`], Push/Pull also while editing.
+- fn `drawable` — The [`tool_drawable`] rule: a drawing tool starts when drawing is
 - fn `frame` — Frame of the strip: the panel colour with a hairline on the right.
 - fn `icon_button` — Draw one square icon button; `selected` paints the accent background.
 - fn `tool_strip` — Draw the Tool Strip into `ui` (the left side of the Viewport tab).
