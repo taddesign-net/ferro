@@ -881,10 +881,10 @@ pub(crate) fn orient_pick(
     datum: Option<ElementId>,
 ) -> bool {
     let near = snap.map_or(app.camera.target, |s| s.point);
-    let plane = datum
-        .and_then(|id| datum_plane(app, id, near))
-        .or_else(|| snap.and_then(|s| Some((s.point, s.normal?.as_vec(), Vec3::Z))));
-    let Some((p, n, up)) = plane else {
+    let on_datum = datum.and_then(|id| Some((datum_plane(app, id, near)?, Some(id))));
+    let plane = on_datum
+        .or_else(|| snap.and_then(|s| Some(((s.point, s.normal?.as_vec(), Vec3::Z), None))));
+    let Some(((p, n, up), datum)) = plane else {
         app.say(
             "Orient to a Plane: no face here; click a face, a reference plane or a level",
             true,
@@ -892,9 +892,29 @@ pub(crate) fn orient_pick(
         return false;
     };
     cancel_orient(ctx);
+    let what = oriented_label(app, datum, snap.and_then(|s| s.element));
     let cam = facing_plane(&app.camera, p, n, up);
     animate_to(app, ctx, Pose::of(&cam));
+    app.say(format!("Oriented to {what}"), false);
     true
+}
+
+/// What an *Orient to a Plane* pick turned to, for the status line:
+/// "level Ground", "reference plane Axis A", "a face of Walls #3", "the
+/// ground".
+fn oriented_label(app: &FerroApp, datum: Option<ElementId>, face_of: Option<ElementId>) -> String {
+    let doc = app.doc();
+    if let Some(e) = datum.and_then(|id| doc.get(id)) {
+        let kind = match e.body {
+            ElementBody::Level(_) => "level",
+            _ => "reference plane",
+        };
+        return format!("{kind} {}", e.label());
+    }
+    match face_of.and_then(|id| doc.get(id)) {
+        Some(e) => format!("a face of {}", crate::ui::element_label(e)),
+        None => "the ground".to_string(),
+    }
 }
 
 /// *Save View*: ask for a name, then create a 3D view from the screen.
@@ -906,6 +926,17 @@ pub(crate) fn start_save_view(app: &FerroApp, ctx: &egui::Context) {
 /// *Options…*: the cube's options window.
 pub(crate) fn open_options(ctx: &egui::Context) {
     set_state(ctx, |s| s.options = true);
+}
+
+/// Close the cube's options window (its ✕, Esc).
+pub(crate) fn close_options(ctx: &egui::Context) {
+    set_state(ctx, |s| s.options = false);
+}
+
+/// Whether the cube's options window is open.
+#[cfg(test)]
+pub(crate) fn options_open(ctx: &egui::Context) -> bool {
+    state(ctx).options
 }
 
 /// What the pointer is over in the View Cube.
@@ -1510,6 +1541,7 @@ fn dialogs(app: &mut FerroApp, ctx: &egui::Context, viewport_rect: Rect) {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
+                super::drawn::note(ui, "view_cube:options", "View Cube Options", ui.max_rect());
                 let mut show = app.settings.view_cube.show_compass;
                 if ui.checkbox(&mut show, "Show compass").changed() {
                     toggle_compass(app);
@@ -1542,7 +1574,7 @@ fn dialogs(app: &mut FerroApp, ctx: &egui::Context, viewport_rect: Rect) {
                 }
             });
         if !open {
-            set_state(ctx, |s| s.options = false);
+            close_options(ctx);
         }
     }
 }
