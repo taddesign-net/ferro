@@ -43,6 +43,7 @@ Elements, types, parameters, relationships, phases, options, views, pins, workse
 - M7-24.3: a hosted element whose generator reads the host's parametric body (opening, wall foundation, railing) must be frozen with its host. Before this, freezing a wall left its wall foundation with `ferro.foundation.no_host` and freezing a floor left its railing with `ferro.railing.no_host`. Add any new host-driven body to `shaped_by_host` in `ops/geometry_source.rs`.
 - M7-7.4.3.2: a new `ElementBody` variant breaks exhaustive matches outside ferro-core: `ferro-revit/src/plan.rs` (Revit sync) and `ferro-tools/src/lib.rs` (element summary). Add a minimal arm there (interop / ai-agents review) in the same PR and run workspace clippy. Grep cargo output only with `CARGO_TERM_COLOR=never`: coloured output hid an E0063 / E0004 from `grep "^error"` and the build looked clean.
 - M5-15.1/.2: every command gets the full scenario set through `from_tool` and `execute`:
+- M7-7.12.28: `load_family` only checked the definition's shape, so a form or symbolic line naming a plane the family lacks loaded and failed later at `place_family_instance`. A load checks every reference its regeneration resolves (plane names, plane normals, parameter names), so the refusal comes where the bad input enters.
   - basic and degenerate cases;
   - missing ids and ids of the wrong kind;
   - tolerance edges;
