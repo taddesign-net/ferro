@@ -2998,6 +2998,15 @@
   },
   {
    "do": "click_registry",
+   "id": "group:navigate",
+   "unless_shown": "zoom_extents"
+  },
+  {
+   "do": "wait_frames",
+   "n": 5
+  },
+  {
+   "do": "click_registry",
    "id": "zoom_extents"
   },
   {
