@@ -81,6 +81,8 @@ pub enum Icon {
     EdgeFillet,
     /// Thicken Faces: joined faces offset together, their neighbours following.
     FaceThicken,
+    FaceMerge,
+    FaceFromEdges,
     /// Follow Me: a flat profile swept along a curved path.
     FollowMe,
     Cut,
@@ -956,6 +958,29 @@ fn shapes(pen: &Pen<'_>, icon: Icon) {
             pen.block(o, [0.0, 0.0, 2.5], [2.5, 12.0, 9.0]);
             let t = iso(o, [7.5, 6.0, 2.5]);
             pen.arrow(t, (t.0, t.1 - 7.0), 2.0, 3.0, md);
+        }
+        Icon::FaceMerge => {
+            // A slab whose top seam is erased: dashes where the edge was.
+            let o = Pen::fit((12.0, 13.0), 12.0, 12.0, 3.0);
+            pen.block(o, [0.0; 3], [12.0, 12.0, 3.0]);
+            for (a, b) in [(0.5, 3.0), (4.75, 7.25), (9.0, 11.5)] {
+                pen.edges(o, &[[6.0, a, 3.0], [6.0, b, 3.0]], 1.6, md);
+            }
+        }
+        Icon::FaceFromEdges => {
+            // A closed loop of edges that gets its face.
+            let o = Pen::fit((12.0, 12.5), 12.0, 12.0, 0.0);
+            let [top, _, _] = pen.faces();
+            let ring = [
+                [0.0, 0.0, 0.0],
+                [12.0, 0.0, 0.0],
+                [12.0, 12.0, 0.0],
+                [0.0, 12.0, 0.0],
+            ];
+            pen.face(o, &ring, top);
+            let mut closed = ring.to_vec();
+            closed.push(ring[0]);
+            pen.edges(o, &closed, 1.6, md);
         }
         Icon::FollowMe => {
             let o = Pen::fit((12.0, 13.0), 14.0, 14.0, 6.0);
@@ -2488,7 +2513,7 @@ fn curve_shapes(pen: &Pen<'_>, icon: Icon) {
 
 /// Every icon, in declaration order (contact sheets and registry tests).
 #[cfg(test)]
-pub(crate) const ALL: [Icon; 183] = [
+pub(crate) const ALL: [Icon; 185] = [
     Icon::Select,
     Icon::Line,
     Icon::Rectangle,
@@ -2526,6 +2551,8 @@ pub(crate) const ALL: [Icon; 183] = [
     Icon::EdgeChamfer,
     Icon::EdgeFillet,
     Icon::FaceThicken,
+    Icon::FaceMerge,
+    Icon::FaceFromEdges,
     Icon::FollowMe,
     Icon::Cut,
     Icon::Join,
