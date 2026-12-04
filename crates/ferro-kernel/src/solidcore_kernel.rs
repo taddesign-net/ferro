@@ -190,6 +190,7 @@ impl Kernel for SolidcoreKernel {
             on_kernel_thread(move || run_boolean(op, ra.brep, rb.brep, ra.faces, rb.faces))?;
         let mut result = assemble_kernel_result(a, &faces)?;
         result.keep_tool_curve_edges(b, &snapped);
+        result.keep_operand_soft_edges(a, &snapped)?;
         Ok(result)
     }
 

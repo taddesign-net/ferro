@@ -6,7 +6,7 @@
 use super::{FaceSource, KernelError, KernelResult};
 use crate::geom::{polygon, predicates, Plane, Surface};
 use crate::math::{tol, Point2, Point3, Transform, UnitVec3, Vec3};
-use crate::topo::{Body, FaceId, FaceSpec, Lineage, TopoError, Vertex, VertexId};
+use crate::topo::{Body, EdgeId, FaceId, FaceSpec, Lineage, TopoError, Vertex, VertexId};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// One planar face of a kernel result, before merging.
@@ -537,20 +537,6 @@ fn assemble(
         }
         let plane =
             face_plane(&pts, &w.loops).ok_or_else(|| invalid("a result face is degenerate"))?;
-        let smooth = {
-            let groups: BTreeSet<Option<u32>> = w
-                .sources
-                .iter()
-                .map(|s| match s {
-                    FaceSource::FromA(f) => a.face(*f).ok().and_then(|x| x.smooth_group),
-                    FaceSource::FromB(_) => None,
-                })
-                .collect();
-            match groups.into_iter().collect::<Vec<_>>().as_slice() {
-                [Some(g)] => Some(*g),
-                _ => None,
-            }
-        };
         let mut it = ids.into_iter();
         let outer = it.next().unwrap_or_default();
         specs.push(FaceSpec {
@@ -558,7 +544,7 @@ fn assemble(
             outer,
             holes: it.collect(),
             surface: Some(Surface::Plane(plane)),
-            smooth_group: smooth,
+            smooth_group: None,
         });
     }
     let fids = body.rebuild(vmap, specs).map_err(from_topo)?;
@@ -637,6 +623,83 @@ impl KernelResult {
                 self.lineage.curve_edges_created.push((new, None));
             }
         }
+    }
+
+    /// Make soft exactly the result edges that come from a soft edge of
+    /// operand `a` or `b` (ADR 0030 amendment 4 §2): the edge's two faces
+    /// come from that edge's two faces and it lies on all or part of it
+    /// (within `VERTEX_TOL`). Every other edge, a cut line included, is
+    /// hard. `b` is the tool as the kernel got it (snapped, same ids).
+    ///
+    /// # Errors
+    /// `ferro.kernel.invalid_result` when an edge of the result has no face
+    /// on one side (not a solid).
+    pub fn keep_operand_soft_edges(&mut self, a: &Body, b: &Body) -> Result<(), KernelError> {
+        type Seg = (Point3, Point3);
+        let mut soft: BTreeMap<(FaceSource, FaceSource), Vec<Seg>> = BTreeMap::new();
+        for (body, from_a) in [(a, true), (b, false)] {
+            let src = |f| match from_a {
+                true => FaceSource::FromA(f),
+                false => FaceSource::FromB(f),
+            };
+            for e in body.soft_edges() {
+                let (Some([Some(x), Some(y)]), Some((p, q))) =
+                    (body.edge_faces(e), body.edge_vertices(e))
+                else {
+                    continue;
+                };
+                let (Some(p), Some(q)) = (body.point(p), body.point(q)) else {
+                    continue;
+                };
+                let (x, y) = (src(x), src(y));
+                soft.entry((x.min(y), x.max(y))).or_default().push((p, q));
+            }
+        }
+        let on = |(p, q): Seg, r: Point3| {
+            let pq = q - p;
+            let len = pq.length();
+            if len <= tol::VERTEX_TOL {
+                return r.distance_to(p) <= tol::VERTEX_TOL;
+            }
+            let t = (r - p).dot(pq) / len;
+            t >= -tol::VERTEX_TOL
+                && t <= len + tol::VERTEX_TOL
+                && pq.cross(r - p).length() / len <= tol::VERTEX_TOL
+        };
+        let none = Vec::new();
+        let want: BTreeSet<EdgeId> = self
+            .body
+            .edges()
+            .filter(|(e, u, v)| {
+                let Some([Some(f), Some(g)]) = self.body.edge_faces(*e) else {
+                    return false;
+                };
+                let (sf, sg) = (
+                    self.faces.get(&f).unwrap_or(&none),
+                    self.faces.get(&g).unwrap_or(&none),
+                );
+                sf.iter().any(|x| {
+                    sg.iter().any(|y| {
+                        x != y
+                            && soft
+                                .get(&((*x).min(*y), (*x).max(*y)))
+                                .is_some_and(|segs| segs.iter().any(|s| on(*s, *u) && on(*s, *v)))
+                    })
+                })
+            })
+            .map(|(e, _, _)| e)
+            .collect();
+        let have: BTreeSet<EdgeId> = self.body.soft_edges().collect();
+        let hard: Vec<EdgeId> = have.difference(&want).copied().collect();
+        let new: Vec<EdgeId> = want.difference(&have).copied().collect();
+        let err = |e: TopoError| invalid(format!("soft edges of the result: {e}"));
+        if !hard.is_empty() {
+            self.body.set_soft(&hard, false).map_err(err)?;
+        }
+        if !new.is_empty() {
+            self.body.set_soft(&new, true).map_err(err)?;
+        }
+        Ok(())
     }
 
     /// The vertex of `body` nearest `p` within `VERTEX_TOL` (lowest id on a tie).
