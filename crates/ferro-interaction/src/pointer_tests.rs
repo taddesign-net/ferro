@@ -3,7 +3,7 @@
 //! filter, the connector snap, the preview and the serde form of `Input`.
 
 use crate::harness::{Harness, MM_PER_POINT, RECT};
-use crate::interaction::{Button, EditInput, Input, InputKey, Modifiers, SelectionOp};
+use crate::interaction::{Button, EditInput, Input, InputKey, Modifiers, SelectFrom, SelectionOp};
 use crate::pointer::{Pointer, SnapInputs};
 use crate::projection::Projection;
 use crate::tools::ToolKind;
@@ -326,6 +326,7 @@ fn inputs_have_a_stable_snake_case_serde_form() {
             Input::Select {
                 ids: vec![ElementId(3), ElementId(4)],
                 op: SelectionOp::Toggle,
+                from: SelectFrom::ById,
             },
         ),
         (

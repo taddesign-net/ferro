@@ -2,6 +2,8 @@
 //! input and commands. Depends on `ferro-core` and `ferro-snap` only; no
 //! window, no GPU, no clock.
 
+#[cfg(test)]
+mod edit_tests;
 pub mod editing;
 #[cfg(test)]
 mod harness;

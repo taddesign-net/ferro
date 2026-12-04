@@ -8,7 +8,7 @@ use crate::selection::SelectionSteps;
 use crate::tools::family_edit::FamilyEditWarning;
 use crate::tools::sub::{self, SubOp};
 use crate::tools::{is_drawing_tool, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind, ToolState};
-use ferro_core::model::{Document, ElementId, GeometrySource};
+use ferro_core::model::{Category, Document, ElementBody, ElementId, GeometrySource};
 use ferro_core::ops::geometry_source::SetGeometrySource;
 use ferro_core::ops::Failure;
 use ferro_core::{AnyCommand, Session};
@@ -73,6 +73,41 @@ pub enum SelectionOp {
     Clear,
 }
 
+/// Where an [`Input::Select`] comes from: it decides whether editing
+/// filters its ids.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectFrom {
+    /// By id: the Project Browser, search, schedules, the System Browser,
+    /// MCP. Kept while editing, as a list pick is not a pick in the view.
+    #[default]
+    ById,
+    /// Picked in the viewport (box select): while editing, only what is
+    /// edited is picked.
+    Viewport,
+}
+
+/// A panel the host shows after an input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    /// The Properties panel (Element editing: its grips and Properties
+    /// edit it).
+    Properties,
+    /// The Type panel (Type editing).
+    Type,
+}
+
+/// Where editing started: the undo and redo depths then. Undo and redo
+/// stay inside the edit (Revit Edit Group).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EditBase {
+    /// Undo steps that existed when editing started.
+    pub undo: usize,
+    /// Redo steps from before the edit; the edit's first command clears
+    /// them (0).
+    pub redo: usize,
+}
+
 /// Enter or leave editing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -125,6 +160,8 @@ pub enum Input {
     Select {
         ids: Vec<ElementId>,
         op: SelectionOp,
+        #[serde(default)]
+        from: SelectFrom,
     },
     /// Enter or leave editing.
     Edit(EditInput),
@@ -198,6 +235,10 @@ pub struct Output {
     pub refusal: Option<Failure>,
     /// A question the host shows; it sends the answer as [`Input::Answer`].
     pub ask: Option<Question>,
+    /// A panel the host shows.
+    pub panel: Option<Panel>,
+    /// A text note whose text the host edits in place (ADR 0016 §9).
+    pub text_edit: Option<ElementId>,
 }
 
 impl Output {
@@ -229,8 +270,10 @@ pub struct Interaction {
     sub_selection: Vec<SubPick>,
     editing: Option<EditState>,
     converted_direct: Option<ElementId>,
-    /// Undo depth when editing started: undo stops there.
-    edit_base: usize,
+    /// Undo and redo depths when editing started: undo and redo stop there.
+    edit_base: EditBase,
+    /// Redo depth at the last observe.
+    redo_seen: usize,
     steps: SelectionSteps,
     asked: Option<FamilyEditWarning>,
 }
@@ -247,7 +290,8 @@ impl Default for Interaction {
             sub_selection: Vec::new(),
             editing: None,
             converted_direct: None,
-            edit_base: 0,
+            edit_base: EditBase::default(),
+            redo_seen: 0,
             steps: SelectionSteps::default(),
             asked: None,
         }
@@ -315,7 +359,12 @@ impl Interaction {
         if self.editing.is_none() {
             return 0;
         }
-        self.steps.depth().saturating_sub(self.edit_base)
+        self.steps.depth().saturating_sub(self.edit_base.undo)
+    }
+
+    /// Where the current edit started; `None` when not editing.
+    pub fn edit_base(&self) -> Option<EditBase> {
+        self.editing.map(|_| self.edit_base)
     }
 
     /// The warning waiting for an [`Input::Answer`].
@@ -372,7 +421,13 @@ impl Interaction {
         if session.in_group() {
             return Vec::new();
         }
+        let before = self.steps.depth();
         self.steps.observe(&session.undo_names(), &self.selection);
+        if self.editing.is_some() && self.steps.depth() > before {
+            // The edit's first command clears the redo steps from before it.
+            self.edit_base.redo = 0;
+        }
+        self.redo_seen = session.redo_depth();
         let mut out = Output::default();
         self.validate(session.doc(), &mut out);
         out.changes
@@ -391,7 +446,7 @@ impl Interaction {
             Input::Click { button, modifiers } => self.click(doc, button, modifiers),
             Input::DoubleClick { button, modifiers } => self.double_click(doc, button, modifiers),
             Input::Key { key, .. } => self.key(doc, key),
-            Input::Select { ids, op } => self.select(doc, ids, op),
+            Input::Select { ids, op, from } => self.select(doc, ids, op, from),
             Input::Edit(e) => self.edit(doc, e),
             Input::Answer { choice } => Output::bad_input(format!(
                 "nothing was asked, so the answer {choice:?} has no meaning"
@@ -570,7 +625,7 @@ impl Interaction {
                 // A click on a ghosted element while editing picks nothing.
                 let editable = ids.iter().any(|e| editing::editable(doc, self.editing, *e));
                 if op == SelectionOp::Clear || editable {
-                    merge(out, self.select(doc, ids, op));
+                    merge(out, self.select(doc, ids, op, SelectFrom::Viewport));
                 }
             }
             ToolEvent::Message(m) => out.say(m),
@@ -600,12 +655,19 @@ impl Interaction {
         }
     }
 
-    fn select(&mut self, doc: &Document, ids: Vec<ElementId>, op: SelectionOp) -> Output {
+    fn select(
+        &mut self,
+        doc: &Document,
+        ids: Vec<ElementId>,
+        op: SelectionOp,
+        from: SelectFrom,
+    ) -> Output {
         // While editing only the edited element (or the type's instances)
-        // can be picked.
-        let ids = ids
-            .into_iter()
-            .filter(|e| doc.contains(*e) && editing::editable(doc, self.editing, *e));
+        // can be picked in the view; a list picks by id.
+        let ids = ids.into_iter().filter(|e| {
+            doc.contains(*e)
+                && (from == SelectFrom::ById || editing::editable(doc, self.editing, *e))
+        });
         match op {
             SelectionOp::Set => self.selection = ids.collect(),
             SelectionOp::Toggle => {
@@ -693,6 +755,17 @@ impl Interaction {
             self.asked = Some(w);
             return out;
         }
+        // A text note edits its text in place (ADR 0016 §9), not its type.
+        if self.editing.is_none() && is_text_note(doc, element) {
+            self.selection = std::iter::once(element).collect();
+            let mut out = Output {
+                changes: vec![Change::Selection],
+                text_edit: Some(element),
+                ..Output::default()
+            };
+            out.say("Editing text: Enter adds a line, Ctrl+Enter or a click outside commits, Esc cancels");
+            return out;
+        }
         let Some(target) = editing::edit_target(doc, element) else {
             return Output::default();
         };
@@ -707,6 +780,7 @@ impl Interaction {
                 out.say("Editing the Form: click faces, edges or corners; Move stretches them; FE or Enter finishes, Esc cancels");
             }
             EditState::Type { type_id, .. } => {
+                out.panel = Some(Panel::Type);
                 if doc.get(element).is_some_and(|e| e.type_id == Some(type_id)) {
                     self.selection = std::iter::once(element).collect();
                 }
@@ -717,7 +791,21 @@ impl Interaction {
                     ));
                 }
             }
-            EditState::Element(e) => self.selection = std::iter::once(e).collect(),
+            EditState::Element(e) => {
+                self.selection = std::iter::once(e).collect();
+                // Its grips and Properties edit it: show Properties, not a
+                // Type panel left open by an earlier type edit.
+                out.panel = Some(Panel::Properties);
+                let name = edit_label(doc, e, self.converted_direct);
+                let opening = doc
+                    .get(e)
+                    .is_some_and(|x| matches!(x.body, ElementBody::Opening(_)));
+                out.say(if opening {
+                    format!("Editing {name}: grips and Properties act on it (doors and windows have no types yet); FE or Enter finishes, Esc cancels")
+                } else {
+                    format!("Editing {name}: grips and Properties act on it; FE or Enter finishes, Esc cancels")
+                });
+            }
         }
         out.changes.extend([
             Change::EditingEntered(target),
@@ -751,7 +839,10 @@ impl Interaction {
             merge(&mut out, left);
         }
         if self.editing.is_none() {
-            self.edit_base = base;
+            self.edit_base = EditBase {
+                undo: base,
+                redo: self.redo_seen,
+            };
         }
         let cmd: AnyCommand = SetGeometrySource {
             element: w.instance,
@@ -767,6 +858,7 @@ impl Interaction {
             self.editing = Some(target);
             self.sub_selection.clear();
             self.selection = std::iter::once(w.instance).collect();
+            out.panel = Some(Panel::Properties);
             out.changes.extend([
                 Change::EditingEntered(target),
                 Change::Selection,
@@ -782,7 +874,10 @@ impl Interaction {
 
     fn begin_edit(&mut self) {
         if self.editing.is_none() {
-            self.edit_base = self.steps.depth();
+            self.edit_base = EditBase {
+                undo: self.steps.depth(),
+                redo: self.redo_seen,
+            };
         }
     }
 
@@ -904,7 +999,7 @@ impl Interaction {
                 ..Output::default()
             };
         }
-        self.select(doc, Vec::new(), SelectionOp::Clear)
+        self.select(doc, Vec::new(), SelectionOp::Clear, SelectFrom::Viewport)
     }
 
     /// Snap again at the pointer after a lock changed.
@@ -956,6 +1051,50 @@ impl Interaction {
     }
 }
 
+/// How the banner, messages and an edit's undo step name `element`:
+/// "Form Box" / "Form #12" for a Form (not one converted to Direct while
+/// edited), else its name or its category and id ("Walls #6").
+pub fn edit_label(
+    doc: &Document,
+    element: ElementId,
+    converted_direct: Option<ElementId>,
+) -> String {
+    let Some(e) = doc.get(element) else {
+        return String::new();
+    };
+    let form = e.as_form().is_some() && converted_direct != Some(element);
+    match &e.name {
+        Some(n) if form => format!("Form {n}"),
+        None if form => format!("Form {}", e.id),
+        Some(n) => n.clone(),
+        None => format!("{} {}", category_label(e.category), e.id),
+    }
+}
+
+/// A category as words ("Walls", "Flex Ducts"), never its stable key.
+fn category_label(c: Category) -> String {
+    let name = c.to_string();
+    let name = match name.strip_suffix("_curves") {
+        Some(base) => format!("{base}s"),
+        None => name,
+    };
+    name.split('_')
+        .map(|w| {
+            let mut cs = w.chars();
+            match cs.next() {
+                Some(f) => f.to_uppercase().chain(cs).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn is_text_note(doc: &Document, element: ElementId) -> bool {
+    doc.get(element)
+        .is_some_and(|e| matches!(e.body, ElementBody::TextNote(_)))
+}
+
 /// The tool's view of the pointer and the interaction state.
 fn tool_ctx<'a>(
     doc: &'a Document,
@@ -999,6 +1138,12 @@ fn merge(out: &mut Output, rest: Output) {
     }
     if rest.ask.is_some() {
         out.ask = rest.ask;
+    }
+    if rest.panel.is_some() {
+        out.panel = rest.panel;
+    }
+    if rest.text_edit.is_some() {
+        out.text_edit = rest.text_edit;
     }
 }
 

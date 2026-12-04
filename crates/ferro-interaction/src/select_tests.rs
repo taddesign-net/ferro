@@ -5,8 +5,8 @@
 use crate::editing::EditState;
 use crate::harness::{id, Harness};
 use crate::interaction::{
-    Change, EditInput, Input, InputKey, Modifiers, SelectionOp, ANSWER_CANCEL, ANSWER_CONTINUE,
-    ASK_EDIT_FAMILY_FREELY,
+    Change, EditInput, Input, InputKey, Modifiers, SelectFrom, SelectionOp, ANSWER_CANCEL,
+    ANSWER_CONTINUE, ASK_EDIT_FAMILY_FREELY,
 };
 use crate::tools::family_edit::FamilyEditWarning;
 use crate::tools::{SubPick, ToolKind};
@@ -62,6 +62,7 @@ fn select(h: &mut Harness, ids: &[ElementId], op: SelectionOp) {
     let out = h.send(Input::Select {
         ids: ids.to_vec(),
         op,
+        from: SelectFrom::Viewport,
     });
     assert!(out.refusal.is_none(), "{:?}", out.refusal);
 }
