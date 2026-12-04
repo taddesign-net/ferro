@@ -3314,6 +3314,142 @@
       "name": "erase_faces"
     },
     {
+      "description": "Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard again). Faces joined through soft edges shade as one smooth group; softening a hidden edge shows it. Get edge ids from get_element. Returns element, edges, and with soft false still_soft (edges made hard whose faces stay one group through other soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge without a different face on each side) or ferro.topo.not_found (an unknown edge).",
+      "inputSchema": {
+        "properties": {
+          "edges": {
+            "description": "Edge ids, each with a face on both sides",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "soft": {
+            "default": true,
+            "description": "true softens, false makes hard",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "element",
+          "edges"
+        ],
+        "type": "object"
+      },
+      "name": "soften_edges"
+    },
+    {
+      "description": "Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them again). A hidden edge stays in the body and its booleans and is drawn only while editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges. Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found (an unknown edge).",
+      "inputSchema": {
+        "properties": {
+          "edges": {
+            "description": "Edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "hidden": {
+            "default": true,
+            "description": "true hides, false shows",
+            "type": "boolean"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element",
+          "edges"
+        ],
+        "type": "object"
+      },
+      "name": "hide_edges"
+    },
+    {
+      "description": "Clean up a Form (SketchUp CleanUp): erase every edge between two adjacent faces in one plane, only among `faces` when given, and drop vertices left between two collinear edges. The merged face keeps the id of its largest piece; edges with a face on one side only stay. Nothing to merge changes nothing. Returns element, faces (merged-into ids) and lineage. Fails with ferro.topo.not_found (an unknown face) or a ferro.topo.* code when the result would not be a valid body.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "faces": {
+            "description": "Optional: only merge among these face ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "merge_coplanar_faces"
+    },
+    {
+      "description": "Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges (a face on one side only), only of `edges` when given, gets a face; a loop inside a new face in the same plane becomes its hole. Non-planar loops are skipped and listed. Returns element, faces (new ids) and skipped (the edges of each skipped loop). Fails with ferro.kernel.empty_result (no closed loop), ferro.model.invalid_parameter_value (a given edge has faces on both sides) or ferro.topo.not_found (an unknown edge).",
+      "inputSchema": {
+        "properties": {
+          "edges": {
+            "description": "Optional: only loops of these open edge ids",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "element": {
+            "description": "Form id",
+            "type": "integer"
+          },
+          "in_design_option": {
+            "description": "Where the change lands: a design option id (the change goes into that option's layer), or \"shared\" for the shared model. Omitted (or null): the option the user is editing in the Ferro app, else the shared model",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "workset": {
+            "description": "User workset the new elements go to. Omitted: the active workset in the Ferro app, else the project's default workset. Ignored inside a design option and in a project that is not workshared",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "name": "create_faces"
+    },
+    {
       "description": "Cut one Form out of another (solid boolean difference): the target becomes target minus cutter, e.g. a box pushed into a wall makes a niche or an opening. Both must be closed solids with flat faces. The cutter is deleted unless keep_cutter is true. Faces of the target that survive keep their ids; returns lineage (kept / created / deleted faces) and faces (each result face with the input faces it came from: from_a = target, from_b = cutter). Fails with ferro.kernel.empty_result when nothing is left, ferro.kernel.unavailable when no geometry kernel is attached.",
       "inputSchema": {
         "properties": {

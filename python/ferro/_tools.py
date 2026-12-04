@@ -2045,6 +2045,140 @@ def erase_faces(
     return _call("erase_faces", args)
 
 
+def soften_edges(
+    *,
+    element: ElementId,
+    edges: Sequence[int],
+    in_design_option: Optional[Any] = None,
+    soft: bool = True,
+) -> Dict[str, Any]:
+    """Soften edges of a Form (SketchUp soften and smooth; `soft: false` makes them hard
+    again). Faces joined through soft edges shade as one smooth group; softening a
+    hidden edge shows it. Get edge ids from get_element. Returns element, edges, and
+    with soft false still_soft (edges made hard whose faces stay one group through other
+    soft edges). Fails with ferro.model.invalid_parameter_value (no edges, or an edge
+    without a different face on each side) or ferro.topo.not_found (an unknown edge).
+
+    Args:
+        element: Form id.
+        edges: Edge ids, each with a face on both sides.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        soft: true softens, false makes hard. Default True.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "edges": edges, "soft": soft}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("soften_edges", args)
+
+
+def hide_edges(
+    *,
+    element: ElementId,
+    edges: Sequence[int],
+    hidden: bool = True,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Hide edges of a Form (SketchUp Hide on an edge; `hidden: false` shows them
+    again). A hidden edge stays in the body and its booleans and is drawn only while
+    editing; hiding a soft edge makes it hard. Not view hiding. Returns element, edges.
+    Fails with ferro.model.invalid_parameter_value (no edges) or ferro.topo.not_found
+    (an unknown edge).
+
+    Args:
+        element: Form id.
+        edges: Edge ids.
+        hidden: true hides, false shows. Default True.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element, "edges": edges, "hidden": hidden}
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("hide_edges", args)
+
+
+def merge_coplanar_faces(
+    *,
+    element: ElementId,
+    faces: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Clean up a Form (SketchUp CleanUp): erase every edge between two adjacent faces
+    in one plane, only among `faces` when given, and drop vertices left between two
+    collinear edges. The merged face keeps the id of its largest piece; edges with a
+    face on one side only stay. Nothing to merge changes nothing. Returns element, faces
+    (merged-into ids) and lineage. Fails with ferro.topo.not_found (an unknown face) or
+    a ferro.topo.* code when the result would not be a valid body.
+
+    Args:
+        element: Form id.
+        faces: Optional: only merge among these face ids. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if faces is not None:
+        args["faces"] = faces
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    return _call("merge_coplanar_faces", args)
+
+
+def create_faces(
+    *,
+    element: ElementId,
+    edges: Optional[Sequence[int]] = None,
+    in_design_option: Optional[Any] = None,
+    workset: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Make Faces on a Form (SketchUp Make Faces): each closed planar loop of open edges
+    (a face on one side only), only of `edges` when given, gets a face; a loop inside a
+    new face in the same plane becomes its hole. Non-planar loops are skipped and
+    listed. Returns element, faces (new ids) and skipped (the edges of each skipped
+    loop). Fails with ferro.kernel.empty_result (no closed loop),
+    ferro.model.invalid_parameter_value (a given edge has faces on both sides) or
+    ferro.topo.not_found (an unknown edge).
+
+    Args:
+        element: Form id.
+        edges: Optional: only loops of these open edge ids. Optional.
+        in_design_option: Where the change lands: a design option id (the change goes
+            into that option's layer), or "shared" for the shared model. Omitted (or
+            null): the option the user is editing in the Ferro app, else the shared
+            model. Optional.
+        workset: User workset the new elements go to. Omitted: the active workset in the
+            Ferro app, else the project's default workset. Ignored inside a design
+            option and in a project that is not workshared. Optional.
+
+    Returns:
+        The tool's JSON body. Raises FerroError on failure.
+    """
+    args: Dict[str, Any] = {"element": element}
+    if edges is not None:
+        args["edges"] = edges
+    if in_design_option is not None:
+        args["in_design_option"] = in_design_option
+    if workset is not None:
+        args["workset"] = workset
+    return _call("create_faces", args)
+
+
 def subtract_forms(
     *,
     target: int,
@@ -9883,6 +10017,10 @@ TOOL_NAMES = (
     "scale_elements",
     "erase_edges",
     "erase_faces",
+    "soften_edges",
+    "hide_edges",
+    "merge_coplanar_faces",
+    "create_faces",
     "subtract_forms",
     "unite_forms",
     "intersect_forms",
