@@ -17,6 +17,8 @@ mod select_tests;
 pub mod selection;
 pub mod tools;
 pub mod units;
+#[cfg(test)]
+mod wall_tests;
 
 pub use interaction::{Input, Interaction, Output, UndoStep};
 pub use pointer::{Pointer, SnapInputs};

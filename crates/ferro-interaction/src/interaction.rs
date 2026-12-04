@@ -7,12 +7,14 @@ pub use crate::pointer::{Modifiers, Pointer};
 use crate::selection::SelectionSteps;
 use crate::tools::family_edit::FamilyEditWarning;
 use crate::tools::sub::{self, SubOp};
-use crate::tools::{is_drawing_tool, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind, ToolState};
+use crate::tools::{
+    is_drawing_tool, SelectOp, SubPick, ToolCtx, ToolEvent, ToolKind, ToolOptions, ToolState,
+};
 use ferro_core::model::{Category, Document, ElementBody, ElementId, GeometrySource};
 use ferro_core::ops::geometry_source::SetGeometrySource;
 use ferro_core::ops::Failure;
-use ferro_core::{AnyCommand, Session};
-use ferro_snap::{Axis, SnapResult};
+use ferro_core::{AnyCommand, Point3, Session, UnitVec3};
+use ferro_snap::{Axis, Ray, SnapResult};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -22,6 +24,9 @@ pub const ASK_EDIT_FAMILY_FREELY: &str = "ferro.interaction.edit_family_freely";
 pub const ANSWER_CONTINUE: &str = "continue";
 /// The answer that changes nothing.
 pub const ANSWER_CANCEL: &str = "cancel";
+
+/// Height of the eye typed text looks down from before any pointer (mm).
+const TYPED_EYE_MM: f64 = 1.0e6;
 
 /// A pointer button.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,6 +160,13 @@ pub enum Input {
         #[serde(default)]
         modifiers: Modifiers,
     },
+    /// Typed value-box text (`"3000"`, `"1000<30"`, `"5000,3000"`), applied
+    /// as Enter applies it; units are converted at the host's edge (mm).
+    Text { text: String },
+    /// The Options Bar values, given whole; in process only until the MCP
+    /// step names their wire form.
+    #[serde(skip)]
+    SetOptions(Box<ToolOptions>),
     /// Select by id: the Project Browser, schedules, MCP, and box select,
     /// whose hits the host computes.
     Select {
@@ -276,6 +288,9 @@ pub struct Interaction {
     redo_seen: usize,
     steps: SelectionSteps,
     asked: Option<FamilyEditWarning>,
+    /// Undo depth when the running tool handed out its undo step, until
+    /// `observe` sees whether the host ran it.
+    tool_step: Option<usize>,
 }
 
 impl Default for Interaction {
@@ -294,6 +309,7 @@ impl Default for Interaction {
             redo_seen: 0,
             steps: SelectionSteps::default(),
             asked: None,
+            tool_step: None,
         }
     }
 }
@@ -435,6 +451,11 @@ impl Interaction {
         }
         self.redo_seen = session.redo_depth();
         let mut out = Output::default();
+        if let Some(handed) = self.tool_step.take() {
+            if session.undo_depth() > handed {
+                self.tool_step_ran(session.undo_depth(), &mut out);
+            }
+        }
         self.validate(session.doc(), &mut out);
         out.changes
     }
@@ -451,7 +472,9 @@ impl Interaction {
             Input::Pointer(p) => self.pointer_moved(doc, p),
             Input::Click { button, modifiers } => self.click(doc, button, modifiers),
             Input::DoubleClick { button, modifiers } => self.double_click(doc, button, modifiers),
-            Input::Key { key, .. } => self.key(doc, key),
+            Input::Key { key, modifiers } => self.key(doc, key, modifiers),
+            Input::Text { text } => self.text(doc, &text),
+            Input::SetOptions(o) => self.set_options(*o),
             Input::Select { ids, op, from } => self.select(doc, ids, op, from),
             Input::Edit(e) => self.edit(doc, e),
             Input::Answer { choice } => Output::bad_input(format!(
@@ -476,7 +499,7 @@ impl Interaction {
         };
         let ctx = tool_ctx(
             doc,
-            &p,
+            p.modifiers.ctrl,
             &h,
             &self.snap_inputs,
             &self.selection,
@@ -492,7 +515,7 @@ impl Interaction {
         let (p, h) = (self.pointer?, self.hover?);
         let ctx = tool_ctx(
             doc,
-            &p,
+            p.modifiers.ctrl,
             &h,
             &self.snap_inputs,
             &self.selection,
@@ -518,6 +541,64 @@ impl Interaction {
             changes: vec![Change::Tool],
             ..Output::default()
         }
+    }
+
+    /// The Options Bar values for the running tool and the next ones.
+    fn set_options(&mut self, opts: ToolOptions) -> Output {
+        self.tool.opts = opts;
+        Output {
+            changes: vec![Change::Tool],
+            ..Output::default()
+        }
+    }
+
+    /// Typed text, as Enter applies the value box: at the last pointer, or
+    /// looking down at the origin before any pointer (typed points).
+    fn text(&mut self, doc: &Document, text: &str) -> Output {
+        let h = self.hover.unwrap_or(Hover {
+            ray: Ray {
+                origin: Point3::new(0.0, 0.0, TYPED_EYE_MM),
+                dir: -UnitVec3::Z,
+            },
+            snap: None,
+            under: None,
+            near_first_px: None,
+            connector: None,
+        });
+        let copy = self.pointer.is_some_and(|p| p.modifiers.ctrl);
+        let typed = {
+            let ctx = tool_ctx(
+                doc,
+                copy,
+                &h,
+                &self.snap_inputs,
+                &self.selection,
+                self.editing,
+                &self.sub_selection,
+            );
+            self.tool.typed(text, &ctx)
+        };
+        let mut out = Output::default();
+        match typed {
+            Ok(event) => self.apply_event(doc, event, &mut out),
+            Err(e) => {
+                out.refusal = Some(Failure::error("ferro.interaction.bad_input", e, Vec::new()))
+            }
+        }
+        out
+    }
+
+    /// The running tool's undo step ran, leaving the undo stack `depth`
+    /// deep: the tool ends unless it repeats (Chain, Multiple; Revit).
+    fn tool_step_ran(&mut self, depth: usize, out: &mut Output) {
+        self.tool.committed(depth);
+        if self.tool.kind.repeats(&self.tool.opts) {
+            return;
+        }
+        let opts = self.tool.opts.clone();
+        self.tool = ToolState::new(ToolKind::Select);
+        self.tool.opts = opts;
+        out.changes.push(Change::Tool);
     }
 
     /// While a question waits, only its answer (or Esc / Enter, as the
@@ -594,7 +675,7 @@ impl Interaction {
         let event = {
             let ctx = tool_ctx(
                 doc,
-                &p,
+                p.modifiers.ctrl,
                 &h,
                 &self.snap_inputs,
                 &self.selection,
@@ -636,12 +717,14 @@ impl Interaction {
             }
             ToolEvent::Message(m) => out.say(m),
             ToolEvent::Commit(c) => {
+                self.tool_step = Some(self.steps.depth());
                 out.undo_step = Some(UndoStep {
                     label: c.name().to_string(),
                     commands: vec![c],
                 })
             }
             ToolEvent::CommitAll(cmds) => {
+                self.tool_step = Some(self.steps.depth());
                 let label = cmds.first().map(|c| c.name()).unwrap_or_default();
                 out.undo_step = Some(UndoStep {
                     label: label.to_string(),
@@ -703,7 +786,7 @@ impl Interaction {
             let event = {
                 let ctx = tool_ctx(
                     doc,
-                    &p,
+                    p.modifiers.ctrl,
                     &h,
                     &self.snap_inputs,
                     &self.selection,
@@ -943,9 +1026,24 @@ impl Interaction {
         out
     }
 
-    fn key(&mut self, doc: &Document, key: InputKey) -> Output {
+    fn key(&mut self, doc: &Document, key: InputKey, m: Modifiers) -> Output {
+        let drawing = self.tool.kind != ToolKind::Select;
         match key {
             InputKey::Esc => self.escape(doc),
+            InputKey::Tab if drawing && self.tool.kind.has_methods() => {
+                let mut out = Output::default();
+                if self.tool.cycle_method(m.shift).is_some() {
+                    out.changes.push(Change::Tool);
+                }
+                out
+            }
+            InputKey::Backspace if drawing => {
+                self.tool.backspace();
+                Output {
+                    changes: vec![Change::Tool],
+                    ..Output::default()
+                }
+            }
             InputKey::Enter if self.tool.kind == ToolKind::Select && !self.tool.is_active() => {
                 if self.editing.is_some() {
                     let mut out = self.leave(true);
@@ -955,6 +1053,7 @@ impl Interaction {
                     Output::default()
                 }
             }
+            InputKey::Enter => self.text(doc, ""),
             InputKey::ArrowRight | InputKey::ArrowLeft | InputKey::ArrowUp => {
                 let axis = match key {
                     InputKey::ArrowRight => Axis::X,
@@ -1021,6 +1120,7 @@ impl Interaction {
     /// longer exists.
     fn history_moved(&mut self, doc: &Document, step: &str, depth: usize, undo: bool) -> Output {
         self.tool.cancel();
+        self.tool_step = None;
         let restore = if undo {
             self.steps.before(depth, step)
         } else {
@@ -1105,7 +1205,7 @@ fn is_text_note(doc: &Document, element: ElementId) -> bool {
 /// The tool's view of the pointer and the interaction state.
 fn tool_ctx<'a>(
     doc: &'a Document,
-    p: &Pointer,
+    copy: bool,
     h: &Hover,
     inputs: &SnapInputs,
     selection: &'a HashSet<ElementId>,
@@ -1118,7 +1218,7 @@ fn tool_ctx<'a>(
         ray: h.ray,
         selection,
         level: inputs.level,
-        copy: p.modifiers.ctrl,
+        copy,
         near_first_px: h.near_first_px,
         material: None,
         editing: match editing {

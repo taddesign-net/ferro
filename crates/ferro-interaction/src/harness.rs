@@ -8,7 +8,7 @@ use crate::interaction::{
 };
 use crate::projection::Projection;
 use ferro_core::model::{Document, ElementId};
-use ferro_core::ops::{ExecContext, SequentialIds};
+use ferro_core::ops::{ExecContext, Failure, SequentialIds};
 use ferro_core::{AnyCommand, Point3, Session, Vec3};
 use serde_json::Value;
 
@@ -25,6 +25,9 @@ pub struct Harness {
     pub interaction: Interaction,
     /// Level 1, at elevation 0.
     pub level: ElementId,
+    /// Why the last undo step failed and was rolled back, as the host
+    /// reports it; `None` when it ran.
+    pub failure: Option<Vec<Failure>>,
 }
 
 impl Harness {
@@ -35,6 +38,7 @@ impl Harness {
             session,
             interaction: Interaction::new(),
             level: ElementId(0),
+            failure: None,
         };
         let out = h.run(
             "create_level",
@@ -80,27 +84,27 @@ impl Harness {
             }
         }
         if let Some(step) = &out.undo_step {
-            self.run_step(&step.commands, &step.label);
+            self.failure = self.run_step(&step.commands, &step.label).err();
         }
         self.interaction.observe(&self.session);
         out
     }
 
-    fn run_step(&mut self, commands: &[AnyCommand], label: &str) {
+    /// Run one undo step, all or none, as the host's `run_all` does.
+    fn run_step(&mut self, commands: &[AnyCommand], label: &str) -> Result<(), Vec<Failure>> {
         let ctx = ExecContext::user();
         if let [one] = commands {
-            self.session
-                .execute(one.clone(), &ctx)
-                .expect("the undo step runs");
-            return;
+            return self.session.execute(one.clone(), &ctx).map(|_| ());
         }
         self.session.begin_group(label, ctx.clone());
         for c in commands {
-            self.session
-                .execute(c.clone(), &ctx)
-                .expect("the undo step runs");
+            if let Err(f) = self.session.execute(c.clone(), &ctx) {
+                self.session.cancel_group();
+                return Err(f);
+            }
         }
         self.session.end_group();
+        Ok(())
     }
 
     /// Move the pointer over `p` in a plan view centred on it: it snaps
