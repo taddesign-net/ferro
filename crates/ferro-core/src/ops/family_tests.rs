@@ -1439,3 +1439,116 @@ fn a_reload_naming_an_unknown_plane_is_refused_and_keeps_placed_instances() {
     s.undo().expect("undo");
     assert_eq!(snapshot(&s), before);
 }
+
+/// `table_json` with one symbolic line per entry of `lines` (ADR 0013
+/// amendment *symbolic lines*), at `version`.
+fn table_with_lines(version: u32, lines: Value) -> Value {
+    let mut v = table_json(version, false);
+    v["family"]["symbolic_lines"] = lines;
+    v
+}
+
+/// A plan outline of the table top, flexing with Width.
+fn outline() -> Value {
+    json!([{"name": "outline", "plane": "plan", "closed": true,
+            "points": [["left", -400], ["right", -400], ["right", 400], ["left", 400]]}])
+}
+
+#[test]
+fn bad_symbolic_lines_are_refused_and_change_nothing() {
+    let (mut s, l1, _) = fixture();
+    // Definition and plane reference errors: load_family refuses them.
+    let bad_definition = [
+        (
+            json!([{"name": "block", "plane": "plan", "points": [[0, 0], [100, 0]]}]),
+            "a line named like a form",
+            codes::INVALID_DEFINITION,
+        ),
+        (
+            json!([{"name": "swing", "plane": "plan",
+                    "points": [{"at": [0, 0], "through": [50, 50]}, [100, 0]]}]),
+            "an open line whose first point has a through",
+            codes::INVALID_DEFINITION,
+        ),
+        (
+            json!([{"name": "edge", "plane": "front", "points": [["nowhere", 0], ["right", "top"]]}]),
+            "an unknown plane",
+            codes::UNKNOWN_REFERENCE,
+        ),
+    ];
+    for (lines, what, code) in bad_definition {
+        let mut v = table_with_lines(1, lines);
+        v["family"]["uid"] = json!("01934d2c-0000-7000-8000-0000000000dd");
+        // `checked` asserts the document, undo stack and journal are unchanged.
+        match checked(&mut s, "load_family", json!({ "family": v })) {
+            Ok(_) => panic!("{what}: loaded"),
+            Err(f) => assert_eq!(f[0].code, code, "{what}: {f:?}"),
+        }
+    }
+    // Regeneration errors: the family loads (as forms do), and placing an
+    // instance is refused with the amendment's code.
+    let bad_regeneration = [
+        (
+            json!([{"name": "dot", "plane": "plan", "points": [["left", 0], ["left", 0.004]]}]),
+            codes::EMPTY_FORM,
+            "fewer than two distinct points",
+        ),
+        (
+            json!([{"name": "tri", "plane": "plan", "closed": true,
+                    "points": [[0, 0], [1000, 0], [1000, 0.004]]}]),
+            codes::EMPTY_FORM,
+            "a closed line with fewer than three distinct points",
+        ),
+        (
+            json!([{"name": "shown", "plane": "plan", "points": [[0, 0], [100, 0]], "visible": "Width"}]),
+            codes::UNKNOWN_REFERENCE,
+            "visible names a length",
+        ),
+    ];
+    for (k, (lines, code, what)) in bad_regeneration.into_iter().enumerate() {
+        let mut v = table_with_lines(1, lines);
+        v["family"]["uid"] = json!(format!("01934d2c-0000-7000-8000-0000000001{k:02}"));
+        v["family"]["name"] = json!(format!("Table {k}"));
+        let (_, types) = load(&mut s, v);
+        match checked(
+            &mut s,
+            "place_family_instance",
+            json!({"type": types[0], "point": p(1000.0, 3000.0, 0.0), "level": l1}),
+        ) {
+            Ok(_) => panic!("{what}: placed"),
+            Err(f) => assert_eq!(f[0].code, code, "{what}: {f:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_reload_whose_symbolic_lines_cannot_regenerate_is_refused() {
+    let (mut s, l1, _) = fixture();
+    let (_, types) = load(&mut s, table_with_lines(1, outline()));
+    let placed = id(&run(
+        &mut s,
+        "place_family_instance",
+        json!({"type": types[0], "point": p(1000.0, 3000.0, 0.0), "level": l1}),
+    ));
+    let before = snapshot(&s);
+    // Version 2 names a plane that does not exist: refused at load.
+    let broken = json!([{"name": "outline", "plane": "plan",
+                         "points": [["nowhere", 0], ["right", 0]]}]);
+    let r = checked(
+        &mut s,
+        "load_family",
+        json!({ "family": table_with_lines(2, broken) }),
+    );
+    assert!(r.is_err(), "refused: {r:?}");
+    assert_eq!(snapshot(&s), before);
+    assert!(s.doc().get(placed).is_some());
+    // A good reload is one undo step.
+    let o = run(
+        &mut s,
+        "load_family",
+        json!({ "family": table_with_lines(3, outline()) }),
+    );
+    assert_eq!(o.output["reloaded"], json!(true));
+    s.undo().expect("undo");
+    assert_eq!(snapshot(&s), before);
+}
