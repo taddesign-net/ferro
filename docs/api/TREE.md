@@ -3683,6 +3683,7 @@ Test harness (ADR 0038 §8): a `Session` with levels and an `Interaction`, drive
 - fn `Interaction::observe` — Notice the undo steps the host ran since the last call, from any
 - fn `Interaction::input` — Apply one input against `doc`. Never mutates `doc`.
 - fn `edit_label` — How the banner, messages and an edit's undo step name `element`:
+- fn `category_label` — A category as Title Case words ("Walls", "Flex Ducts"); a curve
 
 ### `ferro_interaction::pointer`
 

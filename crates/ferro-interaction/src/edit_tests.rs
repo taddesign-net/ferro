@@ -6,8 +6,8 @@
 use crate::editing::EditState;
 use crate::harness::{id, Harness};
 use crate::interaction::{
-    edit_label, Change, EditBase, EditEnd, EditInput, Input, InputKey, Panel, SelectFrom,
-    SelectionOp, ANSWER_CONTINUE,
+    category_label, edit_label, Change, EditBase, EditEnd, EditInput, Input, InputKey, Panel,
+    SelectFrom, SelectionOp, ANSWER_CONTINUE,
 };
 use ferro_core::model::ElementId;
 use serde_json::json;
@@ -228,4 +228,17 @@ fn edit_label_names_forms_and_elements_as_the_banner_does() {
     assert_eq!(edit_label(doc, a, None), "Form Box");
     assert_eq!(edit_label(doc, a, Some(a)), "Box");
     assert_eq!(edit_label(doc, ElementId(999_999), None), "");
+}
+
+#[test]
+fn edit_category_labels_are_title_case_words() {
+    use ferro_core::model::Category;
+    assert_eq!(category_label(Category::Walls), "Walls");
+    assert_eq!(category_label(Category::GenericModels), "Generic Models");
+    assert_eq!(category_label(Category::FlexDuctCurves), "Flex Ducts");
+    for c in Category::ALL {
+        let l = category_label(c);
+        assert!(l.chars().next().is_some_and(char::is_uppercase), "{l}");
+        assert!(!l.contains('_'), "{l}");
+    }
 }

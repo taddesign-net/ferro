@@ -1071,8 +1071,9 @@ pub fn edit_label(
     }
 }
 
-/// A category as words ("Walls", "Flex Ducts"), never its stable key.
-fn category_label(c: Category) -> String {
+/// A category as Title Case words ("Walls", "Flex Ducts"); a curve
+/// category is named by its curves. Never the stable key (`walls`).
+pub fn category_label(c: Category) -> String {
     let name = c.to_string();
     let name = match name.strip_suffix("_curves") {
         Some(base) => format!("{base}s"),
