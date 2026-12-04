@@ -985,6 +985,7 @@ dependencies = [
  "ferro-io",
  "ferro-kernel",
  "ferro-mcp",
+ "ferro-worksharing",
  "serde_json",
 ]
 
