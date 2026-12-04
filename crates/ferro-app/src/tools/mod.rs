@@ -7,6 +7,7 @@ use ferro_core::model::ElementId;
 use ferro_core::AnyCommand;
 use ferro_snap::SnapResult;
 
+mod edge_editing;
 pub mod family_edit;
 
 impl crate::app::FerroApp {
@@ -213,6 +214,8 @@ impl crate::app::FerroApp {
     }
 }
 
+#[cfg(test)]
+mod eraser_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

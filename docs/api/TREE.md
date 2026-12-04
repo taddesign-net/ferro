@@ -563,6 +563,11 @@ egui [`Visuals`] built from a [`Theme`].
 The app side of the drawing tools (ADR 0038 §5): the state machines live in `ferro_interaction::tools`; this module applies them to `FerroApp`.
 
 
+### `ferro_app::tools::edge_editing`
+
+*Clean up*, *Make Faces* and *Unhide edges* on the edited Form (ADR 0030 amendment 4 §5): each one command and one undo step.
+
+
 ### `ferro_app::tools::family_edit`
 
 Family freeform editing (ADR 0030 amendment 3 §11): editing an instance of a parametric family first warns once (`Interaction` asks; its *Continue* makes the family Direct and edits the instance).
@@ -3819,7 +3824,7 @@ Drawing tools (D-72): headless state machines. Each tool previews by evaluating 
 - enum `RefMark` — A face, edge or point reference of Align or Mirror, to highlight.
 - fn `align_edge_normal`
 - fn `ToolState::new` — A fresh tool of `kind` with default options and no picks.
-- fn `ToolState::held` — A drag of this tool is held (press seen, release not yet).
+- fn `ToolState::held`
 - fn `ToolState::set_held` — The press of a drag was taken (`true`) or its release (`false`).
 - fn `ToolState::cancel_held` — Esc while the button is held: drop the picks of this use, keep the
 - fn `ToolState::fresh` — A new state of the same tool that keeps what the user set: options,
@@ -3948,6 +3953,18 @@ The drawing methods of the BIM element tools (ADR 0012 §9-§11), in Tab order, 
 
 Foundation drawing methods (ADR 0015 §5): isolated footings by a click or at grid intersections, wall foundations by picking walls, foundation slabs by a sketch or by clicking inside walls; each builds `create_foundation`.
 
+
+### `ferro_interaction::tools::eraser`
+
+Eraser (`docs/tools/eraser.md`): a click or a stroke deletes elements; with Ctrl, Shift or both it softens, hides or un-softens Form edges (ADR 0030 amendment 4 §5). One command per stroke.
+
+- enum `EraseMode` — What an Eraser stroke does, from the modifiers held at its press.
+- fn `EraseMode::of` — The mode for Ctrl (`ctrl`, Cmd on macOS) and Shift held.
+- struct `Stroke` — The picks of one click or stroke of the Eraser.
+- fn `Stroke::new` — An empty stroke in `mode`.
+- fn `Stroke::add` — Add what the snap `s` is on: its element, or its edge of a Form.
+- fn `Stroke::command` — The one command the stroke sends; `None` when it picked nothing.
+- fn `Stroke::event` — The stroke's command as a tool event.
 
 ### `ferro_interaction::tools::family_edit`
 
@@ -4972,6 +4989,7 @@ Inference engine (D-60): finds the point the user means under the cursor.
 - struct `SnapLine` — An infinite line through `origin` along `dir`: a `ReferenceLine`, or a
 - struct `SnapScene` — Snappable geometry extracted from a document.
 - fn `SnapScene::from_document` — Build from every element with geometry and every model curve except
+- fn `SnapScene::from_document_editing` — [`SnapScene::from_document`] while `editing` is edited: the hidden
 - fn `SnapScene::add_reference_plane` — Add a reference plane of `element`: its line along `x_dir` through
 - fn `SnapScene::add_curves` — Add the curves of one model curve chain of `element`.
 - fn `SnapScene::raycast` — Nearest face hit along the ray: (t, triangle index).

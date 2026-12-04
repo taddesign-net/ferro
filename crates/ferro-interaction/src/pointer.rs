@@ -128,10 +128,16 @@ fn same_doc(a: &Document, b: &Document) -> bool {
 }
 
 impl Snapper {
-    /// The snap scene of `doc` without `skip`, rebuilt when either changed.
-    fn scene(&mut self, doc: &Document, skip: &[ElementId]) -> &SnapScene {
+    /// The snap scene of `doc` without `skip` while `edited` is edited,
+    /// rebuilt when any of them changed.
+    fn scene(
+        &mut self,
+        doc: &Document,
+        skip: &[ElementId],
+        edited: Option<ElementId>,
+    ) -> &SnapScene {
         let stale = match &self.scene {
-            Some((d, s, _)) => !same_doc(d, doc) || s != skip,
+            Some((d, s, sc)) => !same_doc(d, doc) || s != skip || sc.editing != edited,
             None => true,
         };
         if stale {
@@ -141,7 +147,7 @@ impl Snapper {
             (
                 doc.clone(),
                 skip.to_vec(),
-                SnapScene::from_document(doc, skip),
+                SnapScene::from_document_editing(doc, skip, edited),
             )
         });
         sc
@@ -172,6 +178,7 @@ impl Snapper {
     }
 
     /// The raw snap at `pointer`, from `anchor` (no locks, no filter).
+    #[allow(clippy::too_many_arguments)]
     fn raw(
         &mut self,
         doc: &Document,
@@ -179,10 +186,11 @@ impl Snapper {
         ray: &Ray,
         anchor: Option<Point3>,
         skip: &[ElementId],
+        editing: Option<EditState>,
         inputs: &SnapInputs,
     ) -> Option<SnapResult> {
         let settings = self.settings(inputs);
-        let scene = self.scene(doc, skip);
+        let scene = self.scene(doc, skip, editing::sub_editing(doc, editing));
         snap(
             scene,
             ray,
@@ -205,7 +213,7 @@ impl Snapper {
     ) -> Option<SnapResult> {
         let ray = pointer.ray()?;
         let skip = skip_of(tool, inputs);
-        let mut s = self.raw(doc, pointer, &ray, None, &skip, inputs);
+        let mut s = self.raw(doc, pointer, &ray, None, &skip, editing, inputs);
         filter_editing(doc, editing, &mut s);
         s
     }
@@ -224,7 +232,7 @@ impl Snapper {
     ) -> Option<Hover> {
         let ray = pointer.ray()?;
         let skip = skip_of(tool, inputs);
-        let mut s = self.raw(doc, pointer, &ray, tool.anchor(), &skip, inputs);
+        let mut s = self.raw(doc, pointer, &ray, tool.anchor(), &skip, editing, inputs);
         if let Some(d) = s.and_then(|s| s.edge_dir) {
             self.ref_dir = Some(d);
         }
